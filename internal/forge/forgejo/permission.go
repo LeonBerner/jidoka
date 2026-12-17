@@ -42,6 +42,35 @@ func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forg
 	return f.permissions.Of(ctx, repo, account)
 }
 
+func (f *Forge) Reads(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	return f.permissions.Reads(ctx, repo, account)
+}
+
+func (r repository) public() bool { return !r.Private && !r.Internal }
+
+func (f *Forge) public(ctx context.Context, repo forge.RepoRef) (bool, error) {
+	settings, err := f.client.repository(ctx, repo)
+	return err == nil && settings.public(), err
+}
+
+// readsPrivate reports whether account may read a private repository: whoever
+// may can be assigned its issues or review. It needs no team, so one the bot
+// cannot see into hides nothing from a reader.
+func (f *Forge) readsPrivate(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	if assignable, err := f.lists(ctx, repoPath(repo)+"/assignees", account); assignable || err != nil {
+		return assignable, err
+	}
+	return f.lists(ctx, repoPath(repo)+"/reviewers", account)
+}
+
+func (f *Forge) exists(ctx context.Context, _ forge.RepoRef, id string) (bool, error) {
+	_, err := f.AccountByID(ctx, id)
+	if errors.Is(err, forge.ErrNoAccount) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // askPermission works out an account's permission from lists anyone who may
 // read the repository can read. Forgejo answers the plain question only to
 // the repository's admins, which the bot must not be.
@@ -67,7 +96,7 @@ func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, account f
 	if err != nil {
 		return forge.PermissionAnswer{}, err
 	}
-	reads := assignable || !settings.Private && !settings.Internal
+	reads := assignable || settings.public()
 	if !reads {
 		// On a private repository, whoever may read it can review.
 		if reads, err = f.lists(ctx, repoPath(repo)+"/reviewers", account); err != nil {

@@ -52,7 +52,7 @@ func TestStatsSummarisesJobsAndRuns(t *testing.T) {
 	timedRun(t, store, &at, second, runs.Failed, jobs.Failed, 3, 2)
 	createJob(t, store, "api:waiting")
 
-	stats, err := store.insights.Stats(t.Context(), 7, "")
+	stats, err := store.insights.Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestStatsSummarisesJobsAndRuns(t *testing.T) {
 }
 
 func TestStatsWithNothingHasNoRates(t *testing.T) {
-	stats, err := openStore(t).insights.Stats(t.Context(), 14, "")
+	stats, err := openStore(t).insights.Stats(t.Context(), 14, "", jobs.EveryRepo())
 	if err != nil || stats.SuccessRate != nil || stats.RunMillis.Median != nil || len(stats.Daily) != 14 || stats.Pipelines == nil || stats.Sources == nil || stats.Models == nil || stats.ModelSteps == nil || stats.Repositories == nil || stats.CostPerMergedPR != nil || stats.MonthSpend.CostPerMergedPR != nil || stats.Steward != (StewardStats{}) || stats.MergeGate != (StatsMergeGate{}) {
 		t.Fatalf("stats = %+v, err = %v", stats, err)
 	}
@@ -110,7 +110,7 @@ func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	timedRun(t, store, &now, failed, runs.Failed, jobs.Failed, 1, 2)
 	createJob(t, store, "api:stats-active")
 
-	stats, err := store.insights.Stats(t.Context(), 7, "")
+	stats, err := store.insights.Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 		runnerv1.StageResult{Name: "merge", State: string(runs.Succeeded)})
 	createJob(t, store, "api:no-pr")
 
-	stats, err := store.insights.Stats(ctx, 7, "")
+	stats, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	if _, err := store.Rerun(ctx, merged.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
-	if stats, err = store.insights.Stats(ctx, 7, ""); err != nil || stats.PRs.Opened != 1 || stats.Cycle.Merged != 0 || stats.Touches.PerPR != nil || stats.Cycle.ToMerge.Median != nil {
+	if stats, err = store.insights.Stats(ctx, 7, "", jobs.EveryRepo()); err != nil || stats.PRs.Opened != 1 || stats.Cycle.Merged != 0 || stats.Touches.PerPR != nil || stats.Cycle.ToMerge.Median != nil {
 		t.Fatalf("stats = %+v, err = %v", stats, err)
 	}
 	// When the rerun's new pull request merges, only the new generation's
@@ -254,7 +254,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	if _, _, err := store.SetPRState(ctx, rerunJob, jobstore.PRUpdate{Number: 9, State: jobs.PRMerged, At: clock(16, 0), OpenedAt: opened2, Reviews: &jobs.Reviews{}}); err != nil {
 		t.Fatal(err)
 	}
-	if stats, err = store.insights.Stats(ctx, 7, ""); err != nil || stats.Touches.Replies != 0 || stats.Touches.Reruns != 1 || stats.Touches.Reviews != 0 || stats.Touches.PerPR == nil || *stats.Touches.PerPR != 1 {
+	if stats, err = store.insights.Stats(ctx, 7, "", jobs.EveryRepo()); err != nil || stats.Touches.Replies != 0 || stats.Touches.Reruns != 1 || stats.Touches.Reviews != 0 || stats.Touches.PerPR == nil || *stats.Touches.PerPR != 1 {
 		t.Fatalf("touches after rerun merge = %+v, err = %v", stats.Touches, err)
 	}
 }
@@ -282,7 +282,7 @@ func TestStatsAddUpTheContextEachRunStartsWith(t *testing.T) {
 	runTo(t, store, createJob(t, store, "api:no-agent"), jobstest.RunEnd{State: jobs.Done},
 		runnerv1.StageResult{Name: "checkout", State: string(runs.Succeeded)})
 
-	stats, err := store.insights.Stats(t.Context(), 7, "")
+	stats, err := store.insights.Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(40_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}})
 
 	// 7-day stats on May 20: rolling window is May 14..20, MTD is May 1..20.
-	stats, err := store.insights.Stats(ctx, 7, "")
+	stats, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +363,7 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	}
 
 	// Filtering to the purely unmetered repo must NEVER report $0.00 as CostPerMergedPR.
-	unmeteredStats, err := store.insights.Stats(ctx, 7, "owner/unmetered")
+	unmeteredStats, err := store.insights.Stats(ctx, 7, "owner/unmetered", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +440,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	runTo(t, store, tB1, jobstest.RunEnd{State: jobs.Done, PRNumber: 1, PROpenedAt: &at, MergedAt: &mergedB1},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 15_000, Tokens: int64Ptr(8_000), Cost: float64Ptr(0.80), Agents: claude})
 
-	all, err := store.insights.Stats(ctx, 7, "")
+	all, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	}
 
 	// Repositories stays unfiltered.
-	filtered, err := store.insights.Stats(ctx, 7, "owner/app")
+	filtered, err := store.insights.Stats(ctx, 7, "owner/app", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -622,7 +622,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, err := store.insights.Stats(ctx, 7, "")
+	all, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +630,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatalf("all steward = %+v, want {Retries:4 Rescued:2}", all.Steward)
 	}
 
-	app, err := store.insights.Stats(ctx, 7, "owner/app")
+	app, err := store.insights.Stats(ctx, 7, "owner/app", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -638,12 +638,24 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatalf("app steward = %+v, want {Retries:3 Rescued:1}", app.Steward)
 	}
 
-	apiStats, err := store.insights.Stats(ctx, 7, "owner/api")
+	apiStats, err := store.insights.Stats(ctx, 7, "owner/api", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if apiStats.Steward != (StewardStats{Retries: 1, Rescued: 1}) {
 		t.Fatalf("api steward = %+v, want {Retries:1 Rescued:1}", apiStats.Steward)
+	}
+
+	// Whoever may read one repository sees its figures, and never another's.
+	mine, err := store.insights.Stats(ctx, 7, "", jobs.OnlyRepos("owner/api"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mine.Steward != apiStats.Steward || mine.Jobs != apiStats.Jobs || mine.PRs.Merged != 1 || !slices.Equal(mine.Repositories, []string{"owner/api"}) || len(mine.Repos) != 1 {
+		t.Fatalf("stats = %+v, want those of owner/api alone", mine)
+	}
+	if hidden, err := store.insights.Stats(ctx, 7, "owner/app", jobs.OnlyRepos("owner/api")); err != nil || hidden.Jobs.Total != 0 || hidden.MonthSpend.MergedPRs != 0 {
+		t.Fatalf("stats of a hidden repository = %+v, %v; want none", hidden, err)
 	}
 }
 
@@ -764,7 +776,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	})
 	mergeBy(t, store, apiAuto, jobs.MergedByJidoka, at.Add(40*time.Minute))
 
-	all7, err := store.insights.Stats(ctx, 7, "")
+	all7, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -782,7 +794,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		t.Fatalf("all 7d merge_gate = %+v, want %+v", all7.MergeGate, wantAll7)
 	}
 
-	app7, err := store.insights.Stats(ctx, 7, "owner/app")
+	app7, err := store.insights.Stats(ctx, 7, "owner/app", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -800,7 +812,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		t.Fatalf("owner/app 7d merge_gate = %+v, want %+v", app7.MergeGate, wantApp7)
 	}
 
-	api7, err := store.insights.Stats(ctx, 7, "owner/api")
+	api7, err := store.insights.Stats(ctx, 7, "owner/api", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -819,7 +831,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	}
 
 	// Unfiltered 30-day window includes the June 1 job.
-	all30, err := store.insights.Stats(ctx, 30, "")
+	all30, err := store.insights.Stats(ctx, 30, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -854,7 +866,7 @@ func TestStatsCountOnlyJidokasOwnMergeAsAutoMerged(t *testing.T) {
 		mergeBy(t, store, job, who, at.Add(time.Hour))
 	}
 
-	stats, err := store.insights.Stats(t.Context(), 7, "")
+	stats, err := store.insights.Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -52,7 +52,7 @@ func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 		createdIDs = append(createdIDs, job.ID)
 	}
 
-	firstDefault, err := store.ListJobsPage(t.Context(), JobFilter{})
+	firstDefault, err := store.ListJobsPage(t.Context(), JobFilter{}, jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 
 	seen := make([]string, 0, totalJobs)
 	for offset := 0; offset < totalJobs; offset += 50 {
-		page, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: offset})
+		page, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: offset}, jobs.EveryRepo())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 	}
 
 	// Past the end returns an empty slice, not nil.
-	empty, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: totalJobs + 10})
+	empty, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: totalJobs + 10}, jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,16 +147,16 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	runningPage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{"running"}})
+	runningPage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{"running"}}, jobs.EveryRepo())
 	if err != nil || len(runningPage.Jobs) != 1 || runningPage.Jobs[0].ID != runningJob.ID || runningPage.Total != 1 {
 		t.Fatalf("runningPage = %+v, err = %v", runningPage, err)
 	}
-	queuedPage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{"queued"}})
+	queuedPage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{"queued"}}, jobs.EveryRepo())
 	if err != nil || len(queuedPage.Jobs) != 1 || queuedPage.Jobs[0].ID != queuedJob.ID || queuedPage.Total != 1 {
 		t.Fatalf("queuedPage = %+v, err = %v", queuedPage, err)
 	}
 
-	donePage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{string(jobs.Done), string(jobs.PRReady)}, Limit: 1, Offset: 0})
+	donePage, err := store.ListJobsPage(t.Context(), JobFilter{States: []string{string(jobs.Done), string(jobs.PRReady)}, Limit: 1, Offset: 0}, jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 
 	// Filtering by source scopes counts to that source, while sources keeps every available source.
-	linearPage, err := store.ListJobsPage(t.Context(), JobFilter{Source: "linear"})
+	linearPage, err := store.ListJobsPage(t.Context(), JobFilter{Source: "linear"}, jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 		finished = append(finished, job)
 	}
 
-	page, err := store.ListBoardJobs(t.Context(), JobFilter{}, DefaultBoardDoneLimit)
+	page, err := store.ListBoardJobs(t.Context(), JobFilter{}, jobs.EveryRepo(), DefaultBoardDoneLimit)
 	if err != nil {
 		t.Fatal(err)
 	}

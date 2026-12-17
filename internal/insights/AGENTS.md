@@ -15,6 +15,8 @@ of an eval and the comparison of evals.
 - It joins jobs and runs in Go, by job ID. A figure that needs a new fact gets a query in the
   store that owns the table, not here
   ([ADR 0005](../../docs/adr/0005-typed-queries-with-sqlc.md)).
+- Every figure a person sees is computed from the jobs of the `jobs.Repos` it is given, so none tells of
+  a repository they may not read.
 - `Stats` reads only the days it shows, and the month so far for spend.
 - `CompareEvals` counts only the jobs every eval it compares replayed. One rule judges each pair,
   `judge`: an eval is better only when its lowest per-trial rate is above the other's highest, and

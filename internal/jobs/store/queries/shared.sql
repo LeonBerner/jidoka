@@ -60,9 +60,6 @@ ORDER BY created_at;
 SELECT id FROM jobs
 WHERE state IN (sqlc.arg(working), sqlc.arg(waiting), sqlc.arg(pr_ready)) OR gate_waiting_since IS NOT NULL OR COALESCE(gate_step, '') <> '';
 
--- name: ListJobOrigins :many
-SELECT DISTINCT origin FROM jobs WHERE origin <> '' AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo)) ORDER BY origin;
-
 -- name: DeleteJob :exec
 DELETE FROM jobs WHERE id = sqlc.arg(id);
 
@@ -148,23 +145,6 @@ ON CONFLICT(scope, label_id) DO UPDATE SET name = excluded.name, named_at = excl
 
 -- name: ListRepos :many
 SELECT DISTINCT repo FROM jobs WHERE repo <> '' ORDER BY repo;
-
--- name: ListJobsMovedSince :many
--- An empty repo matches all.
-SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
-FROM jobs
-WHERE (created_at >= CAST(sqlc.arg(since) AS TEXT) OR updated_at >= CAST(sqlc.arg(since) AS TEXT)
-    OR pr_opened_at >= CAST(sqlc.arg(since) AS TEXT) OR merged_at >= CAST(sqlc.arg(since) AS TEXT))
-  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
-ORDER BY seq;
-
--- name: ListMergedJobs :many
--- An empty repo matches all.
-SELECT id, source, origin, repo, agent, state, created_at, updated_at, pr_opened_at, merged_at, merged_by, first_review_at, pr_state, human_reviews, human_commits, steward_retries, merge_gate_decision, merge_gate_risk, merge_gate_reason
-FROM jobs
-WHERE merged_at >= CAST(sqlc.arg(since) AS TEXT)
-  AND (CAST(sqlc.arg(repo) AS TEXT) = '' OR repo = sqlc.arg(repo))
-ORDER BY seq;
 
 -- name: RestoreJob :exec
 -- Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job

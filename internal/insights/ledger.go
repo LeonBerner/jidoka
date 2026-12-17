@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -30,9 +31,9 @@ type Ledger struct {
 }
 
 // figures leaves Elapsed unset.
-func (in *Insights) figures(ctx context.Context, jobs []jobstore.Facts) ([]Figures, error) {
-	ids := make([]string, 0, len(jobs))
-	for _, job := range jobs {
+func (in *Insights) figures(ctx context.Context, found []jobstore.Facts) ([]Figures, error) {
+	ids := make([]string, 0, len(found))
+	for _, job := range found {
 		ids = append(ids, job.ID)
 	}
 	rounds, err := in.jobs.FeedbackRounds(ctx, ids)
@@ -43,8 +44,8 @@ func (in *Insights) figures(ctx context.Context, jobs []jobstore.Facts) ([]Figur
 	if err != nil {
 		return nil, err
 	}
-	result := make([]Figures, 0, len(jobs))
-	for _, job := range jobs {
+	result := make([]Figures, 0, len(found))
+	for _, job := range found {
 		result = append(result, Figures{
 			JobID:          job.ID,
 			FeedbackRounds: rounds[job.ID],
@@ -59,7 +60,7 @@ func (in *Insights) figures(ctx context.Context, jobs []jobstore.Facts) ([]Figur
 
 // JobFigures returns jobstore.ErrNotFound when there is no such job.
 func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, error) {
-	found, err := in.jobs.FactsOf(ctx, []string{jobID}, "")
+	found, err := in.jobs.FactsOf(ctx, []string{jobID}, jobs.EveryRepo())
 	if err != nil {
 		return Figures{}, err
 	}
@@ -80,9 +81,9 @@ func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, erro
 	return figures[0], nil
 }
 
-// An empty repo means every repository, and a zero time means all history.
-func (in *Insights) Ledger(ctx context.Context, repo string, since time.Time) (Ledger, error) {
-	merged, err := in.jobs.MergedSince(ctx, since, repo)
+// A zero time means all history.
+func (in *Insights) Ledger(ctx context.Context, repos jobs.Repos, since time.Time) (Ledger, error) {
+	merged, err := in.jobs.MergedSince(ctx, since, repos)
 	if err != nil {
 		return Ledger{}, err
 	}

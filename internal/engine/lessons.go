@@ -55,7 +55,7 @@ func (e *Engine) collectLessons(ctx context.Context, pipeline factory.Pipeline, 
 		return err
 	}
 	now := e.now()
-	merged, err := e.Store.MergedSince(ctx, now.Add(-lessons.Defaults.Quiet()), "")
+	merged, err := e.Store.MergedSince(ctx, now.Add(-lessons.Defaults.Quiet()), jobs.EveryRepo())
 	if err != nil {
 		return err
 	}

@@ -483,7 +483,7 @@ func TestWaitingJobCountsOnTheBoard(t *testing.T) {
 
 	_ = createJob(t, store, "api:board-active")
 
-	page, err := store.ListBoardJobs(ctx, JobFilter{}, 1)
+	page, err := store.ListBoardJobs(ctx, JobFilter{}, jobs.EveryRepo(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,7 +29,7 @@ scopes:
 | `repository` (read and write) | Clone and push, open, update and merge pull requests, read reviews and commit statuses |
 | `issue` (read and write) | Read issues, post comments, create and set labels |
 | `user` (read) | Look up the bot account runs commit as |
-| `organization` (read) | See who is in a team. Needed only when [step 7](#7-let-jidoka-see-who-may-write) says so |
+| `organization` (read) | See who is in a team. Needed only when [step 7](#7-let-jidoka-see-who-may-read-and-write) says so |
 
 Under **Repository and Organization Access**, choose **All**, or **Public only** if every
 repository is public. Forgejo cannot limit a token to a list of repositories, so the bot
@@ -162,7 +162,10 @@ one account on each server, and an account belongs to one member. The bot must b
 the account: a private user it cannot see cannot be linked. **Settings → My account** shows each
 person the accounts linked to them.
 
-### 7. Let Jidoka see who may write
+### 7. Let Jidoka see who may read and write
+
+Jidoka shows a person the jobs of the repositories their linked account may read. That needs nothing
+more of the bot.
 
 Jidoka asks Forgejo whether a person may write code to a repository. The bot needs no admin rights
 for that. For a person's own repository there is nothing to do.

@@ -15,7 +15,8 @@ import (
 
 // These reads serve the insights module, and answer about the tables of this
 // store alone. A read that takes a time returns what happened at or after it,
-// so a dashboard request reads only the days it shows.
+// so a dashboard request reads only the days it shows. One that takes repos
+// leaves out every job of another repository.
 
 // Facts is what the insights module counts about a job. It leaves out the
 // job's text.
@@ -84,10 +85,9 @@ func (s *Store) Repos(ctx context.Context) ([]string, error) {
 }
 
 // MovedSince returns the facts of the jobs that were created, changed, opened a
-// pull request or merged at or after since, in the order they were made. An
-// empty repo means every repository.
-func (s *Store) MovedSince(ctx context.Context, since time.Time, repo string) ([]Facts, error) {
-	rows, err := s.pool.ListJobsMovedSince(ctx, sqlitedb.ListJobsMovedSinceParams{Since: database.Stamp(since), Repo: repo})
+// pull request or merged at or after since, in the order they were made.
+func (s *Store) MovedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]Facts, error) {
+	rows, err := s.pool.ListJobsMovedSince(ctx, sqlitedb.ListJobsMovedSinceParams{Since: database.Stamp(since), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
 		return nil, err
 	}
@@ -99,10 +99,10 @@ func (s *Store) MovedSince(ctx context.Context, since time.Time, repo string) ([
 }
 
 // MergedSince returns the facts of the jobs whose pull request merged at or
-// after since, in the order they were made. An empty repo means every
-// repository, and a zero since means all of history.
-func (s *Store) MergedSince(ctx context.Context, since time.Time, repo string) ([]Facts, error) {
-	rows, err := s.pool.ListMergedJobs(ctx, sqlitedb.ListMergedJobsParams{Since: database.Stamp(since), Repo: repo})
+// after since, in the order they were made. A zero since means all of
+// history.
+func (s *Store) MergedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]Facts, error) {
+	rows, err := s.pool.ListMergedJobs(ctx, sqlitedb.ListMergedJobsParams{Since: database.Stamp(since), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
 		return nil, err
 	}
@@ -114,9 +114,9 @@ func (s *Store) MergedSince(ctx context.Context, since time.Time, repo string) (
 }
 
 // FactsOf returns the facts of each of ids that exists, in the order the jobs
-// were made. An empty repo means every repository.
-func (s *Store) FactsOf(ctx context.Context, ids []string, repo string) ([]Facts, error) {
-	rows, err := s.pool.ListJobFactsByID(ctx, sqlitedb.ListJobFactsByIDParams{Ids: names(ids), Repo: repo})
+// were made.
+func (s *Store) FactsOf(ctx context.Context, ids []string, repos jobs.Repos) ([]Facts, error) {
+	rows, err := s.pool.ListJobFactsByID(ctx, sqlitedb.ListJobFactsByIDParams{Ids: names(ids), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
 		return nil, err
 	}

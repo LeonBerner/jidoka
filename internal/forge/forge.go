@@ -68,6 +68,11 @@ type Forge interface {
 	// gave no answer, never that the account may do nothing. An answer may be
 	// a few minutes old.
 	Permission(ctx context.Context, repo RepoRef, account Account) (Permission, error)
+	// Reads reports whether the account with account.ID may read repo, to show
+	// it what Jidoka keeps of the repository. An answer may be an hour old, and
+	// two while the forge does not answer, so never decide a write by it. An
+	// error means there is no answer, never that the account may not.
+	Reads(ctx context.Context, repo RepoRef, account Account) (bool, error)
 	// Blobs reads the commit ref names, a branch or a commit, and the blob ID
 	// of each of paths that is a file there. A path with no file, such as a
 	// missing one or a directory, is left out of blobs.

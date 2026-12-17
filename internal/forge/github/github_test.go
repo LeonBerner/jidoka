@@ -252,6 +252,25 @@ func TestPermissionAsksGitHubWhetherItChanged(t *testing.T) {
 	want(forge.PermissionNone, 3)
 }
 
+// On a public repository GitHub is asked only whether it has the account.
+func TestReadsSkipsThePermissionOnAPublicRepository(t *testing.T) {
+	for _, private := range []bool{false, true} {
+		github := fakegh.Install(t, "bot")
+		github.SetRepository(map[string]any{"private": private})
+		github.SetAccount(5, "alice")
+		f := New(nil)
+		if may, err := f.Reads(t.Context(), repo, forge.Account{ID: "5", Login: "alice"}); err != nil || may == private {
+			t.Fatalf("Reads with private %v = %v, %v", private, may, err)
+		}
+		if asked := strings.Contains(strings.Join(github.Calls(), " "), "/permission"); asked != private {
+			t.Fatalf("private %v: calls = %q", private, github.Calls())
+		}
+		if may, err := f.Reads(t.Context(), repo, forge.Account{ID: "6", Login: "gone"}); err != nil || may {
+			t.Fatalf("Reads of an account GitHub does not have = %v, %v; want no", may, err)
+		}
+	}
+}
+
 // The rules a pull request does not meet are read apart from its merge state,
 // and a failure to read either is an error, never "none".
 func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {

@@ -29,7 +29,7 @@ var _ forge.Forge = (*Forge)(nil)
 // process's GH_TOKEN and runs use the runner's own.
 func New(app *githubapp.App) *Forge {
 	f := &Forge{client: ghclient.New(), app: app}
-	f.permissions = &forge.Permissions{Ask: f.askPermission, Fresh: permissionFresh}
+	f.permissions = &forge.Permissions{Ask: f.askPermission, Public: f.public, Exists: f.exists, Fresh: permissionFresh}
 	if app != nil {
 		f.client.WithToken(app.CachedToken)
 	}
@@ -220,6 +220,23 @@ const permissionFresh = time.Minute
 
 func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error) {
 	return f.permissions.Of(ctx, repo, account)
+}
+
+func (f *Forge) Reads(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	return f.permissions.Reads(ctx, repo, account)
+}
+
+func (f *Forge) public(ctx context.Context, repo forge.RepoRef) (bool, error) {
+	public, err := f.client.Public(ctx, repo.Path())
+	return public, classify(err)
+}
+
+func (f *Forge) exists(ctx context.Context, repo forge.RepoRef, id string) (bool, error) {
+	_, err := f.accountByID(ctx, repo, id)
+	if errors.Is(err, forge.ErrNoAccount) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // askPermission asks GitHub, which knows accounts only by login here, and

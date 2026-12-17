@@ -32,6 +32,10 @@ A job's lifecycle, and the store that records it.
 - `access.Checker` fails closed: nobody known, no linked account and no answer from the forge are each
   a `*Refusal`, which the audit log gets. `Refusal.Transient` says asking again may help, and only
   `Permanent` refusals end something already going (`access_test.go`).
+- A query that lists or counts jobs for a person takes a `jobs.Repos`, whose zero value is none, and
+  filters by it in SQL, so pages and totals are of what they may read. `Checker.Readable` makes one and
+  fails closed as `Check` does, but a repository it leaves out is no refusal and not in the audit log
+  (`read_test.go`, [ADR 0026](../../docs/adr/0026-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
 - `Store.StartedBy` reads the starter from the job's first event, which nothing changes. `Job.ActsFor`
   moves to whoever replies or runs the job again, so never take it for the starter.
 - A gate's approval keeps the head it covered (`Gate.Head`), and `ApprovedHead` gives it to the engine

@@ -535,6 +535,8 @@ account can accept it, and only through the invite's link, even if it later chan
 Each person's forge accounts are kept by the forge's numeric ID for them: their GitHub account
 from signing in, which keeps its login up to date, and an account on each Forgejo in `forges`,
 which an admin links in **Settings → Team** ([Forgejo](forgejo.md#6-link-your-teams-forgejo-accounts)).
+A member or viewer sees only the jobs, insights and automations of repositories that account may read on
+the forge, whatever their role ([SECURITY.md](../SECURITY.md#who-can-do-what)).
 
 A full operator token can do everything except take runs. A scoped token (`read` or `run`)
 cannot sign in to the web app or manage tokens and projects. A runner token can poll for runs

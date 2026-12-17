@@ -25,10 +25,12 @@ type Querier interface {
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)
 	// The jobs a filter matches. The states are a JSON array of names, which may include running
 	// and queued, the working jobs that do and do not have a run running. An empty array matches
-	// every state. The running jobs are a JSON array of IDs. An empty repo or origin matches all.
+	// every state. The running jobs are a JSON array of IDs. The repos are a JSON array, which
+	// counts unless every_repo is 1. An empty origin matches all.
 	// The next four statements filter the same way.
 	CountJobs(ctx context.Context, arg CountJobsParams) (int64, error)
-	// The running jobs are a JSON array of IDs. An empty repo or origin matches all.
+	// The running jobs are a JSON array of IDs. The repos are a JSON array, which
+	// counts unless every_repo is 1. An empty origin matches all.
 	CountJobsByState(ctx context.Context, arg CountJobsByStateParams) ([]CountJobsByStateRow, error)
 	CountOtherScheduleJobs(ctx context.Context, arg CountOtherScheduleJobsParams) (int64, error)
 	CountPlaces(ctx context.Context, repo string) (int64, error)
@@ -71,11 +73,11 @@ type Querier interface {
 	ListJobEntries(ctx context.Context, jobID string) ([]JobEntry, error)
 	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
 	ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error)
-	// The IDs are a JSON array. An empty repo matches all.
+	// The IDs are a JSON array. The repos count unless every_repo is 1.
 	ListJobFactsByID(ctx context.Context, arg ListJobFactsByIDParams) ([]ListJobFactsByIDRow, error)
 	// The job IDs are a JSON array.
 	ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMovesRow, error)
-	ListJobOrigins(ctx context.Context, repo string) ([]string, error)
+	ListJobOrigins(ctx context.Context, arg ListJobOriginsParams) ([]string, error)
 	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
 	// A job's human touches, in a fixed order so two readings of the same touches compare equal.
 	ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error)
@@ -83,13 +85,13 @@ type Querier interface {
 	ListJobsByID(ctx context.Context, ids string) ([]Job, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
 	ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdatedParams) ([]Job, error)
-	// An empty repo matches all.
+	// The repos are a JSON array, which counts unless every_repo is 1.
 	ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error)
 	ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestCreatedParams) ([]Job, error)
 	ListJobsWithEvents(ctx context.Context) ([]string, error)
 	// The factory snapshots that jobs keep for every run, which eval jobs do.
 	ListKeptSnapshots(ctx context.Context) ([]string, error)
-	// An empty repo matches all.
+	// The repos are a JSON array, which counts unless every_repo is 1.
 	ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) ([]ListMergedJobsRow, error)
 	// The jobs whose pull request was open when it was last looked at.
 	ListOpenPRJobs(ctx context.Context, arg ListOpenPRJobsParams) ([]Job, error)

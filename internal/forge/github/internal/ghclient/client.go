@@ -828,6 +828,26 @@ func (c *Client) Permission(ctx context.Context, repository, login, etag string)
 	return Permission{Permission: found.Permission, Account: found.User.neutral(), ETag: response.Header.Get("ETag")}, nil
 }
 
+// Public reports whether anyone may read a repository. An internal one, which
+// an enterprise's members may read, is not public.
+func (c *Client) Public(ctx context.Context, repository string) (bool, error) {
+	const operation = "read repository"
+	if err := validRepository(repository); err != nil {
+		return false, err
+	}
+	output, err := c.run(ctx, repository, operation, nil, "api", "--method", "GET", "repos/"+repository)
+	if err != nil {
+		return false, err
+	}
+	var found struct {
+		Private *bool `json:"private"`
+	}
+	if err := decode(operation, output, &found); err != nil {
+		return false, err
+	}
+	return found.Private != nil && !*found.Private, nil
+}
+
 type Access struct {
 	DefaultBranch string
 	Protected     bool

@@ -57,14 +57,16 @@ test("each slot is a box with the job it holds, linked, or idle; a large runner'
     runner({ name: "mac-mini", kind: "local", slots: 1, lastContact: ago(5), jobs: [] }),
     runner({ name: "big", kind: "kubernetes", slots: 32, lastContact: ago(5), jobs: [{ runId: "r3", jobId: "j_3", title: "Bump deps", startedAt: ago(5) }] }),
     runner({ name: "full", kind: "docker", slots: 1, lastContact: ago(5), jobs: [{ runId: "r4", jobId: "j_4" }] }),
+    runner({ name: "shared", kind: "docker", slots: 3, lastContact: ago(5), jobs: [], hiddenJobs: 2 }),
   ];
   const screen = markup(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 3, oldestQueuedAt: ago(250) }) }));
   expect(slots(screen, "cluster")).toStrictEqual([{ job: "Add dark mode", href: "#/jobs/j_1" }, { job: "Fix login", href: "#/jobs/j_2" }, "idle", "idle"]);
   expect(slots(screen, "mac-mini")).toStrictEqual(["idle"]);
   expect(slots(screen, "big"), "32 slots stay a card, not a column").toStrictEqual([{ job: "Bump deps", href: "#/jobs/j_3" }, "31 idle"]);
   expect(slots(screen, "full"), "a job with no title shows its ID").toStrictEqual([{ job: "j_4", href: "#/jobs/j_4" }]);
+  expect(slots(screen, "shared"), "a job the reader may not read still takes its slot").toStrictEqual(["2 jobs you cannot read", "idle"]);
   expect(query('[data-runner-slot="j_1"] time', screen).textContent).toMatch(/^2m [01]s$/);
-  expect(query("[data-runners-sub]", screen).textContent).toMatch(/^4 of 4 online, 4 of 38 slots busy\. 3 runs are waiting for a runner, the oldest for 4m 1\ds$/);
+  expect(query("[data-runners-sub]", screen).textContent).toMatch(/^5 of 5 online, 6 of 41 slots busy\. 3 runs are waiting for a runner, the oldest for 4m 1\ds$/);
   expect(screen.textContent).not.toMatch(/cannot start/);
 });
 

@@ -156,6 +156,17 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 				continue
 			}
 			named[c.job] = true
+			// A job that is gone is named too, since nothing of it is left to hide.
+			_, err := s.store.Job(ctx, c.job)
+			if err == nil {
+				_, err = s.readableJob(ctx, c.job)
+				if code := connect.CodeOf(err); code == connect.CodeNotFound || code == connect.CodeUnavailable {
+					continue
+				}
+			}
+			if err != nil && !errors.Is(err, jobstore.ErrNotFound) {
+				return apiError(err)
+			}
 			if err := out.send(&jidokav1.WatchJobsResponse{JobId: c.job}); err != nil {
 				return err
 			}
@@ -171,8 +182,8 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 	// below or wakes the loop, and none is lost.
 	w, cancel := s.feed.watch(jobID)
 	defer cancel()
-	if _, err := s.store.Job(ctx, jobID); err != nil {
-		return lookupError("job", jobID, err)
+	if _, err := s.readableJob(ctx, jobID); err != nil {
+		return err
 	}
 	last, err := s.store.LastEventSeq(ctx, jobID)
 	if err != nil {
@@ -211,6 +222,11 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 		return err
 	}
 	return out.follow(w, func(batch []change) error {
+		// The caller may have lost access since the last batch, or the job may be
+		// deleted.
+		if _, err := s.readableJob(ctx, jobID); err != nil {
+			return err
+		}
 		if err := catchUp(); err != nil {
 			return err
 		}
@@ -223,11 +239,6 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 						return err
 					}
 				}
-				continue
-			}
-			// A change to the job itself may be its deletion.
-			if _, err := s.store.Job(ctx, jobID); errors.Is(err, jobstore.ErrNotFound) {
-				return lookupError("job", jobID, err)
 			}
 		}
 		return nil

@@ -597,9 +597,9 @@ const file_jidoka_v1_runs_proto_rawDesc = "" +
 	"\tfile_name\x18\x02 \x01(\tR\bfileName2\xaa\x02\n" +
 	"\n" +
 	"RunService\x12_\n" +
-	"\rListRunEvents\x12\x1f.jidoka.v1.ListRunEventsRequest\x1a .jidoka.v1.ListRunEventsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01\x12`\n" +
-	"\fGetRunOutput\x12\x1e.jidoka.v1.GetRunOutputRequest\x1a\x1f.jidoka.v1.GetRunOutputResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x01\x90\x02\x01\x12Y\n" +
-	"\vGetRunPatch\x12\x1d.jidoka.v1.GetRunPatchRequest\x1a\x1e.jidoka.v1.GetRunPatchResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\rListRunEvents\x12\x1f.jidoka.v1.ListRunEventsRequest\x1a .jidoka.v1.ListRunEventsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12`\n" +
+	"\fGetRunOutput\x12\x1e.jidoka.v1.GetRunOutputRequest\x1a\x1f.jidoka.v1.GetRunOutputResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x03\x90\x02\x01\x12Y\n" +
+	"\vGetRunPatch\x12\x1d.jidoka.v1.GetRunPatchRequest\x1a\x1e.jidoka.v1.GetRunPatchResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_runs_proto_rawDescOnce sync.Once

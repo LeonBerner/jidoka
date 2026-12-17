@@ -87,7 +87,7 @@ func (Access) EnumDescriptor() ([]byte, []int) {
 }
 
 // ForgePermission is what a method needs its caller to have on the forge, beside
-// Access, for the repository it makes Jidoka act in. Every method in the API
+// Access, for the repository it makes Jidoka act in or tells them about. Every method in the API
 // states one. Jidoka's admins and a token made on the host are not checked.
 type ForgePermission int32
 
@@ -96,12 +96,17 @@ const (
 	// bug, and a test fails for it.
 	ForgePermission_FORGE_PERMISSION_UNSPECIFIED ForgePermission = 0
 	// FORGE_PERMISSION_NOT_NEEDED is for a method that makes Jidoka do nothing on a
-	// forge.
+	// forge and tells nothing of a repository, or that only an admin may call.
 	ForgePermission_FORGE_PERMISSION_NOT_NEEDED ForgePermission = 1
 	// FORGE_PERMISSION_WRITE needs an account with write access to the repository,
 	// linked to the caller. It fails with PERMISSION_DENIED without one, and with
 	// UNAVAILABLE when the forge does not answer.
 	ForgePermission_FORGE_PERMISSION_WRITE ForgePermission = 2
+	// FORGE_PERMISSION_READ needs an account that may read the repository, linked
+	// to the caller. What is of another repository is left out of lists, counts
+	// and figures, and asking for it by ID or name fails with NOT_FOUND. Asking
+	// for it fails with UNAVAILABLE when the forge has not answered.
+	ForgePermission_FORGE_PERMISSION_READ ForgePermission = 3
 )
 
 // Enum value maps for ForgePermission.
@@ -110,11 +115,13 @@ var (
 		0: "FORGE_PERMISSION_UNSPECIFIED",
 		1: "FORGE_PERMISSION_NOT_NEEDED",
 		2: "FORGE_PERMISSION_WRITE",
+		3: "FORGE_PERMISSION_READ",
 	}
 	ForgePermission_value = map[string]int32{
 		"FORGE_PERMISSION_UNSPECIFIED": 0,
 		"FORGE_PERMISSION_NOT_NEEDED":  1,
 		"FORGE_PERMISSION_WRITE":       2,
+		"FORGE_PERMISSION_READ":        3,
 	}
 )
 
@@ -189,11 +196,12 @@ const file_jidoka_v1_access_proto_rawDesc = "" +
 	"\vACCESS_READ\x10\x02\x12\x0e\n" +
 	"\n" +
 	"ACCESS_RUN\x10\x03\x12\x10\n" +
-	"\fACCESS_ADMIN\x10\x04*p\n" +
+	"\fACCESS_ADMIN\x10\x04*\x8b\x01\n" +
 	"\x0fForgePermission\x12 \n" +
 	"\x1cFORGE_PERMISSION_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bFORGE_PERMISSION_NOT_NEEDED\x10\x01\x12\x1a\n" +
-	"\x16FORGE_PERMISSION_WRITE\x10\x02:K\n" +
+	"\x16FORGE_PERMISSION_WRITE\x10\x02\x12\x19\n" +
+	"\x15FORGE_PERMISSION_READ\x10\x03:K\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\x0e2\x11.jidoka.v1.AccessR\x06access:g\n" +
 	"\x10forge_permission\x12\x1e.google.protobuf.MethodOptions\x18ӆ\x03 \x01(\x0e2\x1a.jidoka.v1.ForgePermissionR\x0fforgePermissionB5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 

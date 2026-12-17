@@ -39,7 +39,8 @@ Each tool is a procedure of the [run API](run-api.md). Its name is the method's 
 method's request, and its result is the method's response, with the field names as the `.proto` files spell them. A tool
 runs the same code as a call to `/api`, so it needs the same access and returns the same errors. A failed call is a tool
 error that starts with the Connect code, such as `not_found: job "j_x" not found` or `permission_denied: ...`. Jobs it
-starts have the source `mcp`. `tools/list` has the argument schema and description of each tool.
+starts have the source `mcp`. A token a team member made reads only what is of the repositories their own
+forge account may read. `tools/list` has the argument schema and description of each tool.
 
 | Tool | Access | Purpose |
 | --- | --- | --- |

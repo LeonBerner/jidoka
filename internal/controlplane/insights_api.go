@@ -27,7 +27,13 @@ func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jido
 	if days < 1 || days > maxStatsDays {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("days must be a whole number from 1 to 90"))
 	}
-	stats, err := a.server.insights.Stats(ctx, days, strings.TrimSpace(request.Msg.Repository))
+	// The answer also names every repository to choose from, whichever one it is
+	// for.
+	readable, err := a.server.readableJobRepos(ctx, "")
+	if err != nil {
+		return nil, apiError(err)
+	}
+	stats, err := a.server.insights.Stats(ctx, days, strings.TrimSpace(request.Msg.Repository), readable)
 	if err != nil {
 		return nil, apiError(err)
 	}
@@ -39,7 +45,11 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 	if request.Msg.Since != nil {
 		since = request.Msg.Since.AsTime()
 	}
-	ledger, err := a.server.insights.Ledger(ctx, request.Msg.Repository, since)
+	readable, err := a.server.readableJobRepos(ctx, request.Msg.Repository)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	ledger, err := a.server.insights.Ledger(ctx, readable.In(request.Msg.Repository), since)
 	if err != nil {
 		return nil, apiError(err)
 	}

@@ -13,6 +13,7 @@ type RunnerJob struct {
 	Runner        string     `json:"runner"`
 	RunID         string     `json:"run_id"`
 	JobID         string     `json:"job_id"`
+	Repo          string     `json:"repo"`
 	Title         string     `json:"title"`
 	Kind          string     `json:"kind"`
 	Reviewer      string     `json:"reviewer,omitempty"`
@@ -48,6 +49,7 @@ func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 			Runner:        run.Runner,
 			RunID:         run.RunID,
 			JobID:         run.JobID,
+			Repo:          job.Repo,
 			Title:         job.Title,
 			Kind:          run.Kind,
 			Reviewer:      run.Reviewer,
