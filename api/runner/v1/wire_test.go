@@ -160,6 +160,21 @@ var completion = Completion{
 		Checks:        []string{"go test ./internal/webhooks/..."},
 		Invalid:       "route.json has no reason",
 	},
+	Reviews: []Review{{
+		Step:    "review",
+		Head:    "6666666666666666666666666666666666666666",
+		Verdict: ReviewRevisionNeeded,
+		Summary: "The lease is renewed too late.",
+		Findings: []ReviewFinding{{
+			File:        "internal/runner/lease.go",
+			Line:        42,
+			Unambiguous: true,
+			Text:        "Renew the lease before it expires.",
+			Addressed:   true,
+			Reason:      "The caller already renews it.",
+		}},
+		FindingsDropped: 2,
+	}},
 	Holdout: &Holdout{
 		PullRequest: 7,
 		Files:       []string{"internal/calc/calc_test.go"},

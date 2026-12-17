@@ -5,7 +5,7 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
 
 ## Owns
 
-- `internal/ship`: `review.json` and `merge-gate.json` and their strict readers, the tripwire,
+- `internal/ship`: `review.json`, `first-review.json` and `merge-gate.json` and their strict readers, the tripwire,
   `Push` and its push guard (`Guard` in `guard.go`, with `DefaultPushGuard` and the strict reader
   `ParsePushHeld`), `OpenPR`, the `Merge` hand-off, `Blocker`, and `Watch`/`LookOnce`, which look at a
   handed-over pull request's checks. The `jidoka push`, `pr`, `merge`, `verdict` and `gate`

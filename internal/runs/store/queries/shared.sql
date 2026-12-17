@@ -22,6 +22,9 @@ FROM run_stages
 WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id))
 ORDER BY run, position;
 
+-- name: ListJobReviews :many
+SELECT reviews FROM runs WHERE job_id = sqlc.arg(job_id) AND reviews IS NOT NULL ORDER BY seq, id;
+
 -- name: ListRunStages :many
 -- Has the columns of ListJobRunStages, so a row of either reads the same way.
 SELECT run, name, kind, state, outcome, tokens, cost, CAST(cost_unknown AS BIGINT) AS cost_unknown, duration_millis, error, agents, started_at
@@ -78,7 +81,7 @@ WHERE job_id = sqlc.arg(job_id) AND status = sqlc.arg(status) AND cancel_request
 -- Ends a running run, and ends none that stopped running meanwhile.
 UPDATE runs SET status = sqlc.arg(status), tokens = sqlc.arg(tokens), cost = sqlc.arg(cost), report = sqlc.arg(report), failed_step = sqlc.arg(failed_step), ended_at = sqlc.arg(ended_at),
   base_sha = sqlc.arg(base_sha), files_changed = sqlc.arg(files_changed), additions = sqlc.arg(additions), deletions = sqlc.arg(deletions),
-  route = sqlc.narg(route), holdout = sqlc.narg(holdout)
+  route = sqlc.narg(route), holdout = sqlc.narg(holdout), reviews = sqlc.narg(reviews)
 WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
 
 -- name: InsertPatch :exec

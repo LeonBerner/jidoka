@@ -55,6 +55,9 @@ type Completion struct {
 	// Route is the route.json the run's agent left, however the run ended.
 	// It is nil when the run left none.
 	Route *Route `json:"route,omitempty"`
+	// Reviews are the reviews the run's steps left in review.json, oldest
+	// first, however the run ended, with what was done about each.
+	Reviews []Review `json:"reviews,omitempty"`
 	// Holdout is the holdout.json jidoka holdout left, however the run ended.
 	// It is nil when the run left none, or none that is valid. The control
 	// plane keeps it only from an eval job's merge gate run.

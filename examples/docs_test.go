@@ -123,6 +123,11 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 				t.Fatalf("agent %q missing from examples/factory/agents", agent)
 			}
 		}
+		for _, file := range []string{"first-review.json", runnerv1.ReviewHistoryFile} {
+			if !strings.Contains(loaded.Agents["review"].Prompt, file) {
+				t.Fatalf("agents/review.md never tells the reviewer about %s", file)
+			}
+		}
 		for _, script := range []string{"checkout.sh", "check.sh", "review.sh", "revise.sh", "publish.sh", "merge-gate.sh", "lessons-write.sh"} {
 			if _, err := os.Stat(filepath.Join(root, "examples", "factory", "scripts", script)); err != nil {
 				t.Fatalf("script %q missing from examples/factory/scripts: %v", script, err)

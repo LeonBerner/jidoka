@@ -194,6 +194,22 @@ func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	return found, nil
 }
 
+// Reviews lists the reviews each of a job's runs reported, oldest run first. A
+// run that reported none is left out.
+func (s *Store) Reviews(ctx context.Context, jobID string) ([][]runnerv1.Review, error) {
+	rows, err := s.pool.ListJobReviews(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	byRun := make([][]runnerv1.Review, len(rows))
+	for i, row := range rows {
+		if err := json.Unmarshal([]byte(row.String), &byRun[i]); err != nil {
+			return nil, fmt.Errorf("decode stored reviews: %w", err)
+		}
+	}
+	return byRun, nil
+}
+
 // The stage at index i is the pipeline's step i.
 func (s *Store) Stages(ctx context.Context, runID string) ([]runnerv1.StageResult, error) {
 	rows, err := s.pool.ListRunStages(ctx, runID)

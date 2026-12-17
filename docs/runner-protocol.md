@@ -98,6 +98,13 @@ however it ended: the playbook and each principle by name and title, the reason 
 or, in `invalid` alone, why the file is not valid. A run that left none sends no `route`. The
 control plane refuses a completion whose route names no playbook and gives no reason, does both,
 or is larger than 64 KiB.
+`reviews` are the reviews the run's steps left in `$JIDOKA_DIR/review.json`, oldest first, however
+the run ended: the step, the commit it judged, the verdict, the summary and the findings. The runner
+looks after each step, and when `first-review.json` or `review.json` later holds the same review with
+other `addressed` or `reason` marks, it reports those marks. It masks secrets in every text before it
+cuts the text. The control plane refuses a completion with more than 16 reviews, more than 64 KiB of
+them, or one with no step, an unknown verdict or a head that is not a full commit SHA. It gives them to
+the job's later runs among their files, as `prompts/review-history.json`, and no merge depends on them.
 `holdout` is what `jidoka holdout` left in `$JIDOKA_DIR/holdout.json`, read once the run's steps
 end, however it ended: the pull request the held-out files came from, the files, the command,
 its exit code, whether it passed, and the end of its output, at most 16 KiB. A run that left

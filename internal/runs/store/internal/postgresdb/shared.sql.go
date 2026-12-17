@@ -168,8 +168,8 @@ func (q *Queries) ExpireRun(ctx context.Context, arg ExpireRunParams) (int64, er
 const finishRun = `-- name: FinishRun :execrows
 UPDATE runs SET status = $1, tokens = $2, cost = $3, report = $4, failed_step = $5, ended_at = $6,
   base_sha = $7, files_changed = $8, additions = $9, deletions = $10,
-  route = $11, holdout = $12
-WHERE id = $13 AND status = $14
+  route = $11, holdout = $12, reviews = $13
+WHERE id = $14 AND status = $15
 `
 
 type FinishRunParams = sqlitedb.FinishRunParams
@@ -189,6 +189,7 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, er
 		arg.Deletions,
 		arg.Route,
 		arg.Holdout,
+		arg.Reviews,
 		arg.ID,
 		arg.FromStatus,
 	)
@@ -711,6 +712,33 @@ func (q *Queries) ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobReviews = `-- name: ListJobReviews :many
+SELECT reviews FROM runs WHERE job_id = $1 AND reviews IS NOT NULL ORDER BY seq, id
+`
+
+func (q *Queries) ListJobReviews(ctx context.Context, jobID string) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listJobReviews, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []sql.NullString
+	for rows.Next() {
+		var reviews sql.NullString
+		if err := rows.Scan(&reviews); err != nil {
+			return nil, err
+		}
+		items = append(items, reviews)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

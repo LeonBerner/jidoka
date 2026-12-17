@@ -25,6 +25,10 @@ pull request they open, and what runners and forges report.
   retry policies (`retry.go`), and the jobs store applies [`jobs.Decide`](../jobs/AGENTS.md).
   `advance` is the one path a run is queued through, and it queues none before `Job.RetryAt`
   (`retry_test.go`, `durable_test.go`).
+- A run gets the reviews the runs of its job before it reported as `prompts/review-history.json`
+  (`reviews.go`), and a job's first run gets no such file. They are claims for the next reviewer and
+  never reach the hand-off, so they cannot change the verdict the merge reads
+  ([ADR 0025](../../docs/adr/0025-a-review-is-told-what-earlier-reviews-found.md), `reviews_test.go`).
 - A run keeps the factory, the settings and the project overlay it was queued with. `Reload`
   changes only runs queued after it. Forges and PR Steward's retries are read live
   (`snapshot_test.go`, `retry_test.go`, `overlay_test.go`).

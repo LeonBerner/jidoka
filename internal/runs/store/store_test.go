@@ -141,6 +141,7 @@ func TestFinishRecordsTheResultAndWhatTheRunSaved(t *testing.T) {
 		Tokens:     &tokens,
 		Cost:       &cost,
 		Patch:      []byte("diff"),
+		Reviews:    []runnerv1.Review{{Step: "review", Verdict: runnerv1.ReviewAccepted, Summary: "Fine \x00."}},
 		FailedStep: "test",
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "test", HeadSHA: "abc", BaseRef: "main", Patch: []byte("cp"), ControlFiles: map[string]string{"a": "b"}},
 		Stages: []runnerv1.StageResult{
@@ -163,6 +164,13 @@ func TestFinishRecordsTheResultAndWhatTheRunSaved(t *testing.T) {
 	checkpoint, err := f.store.Checkpoint(t.Context(), runID)
 	if err != nil || checkpoint.HeadSHA != "abc" || checkpoint.ControlFiles["a"] != "b" {
 		t.Fatalf("checkpoint = %+v, err = %v", checkpoint, err)
+	}
+	reviews, err := f.store.Reviews(t.Context(), "job-1")
+	if err != nil || len(reviews) != 1 || len(reviews[0]) != 1 || reviews[0][0].Summary != "Fine \x00." {
+		t.Fatalf("reviews = %+v, err = %v", reviews, err)
+	}
+	if reviews, err := f.store.Reviews(t.Context(), "job-2"); err != nil || len(reviews) != 0 {
+		t.Fatalf("another job's reviews = %+v, err = %v", reviews, err)
 	}
 	history, err := f.store.ForJob(t.Context(), "job-1")
 	if err != nil || len(history) != 1 || len(history[0].Stages) != 2 || history[0].Stages[0].Name != "checkout" || history[0].Stages[1].Name != "test" ||
