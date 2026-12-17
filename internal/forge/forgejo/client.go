@@ -68,6 +68,10 @@ func (c *client) do(ctx context.Context, method, path string, query url.Values, 
 // An answer over maxResponseBytes is an error, so no caller of send reads half of
 // one.
 func (c *client) send(ctx context.Context, method, path string, query url.Values, body any, accept string) ([]byte, error) {
+	return c.sendWith(ctx, method, path, query, body, http.Header{"Accept": {accept}})
+}
+
+func (c *client) sendWith(ctx context.Context, method, path string, query url.Values, body any, header http.Header) ([]byte, error) {
 	address := c.api + path
 	if len(query) > 0 {
 		address += "?" + query.Encode()
@@ -84,8 +88,8 @@ func (c *client) send(ctx context.Context, method, path string, query url.Values
 	if err != nil {
 		return nil, err
 	}
+	request.Header = header
 	request.Header.Set("Authorization", "token "+c.token)
-	request.Header.Set("Accept", accept)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -239,12 +243,11 @@ type (
 		Body string `json:"body"`
 	}
 
-	combinedStatus struct {
-		Statuses []struct {
-			Context   string `json:"context"`
-			Status    string `json:"status"`
-			TargetURL string `json:"target_url"`
-		} `json:"statuses"`
+	commitStatus struct {
+		Context     string `json:"context"`
+		Status      string `json:"status"`
+		TargetURL   string `json:"target_url"`
+		Description string `json:"description"`
 	}
 
 	review struct {
@@ -357,6 +360,19 @@ func (c *client) pull(ctx context.Context, repo forge.RepoRef, number int) (pull
 	var found pull
 	err := c.do(ctx, http.MethodGet, fmt.Sprintf("%s/pulls/%d", repoPath(repo), number), nil, nil, &found)
 	return found, err
+}
+
+func (c *client) headStatuses(ctx context.Context, repo forge.RepoRef, number int) ([]commitStatus, error) {
+	found, err := c.pull(ctx, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	var combined struct {
+		Statuses []commitStatus `json:"statuses"`
+	}
+	path := repoPath(repo) + "/commits/" + url.PathEscape(found.Head.SHA) + "/status"
+	err = c.do(ctx, http.MethodGet, path, url.Values{"limit": {"100"}}, nil, &combined)
+	return combined.Statuses, err
 }
 
 func (c *client) comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {

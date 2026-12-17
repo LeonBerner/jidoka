@@ -85,7 +85,9 @@ and at the look for the first.
 
 The search leaves out transient forge errors, which return the watch for the next look, a pull
 request a person merges or closes, which ends the watch, and a custom base branch, which changes
-only messages. It checks the third property on watches that name a head, because the control plane
+only messages. What a failed check printed (`CheckOutput`) is left out too: the engine reads it after
+the look has offered the fix run, only for the run's prompt, and a failure to read it changes nothing
+else. It checks the third property on watches that name a head, because the control plane
 names the merge gate run's head in every watch it starts, which the engine test checks.
 
 The search takes the forge's word for each head's parents and for which commits are on the base

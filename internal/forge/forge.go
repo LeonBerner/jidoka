@@ -17,6 +17,10 @@ type Forge interface {
 	FindPR(ctx context.Context, repo RepoRef, branch string) (*PR, error)
 	PullRequest(ctx context.Context, repo RepoRef, number int) (PullRequest, error)
 	Checks(ctx context.Context, repo RepoRef, number int) ([]Check, error)
+	// CheckOutput reads what a check of a pull request's head printed, named
+	// by its Name and Link. It returns ErrNoCheckOutput when the forge has
+	// nothing. Any other error may come with the part that was read.
+	CheckOutput(ctx context.Context, repo RepoRef, number int, check Check) (CheckOutput, error)
 	// UnmetRules says, in words, which reviews and checks the base branch's rules
 	// still want of a pull request. It is asked apart from the merge state, which
 	// may leave out what Jidoka's own account could bypass. A forge that never

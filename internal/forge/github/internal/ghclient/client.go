@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -128,6 +129,14 @@ func (c *Client) run(ctx context.Context, repository, operation string, input []
 }
 
 func (c *Client) runUntil(ctx context.Context, repository, operation string, input []byte, args ...string) ([]byte, error) {
+	// Some commands print their answer and still exit non-zero, such as gh pr
+	// checks while checks are pending, so stdout comes back with the error.
+	var stdout limitedBuffer
+	err := c.runInto(ctx, repository, operation, input, &stdout, args...)
+	return stdout.Bytes(), err
+}
+
+func (c *Client) runInto(ctx context.Context, repository, operation string, input []byte, stdout io.Writer, args ...string) error {
 	sem := c.sem
 	if sem == nil {
 		sem = ghProcessSem
@@ -136,11 +145,11 @@ func (c *Client) runUntil(ctx context.Context, repository, operation string, inp
 	case sem <- struct{}{}:
 		defer func() { <-sem }()
 	case <-ctx.Done():
-		return nil, &Error{Kind: classify(ctx, nil, ctx.Err()), Operation: operation, Detail: sanitize([]byte(ctx.Err().Error())), Err: ctx.Err()}
+		return &Error{Kind: classify(ctx, nil, ctx.Err()), Operation: operation, Detail: sanitize([]byte(ctx.Err().Error())), Err: ctx.Err()}
 	}
 	environment, err := c.environment(ctx, repository)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	command := exec.CommandContext(ctx, c.executable, args...)
 	command.WaitDelay = commandWaitDelay
@@ -148,20 +157,17 @@ func (c *Client) runUntil(ctx context.Context, repository, operation string, inp
 	if input != nil {
 		command.Stdin = bytes.NewReader(input)
 	}
-	var stdout limitedBuffer
 	var stderr bytes.Buffer
-	command.Stdout, command.Stderr = &stdout, &stderr
+	command.Stdout, command.Stderr = stdout, &stderr
 	err = command.Run()
 	if err == nil {
-		return stdout.Bytes(), nil
+		return nil
 	}
 	detail := sanitize(stderr.Bytes())
 	if detail == "" {
 		detail = sanitize([]byte(err.Error()))
 	}
-	// Some commands print their answer and still exit non-zero, such as gh pr
-	// checks while checks are pending, so stdout comes back with the error.
-	return stdout.Bytes(), &Error{Kind: classify(ctx, stderr.Bytes(), err), Operation: operation, Detail: detail, Err: err}
+	return &Error{Kind: classify(ctx, stderr.Bytes(), err), Operation: operation, Detail: detail, Err: err}
 }
 
 func classify(ctx context.Context, stderr []byte, err error) ErrorKind {

@@ -30,6 +30,8 @@ type Host interface {
 	Discuss(number int, reviews []Review, comments []forge.ReviewComment)
 	// SetCommits sets a pull request's commits, which the forge links.
 	SetCommits(number int, commits ...forge.Commit)
+	// FailCheck gives a pull request's head a failed CI job with that log.
+	FailCheck(number int, log string) forge.Check
 	AddAccount(login string) string
 	RenameAccount(id, login string)
 	// SetPermission sets what the account with an ID may do on Repo.
@@ -80,6 +82,7 @@ var cases = []struct {
 	{"BlobsAndFileReadTheRepositorysCommits", blobsAndFile},
 	{"ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst", reviewComments},
 	{"PullCommitsNameTheirAuthors", pullCommits},
+	{"CheckOutputReadsTheLogOfAFailedCheck", checkOutput},
 	{"AccountByIDFollowsARename", accountRename},
 	{"PermissionIsTheAccountsAndNotTheLogins", permissions},
 	{"CommentsAndLabelsGoOnThePullRequest", commentsAndLabels},
@@ -119,6 +122,19 @@ func closeRefused(t *testing.T, h Host) {
 	h.RefuseBranchDeletion(refusal)
 	if err := h.Forge().Close(t.Context(), h.Repo(), number); !forge.IsPermanent(err) || !strings.Contains(err.Error(), refusal) {
 		t.Fatalf("Close = %v (%s), want a permanent failure that says %q", err, forge.KindOf(err), refusal)
+	}
+}
+
+func checkOutput(t *testing.T, h Host) {
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	check := h.FailCheck(number, "\x1b[31m--- FAIL: TestAdd\x1b[0m\n    add_test.go:7: got 3\n")
+	output, err := h.Forge().CheckOutput(t.Context(), h.Repo(), number, check)
+	if err != nil || output.Truncated || !strings.Contains(output.Log, "--- FAIL: TestAdd") || !strings.Contains(output.Log, "add_test.go:7: got 3\n") {
+		t.Fatalf("CheckOutput = %+v, %v", output, err)
+	}
+	unknown := forge.Check{Name: "another", Link: "https://ci.example.test/1"}
+	if output, err := h.Forge().CheckOutput(t.Context(), h.Repo(), number, unknown); !errors.Is(err, forge.ErrNoCheckOutput) || !output.Empty() {
+		t.Fatalf("CheckOutput of a check the head lacks = %+v, %v", output, err)
 	}
 }
 

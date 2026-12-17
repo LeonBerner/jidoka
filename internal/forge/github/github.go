@@ -83,6 +83,11 @@ func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]f
 	return checks, nil
 }
 
+func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error) {
+	output, err := f.client.CheckOutput(ctx, repo.Path(), number, check.Name, check.Link)
+	return output, classify(err)
+}
+
 // UnmetRules reads the review decision and the required checks. GitHub does not
 // say whether mergeStateStatus, which PullRequest reads, counts a rule that the
 // account asking may bypass.

@@ -270,7 +270,8 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		maxRetries := policy.Retries
 		if maxRetries > 0 && job.Retried[jobs.ChecksFailed] < maxRetries {
 			attempt := job.Retried[jobs.ChecksFailed] + 1
-			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, job.BaseBranch, look.Steward)
+			printed := e.checkOutput(ctx, host, repo, number, job.ID, look.Steward)
+			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, job.BaseBranch, look.Steward, printed)
 			_, requeued, err := e.Store.StewardRequeue(ctx, job, jobstore.StewardRequeueRequest{
 				Retry:  policy,
 				Prompt: prompt,
@@ -344,6 +345,24 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		shipped.Failed = true
 	}
 	return e.setShipping(ctx, job, shipped)
+}
+
+// checkOutputTimeout bounds how long a fix run waits for what its check printed.
+const checkOutputTimeout = 20 * time.Second
+
+// checkOutput quotes what the failed check printed, or is empty. A fix run goes
+// out without it, so a failure is only logged.
+func (e *Engine) checkOutput(ctx context.Context, host forge.Forge, repo forge.RepoRef, number int, jobID string, s *ship.Steward) string {
+	if s.Reason != ship.StewardCheckFailed {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, checkOutputTimeout)
+	defer cancel()
+	output, err := host.CheckOutput(ctx, repo, number, forge.Check{Name: s.Check, Link: s.Link})
+	if err != nil && !errors.Is(err, forge.ErrNoCheckOutput) {
+		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: read the output of check %q: %v\n", jobID, number, s.Check, err)
+	}
+	return ship.QuoteCheckOutput(output)
 }
 
 // closeEvalPR closes an eval job's pull request and deletes its branch, so no
@@ -450,7 +469,8 @@ func stewardSummary(number, attempt, maxRetries int, baseBranch string, s *ship.
 }
 
 // fallbackURL links the pull request when the look did not report its URL.
-func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBranch string, s *ship.Steward) string {
+// printed is what the failed check printed, quoted, or empty.
+func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBranch string, s *ship.Steward, printed string) string {
 	prURL := s.PRURL
 	if prURL == "" {
 		prURL = fallbackURL
@@ -469,6 +489,9 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 			fmt.Fprintf(&b, "Pull request #%d (%s) failed CI check %q (%s).\n\n", number, prURL, s.Check, s.Link)
 		} else {
 			fmt.Fprintf(&b, "Pull request #%d (%s) failed CI check %q.\n\n", number, prURL, s.Check)
+		}
+		if printed != "" {
+			b.WriteString(printed + "\n\n")
 		}
 		b.WriteString("Follow these steps on this pull request branch to bring it back to green:\n")
 		b.WriteString(mergeStep)

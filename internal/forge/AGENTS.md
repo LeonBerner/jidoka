@@ -37,6 +37,13 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
 - `Blobs` reads every path's blob ID at the one commit it names, and leaves out a path with no
   file there; `File` answers `ErrNoFile` for one (contract case
   `BlobsAndFileReadTheRepositorysCommits`).
+- `CheckOutput` is raw: neither masked nor cut to a prompt's size, and the change's own code may have
+  written it. Only `ship.QuoteCheckOutput` puts it in a prompt. A forge that has nothing answers
+  `ErrNoCheckOutput`, and any other error comes with the part that was read (contract case
+  `CheckOutputReadsTheLogOfAFailedCheck`, `TestCheckOutputKeepsTheAnnotationsWhenTheLogIsGone`).
+- A GitHub Actions log does not say which step a line is from, so `stepLines` goes by the step's times
+  (`TestCheckOutputOfAnActionsJobIsItsFailedSteps`). `gh` prints a log with colors only with
+  `--allow-escape-sequences`, which older versions do not know.
 - Every comment Jidoka posts, through a `Forge`, a `Step` or a tracker, ends with `forge.Marker`,
   so its own comments never read as a person's, whichever account posted them
   (`CommentsAndLabelsGoOnThePullRequest`).

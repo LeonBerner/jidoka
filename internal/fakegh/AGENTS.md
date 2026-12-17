@@ -22,6 +22,7 @@ A fake `gh` command for tests.
   and a color that is not six hex digits are refused with HTTP 422.
 - `SetAccount` gives GitHub an account, which `users/{login}` finds in any case and
   `user/{id}` finds by ID. Setting another login for the same ID renames it.
+- A job's log with colors is refused without `--allow-escape-sequences`, as `gh` does.
 - `Install` uses `t.Setenv`, so a test that installs it cannot call `t.Parallel`.
 - `Calls` and `Tokens` record each command line and its `GH_TOKEN`, so a test can check which
   token a call used. `Writes` records each API call that is not a read with its JSON body.

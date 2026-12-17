@@ -15,6 +15,8 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
 - Repository checks (`checks.go`): `ParseRepositoryChecks`, which reads `.jidoka/checks.yaml`, and
   `RunChecks`, which runs every check and writes `checks.json`. `jidoka check` runs this code inside
   a step.
+- What a failed check printed, as a fix run's prompt quotes it (`QuoteCheckOutput` in
+  `check_output.go`).
 - Formal checks: `ParseFormalCheck`, which reads the front matter of
   `.jidoka/verify/<name>/SKILL.md`, `Verify`, which runs the checks a change touches and writes
   `verify.json`, and its strict reader. `jidoka verify` runs this code inside a step.
@@ -74,6 +76,8 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
   A command is only the first line of a counted person's comment. A bot's is a finding, and so is
   anything else it writes, and a text with `forge.Marker` is never read. `Batch.Wait` means the
   pull request must not merge yet (`comments_test.go`).
+- `QuoteCheckOutput` masks before it cuts, so no part of a secret is left at the cut, and puts all a
+  check printed in one code fence that nothing in it can close (`check_output_test.go`).
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
 
 ## Tests
