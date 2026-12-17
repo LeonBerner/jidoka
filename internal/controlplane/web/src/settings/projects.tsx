@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
@@ -112,7 +113,37 @@ function ProjectCap({ project, busy, saving, onSave }: { project: Project; busy:
   </form>;
 }
 
-function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap }: { projects: Project[]; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean> }) {
+// A home repository has none itself, so only a project without one can be chosen,
+// and a project that others name shows how many do instead. config.yaml's
+// projects are changed there.
+function HomeRepository({ project, projects, busy, saving, onSave }: { project: Project; projects: Project[]; busy: boolean; saving: boolean; onSave: (repository: string, home: string) => Promise<boolean> }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const home = draft ?? project.home;
+  const users = projects.filter(other => other.home === project.repository).length;
+  const choices = projects.filter(other => other.repository !== project.repository && !other.home).map(other => other.repository);
+  if (users > 0) return <span className="text-xs text-text-secondary">Home repository of {users} {users === 1 ? "project" : "projects"}</span>;
+  if (project.source !== ProjectSource.APP) {
+    return project.home ? <span className="text-xs break-words text-text-secondary">Home repository: {project.home}</span> : null;
+  }
+  if (!choices.length && !project.home) return null;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (await onSave(project.repository, home)) setDraft(null);
+  }
+  return <form onSubmit={submit} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="w-full text-xs text-text-secondary" aria-hidden="true">Home repository</span>
+    <Select aria-label={`Home repository for ${project.repository}`} value={home} onChange={(event: ChangeEvent<HTMLSelectElement>) => setDraft(event.target.value)} disabled={busy} className="w-auto max-w-full">
+      <option value="">None</option>
+      {choices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+    </Select>
+    {home !== project.home && <Button type="submit" size="sm" disabled={busy} aria-busy={saving || undefined} aria-label={`Save home repository for ${project.repository}`}>
+      {saving ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Save aria-hidden="true" />}
+      {saving ? "Saving" : "Save"}
+    </Button>}
+  </form>;
+}
+
+function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap, onSetHome }: { projects: Project[]; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean>; onSetHome: (repository: string, home: string) => Promise<boolean> }) {
   return <Table label="Projects">
     <TableHeader className="static">
       <TableRow>
@@ -131,6 +162,7 @@ function ProjectsTable({ projects, busy, busyAction, onRemove, onSetCap }: { pro
               <span className="font-medium break-words">{project.repository}</span>
               <span className="text-xs text-text-secondary sm:hidden">{source}</span>
               {project.problem && <span className="text-xs text-pretty text-(--status-stopped-fg)">{sentence(project.problem)}</span>}
+              <HomeRepository project={project} projects={projects} busy={busy} saving={busyAction === `home:${project.repository}`} onSave={onSetHome} />
             </div>
           </TableCell>
           <TableCell className="text-text-secondary max-sm:hidden">{source}</TableCell>
@@ -182,10 +214,12 @@ function useProjectChanges() {
   const addProject = useWrite(SetupService.method.addProject, { invalidates: [] });
   const removeProject = useWrite(SetupService.method.removeProject, { invalidates: [] });
   const setProjectCap = useWrite(SetupService.method.setProjectCap, { invalidates: [] });
+  const setProjectHome = useWrite(SetupService.method.setProjectHome, { invalidates: [] });
   const [actionError, setActionError] = useState("");
   const busyAction = addProject.isPending ? "add"
     : removeProject.isPending ? `remove:${removeProject.variables?.repository}`
     : setProjectCap.isPending ? `cap:${setProjectCap.variables?.repository}`
+    : setProjectHome.isPending ? `home:${setProjectHome.variables?.repository}`
     : "";
 
   async function change(request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
@@ -206,12 +240,13 @@ function useProjectChanges() {
     add: (repository: string) => change(() => addProject.mutateAsync({ repository })),
     remove: (repository: string) => change(() => removeProject.mutateAsync({ repository })),
     setCap: (repository: string, maxRunningJobs?: number) => change(() => setProjectCap.mutateAsync({ repository, maxRunningJobs })),
+    setHome: (repository: string, home: string) => change(() => setProjectHome.mutateAsync({ repository, home })),
   };
 }
 
 export function ProjectsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
-  const { actionError, busyAction, add, remove, setCap } = useProjectChanges();
+  const { actionError, busyAction, add, remove, setCap, setHome } = useProjectChanges();
   const busy = Boolean(busyAction);
   const projects = setup?.projects || [];
   const loading = !setup && !loadError;
@@ -229,11 +264,12 @@ export function ProjectsPage() {
     {setup && <section aria-label="Projects" className="flex flex-col gap-6">
       <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">
         A project is a repository Jidoka can work on.{setup.installUrl && " The GitHub App must be installed on it first."}
+        {" "}A project's home repository is another project that holds the instructions, skills and docs several projects share.
       </p>
       <AddProject busy={busy} adding={busyAction === "add"} onAdd={add} />
       {actionError && <ErrorBanner message={actionError} />}
       {projects.length > 0
-        ? <ProjectsTable projects={projects} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} />
+        ? <ProjectsTable projects={projects} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetHome={setHome} />
         : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
     </section>}
   </>;

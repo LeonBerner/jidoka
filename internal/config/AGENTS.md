@@ -22,6 +22,10 @@ Loading and checking `config.yaml` for the control plane and `runner.yaml` for r
 - An E2B runner's `E2B_API_KEY` stays with the runner. `LoadRunner` refuses it in `env`, which
   every step gets, and `JIDOKA_PROXY_SECRET` in `env` or `docker.env` on any runner
   (`TestLoadRunnerRejectsInvalidConfiguration`).
+- `CheckHomes` is the one check of home repositories: each is a project, and has none itself.
+  `LoadConfig` runs it on the repositories the file lists
+  (`TestProjectsRejectAHomeRepositoryThatCannotBeOne`), and the control plane on those and the ones
+  added in the web app together.
 - Relative paths resolve from the config file's directory, not the working directory.
 - `server.trusted_proxies` refuses a public range wider than a /16 of IPv4 or a /32 of IPv6,
   which would let everyone in it name any address, and reads an IPv4 range written as IPv6, or by

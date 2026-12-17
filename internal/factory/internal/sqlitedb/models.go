@@ -30,4 +30,5 @@ type Project struct {
 	AddedBy        string
 	AddedAt        string
 	MaxRunningJobs sql.NullInt64
+	Home           string
 }

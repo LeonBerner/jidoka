@@ -17,16 +17,22 @@ type Project struct {
 	AddedAt time.Time `json:"added_at"`
 	// MaxRunningJobs is nil when any number may run at once.
 	MaxRunningJobs *int `json:"max_running_jobs,omitempty"`
+	// Home is the project's home repository, and empty when it has none.
+	Home string `json:"home,omitempty"`
 }
 
 func (s *Store) Projects(ctx context.Context) ([]Project, error) {
-	rows, err := s.pool.ListProjects(ctx)
+	return listProjects(ctx, s.pool)
+}
+
+func listProjects(ctx context.Context, queries queries) ([]Project, error) {
+	rows, err := queries.ListProjects(ctx)
 	if err != nil {
 		return nil, err
 	}
 	projects := make([]Project, 0, len(rows))
 	for _, row := range rows {
-		project := Project{Repo: row.Repo, AddedBy: row.AddedBy}
+		project := Project{Repo: row.Repo, AddedBy: row.AddedBy, Home: row.Home}
 		if at := parseStamp(row.AddedAt); at != nil {
 			project.AddedAt = *at
 		}
@@ -44,10 +50,44 @@ func (s *Store) AddProject(ctx context.Context, repo, by string) error {
 	return s.pool.InsertProject(ctx, sqlitedb.InsertProjectParams{Repo: repo, AddedBy: by, AddedAt: database.Stamp(s.now())})
 }
 
-// RemoveProject reports whether there was one to remove.
-func (s *Store) RemoveProject(ctx context.Context, repo string) (bool, error) {
-	removed, err := s.pool.DeleteProject(ctx, repo)
-	return removed > 0, err
+// RemoveProject reports whether there was one to remove. An error from check,
+// which gets the projects that are left, keeps the project.
+func (s *Store) RemoveProject(ctx context.Context, repo string, check func(left []Project) error) (bool, error) {
+	return s.changeProjects(ctx, check, func(queries queries) (int64, error) { return queries.DeleteProject(ctx, repo) })
+}
+
+// SetProjectHome sets a repository's home repository, or clears it when home
+// is empty. It reports whether the web app added the repository, which is the
+// only kind whose home repository is stored here. An error from check, which
+// gets the projects as they would be, changes nothing.
+func (s *Store) SetProjectHome(ctx context.Context, repo, home string, check func(next []Project) error) (bool, error) {
+	return s.changeProjects(ctx, check, func(queries queries) (int64, error) {
+		return queries.SetProjectHome(ctx, sqlitedb.SetProjectHomeParams{Home: home, Repo: repo})
+	})
+}
+
+// changeProjects keeps a change only when check accepts the projects after it.
+// Two changes at once run one after the other, so neither can pass its check
+// on what the other is about to change.
+func (s *Store) changeProjects(ctx context.Context, check func([]Project) error, change func(queries) (int64, error)) (bool, error) {
+	found := false
+	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
+		queries := s.bind(tx)
+		if err := queries.LockProjects(ctx); err != nil {
+			return err
+		}
+		changed, err := change(queries)
+		if err != nil || changed == 0 {
+			return err
+		}
+		found = true
+		projects, err := listProjects(ctx, queries)
+		if err != nil {
+			return err
+		}
+		return check(projects)
+	})
+	return found && err == nil, err
 }
 
 // SetProjectCap sets how many of a repository's jobs may run at once, or lets

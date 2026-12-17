@@ -183,7 +183,7 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT repo, added_by, added_at, max_running_jobs FROM projects ORDER BY LOWER(repo), repo
+SELECT repo, added_by, added_at, max_running_jobs, home FROM projects ORDER BY LOWER(repo), repo
 `
 
 func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
@@ -200,6 +200,7 @@ func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
 			&i.AddedBy,
 			&i.AddedAt,
 			&i.MaxRunningJobs,
+			&i.Home,
 		); err != nil {
 			return nil, err
 		}
@@ -243,6 +244,17 @@ func (q *Queries) ListStaleSnapshots(ctx context.Context, arg ListStaleSnapshots
 	return items, nil
 }
 
+const lockProjects = `-- name: LockProjects :exec
+UPDATE projects SET home = home
+`
+
+// Takes every row's lock, so changes that are checked against the other
+// projects run one after another.
+func (q *Queries) LockProjects(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, lockProjects)
+	return err
+}
+
 const setProjectCap = `-- name: SetProjectCap :execrows
 UPDATE projects SET max_running_jobs = $1 WHERE LOWER(repo) = LOWER($2)
 `
@@ -251,6 +263,20 @@ type SetProjectCapParams = sqlitedb.SetProjectCapParams
 
 func (q *Queries) SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setProjectCap, arg.MaxRunningJobs, arg.Repo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setProjectHome = `-- name: SetProjectHome :execrows
+UPDATE projects SET home = $1 WHERE LOWER(repo) = LOWER($2)
+`
+
+type SetProjectHomeParams = sqlitedb.SetProjectHomeParams
+
+func (q *Queries) SetProjectHome(ctx context.Context, arg SetProjectHomeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProjectHome, arg.Home, arg.Repo)
 	if err != nil {
 		return 0, err
 	}

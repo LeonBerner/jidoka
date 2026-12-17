@@ -276,6 +276,12 @@ _Avoid_: issue source, ticketing system
 A repository Jidoka is allowed to work on.
 _Avoid_: repo (in UI copy), workspace
 
+**Home repository**:
+The repository that holds the instructions, skills and docs several projects share. It is a project
+itself, has no home repository of its own, and each project that uses it names it with `home`.
+_Avoid_: home (alone in UI copy, where **Home** is a page of the web app, and since a step has a
+home directory too), hub, parent repository
+
 **Project cap**:
 How many of a project's jobs may run at once, set with `max_running_jobs`. A job holds one of
 its project's places from when a runner claims its run until it stops working or waiting at a

@@ -31,5 +31,6 @@ mark the old one superseded; do not edit or delete it.
 | [0023](0023-warm-workspaces-on-kubernetes-are-images.md) | A Kubernetes runner keeps warm workspaces as images in the operator's registry, pushed by the runner and copied by an init container |
 | [0024](0024-the-forge-decides-who-may-have-jidoka-write.md) | The forge decides who may have Jidoka write: every job acts for someone, and one check asks the forge about them before Jidoka starts, approves, pushes or merges |
 | [0025](0025-a-review-is-told-what-earlier-reviews-found.md) | Each run reports its reviews, and later runs of the job get them as claims to check, the merge gate run included; the merge still reads only the review its own run wrote |
+| [0026](0026-one-repository-per-job-and-a-home-repository.md) | A job keeps one repository: work across repositories is linked jobs, the operator names a project's home repository in `config.yaml`, other repositories are read-only, and a trigger may choose its linked jobs at run time |
 
 Name a new record `NNNN-short-title.md` with the next number.

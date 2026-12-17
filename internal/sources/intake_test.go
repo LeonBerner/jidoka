@@ -109,7 +109,7 @@ func TestAssignAcceptsARepositoryAddedInTheApp(t *testing.T) {
 	if job, created, err := intake.Assign(ctx, request, "alice"); err != nil || !created || job.Repo != "owner/added" {
 		t.Fatalf("job = %+v, created = %v, err = %v", job, created, err)
 	}
-	if _, err := intake.FactoryStore.RemoveProject(ctx, "owner/added"); err != nil {
+	if _, err := intake.FactoryStore.RemoveProject(ctx, "owner/added", func([]factory.Project) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	request.Key = "r2"
