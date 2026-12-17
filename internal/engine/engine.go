@@ -333,7 +333,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		message := missingPipelineMessage(claim.Job.Agent)
 		return nil, e.refuse(ctx, claim.Run.ID, message)
 	}
-	part, ok := runPart(pipeline.WithOverride(claim.Job.Harness, claim.Job.Model), claim.Run)
+	part, ok := runPart(pipeline.WithOverride(claim.Job.Override), claim.Run)
 	if !ok {
 		message := fmt.Sprintf("Pipeline %q no longer has a merge gate run, so nothing judges the pull request.", claim.Job.Agent)
 		return nil, e.refuse(ctx, claim.Run.ID, message)

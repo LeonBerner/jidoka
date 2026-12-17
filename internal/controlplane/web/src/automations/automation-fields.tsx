@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdvisorInput, EffortSelect } from "../agent-option-fields";
 import { harnessLabel } from "../agents";
 import { automationHarnesses } from "../automations";
 import type { DeclaredInput } from "../new-job";
@@ -116,6 +117,12 @@ export function AutomationFields({ mode, creating = false, flow, onlineHarnesses
       </Field>
       <Field label="Model" optional>
         <Input id={`${prefix}-model`} value={form.model} onChange={(event: ChangeEvent<HTMLInputElement>) => set("model")(event.target.value)} placeholder="Harness default" disabled={pending} />
+      </Field>
+      <Field label="Effort" optional>
+        <EffortSelect id={`${prefix}-effort`} harness={form.harness} value={form.effort} onValue={set("effort")} disabled={pending} />
+      </Field>
+      <Field label="Advisor" optional>
+        <AdvisorInput id={`${prefix}-advisor`} harness={form.harness} value={form.advisor} onValue={set("advisor")} onKeyDown={onShortcut} disabled={pending} />
       </Field>
     </div>
     {editor && <div className="grid gap-3 sm:grid-cols-2">

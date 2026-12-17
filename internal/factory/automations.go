@@ -13,22 +13,22 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
 // SavedAutomation is an automation created in the web app or API. Automations
 // in factory/automations/*.md live on disk and are Automation values.
 type SavedAutomation struct {
-	Name       string            `json:"name"`
-	Repo       string            `json:"repo"`
-	BaseBranch string            `json:"base_branch,omitempty"`
-	Pipeline   string            `json:"pipeline"`
-	Prompt     string            `json:"prompt"`
-	Schedule   string            `json:"schedule,omitempty"`
-	Timezone   string            `json:"timezone,omitempty"`
-	Harness    string            `json:"harness,omitempty"`
-	Model      string            `json:"model,omitempty"`
-	RunsOn     []string          `json:"runs_on,omitempty"`
-	Vars       map[string]string `json:"vars,omitempty"`
+	Name       string `json:"name"`
+	Repo       string `json:"repo"`
+	BaseBranch string `json:"base_branch,omitempty"`
+	Pipeline   string `json:"pipeline"`
+	Prompt     string `json:"prompt"`
+	Schedule   string `json:"schedule,omitempty"`
+	Timezone   string `json:"timezone,omitempty"`
+	harness.Override
+	RunsOn []string          `json:"runs_on,omitempty"`
+	Vars   map[string]string `json:"vars,omitempty"`
 	// CreatedBy is the ID of the user the automation acts for: the person
 	// who saved it, or the owner of the token they saved it with. It is empty
 	// for one saved with a token made on the host.
@@ -46,8 +46,7 @@ func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
 		Prompt:     row.Prompt,
 		Schedule:   row.Schedule,
 		Timezone:   row.Timezone,
-		Harness:    row.Harness,
-		Model:      row.Model,
+		Override:   harness.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
 		RunsOn:     splitLabels(row.RunsOn),
 		CreatedBy:  row.CreatedBy,
 	}
@@ -122,6 +121,8 @@ func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 		Timezone:   a.Timezone,
 		Harness:    a.Harness,
 		Model:      a.Model,
+		Effort:     a.Effort,
+		Advisor:    a.Advisor,
 		RunsOn:     runsOn,
 		Vars:       vars,
 		CreatedBy:  a.CreatedBy,
@@ -149,6 +150,8 @@ func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 		Timezone:   a.Timezone,
 		Harness:    a.Harness,
 		Model:      a.Model,
+		Effort:     a.Effort,
+		Advisor:    a.Advisor,
 		RunsOn:     runsOn,
 		Vars:       vars,
 		CreatedBy:  a.CreatedBy,

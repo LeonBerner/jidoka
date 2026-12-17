@@ -16,7 +16,7 @@ import { PipelineService, type Pipeline, type StepDefinition } from "@/gen/jidok
 import { durationMillis } from "@/lib/timestamp";
 import { cn, focusRing, pressable } from "@/lib/utils";
 import { AgentBadges } from "../agent-badge";
-import { harnessLabel } from "../agents";
+import { agentOptions, harnessLabel } from "../agents";
 import { HarnessMark } from "../harness-mark";
 import { Section } from "../job/section";
 import { errorText, useRetry } from "../query";
@@ -31,14 +31,15 @@ import { kindOf } from "./step-kinds";
 
 function PipelineBadges({ pipeline, isDefault }: { pipeline: Pipeline; isDefault: boolean }) {
   const timeout = durationShort(durationMillis(pipeline.timeout));
-  if (!isDefault && !pipeline.extends && !pipeline.harness && !pipeline.model && !timeout) return null;
+  const choices = [pipeline.model, ...agentOptions(pipeline)].filter(Boolean).join(" · ");
+  if (!isDefault && !pipeline.extends && !pipeline.harness && !choices && !timeout) return null;
   return <p data-pipeline-badges className="flex min-w-0 flex-wrap items-center gap-2">
     {isDefault && <Badge>Default</Badge>}
     {pipeline.extends && <Badge><GitFork aria-hidden="true" />Extends <Code className="bg-transparent px-0">{pipeline.extends}</Code></Badge>}
-    {(pipeline.harness || pipeline.model) && <Badge data-override>
+    {(pipeline.harness || choices) && <Badge data-override>
       {pipeline.harness && <HarnessMark harness={pipeline.harness} />}
-      {pipeline.harness ? harnessLabel(pipeline.harness) : "Model override"}
-      {pipeline.model && <span className="min-w-0 truncate font-mono font-normal">{pipeline.model}</span>}
+      {pipeline.harness ? harnessLabel(pipeline.harness) : pipeline.model ? "Model override" : "Override"}
+      {choices && <span className="min-w-0 truncate font-mono font-normal">{choices}</span>}
     </Badge>}
     {timeout && <Badge>{timeout} timeout</Badge>}
   </p>;

@@ -815,25 +815,29 @@ func readControlFile(directory, name string) (string, error) {
 }
 
 // stepOverrideEnvironment builds a step's environment from the workspace base,
-// replacing any inherited JIDOKA_HARNESS, JIDOKA_MODEL or TRACEPARENT with the
-// step's own (or omitting them when unset). TRACEPARENT is the step's span in
+// replacing any inherited JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT,
+// JIDOKA_ADVISOR or TRACEPARENT with the step's own (or omitting them when
+// unset). TRACEPARENT is the step's span in
 // its job's trace, so a tool that traces itself joins it.
 func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
-	env := make([]string, 0, len(base)+2)
+	own := []struct{ name, value string }{
+		{"JIDOKA_HARNESS", step.Harness},
+		{"JIDOKA_MODEL", step.Model},
+		{"JIDOKA_EFFORT", step.Effort},
+		{"JIDOKA_ADVISOR", step.Advisor},
+		{"TRACEPARENT", step.TraceParent},
+	}
+	env := make([]string, 0, len(base)+len(own))
 	for _, entry := range base {
-		if strings.HasPrefix(entry, "JIDOKA_HARNESS=") || strings.HasPrefix(entry, "JIDOKA_MODEL=") || strings.HasPrefix(entry, "TRACEPARENT=") {
-			continue
+		name, _, _ := strings.Cut(entry, "=")
+		if !slices.ContainsFunc(own, func(variable struct{ name, value string }) bool { return variable.name == name }) {
+			env = append(env, entry)
 		}
-		env = append(env, entry)
 	}
-	if step.Harness != "" {
-		env = append(env, "JIDOKA_HARNESS="+step.Harness)
-	}
-	if step.Model != "" {
-		env = append(env, "JIDOKA_MODEL="+step.Model)
-	}
-	if step.TraceParent != "" {
-		env = append(env, "TRACEPARENT="+step.TraceParent)
+	for _, variable := range own {
+		if variable.value != "" {
+			env = append(env, variable.name+"="+variable.value)
+		}
 	}
 	return env
 }

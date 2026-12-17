@@ -692,8 +692,7 @@ func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 		Origin:    jobstore.OriginSchedule,
 		Title:     "audit",
 		Body:      "Audit the repo.",
-		Harness:   "codex",
-		Model:     "gpt-5-codex",
+		Override:  harness.Override{Harness: "codex", Model: "gpt-5-codex"},
 		SourceKey: "schedule:audit:manual:1",
 	})
 	queueRuns(t, e)

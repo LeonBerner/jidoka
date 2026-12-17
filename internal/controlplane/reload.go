@@ -638,7 +638,7 @@ func diffFactory(prev, next *factory.Factory) []string {
 }
 
 func automationsEqual(a, b factory.Automation) bool {
-	if a.Name != b.Name || a.Repo != b.Repo || a.Pipeline != b.Pipeline || a.Harness != b.Harness || a.Model != b.Model || a.Prompt != b.Prompt || !slices.Equal(a.RunsOn, b.RunsOn) || !maps.Equal(a.Vars, b.Vars) {
+	if a.Name != b.Name || a.Repo != b.Repo || a.Pipeline != b.Pipeline || a.Override != b.Override || a.Prompt != b.Prompt || !slices.Equal(a.RunsOn, b.RunsOn) || !maps.Equal(a.Vars, b.Vars) {
 		return false
 	}
 	if (a.Cron == nil) != (b.Cron == nil) {

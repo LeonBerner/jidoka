@@ -7,6 +7,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -16,8 +17,7 @@ type rawPipeline struct {
 	description  string
 	timeout      time.Duration
 	queueTimeout time.Duration
-	harness      string
-	model        string
+	override     harness.Override
 	runsOn       []string
 	hasRunsOn    bool
 	isolation    runnerv1.Isolation
@@ -277,6 +277,19 @@ type rawStep struct {
 	trigger           *rawTrigger
 	timeoutMillis     int64
 	idleTimeoutMillis int64
-	harness           string
-	model             string
+	override          harness.Override
+}
+
+// overrideYAML are the keys that override what an agent file chooses, which a
+// pipeline, a step and an automation all take.
+type overrideYAML struct {
+	Harness string `yaml:"harness"`
+	Model   string `yaml:"model"`
+	Effort  string `yaml:"effort"`
+	Advisor string `yaml:"advisor"`
+}
+
+func parseOverride(raw overrideYAML) (harness.Override, error) {
+	override := harness.TrimOverride(harness.Override(raw))
+	return override, harness.ValidateOverride(override)
 }

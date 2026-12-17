@@ -3,6 +3,8 @@ package factory
 import (
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
 func TestGateParsingAndOverrides(t *testing.T) {
@@ -72,7 +74,7 @@ steps:
 	if fullGate.Gate == nil || fullGate.Gate.Message != "Promote to production?" || fullGate.Gate.TimeoutMillis != (24*time.Hour).Milliseconds() || fullGate.Gate.Details != "smoke-test.md" {
 		t.Fatalf("fullGate = %+v", fullGate)
 	}
-	overridden := deploy.WithOverride("codex", "gpt-5")
+	overridden := deploy.WithOverride(harness.Override{Harness: "codex", Model: "gpt-5"})
 	if overridden.Steps[4].Gate == nil || overridden.Steps[4].Harness != "" || overridden.Steps[4].Model != "" {
 		t.Fatalf("overridden gate step = %+v", overridden.Steps[4])
 	}

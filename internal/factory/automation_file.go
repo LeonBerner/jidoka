@@ -17,12 +17,11 @@ type Automation struct {
 	Repo       string
 	BaseBranch string
 	Pipeline   string
-	Harness    string
-	Model      string
-	RunsOn     []string
-	Vars       map[string]string
-	Prompt     string
-	Cron       *triggers.Cron
+	harness.Override
+	RunsOn []string
+	Vars   map[string]string
+	Prompt string
+	Cron   *triggers.Cron
 }
 
 const frontMatterFence = "---\n"
@@ -41,10 +40,10 @@ func parseAutomation(name, body string) (Automation, error) {
 		Repo       string            `yaml:"repo"`
 		BaseBranch string            `yaml:"base_branch"`
 		Pipeline   string            `yaml:"pipeline"`
-		Harness    string            `yaml:"harness"`
-		Model      string            `yaml:"model"`
 		RunsOn     []string          `yaml:"runs_on"`
 		Vars       map[string]string `yaml:"vars"`
+
+		overrideYAML `yaml:",inline"`
 	}
 	if err := config.DecodeStrict(name, []byte(front), &settings); err != nil {
 		return Automation{}, err
@@ -56,10 +55,8 @@ func parseAutomation(name, body string) (Automation, error) {
 	if err := runnerv1.ValidateBaseBranch(settings.BaseBranch); err != nil {
 		return Automation{}, err
 	}
-	if err := harness.ValidateOverride(strings.TrimSpace(settings.Harness)); err != nil {
-		return Automation{}, err
-	}
-	if err := harness.ValidateModel(strings.TrimSpace(settings.Model)); err != nil {
+	override, err := parseOverride(settings.overrideYAML)
+	if err != nil {
 		return Automation{}, err
 	}
 	runsOn, err := config.NormalizeLabels(settings.RunsOn)
@@ -90,8 +87,7 @@ func parseAutomation(name, body string) (Automation, error) {
 		Repo:       settings.Repo,
 		BaseBranch: settings.BaseBranch,
 		Pipeline:   pipeline,
-		Harness:    strings.TrimSpace(settings.Harness),
-		Model:      strings.TrimSpace(settings.Model),
+		Override:   override,
 		RunsOn:     runsOn,
 		Vars:       vars,
 		Prompt:     strings.TrimSpace(prompt),

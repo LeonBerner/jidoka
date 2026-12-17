@@ -99,6 +99,14 @@ _Avoid_: preset, workflow, playbook
 A file that picks a harness, a model and a prompt for the steps that name it.
 _Avoid_: bot, assistant
 
+**Effort**:
+How hard an agent's model thinks, as one of the levels its harness takes.
+_Avoid_: reasoning effort, thinking level
+
+**Advisor**:
+A second model an agent may consult while it works. Only the Claude Code harness has one.
+_Avoid_: reviewer, second agent
+
 **Harness**:
 A coding agent program Jidoka runs headless, such as Claude Code, Codex, Pi or Antigravity.
 _Avoid_: agent CLI, tool, model

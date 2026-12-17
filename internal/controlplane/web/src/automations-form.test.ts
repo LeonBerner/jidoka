@@ -10,9 +10,9 @@ const pipelines = [
 const saved = automation({ name: "ship", spec: { repository: "acme/web", baseBranch: "develop", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", inputs: { environment: "staging" }, prompt: "Ship it." } });
 
 test("a form holds one shape whether it starts empty or from an automation", () => {
-  expect(formFromAutomation(null)).toStrictEqual({ name: "", repository: "", baseBranch: "", pipeline: "", harness: "", model: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "" });
+  expect(formFromAutomation(null)).toStrictEqual({ name: "", repository: "", baseBranch: "", pipeline: "", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "" });
   const form = formFromAutomation(saved);
-  expect(form).toStrictEqual({ name: "ship", repository: "acme/web", baseBranch: "develop", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", inputs: { environment: "staging" }, prompt: "Ship it." });
+  expect(form).toStrictEqual({ name: "ship", repository: "acme/web", baseBranch: "develop", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", effort: "", advisor: "", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", inputs: { environment: "staging" }, prompt: "Ship it." });
   expect(form.inputs, "editing the form leaves the saved automation alone").not.toBe(saved.spec?.inputs);
 });
 

@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
 func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
@@ -23,8 +25,7 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		Prompt:    "Review open pull requests.",
 		Schedule:  "0 9 * * 1-5",
 		Timezone:  "UTC",
-		Harness:   "codex",
-		Model:     "gpt-5-codex",
+		Override:  harness.Override{Harness: "codex", Model: "gpt-5-codex", Effort: "ultra"},
 		RunsOn:    []string{" GPU ", "linux", "gpu"},
 		Vars:      map[string]string{"environment": "staging", "notes": ""},
 		CreatedBy: "alice",
@@ -32,7 +33,7 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if created.Name != "triage-prs" || created.Harness != "codex" || created.Model != "gpt-5-codex" || created.Schedule != "0 9 * * 1-5" || !slices.Equal(created.RunsOn, []string{"gpu", "linux"}) || !maps.Equal(created.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+	if created.Name != "triage-prs" || created.Harness != "codex" || created.Model != "gpt-5-codex" || created.Effort != "ultra" || created.Schedule != "0 9 * * 1-5" || !slices.Equal(created.RunsOn, []string{"gpu", "linux"}) || !maps.Equal(created.Vars, map[string]string{"environment": "staging", "notes": ""}) {
 		t.Fatalf("created = %+v", created)
 	}
 
@@ -65,15 +66,14 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		Repo:     "owner/api",
 		Pipeline: "opus",
 		Prompt:   "Updated prompt.",
-		Harness:  "claude",
-		Model:    "opus",
+		Override: harness.Override{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"},
 		RunsOn:   []string{"MacOS", "arm64"},
 		Vars:     map[string]string{"environment": "prod"},
 	})
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if updated.Repo != "owner/api" || updated.Pipeline != "opus" || updated.Schedule != "" || updated.Harness != "claude" || updated.Model != "opus" || !slices.Equal(updated.RunsOn, []string{"arm64", "macos"}) || !maps.Equal(updated.Vars, map[string]string{"environment": "prod"}) {
+	if updated.Repo != "owner/api" || updated.Pipeline != "opus" || updated.Schedule != "" || updated.Harness != "claude" || updated.Model != "opus" || updated.Effort != "low" || updated.Advisor != "fable" || !slices.Equal(updated.RunsOn, []string{"arm64", "macos"}) || !maps.Equal(updated.Vars, map[string]string{"environment": "prod"}) {
 		t.Fatalf("updated = %+v", updated)
 	}
 	fetched, err := store.Automation(ctx, "triage-prs")

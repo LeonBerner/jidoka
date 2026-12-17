@@ -45,7 +45,7 @@ func TestAPullRequestIsJudgedByAMergeGateRunAtItsHead(t *testing.T) {
 		Agents:    map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "judge": {Name: "judge", Harness: "claude", Model: "haiku"}},
 	}
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{Title: "T", Body: "B", Harness: "codex", SourceKey: "api:judged"})
+	job := newJob(t, e, jobstore.NewJob{Title: "T", Body: "B", Override: harness.Override{Harness: "codex"}, SourceKey: "api:judged"})
 	first := assignRun(t, e)
 	if got := stepList(first); got != "checkout work" || first.HeadSHA != "" || first.Steps[1].Harness != "codex" {
 		t.Fatalf("the first run carries out %s at head %q with %+v", got, first.HeadSHA, first.Steps)

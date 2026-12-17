@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
-import { harnessLabel } from "../agents";
+import { agentOptions, harnessLabel } from "../agents";
 import { HarnessMark } from "../harness-mark";
 import { AutomationActions, type AutomationActionHandlers } from "./automation-actions";
 import { AutomationSchedule, NextDue } from "./automation-schedule";
@@ -24,16 +24,17 @@ function Repository({ automation }: { automation: Automation }) {
   </div>;
 }
 
-// The harness and model show only when the automation picks them instead of the
-// pipeline.
+// What the agents run on shows only where the automation picks it instead of
+// the pipeline.
 function Pipeline({ automation }: { automation: Automation }) {
-  const { harness, model } = automation.spec ?? {};
+  const { harness, model, effort, advisor } = automation.spec ?? {};
+  const choices = [model, ...agentOptions({ effort, advisor })].filter(Boolean).join(" · ");
   return <div className="flex flex-col items-start gap-1">
     <span>{automation.spec?.pipeline}</span>
-    {(harness || model) && <Badge data-override>
+    {(harness || choices) && <Badge data-override>
       {harness && <HarnessMark harness={harness} />}
       {harness && <span>{harnessLabel(harness)}</span>}
-      {model && <span className="font-mono font-normal">{model}</span>}
+      {choices && <span className="font-mono font-normal">{choices}</span>}
     </Badge>}
   </div>;
 }

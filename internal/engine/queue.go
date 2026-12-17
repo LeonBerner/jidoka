@@ -27,7 +27,7 @@ func runNeeds(cfg *runConfig, job jobstore.Job, run runstore.Run) fleet.Needs {
 	if !ok {
 		return fleet.Needs{}
 	}
-	part, ok := runPart(pipeline.WithOverride(job.Harness, job.Model), run)
+	part, ok := runPart(pipeline.WithOverride(job.Override), run)
 	if !ok {
 		return fleet.Needs{}
 	}

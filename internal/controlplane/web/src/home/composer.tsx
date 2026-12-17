@@ -9,6 +9,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { AutomationService } from "@/gen/jidoka/v1/automations_pb";
 import { automationSpec } from "../automations";
 import { useSubmit } from "../automations/use-automation-form";
+import { EffortSelect } from "../agent-option-fields";
 import { harnessOptionLabel, supportedHarnesses } from "../new-job";
 import { PipelineInputs } from "../new-job/pipeline-inputs";
 import { useJobDraft } from "../new-job/use-job-draft";
@@ -29,7 +30,7 @@ const isSubmitShortcut = (event: KeyboardEvent) => event.key === "Enter" && (eve
 // later.
 function ComposerForm({ options }: { options: RunOptions }) {
   const draft = useJobDraft(options);
-  const { repo, pipeline, harness, model, prompt, inputs, declaredInputs, onlineHarnesses, errors, pending } = draft;
+  const { repo, pipeline, harness, model, effort, advisor, prompt, inputs, declaredInputs, onlineHarnesses, errors, pending } = draft;
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState("");
@@ -61,7 +62,7 @@ function ComposerForm({ options }: { options: RunOptions }) {
   function saveAutomation() {
     const chosen = name.trim();
     if (!chosen || save.pending) return;
-    const spec = automationSpec({ name: chosen, repository: repo, baseBranch: "", pipeline, harness, model, schedule: "", timezone: "", inputs, prompt }, { pipelineInputs: declaredInputs });
+    const spec = automationSpec({ name: chosen, repository: repo, baseBranch: "", pipeline, harness, model, effort, advisor, schedule: "", timezone: "", inputs, prompt }, { pipelineInputs: declaredInputs });
     save.submit(() => createAutomation.mutateAsync({ name: chosen, spec }), () => {
       setSaved(chosen);
       setNaming(false);
@@ -107,6 +108,7 @@ function ComposerForm({ options }: { options: RunOptions }) {
           {supportedHarnesses.map(item => <option key={item} value={item}>{harnessOptionLabel(item, onlineHarnesses)}</option>)}
         </Select>
         <Input aria-label="Model" value={model} onChange={(event: ChangeEvent<HTMLInputElement>) => draft.setModel(event.target.value)} placeholder="Default model" autoComplete="off" spellCheck={false} disabled={pending} className="w-40" />
+        <EffortSelect aria-label="Effort" harness={harness} value={effort} onValue={draft.setEffort} unset="Default effort" disabled={pending} className="w-auto max-w-full" />
         <span className="flex flex-1 flex-wrap items-center justify-end gap-2">
           <Button variant="ghost" onClick={openSave} disabled={pending || save.pending} aria-expanded={naming}>
             <CalendarClock aria-hidden="true" />

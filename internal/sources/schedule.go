@@ -35,14 +35,15 @@ type RunOverrides struct {
 	BaseBranch         string
 	OverrideBaseBranch bool
 	Pipeline           string
-	Harness            string
-	OverrideHarness    bool
-	Model              string
-	OverrideModel      bool
-	RunsOn             []string
-	OverrideRunsOn     bool
-	Vars               map[string]string
-	OverrideVars       bool
+	harness.Override
+	OverrideHarness bool
+	OverrideModel   bool
+	OverrideEffort  bool
+	OverrideAdvisor bool
+	RunsOn          []string
+	OverrideRunsOn  bool
+	Vars            map[string]string
+	OverrideVars    bool
 }
 
 type Schedule struct {
@@ -127,8 +128,7 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 					Repo:       a.Repo,
 					BaseBranch: a.BaseBranch,
 					Pipeline:   a.Pipeline,
-					Harness:    a.Harness,
-					Model:      a.Model,
+					Override:   a.Override,
 					RunsOn:     slices.Clone(a.RunsOn),
 					Vars:       maps.Clone(a.Vars),
 					Prompt:     a.Prompt,
@@ -274,17 +274,24 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	if err := runnerv1.ValidateBaseBranch(baseBranch); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
-	baseHarness, baseModel := automation.Harness, automation.Model
-	if overrides.OverrideHarness {
-		baseHarness = overrides.Harness
-		if !overrides.OverrideModel && overrides.Harness != automation.Harness {
-			baseModel = ""
-		}
+	base := automation.Override
+	if overrides.OverrideHarness && overrides.Harness != base.Harness {
+		// The rest named the last harness's model, effort and advisor.
+		base = harness.Override{Harness: overrides.Harness}
 	}
 	if overrides.OverrideModel {
-		baseModel = overrides.Model
+		base.Model = overrides.Model
 	}
-	harnessName, model := harness.MergeOverride(baseHarness, baseModel, overrides.Harness, overrides.Model)
+	if overrides.OverrideEffort {
+		base.Effort = overrides.Effort
+	}
+	if overrides.OverrideAdvisor {
+		base.Advisor = overrides.Advisor
+	}
+	override := harness.MergeOverride(base, overrides.Override)
+	if err := harness.ValidateOverride(override); err != nil {
+		return jobstore.Job{}, false, invalid("%v", err)
+	}
 	runsOn := automation.RunsOn
 	if overrides.OverrideRunsOn {
 		runsOn = overrides.RunsOn
@@ -304,6 +311,9 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 		if err != nil {
 			return jobstore.Job{}, false, invalid("%v", err)
 		}
+		if err := loadedPipeline.CheckOverride(override); err != nil {
+			return jobstore.Job{}, false, invalid("%v", err)
+		}
 		vars = resolvedVars
 	}
 	return s.Intake.Orchestrator.Start(ctx, jobstore.NewJob{
@@ -314,8 +324,7 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 		Title:      automation.Name,
 		Body:       prompt,
 		Agent:      pipeline,
-		Harness:    harnessName,
-		Model:      model,
+		Override:   override,
 		RunsOn:     runsOn,
 		Vars:       vars,
 		CreatedBy:  by,
@@ -355,20 +364,19 @@ type LastJob struct {
 }
 
 type AutomationStatus struct {
-	Name       string            `json:"name"`
-	Repo       string            `json:"repo"`
-	BaseBranch string            `json:"base_branch,omitempty"`
-	Agent      string            `json:"agent"`
-	Pipeline   string            `json:"pipeline"`
-	Harness    string            `json:"harness,omitempty"`
-	Model      string            `json:"model,omitempty"`
-	RunsOn     []string          `json:"runs_on,omitempty"`
-	Vars       map[string]string `json:"vars,omitempty"`
-	Schedule   string            `json:"schedule"`
-	Timezone   string            `json:"timezone"`
-	NextDue    *time.Time        `json:"next_due,omitempty"`
-	Prompt     string            `json:"prompt"`
-	Editable   bool              `json:"editable"`
+	Name       string `json:"name"`
+	Repo       string `json:"repo"`
+	BaseBranch string `json:"base_branch,omitempty"`
+	Agent      string `json:"agent"`
+	Pipeline   string `json:"pipeline"`
+	harness.Override
+	RunsOn   []string          `json:"runs_on,omitempty"`
+	Vars     map[string]string `json:"vars,omitempty"`
+	Schedule string            `json:"schedule"`
+	Timezone string            `json:"timezone"`
+	NextDue  *time.Time        `json:"next_due,omitempty"`
+	Prompt   string            `json:"prompt"`
+	Editable bool              `json:"editable"`
 	// CreatedBy is the ID of the user a saved automation acts for.
 	CreatedBy string `json:"created_by,omitempty"`
 	// Paused says the schedule starts no jobs while that user may not start
@@ -391,8 +399,7 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 			BaseBranch: automation.BaseBranch,
 			Agent:      automation.Pipeline,
 			Pipeline:   automation.Pipeline,
-			Harness:    automation.Harness,
-			Model:      automation.Model,
+			Override:   automation.Override,
 			RunsOn:     slices.Clone(automation.RunsOn),
 			Vars:       maps.Clone(automation.Vars),
 			Prompt:     automation.Prompt,

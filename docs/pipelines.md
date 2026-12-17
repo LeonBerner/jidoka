@@ -41,7 +41,7 @@ checks it.
 
 To review with Google Antigravity instead of Codex, change the `review` step to
 `harness: agy` and `model: gemini-4-neon-high`. See
-[Extending pipelines and overriding harness or model](factory.md#extending-pipelines-and-overriding-harness-or-model).
+[Extending pipelines and overriding harness, model, effort or advisor](factory.md#extending-pipelines-and-overriding-harness-model-effort-or-advisor).
 
 ## Plan and build
 

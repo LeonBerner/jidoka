@@ -75,6 +75,7 @@ func (f *Factory) Pipeline(name string) (Pipeline, bool) {
 	if !ok {
 		return Pipeline{}, false
 	}
+	pipeline.factory = f
 	if !pipeline.nonEmptyComputed && len(pipeline.Inputs) > 0 && hasTriggers(pipeline) {
 		pipeline.inheritedNonEmpty = f.computeInheritedNonEmpty(name)
 		pipeline.nonEmptyComputed = true
@@ -175,6 +176,9 @@ func (f *Factory) Validate(defaultPipeline string, repositories []string) error 
 			continue
 		}
 		if _, err := pipeline.ResolveVars(automation.Vars); err != nil {
+			problems = append(problems, fmt.Errorf("automation %s: %w", automation.Name, err))
+		}
+		if err := pipeline.CheckOverride(automation.Override); err != nil {
 			problems = append(problems, fmt.Errorf("automation %s: %w", automation.Name, err))
 		}
 	}

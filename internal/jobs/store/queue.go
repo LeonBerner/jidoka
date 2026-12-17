@@ -3,6 +3,7 @@ package jobstore
 import (
 	"context"
 	"errors"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -23,10 +24,9 @@ type RunnerJob struct {
 	Action        string     `json:"action,omitempty"`
 	// Pipeline is the job's pipeline. The control plane fills in Agents, the
 	// agents its current step runs, from the factory.
-	Pipeline string           `json:"pipeline"`
-	Harness  string           `json:"harness,omitempty"`
-	Model    string           `json:"model,omitempty"`
-	Agents   []runnerv1.Agent `json:"agents,omitempty"`
+	Pipeline string `json:"pipeline"`
+	harness.Override
+	Agents []runnerv1.Agent `json:"agents,omitempty"`
 }
 
 // RunningJobs lists the oldest runs first. A run whose job is gone is left
@@ -58,8 +58,7 @@ func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 			StepStartedAt: run.StepStartedAt,
 			Action:        run.Action,
 			Pipeline:      job.Agent,
-			Harness:       job.Harness,
-			Model:         job.Model,
+			Override:      job.Override,
 		})
 	}
 	return jobs, nil

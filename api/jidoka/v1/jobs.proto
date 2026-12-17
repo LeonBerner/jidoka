@@ -351,6 +351,13 @@ message CreateJobRequest {
   // model is the model to run in place of the pipeline's. It is empty when the
   // pipeline's agents choose.
   string model = 7;
+  // effort is how hard the model thinks, in place of the pipeline's, such as
+  // "high". The harness says which levels it takes. It is empty when the
+  // pipeline's agents choose.
+  string effort = 12;
+  // advisor is the model an agent may consult, in place of the pipeline's. Only
+  // the claude harness takes one. It is empty when the pipeline's agents choose.
+  string advisor = 13;
   // runs_on names host labels a runner needs to take the job's runs, on top
   // of the pipeline's. It is empty when the pipeline's labels are enough.
   repeated string runs_on = 8;
@@ -610,6 +617,12 @@ message Job {
   // model is the model the job asked for in place of its pipeline's. It is
   // empty when the pipeline's agents choose.
   string model = 8;
+  // effort is the effort the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string effort = 22;
+  // advisor is the advisor the job asked for in place of its pipeline's. It is
+  // empty when the pipeline's agents choose.
+  string advisor = 23;
   // inputs are the values the pipeline's inputs have for this job, by name.
   map<string, string> inputs = 9;
   // runs_on names the host labels a runner needs to take the job's runs.

@@ -19,6 +19,8 @@ export function formFromAutomation(automation: Automation | null | undefined): A
     pipeline: spec?.pipeline ?? "",
     harness: spec?.harness ?? "",
     model: spec?.model ?? "",
+    effort: spec?.effort ?? "",
+    advisor: spec?.advisor ?? "",
     schedule: spec?.schedule ?? "",
     timezone: spec?.timezone || "UTC",
     inputs: { ...spec?.inputs },
@@ -48,9 +50,9 @@ export function changePipeline(form: AutomationForm, name: string, pipelines: Pi
   return { ...form, pipeline: name, inputs: inputsFor(pipelines, name, saved) };
 }
 
-// The model is dropped, since it names one of the last harness's models.
+// The model, effort and advisor are dropped, since they are the last harness's.
 export function changeHarness(form: AutomationForm, harness: string): AutomationForm {
-  return harness === form.harness ? form : { ...form, harness, model: "" };
+  return harness === form.harness ? form : { ...form, harness, model: "", effort: "", advisor: "" };
 }
 
 // withOptions fills only what the form left empty: the first repository, the

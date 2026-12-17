@@ -1,6 +1,8 @@
 package factory
 
 import (
+	"errors"
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
@@ -57,8 +59,8 @@ func (f *Factory) StepScripts(step runnerv1.Step) []StepScript {
 	return scripts
 }
 
-// StepAgents names the agents a step runs, in order, with any harness or model
-// override applied, so a job can show them before it starts. It reads the
+// StepAgents names the agents a step runs, in order, with any override
+// applied, so a job can show them before it starts. It reads the
 // step's command and any script from scripts/ that the command names for
 // "jidoka agent <name>", leaving out shell comments. A step that runs no
 // agent, or one Jidoka cannot see into, has none.
@@ -66,12 +68,39 @@ func (f *Factory) StepAgents(step runnerv1.Step) []runnerv1.Agent {
 	resolved := f.stepResolvedAgents(step)
 	agents := make([]runnerv1.Agent, 0, len(resolved))
 	for _, agent := range resolved {
-		agents = append(agents, runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
+		agents = append(agents, runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Effort: agent.Effort, Advisor: agent.Advisor})
 	}
 	return agents
 }
 
+// checkAgents reports each agent of the pipeline whose harness does not take
+// the options its step's override leaves it with.
+func (f *Factory) checkAgents(pipeline Pipeline) error {
+	var problems []error
+	for _, step := range pipeline.Steps {
+		step = pipeline.EffectiveStep(step)
+		for _, agent := range f.stepFileAgents(step) {
+			if _, err := agent.Override(stepOverride(step)); err != nil {
+				problems = append(problems, fmt.Errorf("step %s: agent %s: %w", step.Name, agent.Name, err))
+			}
+		}
+	}
+	return errors.Join(problems...)
+}
+
 func (f *Factory) stepResolvedAgents(step runnerv1.Step) []harness.Agent {
+	agents := f.stepFileAgents(step)
+	for i, agent := range agents {
+		if overridden, err := agent.Override(stepOverride(step)); err == nil {
+			agents[i] = overridden
+		}
+	}
+	return agents
+}
+
+// stepFileAgents are the agents a step runs as their files say, before its
+// override.
+func (f *Factory) stepFileAgents(step runnerv1.Step) []harness.Agent {
 	text := withoutComments(step.Run)
 	for _, word := range strings.Fields(text) {
 		if script, ok := f.Files["scripts/"+strings.TrimPrefix(word, "./")]; ok {
@@ -81,9 +110,6 @@ func (f *Factory) stepResolvedAgents(step runnerv1.Step) []harness.Agent {
 	agents := []harness.Agent{}
 	for _, match := range agentCall.FindAllStringSubmatch(text, -1) {
 		if agent, ok := f.Agents[match[1]]; ok {
-			if overridden, err := agent.Override(step.Harness, step.Model); err == nil {
-				agent = overridden
-			}
 			agents = append(agents, agent)
 		}
 	}

@@ -30,7 +30,7 @@ my-jidoka/          a git repository
 Pipelines in `factory/pipelines/` can inherit
 from another pipeline with `extends: <pipeline>` and override `harness` and `model` at the pipeline
 or step level without duplicating agents or scripts. See
-[Extending pipelines and overriding harness or model](factory.md#extending-pipelines-and-overriding-harness-or-model).
+[Extending pipelines and overriding harness, model, effort or advisor](factory.md#extending-pipelines-and-overriding-harness-model-effort-or-advisor).
 
 ## Control plane: config.yaml
 

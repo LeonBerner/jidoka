@@ -16,6 +16,25 @@ const modelPlaceholders: Record<string, string> = {
   pi: "Harness default (e.g. claude-sonnet-4-5)",
 };
 
+// The levels each harness takes, weakest first, as internal/harness lists them.
+const efforts: Record<string, string[]> = {
+  agy: [],
+  claude: ["low", "medium", "high", "xhigh", "max"],
+  codex: ["low", "medium", "high", "xhigh", "max", "ultra"],
+  pi: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+};
+
+// With no harness chosen, it offers the levels every harness with an effort
+// takes. The server checks them against the pipeline's agents.
+export function effortLevels(harness = ""): string[] {
+  return efforts[harness] ?? efforts.claude;
+}
+
+// Only Claude Code takes an advisor.
+export function takesAdvisor(harness = ""): boolean {
+  return harness === "" || harness === "claude";
+}
+
 export function harnessOptionLabel(name: string, onlineHarnesses = new Set<string>()): string {
   const label = harnessLabel(name);
   if (onlineHarnesses.size > 0 && !onlineHarnesses.has(name)) return `${label} (no online runner)`;
@@ -38,7 +57,7 @@ export function newJobKey(random = randomHex): string {
   return `ui-${random()}`;
 }
 
-const trimmedFields = ["harness", "model", "baseBranch"];
+const trimmedFields = ["harness", "model", "effort", "advisor", "baseBranch"];
 
 function normalizedKeyFields(body: Record<string, unknown>) {
   const normalized: Record<string, unknown> = {};
@@ -75,7 +94,7 @@ export function initialInputValues(pipeline: Pick<Pipeline, "inputs"> | undefine
 }
 
 // The repository is its own field, so no input is called repo.
-export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt, inputs, pipelineInputs: declared, harness = "", model = "" }: {
+export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt, inputs, pipelineInputs: declared, harness = "", model = "", effort = "", advisor = "" }: {
   key: string;
   pipeline: string;
   repo: string;
@@ -85,6 +104,8 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
   pipelineInputs?: DeclaredInput[];
   harness?: string;
   model?: string;
+  effort?: string;
+  advisor?: string;
 }): MessageInitShape<typeof CreateJobRequestSchema> {
   const values: Record<string, string> = {};
   if (declared && declared.length > 0) {
@@ -106,6 +127,8 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
     inputs: values,
     harness: harness.trim(),
     model: model.trim(),
+    effort: effort.trim(),
+    advisor: advisor.trim(),
     work: { case: "prompt", value: prompt.trim() },
   };
 }
@@ -130,7 +153,7 @@ export function initialPipeline(pipelines: Pick<Pipeline, "name">[], preferred: 
   return pipelines.find(pipeline => pipeline.name === preferred)?.name ?? pipelines[0]?.name ?? "";
 }
 
-export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; harness: string; model: string; prompt: string };
+export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; harness: string; model: string; effort: string; advisor: string; prompt: string };
 
 // draftFrom fills the form for Start one like this.
 export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "history">): DraftFields {
@@ -141,13 +164,15 @@ export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "histor
     inputs: { ...job?.inputs },
     harness: job?.harness ?? "",
     model: job?.model ?? "",
+    effort: job?.effort ?? "",
+    advisor: job?.advisor ?? "",
     prompt: history.find(entry => entry.kind === HistoryKind.REQUEST)?.body ?? "",
   };
 }
 
 // draftOn fills the form for Start a job with it, on a pipeline's page.
 export function draftOn(pipeline: string): DraftFields {
-  return { repo: "", baseBranch: "", pipeline, inputs: {}, harness: "", model: "", prompt: "" };
+  return { repo: "", baseBranch: "", pipeline, inputs: {}, harness: "", model: "", effort: "", advisor: "", prompt: "" };
 }
 
 // A field of the draft is kept where the choices still offer what it names, and is
@@ -161,6 +186,8 @@ export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs"
     inputs: initialInputValues(options.pipelines.find(item => item.name === pipeline), draft?.inputs ?? null),
     harness: draft && supportedHarnesses.includes(draft.harness) ? draft.harness : "",
     model: draft?.model ?? "",
+    effort: draft?.effort ?? "",
+    advisor: draft?.advisor ?? "",
     prompt: draft?.prompt ?? "",
   };
 }

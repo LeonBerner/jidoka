@@ -26,6 +26,8 @@
           "name": "reviewer",
           "harness": "claude",
           "model": "opus",
+          "effort": "high",
+          "advisor": "fable",
           "started_at": "2026-12-05T12:00:01Z",
           "ended_at": "2026-12-05T12:00:09Z",
           "input_tokens": 1000,

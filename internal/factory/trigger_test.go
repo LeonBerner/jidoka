@@ -4,6 +4,8 @@ import (
 	"maps"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
 func TestTriggerStepsParseAndInherit(t *testing.T) {
@@ -81,7 +83,7 @@ steps:
 		t.Fatalf("explicit-vars trigger = %+v", got)
 	}
 
-	overridden := def.WithOverride("codex", "gpt-5")
+	overridden := def.WithOverride(harness.Override{Harness: "codex", Model: "gpt-5"})
 	if overridden.Steps[1].Harness != "" || overridden.Steps[1].Model != "" || overridden.Steps[1].Trigger == nil {
 		t.Fatalf("WithOverride mutated trigger step: %+v", overridden.Steps[1])
 	}
@@ -183,7 +185,7 @@ on_merge: null
 		t.Fatalf("multi.OnMerge[2] = %+v", multi.OnMerge[2])
 	}
 
-	overridden := multi.WithOverride("claude", "sonnet")
+	overridden := multi.WithOverride(harness.Override{Harness: "claude", Model: "sonnet"})
 	overridden.OnMerge[0].Vars["environment"] = "mutated"
 	if multi.OnMerge[0].Vars["environment"] != "staging" {
 		t.Fatalf("WithOverride aliased OnMerge vars map")

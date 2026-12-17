@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -16,11 +16,12 @@ import (
 )
 
 // Agent is one agent file, factory/agents/<name>.md: YAML front matter that
-// picks the harness and model, then the agent's prompt.
+// picks the harness, model, effort and advisor, then the agent's prompt.
 //
 //	---
 //	harness: codex
 //	model: gpt-5-codex
+//	effort: high
 //	---
 //	Review the change on this branch...
 type Agent struct {
@@ -28,6 +29,11 @@ type Agent struct {
 	Harness string
 	// Model is the model to ask for. Empty means the harness's default.
 	Model string
+	// Effort is how hard the model thinks, as one of the harness's levels,
+	// and Advisor a second model the agent may consult. Empty leaves each to
+	// the harness.
+	Effort  string
+	Advisor string
 	// Program replaces the harness's program, such as a full path. The
 	// arguments stay the harness's own. Its key in the file is command.
 	// An acp agent's command is its program, then Args, split on spaces
@@ -55,6 +61,8 @@ func ParseAgent(name, body string) (Agent, error) {
 	var settings struct {
 		Harness string `yaml:"harness"`
 		Model   string `yaml:"model"`
+		Effort  string `yaml:"effort"`
+		Advisor string `yaml:"advisor"`
 		Command string `yaml:"command"`
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader([]byte(front)))
@@ -70,13 +78,13 @@ func ParseAgent(name, body string) (Agent, error) {
 		}
 		return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(names, ", "), settings.Harness)
 	}
-	if err := ValidateModel(settings.Model); err != nil {
+	if err := validateOptions(Override{Harness: settings.Harness, Model: settings.Model, Effort: settings.Effort, Advisor: settings.Advisor}); err != nil {
 		return Agent{}, err
 	}
 	if strings.TrimSpace(prompt) == "" {
 		return Agent{}, errors.New("the prompt after the front matter is empty")
 	}
-	agent := Agent{Name: name, Harness: settings.Harness, Model: settings.Model, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}
+	agent := Agent{Name: name, Harness: settings.Harness, Model: settings.Model, Effort: settings.Effort, Advisor: settings.Advisor, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}
 	if spec.CommandRequired {
 		command := strings.Fields(settings.Command)
 		if len(command) == 0 {
@@ -93,58 +101,6 @@ func ParseAgent(name, body string) (Agent, error) {
 	return agent, nil
 }
 
-// modelName is what a model may be called: letters, digits and . _ : / -, as
-// in claude-opus-4.5 or openai/gpt-5:latest.
-var modelName = regexp.MustCompile(`^[A-Za-z0-9._:/-]+$`)
-
-// ValidateModel checks that model is empty or a plain model name. A harness
-// passes the model as its own argument after --model, so a model never starts
-// with - and never holds spaces or shell characters.
-func ValidateModel(model string) error {
-	if model == "" {
-		return nil
-	}
-	if !modelName.MatchString(model) || strings.HasPrefix(model, "-") {
-		return fmt.Errorf("model must be letters, digits and . _ : / - and must not start with -, not %q", model)
-	}
-	return nil
-}
-
-// MergeOverride applies an override harness and/or model on top of a base
-// harness and model. Switching to a different harness without naming a model
-// clears the base model so a model from the previous harness is not passed to
-// the new one.
-func MergeOverride(baseHarness, baseModel, overHarness, overModel string) (string, string) {
-	h, m := baseHarness, baseModel
-	if overHarness != "" && overHarness != h {
-		h = overHarness
-		m = ""
-	}
-	if overModel != "" {
-		m = overModel
-	}
-	return h, m
-}
-
-// Override returns a copy of the agent with harness and/or model replaced.
-// When harnessName is non-empty it must pass ValidateOverride; switching to a
-// different harness clears the agent file's model and custom command unless
-// model is also given.
-func (a Agent) Override(harnessName, model string) (Agent, error) {
-	if err := ValidateOverride(harnessName); err != nil {
-		return Agent{}, err
-	}
-	if harnessName != "" && harnessName != a.Harness {
-		a.Harness = harnessName
-		a.Model = ""
-		a.Program, a.Args = "", nil
-	}
-	if model != "" {
-		a.Model = model
-	}
-	return a, nil
-}
-
 // Run runs the agent for one turn on system, its instructions, and prompt,
 // the task, and returns its exit code. An acp agent's program runs through
 // the ACP client. A harness with an ACP adapter runs through it when lookPath
@@ -159,9 +115,15 @@ func (a Agent) Run(ctx context.Context, system, prompt string, contextTokens int
 
 func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), now func() time.Time) (int, error) {
 	if usagePath != "" {
-		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model, ContextTokens: contextTokens}, now)
+		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor, ContextTokens: contextTokens}, now)
 	}
-	turn := Request{System: system, Prompt: prompt, Model: a.Model}
+	spec, _ := specOf(a.Harness)
+	if line := spec.effortOverridden(a.Effort, os.Getenv); line != "" {
+		if _, err := fmt.Fprintln(stdout, line); err != nil {
+			return 1, err
+		}
+	}
+	turn := Request{System: system, Prompt: prompt, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor}
 	if program, ok := ACPProgram(a.Harness); ok {
 		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", signIn: program}
 		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, now)
@@ -173,7 +135,6 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, now)
 		}
 	}
-	spec, _ := lookup(a.Harness)
 	args, stdin, env := a.command(turn)
 	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, now)
 }

@@ -285,7 +285,7 @@ func TestListAgentsReturnsFrontMatterPromptAndUses(t *testing.T) {
 	f.server.factory = &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}},
-			"quick":   {Name: "quick", Harness: "agy", Model: "gemini-4-neon-high", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
+			"quick":   {Name: "quick", Override: harness.Override{Harness: "agy", Model: "gemini-4-neon-high"}, Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
 		},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude", Model: "opus", Prompt: "Implement the request."},

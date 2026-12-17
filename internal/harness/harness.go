@@ -63,8 +63,11 @@ type Request struct {
 	System string
 	// Prompt is the job's prompt, which other people wrote.
 	Prompt string
-	// Model is the model to ask for. Empty means the harness's default.
-	Model string
+	// Model is the model to ask for, Effort how hard it thinks and Advisor
+	// the model it may consult. Empty means the harness's default.
+	Model   string
+	Effort  string
+	Advisor string
 }
 
 type Harness interface {
@@ -93,15 +96,38 @@ type Spec struct {
 	// env is what the harness's program runs with, on top of the runner's
 	// environment: on its command line and through its adapter.
 	env []string
+	// efforts are the levels effort: may take, weakest first. A harness with
+	// none has no such setting, unless effortFromAgent says the agent names
+	// its levels once its session starts.
+	efforts         []string
+	effortFromAgent bool
+	// effortEnv is the variable that, set on the runner, wins over the effort
+	// Jidoka asks for.
+	effortEnv string
+	// advisor says the harness can consult a second model.
+	advisor bool
+}
+
+// effortOverridden is the line a step's log gets when the runner's environment
+// sets another effort than the one asked for, or "".
+func (s Spec) effortOverridden(effort string, getenv func(string) string) string {
+	if effort == "" || s.effortEnv == "" {
+		return ""
+	}
+	set := getenv(s.effortEnv)
+	if set == "" || set == effort {
+		return ""
+	}
+	return fmt.Sprintf("effort %s is overridden by %s=%s in the runner's environment", effort, s.effortEnv, set)
 }
 
 // specs are the harnesses Jidoka runs, sorted by name.
 var specs = []Spec{
-	{Name: "acp", CommandRequired: true},
+	{Name: "acp", CommandRequired: true, effortFromAgent: true},
 	{Name: "agy", Title: "Antigravity", line: Agy{}},
-	{Name: "claude", Title: "Claude Code", line: Claude{}, env: claudeEnv},
-	{Name: "codex", Title: "Codex", line: Codex{}},
-	{Name: "pi", Title: "Pi", line: Pi{}},
+	{Name: "claude", Title: "Claude Code", line: Claude{}, env: claudeEnv, efforts: []string{"low", "medium", "high", "xhigh", "max"}, effortEnv: "CLAUDE_CODE_EFFORT_LEVEL", advisor: true},
+	{Name: "codex", Title: "Codex", line: Codex{}, efforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
+	{Name: "pi", Title: "Pi", line: Pi{}, efforts: []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}},
 }
 
 func lookup(name string) (Spec, bool) {
@@ -110,6 +136,15 @@ func lookup(name string) (Spec, bool) {
 		return Spec{}, false
 	}
 	return specs[at], true
+}
+
+// specOf is lookup for the harness an agent has once its file is read, which
+// is acp:<program> for an acp agent.
+func specOf(name string) (Spec, bool) {
+	if _, acp := ACPProgram(name); acp {
+		name = "acp"
+	}
+	return lookup(name)
 }
 
 // acpPrefix starts the harness name an acp agent has once its file is read,
@@ -136,23 +171,6 @@ func ValidateRunnerHarness(name string) error {
 		return fmt.Errorf("harness must be one of %s or acp:<program>, not %q", strings.Join(Names(), ", "), name)
 	case !programName.MatchString(program):
 		return fmt.Errorf("the program in %q must be a plain name: letters, digits and . _ -, starting with a letter or digit", name)
-	}
-	return nil
-}
-
-// ValidateOverride checks that name is empty or a harness an override may
-// switch an agent to. An override cannot switch to acp, as it has no command
-// to give.
-func ValidateOverride(name string) error {
-	if name == "" {
-		return nil
-	}
-	spec, known := lookup(name)
-	if _, acp := ACPProgram(name); acp || spec.CommandRequired {
-		return fmt.Errorf("an override cannot switch to %s, as it has no command to give", name)
-	}
-	if !known {
-		return fmt.Errorf("harness must be one of %s, not %q", strings.Join(Names(), ", "), name)
 	}
 	return nil
 }

@@ -75,6 +75,8 @@ func runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *
 			Pipeline:      job.Pipeline,
 			Harness:       job.Harness,
 			Model:         job.Model,
+			Effort:        job.Effort,
+			Advisor:       job.Advisor,
 			Agents:        agentRefs(job.Agents),
 		})
 	}
@@ -84,7 +86,7 @@ func runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *
 func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
 	refs := make([]*jidokav1.AgentRef, 0, len(agents))
 	for _, agent := range agents {
-		refs = append(refs, &jidokav1.AgentRef{Name: agent.Name, Harness: agent.Harness, Model: agent.Model})
+		refs = append(refs, &jidokav1.AgentRef{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Effort: agent.Effort, Advisor: agent.Advisor})
 	}
 	return refs
 }

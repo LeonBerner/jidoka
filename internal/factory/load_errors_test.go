@@ -180,7 +180,7 @@ func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 		{
 			name:  "trigger: with harness",
 			files: withTarget("description: Bad.\nsteps:\n  - name: a\n    trigger: target\n    harness: claude\n"),
-			want:  []string{"trigger steps cannot set harness or model"},
+			want:  []string{"trigger steps cannot set harness, model, effort or advisor"},
 		},
 		{
 			name:  "trigger: unknown key inside the mapping",

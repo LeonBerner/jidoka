@@ -209,13 +209,15 @@ type StageResult struct {
 }
 
 // Agent names one of the factory's agents and what runs it, and says what it
-// did. Model is empty when the agent uses its harness's default. The rest is
-// evidence for the job's trace: names, times and token counts, never a prompt
-// or a tool's input or output.
+// did. Model, Effort and Advisor are empty when the agent leaves them to its
+// harness. The rest is evidence for the job's trace: names, times and token
+// counts, never a prompt or a tool's input or output.
 type Agent struct {
 	Name    string `json:"name"`
 	Harness string `json:"harness"`
 	Model   string `json:"model,omitempty"`
+	Effort  string `json:"effort,omitempty"`
+	Advisor string `json:"advisor,omitempty"`
 	// StartedAt and EndedAt bound the agent's process. EndedAt is zero when
 	// the agent did not get to end, such as when its step was stopped.
 	StartedAt time.Time `json:"started_at,omitzero"`

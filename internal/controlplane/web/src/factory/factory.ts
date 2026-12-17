@@ -2,7 +2,7 @@
 // so it can be tested apart from the pages.
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
 import type { GetFactoryChangesResponse, ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
-import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
+import type { AgentChoice } from "../agents";
 import { doneRate, formatCount, formatMillis, formatPercent, formatUSD, type ModelStats, type StatsGroup, type StatsView } from "../stats";
 
 export const factoryDays = 30;
@@ -131,20 +131,16 @@ export function durationShort(millis: number | undefined): string {
   return parts.join(" ");
 }
 
-// agentOverridden compares a step's harness and model with the agent file's own
+// agentOverridden compares what a step's agent runs on with the agent file's own
 // front matter.
-export function agentOverridden(stepAgent: Pick<AgentRef, "harness" | "model"> | undefined, fileAgent: Pick<Agent, "harness" | "model"> | undefined): boolean {
+export function agentOverridden(stepAgent: AgentChoice | undefined, fileAgent: AgentChoice | undefined): boolean {
   if (!stepAgent || !fileAgent) return false;
-  return stepAgent.harness !== fileAgent.harness || stepAgent.model !== fileAgent.model;
+  return (["harness", "model", "effort", "advisor"] as const).some(key => (stepAgent[key] ?? "") !== (fileAgent[key] ?? ""));
 }
 
-export function agentFrontMatter(agent: Pick<Agent, "harness" | "model" | "command"> | undefined): string {
+export function agentFrontMatter(agent: AgentChoice & Pick<Agent, "command"> | undefined): string {
   if (!agent) return "";
-  const lines = [];
-  if (agent.harness) lines.push(`harness: ${agent.harness}`);
-  if (agent.model) lines.push(`model: ${agent.model}`);
-  if (agent.command) lines.push(`command: ${agent.command}`);
-  return lines.join("\n");
+  return (["harness", "model", "effort", "advisor", "command"] as const).filter(key => agent[key]).map(key => `${key}: ${agent[key]}`).join("\n");
 }
 
 export function factoryUpdateLine(updates: unknown[]): string {

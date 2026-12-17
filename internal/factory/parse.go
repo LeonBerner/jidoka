@@ -31,8 +31,6 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		Extends      string    `yaml:"extends"`
 		Timeout      string    `yaml:"timeout"`
 		QueueTimeout string    `yaml:"queue_timeout"`
-		Harness      string    `yaml:"harness"`
-		Model        string    `yaml:"model"`
 		RunsOn       *[]string `yaml:"runs_on"`
 		Isolation    *string   `yaml:"isolation"`
 		Inputs       map[string]struct {
@@ -43,7 +41,10 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		Retry        retryYAML     `yaml:"retry"`
 		PushGuard    pushGuardYAML `yaml:"push_guard"`
 		MergeGateRun string        `yaml:"merge_gate_run"`
-		Steps        []struct {
+
+		overrideYAML `yaml:",inline"`
+
+		Steps []struct {
 			Name        string         `yaml:"name"`
 			Before      string         `yaml:"before"`
 			After       string         `yaml:"after"`
@@ -53,8 +54,8 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			Trigger     rawTriggerYAML `yaml:"trigger"`
 			Timeout     string         `yaml:"timeout"`
 			IdleTimeout string         `yaml:"idle_timeout"`
-			Harness     string         `yaml:"harness"`
-			Model       string         `yaml:"model"`
+
+			overrideYAML `yaml:",inline"`
 		} `yaml:"steps"`
 	}
 	if err := config.DecodeStrict(name, []byte(body), &settings); err != nil {
@@ -68,10 +69,8 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	if err != nil {
 		return rawPipeline{}, err
 	}
-	if err := harness.ValidateOverride(settings.Harness); err != nil {
-		return rawPipeline{}, err
-	}
-	if err := harness.ValidateModel(strings.TrimSpace(settings.Model)); err != nil {
+	override, err := parseOverride(settings.overrideYAML)
+	if err != nil {
 		return rawPipeline{}, err
 	}
 	var runsOn []string
@@ -130,8 +129,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		description:  strings.Join(strings.Fields(settings.Description), " "),
 		timeout:      timeout,
 		queueTimeout: queueTimeout,
-		harness:      settings.Harness,
-		model:        strings.TrimSpace(settings.Model),
+		override:     override,
 		runsOn:       runsOn,
 		hasRunsOn:    hasRunsOn,
 		isolation:    isolation,
@@ -155,10 +153,8 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			return rawPipeline{}, fmt.Errorf("step %s is listed twice", step.Name)
 		}
 		names[step.Name] = true
-		if err := harness.ValidateOverride(step.Harness); err != nil {
-			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
-		}
-		if err := harness.ValidateModel(strings.TrimSpace(step.Model)); err != nil {
+		override, err := parseOverride(step.overrideYAML)
+		if err != nil {
 			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
 		}
 		if step.Before != "" && step.After != "" {
@@ -184,8 +180,8 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			if step.IdleTimeout != "" {
 				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set idle_timeout", step.Name)
 			}
-			if step.Harness != "" || strings.TrimSpace(step.Model) != "" {
-				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set harness or model", step.Name)
+			if override != (harness.Override{}) {
+				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set harness, model, effort or advisor", step.Name)
 			}
 			gateTimeout, err := parseDuration("step "+step.Name+": gate.timeout", step.Gate.timeout)
 			if err != nil {
@@ -206,8 +202,8 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			if step.Timeout != "" || step.IdleTimeout != "" {
 				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set timeout or idle_timeout", step.Name)
 			}
-			if step.Harness != "" || strings.TrimSpace(step.Model) != "" {
-				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set harness or model", step.Name)
+			if override != (harness.Override{}) {
+				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set harness, model, effort or advisor", step.Name)
 			}
 			trigger = &rawTrigger{
 				pipeline:    strings.TrimSpace(step.Trigger.pipeline),
@@ -249,8 +245,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			trigger:           trigger,
 			timeoutMillis:     stepTimeout.Milliseconds(),
 			idleTimeoutMillis: idleTimeout.Milliseconds(),
-			harness:           step.Harness,
-			model:             strings.TrimSpace(step.Model),
+			override:          override,
 		})
 	}
 	if pipeline.extends == "" && pipeline.description == "" {

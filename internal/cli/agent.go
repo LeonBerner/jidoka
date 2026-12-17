@@ -23,8 +23,8 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 		Short: "Run one of the factory's agents inside a step",
 		Long: "Run the agent in $JIDOKA_DIR/agents/<name>.md on the job's prompt. Its system prompt is where it is working, " +
 			"then prompts/rules.md if there is one, then each skill in skills/ with its description and the path of its SKILL.md, " +
-			"then the agent file's prompt. JIDOKA_HARNESS and JIDOKA_MODEL, when set, " +
-			"override the harness and model from the agent file. A Claude Code agent runs through claude-agent-acp, " +
+			"then the agent file's prompt. JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR, when set, " +
+			"override the harness, model, effort and advisor from the agent file. A Claude Code agent runs through claude-agent-acp, " +
 			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
 			"and the tokens and cost the agent reports are recorded, with an estimate at four bytes a token of its context: " +
 			"the system prompt, skills/core/SKILL.md, and the workspace's CLAUDE.md and AGENTS.md. It exits with the agent's exit code.",
@@ -59,9 +59,12 @@ func agentTurn(control, name string) (system, task string, agent harness.Agent, 
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md: %w", name, err)
 	}
-	agent, err = agent.Override(strings.TrimSpace(os.Getenv("JIDOKA_HARNESS")), strings.TrimSpace(os.Getenv("JIDOKA_MODEL")))
+	agent, err = agent.Override(harness.TrimOverride(harness.Override{
+		Harness: os.Getenv("JIDOKA_HARNESS"), Model: os.Getenv("JIDOKA_MODEL"),
+		Effort: os.Getenv("JIDOKA_EFFORT"), Advisor: os.Getenv("JIDOKA_ADVISOR"),
+	}))
 	if err != nil {
-		return "", "", harness.Agent{}, fmt.Errorf("JIDOKA_HARNESS: %w", err)
+		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md with JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR applied: %w", name, err)
 	}
 	header := fmt.Sprintf("You are working in a clone of %s on branch %s.",
 		os.Getenv("JIDOKA_REPO"), os.Getenv("JIDOKA_BRANCH"))

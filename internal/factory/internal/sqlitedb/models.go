@@ -23,6 +23,8 @@ type Automation struct {
 	CreatedBy  string
 	CreatedAt  string
 	UpdatedAt  string
+	Effort     string
+	Advisor    string
 }
 
 type Project struct {

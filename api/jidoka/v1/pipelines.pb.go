@@ -269,6 +269,12 @@ type Pipeline struct {
 	// model is the model every agent step runs in place of its agent's own. It is
 	// empty when the agents choose.
 	Model string `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
+	// effort is how hard every agent step's model thinks in place of its agent's
+	// own. It is empty when the agents choose.
+	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
+	// advisor is the model every agent step may consult in place of its agent's
+	// own. It is empty when the agents choose.
+	Advisor string `protobuf:"bytes,12,opt,name=advisor,proto3" json:"advisor,omitempty"`
 	// runs_on names the host labels a runner needs to take the pipeline's runs.
 	RunsOn []string `protobuf:"bytes,6,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
 	// timeout is how long a run of the pipeline may take. It is unset when the
@@ -347,6 +353,20 @@ func (x *Pipeline) GetHarness() string {
 func (x *Pipeline) GetModel() string {
 	if x != nil {
 		return x.Model
+	}
+	return ""
+}
+
+func (x *Pipeline) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *Pipeline) GetAdvisor() string {
+	if x != nil {
+		return x.Advisor
 	}
 	return ""
 }
@@ -1129,13 +1149,15 @@ const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"\x15ListPipelinesResponse\x121\n" +
 	"\tpipelines\x18\x01 \x03(\v2\x13.jidoka.v1.PipelineR\tpipelines\x12)\n" +
 	"\x10default_pipeline\x18\x02 \x01(\tR\x0fdefaultPipeline\x12A\n" +
-	"\x0ffactory_updates\x18\x03 \x03(\v2\x18.jidoka.v1.FactoryUpdateR\x0efactoryUpdates\"\xf2\x02\n" +
+	"\x0ffactory_updates\x18\x03 \x03(\v2\x18.jidoka.v1.FactoryUpdateR\x0efactoryUpdates\"\xa4\x03\n" +
 	"\bPipeline\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
 	"\aextends\x18\x03 \x01(\tR\aextends\x12\x18\n" +
 	"\aharness\x18\x04 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x05 \x01(\tR\x05model\x12\x17\n" +
+	"\x05model\x18\x05 \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\v \x01(\tR\x06effort\x12\x18\n" +
+	"\aadvisor\x18\f \x01(\tR\aadvisor\x12\x17\n" +
 	"\aruns_on\x18\x06 \x03(\tR\x06runsOn\x123\n" +
 	"\atimeout\x18\a \x01(\v2\x19.google.protobuf.DurationR\atimeout\x120\n" +
 	"\x06inputs\x18\b \x03(\v2\x18.jidoka.v1.PipelineInputR\x06inputs\x125\n" +

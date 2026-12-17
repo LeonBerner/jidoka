@@ -150,7 +150,7 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	toCodex, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		ActsFor: jobs.ActsForOperator,
 		Source:  "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
-		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-pipeline", Harness: "codex",
+		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-pipeline", Override: harness.Override{Harness: "codex"},
 		CreatedBy: "alice", SourceKey: "override-to-codex",
 	})
 	if err != nil {
@@ -160,7 +160,7 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	toClaude, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		ActsFor: jobs.ActsForOperator,
 		Source:  "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
-		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-pipeline", Harness: "claude",
+		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-pipeline", Override: harness.Override{Harness: "claude"},
 		CreatedBy: "alice", SourceKey: "override-to-claude",
 	})
 	if err != nil {

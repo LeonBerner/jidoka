@@ -103,6 +103,7 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 			Inputs:     map[string]string{"environment": "staging"},
 			Harness:    " codex ",
 			Model:      " gpt-5-codex ",
+			Effort:     " ultra ",
 			RunsOn:     []string{" GPU ", "linux", "gpu"},
 		}
 		work(request)
@@ -111,7 +112,7 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		job := created.Job
-		if job.Title != "Deploy to staging" || job.Pipeline != "deploy" || job.BaseBranch != "release/1.2" || job.Harness != "codex" || job.Model != "gpt-5-codex" ||
+		if job.Title != "Deploy to staging" || job.Pipeline != "deploy" || job.BaseBranch != "release/1.2" || job.Harness != "codex" || job.Model != "gpt-5-codex" || job.Effort != "ultra" ||
 			!slices.Equal(job.RunsOn, []string{"gpu", "linux"}) || job.Inputs["environment"] != "staging" || job.Inputs["notes"] != "" {
 			t.Fatalf("%s job = %v", name, job)
 		}
@@ -128,7 +129,7 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 		if i := slices.IndexFunc(listed, func(l *jidokav1.Job) bool { return l.Id == job.Id }); i < 0 || !proto.Equal(listed[i], job) {
 			t.Fatalf("%s: ListJobs = %v, want %v", name, listed, job)
 		}
-		if stored, err := f.store.Job(t.Context(), job.Id); err != nil || stored.Harness != "codex" || stored.Model != "gpt-5-codex" {
+		if stored, err := f.store.Job(t.Context(), job.Id); err != nil || stored.Harness != "codex" || stored.Model != "gpt-5-codex" || stored.Effort != "ultra" {
 			t.Fatalf("%s: stored job = %+v, err = %v", name, stored, err)
 		}
 	}

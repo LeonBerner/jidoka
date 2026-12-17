@@ -67,7 +67,7 @@ func checkACPAgent(t *testing.T, command string) {
 	defer cancel()
 	run := exec.CommandContext(ctx, filepath.Join(jidokaBin, "jidoka"), "agent", "check")
 	run.Dir = repository
-	run.Env = append(os.Environ(), "JIDOKA_DIR="+control, "JIDOKA_REPO=owner/check", "JIDOKA_BRANCH=jidoka/1", "JIDOKA_HARNESS=", "JIDOKA_MODEL=")
+	run.Env = append(os.Environ(), "JIDOKA_DIR="+control, "JIDOKA_REPO=owner/check", "JIDOKA_BRANCH=jidoka/1", "JIDOKA_HARNESS=", "JIDOKA_MODEL=", "JIDOKA_EFFORT=", "JIDOKA_ADVISOR=")
 	var stdout, stderr bytes.Buffer
 	run.Stdout, run.Stderr = &stdout, &stderr
 	runErr := run.Run()

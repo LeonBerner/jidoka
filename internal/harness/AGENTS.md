@@ -9,8 +9,11 @@ agent that speaks ACP.
 - `internal/harness`: parsing `factory/agents/<name>.md`, each harness's command line, the
   formatters that turn its stream into readable lines, and `usage.json` (`UsageFile`).
 - `specs` in `harness.go`: one `Spec` per harness an agent file may name. `ParseAgent`,
-  `ValidateOverride`, `Names` and every start line read it. `ValidateRunnerHarness` checks a name
+  `ValidateOverride`, `Names` and every start line read it. It also says which efforts a harness
+  takes and whether it takes an advisor. `ValidateRunnerHarness` checks a name
   a runner may offer.
+- `Override` in `override.go`: the harness, model, effort and advisor a pipeline, step, job or
+  automation sets over an agent file. Every layer carries the struct, so none drops a field.
 - `acp.go`: the ACP client. An `acp` agent's file gives its program in `command:`. `acpAdapters`
   lists the native harnesses that have an adapter (Claude Code's is `claude-agent-acp`), which
   `Agent.Run` uses when the adapter is on PATH and the agent file sets no `command:`.
@@ -61,8 +64,12 @@ agent that speaks ACP.
   names, times and a failed flag, never a tool's input, output or error text, and stop at
   `runnerv1.MaxToolCalls`. Nothing the agent reports changes the caller's estimate of its context
   tokens.
-- Switching harness without naming a model clears the model and custom command, an `acp` agent's
-  arguments included, and no override switches an agent to `acp`
+- An effort or advisor the agent's harness does not take is an error, never dropped: in
+  `ParseAgent`, and in `Agent.Override` once an override meets its agent. An `acp` agent names its
+  efforts only once its session starts, so the turn checks them, after the model is set, since
+  the levels depend on it (`TestAgentSetsItsEffortAndAdvisorThroughACP`).
+- Switching harness clears the model, effort and advisor the override does not name, and the
+  custom command, an `acp` agent's arguments included, and no override switches an agent to `acp`
   (`TestAgentOverrideAndMergeOverride`).
 
 ## Tests
