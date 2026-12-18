@@ -69,7 +69,7 @@ var runRequest = RunRequest{
 		Name:              "plan",
 		Run:               "claude -p",
 		Gate:              &Gate{Message: "Ship it?", TimeoutMillis: 60_000, Details: "plan.md"},
-		Trigger:           &Trigger{Pipeline: "docs", Vars: map[string]string{"topic": "api"}},
+		Trigger:           &Trigger{Pipeline: "docs", Vars: map[string]string{"topic": "api"}, From: "jobs.json", Pipelines: []string{"default"}, Max: 10},
 		TimeoutMillis:     600_000,
 		IdleTimeoutMillis: 60_000,
 		Harness:           "claude",
@@ -166,7 +166,7 @@ var completion = Completion{
 	GateDetails:  "Looks fine.",
 	Checkpoint:   checkpoint,
 	Warm:         WarmBuilt,
-	Triggers:     []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}}},
+	Triggers:     []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}, Jobs: []LinkedJob{{Repo: "acme/storefront", Title: "Show the currency", Prompt: "Show the currency next to each price.", Pipeline: "default", Vars: map[string]string{"topic": "api"}}}}},
 	Change:       &Change{BaseSHA: "5555555555555555555555555555555555555555", Files: 3, Additions: 40, Deletions: 7},
 	LessonGroups: `[{"statement":"Wrap errors with context.","change":"rule","evidence":["ev_1"]}]`,
 	Route: &Route{

@@ -62,7 +62,7 @@ func useRealDocker(t *testing.T) string {
 
 func protocolConformance(t *testing.T, build func(t *testing.T, data string) (Executor, config.Runner)) {
 	const heartbeat = 300 * time.Millisecond
-	conformance.Run(t, conformance.Options{HeartbeatInterval: heartbeat, SecretVariable: "ANTHROPIC_API_KEY"}, func(t *testing.T, target conformance.Target) {
+	conformance.Run(t, conformance.Options{HeartbeatInterval: heartbeat, SecretVariable: "ANTHROPIC_API_KEY", TriggerSteps: true}, func(t *testing.T, target conformance.Target) {
 		executor, runnerConfig := build(t, t.TempDir())
 		runnerConfig.ControlPlane = target.ControlPlane
 		runnerConfig.TokenFile = filepath.Join(t.TempDir(), "token")

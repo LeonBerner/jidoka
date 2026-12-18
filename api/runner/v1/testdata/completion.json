@@ -85,7 +85,18 @@
       "pipeline": "docs",
       "vars": {
         "topic": "api"
-      }
+      },
+      "jobs": [
+        {
+          "repo": "acme/storefront",
+          "title": "Show the currency",
+          "prompt": "Show the currency next to each price.",
+          "pipeline": "default",
+          "vars": {
+            "topic": "api"
+          }
+        }
+      ]
     }
   ],
   "change": {

@@ -530,6 +530,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				}
 				extraFiles = append(extraFiles, step.Gate.Details)
 			}
+			extraFiles = append(extraFiles, linkedJobFiles(request.Steps)...)
 			cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name, extraFiles...)
 			if cpErr != nil {
 				entry.State = string(StateFailed)
@@ -562,6 +563,23 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			}
 			entry.StartedAt = time.Now().UTC()
 			_ = log.stepStarted(step.Name)
+			if step.Trigger.From != "" {
+				asked, err := linkedJobs(workspace.Control, step)
+				if err != nil {
+					entry.State = string(StateFailed)
+					entry.Error = err.Error()
+					output.State = StateFailed
+					output.FailedStep = step.Name
+					output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
+					break
+				}
+				intent := linkedIntent(step.Trigger.From, asked.Jobs)
+				_ = log.appendOutput("stdout", []byte(intent+"\n"))
+				_ = log.append("step.trigger", "", intent)
+				output.Triggers = append(output.Triggers, asked)
+				entry.State = string(StateSucceeded)
+				continue
+			}
 			intent := fmt.Sprintf("Trigger pipeline %s", step.Trigger.Pipeline)
 			if len(step.Trigger.Vars) > 0 {
 				parts := make([]string, 0, len(step.Trigger.Vars))
@@ -634,7 +652,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				}
 				// A merge gate run starts over at its head, so it keeps nothing to resume from.
 				if request.HeadSHA == "" && canCheckpointStep(request.Steps, index) {
-					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name)
+					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name, linkedJobFiles(request.Steps)...)
 					if cpErr != nil {
 						// The workspace is deleted after the run, so without a
 						// checkpoint every earlier step's work is gone.

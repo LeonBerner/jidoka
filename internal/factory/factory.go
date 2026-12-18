@@ -128,6 +128,9 @@ func (f *Factory) computeInheritedNonEmpty(name string) map[string]string {
 			required[req] = targetLabel
 		}
 		for _, edge := range pipelineTriggerEdges(pipeline) {
+			if edge.linked {
+				continue
+			}
 			targetNonEmpty := nonEmptyFor(edge.target)
 			for _, req := range slices.Sorted(maps.Keys(targetNonEmpty)) {
 				if _, provided := edge.vars[req]; provided {

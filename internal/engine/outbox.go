@@ -213,6 +213,7 @@ func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 		Key:         trigger.SourceKey,
 		Pipeline:    trigger.Pipeline,
 		Repo:        trigger.Repo,
+		Title:       trigger.Title,
 		Prompt:      trigger.Prompt,
 		Vars:        trigger.Vars,
 		ParentJobID: trigger.ParentJobID,

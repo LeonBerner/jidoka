@@ -101,6 +101,12 @@ pull request they open, and what runners and forges report.
   ran gets neither a merge nor a PR Steward run (`merge_rule_test.go`, `merge_gate_test.go`).
   A run starts the linked jobs of only the trigger steps in its own part
   (`TestARunStartsOnlyTheTriggersOfItsOwnSteps`).
+- The jobs a trigger step with `from` reports came from a file a step wrote, so `linkedTriggers`
+  (`linked.go`) trusts none of them: each must name the job's own repository or a project whose
+  home it is, one of the step's `pipelines` with that pipeline's inputs, and there are at most
+  `max`. One refused entry starts none of the run's linked jobs and fails the run at the trigger
+  step, with no retry and no checkpoint (`TestALinkedJobThatIsRefusedStartsNone`). Each entry's
+  place is in its source key (`TestACrashBetweenTwoLinkedJobsStartsEachOnce`).
 - A notification carries job metadata and the static gate message only, never prompts, gate
   details or agent output, and it never blocks or fails a job (`notify_test.go`). Its `text`
   escapes `&`, `<` and `>`, so nothing it quotes can mention a channel or make a link

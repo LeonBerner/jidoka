@@ -473,13 +473,21 @@ func (x *PipelineInput) GetDefaultValue() string {
 }
 
 // PipelineTrigger names a pipeline to start as a new job, and the values of its
-// inputs.
+// inputs. A trigger step with from starts instead one job for each entry of a
+// file an earlier step wrote.
 type PipelineTrigger struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// pipeline is the pipeline to start.
+	// pipeline is the pipeline to start. It is empty when from is set.
 	Pipeline string `protobuf:"bytes,1,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
 	// inputs are the values of that pipeline's inputs, by name.
-	Inputs        map[string]string `protobuf:"bytes,2,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Inputs map[string]string `protobuf:"bytes,2,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// from is the file in $JIDOKA_DIR that lists the jobs to start.
+	From string `protobuf:"bytes,3,opt,name=from,proto3" json:"from,omitempty"`
+	// pipelines are the pipelines an entry of from may ask for. The first is the
+	// one an entry gets when it names none.
+	Pipelines []string `protobuf:"bytes,4,rep,name=pipelines,proto3" json:"pipelines,omitempty"`
+	// max is the most entries from may hold.
+	Max           int32 `protobuf:"varint,5,opt,name=max,proto3" json:"max,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -526,6 +534,27 @@ func (x *PipelineTrigger) GetInputs() map[string]string {
 		return x.Inputs
 	}
 	return nil
+}
+
+func (x *PipelineTrigger) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *PipelineTrigger) GetPipelines() []string {
+	if x != nil {
+		return x.Pipelines
+	}
+	return nil
+}
+
+func (x *PipelineTrigger) GetMax() int32 {
+	if x != nil {
+		return x.Max
+	}
+	return 0
 }
 
 // StepDefinition is a step as its pipeline file defines it: a command, an
@@ -1168,10 +1197,13 @@ const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12(\n" +
 	"\rdefault_value\x18\x03 \x01(\tH\x00R\fdefaultValue\x88\x01\x01B\x10\n" +
-	"\x0e_default_value\"\xa8\x01\n" +
+	"\x0e_default_value\"\xec\x01\n" +
 	"\x0fPipelineTrigger\x12\x1a\n" +
 	"\bpipeline\x18\x01 \x01(\tR\bpipeline\x12>\n" +
-	"\x06inputs\x18\x02 \x03(\v2&.jidoka.v1.PipelineTrigger.InputsEntryR\x06inputs\x1a9\n" +
+	"\x06inputs\x18\x02 \x03(\v2&.jidoka.v1.PipelineTrigger.InputsEntryR\x06inputs\x12\x12\n" +
+	"\x04from\x18\x03 \x01(\tR\x04from\x12\x1c\n" +
+	"\tpipelines\x18\x04 \x03(\tR\tpipelines\x12\x10\n" +
+	"\x03max\x18\x05 \x01(\x05R\x03max\x1a9\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x02\n" +

@@ -64,13 +64,15 @@ test("pipeline steps distinguish gate, trigger, direct agent, script+agent, and 
   const scriptAgent = step({ name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "jidoka agent review" }], agents: [{ name: "review", harness: "claude" }] });
   const gate = step({ name: "approve-prod", gate: { message: "Promote to production?\nSecond line", details: "smoke.md" } });
   const trigger = step({ name: "deploy-staging", trigger: { pipeline: "deploy", inputs: { env: "staging", region: "us" } } });
+  const linked = step({ name: "start-work", trigger: { from: "jobs.json", pipelines: ["default", "careful"], max: 10 } });
 
-  expect([shell, direct, scriptAgent, gate, trigger].map(item => [stepKind(item), stepPreview(item)])).toStrictEqual([
+  expect([shell, direct, scriptAgent, gate, trigger, linked].map(item => [stepKind(item), stepPreview(item)])).toStrictEqual([
     ["shell", "checkout.sh"],
     ["agent", ""],
     ["script_agent", ""],
     ["gate", "Promote to production?"],
     ["trigger", "→ deploy"],
+    ["trigger", "→ default, careful from jobs.json"],
   ]);
   expect(sortedEntries({ z: "1", a: "2" })).toStrictEqual([["a", "2"], ["z", "1"]]);
   expect(sortedEntries(undefined)).toStrictEqual([]);

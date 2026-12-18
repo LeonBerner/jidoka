@@ -312,6 +312,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 				Key:         req.Key,
 				Pipeline:    req.Pipeline,
 				Repo:        req.Repo,
+				Title:       req.Title,
 				Prompt:      req.Prompt,
 				Vars:        req.Vars,
 				ParentJobID: req.ParentJobID,

@@ -36,12 +36,22 @@ type triggerEdge struct {
 	varSource string
 	target    string
 	vars      map[string]string
+	// linked means the target is one a trigger step's control file may ask
+	// for. Each entry gives its own vars, so the control plane checks the
+	// target's inputs when the step runs.
+	linked bool
 }
 
 func pipelineTriggerEdges(p Pipeline) []triggerEdge {
 	var edges []triggerEdge
 	for _, step := range p.Steps {
 		if step.Trigger == nil {
+			continue
+		}
+		for _, target := range step.Trigger.Pipelines {
+			edges = append(edges, triggerEdge{label: "step " + step.Name + ": trigger", varSource: "trigger", target: target, linked: true})
+		}
+		if step.Trigger.From != "" {
 			continue
 		}
 		edges = append(edges, triggerEdge{
@@ -81,6 +91,9 @@ func validateTriggers(pipelines map[string]Pipeline, names []string) error {
 			target, ok := pipelines[edge.target]
 			if !ok {
 				return fmt.Errorf("%s: %s references unknown pipeline %q", pipeline.Name, edge.label, edge.target)
+			}
+			if edge.linked {
+				continue
 			}
 			for _, varName := range slices.Sorted(maps.Keys(edge.vars)) {
 				if varName == ReservedInputRepo {
@@ -158,6 +171,9 @@ func validateTriggers(pipelines map[string]Pipeline, names []string) error {
 		}
 		var inheritedNonEmpty map[string]string
 		for _, edge := range pipelineTriggerEdges(pipeline) {
+			if edge.linked {
+				continue
+			}
 			target := pipelines[edge.target]
 			targetNonEmpty := nonEmpty[edge.target]
 			for _, req := range slices.Sorted(maps.Keys(targetNonEmpty)) {

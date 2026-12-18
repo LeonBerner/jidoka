@@ -20,10 +20,16 @@ type Gate struct {
 	Details       string `json:"details,omitempty"`
 }
 
-// Trigger starts a downstream pipeline as a linked child job when this step runs.
+// Trigger starts linked child jobs when this step runs: one of Pipeline, or
+// one for each entry a step wrote to the control file From. Pipelines are the
+// pipelines such an entry may ask for, the first its default, and Max the most
+// entries the file may hold.
 type Trigger struct {
-	Pipeline string            `json:"pipeline"`
-	Vars     map[string]string `json:"vars,omitempty"`
+	Pipeline  string            `json:"pipeline,omitempty"`
+	Vars      map[string]string `json:"vars,omitempty"`
+	From      string            `json:"from,omitempty"`
+	Pipelines []string          `json:"pipelines,omitempty"`
+	Max       int               `json:"max,omitempty"`
 }
 
 // Step is one shell command, approval gate, or downstream trigger of a pipeline.

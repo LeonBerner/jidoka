@@ -108,7 +108,7 @@ export function stepKind(step: Pick<StepDefinition, "gate" | "trigger" | "agents
 export function stepPreview(step: StepDefinition): string {
   const kind = stepKind(step);
   if (kind === "gate") return step.gate?.message.trim().split("\n")[0]?.trim() || "";
-  if (kind === "trigger") return step.trigger ? `→ ${step.trigger.pipeline}` : "";
+  if (kind === "trigger") return step.trigger ? `→ ${step.trigger.from ? `${step.trigger.pipelines.join(", ")} from ${step.trigger.from}` : step.trigger.pipeline}` : "";
   if (kind === "shell") return step.run.trim().split("\n")[0]?.trim() || "";
   return "";
 }

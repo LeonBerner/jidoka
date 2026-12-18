@@ -78,9 +78,11 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 // TriggerRequest starts a child job from a parent job's trigger step or on_merge
 // rule. A repeated Key starts no second job.
 type TriggerRequest struct {
-	Key         string
-	Pipeline    string
-	Repo        string
+	Key      string
+	Pipeline string
+	Repo     string
+	// Title is the child's title. Empty takes it from Prompt.
+	Title       string
 	Prompt      string
 	Vars        map[string]string
 	ParentJobID string
@@ -110,6 +112,7 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.
 		key:         request.Key,
 		pipeline:    request.Pipeline,
 		repo:        request.Repo,
+		title:       strings.TrimSpace(request.Title),
 		prompt:      request.Prompt,
 		vars:        request.Vars,
 		parentJobID: request.ParentJobID,

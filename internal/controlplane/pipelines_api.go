@@ -114,7 +114,7 @@ func stepDefinitions(loaded *factory.Factory, pipeline factory.Pipeline) []*jido
 			definition.Gate = &jidokav1.StepGate{Message: gate.Message, Timeout: millis(gate.TimeoutMillis), Details: gate.Details}
 		}
 		if trigger := effective.Trigger; trigger != nil {
-			definition.Trigger = &jidokav1.PipelineTrigger{Pipeline: trigger.Pipeline, Inputs: maps.Clone(trigger.Vars)}
+			definition.Trigger = &jidokav1.PipelineTrigger{Pipeline: trigger.Pipeline, Inputs: maps.Clone(trigger.Vars), From: trigger.From, Pipelines: slices.Clone(trigger.Pipelines), Max: int32(trigger.Max)}
 		}
 		for _, script := range loaded.StepScripts(effective) {
 			definition.Scripts = append(definition.Scripts, &jidokav1.StepScript{Path: script.Path, Content: script.Content})

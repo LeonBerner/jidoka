@@ -43,7 +43,12 @@
               "pipeline": "docs",
               "vars": {
                 "topic": "api"
-              }
+              },
+              "from": "jobs.json",
+              "pipelines": [
+                "default"
+              ],
+              "max": 10
             },
             "timeout_millis": 600000,
             "idle_timeout_millis": 60000,

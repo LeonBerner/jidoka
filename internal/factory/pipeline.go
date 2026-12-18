@@ -197,7 +197,7 @@ func cloneTrigger(trigger *runnerv1.Trigger) *runnerv1.Trigger {
 	if trigger == nil {
 		return nil
 	}
-	copied := runnerv1.Trigger{Pipeline: trigger.Pipeline}
+	copied := runnerv1.Trigger{Pipeline: trigger.Pipeline, From: trigger.From, Pipelines: slices.Clone(trigger.Pipelines), Max: trigger.Max}
 	if len(trigger.Vars) > 0 {
 		copied.Vars = maps.Clone(trigger.Vars)
 	}
