@@ -294,7 +294,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
 			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
 			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
-			" first, and a Screenshots section before the route shows each screen in light and dark. When $JIDOKA_ISSUE names " +
+			" first, and a Screenshots section before the route shows each screen in light and dark, before and after. When $JIDOKA_ISSUE names " +
 			"the job's issue and the body does not close it yet, a line before them links it: Closes #12, or Fixes ENG-123 for " +
 			"a tracker's issue, so the issue closes when the pull request merges. Into a base that is not the default branch, " +
 			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead. When $JIDOKA_STARTED_BY " +

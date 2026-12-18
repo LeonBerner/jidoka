@@ -169,8 +169,9 @@ func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 	}
 	commit := runGitCLI(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
 	raw := "https://github.com/owner/repo/raw/" + commit + "/"
-	want := "Shows retry counts.\n\n## Screenshots\n\n| Screen | Light | Dark |\n| --- | --- | --- |\n" +
-		"| Jobs board | ![Jobs board in light](" + raw + "jobs-light.png) | ![Jobs board in dark](" + raw + "jobs-dark.png) |\n\n" +
+	want := "Shows retry counts.\n\n## Screenshots\n\n| Screen | Before | After |\n| --- | --- | --- |\n" +
+		"| Jobs board, light | New screen | ![Jobs board after, in light](" + raw + "jobs-light.png) |\n" +
+		"| Jobs board, dark | New screen | ![Jobs board after, in dark](" + raw + "jobs-dark.png) |\n\n" +
 		"## Route\n\nFollowed the **Frontend** playbook: The board needs a retry count.\n\n- **Principles:** none\n- **Checks:** none\n"
 	if body := github.PRBody(7); body != want {
 		t.Fatalf("body =\n%s\nwant\n%s", body, want)

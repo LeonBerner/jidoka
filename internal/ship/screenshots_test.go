@@ -64,12 +64,13 @@ func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	body := addScreenshots(t, workspace, control, io.Discard)
 
 	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
-	want := "## Summary\n\nShows retry counts.\n\n## Screenshots\n\n| Screen | Light | Dark |\n| --- | --- | --- |\n" +
-		"| Jobs board | ![Jobs board in light](https://forge.test/raw/" + commit + "/jobs-light.png) | ![Jobs board in dark](https://forge.test/raw/" + commit + "/jobs-dark.png) |\n"
+	want := "## Summary\n\nShows retry counts.\n\n## Screenshots\n\n| Screen | Before | After |\n| --- | --- | --- |\n" +
+		"| Jobs board, light | New screen | ![Jobs board after, in light](https://forge.test/raw/" + commit + "/jobs-light.png) |\n" +
+		"| Jobs board, dark | New screen | ![Jobs board after, in dark](https://forge.test/raw/" + commit + "/jobs-dark.png) |\n"
 	if body != want {
 		t.Fatalf("body =\n%s\nwant\n%s", body, want)
 	}
-	if files := run(t, origin, "ls-tree", "--name-only", commit); files != "jobs-dark.png\njobs-light.png" {
+	if files := run(t, origin, "ls-tree", "--name-only", commit); files != "jobs-dark.png\njobs-light.png\nscreens.json" {
 		t.Fatalf("the ref holds %q", files)
 	}
 	if branches := run(t, origin, "branch", "--contains", commit); branches != "" {
@@ -203,6 +204,9 @@ func TestRouteScreensMustBeScreenshotsAPullRequestCanShow(t *testing.T) {
 		{screen("Jobs", "a-light.png", ""), `route.json screen 1 names the screenshot "", which is not a PNG file name such as jobs-light.png`},
 		{screen("Jobs", "a.png", "b.png") + "," + screen("Runs", "c.png", "a.png"), `route.json names the screenshot "a.png" twice`},
 		{many, "route.json lists more than 10 screens"},
+		{`{"name":"Jobs","light":"a.png","dark":"b.png","before_light":"c.png"}`, "route.json screen 1 has a before_light or a before_dark without the other"},
+		{`{"name":"Jobs","light":"a.png","dark":"b.png","before_light":"../c.png","before_dark":"d.png"}`, `route.json screen 1 names the screenshot "../c.png", which is not a PNG file name such as jobs-light.png`},
+		{`{"name":"Jobs","light":"a.png","dark":"b.png","before_light":"c.png","before_dark":"a.png"}`, `route.json names the screenshot "a.png" twice`},
 	} {
 		control := t.TempDir()
 		write(t, filepath.Join(control, RouteFile), `{"playbook":"frontend","reason":"r","screens":[`+test.screens+`]}`)
@@ -213,10 +217,94 @@ func TestRouteScreensMustBeScreenshotsAPullRequestCanShow(t *testing.T) {
 }
 
 func TestAScreensNameIsOnlyText(t *testing.T) {
-	table := screenshotTable([]Screen{{Name: "Runs | [admin] *new*", Light: "a.png", Dark: "b.png"}}, func(file string) string { return "u/" + file })
-	want := "| Screen | Light | Dark |\n| --- | --- | --- |\n" +
-		`| Runs \| \[admin\] \*new\* | ![Runs \| \[admin\] \*new\* in light](u/a.png) | ![Runs \| \[admin\] \*new\* in dark](u/b.png) |` + "\n"
+	table := screenshotTable([]shownScreen{{Screen: Screen{Name: "Runs | [admin] *new*", Light: "a.png", Dark: "b.png"}}}, func(file string) string { return "u/" + file })
+	want := "| Screen | Before | After |\n| --- | --- | --- |\n" +
+		`| Runs \| \[admin\] \*new\*, light | New screen | ![Runs \| \[admin\] \*new\* after, in light](u/a.png) |` + "\n" +
+		`| Runs \| \[admin\] \*new\*, dark | New screen | ![Runs \| \[admin\] \*new\* after, in dark](u/b.png) |` + "\n"
 	if table != want {
 		t.Fatalf("table =\n%s\nwant\n%s", table, want)
+	}
+}
+
+const pairedRoute = `{"playbook":"frontend","reason":"The board needs a retry count.","screens":[` +
+	`{"name":"Jobs board","light":"jobs-light.png","dark":"jobs-dark.png","before_light":"jobs-before-light.png","before_dark":"jobs-before-dark.png"},` +
+	`{"name":"Retries","light":"retries-light.png","dark":"retries-dark.png"}]}`
+
+var pairedFiles = []string{"jobs-light.png", "jobs-dark.png", "jobs-before-light.png", "jobs-before-dark.png", "retries-light.png", "retries-dark.png"}
+
+func TestAPullRequestPairsEachScreenBeforeAndAfter(t *testing.T) {
+	origin, workspace, control := screenshotJob(t, pairedRoute, pairedFiles...)
+	body := addScreenshots(t, workspace, control, io.Discard)
+
+	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	u := "https://forge.test/raw/" + commit + "/"
+	want := "## Summary\n\nShows retry counts.\n\n## Screenshots\n\n| Screen | Before | After |\n| --- | --- | --- |\n" +
+		"| Jobs board, light | ![Jobs board before, in light](" + u + "jobs-before-light.png) | ![Jobs board after, in light](" + u + "jobs-light.png) |\n" +
+		"| Jobs board, dark | ![Jobs board before, in dark](" + u + "jobs-before-dark.png) | ![Jobs board after, in dark](" + u + "jobs-dark.png) |\n" +
+		"| Retries, light | New screen | ![Retries after, in light](" + u + "retries-light.png) |\n" +
+		"| Retries, dark | New screen | ![Retries after, in dark](" + u + "retries-dark.png) |\n"
+	if body != want {
+		t.Fatalf("body =\n%s\nwant\n%s", body, want)
+	}
+}
+
+// A "before" that cannot be shown leaves its screen with the "after" alone.
+func TestABeforeThatCannotBeShownSaysWhy(t *testing.T) {
+	for name, test := range map[string]struct {
+		setup func(control string)
+		want  string
+	}{
+		"missing": {func(control string) {
+			os.Remove(filepath.Join(control, ScreenshotsDir, "jobs-before-dark.png"))
+		}, `The screenshot jobs\-before\-dark\.png is missing\.`},
+		"not a PNG": {func(control string) {
+			write(t, filepath.Join(control, ScreenshotsDir, "jobs-before-light.png"), "<svg/>")
+		}, `The screenshot jobs\-before\-light\.png is not a PNG\.`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			origin, workspace, control := screenshotJob(t, pairedRoute, pairedFiles...)
+			test.setup(control)
+			body := addScreenshots(t, workspace, control, io.Discard)
+
+			commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+			row := "| Jobs board, light | " + test.want + " | ![Jobs board after, in light](https://forge.test/raw/" + commit + "/jobs-light.png) |\n"
+			if !strings.Contains(body, row) || strings.Contains(body, "before, in") {
+				t.Fatalf("body =\n%s\nwant the row\n%s", body, row)
+			}
+			if files := run(t, origin, "ls-tree", "--name-only", commit); strings.Contains(files, "before") {
+				t.Fatalf("the ref holds %q", files)
+			}
+		})
+	}
+}
+
+// A later run starts where the branch already holds the change, so it keeps
+// the "before" an earlier run took of a screen by the same name.
+func TestALaterRunKeepsTheBeforeOfAnEarlierOne(t *testing.T) {
+	origin, workspace, control := screenshotJob(t, pairedRoute, pairedFiles...)
+	addScreenshots(t, workspace, control, io.Discard)
+
+	later := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(later, ScreenshotsDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(later, RouteFile), `{"playbook":"frontend","reason":"r","screens":[`+
+		`{"name":"Jobs board","light":"board-light.png","dark":"board-dark.png"},`+
+		`{"name":"Retries","light":"retries-light.png","dark":"retries-dark.png"}]}`)
+	for _, file := range []string{"board-light.png", "board-dark.png", "retries-light.png", "retries-dark.png"} {
+		write(t, filepath.Join(later, ScreenshotsDir, file), string(pngSignature)+"later "+file)
+	}
+	body := addScreenshots(t, workspace, later, io.Discard)
+
+	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	if !strings.Contains(body, "| Jobs board, dark | ![Jobs board before, in dark](https://forge.test/raw/"+commit+"/jobs-before-dark.png) |") ||
+		!strings.Contains(body, "| Retries, light | New screen |") {
+		t.Fatalf("body =\n%s", body)
+	}
+	if before := run(t, origin, "cat-file", "blob", commit+":jobs-before-dark.png"); before != string(pngSignature)+"jobs-before-dark.png" {
+		t.Fatalf("jobs-before-dark.png holds %q", before)
+	}
+	if files := run(t, origin, "ls-tree", "--name-only", commit); strings.Contains(files, "jobs-light.png") {
+		t.Fatalf("the ref kept an earlier after: %q", files)
 	}
 }

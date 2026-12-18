@@ -56,13 +56,19 @@ the playbook fits the work. `checks` are the commands you ran to check it.
 
 When you follow the Frontend playbook, keep the final screenshots in
 `"$JIDOKA_DIR/screenshots/"` and list each screen you changed in `screens`,
-so the pull request shows them:
+so the pull request shows each one before and after:
 
 ```json
 "screens": [
-  {"name": "Jobs board", "light": "jobs-board-light.png", "dark": "jobs-board-dark.png"}
+  {"name": "Jobs board", "light": "jobs-board-light.png", "dark": "jobs-board-dark.png",
+   "before_light": "jobs-board-before-light.png", "before_dark": "jobs-board-before-dark.png"}
 ]
 ```
 
-Each file name is lowercase letters, digits, `.`, `_` or `-`, ending in
+Take the "before" screenshots at `git merge-base HEAD "$JIDOKA_BASE_REF"`,
+since the branch can already hold an earlier run's work. Leave out
+`before_light` and `before_dark` for a new screen, and for one you could not
+take before. A later run of the job need not take them again: a screen you
+list without them keeps the ones an earlier run took of a screen by the same
+name. Each file name is lowercase letters, digits, `.`, `_` or `-`, ending in
 `.png`. List at most 10 screens.
