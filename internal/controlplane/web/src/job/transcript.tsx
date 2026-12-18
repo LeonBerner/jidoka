@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
-import { Bot, FilePen, FileText, Globe, ListChecks, Search, Terminal, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, FilePen, FileText, Globe, ListChecks, Repeat2, Search, Terminal, Wrench, type LucideIcon } from "lucide-react";
 import { StatusIcon } from "@/components/ui/status-icon";
-import { outputLimit } from "../step-log";
+import { outputLimit, repeatWords } from "../step-log";
 import { transcript, type TranscriptEntry } from "../transcript";
 
 // A verb not listed is a tool the agent used by name.
@@ -35,9 +35,19 @@ function Call({ entry }: { entry: Extract<TranscriptEntry, { kind: "call" }> }) 
   </div>;
 }
 
+// A repeat may be a loop, so it takes the attention colour, but it is no failure
+// of the step: the agent may still get on.
+function RepeatNote({ entry }: { entry: Extract<TranscriptEntry, { kind: "repeat" }> }) {
+  return <p data-call-repeat className="flex min-w-0 items-start gap-2 px-3 text-sm text-(--status-attention-fg)">
+    <span className="flex h-(--text-sm--line-height) shrink-0 items-center"><Repeat2 className="size-(--size-icon-sm)" aria-hidden="true" /></span>
+    <span className="min-w-0 [overflow-wrap:anywhere]">{repeatWords(entry)}</span>
+  </p>;
+}
+
 function Entry({ entry }: { entry: TranscriptEntry }) {
   switch (entry.kind) {
     case "call": return <Call entry={entry} />;
+    case "repeat": return <RepeatNote entry={entry} />;
     case "message": return <p className="text-base text-pretty break-words whitespace-pre-wrap text-text-primary">{entry.text}</p>;
     case "text": return <p className="font-mono text-sm break-words whitespace-pre-wrap text-text-secondary">{entry.text}</p>;
     default: return <p className="text-sm text-text-secondary tabular-nums">{entry.text}</p>;

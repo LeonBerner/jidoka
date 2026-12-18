@@ -104,3 +104,20 @@ test("a log with nothing in it has no transcript, and one cut at its start begin
     { kind: "call", verb: "Edit", target: "a.go", failure: "" },
   ]);
 });
+
+test("a repeat stands where it was found, and its count grows in place", () => {
+  expect(transcript(lines(
+    "▸ Run npm test", "  failed: FAIL", "  same failure 3 times: Bash",
+    "I'll try once more.",
+    "▸ Run npm test", "  failed: FAIL", "  same failure 4 times: Bash",
+  ))).toStrictEqual([
+    { kind: "call", verb: "Run", target: "npm test", failure: "failed: FAIL" },
+    { kind: "repeat", tool: "Bash", count: 4, failed: true },
+    { kind: "message", text: "I'll try once more." },
+    { kind: "call", verb: "Run", target: "npm test", failure: "failed: FAIL" },
+  ]);
+  expect(transcript(lines("▸ Read a.go", "  same result 10 times: Read"))).toStrictEqual([
+    { kind: "call", verb: "Read", target: "a.go", failure: "" },
+    { kind: "repeat", tool: "Read", count: 10, failed: false },
+  ]);
+});

@@ -96,7 +96,7 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 	var model string
 	calls := newToolLog(now)
 	tasks := newClaudeTasks()
-	err := eachLine(r, w, cwd, func(line string) ([]string, bool) {
+	err := eachLine(r, w, cwd, calls.noting(func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
 			return nil, false
@@ -122,14 +122,14 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		for _, b := range parsed.Message.Content {
 			switch b.Type {
 			case "tool_use":
-				calls.begin(b.ID, b.Name)
+				calls.begin(b.ID, b.Name, b.Input)
 				tasks.call(b)
 			case "tool_result":
-				calls.end(b.ToolUseID, b.IsError)
+				calls.end(b.ToolUseID, b.IsError, b.Content)
 			}
 		}
 		return describe(parsed, cwd), true
-	})
+	}))
 	if err != nil {
 		return calls.into(withModel(usage, model)), err
 	}

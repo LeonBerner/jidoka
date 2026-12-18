@@ -300,7 +300,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 		},
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded", DurationMillis: 1000},
-			{Name: "work", Kind: "step", State: "succeeded", DurationMillis: 4000, Tokens: &tokens, Cost: &cost, Agents: []runnerv1.Agent{{Name: "coder", Harness: "codex", Model: "gpt-5-codex"}}},
+			{Name: "work", Kind: "step", State: "succeeded", DurationMillis: 4000, Tokens: &tokens, Cost: &cost, Agents: []runnerv1.Agent{{Name: "coder", Harness: "codex", Model: "gpt-5-codex", Repeats: []runnerv1.ToolRepeat{{Name: "command_execution", Count: 4, Failed: true}}}}},
 			{Name: "publish", Kind: "step", State: "failed", DurationMillis: 500, Error: "rejected"},
 		},
 	}
@@ -337,6 +337,9 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	}
 	if work := got.Steps[1]; work.GetTokens() != 900 || work.GetCostUsd() != 0.25 || len(work.Agents) != 1 || work.Agents[0].Name != "coder" || work.Agents[0].Harness != "codex" || work.Agents[0].Model != "gpt-5-codex" {
 		t.Fatalf("work step = %v", work)
+	}
+	if want := []*jidokav1.ToolRepeat{{Tool: "command_execution", Count: 4, Failed: true}}; len(got.Steps[1].Repeats) != 1 || !proto.Equal(got.Steps[1].Repeats[0], want[0]) {
+		t.Fatalf("repeats = %v, want %v", got.Steps[1].Repeats, want)
 	}
 	if detail.Figures.Tokens != 900 || detail.Figures.GetCostUsd() != 0.25 || detail.Figures.Elapsed == nil {
 		t.Fatalf("figures = %v", detail.Figures)

@@ -82,16 +82,61 @@ export type StepView = {
   costUsd?: number;
   costUnknown: boolean;
   agents?: AgentRef[];
+  // repeats are the tool calls the step's agents kept making with the same
+  // result: the step's recorded ones once it has a result, and those its log
+  // shows while it runs.
+  repeats: Repeat[];
   decidedBy?: string;
   reason?: string;
 };
+
+// Repeat is a tool call an agent made count times with the same input and got
+// the same result each time.
+export type Repeat = { tool: string; count: number; failed: boolean };
+
+// repeatLine is what a formatter writes under a call that made a repeat or
+// grew one: "  same failure 3 times: Bash" or "  same result 10 times: Read"
+// (RepeatLine in internal/harness).
+const repeatLine = /^ {2}same (failure|result) (\d+) times: (\S.*)$/;
+
+export function parseRepeat(line: string): Repeat | undefined {
+  const match = repeatLine.exec(line);
+  return match ? { tool: match[3], count: Number(match[2]), failed: match[1] === "failure" } : undefined;
+}
+
+// growsRepeat says whether next is the same repeat as found, one call later.
+export function growsRepeat(found: Repeat, next: Repeat): boolean {
+  return found.tool === next.tool && found.failed === next.failed && found.count === next.count - 1;
+}
+
+// repeatsIn reads the repeats a step's log shows, each at its last count.
+export function repeatsIn(output: string): Repeat[] {
+  const repeats: Repeat[] = [];
+  for (const line of output.split("\n")) {
+    const repeat = parseRepeat(line);
+    if (!repeat) continue;
+    const grown = repeats.findLastIndex(found => growsRepeat(found, repeat));
+    if (grown >= 0) repeats[grown] = repeat;
+    else repeats.push(repeat);
+  }
+  return repeats;
+}
+
+// repeatWords says what a repeat is: "Bash failed the same way 3 times".
+export function repeatWords(repeat: Repeat): string {
+  return `${repeat.tool} ${repeat.failed ? "failed the same way" : "got the same result"} ${repeat.count} times`;
+}
+
+function recordedRepeats(result: StepResult): Repeat[] {
+  return result.repeats.map(repeat => ({ tool: repeat.tool, count: repeat.count, failed: repeat.failed }));
+}
 
 export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }
 
 export function blankStep(name: string, state: StepStateName, init: Partial<StepView> = {}): StepView {
-  return { name, kind: StepKind.UNSPECIFIED, state, resumed: false, output: "", trimmed: false, error: "", costUnknown: false, ...init };
+  return { name, kind: StepKind.UNSPECIFIED, state, resumed: false, output: "", trimmed: false, error: "", costUnknown: false, repeats: [], ...init };
 }
 
 function stepName(event: RunEvent): string | null {
@@ -145,6 +190,7 @@ export function steps(events: RunEvent[] = [], results: StepResult[] = [], runSt
       tokens: result?.tokens === undefined ? undefined : Number(result.tokens),
       costUsd: result?.costUsd,
       costUnknown: result?.costUnknown ?? false,
+      repeats: result && recorded ? recordedRepeats(result) : repeatsIn(step.output),
     };
     // Only a recorded result of a step that ran says which agents ran. A state
     // inferred while the run goes, or a skip, leaves agents unset, so the

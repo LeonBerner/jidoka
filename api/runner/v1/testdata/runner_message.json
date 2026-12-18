@@ -74,7 +74,14 @@
                 "failed": true
               }
             ],
-            "tools_dropped": 3
+            "tools_dropped": 3,
+            "repeats": [
+              {
+                "name": "Bash",
+                "count": 3,
+                "failed": true
+              }
+            ]
           }
         ]
       }

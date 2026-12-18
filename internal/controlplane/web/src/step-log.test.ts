@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { utf8, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, runnerJob, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "./test-fixtures";
-import { blankStep, gateDecisionNote, jobSteps, latestAction, noStepsNote, outputLimit, pipeline, runDuration, runSpend, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "@/step-log";
+import { blankStep, gateDecisionNote, jobSteps, latestAction, noStepsNote, outputLimit, pipeline, repeatWords, runDuration, runSpend, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "@/step-log";
 
 const output = processOutput;
 const started = (name: string) => stepStarted(name, "2026-11-17T21:24:57Z");
@@ -32,6 +32,26 @@ test("a step's result says its time, spend and whether it resumed, in the words 
   expect(resumed.resumed).toBe(true);
   expect(resumed.durationMillis, "a step with no duration has none, not zero").toBe(undefined);
   expect(resumed.tokens).toBe(undefined);
+});
+
+test("a running step shows the repeats its log reports, each at its last count, and an ended one its recorded repeats", () => {
+  const log = [
+    "▸ Run npm test", "  failed: FAIL", "  same failure 3 times: Bash",
+    "▸ Read a.go", "  same result 10 times: Read",
+    "▸ Run npm test", "  failed: FAIL", "  same failure 4 times: Bash",
+    "▸ Run npm test", "  failed: FAIL", "  same failure 3 times: Bash",
+  ].join("\n") + "\n";
+  const [running] = steps([started("implement"), output(log)], [], RunState.RUNNING);
+  expect(running.repeats, "a streak that started again is another repeat").toStrictEqual([
+    { tool: "Bash", count: 4, failed: true },
+    { tool: "Read", count: 10, failed: false },
+    { tool: "Bash", count: 3, failed: true },
+  ]);
+  expect(running.repeats.map(repeatWords)).toStrictEqual(["Bash failed the same way 4 times", "Read got the same result 10 times", "Bash failed the same way 3 times"]);
+  const [ended] = steps([started("implement"), output(log)], [result("implement", StepState.SUCCEEDED, { repeats: [{ tool: "Bash", count: 5, failed: true }] })], RunState.SUCCEEDED);
+  expect(ended.repeats).toStrictEqual([{ tool: "Bash", count: 5, failed: true }]);
+  const [none] = steps([started("implement"), output(log)], [result("implement", StepState.SUCCEEDED)], RunState.SUCCEEDED);
+  expect(none.repeats, "a recorded result is the step's word on its repeats").toStrictEqual([]);
 });
 
 test("a step state of the API reads as one word, in a single table", () => {

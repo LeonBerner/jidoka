@@ -65,3 +65,23 @@ test("a step no agent ran has no transcript, and shows its log while the transcr
   await click(stepRow("implement"));
   expect(query("[data-transcript]"), "the transcript comes back on the agent step").toBeTruthy();
 });
+
+test("while an agent step runs, a call it keeps repeating shows above its transcript and where it was found", async () => {
+  const log = ["▸ Run npm test", "  failed: FAIL", "  same failure 3 times: Bash", "▸ Run npm test", "  failed: FAIL", "  same failure 4 times: Bash"].join("\n") + "\n";
+  mockApi().on(RunService.method.listRunEvents, () => runEvents({ events: [stepStarted("implement", now), processOutput(log)] }));
+  const detail = getJob({
+    job: job({ id: "j_1", title: "Fix the toasts", repository: "owner/repo", state: JobState.RUNNING, createdAt: now, updatedAt: now }),
+    steps: [pipelineStep({ name: "implement", agents: [{ name: "implement", harness: "claude" }] })],
+    runs: [run({ id: "run_1", state: RunState.RUNNING, startedAt: now })],
+  });
+  await render(React.createElement(JobView, { detail }));
+  await eventually(() => query("[data-step-repeats]"));
+  expect(query("[data-step-repeats]").textContent).toBe("Repeating a call: Bash failed the same way 4 times.");
+
+  await selectTab("Transcript");
+  expect(queryAll("[data-transcript] > li").map(entry => [entry.dataset.entry, entry.textContent])).toStrictEqual([
+    ["call", "Runnpm testFailed: FAIL"],
+    ["repeat", "Bash failed the same way 4 times"],
+    ["call", "Runnpm testFailed: FAIL"],
+  ]);
+});

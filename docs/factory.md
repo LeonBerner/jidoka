@@ -132,6 +132,13 @@ A step that hits either timeout gets SIGTERM and five seconds to exit cleanly be
 killed. Usage a harness reported before then is kept; one that reports cost only when it
 finishes, such as Claude Code, shows none.
 
+An agent in a loop keeps printing, so neither timeout finds it early. The job page shows, while
+the step runs, a tool call the agent keeps making with the same input and getting the same
+result: 3 failures in a row, or 10 successes, since rereading a file or polling is often fine.
+Other calls in between do not count, so a loop of several calls shows too. The runner compares
+hashes of the input and the result and keeps neither. Nothing is stopped. A harness whose
+stream holds no tool results, such as Pi's or Codex's for a web search, shows none.
+
 ### Retries
 
 A job runs again by itself after four kinds of failure, as its pipeline's `retry:` block says:

@@ -146,6 +146,7 @@ var completion = Completion{
 				Failed:    true,
 			}},
 			ToolsDropped: 3,
+			Repeats:      []ToolRepeat{{Name: "Bash", Count: 3, Failed: true}},
 		}},
 	}},
 	Patch: []byte("diff --git a/z b/z\n"),
