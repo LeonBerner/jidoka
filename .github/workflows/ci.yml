@@ -152,7 +152,8 @@ jobs:
           # Built as this job's user, so the run as root leaves nothing in the Go caches.
           go test -c -race -o "$RUNNER_TEMP/agentrunner.test" ./internal/agentrunner
           cd internal/agentrunner
-          sudo GORACE="$GORACE" "$RUNNER_TEMP/agentrunner.test" -test.run StepUser -test.v | tee "$RUNNER_TEMP/step-user.log"
+          # They all run steps as nobody and daemon, so they run one at a time.
+          sudo GORACE="$GORACE" JIDOKA_TEST_PROCESSES=1 "$RUNNER_TEMP/agentrunner.test" -test.run StepUser -test.v | tee "$RUNNER_TEMP/step-user.log"
           # They skip without root, nobody or bwrap, so fail here instead.
           ! grep -- '--- SKIP' "$RUNNER_TEMP/step-user.log"
 
