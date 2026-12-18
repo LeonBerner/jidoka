@@ -113,6 +113,28 @@ jobs:
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: Check for reachable vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - name: Build Jidoka
+        run: |
+          mkdir -p bin
+          go build -trimpath -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
+          test -x bin/jidoka
+          test "$(bin/jidoka version)" = "ci"
+
+  # The Go tests run beside the Linux checks, so neither waits for the other.
+  linux-tests:
+    name: Linux tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
       - name: Install bubblewrap for the sandbox tests
         run: |
           sudo apt-get update -qq
@@ -133,12 +155,6 @@ jobs:
           sudo GORACE="$GORACE" "$RUNNER_TEMP/agentrunner.test" -test.run StepUser -test.v | tee "$RUNNER_TEMP/step-user.log"
           # They skip without root, nobody or bwrap, so fail here instead.
           ! grep -- '--- SKIP' "$RUNNER_TEMP/step-user.log"
-      - name: Build Jidoka
-        run: |
-          mkdir -p bin
-          go build -trimpath -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
-          test -x bin/jidoka
-          test "$(bin/jidoka version)" = "ci"
 
   macos:
     name: macOS checks
@@ -156,8 +172,10 @@ jobs:
           cache: true
       - name: Confirm toolchain
         run: test "$(go env GOVERSION)" = "$(awk '$1 == "go" { print "go" $2 }' go.mod)"
-      - name: Run Go tests with the race detector
-        run: go test -race ./...
+      # The Linux tests run every test with the race detector. Hardly any of Jidoka's code is
+      # macOS's own, so here the tests run without it, at a fraction of the time.
+      - name: Run Go tests
+        run: go test ./...
       - name: Build Jidoka
         run: |
           mkdir -p bin
@@ -288,6 +306,7 @@ jobs:
       - changes
       - docs
       - linux
+      - linux-tests
       - macos
       - postgres
       - web-e2e
@@ -303,6 +322,7 @@ jobs:
           CODE: ${{ needs.changes.outputs.code }}
           DOCS_RESULT: ${{ needs.docs.result }}
           LINUX_RESULT: ${{ needs.linux.result }}
+          LINUX_TESTS_RESULT: ${{ needs.linux-tests.result }}
           MACOS_RESULT: ${{ needs.macos.result }}
           POSTGRES_RESULT: ${{ needs.postgres.result }}
           WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
@@ -316,6 +336,6 @@ jobs:
             platform=skipped docs=success
           fi
           test "$DOCS_RESULT" = "$docs"
-          for result in "$LINUX_RESULT" "$MACOS_RESULT" "$POSTGRES_RESULT" "$WEB_E2E_RESULT" "$FORMAL_RESULT"; do
+          for result in "$LINUX_RESULT" "$LINUX_TESTS_RESULT" "$MACOS_RESULT" "$POSTGRES_RESULT" "$WEB_E2E_RESULT" "$FORMAL_RESULT"; do
             test "$result" = "$platform"
           done

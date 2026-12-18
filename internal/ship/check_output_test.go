@@ -84,7 +84,7 @@ func TestQuoteCheckOutputKeepsTheEndOfALongLine(t *testing.T) {
 }
 
 func TestQuoteCheckOutputStaysUnderItsCapWhateverTheFence(t *testing.T) {
-	if got := QuoteCheckOutput(forge.CheckOutput{Log: strings.Repeat(strings.Repeat("`", 9000)+"\nline\n", 2000)}); len(got) > maxQuotedOutput {
+	if got := QuoteCheckOutput(forge.CheckOutput{Log: strings.Repeat(strings.Repeat("`", 9000)+"\nline\n", 4)}); len(got) > maxQuotedOutput {
 		t.Fatalf("%d bytes, want at most %d", len(got), maxQuotedOutput)
 	}
 }

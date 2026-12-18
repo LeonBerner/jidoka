@@ -151,7 +151,7 @@ python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
 go test ./internal/runner
 ```
 
-CI requires `check`, `Linux checks`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks` and `Formal checks` on
+CI requires `check`, `Linux checks`, `Linux tests`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks` and `Formal checks` on
 the current PR revision. A pull request that changes only docs (the root Markdown files, `docs/` except
 `docs/design-system/`, and module guides; [scripts/ci_changes.py](../scripts/ci_changes.py) decides) skips those and
 runs `Docs checks`: the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt), whose tests read the docs.
@@ -174,7 +174,12 @@ lists each package's tier, and `go test ./internal/archtest` fails when a packag
 Put a new package in the cheapest tier its tests fit. A test that needs a database, `git` or a
 server makes its package a contract package. Move pure logic out of such a package to test it as a unit.
 
-`just test` runs every tier with the race detector, as CI does. Each module's `AGENTS.md` lists the
+`just test` runs every tier with the race detector, as CI's Linux tests do; CI runs them on macOS without it. A package whose tests change the
+process's environment, and so cannot call `t.Parallel`, runs them in several processes of its test
+binary through [`internal/splittest`](../internal/splittest/AGENTS.md); `JIDOKA_TEST_PROCESSES` caps
+how many run at once on the machine, and `1` turns it off. The bounded search of `jobs.Decide` is
+pure code on one goroutine, so it skips itself under `-race`: `just test-unit` and the formal
+checks run it. Each module's `AGENTS.md` lists the
 commands for its own packages. `just` and CI set `GORACE=atexit_sleep_ms=0`. Without it, every
 race-built process sleeps a second before it exits, and the tests start their own binary as a fake
 `kubectl`, `docker` or sandbox many times. Set it when you run `go test -race` yourself. On a machine that signs commits, run the tests that create git commits

@@ -309,7 +309,16 @@ var properties = []property{
 // maxStates bounds the search. It reaches a fixed point far below it.
 const maxStates = 200_000
 
+// raceDetector is set in race_test.go when the tests run with -race.
+var raceDetector bool
+
 func TestDecideHoldsOnEveryBoundedSequence(t *testing.T) {
+	// The search calls Decide, a pure function, from one goroutine, so the race detector finds
+	// nothing in it and only makes it ten times slower. `just test-unit` and the formal checks
+	// (`just verify-jobs-decide`) run it without -race.
+	if raceDetector {
+		t.Skip("the race detector adds nothing to a search on one goroutine; run it without -race")
+	}
 	result := explore()
 	if result.states >= maxStates {
 		t.Fatalf("the search stopped at %d states before it reached a fixed point", result.states)

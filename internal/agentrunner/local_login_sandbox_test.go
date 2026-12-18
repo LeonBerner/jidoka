@@ -49,14 +49,16 @@ func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
 		t.Fatalf("output = %q", output)
 	}
 
+	var denied []string
 	for path := range real {
 		target := filepath.Join(s.home, path)
-		s.mustFail(t, "cat "+quote(target))
-		s.mustFail(t, "echo planted >> "+quote(target))
+		denied = append(denied, "cat "+quote(target), "echo planted >> "+quote(target))
 	}
-	s.mustFail(t, "ls "+quote(filepath.Join(s.home, "Library", "Keychains")))
-	s.mustFail(t, "echo planted > "+quote(filepath.Join(s.home, "Library", "Keychains", "new.keychain-db")))
-	s.mustFail(t, "echo planted > "+quote(filepath.Join(s.home, ".claude", "hooks.json")))
+	s.mustFail(t, append(denied,
+		"ls "+quote(filepath.Join(s.home, "Library", "Keychains")),
+		"echo planted > "+quote(filepath.Join(s.home, "Library", "Keychains", "new.keychain-db")),
+		"echo planted > "+quote(filepath.Join(s.home, ".claude", "hooks.json")),
+	)...)
 
 	for path, want := range real {
 		body, err := os.ReadFile(filepath.Join(s.home, path))

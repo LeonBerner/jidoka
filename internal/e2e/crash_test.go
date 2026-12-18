@@ -141,7 +141,18 @@ func (c *crashable) stop() {
 func (c *crashable) restart(t *testing.T) {
 	t.Helper()
 	c.kill(t)
+	c.expireLeases(t)
 	c.start(t)
+}
+
+// expireLeases ends the killed process's leader lease, as its 45 s running out would, so the
+// restarted process becomes leader at its first try and the test does not wait the 45 s. A
+// lease that has run out is the only way a new process takes over from one it cannot reach.
+func (c *crashable) expireLeases(t *testing.T) {
+	t.Helper()
+	if _, err := c.db.Pool().ExecContext(t.Context(), "UPDATE leader_leases SET lease_expires_at = ?", database.Stamp(time.Now().Add(-time.Second))); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (c *crashable) events(t *testing.T, jobID string) map[eventsv1.Type]int {
@@ -162,7 +173,7 @@ func (c *crashable) events(t *testing.T, jobID string) map[eventsv1.Type]int {
 // then runs the rest of the gated pipeline once, and the other job merges its
 // pull request once, when its next look finds the checks passed: DBOS kept the
 // wait its workflow planned before the kill. One kill serves both jobs, since
-// the restarted process waits out the killed one's lease.
+// the wait for checks lasts the default PR interval, a minute.
 func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 	output := t.TempDir()
 	c := startProcess(t, options{claude: claudeScript, factory: gatedFactory(output, "")})

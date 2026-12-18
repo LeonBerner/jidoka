@@ -20,7 +20,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
@@ -402,7 +401,7 @@ func TestAWildcardListenerNeedsPublicURLAndLogsNoDatabaseSecret(t *testing.T) {
 	}
 	cfg.Auth.AllowTokenOnlyPublic = true
 	var logs bytes.Buffer
-	if _, err := New(cfg, Stores{Workflows: databasetest.SQLitePath(t)}, testFactory(), "v1.0.0", &logs); err != nil {
+	if _, err := New(cfg, Stores{Workflows: workflowsPath(t)}, testFactory(), "v1.0.0", &logs); err != nil {
 		t.Fatalf("unexpected error with postgres URL: %v", err)
 	}
 	if strings.Contains(logs.String(), "secret") || !strings.Contains(logs.String(), "storage backend: postgres") {

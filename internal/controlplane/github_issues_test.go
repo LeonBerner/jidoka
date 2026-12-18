@@ -14,7 +14,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
@@ -118,7 +117,7 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	appCfg := appConfig(t, "")
 	appCfg.GitHub.Repositories = []string{"owner/alpha"}
 	appCfg.GitHubIssues = &config.GitHubIssues{}
-	srv, err := New(appCfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, testFactory(), "v", io.Discard)
+	srv, err := New(appCfg, Stores{Workflows: workflowsPath(t), Jobs: intake.Store}, testFactory(), "v", io.Discard)
 	if err != nil {
 		t.Fatalf("New with GitHub App + github_issues: %v", err)
 	}
@@ -297,7 +296,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 			GitHubIssues: &config.GitHubIssues{Token: "ghp_test", Pipeline: test.pipeline},
 		}
 		poller, pollerErr := githubIssuesPoller(cfg, loaded, nil, &access.Checker{}, intake, intake.Store, io.Discard)
-		srv, newErr := New(cfg, Stores{Workflows: databasetest.SQLitePath(t), Jobs: intake.Store}, loaded, "v1", io.Discard)
+		srv, newErr := New(cfg, Stores{Workflows: workflowsPath(t), Jobs: intake.Store}, loaded, "v1", io.Discard)
 		if test.refused == "" {
 			starts := cmp.Or(test.pipeline, test.defaultPipeline)
 			if pollerErr != nil || poller.Rules.DefaultPipeline != starts || newErr != nil || srv.githubIssues.Rules.DefaultPipeline != starts {
