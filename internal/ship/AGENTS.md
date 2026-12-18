@@ -29,7 +29,8 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
   request changed onto an eval job's work, runs a command and writes `holdout.json`, and its
   strict reader (`ReadHoldout`, `ParseHoldout`). `jidoka holdout` runs this code inside a step.
 - The screens a route lists: `AddScreenshots`, which pushes their screenshots from the control
-  directory's `screenshots/` to `ScreenshotsRef` and shows them in the pull request's body.
+  directory's `screenshots/` to `ScreenshotsRef` and shows each screen's "before" beside its
+  "after" in the pull request's body.
 
 ## Invariants
 
@@ -54,10 +55,13 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
 - The names a route takes are the core skill's file names (`TestRouteNamesMatchTheCoreSkill`).
 - What a test file is lives in one table, `testFilePatterns`, which `Holdout` and the tripwire
   both read.
-- The screenshots branch holds one commit with no parent and only the PNGs `route.json` lists,
-  each a regular file under 5 MiB that starts with the PNG signature. Screenshots never stop a
-  pull request from opening, and the body never quotes git, whose errors can name the remote
-  (`TestScreenshotsThatCannotBeShownSayWhy`).
+- The screenshots ref holds one commit with no parent, a `screens.json` of the screens it shows
+  and only their PNGs, each a regular file under 5 MiB that starts with the PNG signature. Those are
+  the files `route.json` lists, and the "before" the ref held of a screen the route lists by the
+  same name without one, checked again. Screenshots never stop a pull request from opening, a
+  "before" that cannot be shown leaves its screen with the "after" and the reason, and the body
+  never quotes git, whose errors can name the remote (`TestScreenshotsThatCannotBeShownSayWhy`,
+  `TestABeforeThatCannotBeShownSaysWhy`).
 - The tripwire is code, not judgment: changes to CI workflows, agent settings (`.claude/`,
   `.mcp.json`, `.codex/`), the merge policy, the warm workspace setup (`.jidoka/setup.yaml`),
   the repository checks (`.jidoka/checks.yaml`), formal checks (`.jidoka/verify/`) or migrations,

@@ -187,8 +187,9 @@ keeps of an agent's stream.
 _Avoid_: trace, conversation, raw stream
 
 **Screenshots ref**:
-`refs/jidoka/screenshots/<job id>`, which holds the screenshots of the screens a job changed, so
-its pull request can show them without carrying them in its diff. It is not a branch, and it is
+`refs/jidoka/screenshots/<job id>`, which holds the screenshots of the screens a job changed,
+before and after the change, so its pull request can show them side by side without carrying them
+in its diff. A later run of the job keeps the "before" an earlier run took. It is not a branch, and it is
 never deleted, so a merged pull request's images keep working.
 _Avoid_: screenshots branch, image branch, assets branch
 
