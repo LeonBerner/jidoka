@@ -59,6 +59,11 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   could be cloned or there are more than `--max`, and what is missing is kept in
   `runnerv1.ReadFailuresFile` for `jidoka agent`, whose system prompt lists the projects, cloned or
   not, and the ones left out (`checkout_read_test.go`).
+- `jidoka agent` tells an agent of the project's home repository only when `$JIDOKA_HOME_REPO` is
+  set, so a project with none gets the prompt it had before. It lists the home's docs by path,
+  never their text, and its folders past `maxHomeDocs`. A skill of the factory's wins over the
+  home's of the same name, and a broken skill in the home is left out with a warning, never an
+  error (`home_test.go`).
 - `jidoka lessons plan` and `jidoka lessons pr` each plan from the pass's read-only input and the
   agent's groups, never from a file a later step could have changed. `pr` writes the title and
   body itself with `lessons.Body`, opens nothing when the pass proposes nothing, and refuses a

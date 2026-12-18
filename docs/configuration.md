@@ -149,7 +149,8 @@ projects:
 Each run of a job in the project gets a clone of the home repository beside its own, at the tip of
 the default branch when the run started. `jidoka checkout` makes it, and
 [steps find it](factory.md#the-home-repository) at `$JIDOKA_HOME_REPO_DIR`. The job page shows the
-commit each run read.
+commit each run read. Each agent is [told of it](factory.md#what-an-agent-is-told-of-the-home): to
+read its `AGENTS.md` first, the paths of its docs, and its skills.
 
 - **Jidoka's account must be able to read it.** Install the [GitHub App](github-app.md) on the home
   repository too. Without an app, the runner's `GH_TOKEN` has to reach it, and on

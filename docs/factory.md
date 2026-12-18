@@ -558,7 +558,8 @@ Review the change on this branch...
 ```
 
 `jidoka agent <name>` gives the agent a system prompt in four parts: where it is
-working (the repository, the branch and the control directory), then `prompts/rules.md`
+working (the repository, the branch and the control directory, and its
+[home repository](#what-an-agent-is-told-of-the-home) when it has one), then `prompts/rules.md`
 if there is one, then the [skills](#skills) it can read, then the agent file's prompt. The job's prompt is the work. It runs the
 harness headless with every permission, prints its progress as it goes, and records the
 tokens and cost the harness reports. The step fails when the agent exits non-zero.
@@ -566,7 +567,8 @@ tokens and cost the harness reports. The step fails when the agent exits non-zer
 It also records the agent's context tokens: an estimate, at four bytes a token, of what Jidoka
 gives the agent before its task. That is the system prompt above, `skills/core/SKILL.md`, and
 the `CLAUDE.md` and `AGENTS.md` at the root of the repository, which the rules tell the agent to
-follow; a `CLAUDE.md` linked to `AGENTS.md` counts once. The job page shows each run's, and the
+follow, and those of the home repository; a `CLAUDE.md` linked to `AGENTS.md` counts once. Docs an
+agent opens by itself are not counted. The job page shows each run's, and the
 Dashboard's **Spending** view shows the context a run starts with beside what runs cost, so a
 factory whose rules and skills grow shows it there. It is an estimate: a harness counts tokens its
 own way and adds its own instructions.
@@ -1164,9 +1166,20 @@ agent reads it in review mode. The `merge-gate` and `publish` agents never read 
 gate reads untrusted input, and its narrow prompt is part of its safety.
 
 `jidoka agent` lists every skill in the agent's system prompt, after `prompts/rules.md`, with
-its name, its description and the full path of its `SKILL.md` in the control directory. The
-agent opens a `SKILL.md` when its description fits the task. The list is the same in every
-harness, since Codex, Pi and agy load no skills of their own.
+its name, its description and the full path of its `SKILL.md`. The agent opens a `SKILL.md` when
+its description fits the task. The list is the same in every harness, since Codex, Pi and agy load
+no skills of their own. The skills come from two places:
+
+- **The factory's**, in `skills/` with any [project overlay](#project-overlays) applied, in the
+  control directory.
+- **The [home repository](#the-home-repository)'s**, when the project has one, in its `skills/`,
+  `.agents/skills/` and `.claude/skills/`. A folder that two of them link to is listed once.
+
+The factory's skill wins over the home's of the same name, since the shipped agents depend on
+`core` and on the form of its `route.json`. Two skills of one name in the home: the first wins,
+in the order above. A broken skill in the home, one whose `SKILL.md` does not read or names
+another folder, is left out with a warning in the step's output and the step goes on, so a
+mistake in one repository does not stop every project's jobs. Each skill left out is named there.
 
 A skill holds no rule of Jidoka's own. Those rules go in `prompts/rules.md` and the agent
 files. Where a skill says to record a choice, for example, the rules say that means
@@ -1315,6 +1328,27 @@ ends with the run.
 A [merge gate run](#merge-gate-and-policy) gets no home repository. An
 [eval job](configuration.md#trying-a-factory-change-on-past-jobs) gets the commit the job it replays
 first had, and none when that job had none.
+
+#### What an agent is told of the home
+
+An agent loads only the `AGENTS.md` or `CLAUDE.md` of the directory it starts in, which is the
+job's own repository. So `jidoka agent` names the home at the top of the system prompt:
+
+- **Which repository it is and where its clone is,** and to read its `AGENTS.md` and `CLAUDE.md`
+  first. The paths in them are for people's machines. Where they and the project's own
+  instructions disagree, the project's win, because they are closer to the code.
+- **That the whole clone is there to read,** and to look for a doc on the subject before deciding
+  something the home may have settled, such as a name, a pattern or the form of an API. A doc
+  that is wrong or out of date goes in `assumptions.md`: a project's job cannot change the home.
+- **The home's docs:** the path of each Markdown file in it, without its skills, the instructions
+  at its root, hidden folders and `node_modules`. Past 50 it lists the top folders instead, each
+  with how many docs it holds. The agent gets paths and never the text, so a large wiki costs
+  little.
+- **Its skills,** in the [skills index](#skills).
+
+A project with no home gets none of this. The home is read at the tip of its default branch, so
+its text has been through review there, as a project overlay has, and nothing in a job's prompt
+or an issue chooses which home is read.
 
 ### The projects of a home repository
 
