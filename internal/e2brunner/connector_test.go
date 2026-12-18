@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fakee2b"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/splittest"
 )
 
 // TestMain lets this test binary stand in for jidoka inside e2b, so the fake
@@ -37,7 +38,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	os.Exit(splittest.Main(m))
 }
 
 // Clones of owner/repo come from the Git remote FAKE_E2B_REMOTE names.

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/splittest"
 )
 
 // jidokaBin holds a jidoka built from this tree, which steps run as jidoka,
@@ -26,6 +28,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	// The processes splittest starts run the binary this one built.
+	if jidokaBin = os.Getenv(jidokaBinEnv); jidokaBin != "" {
+		os.Exit(splittest.Main(m))
+	}
 	directory, err := os.MkdirTemp("", "jidoka-e2e-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -38,7 +44,14 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	jidokaBin = directory
-	code := m.Run()
+	if err := os.Setenv(jidokaBinEnv, directory); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	code := splittest.Main(m)
 	_ = os.RemoveAll(directory)
 	os.Exit(code)
 }
+
+// jidokaBinEnv names jidokaBin to the processes splittest starts.
+const jidokaBinEnv = "JIDOKA_E2E_BIN"

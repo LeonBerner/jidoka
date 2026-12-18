@@ -45,6 +45,7 @@ contract internal/runs/store
 contract internal/sandbox
 contract internal/ship
 contract internal/sources
+contract internal/splittest
 contract internal/traces/otlp
 contract internal/updater
 

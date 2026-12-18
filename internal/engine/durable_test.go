@@ -38,7 +38,9 @@ func newDurableDatabase(t *testing.T) durableDatabase {
 	t.Helper()
 	pgURL := os.Getenv(databasetest.Env)
 	if pgURL == "" {
-		return durableDatabase{path: databasetest.SQLitePath(t)}
+		path := databasetest.SQLitePath(t)
+		durableTemplate.Copy(t, path)
+		return durableDatabase{path: path}
 	}
 	found := durableDatabase{path: databasetest.PostgresDSN(t, pgURL), schema: "dbos_" + strings.ToLower(rand.Text()[:12])}
 	db, err := database.Open(found.path)
@@ -53,6 +55,21 @@ func newDurableDatabase(t *testing.T) durableDatabase {
 	})
 	return found
 }
+
+// durableTemplate is a SQLite file with Jidoka's tables and DBOS's. Under the race detector,
+// migrating both takes most of a durable test's setup.
+var durableTemplate = databasetest.NewTemplate(func(path string) error {
+	db, err := database.Open(path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	durable, err := NewDurable(New(Options{}), path)
+	if err != nil {
+		return err
+	}
+	return durable.Close()
+})
 
 func (d durableDatabase) engine(t *testing.T) *Engine {
 	t.Helper()

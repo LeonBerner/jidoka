@@ -117,24 +117,40 @@ func (s sandboxedRunner) mustSucceed(t *testing.T, script string) string {
 	return output
 }
 
-func (s sandboxedRunner) mustFail(t *testing.T, script string) {
+// mustFail runs each script in a subshell of its own, all in one sandboxed step, since a run
+// takes seconds to set up. Each must fail because the sandbox denied it.
+func (s sandboxedRunner) mustFail(t *testing.T, scripts ...string) {
 	t.Helper()
-	result, output := s.run(t, script)
-	if result.State != runner.StateFailed {
-		t.Fatalf("step %q should have failed: result = %+v, output:\n%s", script, result, output)
+	var step strings.Builder
+	for i, script := range scripts {
+		fmt.Fprintf(&step, "echo '=== attempt %d'\nif (\n%s\n); then echo 'the sandbox allowed it'; fi\n", i, script)
 	}
-	if !sandboxDenial.MatchString(output) {
-		t.Fatalf("step %q failed for another reason than the sandbox:\n%s", script, output)
+	result, output := s.run(t, step.String())
+	if result.State != runner.StateSucceeded {
+		t.Fatalf("the step that tried %q: result = %+v, output:\n%s", scripts, result, output)
+	}
+	attempts := attemptMarker.Split(output, -1)[1:]
+	if len(attempts) != len(scripts) {
+		t.Fatalf("the step tried %d of %d scripts:\n%s", len(attempts), len(scripts), output)
+	}
+	for i, attempt := range attempts {
+		if strings.Contains(attempt, "the sandbox allowed it") {
+			t.Fatalf("step %q should have failed:\n%s", scripts[i], attempt)
+		}
+		if !sandboxDenial.MatchString(attempt) {
+			t.Fatalf("step %q failed for another reason than the sandbox:\n%s", scripts[i], attempt)
+		}
 	}
 }
+
+var attemptMarker = regexp.MustCompile(`(?m)^=== attempt \d+\n`)
 
 func TestSandboxedStepsWriteOnlyTheirOwnRun(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	s.mustSucceed(t, `echo kept > "$PWD/file" && test "$(cat "$PWD/file")" = kept && echo ok > "$HOME/ok" && echo ok > "$TMPDIR/ok" && echo ok > "$JIDOKA_DIR/result.md"`)
 	outside := filepath.Join(canonical(t, "/tmp"), "jidoka-sandbox-"+strconv.Itoa(os.Getpid()))
 	t.Cleanup(func() { _ = os.Remove(outside) })
-	s.mustFail(t, "echo escaped > "+outside)
-	s.mustFail(t, "echo escaped > "+filepath.Join(s.home, "escaped"))
+	s.mustFail(t, "echo escaped > "+outside, "echo escaped > "+filepath.Join(s.home, "escaped"))
 	for _, path := range []string{outside, filepath.Join(s.home, "escaped")} {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Fatalf("a sandboxed step wrote %s", path)
@@ -144,13 +160,11 @@ func TestSandboxedStepsWriteOnlyTheirOwnRun(t *testing.T) {
 
 func TestSandboxedStepsCannotReadOutsideTheirRun(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
-	for _, path := range []string{
-		filepath.Join(s.home, ".ssh", "id_ed25519"),
-		filepath.Join(s.state, "runner.token"),
-		filepath.Join(s.data, "work", "run_other", "workspace", "f"),
-	} {
-		s.mustFail(t, "cat "+path)
-	}
+	s.mustFail(t,
+		"cat "+filepath.Join(s.home, ".ssh", "id_ed25519"),
+		"cat "+filepath.Join(s.state, "runner.token"),
+		"cat "+filepath.Join(s.data, "work", "run_other", "workspace", "f"),
+	)
 	// On Linux a step sees the directories down to its own run, and nothing
 	// else in them.
 	if _, output := s.run(t, "ls -aR "+s.state); strings.Contains(output, "runner.token") || strings.Contains(output, "run_other") {

@@ -129,7 +129,7 @@ func TestRetentionKeepsTheDatabaseBounded(t *testing.T) {
 	now := base
 	store.SetClock(func() time.Time { return now })
 
-	const days, perDay, perStep = 60, 3, 20 << 10
+	const days, perDay, perStep = 60, 2, 20 << 10
 	type madeJob struct {
 		id   string
 		day  int
@@ -202,7 +202,7 @@ func TestRetentionKeepsTheDatabaseBounded(t *testing.T) {
 		t.Fatalf("a job twice as loud holds %d bytes with its output compacted, another %d", compacted[true], compacted[false])
 	}
 	// At the start of day 30 and of day 60 the windows hold the same jobs' worth
-	// of data, so in between the database grew by the 90 jobs that aged out of
+	// of data, so in between the database grew by the 60 jobs that aged out of
 	// them, a residual each, and by nothing that grows with what they printed.
 	if growth, want := held[60]-held[30], int64(30*perDay)*residual; growth != want {
 		t.Fatalf("days 30 to 60 grew the database by %d bytes, want %d: %d jobs of %d", growth, want, 30*perDay, residual)

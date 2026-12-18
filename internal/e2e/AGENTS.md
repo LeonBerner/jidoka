@@ -13,6 +13,9 @@ End-to-end tests of the whole run path. It holds only tests.
 
 - Only what lies outside Jidoka is fake: the agent, the forge and the Git remote. Steps run a
   `jidoka` that `TestMain` builds from this tree. A change to the shipped pipelines shows up here.
+- Each test points `PATH` and the forge tokens at its own fakes, so the tests run in several
+  processes through [internal/splittest](../splittest), not with `t.Parallel`. `TestMain` builds
+  `jidoka` once and hands it to them in `JIDOKA_E2E_BIN`.
 - Waits run until just before the test binary's deadline (`waitDeadline`), not for a fixed time,
   and fail at once when a job ends in another final state (`waitForState`, `eventually`).
 - A scenario of the orchestrator's (a gate, a wait for checks and the merge, a rerun, a cancel)
@@ -30,9 +33,10 @@ End-to-end tests of the whole run path. It holds only tests.
   does.
 - `crash_test.go` runs the control plane as `jidoka start`, a process of its own on SQLite with
   the durable orchestrator, and kills it with SIGKILL once while one job waits at a gate and
-  another waits for its checks. The restarted process becomes leader only once the killed one's
-  45 s lease runs out, and the wait for checks lasts the default PR interval, a minute, so the
-  test takes about that. Both jobs share the one kill so the suite pays that wait once.
+  another waits for its checks. The test then ends the killed one's leader lease in the database,
+  as its 45 s running out would, so the restarted process leads at once. The wait for checks lasts
+  the default PR interval, a minute, so the test takes about that. Both jobs share the one kill so
+  the suite pays that wait once.
 - `lost_runner_test.go` runs `jidoka runner start` as a process of its own and kills it with SIGKILL
   in the middle of a run. The step it leaves runs this test binary, since `ps` on macOS hides the
   environment of system programs.

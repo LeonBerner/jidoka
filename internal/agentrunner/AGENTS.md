@@ -79,8 +79,9 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   cannot run.
 - The tests in `local_step_user_linux_test.go` start steps as `nobody` and `daemon`. They skip
   unless they run as root, and when either user has a process running, which the runner would
-  kill. CI builds the test binary as its own user and runs them with sudo:
-  `sudo ./agentrunner.test -test.run StepUser` from this directory.
+  kill. They share those users, so they run in one process: CI builds the test binary as its own
+  user and runs them with sudo:
+  `sudo JIDOKA_TEST_PROCESSES=1 ./agentrunner.test -test.run StepUser` from this directory.
 - `JIDOKA_TEST_DOCKER_IMAGE=<image> go test -run '^TestProtocolConformanceOnRealDocker$' ./internal/agentrunner`
   (contract, on the real `docker`; skipped without the variable;
   `-run 'TestStepsUseCredentialsTheyCannotRead/real'` checks the egress proxy the same way). It runs the runner

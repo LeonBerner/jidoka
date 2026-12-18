@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -94,24 +95,33 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	runners := fleet.New(db, runStore)
 	people := identity.New(db, runners)
 	jidokaConfig.Server.Listen = p.address
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Lessons: lessonstore.New(db)}, loaded, "test", log)
-	if err != nil {
-		t.Fatal(err)
+	// A restart listens at the address it had. The port is one the system chose for it, so
+	// another process's connection can hold it for a moment while the process is down: the
+	// start tries again for a while before it gives up.
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Lessons: lessonstore.New(db)}, loaded, "test", log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server.SetPollInterval(20 * time.Millisecond)
+		server.SetPRInterval(20 * time.Millisecond)
+		serving, stop := context.WithCancel(ctx)
+		listening := make(chan net.Addr, 1)
+		done := make(chan error, 1)
+		go func() { done <- server.Serve(serving, p.role, func(address net.Addr) { listening <- address }) }()
+		select {
+		case address := <-listening:
+			p.address = address.String()
+			p.db, p.jobs, p.runs, p.people, p.stop, p.done = db, store, runStore, people, stop, done
+			return
+		case err := <-done:
+			stop()
+			if errors.Is(err, syscall.EADDRINUSE) && time.Now().Before(deadline) {
+				continue
+			}
+			t.Fatalf("the %s process did not start: %v", p.role, err)
+		}
 	}
-	server.SetPollInterval(20 * time.Millisecond)
-	server.SetPRInterval(20 * time.Millisecond)
-	serving, stop := context.WithCancel(ctx)
-	listening := make(chan net.Addr, 1)
-	done := make(chan error, 1)
-	go func() { done <- server.Serve(serving, p.role, func(address net.Addr) { listening <- address }) }()
-	select {
-	case address := <-listening:
-		p.address = address.String()
-	case err := <-done:
-		stop()
-		t.Fatalf("the %s process did not start: %v", p.role, err)
-	}
-	p.db, p.jobs, p.runs, p.people, p.stop, p.done = db, store, runStore, people, stop, done
 }
 
 // halt does nothing to a process that is not running.

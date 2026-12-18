@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"golang.org/x/sys/unix"
 )
 
 // The merge step runs git in a workspace an agent prepared, so nothing it
@@ -24,8 +24,10 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	defer reader.Close()
 	defer writer.Close()
 	// The runner passes the hand-off open across exec, as a dup is and
-	// os.Pipe's descriptors are not. The hand-off owns the dup.
-	fd, err := syscall.Dup(int(writer.Fd()))
+	// os.Pipe's descriptors are not. The hand-off owns the dup. It is 100 or
+	// above: a shell saves stdout on the lowest free descriptor from 10 before
+	// it redirects a command, and a write to that one would succeed.
+	fd, err := unix.FcntlInt(writer.Fd(), unix.F_DUPFD, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,6 +26,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/e2brunner"
 	"github.com/LeonBerner/jidoka/internal/fakee2b"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/splittest"
 )
 
 // TestMain lets this test binary stand in for kubectl/docker and for the
@@ -55,7 +56,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	code := m.Run()
+	code := splittest.Main(m)
 	_ = os.RemoveAll(fixtures)
 	os.Exit(code)
 }

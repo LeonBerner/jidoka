@@ -171,4 +171,5 @@ internal/archtest      the dependency rule, checked against the import graph, an
 internal/fakegh        a fake gh command for tests
 internal/fakeforgejo   a fake Forgejo REST API for tests, optionally backed by a local Git remote
 internal/fakee2b       a fake E2B control API and envd for tests, which runs each sandbox's process on this machine
+internal/splittest     runs a package's tests in several processes of its test binary, for tests that change the environment
 ```
