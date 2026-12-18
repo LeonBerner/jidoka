@@ -66,6 +66,9 @@
       "token": "read_token"
     }
   ],
+  "unreadable": [
+    "acme/secret"
+  ],
   "resume_from_step": "review",
   "checkpoint": {
     "failed_step": "review",

@@ -30,7 +30,11 @@ A job's lifecycle, and the store that records it.
   `RunAgain`) and a PR Steward requeue count lost runners and failed runs from zero
   (`retry_test.go`).
 - `access.Request.Reads` asks for read access, for the home repository of a job's project. Every other
-  request asks for write access (`TestReadingNeedsOnlyReadAccess`).
+  request asks for write access (`TestReadingNeedsOnlyReadAccess`). `access.Checker.ReadFor` says
+  which of several repositories a job may read for whoever it acts for, for the projects of a home
+  repository: it lets through whom `Check` would without asking a forge, asks about a team member
+  as `Readable` does, and leaves out instead of refusing
+  (`TestReadForIsWhatAJobMayReadForWhoeverItActsFor`).
 - `access.Checker` fails closed: nobody known, no linked account and no answer from the forge are each
   a `*Refusal`, which the audit log gets. `Refusal.Transient` says asking again may help, and only
   `Permanent` refusals end something already going (`access_test.go`).

@@ -85,6 +85,12 @@ type Forge interface {
 	// gives the one it has, whatever the scope. It returns ErrNoStepToken when
 	// runs use the runner's own credentials instead.
 	StepToken(ctx context.Context, repo RepoRef, scope TokenScope) (string, error)
+	// ReadToken mints one short-lived token that reads the code of every one of
+	// repos, which have one host and owner, and nothing else, so a run that
+	// reads many repositories of an owner needs one token and not one for each.
+	// It answers as StepToken does where the forge cannot narrow a token or
+	// mints none.
+	ReadToken(ctx context.Context, repos []RepoRef) (string, error)
 	// Identity is the bot account runs commit as. It returns ErrNoIdentity
 	// when runs commit as the configured handle instead.
 	Identity(ctx context.Context) (Identity, error)

@@ -2,6 +2,8 @@ package runner
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -34,5 +36,37 @@ func TestTheRunnersTokenReadsOnlyGitHubRepositories(t *testing.T) {
 	request.Read[0].Token = "bot's"
 	if _, read, err := RunTokens(request, "runner's"); err != nil || read[0] != "bot's" {
 		t.Fatalf("read = %q, err = %v", read, err)
+	}
+}
+
+// Steps in a home repository are told which projects they may read and which
+// were left out. Only the home repository needs a commit, and no name that is
+// not a repository reaches a step.
+func TestStepsAreToldOfTheProjectsTheyMayRead(t *testing.T) {
+	commit := strings.Repeat("a", 40)
+	request := runnerv1.RunRequest{
+		Read:       []runnerv1.ReadRepository{{Repository: "acme/home", Commit: commit, Home: true}, {Repository: "acme/storefront"}, {Repository: "git.example.test/acme/payments"}},
+		Unreadable: []string{"acme/secret"},
+	}
+	read, told, err := readEnvironment(request, []string{"one", "two", "two"}, "/control")
+	if err != nil || len(read) != 3 || read[2].Token != "two" {
+		t.Fatalf("read = %+v, err = %v", read, err)
+	}
+	for _, want := range []string{"JIDOKA_HOME_REPO=acme/home", "JIDOKA_READ_REPOS=acme/storefront git.example.test/acme/payments", "JIDOKA_UNREADABLE_REPOS=acme/secret"} {
+		if !slices.Contains(told, want) {
+			t.Errorf("steps are told %q, want %q", told, want)
+		}
+	}
+	for name, bad := range map[string]runnerv1.RunRequest{
+		"a home with no commit":        {Read: []runnerv1.ReadRepository{{Repository: "acme/home", Home: true}}},
+		"a commit that is none":        {Read: []runnerv1.ReadRepository{{Repository: "acme/storefront", Commit: "main"}}},
+		"a name that is no repository": {Unreadable: []string{"acme/secret; rm -rf /"}},
+	} {
+		if _, _, err := readEnvironment(bad, make([]string, len(bad.Read)), "/control"); err == nil {
+			t.Errorf("%s was let through", name)
+		}
+	}
+	if _, told, err := readEnvironment(runnerv1.RunRequest{}, nil, "/control"); err != nil || len(told) != 0 {
+		t.Fatalf("a run that reads nothing is told %q, %v", told, err)
 	}
 }

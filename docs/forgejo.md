@@ -212,7 +212,8 @@ Forgejo job, so factory scripts that call `gh` work only on GitHub repositories.
 - **A home repository is not read-only here.** Forgejo gives Jidoka no narrower token, so a run
   reads its project's [home repository](configuration.md#home-repositories) with the bot's own, and a
   step can write there wherever the bot can. If no job works in the home repository, give the bot
-  read access to it only.
+  read access to it only. A job in a home repository reads its
+  [projects](factory.md#the-projects-of-a-home-repository) with the bot's token too, which can write to them, since jobs work in them.
 - **No one-hour limit.** Because the token does not expire, long steps and long Docker or
   Kubernetes runs on Forgejo repositories are not capped at the GitHub App's one hour. With a
   GitHub App configured, a GitHub run whose step could outlive its token still fails when it

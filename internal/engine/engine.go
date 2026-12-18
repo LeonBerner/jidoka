@@ -96,6 +96,9 @@ type Options struct {
 	// read as each run starts so a change applies to the next one. Without it, no
 	// project has one.
 	Home func(ctx context.Context, repo string) (string, error)
+	// Projects are the projects that name repo as their home repository now, in
+	// order, which a run in repo may read. Without it, no repository is a home.
+	Projects func(ctx context.Context, repo string) ([]string, error)
 	// AutoMerges says whether the control plane may merge the pull requests of
 	// a project's jobs. It is read at each claim, hand-off and look, so turning
 	// it off stops a pull request that already waits for its checks. It reaches
@@ -367,6 +370,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if home != nil {
 		read = append(read, *home)
 	}
+	projects, unreadable, err := e.readProjects(ctx, claim.Job, claim.Run)
+	if err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("Jidoka could not look up the projects whose home repository is %s: %v", claim.Job.Repo, err)))
+	}
+	read = append(read, projects...)
 	steps := make([]runnerv1.Step, len(part.Steps))
 	for index, step := range part.Steps {
 		steps[index] = part.EffectiveStep(step)
@@ -445,6 +453,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		ForgeAPIURL:    access.endpoint.APIURL,
 		ForgeToken:     access.token,
 		Read:           read,
+		Unreadable:     unreadable,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
 		PushGuard:      &guard,

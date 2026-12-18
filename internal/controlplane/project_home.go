@@ -74,6 +74,17 @@ func (s *Server) projectHome(ctx context.Context, repository string) (string, er
 	return "", nil
 }
 
+// homeProjects are the projects whose home repository is repository now, in
+// order: the ones a run in repository may read.
+func (s *Server) homeProjects(ctx context.Context, repository string) ([]string, error) {
+	added, err := s.factoryStore.Projects(ctx)
+	if err != nil {
+		return nil, err
+	}
+	homes, _ := projectHomes(s.state().config, added)
+	return homeUsers(homes, repository), nil
+}
+
 // homeWarningTimeout bounds asking the forges which repositories are private.
 const homeWarningTimeout = 20 * time.Second
 

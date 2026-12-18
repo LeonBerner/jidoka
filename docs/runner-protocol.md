@@ -149,19 +149,24 @@ is absent when no person did, when they have no linked account there, and for an
 gives it to steps as `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL` and `JIDOKA_STARTED_FROM`. `warm` asks the runner to start the run from a
 [warm workspace](#warm-workspaces).
 
-`read` lists the other repositories the run may read, which today is its project's
-[home repository](configuration.md#home-repositories) or nothing:
+`read` lists the other repositories the run may read: its project's
+[home repository](configuration.md#home-repositories), or, for a job whose repository is a home
+repository, the [projects](factory.md#the-projects-of-a-home-repository) that name it.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `repository` | string | Its name, as in `repository` |
-| `commit` | string | The full SHA of the commit to read |
-| `home` | bool | It is the project's home repository. Steps get it as `JIDOKA_HOME_REPO`, `JIDOKA_HOME_REPO_DIR` and `JIDOKA_HOME_REPO_SHA` |
+| `commit` | string | The full SHA of the commit to read. The home repository always has one. A project has none, and a step clones the tip of its default branch |
+| `home` | bool | It is the project's home repository. Steps get it as `JIDOKA_HOME_REPO`, `JIDOKA_HOME_REPO_DIR` and `JIDOKA_HOME_REPO_SHA`. The runner lists every other entry in `JIDOKA_READ_REPOS`, with a space between the names |
 | `forge_kind`, `forge_api_url` | string | Its forge, which may be another than the job's |
-| `token` | string | A token to read it with. Without one, the runner uses its own `GH_TOKEN` |
+| `token` | string | A token to read it with. Without one, the runner uses its own `GH_TOKEN`. The projects of one owner come with the same token |
 
 The runner gives each `token` to git for that repository alone, and keeps it out of every file and
 out of the run's output, as it does `forge_token`.
+
+`unreadable` names the projects that are left out of `read`, because whoever the job acts for may
+not read them or the control plane got no token for them. The runner gives them to steps as
+`JIDOKA_UNREADABLE_REPOS`.
 
 `Ack` has these fields:
 
@@ -270,7 +275,8 @@ may open the next stream first.
 
 Before each step, a local runner calls `RefreshToken` with `{"run_id"}` and gets `{"token", "read"}`.
 `read` holds a new token for each repository in the run's `read`, by its name. The run keeps the
-token it has for one that is left out. It
+token it has for one that is left out, such as a project whoever the job acts for may no longer
+read, and ignores one for a repository that is not in its `read`. It
 does so for every run, with or without a `forge_token`: the control plane first asks the forge
 whether whoever the job acts for may still write to the repository, and read the home repository.
 

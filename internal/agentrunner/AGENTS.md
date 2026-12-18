@@ -31,7 +31,9 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   [egress proxy](../egress/AGENTS.md), and stop it in `Close`
   (`TestStepsUseCredentialsTheyCannotRead`, `TestTheProxySendsTheFreshForgeToken`). On every kind of
   runner a run clones its home repository and cannot push to it
-  (`TestARunReadsItsHomeRepositoryAndCannotWriteToIt`). A local
+  (`TestARunReadsItsHomeRepositoryAndCannotWriteToIt`), and a run in a home repository reads its
+  projects, cannot push to them and gets no credential for another repository of their owner
+  (`TestARunInAHomeReadsItsProjectsAndCannotWriteToThem`). A local
   runner with neither the sandbox nor `step_users` warns that steps can read what it holds
   (`TestALocalRunnerWarnsWhenStepsCanReadItsCredentials`).
 - `login` with the sandbox never gives a step the real home. `Local` hands the runner package a

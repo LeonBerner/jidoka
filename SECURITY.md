@@ -52,6 +52,7 @@ Whoever may read a repository reads everything its steps printed, with the secre
 with a linked account there, so do not make someone a viewer who should not see such output. That
 includes the name of the project's [home repository](docs/configuration.md#home-repositories) and what
 a run quotes from it: Jidoka does not ask whether a reader of the job may read the home repository too.
+In the same way, whoever may read a home repository sees what its jobs quote from the projects they read.
 
 **Nobody gets more from Jidoka than from the forge.** Jidoka writes with its own account, which may
 do more than the person who asks. So before it acts, it asks the forge whether that person's own
@@ -59,6 +60,9 @@ linked account may write to the repository
 ([ADR 0024](docs/adr/0024-the-forge-decides-who-may-have-jidoka-write.md)):
 
 - When the project has a home repository, it asks in the same places whether that person may read it.
+- A run in a home repository gets a token only for the projects that person may read. Jidoka asks as
+  the run starts and each time it makes new tokens, with an answer that may be an hour old, which is
+  how long such a token lasts.
 - It asks when someone starts, reruns or replies to a job, decides a gate, merges a held pull
   request, or saves or runs an automation, and at each scheduled start and linked job. A team
   member's API token counts as that member.
@@ -138,7 +142,7 @@ other repository the token covers. Run one deployment per trust domain. A
 alone, cannot change workflows or settings, and expires after an hour. The app's private key
 stays on the control plane.
 
-**A home repository is the one other repository a run reads.** A run whose project has a
+**A run reads its home repository, or the projects of one, and no other repository.** A run whose project has a
 [home repository](docs/configuration.md#home-repositories) gets a second token for it. With a GitHub
 App that token can only read code, there and nowhere else. Without one it is the runner's `GH_TOKEN`,
 and on Forgejo the bot's own token, so a step can write to the home repository wherever that token
@@ -147,6 +151,15 @@ home repository, and a job starts only when whoever it acts for may read it. Som
 the home repository writes text that steers the agents of every project that uses it, so protect its
 default branch like code. An agent can also quote it in a pull request: Jidoka warns when a public
 project has a private home repository, and does not prevent it.
+
+A run of a job in a home repository can read the projects that name it, each when a step asks for it
+([The projects of a home repository](docs/factory.md#the-projects-of-a-home-repository)). With a
+GitHub App, one token for each owner reads the code of those projects and does nothing else. Without
+one, and on Forgejo, the same holds as for a home repository's token. A merged pull request in the
+home repository cannot add a repository to that list: only the operator and admins say which projects
+name a home repository. Text in a project reaches the agents of its home repository's jobs, so whoever can
+merge into a project can steer a job in its home repository. Such a job still writes only to the home
+repository.
 
 **Output is masked, not sealed.** Run output, a run's result and error, gate details and
 tracker comments show `***` in place of the forge token, the values in `credentials` and a local runner's `env`,

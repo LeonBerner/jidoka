@@ -49,7 +49,9 @@ uses it.
   everywhere. The runner's `GH_TOKEN` stands in for a missing one on GitHub alone
   (`TestTheRunnersTokenReadsOnlyGitHubRepositories`). `JIDOKA_READ_TOKENS` carries them into a container, and no step gets that variable. A
   clone of one belongs at `runnerv1.ReadDirectory`, and `RunSteps` has the local sandbox keep it from
-  changing after the step that made it.
+  changing after the step that made it. Only the home repository must come with a commit. Steps
+  are told of every other entry in `JIDOKA_READ_REPOS`, and of the request's `Unreadable` in
+  `JIDOKA_UNREADABLE_REPOS` (`TestStepsAreToldOfTheProjectsTheyMayRead`).
 - A new forge token goes to the proxy, never into a step's environment, so a step's placeholder
   stays the same for the whole run (`TestEachStepStartsWithAFreshForgeToken`).
 - No secret leaves a run in its output or report. Each stream of a step goes through a

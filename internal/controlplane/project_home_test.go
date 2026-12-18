@@ -54,6 +54,13 @@ func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {
 	if want := map[string]string{"owner/repo": "Owner/Home", "owner/app": "Owner/Home"}; !maps.Equal(homesIn(setup), want) {
 		t.Fatalf("homes = %v, want %v", homesIn(setup), want)
 	}
+	// A run in the home reads the projects that name it, from both places.
+	if projects, err := f.server.homeProjects(t.Context(), "owner/home"); err != nil || !slices.Equal(projects, []string{"owner/app", "owner/repo"}) {
+		t.Fatalf("the projects of the home = %v, %v", projects, err)
+	}
+	if projects, err := f.server.homeProjects(t.Context(), "owner/app"); err != nil || len(projects) != 0 {
+		t.Fatalf("the projects of a repository that is no home = %v, %v", projects, err)
+	}
 
 	for _, refused := range []struct {
 		name, repository, home string

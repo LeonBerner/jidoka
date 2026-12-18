@@ -53,6 +53,12 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   the base commit: the branch it is on, origin's, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` on origin
   point at it, the job's own branch on origin stays, and no other ref, no reflog entry and no
   object that no ref reaches is left (`TestCheckoutEndsAnEvalJobsCloneAtItsBase`).
+- `jidoka checkout --read` clones only repositories in `$JIDOKA_READ_REPOS`, each to
+  `runnerv1.ReadDirectory` at the tip of its default branch without history, and never the job's
+  own. With `--all`, a clone that fails does not stop the others, the command fails only when none
+  could be cloned or there are more than `--max`, and what is missing is kept in
+  `runnerv1.ReadFailuresFile` for `jidoka agent`, whose system prompt lists the projects, cloned or
+  not, and the ones left out (`checkout_read_test.go`).
 - `jidoka lessons plan` and `jidoka lessons pr` each plan from the pass's read-only input and the
   agent's groups, never from a file a later step could have changed. `pr` writes the title and
   body itself with `lessons.Body`, opens nothing when the pass proposes nothing, and refuses a

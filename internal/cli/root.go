@@ -67,7 +67,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newInsideCommand(options))
 	root.AddCommand(newAgentLogCommand(options))
 	root.AddCommand(newAgentCommand(options))
-	root.AddCommand(newCheckoutCommand())
+	root.AddCommand(newCheckoutCommand(options))
 	root.AddCommand(newPRCommand(options))
 	root.AddCommand(newPushCommand(options))
 	root.AddCommand(newMergeCommand(options))

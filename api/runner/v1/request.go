@@ -112,6 +112,11 @@ type RunRequest struct {
 	ForgeToken string `json:"forge_token,omitempty"`
 	// Read are the other repositories the run may read, and never write to.
 	Read []ReadRepository `json:"read,omitempty"`
+	// Unreadable are the projects a run in their home repository would read, and
+	// does not: whoever the job acts for may not read them on the forge, or the
+	// control plane got no token for them. Steps get them as UnreadableReposEnv,
+	// so an agent can say what it could not see.
+	Unreadable []string `json:"unreadable,omitempty"`
 	// ResumeFromStep, when set, runs checkout (if present), restores
 	// Checkpoint, skips earlier steps, and executes from this step onward.
 	ResumeFromStep string      `json:"resume_from_step,omitempty"`
@@ -129,12 +134,16 @@ type RunRequest struct {
 }
 
 // ReadRepository is a repository other than the job's own that a run may read.
-// jidoka checkout clones it to ReadDirectory.
+// jidoka checkout clones the home repository to ReadDirectory, and
+// jidoka checkout --read each of the others a step asks for.
 type ReadRepository struct {
 	Repository string `json:"repository"`
-	// Commit is the one commit the run gets, with no history.
-	Commit string `json:"commit"`
-	// Home says this is the project's home repository.
+	// Commit is the one commit the run gets, with no history. The home
+	// repository always has one. Empty is the tip of the default branch when a
+	// step clones it.
+	Commit string `json:"commit,omitempty"`
+	// Home says this is the project's home repository. Every other one is a
+	// project of the job's own repository, which is their home.
 	Home bool `json:"home,omitempty"`
 	// ForgeKind and ForgeAPIURL say how to reach its forge, which may be another
 	// than the job's, as RunRequest's do for Repository.
@@ -154,12 +163,12 @@ func ReadDirectory(control, repository string) string {
 }
 
 // ValidateReadCommit checks the commit of a ReadRepository, which git gets as an
-// argument: it must be a full commit SHA.
-func ValidateReadCommit(commit string) error {
-	if commit == "" {
+// argument: a full commit SHA, which only the home repository must have.
+func ValidateReadCommit(read ReadRepository) error {
+	if read.Commit == "" && read.Home {
 		return errors.New("no commit to read")
 	}
-	return ValidateBaseSHA(commit)
+	return ValidateBaseSHA(read.Commit)
 }
 
 // The variables that tell a step of the project's home repository: its name,
@@ -170,6 +179,20 @@ const (
 	HomeRepoDirEnv    = "JIDOKA_HOME_REPO_DIR"
 	HomeRepoCommitEnv = "JIDOKA_HOME_REPO_SHA"
 )
+
+// The variables that tell a step in a home repository of its projects, each a
+// list of repository names with a space between them: those the run may read,
+// which jidoka checkout --read clones, and those left out of them. A run with
+// none has neither.
+const (
+	ReadReposEnv       = "JIDOKA_READ_REPOS"
+	UnreadableReposEnv = "JIDOKA_UNREADABLE_REPOS"
+)
+
+// ReadFailuresFile is where jidoka checkout --read --all leaves, in the control
+// directory, why it could not clone each repository it could not: a JSON object
+// of reasons by repository name. jidoka agent tells its agent of them.
+const ReadFailuresFile = "read-failures.json"
 
 // WithoutTokens is the request with no token in it, for a runner to write to a
 // file.
