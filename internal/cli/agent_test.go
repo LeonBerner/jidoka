@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -38,7 +39,7 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	t.Setenv("JIDOKA_EFFORT", "")
 	t.Setenv("JIDOKA_ADVISOR", "")
 
-	system, task, agent, err := agentTurn(control, "review")
+	system, task, agent, err := agentTurn(control, "review", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	if system != want {
 		t.Fatalf("system =\n%s\nwant\n%s", system, want)
 	}
-	if _, _, _, err := agentTurn(control, "missing"); err == nil || !strings.Contains(err.Error(), "agent missing is not in the factory's agents/") {
+	if _, _, _, err := agentTurn(control, "missing", io.Discard); err == nil || !strings.Contains(err.Error(), "agent missing is not in the factory's agents/") {
 		t.Fatalf("missing agent error = %v", err)
 	}
 }
@@ -85,7 +86,7 @@ func TestAgentListsTheSkillsAfterTheRulesInEveryHarness(t *testing.T) {
 		"Review the branch."
 	for _, name := range harness.Names() {
 		t.Setenv("JIDOKA_HARNESS", name)
-		system, _, agent, err := agentTurn(control, "review")
+		system, _, agent, err := agentTurn(control, "review", io.Discard)
 		if err != nil || agent.Harness != name {
 			t.Fatalf("%s: agent = %+v, err = %v", name, agent, err)
 		}
@@ -178,7 +179,7 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 	t.Setenv("JIDOKA_ADVISOR", "")
 	t.Setenv("JIDOKA_HARNESS", "agy")
 	t.Setenv("JIDOKA_MODEL", "gemini-4-neon-high")
-	_, _, agent, err := agentTurn(control, "review")
+	_, _, agent, err := agentTurn(control, "review", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +189,7 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 
 	t.Setenv("JIDOKA_HARNESS", "codex")
 	t.Setenv("JIDOKA_MODEL", "")
-	_, _, agent, err = agentTurn(control, "review")
+	_, _, agent, err = agentTurn(control, "review", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +199,7 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 
 	t.Setenv("JIDOKA_HARNESS", "")
 	t.Setenv("JIDOKA_MODEL", "opus")
-	_, _, agent, err = agentTurn(control, "review")
+	_, _, agent, err = agentTurn(control, "review", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,12 +209,12 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 
 	t.Setenv("JIDOKA_EFFORT", "high")
 	t.Setenv("JIDOKA_ADVISOR", "fable")
-	_, _, agent, err = agentTurn(control, "review")
+	_, _, agent, err = agentTurn(control, "review", io.Discard)
 	if err != nil || agent.Effort != "high" || agent.Advisor != "fable" {
 		t.Fatalf("agent = %+v, err = %v", agent, err)
 	}
 	t.Setenv("JIDOKA_EFFORT", "ultra")
-	if _, _, _, err := agentTurn(control, "review"); err == nil || !strings.Contains(err.Error(), "effort on harness claude") {
+	if _, _, _, err := agentTurn(control, "review", io.Discard); err == nil || !strings.Contains(err.Error(), "effort on harness claude") {
 		t.Fatalf("error = %v", err)
 	}
 	t.Setenv("JIDOKA_EFFORT", "")
@@ -221,7 +222,7 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 
 	t.Setenv("JIDOKA_HARNESS", "bogus")
 	t.Setenv("JIDOKA_MODEL", "")
-	if _, _, _, err := agentTurn(control, "review"); err == nil || !strings.Contains(err.Error(), "JIDOKA_HARNESS") {
+	if _, _, _, err := agentTurn(control, "review", io.Discard); err == nil || !strings.Contains(err.Error(), "JIDOKA_HARNESS") {
 		t.Fatalf("error = %v", err)
 	}
 }

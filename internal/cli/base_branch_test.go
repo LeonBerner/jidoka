@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -156,7 +157,7 @@ func TestAgentTurnIncludesCustomBaseBranchWhenSet(t *testing.T) {
 	t.Setenv("JIDOKA_EFFORT", "")
 	t.Setenv("JIDOKA_ADVISOR", "")
 
-	system, _, _, err := agentTurn(control, "publish")
+	system, _, _, err := agentTurn(control, "publish", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
