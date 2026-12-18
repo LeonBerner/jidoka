@@ -41,7 +41,9 @@ func runStandIns(t *testing.T, failing string, args ...string) (string, map[int]
 	t.Helper()
 	command := exec.Command(os.Args[0], append([]string{"-test.run=^TestStandIn", "-test.v"}, args...)...)
 	command.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool { return strings.HasPrefix(entry, childEnv+"=") })
-	command.Env = append(command.Env, ProcessesEnv+"=2", standInEnv+"="+failing)
+	// The stand-ins get slots of their own: this test's process holds one of the machine's, and
+	// on a machine with few cores the stand-ins would wait for it forever.
+	command.Env = append(command.Env, ProcessesEnv+"=2", standInEnv+"="+failing, "TMPDIR="+t.TempDir())
 	output, err := command.CombinedOutput()
 	processes := map[int]bool{}
 	for _, match := range process.FindAllStringSubmatch(string(output), -1) {
