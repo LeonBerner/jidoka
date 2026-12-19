@@ -43,12 +43,14 @@ type DenyGate struct {
 
 // Rerun runs a job again on its branch: from the first step, or from FromStep
 // with the checkpoint its last failed run saved. AllowHeldPush lets the push
-// through that the push guard held at FromStep.
+// through that the push guard held at FromStep. Budget, when set, is the
+// job's budget from then on, in place of its pipeline's.
 type Rerun struct {
 	By, FromStep string
 	// ActsFor is as in ApproveGate. The job acts for them from then on.
 	ActsFor       jobs.ActsFor
 	AllowHeldPush bool
+	Budget        *jobs.Budget
 }
 
 // Reply adds a person's comments to a job for its next run, which sees them. A

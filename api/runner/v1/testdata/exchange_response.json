@@ -56,6 +56,10 @@
             "model": "opus",
             "effort": "high",
             "advisor": "fable",
+            "budget": {
+              "tokens": 500000,
+              "usd": 2.5
+            },
             "trace_parent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
           }
         ],
@@ -114,7 +118,11 @@
             "cached_input": 0.125,
             "output": 10
           }
-        ]
+        ],
+        "budget": {
+          "tokens": 2000000,
+          "usd": 10
+        }
       },
       "cancel": {
         "run_id": "run_0123456789abcdef01234567"

@@ -50,6 +50,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			retry:        current.retry.over(base.retry),
 			pushGuard:    current.pushGuard.over(base.pushGuard),
 			mergeGateRun: base.mergeGateRun,
+			budget:       current.budget.Over(base.budget),
 			steps:        append([]rawStep(nil), base.steps...),
 		}
 		if current.mergeGateRun != "" {
@@ -147,6 +148,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
 						existing.override = harness.Override{}
+						existing.budget = nil
 					}
 				case override.trigger != nil:
 					// A trigger with from replaces the step's trigger whole, and so does one that
@@ -183,6 +185,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
 						existing.override = harness.Override{}
+						existing.budget = nil
 					}
 				case override.hasCommand:
 					existing.gate = nil
@@ -196,6 +199,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.idleTimeoutMillis = override.idleTimeoutMillis
 					}
 					existing.override = harness.MergeOverride(existing.override, override.override)
+					existing.budget = override.budget.Over(existing.budget)
 				default:
 					if existing.gate != nil {
 						if override.timeoutMillis > 0 {
@@ -207,12 +211,18 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.override != (harness.Override{}) {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set harness, model, effort or advisor", name, override.name)
 						}
+						if override.budget != nil {
+							return rawPipeline{}, fmt.Errorf("%s: step %s: only a step that runs a command takes a budget", name, override.name)
+						}
 					} else if existing.trigger != nil {
 						if override.timeoutMillis > 0 || override.idleTimeoutMillis > 0 {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set timeout or idle_timeout", name, override.name)
 						}
 						if override.override != (harness.Override{}) {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set harness, model, effort or advisor", name, override.name)
+						}
+						if override.budget != nil {
+							return rawPipeline{}, fmt.Errorf("%s: step %s: only a step that runs a command takes a budget", name, override.name)
 						}
 					} else {
 						if override.timeoutMillis > 0 {
@@ -222,6 +232,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 							existing.idleTimeoutMillis = override.idleTimeoutMillis
 						}
 						existing.override = harness.MergeOverride(existing.override, override.override)
+						existing.budget = override.budget.Over(existing.budget)
 					}
 				}
 				merged.steps[idx] = existing
@@ -351,6 +362,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				Run:               step.run,
 				TimeoutMillis:     step.timeoutMillis,
 				IdleTimeoutMillis: step.idleTimeoutMillis,
+				Budget:            step.budget,
 			}, harness.MergeOverride(done.override, step.override))
 		}
 		if err := validateMergeGateRun(steps, done.mergeGateRun); err != nil {
@@ -370,6 +382,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			Retry:        done.retry,
 			PushGuard:    done.pushGuard,
 			MergeGateRun: done.mergeGateRun,
+			Budget:       done.budget,
 			Steps:        steps,
 		}
 	}

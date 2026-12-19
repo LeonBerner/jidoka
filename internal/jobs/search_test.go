@@ -123,13 +123,20 @@ var moves = []move{
 		e.PushHeld = &jobs.PushHeld{Step: heldStep, Findings: []string{"changes protected path go.mod"}}
 	})},
 	{"a usage limit stops a step", ended(runs.Failed, func(e *jobs.RunEnded) {
-		e.UsageLimit, e.FailedStep, e.Checkpoint, e.Budget = &jobs.Limit{Harness: "Claude Code", ResetsAt: start.Add(2 * time.Hour)}, afterGate, true, &budget
+		e.UsageLimit, e.FailedStep, e.Checkpoint, e.TimeoutLeft = &jobs.Limit{Harness: "Claude Code", ResetsAt: start.Add(2 * time.Hour)}, afterGate, true, &budget
 	})},
 	{"the run times out", ended(runs.TimedOut, nil)},
+	// The search keeps what runs spend at zero, so the jobs it reaches stay few.
+	{"a step goes over its budget", ended(runs.Failed, func(e *jobs.RunEnded) {
+		e.OverBudget = &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 100, Spent: 120, Step: afterGate}
+	})},
+	{"a spent budget keeps the run from starting", ended(runs.Failed, func(e *jobs.RunEnded) {
+		e.Refused, e.OverBudget = "Over budget.", &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 100, Spent: 100}
+	})},
 	{"the run reports nothing", ended(runs.Succeeded, func(e *jobs.RunEnded) { e.Reason = "result.json is missing" })},
 	{"the control plane refuses the run", ended(runs.Failed, func(e *jobs.RunEnded) { e.Refused = "The checkpoint cannot be loaded." })},
 	{"the run stops at a gate with a timeout", ended(runs.Waiting, func(e *jobs.RunEnded) {
-		e.Run, e.Gate, e.Budget = gateRun, &jobs.Pause{Step: "approve", Timeout: time.Hour}, &budget
+		e.Run, e.Gate, e.TimeoutLeft = gateRun, &jobs.Pause{Step: "approve", Timeout: time.Hour}, &budget
 	})},
 	{"the run stops at a gate without a timeout", ended(runs.Waiting, func(e *jobs.RunEnded) {
 		e.Run, e.Gate = gateRun, &jobs.Pause{Step: "approve"}
@@ -306,6 +313,7 @@ var properties = []property{
 	{"a rerun ends active work", endsActiveWork, rerunsShipping, "a rerun of a job whose pull request waits to merge on the merge gate's verdict"},
 	{"a reply reaches a run", reachesRun, wouldEndUnread, "a run that ends while a reply waits and would end the job"},
 	{"a held push waits for a person", waitsForAPerson, allowsPush, "a person allowing a held push"},
+	{"a run over budget never retries", neverRetriesOverBudget, goesOverBudget, "a run that goes over its budget with a retry left"},
 	{"a comment acts once, and a bot within its rounds", actsOnce, pastItsRounds, "a review bot asking for changes past its rounds"},
 	{"a verdict counts once, and only when a person answers it", countsOnce, answersVerdict, "a person answering the merge gate's verdict"},
 }
@@ -823,6 +831,30 @@ func answersVerdict(s step) bool { return s.err == nil && answered(s) == 1 }
 func pastItsRounds(s step) bool {
 	e, ok := s.event.(jobs.PRComments)
 	return ok && s.err == nil && e.Bot && s.next.State == prReady
+}
+
+// neverRetriesOverBudget checks that a run over its budget fails its job at once, saying what it
+// went over, and counts no retry, unless a waiting reply runs the job again. Only the job's next
+// turn clears what it went over.
+func neverRetriesOverBudget(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	if e, ok := s.event.(jobs.RunEnded); ok && e.OverBudget != nil && !s.from.job.Replied {
+		if s.next.State != failed || s.next.OverBudget == nil || s.next.Retried != s.from.job.Retried {
+			return fmt.Sprintf("a run over budget left a %s job, over budget %v, retried %v from %v", s.next.State, s.next.OverBudget, s.next.Retried, s.from.job.Retried)
+		}
+	}
+	if s.next.OverBudget != nil && s.next.State != failed {
+		return fmt.Sprintf("a %s job is still over budget", s.next.State)
+	}
+	return ""
+}
+
+// goesOverBudget reports a run over its budget ending a job whose failed runs could still retry.
+func goesOverBudget(s step) bool {
+	e, ok := s.event.(jobs.RunEnded)
+	return ok && s.err == nil && e.OverBudget != nil && e.Refused == "" && s.from.job.Retried[jobs.RunFailed] < retries[jobs.RunFailed].Retries
 }
 
 func allowsPush(s step) bool {

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 type State string
@@ -103,6 +105,10 @@ type PushHeld struct {
 	Findings []string `json:"findings"`
 }
 
+// Budget is what a job may spend, in tokens, US dollars or both, as the
+// runner protocol carries it.
+type Budget = runnerv1.Budget
+
 // Job is everything Decide reads and changes: a job's lifecycle, apart from
 // what it is (its repository, pipeline and log).
 type Job struct {
@@ -184,6 +190,17 @@ type Job struct {
 	// PushHeld is what held the push of the job's last run, while the job is
 	// failed by it. Nil otherwise.
 	PushHeld *PushHeld `json:"push_held,omitempty"`
+	// Spent is what the job's runs spent since it was created, or since a
+	// person last replied, ran it again or asked for a fix on its pull
+	// request. Retries and PR Steward's runs add to it. The job's budget caps
+	// it.
+	Spent runnerv1.Spend `json:"-"`
+	// Budget is the job's budget in place of its pipeline's, which a person
+	// set when they ran it again. Nil leaves the pipeline's.
+	Budget *Budget `json:"-"`
+	// OverBudget is the cap the job's last run went past, while the job is
+	// failed by it. Nil otherwise.
+	OverBudget *runnerv1.OverBudget `json:"-"`
 	// PushAllowedBy is who let that push through, for the run that resumes from
 	// the step that held it and each retry of that run. Empty otherwise.
 	PushAllowedBy string `json:"-"`

@@ -1,0 +1,15 @@
+Breaks: a run that went over its budget retries as any failed run does, so the job spends its budget again with nobody watching.
+Expect: a run over budget never retries: a run over budget left a working job
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -487,8 +487,6 @@ func failed(status runs.State, state State, overBudget bool) (Failure, bool) {
+ 	switch {
+ 	case status == runs.Interrupted:
+ 		return RunnerLost, true
+-	case overBudget && state == Failed:
+-		return OverBudget, true
+ 	case (status == runs.Failed || status == runs.TimedOut) && state == Failed:
+ 		return RunFailed, true
+ 	}

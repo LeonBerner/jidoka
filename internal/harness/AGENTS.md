@@ -58,6 +58,10 @@ agent that speaks ACP.
   Codex's and an ACP agent's from the message that says so ("hit your … limit"), with the time it
   names in the runner's zone, or `limitProbe` from now when it names none. A tool call or a
   finished turn after it clears it (`usage_limit_test.go`). No other code reads a vendor's text.
+- Each formatter calls its `Meter` with the agent's running usage as the stream reports it, and
+  Claude Code's counts each message ID once. Under `JIDOKA_BUDGET`, `Run` cancels the agent once
+  the step's spend passes it, prints `Stopped: over budget (…)` and exits nonzero, and refuses to
+  start an agent under a dollars-only budget whose cost it cannot know (`budget_test.go`).
 - A formatter passes any line it does not know through unchanged
   (`TestFormatPassesOtherOutputThrough`).
 - The step log is the agent's transcript, and no raw harness stream leaves the runner: a stream

@@ -82,8 +82,9 @@ type Harness interface {
 	// Command is the agent's argv and what to send on its stdin.
 	Command(Request) (args []string, stdin string)
 	// Format copies the agent's output from r to w as readable lines, and
-	// returns the usage it reported, if any.
-	Format(r io.Reader, w io.Writer, cwd string) (*Usage, error)
+	// returns the usage it reported, if any. It calls meter, when set, with
+	// what the agent has spent so far each time the stream says.
+	Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error)
 }
 
 // Spec is a harness an agent file may name. Every check of a harness name
@@ -114,6 +115,9 @@ type Spec struct {
 	effortEnv string
 	// advisor says the harness can consult a second model.
 	advisor bool
+	// noCost says the harness never reports what an agent cost, so only a
+	// price can hold it to a budget in dollars.
+	noCost bool
 }
 
 // effortOverridden is the line a step's log gets when the runner's environment
@@ -132,9 +136,9 @@ func (s Spec) effortOverridden(effort string, getenv func(string) string) string
 // specs are the harnesses Jidoka runs, sorted by name.
 var specs = []Spec{
 	{Name: "acp", CommandRequired: true, effortFromAgent: true},
-	{Name: "agy", Title: "Antigravity", line: Agy{}},
+	{Name: "agy", Title: "Antigravity", line: Agy{}, noCost: true},
 	{Name: "claude", Title: "Claude Code", line: Claude{}, env: claudeEnv, efforts: []string{"low", "medium", "high", "xhigh", "max"}, effortEnv: "CLAUDE_CODE_EFFORT_LEVEL", advisor: true},
-	{Name: "codex", Title: "Codex", line: Codex{}, efforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
+	{Name: "codex", Title: "Codex", line: Codex{}, noCost: true, efforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
 	{Name: "pi", Title: "Pi", line: Pi{}, efforts: []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}},
 }
 
@@ -326,6 +330,29 @@ func isLinkBoundary(b byte) bool {
 // The runner reads it after the step and adds it to the step's result.
 const UsageFile = "usage.json"
 
+// plus is u with more spent in the same agent: every count added, and the cost
+// unknown when either's is.
+func (u Usage) plus(more Usage) *Usage {
+	sum := u
+	sum.Tokens += more.Tokens
+	sum.Cost += more.Cost
+	sum.CostUnknown = u.CostUnknown || more.CostUnknown
+	add := func(a, b *int64) *int64 {
+		if a == nil && b == nil {
+			return nil
+		}
+		var total int64
+		for _, each := range []*int64{a, b} {
+			if each != nil {
+				total += *each
+			}
+		}
+		return &total
+	}
+	sum.Input, sum.Output, sum.CachedInput = add(u.Input, more.Input), add(u.Output, more.Output), add(u.CachedInput, more.CachedInput)
+	return &sum
+}
+
 // addUsage adds usage to what earlier agents in the same step left at path,
 // so a step that runs two agents reports both.
 func addUsage(path string, usage Usage) {
@@ -385,7 +412,19 @@ func writeUsage(path string, usage Usage) {
 	}
 }
 
-type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
+type Formatter func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error)
+
+// Meter is told what an agent has spent so far, while it runs: its tokens,
+// and its cost when the harness reports one. Each call gives the whole
+// total, not what was added.
+type Meter func(Usage)
+
+// metered tells meter, when set, the running total usage.
+func metered(meter Meter, usage *Usage) {
+	if meter != nil && usage != nil {
+		meter(*usage)
+	}
+}
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes
 // its stderr through. It adds the reported usage to usagePath, when the agent
@@ -393,12 +432,12 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 // runnerv1.ExitUsageLimit when a usage limit stopped the agent, whatever it
 // exited with, and 1 when it exited 0 with background work unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
-	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, nil, time.Now)
+	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, nil, nil, time.Now)
 }
 
 // run is Run with env added to the runner's environment, pricing an agent
 // whose harness reports no cost by prices.
-func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, now func() time.Time) (int, error) {
+func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, meter Meter, now func() time.Time) (int, error) {
 	if len(command) == 0 {
 		return 2, errors.New("name the agent command after --")
 	}
@@ -416,7 +455,7 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 		return 127, err
 	}
 	cwd, _ := os.Getwd()
-	usage, formatErr := format(output, stdout, cwd)
+	usage, formatErr := format(output, stdout, cwd, meter)
 	if formatErr != nil {
 		_, _ = io.Copy(io.Discard, output)
 	}

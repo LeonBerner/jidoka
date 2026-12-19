@@ -180,6 +180,7 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		PushHeld:     result.PushHeld,
 		UsageLimit:   result.UsageLimit,
 		Warm:         result.Warm,
+		OverBudget:   result.OverBudget,
 	}
 	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)
 	return completion

@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/jobs.proto.
  */
 export const file_jidoka_v1_jobs: GenFile = /*@__PURE__*/
-  fileDesc("ChRqaWRva2EvdjEvam9icy5wcm90bxIJamlkb2thLnYxItUCChBDcmVhdGVKb2JSZXF1ZXN0EgsKA2tleRgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEhAKCHBpcGVsaW5lGAMgASgJEhMKC2Jhc2VfYnJhbmNoGAQgASgJEjcKBmlucHV0cxgFIAMoCzInLmppZG9rYS52MS5DcmVhdGVKb2JSZXF1ZXN0LklucHV0c0VudHJ5Eg8KB2hhcm5lc3MYBiABKAkSDQoFbW9kZWwYByABKAkSDgoGZWZmb3J0GAwgASgJEg8KB2Fkdmlzb3IYDSABKAkSDwoHcnVuc19vbhgIIAMoCRINCgV0aXRsZRgJIAEoCRIQCgZwcm9tcHQYCiABKAlIABIWCgxpc3N1ZV9udW1iZXIYCyABKAVIABotCgtJbnB1dHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQgYKBHdvcmsiQQoRQ3JlYXRlSm9iUmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYhIPCgdjcmVhdGVkGAIgASgIItUBCg9MaXN0Sm9ic1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZzb3VyY2UYAiABKAkSIwoGc3RhdGVzGAMgAygOMhMuamlkb2thLnYxLkpvYlN0YXRlEiAKBHNvcnQYBCABKA4yEi5qaWRva2EudjEuSm9iU29ydBIkCgR2aWV3GAUgASgOMhYuamlkb2thLnYxLkpvYkxpc3RWaWV3Eg0KBWxpbWl0GAYgASgFEg4KBm9mZnNldBgHIAEoBRISCgpkb25lX2xpbWl0GAggASgFIvcBChBMaXN0Sm9ic1Jlc3BvbnNlEhwKBGpvYnMYASADKAsyDi5qaWRva2EudjEuSm9iEg0KBXRvdGFsGAIgASgFEg0KBWxpbWl0GAMgASgFEg4KBm9mZnNldBgEIAEoBRIQCghoYXNfbW9yZRgFIAEoCBIXCgpkb25lX3RvdGFsGAYgASgFSACIAQESFwoKZG9uZV9saW1pdBgHIAEoBUgBiAEBEiQKBmNvdW50cxgIIAEoCzIULmppZG9rYS52MS5Kb2JDb3VudHMSDwoHc291cmNlcxgJIAMoCUINCgtfZG9uZV90b3RhbEINCgtfZG9uZV9saW1pdCKEAQoJSm9iQ291bnRzEg4KBnF1ZXVlZBgBIAEoBRIPCgdydW5uaW5nGAIgASgFEg8KB3dhaXRpbmcYAyABKAUSDAoEZG9uZRgEIAEoBRIOCgZmYWlsZWQYBSABKAUSFAoMbmVlZHNfcGVyc29uGAYgASgFEhEKCWNhbmNlbGxlZBgHIAEoBSIfCg1HZXRKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSKbAwoOR2V0Sm9iUmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYhIoCgdoaXN0b3J5GAIgAygLMhcuamlkb2thLnYxLkhpc3RvcnlFbnRyeRIcCgRydW5zGAMgAygLMg4uamlkb2thLnYxLlJ1bhImCgdmaWd1cmVzGAQgASgLMhUuamlkb2thLnYxLkpvYkZpZ3VyZXMSJgoFc3RlcHMYBSADKAsyFy5qaWRva2EudjEuUGlwZWxpbmVTdGVwEiUKCGNoaWxkcmVuGAggAygLMhMuamlkb2thLnYxLkNoaWxkSm9iEicKCmRlbGl2ZXJpZXMYCSADKAsyEy5qaWRva2EudjEuRGVsaXZlcnkSIgoEd2FpdBgLIAEoCzIULmppZG9rYS52MS5RdWV1ZVdhaXQSDAoEaG9sZBgMIAEoCUoECAYQB0oECAcQCEoECAoQC1IVd2FpdGluZ19mb3JfaGFybmVzc2VzUhJ3YWl0aW5nX2Zvcl9sYWJlbHNSFXdhaXRpbmdfZm9yX2lzb2xhdGlvbiJhCglRdWV1ZVdhaXQSJgoHcmVhc29ucxgBIAMoCzIVLmppZG9rYS52MS5XYWl0UmVhc29uEiwKCGZhaWxzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLzAgoKV2FpdFJlYXNvbhI1ChBub19ydW5uZXJfb25saW5lGAEgASgLMhkuamlkb2thLnYxLk5vUnVubmVyT25saW5lSAASLgoMcnVubmVyX2xhY2tzGAIgASgLMhYuamlkb2thLnYxLlJ1bm5lckxhY2tzSAASLAoLcHJvamVjdF9jYXAYAyABKAsyFS5qaWRva2EudjEuUHJvamVjdENhcEgAEi4KDHJ1bm5lcnNfYnVzeRgEIAEoCzIWLmppZG9rYS52MS5SdW5uZXJzQnVzeUgAEjAKDXJldHJ5X2JhY2tvZmYYBSABKAsyFy5qaWRva2EudjEuUmV0cnlCYWNrb2ZmSAASNgoQY2FuZGlkYXRlX3VucmVhZBgGIAEoCzIaLmppZG9rYS52MS5DYW5kaWRhdGVVbnJlYWRIABIsCgt1c2FnZV9saW1pdBgHIAEoCzIVLmppZG9rYS52MS5Vc2FnZUxpbWl0SABCCAoGcmVhc29uIhAKDk5vUnVubmVyT25saW5lIlkKC1J1bm5lckxhY2tzEhEKCWhhcm5lc3NlcxgBIAMoCRIOCgZsYWJlbHMYAiADKAkSJwoJaXNvbGF0aW9uGAMgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbiI7CgpQcm9qZWN0Q2FwEhIKCnJlcG9zaXRvcnkYASABKAkSCwoDY2FwGAIgASgFEgwKBGhlbGQYAyABKAUiHgoLUnVubmVyc0J1c3kSDwoHcnVubmVycxgBIAMoCSI8CgxSZXRyeUJhY2tvZmYSLAoIcmV0cnlfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhEKD0NhbmRpZGF0ZVVucmVhZCJLCgpVc2FnZUxpbWl0Eg8KB2hhcm5lc3MYASABKAkSLAoIcmV0cnlfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIrUBCghEZWxpdmVyeRIMCgRraW5kGAEgASgJEhAKCGF0dGVtcHRzGAIgASgFEhIKCmxhc3RfZXJyb3IYAyABKAkSMwoPbmV4dF9hdHRlbXB0X2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghnaXZlbl91cBgGIAEoCCKVBQoDSm9iEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEiIKBXN0YXRlGAMgASgOMhMuamlkb2thLnYxLkpvYlN0YXRlEhIKCnJlcG9zaXRvcnkYBCABKAkSEwoLYmFzZV9icmFuY2gYBSABKAkSEAoIcGlwZWxpbmUYBiABKAkSDwoHaGFybmVzcxgHIAEoCRINCgVtb2RlbBgIIAEoCRIOCgZlZmZvcnQYFiABKAkSDwoHYWR2aXNvchgXIAEoCRIqCgZpbnB1dHMYCSADKAsyGi5qaWRva2EudjEuSm9iLklucHV0c0VudHJ5Eg8KB3J1bnNfb24YCiADKAkSDgoGc291cmNlGAsgASgJEhIKCnNvdXJjZV91cmwYDCABKAkSEgoKY3JlYXRlZF9ieRgNIAEoCRIuCgpjcmVhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIdCgRnYXRlGBAgASgLMg8uamlkb2thLnYxLkdhdGUSEQoJcGFyZW50X2lkGBEgASgJEiwKDHB1bGxfcmVxdWVzdBgSIAEoCzIWLmppZG9rYS52MS5QdWxsUmVxdWVzdBIoCgptZXJnZV9nYXRlGBMgASgLMhQuamlkb2thLnYxLk1lcmdlR2F0ZRImCgloZWxkX3B1c2gYFSABKAsyEy5qaWRva2EudjEuSGVsZFB1c2gaLQoLSW5wdXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUoECBQQFVIXd2FpdGluZ19mb3JfcHJvamVjdF9jYXAiKgoISGVsZFB1c2gSDAoEc3RlcBgBIAEoCRIQCghmaW5kaW5ncxgCIAMoCSKYAgoER2F0ZRIMCgRzdGVwGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDwoHZGV0YWlscxgDIAEoCRIxCg13YWl0aW5nX3NpbmNlGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp0aW1lb3V0X2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpkZWNpZGVkX2J5GAYgASgJEi4KCmRlY2lkZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKCGRlY2lzaW9uGAggASgOMhcuamlkb2thLnYxLkdhdGVEZWNpc2lvbhIOCgZyZWFzb24YCSABKAkiuQEKC1B1bGxSZXF1ZXN0Eg4KBm51bWJlchgBIAEoBRIqCgVzdGF0ZRgCIAEoDjIbLmppZG9rYS52MS5QdWxsUmVxdWVzdFN0YXRlEjQKEHN0YXRlX2NoYW5nZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA3VybBgEIAEoCRIYChB3YWl0c19mb3JfY2hlY2tzGAUgASgIEhEKCW1lcmdlZF9ieRgGIAEoCSJrCglNZXJnZUdhdGUSKgoIZGVjaXNpb24YASABKA4yGC5qaWRva2EudjEuTWVyZ2VEZWNpc2lvbhIiCgRyaXNrGAIgASgOMhQuamlkb2thLnYxLk1lcmdlUmlzaxIOCgZyZWFzb24YAyABKAkipwEKDEhpc3RvcnlFbnRyeRIKCgJpZBgBIAEoAxIkCgRraW5kGAIgASgOMhYuamlkb2thLnYxLkhpc3RvcnlLaW5kEg4KBmF1dGhvchgDIAEoCRIMCgRib2R5GAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD2NvbnN1bWVkX2J5X3J1bhgGIAEoCSKZBAoDUnVuEgoKAmlkGAEgASgJEiIKBXN0YXRlGAIgASgOMhMuamlkb2thLnYxLlJ1blN0YXRlEg8KB2hhcm5lc3MYAyABKAkSDgoGcnVubmVyGAQgASgJEhMKBnRva2VucxgFIAEoA0gAiAEBEhUKCGNvc3RfdXNkGAYgASgBSAGIAQESJAoGcmVwb3J0GAcgASgLMhQuamlkb2thLnYxLlJ1blJlcG9ydBIkCgVzdGVwcxgIIAMoCzIVLmppZG9rYS52MS5TdGVwUmVzdWx0EhEKCWhhc19wYXRjaBgJIAEoCBIWCg5oYXNfY2hlY2twb2ludBgKIAEoCBITCgtmYWlsZWRfc3RlcBgLIAEoCRIYChByZXN1bWVfZnJvbV9zdGVwGAwgASgJEhgKEGNhbmNlbF9yZXF1ZXN0ZWQYDSABKAgSLgoKc3RhcnRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kZWRfYXQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGhlYWRfc2hhGBAgASgJEiIKBXJvdXRlGBEgASgLMhMuamlkb2thLnYxLlJ1blJvdXRlEhcKD2hvbWVfcmVwb3NpdG9yeRgSIAEoCRIQCghob21lX3NoYRgTIAEoCUIJCgdfdG9rZW5zQgsKCV9jb3N0X3VzZCKUAQoIUnVuUm91dGUSEAoIcGxheWJvb2sYASABKAkSFgoOcGxheWJvb2tfdGl0bGUYAiABKAkSDgoGcmVhc29uGAMgASgJEi0KCnByaW5jaXBsZXMYBCADKAsyGS5qaWRva2EudjEuUm91dGVQcmluY2lwbGUSDgoGY2hlY2tzGAUgAygJEg8KB2ludmFsaWQYBiABKAkiLQoOUm91dGVQcmluY2lwbGUSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCSJCCglSdW5SZXBvcnQSDwoHb3V0Y29tZRgBIAEoCRIPCgdzdW1tYXJ5GAIgASgJEhMKC2ZhaWxlZF9zdGVwGAMgASgJIu4CCgpTdGVwUmVzdWx0EgwKBG5hbWUYASABKAkSIQoEa2luZBgCIAEoDjITLmppZG9rYS52MS5TdGVwS2luZBIjCgVzdGF0ZRgDIAEoDjIULmppZG9rYS52MS5TdGVwU3RhdGUSDwoHcmVzdW1lZBgEIAEoCBITCgZ0b2tlbnMYBSABKANIAIgBARIVCghjb3N0X3VzZBgGIAEoAUgBiAEBEhQKDGNvc3RfdW5rbm93bhgHIAEoCBIrCghkdXJhdGlvbhgIIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhINCgVlcnJvchgJIAEoCRIjCgZhZ2VudHMYCiADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYSFgoOY29udGV4dF90b2tlbnMYCyABKAMSJgoHcmVwZWF0cxgMIAMoCzIVLmppZG9rYS52MS5Ub29sUmVwZWF0QgkKB190b2tlbnNCCwoJX2Nvc3RfdXNkIjkKClRvb2xSZXBlYXQSDAoEdG9vbBgBIAEoCRINCgVjb3VudBgCIAEoBRIOCgZmYWlsZWQYAyABKAgiQQoMUGlwZWxpbmVTdGVwEgwKBG5hbWUYASABKAkSIwoGYWdlbnRzGAIgAygLMhMuamlkb2thLnYxLkFnZW50UmVmIsMBCgpKb2JGaWd1cmVzEhcKD2ZlZWRiYWNrX3JvdW5kcxgBIAEoBRIaCg1odW1hbl9jb21taXRzGAIgASgFSACIAQESDgoGdG9rZW5zGAMgASgDEhUKCGNvc3RfdXNkGAQgASgBSAGIAQESKgoHZWxhcHNlZBgFIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIOCgZtZXJnZWQYBiABKAhCEAoOX2h1bWFuX2NvbW1pdHNCCwoJX2Nvc3RfdXNkIvwBCghDaGlsZEpvYhIKCgJpZBgBIAEoCRIQCghwaXBlbGluZRgCIAEoCRIiCgVzdGF0ZRgDIAEoDjITLmppZG9rYS52MS5Kb2JTdGF0ZRIYChB3YWl0c19mb3JfY2hlY2tzGAQgASgIEg0KBXRpdGxlGAUgASgJEg4KBnJ1bm5lchgGIAEoCRIWCg50cmlnZ2VyX29yaWdpbhgHIAEoCRIPCgdzdW1tYXJ5GAggASgJEhEKCWdhdGVfc3RlcBgJIAEoCRIUCgxnYXRlX21lc3NhZ2UYCiABKAkSIwoFc3RlcHMYCyADKAsyFC5qaWRva2EudjEuQ2hpbGRTdGVwInoKCUNoaWxkU3RlcBIMCgRuYW1lGAEgASgJEiMKBXN0YXRlGAIgASgOMhQuamlkb2thLnYxLlN0ZXBTdGF0ZRIrCghkdXJhdGlvbhgDIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhINCgVlcnJvchgEIAEoCSIiChBDYW5jZWxKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSIwChFDYW5jZWxKb2JSZXNwb25zZRIbCgNqb2IYASABKAsyDi5qaWRva2EudjEuSm9iIk0KD1JlcnVuSm9iUmVxdWVzdBIOCgZqb2JfaWQYASABKAkSEQoJZnJvbV9zdGVwGAIgASgJEhcKD2FsbG93X2hlbGRfcHVzaBgDIAEoCCIvChBSZXJ1bkpvYlJlc3BvbnNlEhsKA2pvYhgBIAEoCzIOLmppZG9rYS52MS5Kb2IiMgoPUmVwbHlKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIi8KEFJlcGx5Sm9iUmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYiI0ChJBcHByb3ZlR2F0ZVJlcXVlc3QSDgoGam9iX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIyChNBcHByb3ZlR2F0ZVJlc3BvbnNlEhsKA2pvYhgBIAEoCzIOLmppZG9rYS52MS5Kb2IiMQoPRGVueUdhdGVSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiLwoQRGVueUdhdGVSZXNwb25zZRIbCgNqb2IYASABKAsyDi5qaWRva2EudjEuSm9iIikKF01lcmdlUHVsbFJlcXVlc3RSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSI3ChhNZXJnZVB1bGxSZXF1ZXN0UmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYiIiChBEZWxldGVKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSITChFEZWxldGVKb2JSZXNwb25zZSISChBXYXRjaEpvYnNSZXF1ZXN0IjYKEVdhdGNoSm9ic1Jlc3BvbnNlEg4KBmpvYl9pZBgBIAEoCRIRCgloZWFydGJlYXQYAiABKAgiRwoPV2F0Y2hKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCRIWCglzaW5jZV9zZXEYAiABKANIAIgBAUIMCgpfc2luY2Vfc2VxImYKEFdhdGNoSm9iUmVzcG9uc2USCwoDc2VxGAEgASgDEiIKBWV2ZW50GAIgASgLMhMuamlkb2thLnYxLkpvYkV2ZW50Eg4KBnJ1bl9pZBgDIAEoCRIRCgloZWFydGJlYXQYBCABKAgiewoISm9iRXZlbnQSCwoDc2VxGAEgASgDEgwKBHR5cGUYAiABKAkSDwoHdmVyc2lvbhgDIAEoBRINCgVhY3RvchgEIAEoCRImCgJhdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEYm9keRgGIAEoCSrEAQoISm9iU3RhdGUSGQoVSk9CX1NUQVRFX1VOU1BFQ0lGSUVEEAASFAoQSk9CX1NUQVRFX1FVRVVFRBABEhUKEUpPQl9TVEFURV9SVU5OSU5HEAISFQoRSk9CX1NUQVRFX1dBSVRJTkcQAxIWChJKT0JfU1RBVEVfUFJfUkVBRFkQBBISCg5KT0JfU1RBVEVfRE9ORRAFEhQKEEpPQl9TVEFURV9GQUlMRUQQBhIXChNKT0JfU1RBVEVfQ0FOQ0VMTEVEEAcq5QEKCFJ1blN0YXRlEhkKFVJVTl9TVEFURV9VTlNQRUNJRklFRBAAEhQKEFJVTl9TVEFURV9RVUVVRUQQARIVChFSVU5fU1RBVEVfUlVOTklORxACEhUKEVJVTl9TVEFURV9XQUlUSU5HEAMSFwoTUlVOX1NUQVRFX1NVQ0NFRURFRBAEEhQKEFJVTl9TVEFURV9GQUlMRUQQBRIXChNSVU5fU1RBVEVfQ0FOQ0VMTEVEEAYSFwoTUlVOX1NUQVRFX1RJTUVEX09VVBAHEhkKFVJVTl9TVEFURV9JTlRFUlJVUFRFRBAIKskCCglTdGVwU3RhdGUSGgoWU1RFUF9TVEFURV9VTlNQRUNJRklFRBAAEhYKElNURVBfU1RBVEVfUEVORElORxABEhYKElNURVBfU1RBVEVfUlVOTklORxACEhgKFFNURVBfU1RBVEVfU1VDQ0VFREVEEAMSFQoRU1RFUF9TVEFURV9GQUlMRUQQBBIWChJTVEVQX1NUQVRFX1NLSVBQRUQQBRIWChJTVEVQX1NUQVRFX1dBSVRJTkcQBhIXChNTVEVQX1NUQVRFX0FQUFJPVkVEEAcSFQoRU1RFUF9TVEFURV9ERU5JRUQQCBIYChRTVEVQX1NUQVRFX1RJTUVEX09VVBAJEhgKFFNURVBfU1RBVEVfQ0FOQ0VMTEVEEAoSEwoPU1RFUF9TVEFURV9IRUxEEAsSFgoSU1RFUF9TVEFURV9VTktOT1dOEAwqZwoIU3RlcEtpbmQSGQoVU1RFUF9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRU1RFUF9LSU5EX0NPTU1BTkQQARISCg5TVEVQX0tJTkRfR0FURRACEhUKEVNURVBfS0lORF9UUklHR0VSEAMqgAEKDEdhdGVEZWNpc2lvbhIdChlHQVRFX0RFQ0lTSU9OX1VOU1BFQ0lGSUVEEAASGgoWR0FURV9ERUNJU0lPTl9BUFBST1ZFRBABEhgKFEdBVEVfREVDSVNJT05fREVOSUVEEAISGwoXR0FURV9ERUNJU0lPTl9USU1FRF9PVVQQAyqRAQoQUHVsbFJlcXVlc3RTdGF0ZRIiCh5QVUxMX1JFUVVFU1RfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdQVUxMX1JFUVVFU1RfU1RBVEVfT1BFThABEh0KGVBVTExfUkVRVUVTVF9TVEFURV9NRVJHRUQQAhIdChlQVUxMX1JFUVVFU1RfU1RBVEVfQ0xPU0VEEAMqbAoNTWVyZ2VEZWNpc2lvbhIeChpNRVJHRV9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEhoKFk1FUkdFX0RFQ0lTSU9OX0FQUFJPVkUQARIfChtNRVJHRV9ERUNJU0lPTl9IVU1BTl9SRVZJRVcQAipnCglNZXJnZVJpc2sSGgoWTUVSR0VfUklTS19VTlNQRUNJRklFRBAAEhIKDk1FUkdFX1JJU0tfTE9XEAESFQoRTUVSR0VfUklTS19NRURJVU0QAhITCg9NRVJHRV9SSVNLX0hJR0gQAyrAAQoLSGlzdG9yeUtpbmQSHAoYSElTVE9SWV9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUSElTVE9SWV9LSU5EX1JFUVVFU1QQARIYChRISVNUT1JZX0tJTkRfQ09NTUVOVBACEhcKE0hJU1RPUllfS0lORF9SRVZJRVcQAxITCg9ISVNUT1JZX0tJTkRfQ0kQBBIXChNISVNUT1JZX0tJTkRfUkVQT1JUEAUSGAoUSElTVE9SWV9LSU5EX01FU1NBR0UQBipPCgdKb2JTb3J0EhgKFEpPQl9TT1JUX1VOU1BFQ0lGSUVEEAASFAoQSk9CX1NPUlRfQ1JFQVRFRBABEhQKEEpPQl9TT1JUX1VQREFURUQQAipdCgtKb2JMaXN0VmlldxIdChlKT0JfTElTVF9WSUVXX1VOU1BFQ0lGSUVEEAASFgoSSk9CX0xJU1RfVklFV19MSVNUEAESFwoTSk9CX0xJU1RfVklFV19CT0FSRBACMpUICgpKb2JTZXJ2aWNlElQKCUNyZWF0ZUpvYhIbLmppZG9rYS52MS5DcmVhdGVKb2JSZXF1ZXN0Ghwuamlkb2thLnYxLkNyZWF0ZUpvYlJlc3BvbnNlIgyItRgDkLUYAZi1GAISVAoITGlzdEpvYnMSGi5qaWRva2EudjEuTGlzdEpvYnNSZXF1ZXN0Ghsuamlkb2thLnYxLkxpc3RKb2JzUmVzcG9uc2UiD5ACAYi1GAKQtRgBmLUYAxJOCgZHZXRKb2ISGC5qaWRva2EudjEuR2V0Sm9iUmVxdWVzdBoZLmppZG9rYS52MS5HZXRKb2JSZXNwb25zZSIPkAIBiLUYApC1GAGYtRgDElQKCUNhbmNlbEpvYhIbLmppZG9rYS52MS5DYW5jZWxKb2JSZXF1ZXN0Ghwuamlkb2thLnYxLkNhbmNlbEpvYlJlc3BvbnNlIgyItRgDkLUYAZi1GAMSUQoIUmVydW5Kb2ISGi5qaWRva2EudjEuUmVydW5Kb2JSZXF1ZXN0Ghsuamlkb2thLnYxLlJlcnVuSm9iUmVzcG9uc2UiDIi1GAOQtRgBmLUYAhJRCghSZXBseUpvYhIaLmppZG9rYS52MS5SZXBseUpvYlJlcXVlc3QaGy5qaWRva2EudjEuUmVwbHlKb2JSZXNwb25zZSIMiLUYA5C1GAGYtRgCEloKC0FwcHJvdmVHYXRlEh0uamlkb2thLnYxLkFwcHJvdmVHYXRlUmVxdWVzdBoeLmppZG9rYS52MS5BcHByb3ZlR2F0ZVJlc3BvbnNlIgyItRgDkLUYAZi1GAISUQoIRGVueUdhdGUSGi5qaWRva2EudjEuRGVueUdhdGVSZXF1ZXN0Ghsuamlkb2thLnYxLkRlbnlHYXRlUmVzcG9uc2UiDIi1GAOQtRgBmLUYAhJpChBNZXJnZVB1bGxSZXF1ZXN0EiIuamlkb2thLnYxLk1lcmdlUHVsbFJlcXVlc3RSZXF1ZXN0GiMuamlkb2thLnYxLk1lcmdlUHVsbFJlcXVlc3RSZXNwb25zZSIMiLUYA5C1GAGYtRgCElAKCURlbGV0ZUpvYhIbLmppZG9rYS52MS5EZWxldGVKb2JSZXF1ZXN0Ghwuamlkb2thLnYxLkRlbGV0ZUpvYlJlc3BvbnNlIgiItRgEmLUYARJSCglXYXRjaEpvYnMSGy5qaWRva2EudjEuV2F0Y2hKb2JzUmVxdWVzdBocLmppZG9rYS52MS5XYXRjaEpvYnNSZXNwb25zZSIIiLUYApi1GAMwARJPCghXYXRjaEpvYhIaLmppZG9rYS52MS5XYXRjaEpvYlJlcXVlc3QaGy5qaWRva2EudjEuV2F0Y2hKb2JSZXNwb25zZSIIiLUYApi1GAMwAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_mcp, file_jidoka_v1_runners]);
+  fileDesc("ChRqaWRva2EvdjEvam9icy5wcm90bxIJamlkb2thLnYxItUCChBDcmVhdGVKb2JSZXF1ZXN0EgsKA2tleRgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEhAKCHBpcGVsaW5lGAMgASgJEhMKC2Jhc2VfYnJhbmNoGAQgASgJEjcKBmlucHV0cxgFIAMoCzInLmppZG9rYS52MS5DcmVhdGVKb2JSZXF1ZXN0LklucHV0c0VudHJ5Eg8KB2hhcm5lc3MYBiABKAkSDQoFbW9kZWwYByABKAkSDgoGZWZmb3J0GAwgASgJEg8KB2Fkdmlzb3IYDSABKAkSDwoHcnVuc19vbhgIIAMoCRINCgV0aXRsZRgJIAEoCRIQCgZwcm9tcHQYCiABKAlIABIWCgxpc3N1ZV9udW1iZXIYCyABKAVIABotCgtJbnB1dHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQgYKBHdvcmsiQQoRQ3JlYXRlSm9iUmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYhIPCgdjcmVhdGVkGAIgASgIItUBCg9MaXN0Sm9ic1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZzb3VyY2UYAiABKAkSIwoGc3RhdGVzGAMgAygOMhMuamlkb2thLnYxLkpvYlN0YXRlEiAKBHNvcnQYBCABKA4yEi5qaWRva2EudjEuSm9iU29ydBIkCgR2aWV3GAUgASgOMhYuamlkb2thLnYxLkpvYkxpc3RWaWV3Eg0KBWxpbWl0GAYgASgFEg4KBm9mZnNldBgHIAEoBRISCgpkb25lX2xpbWl0GAggASgFIvcBChBMaXN0Sm9ic1Jlc3BvbnNlEhwKBGpvYnMYASADKAsyDi5qaWRva2EudjEuSm9iEg0KBXRvdGFsGAIgASgFEg0KBWxpbWl0GAMgASgFEg4KBm9mZnNldBgEIAEoBRIQCghoYXNfbW9yZRgFIAEoCBIXCgpkb25lX3RvdGFsGAYgASgFSACIAQESFwoKZG9uZV9saW1pdBgHIAEoBUgBiAEBEiQKBmNvdW50cxgIIAEoCzIULmppZG9rYS52MS5Kb2JDb3VudHMSDwoHc291cmNlcxgJIAMoCUINCgtfZG9uZV90b3RhbEINCgtfZG9uZV9saW1pdCKEAQoJSm9iQ291bnRzEg4KBnF1ZXVlZBgBIAEoBRIPCgdydW5uaW5nGAIgASgFEg8KB3dhaXRpbmcYAyABKAUSDAoEZG9uZRgEIAEoBRIOCgZmYWlsZWQYBSABKAUSFAoMbmVlZHNfcGVyc29uGAYgASgFEhEKCWNhbmNlbGxlZBgHIAEoBSIfCg1HZXRKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSKbAwoOR2V0Sm9iUmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYhIoCgdoaXN0b3J5GAIgAygLMhcuamlkb2thLnYxLkhpc3RvcnlFbnRyeRIcCgRydW5zGAMgAygLMg4uamlkb2thLnYxLlJ1bhImCgdmaWd1cmVzGAQgASgLMhUuamlkb2thLnYxLkpvYkZpZ3VyZXMSJgoFc3RlcHMYBSADKAsyFy5qaWRva2EudjEuUGlwZWxpbmVTdGVwEiUKCGNoaWxkcmVuGAggAygLMhMuamlkb2thLnYxLkNoaWxkSm9iEicKCmRlbGl2ZXJpZXMYCSADKAsyEy5qaWRva2EudjEuRGVsaXZlcnkSIgoEd2FpdBgLIAEoCzIULmppZG9rYS52MS5RdWV1ZVdhaXQSDAoEaG9sZBgMIAEoCUoECAYQB0oECAcQCEoECAoQC1IVd2FpdGluZ19mb3JfaGFybmVzc2VzUhJ3YWl0aW5nX2Zvcl9sYWJlbHNSFXdhaXRpbmdfZm9yX2lzb2xhdGlvbiJhCglRdWV1ZVdhaXQSJgoHcmVhc29ucxgBIAMoCzIVLmppZG9rYS52MS5XYWl0UmVhc29uEiwKCGZhaWxzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLzAgoKV2FpdFJlYXNvbhI1ChBub19ydW5uZXJfb25saW5lGAEgASgLMhkuamlkb2thLnYxLk5vUnVubmVyT25saW5lSAASLgoMcnVubmVyX2xhY2tzGAIgASgLMhYuamlkb2thLnYxLlJ1bm5lckxhY2tzSAASLAoLcHJvamVjdF9jYXAYAyABKAsyFS5qaWRva2EudjEuUHJvamVjdENhcEgAEi4KDHJ1bm5lcnNfYnVzeRgEIAEoCzIWLmppZG9rYS52MS5SdW5uZXJzQnVzeUgAEjAKDXJldHJ5X2JhY2tvZmYYBSABKAsyFy5qaWRva2EudjEuUmV0cnlCYWNrb2ZmSAASNgoQY2FuZGlkYXRlX3VucmVhZBgGIAEoCzIaLmppZG9rYS52MS5DYW5kaWRhdGVVbnJlYWRIABIsCgt1c2FnZV9saW1pdBgHIAEoCzIVLmppZG9rYS52MS5Vc2FnZUxpbWl0SABCCAoGcmVhc29uIhAKDk5vUnVubmVyT25saW5lIlkKC1J1bm5lckxhY2tzEhEKCWhhcm5lc3NlcxgBIAMoCRIOCgZsYWJlbHMYAiADKAkSJwoJaXNvbGF0aW9uGAMgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbiI7CgpQcm9qZWN0Q2FwEhIKCnJlcG9zaXRvcnkYASABKAkSCwoDY2FwGAIgASgFEgwKBGhlbGQYAyABKAUiHgoLUnVubmVyc0J1c3kSDwoHcnVubmVycxgBIAMoCSI8CgxSZXRyeUJhY2tvZmYSLAoIcmV0cnlfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhEKD0NhbmRpZGF0ZVVucmVhZCJLCgpVc2FnZUxpbWl0Eg8KB2hhcm5lc3MYASABKAkSLAoIcmV0cnlfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIrUBCghEZWxpdmVyeRIMCgRraW5kGAEgASgJEhAKCGF0dGVtcHRzGAIgASgFEhIKCmxhc3RfZXJyb3IYAyABKAkSMwoPbmV4dF9hdHRlbXB0X2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghnaXZlbl91cBgGIAEoCCLkBQoDSm9iEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEiIKBXN0YXRlGAMgASgOMhMuamlkb2thLnYxLkpvYlN0YXRlEhIKCnJlcG9zaXRvcnkYBCABKAkSEwoLYmFzZV9icmFuY2gYBSABKAkSEAoIcGlwZWxpbmUYBiABKAkSDwoHaGFybmVzcxgHIAEoCRINCgVtb2RlbBgIIAEoCRIOCgZlZmZvcnQYFiABKAkSDwoHYWR2aXNvchgXIAEoCRIqCgZpbnB1dHMYCSADKAsyGi5qaWRva2EudjEuSm9iLklucHV0c0VudHJ5Eg8KB3J1bnNfb24YCiADKAkSDgoGc291cmNlGAsgASgJEhIKCnNvdXJjZV91cmwYDCABKAkSEgoKY3JlYXRlZF9ieRgNIAEoCRIuCgpjcmVhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIdCgRnYXRlGBAgASgLMg8uamlkb2thLnYxLkdhdGUSEQoJcGFyZW50X2lkGBEgASgJEiwKDHB1bGxfcmVxdWVzdBgSIAEoCzIWLmppZG9rYS52MS5QdWxsUmVxdWVzdBIoCgptZXJnZV9nYXRlGBMgASgLMhQuamlkb2thLnYxLk1lcmdlR2F0ZRImCgloZWxkX3B1c2gYFSABKAsyEy5qaWRva2EudjEuSGVsZFB1c2gSKgoLb3Zlcl9idWRnZXQYGCABKAsyFS5qaWRva2EudjEuT3ZlckJ1ZGdldBIhCgZidWRnZXQYGSABKAsyES5qaWRva2EudjEuQnVkZ2V0Gi0KC0lucHV0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFKBAgUEBVSF3dhaXRpbmdfZm9yX3Byb2plY3RfY2FwIkIKBkJ1ZGdldBITCgZ0b2tlbnMYASABKANIAIgBARIQCgN1c2QYAiABKAFIAYgBAUIJCgdfdG9rZW5zQgYKBF91c2QiVQoKT3ZlckJ1ZGdldBINCgVzY29wZRgBIAEoCRIMCgR1bml0GAIgASgJEg0KBWxpbWl0GAMgASgBEg0KBXNwZW50GAQgASgBEgwKBHN0ZXAYBSABKAkiKgoISGVsZFB1c2gSDAoEc3RlcBgBIAEoCRIQCghmaW5kaW5ncxgCIAMoCSKYAgoER2F0ZRIMCgRzdGVwGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDwoHZGV0YWlscxgDIAEoCRIxCg13YWl0aW5nX3NpbmNlGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp0aW1lb3V0X2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpkZWNpZGVkX2J5GAYgASgJEi4KCmRlY2lkZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKCGRlY2lzaW9uGAggASgOMhcuamlkb2thLnYxLkdhdGVEZWNpc2lvbhIOCgZyZWFzb24YCSABKAkiuQEKC1B1bGxSZXF1ZXN0Eg4KBm51bWJlchgBIAEoBRIqCgVzdGF0ZRgCIAEoDjIbLmppZG9rYS52MS5QdWxsUmVxdWVzdFN0YXRlEjQKEHN0YXRlX2NoYW5nZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA3VybBgEIAEoCRIYChB3YWl0c19mb3JfY2hlY2tzGAUgASgIEhEKCW1lcmdlZF9ieRgGIAEoCSJrCglNZXJnZUdhdGUSKgoIZGVjaXNpb24YASABKA4yGC5qaWRva2EudjEuTWVyZ2VEZWNpc2lvbhIiCgRyaXNrGAIgASgOMhQuamlkb2thLnYxLk1lcmdlUmlzaxIOCgZyZWFzb24YAyABKAkipwEKDEhpc3RvcnlFbnRyeRIKCgJpZBgBIAEoAxIkCgRraW5kGAIgASgOMhYuamlkb2thLnYxLkhpc3RvcnlLaW5kEg4KBmF1dGhvchgDIAEoCRIMCgRib2R5GAQgASgJEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD2NvbnN1bWVkX2J5X3J1bhgGIAEoCSKZBAoDUnVuEgoKAmlkGAEgASgJEiIKBXN0YXRlGAIgASgOMhMuamlkb2thLnYxLlJ1blN0YXRlEg8KB2hhcm5lc3MYAyABKAkSDgoGcnVubmVyGAQgASgJEhMKBnRva2VucxgFIAEoA0gAiAEBEhUKCGNvc3RfdXNkGAYgASgBSAGIAQESJAoGcmVwb3J0GAcgASgLMhQuamlkb2thLnYxLlJ1blJlcG9ydBIkCgVzdGVwcxgIIAMoCzIVLmppZG9rYS52MS5TdGVwUmVzdWx0EhEKCWhhc19wYXRjaBgJIAEoCBIWCg5oYXNfY2hlY2twb2ludBgKIAEoCBITCgtmYWlsZWRfc3RlcBgLIAEoCRIYChByZXN1bWVfZnJvbV9zdGVwGAwgASgJEhgKEGNhbmNlbF9yZXF1ZXN0ZWQYDSABKAgSLgoKc3RhcnRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kZWRfYXQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGhlYWRfc2hhGBAgASgJEiIKBXJvdXRlGBEgASgLMhMuamlkb2thLnYxLlJ1blJvdXRlEhcKD2hvbWVfcmVwb3NpdG9yeRgSIAEoCRIQCghob21lX3NoYRgTIAEoCUIJCgdfdG9rZW5zQgsKCV9jb3N0X3VzZCKUAQoIUnVuUm91dGUSEAoIcGxheWJvb2sYASABKAkSFgoOcGxheWJvb2tfdGl0bGUYAiABKAkSDgoGcmVhc29uGAMgASgJEi0KCnByaW5jaXBsZXMYBCADKAsyGS5qaWRva2EudjEuUm91dGVQcmluY2lwbGUSDgoGY2hlY2tzGAUgAygJEg8KB2ludmFsaWQYBiABKAkiLQoOUm91dGVQcmluY2lwbGUSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCSJCCglSdW5SZXBvcnQSDwoHb3V0Y29tZRgBIAEoCRIPCgdzdW1tYXJ5GAIgASgJEhMKC2ZhaWxlZF9zdGVwGAMgASgJIu4CCgpTdGVwUmVzdWx0EgwKBG5hbWUYASABKAkSIQoEa2luZBgCIAEoDjITLmppZG9rYS52MS5TdGVwS2luZBIjCgVzdGF0ZRgDIAEoDjIULmppZG9rYS52MS5TdGVwU3RhdGUSDwoHcmVzdW1lZBgEIAEoCBITCgZ0b2tlbnMYBSABKANIAIgBARIVCghjb3N0X3VzZBgGIAEoAUgBiAEBEhQKDGNvc3RfdW5rbm93bhgHIAEoCBIrCghkdXJhdGlvbhgIIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhINCgVlcnJvchgJIAEoCRIjCgZhZ2VudHMYCiADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYSFgoOY29udGV4dF90b2tlbnMYCyABKAMSJgoHcmVwZWF0cxgMIAMoCzIVLmppZG9rYS52MS5Ub29sUmVwZWF0QgkKB190b2tlbnNCCwoJX2Nvc3RfdXNkIjkKClRvb2xSZXBlYXQSDAoEdG9vbBgBIAEoCRINCgVjb3VudBgCIAEoBRIOCgZmYWlsZWQYAyABKAgiQQoMUGlwZWxpbmVTdGVwEgwKBG5hbWUYASABKAkSIwoGYWdlbnRzGAIgAygLMhMuamlkb2thLnYxLkFnZW50UmVmIsMBCgpKb2JGaWd1cmVzEhcKD2ZlZWRiYWNrX3JvdW5kcxgBIAEoBRIaCg1odW1hbl9jb21taXRzGAIgASgFSACIAQESDgoGdG9rZW5zGAMgASgDEhUKCGNvc3RfdXNkGAQgASgBSAGIAQESKgoHZWxhcHNlZBgFIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIOCgZtZXJnZWQYBiABKAhCEAoOX2h1bWFuX2NvbW1pdHNCCwoJX2Nvc3RfdXNkIvwBCghDaGlsZEpvYhIKCgJpZBgBIAEoCRIQCghwaXBlbGluZRgCIAEoCRIiCgVzdGF0ZRgDIAEoDjITLmppZG9rYS52MS5Kb2JTdGF0ZRIYChB3YWl0c19mb3JfY2hlY2tzGAQgASgIEg0KBXRpdGxlGAUgASgJEg4KBnJ1bm5lchgGIAEoCRIWCg50cmlnZ2VyX29yaWdpbhgHIAEoCRIPCgdzdW1tYXJ5GAggASgJEhEKCWdhdGVfc3RlcBgJIAEoCRIUCgxnYXRlX21lc3NhZ2UYCiABKAkSIwoFc3RlcHMYCyADKAsyFC5qaWRva2EudjEuQ2hpbGRTdGVwInoKCUNoaWxkU3RlcBIMCgRuYW1lGAEgASgJEiMKBXN0YXRlGAIgASgOMhQuamlkb2thLnYxLlN0ZXBTdGF0ZRIrCghkdXJhdGlvbhgDIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhINCgVlcnJvchgEIAEoCSIiChBDYW5jZWxKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSIwChFDYW5jZWxKb2JSZXNwb25zZRIbCgNqb2IYASABKAsyDi5qaWRva2EudjEuSm9iInAKD1JlcnVuSm9iUmVxdWVzdBIOCgZqb2JfaWQYASABKAkSEQoJZnJvbV9zdGVwGAIgASgJEhcKD2FsbG93X2hlbGRfcHVzaBgDIAEoCBIhCgZidWRnZXQYBCABKAsyES5qaWRva2EudjEuQnVkZ2V0Ii8KEFJlcnVuSm9iUmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYiIyCg9SZXBseUpvYlJlcXVlc3QSDgoGam9iX2lkGAEgASgJEg8KB21lc3NhZ2UYAiABKAkiLwoQUmVwbHlKb2JSZXNwb25zZRIbCgNqb2IYASABKAsyDi5qaWRva2EudjEuSm9iIjQKEkFwcHJvdmVHYXRlUmVxdWVzdBIOCgZqb2JfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIjIKE0FwcHJvdmVHYXRlUmVzcG9uc2USGwoDam9iGAEgASgLMg4uamlkb2thLnYxLkpvYiIxCg9EZW55R2F0ZVJlcXVlc3QSDgoGam9iX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIvChBEZW55R2F0ZVJlc3BvbnNlEhsKA2pvYhgBIAEoCzIOLmppZG9rYS52MS5Kb2IiKQoXTWVyZ2VQdWxsUmVxdWVzdFJlcXVlc3QSDgoGam9iX2lkGAEgASgJIjcKGE1lcmdlUHVsbFJlcXVlc3RSZXNwb25zZRIbCgNqb2IYASABKAsyDi5qaWRva2EudjEuSm9iIiIKEERlbGV0ZUpvYlJlcXVlc3QSDgoGam9iX2lkGAEgASgJIhMKEURlbGV0ZUpvYlJlc3BvbnNlIhIKEFdhdGNoSm9ic1JlcXVlc3QiNgoRV2F0Y2hKb2JzUmVzcG9uc2USDgoGam9iX2lkGAEgASgJEhEKCWhlYXJ0YmVhdBgCIAEoCCJHCg9XYXRjaEpvYlJlcXVlc3QSDgoGam9iX2lkGAEgASgJEhYKCXNpbmNlX3NlcRgCIAEoA0gAiAEBQgwKCl9zaW5jZV9zZXEiZgoQV2F0Y2hKb2JSZXNwb25zZRILCgNzZXEYASABKAMSIgoFZXZlbnQYAiABKAsyEy5qaWRva2EudjEuSm9iRXZlbnQSDgoGcnVuX2lkGAMgASgJEhEKCWhlYXJ0YmVhdBgEIAEoCCJ7CghKb2JFdmVudBILCgNzZXEYASABKAMSDAoEdHlwZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgFEg0KBWFjdG9yGAQgASgJEiYKAmF0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRib2R5GAYgASgJKsQBCghKb2JTdGF0ZRIZChVKT0JfU1RBVEVfVU5TUEVDSUZJRUQQABIUChBKT0JfU1RBVEVfUVVFVUVEEAESFQoRSk9CX1NUQVRFX1JVTk5JTkcQAhIVChFKT0JfU1RBVEVfV0FJVElORxADEhYKEkpPQl9TVEFURV9QUl9SRUFEWRAEEhIKDkpPQl9TVEFURV9ET05FEAUSFAoQSk9CX1NUQVRFX0ZBSUxFRBAGEhcKE0pPQl9TVEFURV9DQU5DRUxMRUQQByrlAQoIUnVuU3RhdGUSGQoVUlVOX1NUQVRFX1VOU1BFQ0lGSUVEEAASFAoQUlVOX1NUQVRFX1FVRVVFRBABEhUKEVJVTl9TVEFURV9SVU5OSU5HEAISFQoRUlVOX1NUQVRFX1dBSVRJTkcQAxIXChNSVU5fU1RBVEVfU1VDQ0VFREVEEAQSFAoQUlVOX1NUQVRFX0ZBSUxFRBAFEhcKE1JVTl9TVEFURV9DQU5DRUxMRUQQBhIXChNSVU5fU1RBVEVfVElNRURfT1VUEAcSGQoVUlVOX1NUQVRFX0lOVEVSUlVQVEVEEAgqyQIKCVN0ZXBTdGF0ZRIaChZTVEVQX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU1RFUF9TVEFURV9QRU5ESU5HEAESFgoSU1RFUF9TVEFURV9SVU5OSU5HEAISGAoUU1RFUF9TVEFURV9TVUNDRUVERUQQAxIVChFTVEVQX1NUQVRFX0ZBSUxFRBAEEhYKElNURVBfU1RBVEVfU0tJUFBFRBAFEhYKElNURVBfU1RBVEVfV0FJVElORxAGEhcKE1NURVBfU1RBVEVfQVBQUk9WRUQQBxIVChFTVEVQX1NUQVRFX0RFTklFRBAIEhgKFFNURVBfU1RBVEVfVElNRURfT1VUEAkSGAoUU1RFUF9TVEFURV9DQU5DRUxMRUQQChITCg9TVEVQX1NUQVRFX0hFTEQQCxIWChJTVEVQX1NUQVRFX1VOS05PV04QDCpnCghTdGVwS2luZBIZChVTVEVQX0tJTkRfVU5TUEVDSUZJRUQQABIVChFTVEVQX0tJTkRfQ09NTUFORBABEhIKDlNURVBfS0lORF9HQVRFEAISFQoRU1RFUF9LSU5EX1RSSUdHRVIQAyqAAQoMR2F0ZURlY2lzaW9uEh0KGUdBVEVfREVDSVNJT05fVU5TUEVDSUZJRUQQABIaChZHQVRFX0RFQ0lTSU9OX0FQUFJPVkVEEAESGAoUR0FURV9ERUNJU0lPTl9ERU5JRUQQAhIbChdHQVRFX0RFQ0lTSU9OX1RJTUVEX09VVBADKpEBChBQdWxsUmVxdWVzdFN0YXRlEiIKHlBVTExfUkVRVUVTVF9TVEFURV9VTlNQRUNJRklFRBAAEhsKF1BVTExfUkVRVUVTVF9TVEFURV9PUEVOEAESHQoZUFVMTF9SRVFVRVNUX1NUQVRFX01FUkdFRBACEh0KGVBVTExfUkVRVUVTVF9TVEFURV9DTE9TRUQQAypsCg1NZXJnZURlY2lzaW9uEh4KGk1FUkdFX0RFQ0lTSU9OX1VOU1BFQ0lGSUVEEAASGgoWTUVSR0VfREVDSVNJT05fQVBQUk9WRRABEh8KG01FUkdFX0RFQ0lTSU9OX0hVTUFOX1JFVklFVxACKmcKCU1lcmdlUmlzaxIaChZNRVJHRV9SSVNLX1VOU1BFQ0lGSUVEEAASEgoOTUVSR0VfUklTS19MT1cQARIVChFNRVJHRV9SSVNLX01FRElVTRACEhMKD01FUkdFX1JJU0tfSElHSBADKsABCgtIaXN0b3J5S2luZBIcChhISVNUT1JZX0tJTkRfVU5TUEVDSUZJRUQQABIYChRISVNUT1JZX0tJTkRfUkVRVUVTVBABEhgKFEhJU1RPUllfS0lORF9DT01NRU5UEAISFwoTSElTVE9SWV9LSU5EX1JFVklFVxADEhMKD0hJU1RPUllfS0lORF9DSRAEEhcKE0hJU1RPUllfS0lORF9SRVBPUlQQBRIYChRISVNUT1JZX0tJTkRfTUVTU0FHRRAGKk8KB0pvYlNvcnQSGAoUSk9CX1NPUlRfVU5TUEVDSUZJRUQQABIUChBKT0JfU09SVF9DUkVBVEVEEAESFAoQSk9CX1NPUlRfVVBEQVRFRBACKl0KC0pvYkxpc3RWaWV3Eh0KGUpPQl9MSVNUX1ZJRVdfVU5TUEVDSUZJRUQQABIWChJKT0JfTElTVF9WSUVXX0xJU1QQARIXChNKT0JfTElTVF9WSUVXX0JPQVJEEAIylQgKCkpvYlNlcnZpY2USVAoJQ3JlYXRlSm9iEhsuamlkb2thLnYxLkNyZWF0ZUpvYlJlcXVlc3QaHC5qaWRva2EudjEuQ3JlYXRlSm9iUmVzcG9uc2UiDIi1GAOQtRgBmLUYAhJUCghMaXN0Sm9icxIaLmppZG9rYS52MS5MaXN0Sm9ic1JlcXVlc3QaGy5qaWRva2EudjEuTGlzdEpvYnNSZXNwb25zZSIPkAIBiLUYApC1GAGYtRgDEk4KBkdldEpvYhIYLmppZG9rYS52MS5HZXRKb2JSZXF1ZXN0Ghkuamlkb2thLnYxLkdldEpvYlJlc3BvbnNlIg+QAgGItRgCkLUYAZi1GAMSVAoJQ2FuY2VsSm9iEhsuamlkb2thLnYxLkNhbmNlbEpvYlJlcXVlc3QaHC5qaWRva2EudjEuQ2FuY2VsSm9iUmVzcG9uc2UiDIi1GAOQtRgBmLUYAxJRCghSZXJ1bkpvYhIaLmppZG9rYS52MS5SZXJ1bkpvYlJlcXVlc3QaGy5qaWRva2EudjEuUmVydW5Kb2JSZXNwb25zZSIMiLUYA5C1GAGYtRgCElEKCFJlcGx5Sm9iEhouamlkb2thLnYxLlJlcGx5Sm9iUmVxdWVzdBobLmppZG9rYS52MS5SZXBseUpvYlJlc3BvbnNlIgyItRgDkLUYAZi1GAISWgoLQXBwcm92ZUdhdGUSHS5qaWRva2EudjEuQXBwcm92ZUdhdGVSZXF1ZXN0Gh4uamlkb2thLnYxLkFwcHJvdmVHYXRlUmVzcG9uc2UiDIi1GAOQtRgBmLUYAhJRCghEZW55R2F0ZRIaLmppZG9rYS52MS5EZW55R2F0ZVJlcXVlc3QaGy5qaWRva2EudjEuRGVueUdhdGVSZXNwb25zZSIMiLUYA5C1GAGYtRgCEmkKEE1lcmdlUHVsbFJlcXVlc3QSIi5qaWRva2EudjEuTWVyZ2VQdWxsUmVxdWVzdFJlcXVlc3QaIy5qaWRva2EudjEuTWVyZ2VQdWxsUmVxdWVzdFJlc3BvbnNlIgyItRgDkLUYAZi1GAISUAoJRGVsZXRlSm9iEhsuamlkb2thLnYxLkRlbGV0ZUpvYlJlcXVlc3QaHC5qaWRva2EudjEuRGVsZXRlSm9iUmVzcG9uc2UiCIi1GASYtRgBElIKCVdhdGNoSm9icxIbLmppZG9rYS52MS5XYXRjaEpvYnNSZXF1ZXN0Ghwuamlkb2thLnYxLldhdGNoSm9ic1Jlc3BvbnNlIgiItRgCmLUYAzABEk8KCFdhdGNoSm9iEhouamlkb2thLnYxLldhdGNoSm9iUmVxdWVzdBobLmppZG9rYS52MS5XYXRjaEpvYlJlc3BvbnNlIgiItRgCmLUYAzABQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_mcp, file_jidoka_v1_runners]);
 
 /**
  * CreateJobRequest says what work to do, where, and how. A job either works on
@@ -1024,6 +1024,22 @@ export type Job = Message<"jidoka.v1.Job"> & {
    * @generated from field: jidoka.v1.HeldPush held_push = 21;
    */
   heldPush?: HeldPush | undefined;
+
+  /**
+   * over_budget is the budget a run of the job went over, which failed it. It
+   * is unset when the job is not failed by a budget, and once it runs again.
+   *
+   * @generated from field: jidoka.v1.OverBudget over_budget = 24;
+   */
+  overBudget?: OverBudget | undefined;
+
+  /**
+   * budget is the job's budget in place of its pipeline's, which a person set
+   * when they ran it again. It is unset while the pipeline's budget holds.
+   *
+   * @generated from field: jidoka.v1.Budget budget = 25;
+   */
+  budget?: Budget | undefined;
 };
 
 /**
@@ -1032,6 +1048,87 @@ export type Job = Message<"jidoka.v1.Job"> & {
  */
 export const JobSchema: GenMessage<Job> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_jobs, 17);
+
+/**
+ * Budget caps what a job may spend, in tokens, in US dollars or both. A unit
+ * left unset has no cap.
+ *
+ * @generated from message jidoka.v1.Budget
+ */
+export type Budget = Message<"jidoka.v1.Budget"> & {
+  /**
+   * tokens is the most tokens the job's agents may use.
+   *
+   * @generated from field: optional int64 tokens = 1;
+   */
+  tokens?: bigint | undefined;
+
+  /**
+   * usd is the most the job's agents may cost, in US dollars.
+   *
+   * @generated from field: optional double usd = 2;
+   */
+  usd?: number | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.Budget.
+ * Use `create(BudgetSchema)` to create a new message.
+ */
+export const BudgetSchema: GenMessage<Budget> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_jobs, 18);
+
+/**
+ * OverBudget is a budget a run went over, or that was spent before the run
+ * could start. The job fails and never retries by itself.
+ *
+ * @generated from message jidoka.v1.OverBudget
+ */
+export type OverBudget = Message<"jidoka.v1.OverBudget"> & {
+  /**
+   * scope is whose budget it was: "step" for a step's own, in one run, or
+   * "job" for the job's.
+   *
+   * @generated from field: string scope = 1;
+   */
+  scope: string;
+
+  /**
+   * unit is what the budget counts: "tokens" or "usd".
+   *
+   * @generated from field: string unit = 2;
+   */
+  unit: string;
+
+  /**
+   * limit is the budget, in unit.
+   *
+   * @generated from field: double limit = 3;
+   */
+  limit: number;
+
+  /**
+   * spent is what was spent against it, in unit.
+   *
+   * @generated from field: double spent = 4;
+   */
+  spent: number;
+
+  /**
+   * step is the step that went over. It is empty when the budget was spent
+   * before the run started.
+   *
+   * @generated from field: string step = 5;
+   */
+  step: string;
+};
+
+/**
+ * Describes the message jidoka.v1.OverBudget.
+ * Use `create(OverBudgetSchema)` to create a new message.
+ */
+export const OverBudgetSchema: GenMessage<OverBudget> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_jobs, 19);
 
 /**
  * HeldPush is a push that the push guard held, so nothing reached the forge. A
@@ -1061,7 +1158,7 @@ export type HeldPush = Message<"jidoka.v1.HeldPush"> & {
  * Use `create(HeldPushSchema)` to create a new message.
  */
 export const HeldPushSchema: GenMessage<HeldPush> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 18);
+  messageDesc(file_jidoka_v1_jobs, 20);
 
 /**
  * Gate is an approval gate on a job, and how it was decided.
@@ -1139,7 +1236,7 @@ export type Gate = Message<"jidoka.v1.Gate"> & {
  * Use `create(GateSchema)` to create a new message.
  */
 export const GateSchema: GenMessage<Gate> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 19);
+  messageDesc(file_jidoka_v1_jobs, 21);
 
 /**
  * PullRequest is the pull request a job opened.
@@ -1202,7 +1299,7 @@ export type PullRequest = Message<"jidoka.v1.PullRequest"> & {
  * Use `create(PullRequestSchema)` to create a new message.
  */
 export const PullRequestSchema: GenMessage<PullRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 20);
+  messageDesc(file_jidoka_v1_jobs, 22);
 
 /**
  * MergeGate is the merge gate's judgment of a job's pull request.
@@ -1237,7 +1334,7 @@ export type MergeGate = Message<"jidoka.v1.MergeGate"> & {
  * Use `create(MergeGateSchema)` to create a new message.
  */
 export const MergeGateSchema: GenMessage<MergeGate> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 21);
+  messageDesc(file_jidoka_v1_jobs, 23);
 
 /**
  * HistoryEntry is one thing that happened on a job.
@@ -1294,7 +1391,7 @@ export type HistoryEntry = Message<"jidoka.v1.HistoryEntry"> & {
  * Use `create(HistoryEntrySchema)` to create a new message.
  */
 export const HistoryEntrySchema: GenMessage<HistoryEntry> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 22);
+  messageDesc(file_jidoka_v1_jobs, 24);
 
 /**
  * Run is one go at a job's pipeline on a runner. A rerun, and the carrying on
@@ -1456,7 +1553,7 @@ export type Run = Message<"jidoka.v1.Run"> & {
  * Use `create(RunSchema)` to create a new message.
  */
 export const RunSchema: GenMessage<Run> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 23);
+  messageDesc(file_jidoka_v1_jobs, 25);
 
 /**
  * RunRoute is the route.json a run's agent left: the core skill's playbook it
@@ -1516,7 +1613,7 @@ export type RunRoute = Message<"jidoka.v1.RunRoute"> & {
  * Use `create(RunRouteSchema)` to create a new message.
  */
 export const RunRouteSchema: GenMessage<RunRoute> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 24);
+  messageDesc(file_jidoka_v1_jobs, 26);
 
 /**
  * RoutePrinciple is one of the core skill's principles.
@@ -1545,7 +1642,7 @@ export type RoutePrinciple = Message<"jidoka.v1.RoutePrinciple"> & {
  * Use `create(RoutePrincipleSchema)` to create a new message.
  */
 export const RoutePrincipleSchema: GenMessage<RoutePrinciple> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 25);
+  messageDesc(file_jidoka_v1_jobs, 27);
 
 /**
  * RunReport is what a run said about its work when it ended.
@@ -1580,7 +1677,7 @@ export type RunReport = Message<"jidoka.v1.RunReport"> & {
  * Use `create(RunReportSchema)` to create a new message.
  */
 export const RunReportSchema: GenMessage<RunReport> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 26);
+  messageDesc(file_jidoka_v1_jobs, 28);
 
 /**
  * StepResult is what one step of a run did.
@@ -1686,7 +1783,7 @@ export type StepResult = Message<"jidoka.v1.StepResult"> & {
  * Use `create(StepResultSchema)` to create a new message.
  */
 export const StepResultSchema: GenMessage<StepResult> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 27);
+  messageDesc(file_jidoka_v1_jobs, 29);
 
 /**
  * ToolRepeat is a tool call an agent made count times with the same input and
@@ -1723,7 +1820,7 @@ export type ToolRepeat = Message<"jidoka.v1.ToolRepeat"> & {
  * Use `create(ToolRepeatSchema)` to create a new message.
  */
 export const ToolRepeatSchema: GenMessage<ToolRepeat> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 28);
+  messageDesc(file_jidoka_v1_jobs, 30);
 
 /**
  * PipelineStep is a step of a job's pipeline, before any run does it.
@@ -1751,7 +1848,7 @@ export type PipelineStep = Message<"jidoka.v1.PipelineStep"> & {
  * Use `create(PipelineStepSchema)` to create a new message.
  */
 export const PipelineStepSchema: GenMessage<PipelineStep> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 29);
+  messageDesc(file_jidoka_v1_jobs, 31);
 
 /**
  * JobFigures is what a job cost and how much help it needed.
@@ -1811,7 +1908,7 @@ export type JobFigures = Message<"jidoka.v1.JobFigures"> & {
  * Use `create(JobFiguresSchema)` to create a new message.
  */
 export const JobFiguresSchema: GenMessage<JobFigures> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 30);
+  messageDesc(file_jidoka_v1_jobs, 32);
 
 /**
  * ChildJob is a job another job started, with where its pipeline is.
@@ -1908,7 +2005,7 @@ export type ChildJob = Message<"jidoka.v1.ChildJob"> & {
  * Use `create(ChildJobSchema)` to create a new message.
  */
 export const ChildJobSchema: GenMessage<ChildJob> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 31);
+  messageDesc(file_jidoka_v1_jobs, 33);
 
 /**
  * ChildStep is where one step of a child job's pipeline is.
@@ -1950,7 +2047,7 @@ export type ChildStep = Message<"jidoka.v1.ChildStep"> & {
  * Use `create(ChildStepSchema)` to create a new message.
  */
 export const ChildStepSchema: GenMessage<ChildStep> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 32);
+  messageDesc(file_jidoka_v1_jobs, 34);
 
 /**
  * CancelJobRequest names the job to cancel.
@@ -1971,7 +2068,7 @@ export type CancelJobRequest = Message<"jidoka.v1.CancelJobRequest"> & {
  * Use `create(CancelJobRequestSchema)` to create a new message.
  */
 export const CancelJobRequestSchema: GenMessage<CancelJobRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 33);
+  messageDesc(file_jidoka_v1_jobs, 35);
 
 /**
  * CancelJobResponse is the job after it was cancelled.
@@ -1992,7 +2089,7 @@ export type CancelJobResponse = Message<"jidoka.v1.CancelJobResponse"> & {
  * Use `create(CancelJobResponseSchema)` to create a new message.
  */
 export const CancelJobResponseSchema: GenMessage<CancelJobResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 34);
+  messageDesc(file_jidoka_v1_jobs, 36);
 
 /**
  * RerunJobRequest names the job to run again.
@@ -2025,6 +2122,15 @@ export type RerunJobRequest = Message<"jidoka.v1.RerunJobRequest"> & {
    * @generated from field: bool allow_held_push = 3;
    */
   allowHeldPush: boolean;
+
+  /**
+   * budget is the job's budget from now on, in place of its pipeline's, such
+   * as a higher one for a job that went over. It is unset to keep the budget
+   * the job has. Each unit must be from 0 up.
+   *
+   * @generated from field: jidoka.v1.Budget budget = 4;
+   */
+  budget?: Budget | undefined;
 };
 
 /**
@@ -2032,7 +2138,7 @@ export type RerunJobRequest = Message<"jidoka.v1.RerunJobRequest"> & {
  * Use `create(RerunJobRequestSchema)` to create a new message.
  */
 export const RerunJobRequestSchema: GenMessage<RerunJobRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 35);
+  messageDesc(file_jidoka_v1_jobs, 37);
 
 /**
  * RerunJobResponse is the job as it starts again.
@@ -2053,7 +2159,7 @@ export type RerunJobResponse = Message<"jidoka.v1.RerunJobResponse"> & {
  * Use `create(RerunJobResponseSchema)` to create a new message.
  */
 export const RerunJobResponseSchema: GenMessage<RerunJobResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 36);
+  messageDesc(file_jidoka_v1_jobs, 38);
 
 /**
  * ReplyJobRequest is a note for a job's next run.
@@ -2082,7 +2188,7 @@ export type ReplyJobRequest = Message<"jidoka.v1.ReplyJobRequest"> & {
  * Use `create(ReplyJobRequestSchema)` to create a new message.
  */
 export const ReplyJobRequestSchema: GenMessage<ReplyJobRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 37);
+  messageDesc(file_jidoka_v1_jobs, 39);
 
 /**
  * ReplyJobResponse is the job after the reply.
@@ -2103,7 +2209,7 @@ export type ReplyJobResponse = Message<"jidoka.v1.ReplyJobResponse"> & {
  * Use `create(ReplyJobResponseSchema)` to create a new message.
  */
 export const ReplyJobResponseSchema: GenMessage<ReplyJobResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 38);
+  messageDesc(file_jidoka_v1_jobs, 40);
 
 /**
  * ApproveGateRequest names the job whose gate to approve.
@@ -2132,7 +2238,7 @@ export type ApproveGateRequest = Message<"jidoka.v1.ApproveGateRequest"> & {
  * Use `create(ApproveGateRequestSchema)` to create a new message.
  */
 export const ApproveGateRequestSchema: GenMessage<ApproveGateRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 39);
+  messageDesc(file_jidoka_v1_jobs, 41);
 
 /**
  * ApproveGateResponse is the job as it carries on.
@@ -2153,7 +2259,7 @@ export type ApproveGateResponse = Message<"jidoka.v1.ApproveGateResponse"> & {
  * Use `create(ApproveGateResponseSchema)` to create a new message.
  */
 export const ApproveGateResponseSchema: GenMessage<ApproveGateResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 40);
+  messageDesc(file_jidoka_v1_jobs, 42);
 
 /**
  * DenyGateRequest names the job whose gate to deny.
@@ -2182,7 +2288,7 @@ export type DenyGateRequest = Message<"jidoka.v1.DenyGateRequest"> & {
  * Use `create(DenyGateRequestSchema)` to create a new message.
  */
 export const DenyGateRequestSchema: GenMessage<DenyGateRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 41);
+  messageDesc(file_jidoka_v1_jobs, 43);
 
 /**
  * DenyGateResponse is the job after it ended.
@@ -2203,7 +2309,7 @@ export type DenyGateResponse = Message<"jidoka.v1.DenyGateResponse"> & {
  * Use `create(DenyGateResponseSchema)` to create a new message.
  */
 export const DenyGateResponseSchema: GenMessage<DenyGateResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 42);
+  messageDesc(file_jidoka_v1_jobs, 44);
 
 /**
  * MergePullRequestRequest names the job whose pull request to merge.
@@ -2224,7 +2330,7 @@ export type MergePullRequestRequest = Message<"jidoka.v1.MergePullRequestRequest
  * Use `create(MergePullRequestRequestSchema)` to create a new message.
  */
 export const MergePullRequestRequestSchema: GenMessage<MergePullRequestRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 43);
+  messageDesc(file_jidoka_v1_jobs, 45);
 
 /**
  * MergePullRequestResponse is the job once its pull request merged. It ends
@@ -2246,7 +2352,7 @@ export type MergePullRequestResponse = Message<"jidoka.v1.MergePullRequestRespon
  * Use `create(MergePullRequestResponseSchema)` to create a new message.
  */
 export const MergePullRequestResponseSchema: GenMessage<MergePullRequestResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 44);
+  messageDesc(file_jidoka_v1_jobs, 46);
 
 /**
  * DeleteJobRequest names the job to delete.
@@ -2267,7 +2373,7 @@ export type DeleteJobRequest = Message<"jidoka.v1.DeleteJobRequest"> & {
  * Use `create(DeleteJobRequestSchema)` to create a new message.
  */
 export const DeleteJobRequestSchema: GenMessage<DeleteJobRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 45);
+  messageDesc(file_jidoka_v1_jobs, 47);
 
 /**
  * DeleteJobResponse has no fields.
@@ -2282,7 +2388,7 @@ export type DeleteJobResponse = Message<"jidoka.v1.DeleteJobResponse"> & {
  * Use `create(DeleteJobResponseSchema)` to create a new message.
  */
 export const DeleteJobResponseSchema: GenMessage<DeleteJobResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 46);
+  messageDesc(file_jidoka_v1_jobs, 48);
 
 /**
  * WatchJobsRequest asks for every change to any job.
@@ -2297,7 +2403,7 @@ export type WatchJobsRequest = Message<"jidoka.v1.WatchJobsRequest"> & {
  * Use `create(WatchJobsRequestSchema)` to create a new message.
  */
 export const WatchJobsRequestSchema: GenMessage<WatchJobsRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 47);
+  messageDesc(file_jidoka_v1_jobs, 49);
 
 /**
  * WatchJobsResponse is one change, the first message, which has no job_id, or a
@@ -2328,7 +2434,7 @@ export type WatchJobsResponse = Message<"jidoka.v1.WatchJobsResponse"> & {
  * Use `create(WatchJobsResponseSchema)` to create a new message.
  */
 export const WatchJobsResponseSchema: GenMessage<WatchJobsResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 48);
+  messageDesc(file_jidoka_v1_jobs, 50);
 
 /**
  * WatchJobRequest asks for one job's changes.
@@ -2358,7 +2464,7 @@ export type WatchJobRequest = Message<"jidoka.v1.WatchJobRequest"> & {
  * Use `create(WatchJobRequestSchema)` to create a new message.
  */
 export const WatchJobRequestSchema: GenMessage<WatchJobRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 49);
+  messageDesc(file_jidoka_v1_jobs, 51);
 
 /**
  * WatchJobResponse is one event, one run that changed, the first message, which
@@ -2404,7 +2510,7 @@ export type WatchJobResponse = Message<"jidoka.v1.WatchJobResponse"> & {
  * Use `create(WatchJobResponseSchema)` to create a new message.
  */
 export const WatchJobResponseSchema: GenMessage<WatchJobResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 50);
+  messageDesc(file_jidoka_v1_jobs, 52);
 
 /**
  * JobEvent is one entry in a job's event log. Each job numbers its events from
@@ -2462,7 +2568,7 @@ export type JobEvent = Message<"jidoka.v1.JobEvent"> & {
  * Use `create(JobEventSchema)` to create a new message.
  */
 export const JobEventSchema: GenMessage<JobEvent> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_jobs, 51);
+  messageDesc(file_jidoka_v1_jobs, 53);
 
 /**
  * JobState is where a job is in its life.

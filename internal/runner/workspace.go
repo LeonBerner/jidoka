@@ -476,6 +476,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		checkoutIdx = stepIndex(request.Steps, "checkout")
 	}
 	restored := false
+	spend := runSpend{budget: request.Budget}
 	var handedOver *runnerv1.Ship
 	reviews := reviewLog{workspace: workspace}
 	deadline := time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
@@ -617,7 +618,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		err := refused
 		// A run that ended while it asked ends as runStep says.
 		if refused == nil || ctx.Err() != nil {
-			result, shipped, err = runStep(ctx, request, step, merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
+			result, shipped, err = runStep(ctx, request, step, spend.left(step), merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
 		}
 		if result.State == "" {
 			result.State = StateFailed
@@ -629,6 +630,12 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		entry.DurationMillis = result.DurationMillis
 		limit := stepUsage(workspace.Control, entry)
 		reviews.stepEnded(step.Name)
+		if over := spend.add(step, entry); over != nil && (result.State == StateSucceeded || result.State == StateFailed) {
+			// However the step ended, what it spent ends the run.
+			result.State, entry.State = StateFailed, string(StateFailed)
+			err = errors.New(overBudgetError(*over))
+			output.OverBudget = over
+		}
 		if result.State != StateSucceeded {
 			output.State = result.State
 			output.FailedStep = step.Name
@@ -766,6 +773,8 @@ func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 		{"JIDOKA_EFFORT", step.Effort},
 		{"JIDOKA_ADVISOR", step.Advisor},
 		{"TRACEPARENT", step.TraceParent},
+		// Set by runStep, never inherited.
+		{runnerv1.BudgetEnv, ""},
 	}
 	env := make([]string, 0, len(base)+len(own))
 	for _, entry := range base {
@@ -792,7 +801,7 @@ func agentStep(run string) bool {
 
 // runStep runs one command step. A merge step, whose whole command is jidoka
 // merge, also returns the pull request it handed over, if any.
-func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Step, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *runnerv1.Ship, error) {
+func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Step, budget *runnerv1.Budget, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *runnerv1.Ship, error) {
 	if remaining <= 0 {
 		return Result{State: StateTimedOut}, nil, errors.New("the run timed out before this step started")
 	}
@@ -810,7 +819,10 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 	if err := log.stepStarted(step.Name); err != nil {
 		return Result{}, nil, err
 	}
-	environment := stepOverrideEnvironment(workspace.Environment, step)
+	environment, err := withBudget(stepOverrideEnvironment(workspace.Environment, step), budget)
+	if err != nil {
+		return Result{}, nil, err
+	}
 	if request.BaseSHA != "" && agentStep(step.Run) {
 		// An eval job's agent gets no token to fetch what came after its
 		// base commit, such as the change the job it replays made.

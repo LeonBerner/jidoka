@@ -49,6 +49,8 @@ type RunResult struct {
 	UsageLimit *runnerv1.UsageLimit `json:"usage_limit,omitempty"`
 	// Warm is how a run whose request had Warm started.
 	Warm runnerv1.WarmOutcome `json:"warm,omitempty"`
+	// OverBudget is the cap the failed step went past, or nil.
+	OverBudget *runnerv1.OverBudget `json:"over_budget,omitempty"`
 }
 
 func ForgeEndpoint(request runnerv1.RunRequest, repo forge.RepoRef) forge.Endpoint {

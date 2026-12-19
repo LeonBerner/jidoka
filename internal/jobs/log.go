@@ -38,6 +38,10 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		if held := e.PushHeld; held != nil {
 			ended.PushHeld = &eventsv1.PushHeld{Step: held.Step, Findings: held.Findings}
 		}
+		ended.SpentTokens, ended.SpentUSD = e.Spent.Tokens, e.Spent.USD
+		if over := e.OverBudget; over != nil {
+			ended.OverBudget = &eventsv1.OverBudget{Scope: over.Scope, Unit: over.Unit, Limit: over.Limit, Spent: over.Spent, Step: over.Step}
+		}
 		for failure := range failures {
 			if next.Retried[failure] > job.Retried[failure] {
 				ended.Retry, ended.RetryAt = next.Retried[failure], next.RetryAt
@@ -69,6 +73,9 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 	case RunAgain:
 		again := ranAgain(job, move, e.Touch, e.FromStep)
 		again.AllowedPush = e.AllowHeldPush
+		if e.Budget != nil {
+			again.Budget = &eventsv1.Budget{Tokens: e.Budget.Tokens, USD: e.Budget.USD}
+		}
 		actor, body = e.By, again
 	case PRSeen:
 		body = eventsv1.PullRequest{Move: move, Number: e.Number, State: string(e.State)}

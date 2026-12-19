@@ -127,11 +127,35 @@ type Ended struct {
 	// empty when the job does not retry, and RetryAt when the retry starts at once.
 	Retry   int        `json:"retry,omitempty"`
 	RetryAt *time.Time `json:"retry_at,omitempty"`
+	// SpentTokens and SpentUSD are what the run spent, which counts against
+	// the job's budget. SpentUSD leaves out agents whose cost is unknown.
+	SpentTokens int64   `json:"spent_tokens,omitempty"`
+	SpentUSD    float64 `json:"spent_usd,omitempty"`
+	// OverBudget is the cap the run went past, or that was spent before it
+	// started, which failed the job.
+	OverBudget *OverBudget `json:"over_budget,omitempty"`
 	// UsageLimit is the usage limit the job waits out before that retry, which
 	// resumes at ResumeFromStep when it is set. Nil when the retry waits for no
 	// usage limit.
 	UsageLimit     *UsageLimit `json:"usage_limit,omitempty"`
 	ResumeFromStep string      `json:"resume_from_step,omitempty"`
+}
+
+// OverBudget is a cap a run went past: its scope (step or job), its unit
+// (tokens or usd), the cap and what was spent in that unit, and the step that
+// went past it, empty when the run never started.
+type OverBudget struct {
+	Scope string  `json:"scope"`
+	Unit  string  `json:"unit"`
+	Limit float64 `json:"limit"`
+	Spent float64 `json:"spent"`
+	Step  string  `json:"step,omitempty"`
+}
+
+// Budget is what a job may spend over its runs, in tokens, US dollars or both.
+type Budget struct {
+	Tokens *int64   `json:"tokens,omitempty"`
+	USD    *float64 `json:"usd,omitempty"`
 }
 
 // UsageLimit is a harness's usage limit, named as people read it, such as
@@ -201,6 +225,8 @@ type RunAgain struct {
 	AllowedPush bool `json:"allowed_push,omitempty"`
 	// ReleasedPR is the number of the finished pull request the job lets go.
 	ReleasedPR int `json:"released_pr,omitempty"`
+	// Budget is the job's budget from now on, when the person raised it.
+	Budget *Budget `json:"budget,omitempty"`
 }
 
 // PullRequest is the forge's word on the job's pull request.

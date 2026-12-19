@@ -342,6 +342,10 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		message := fmt.Sprintf("Pipeline %q no longer has a merge gate run, so nothing judges the pull request.", claim.Job.Agent)
 		return nil, e.refuse(ctx, claim.Run.ID, message)
 	}
+	budget := jobBudget(claim.Job, pipeline)
+	if over := spentBudget(budget, claim.Job.Spent); over != nil {
+		return nil, e.refuseOverBudget(ctx, claim.Run.ID, over)
+	}
 	timeout := cfg.runTimeout
 	if pipeline.Timeout > 0 {
 		timeout = pipeline.Timeout
@@ -349,7 +353,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	timeoutMillis := timeout.Milliseconds()
 	if claim.Job.RemainingTimeoutMillis != nil {
 		if *claim.Job.RemainingTimeoutMillis <= 0 {
-			message := "The job ran out of its run timeout budget before resuming."
+			message := "The job had no run timeout left to resume with."
 			return nil, e.refuse(ctx, claim.Run.ID, message)
 		}
 		timeoutMillis = *claim.Job.RemainingTimeoutMillis
@@ -461,6 +465,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		PushAllowedBy:  claim.Job.PushAllowedBy,
 		Warm:           warm,
 		Prices:         cfg.factory.Prices,
+		Budget:         budget.Left(claim.Job.Spent),
 	}, nil
 }
 
@@ -503,6 +508,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	if completion.UsageLimit != nil {
 		if err := completion.UsageLimit.Validate(); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
+		}
+	}
+	if completion.OverBudget != nil {
+		if err := completion.OverBudget.Validate(); err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 		}
 	}
@@ -611,7 +621,12 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	if runStatus == runs.Failed && completion.UsageLimit != nil {
 		ended.UsageLimit = limitOf(*completion.UsageLimit)
 		ended.FailedStep, ended.Checkpoint = failedStep, completion.Checkpoint != nil
-		ended.Budget = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
+		ended.TimeoutLeft = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
+	}
+	ended.Spent = runnerv1.SpendOf(completion.Tokens, completion.Cost)
+	pipeline, _ := runFac.Pipeline(loadedJob.Agent)
+	if ended.OverBudget, err = runOverBudget(completion, jobBudget(loadedJob, pipeline), loadedJob.Spent); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 	}
 	if runStatus == runs.Waiting {
 		ended.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}
@@ -619,7 +634,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			ended.Gate.Message = gate.Message
 			ended.Gate.Timeout = time.Duration(gate.TimeoutMillis) * time.Millisecond
 		}
-		ended.Budget = remainingTimeoutMillis
+		ended.TimeoutLeft = remainingTimeoutMillis
 	}
 	if pr != nil {
 		ended.PR = &jobs.PR{Number: pr.Number, Closed: pr.Closed, Merged: pr.Merged, OpenedAt: pr.OpenedAt, ChangedAt: pr.ChangedAt}

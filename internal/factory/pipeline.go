@@ -75,7 +75,10 @@ type Pipeline struct {
 	// MergeGateRun names the step the merge gate run starts at, or is empty
 	// when the pipeline has no merge gate run. See MergeGate.
 	MergeGateRun string
-	Steps        []runnerv1.Step
+	// Budget caps what a job may spend over its runs since it was created, or
+	// since a person last replied or ran it again. Nil sets no cap.
+	Budget *runnerv1.Budget
+	Steps  []runnerv1.Step
 
 	// inheritedNonEmpty records optional inputs on this pipeline that are
 	// inherited (directly or across a chained trigger/on_merge graph) to

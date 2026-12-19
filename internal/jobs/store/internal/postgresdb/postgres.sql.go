@@ -130,7 +130,7 @@ func (q *Queries) CountJobsByState(ctx context.Context, arg CountJobsByStatePara
 }
 
 const listActiveJobs = `-- name: ListActiveJobs :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget FROM jobs
 WHERE state IN ('working', 'waiting', 'pr_ready')
   AND (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
@@ -232,6 +232,10 @@ func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) 
 			&i.Advisor,
 			&i.UsageLimitRetries,
 			&i.UsageLimit,
+			&i.SpentTokens,
+			&i.SpentUsd,
+			&i.Budget,
+			&i.OverBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -247,7 +251,7 @@ func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) 
 }
 
 const listEvalJobs = `-- name: ListEvalJobs :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit FROM jobs WHERE factory_snapshot IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND factory_snapshot <> '' ORDER BY created_at, id
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget FROM jobs WHERE factory_snapshot IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND factory_snapshot <> '' ORDER BY created_at, id
 `
 
 // The factory snapshots are a JSON array of hashes.
@@ -334,6 +338,10 @@ func (q *Queries) ListEvalJobs(ctx context.Context, factorySnapshots string) ([]
 			&i.Advisor,
 			&i.UsageLimitRetries,
 			&i.UsageLimit,
+			&i.SpentTokens,
+			&i.SpentUsd,
+			&i.Budget,
+			&i.OverBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -382,7 +390,7 @@ func (q *Queries) ListFeedbackRounds(ctx context.Context, jobIds string) ([]List
 }
 
 const listFinishedJobs = `-- name: ListFinishedJobs :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget FROM jobs
 WHERE state NOT IN ('working', 'waiting', 'pr_ready')
   AND (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
@@ -485,6 +493,10 @@ func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsPara
 			&i.Advisor,
 			&i.UsageLimitRetries,
 			&i.UsageLimit,
+			&i.SpentTokens,
+			&i.SpentUsd,
+			&i.Budget,
+			&i.OverBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -649,7 +661,7 @@ func (q *Queries) ListJobOrigins(ctx context.Context, arg ListJobOriginsParams) 
 }
 
 const listJobsByID = `-- name: ListJobsByID :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit FROM jobs WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget FROM jobs WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
 `
 
 // The IDs are a JSON array. The jobs come in no order.
@@ -736,6 +748,10 @@ func (q *Queries) ListJobsByID(ctx context.Context, ids string) ([]Job, error) {
 			&i.Advisor,
 			&i.UsageLimitRetries,
 			&i.UsageLimit,
+			&i.SpentTokens,
+			&i.SpentUsd,
+			&i.Budget,
+			&i.OverBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -751,7 +767,7 @@ func (q *Queries) ListJobsByID(ctx context.Context, ids string) ([]Job, error) {
 }
 
 const listJobsLastUpdated = `-- name: ListJobsLastUpdated :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget FROM jobs
 WHERE (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
     OR (state = 'working' AND 'running' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB))))
@@ -854,6 +870,10 @@ func (q *Queries) ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdat
 			&i.Advisor,
 			&i.UsageLimitRetries,
 			&i.UsageLimit,
+			&i.SpentTokens,
+			&i.SpentUsd,
+			&i.Budget,
+			&i.OverBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -929,7 +949,7 @@ func (q *Queries) ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSince
 }
 
 const listJobsNewestCreated = `-- name: ListJobsNewestCreated :many
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit FROM jobs
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget FROM jobs
 WHERE (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR state IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
     OR (state = 'working' AND 'running' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB))))
@@ -1032,6 +1052,10 @@ func (q *Queries) ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestC
 			&i.Advisor,
 			&i.UsageLimitRetries,
 			&i.UsageLimit,
+			&i.SpentTokens,
+			&i.SpentUsd,
+			&i.Budget,
+			&i.OverBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -1136,7 +1160,7 @@ func (q *Queries) ListTouches(ctx context.Context, jobIds string) ([]ListTouches
 }
 
 const lockJob = `-- name: LockJob :one
-SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit FROM jobs WHERE id = $1 FOR UPDATE
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget FROM jobs WHERE id = $1 FOR UPDATE
 `
 
 // Locks the row until the transaction ends, so two changes to one job queue up one behind
@@ -1218,12 +1242,16 @@ func (q *Queries) LockJob(ctx context.Context, id string) (Job, error) {
 		&i.Advisor,
 		&i.UsageLimitRetries,
 		&i.UsageLimit,
+		&i.SpentTokens,
+		&i.SpentUsd,
+		&i.Budget,
+		&i.OverBudget,
 	)
 	return i, err
 }
 
 const lockJobToClaim = `-- name: LockJobToClaim :one
-SELECT jobs.id, jobs.seq, jobs.source, jobs.origin, jobs.source_url, jobs.repo, jobs.base_branch, jobs.issue_number, jobs.title, jobs.state, jobs.agent, jobs.harness, jobs.model, jobs.runs_on, jobs.vars, jobs.pr_number, jobs.previous_pr_number, jobs.created_by, jobs.human_commits, jobs.merged_at, jobs.created_at, jobs.updated_at, jobs.pr_state, jobs.pr_state_at, jobs.shipping, jobs.pr_opened_at, jobs.first_review_at, jobs.human_reviews, jobs.merge_gate_decision, jobs.merge_gate_risk, jobs.merge_gate_reason, jobs.steward_retries, jobs.resume_from_step, jobs.resume_checkpoint_run, jobs.gate_step, jobs.gate_message, jobs.gate_details, jobs.gate_waiting_since, jobs.gate_timeout_at, jobs.gate_decided_by, jobs.gate_decided_at, jobs.gate_decision, jobs.gate_reason, jobs.remaining_timeout_ms, jobs.parent_job_id, jobs.merge_sha, jobs.trace_id, jobs.factory_snapshot, jobs.base_sha, jobs.replay_of, jobs.runner_lost_retries, jobs.run_failed_retries, jobs.retry_at, jobs.merge_gate_head, jobs.holds_place, jobs.replied, jobs.merged_by, jobs.merged_by_user, jobs.trial, jobs.push_held, jobs.push_allowed_by, jobs.pr_read_through, jobs.review_retries, jobs.acts_for, jobs.gate_head, jobs.merge_gate_at, jobs.gate_agreed, jobs.gate_too_loose, jobs.gate_too_strict, jobs.effort, jobs.advisor, jobs.usage_limit_retries, jobs.usage_limit FROM jobs
+SELECT jobs.id, jobs.seq, jobs.source, jobs.origin, jobs.source_url, jobs.repo, jobs.base_branch, jobs.issue_number, jobs.title, jobs.state, jobs.agent, jobs.harness, jobs.model, jobs.runs_on, jobs.vars, jobs.pr_number, jobs.previous_pr_number, jobs.created_by, jobs.human_commits, jobs.merged_at, jobs.created_at, jobs.updated_at, jobs.pr_state, jobs.pr_state_at, jobs.shipping, jobs.pr_opened_at, jobs.first_review_at, jobs.human_reviews, jobs.merge_gate_decision, jobs.merge_gate_risk, jobs.merge_gate_reason, jobs.steward_retries, jobs.resume_from_step, jobs.resume_checkpoint_run, jobs.gate_step, jobs.gate_message, jobs.gate_details, jobs.gate_waiting_since, jobs.gate_timeout_at, jobs.gate_decided_by, jobs.gate_decided_at, jobs.gate_decision, jobs.gate_reason, jobs.remaining_timeout_ms, jobs.parent_job_id, jobs.merge_sha, jobs.trace_id, jobs.factory_snapshot, jobs.base_sha, jobs.replay_of, jobs.runner_lost_retries, jobs.run_failed_retries, jobs.retry_at, jobs.merge_gate_head, jobs.holds_place, jobs.replied, jobs.merged_by, jobs.merged_by_user, jobs.trial, jobs.push_held, jobs.push_allowed_by, jobs.pr_read_through, jobs.review_retries, jobs.acts_for, jobs.gate_head, jobs.merge_gate_at, jobs.gate_agreed, jobs.gate_too_loose, jobs.gate_too_strict, jobs.effort, jobs.advisor, jobs.usage_limit_retries, jobs.usage_limit, jobs.spent_tokens, jobs.spent_usd, jobs.budget, jobs.over_budget FROM jobs
 JOIN jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)) WITH ORDINALITY AS candidate(id, position) ON candidate.id = jobs.id
 ORDER BY candidate.position
 LIMIT 1 FOR UPDATE OF jobs SKIP LOCKED
@@ -1309,6 +1337,10 @@ func (q *Queries) LockJobToClaim(ctx context.Context, ids string) (Job, error) {
 		&i.Advisor,
 		&i.UsageLimitRetries,
 		&i.UsageLimit,
+		&i.SpentTokens,
+		&i.SpentUsd,
+		&i.Budget,
+		&i.OverBudget,
 	)
 	return i, err
 }

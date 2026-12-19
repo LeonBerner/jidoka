@@ -18,7 +18,7 @@ var limitPolicy = RetryPolicies{UsageLimit: {Retries: 2, MaxWait: 24 * time.Hour
 func limited(run string, resets time.Time) RunEnded {
 	return RunEnded{
 		Run: run, Status: runs.Failed, Reason: "step review: exit status 75", Retry: limitPolicy,
-		UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: resets}, FailedStep: "review", Checkpoint: true, Budget: millis(20 * 60_000),
+		UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: resets}, FailedStep: "review", Checkpoint: true, TimeoutLeft: millis(20 * 60_000),
 	}
 }
 

@@ -3,6 +3,8 @@ package jobs
 import (
 	"fmt"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 type Failure int
@@ -23,6 +25,10 @@ const (
 	// UsageLimit is a run that a harness's usage limit stopped, which the job
 	// waits out and resumes at the step that hit it.
 	UsageLimit
+	// OverBudget is a run that went past a budget, or that a spent budget kept
+	// from starting. It never retries: a retry would spend the budget again.
+	// The pipeline has no policy for it, so its policy is always zero.
+	OverBudget
 	failures
 )
 
@@ -91,4 +97,19 @@ func runnerLost(runs int) string {
 		return "Stopped, because the runner was lost."
 	}
 	return fmt.Sprintf("Stopped after %d attempts, because the runner was lost each time.", runs)
+}
+
+// overBudget is what a job that went over a budget says: who spent how much
+// of which cap, and how to carry on.
+func overBudget(over runnerv1.OverBudget) string {
+	spent := runnerv1.FormatAmount(over.Unit, over.Spent)
+	limit := runnerv1.FormatAmount(over.Unit, over.Limit)
+	whose := "the job's"
+	if over.Scope == runnerv1.ScopeStep {
+		whose = "its own"
+	}
+	if over.Step == "" {
+		return fmt.Sprintf("Over budget: the job has spent %s of its %s, so the run did not start. Run again with a higher budget to carry on.", spent, limit)
+	}
+	return fmt.Sprintf("Over budget: %s spent %s of %s %s. Run again with a higher budget to carry on.", over.Step, spent, whose, limit)
 }

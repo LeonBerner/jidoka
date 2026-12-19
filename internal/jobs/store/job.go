@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -111,6 +112,14 @@ func toJob(row jobRow, err error) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	budget, err := decodeOptional[runnerv1.Budget](row.Budget, "budget")
+	if err != nil {
+		return Job{}, err
+	}
+	over, err := decodeOptional[runnerv1.OverBudget](row.OverBudget, "over budget")
+	if err != nil {
+		return Job{}, err
+	}
 	job := Job{
 		ID:              row.ID,
 		Source:          row.Source,
@@ -167,6 +176,9 @@ func toJob(row jobRow, err error) (Job, error) {
 			MergeGateHead:       row.MergeGateHead,
 			PushHeld:            held,
 			PushAllowedBy:       row.PushAllowedBy,
+			Spent:               runnerv1.Spend{Tokens: row.SpentTokens, USD: row.SpentUsd},
+			Budget:              budget,
+			OverBudget:          over,
 			HoldsPlace:          row.HoldsPlace != 0,
 			Replied:             row.Replied != 0,
 			UpdatedAt:           *database.ParseTime(some(row.UpdatedAt)),
@@ -245,6 +257,14 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	budget, err := encodeOptional(job.Budget)
+	if err != nil {
+		return err
+	}
+	over, err := encodeOptional(job.OverBudget)
+	if err != nil {
+		return err
+	}
 	var gate jobs.Gate
 	if job.Gate != nil {
 		gate = *job.Gate
@@ -302,6 +322,10 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		MergeGateHead:       job.MergeGateHead,
 		PushHeld:            held,
 		PushAllowedBy:       job.PushAllowedBy,
+		SpentTokens:         job.Spent.Tokens,
+		SpentUsd:            job.Spent.USD,
+		Budget:              budget,
+		OverBudget:          over,
 		HoldsPlace:          flag(job.HoldsPlace),
 		Replied:             flag(job.Replied),
 		ActsFor:             string(job.ActsFor),

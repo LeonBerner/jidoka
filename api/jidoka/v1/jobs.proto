@@ -667,6 +667,38 @@ message Job {
   // held_push is the push that the push guard held, which failed the job. It is
   // unset when nothing was held, and once the job runs again.
   HeldPush held_push = 21;
+  // over_budget is the budget a run of the job went over, which failed it. It
+  // is unset when the job is not failed by a budget, and once it runs again.
+  OverBudget over_budget = 24;
+  // budget is the job's budget in place of its pipeline's, which a person set
+  // when they ran it again. It is unset while the pipeline's budget holds.
+  Budget budget = 25;
+}
+
+// Budget caps what a job may spend, in tokens, in US dollars or both. A unit
+// left unset has no cap.
+message Budget {
+  // tokens is the most tokens the job's agents may use.
+  optional int64 tokens = 1;
+  // usd is the most the job's agents may cost, in US dollars.
+  optional double usd = 2;
+}
+
+// OverBudget is a budget a run went over, or that was spent before the run
+// could start. The job fails and never retries by itself.
+message OverBudget {
+  // scope is whose budget it was: "step" for a step's own, in one run, or
+  // "job" for the job's.
+  string scope = 1;
+  // unit is what the budget counts: "tokens" or "usd".
+  string unit = 2;
+  // limit is the budget, in unit.
+  double limit = 3;
+  // spent is what was spent against it, in unit.
+  double spent = 4;
+  // step is the step that went over. It is empty when the budget was spent
+  // before the run started.
+  string step = 5;
 }
 
 // HeldPush is a push that the push guard held, so nothing reached the forge. A
@@ -993,6 +1025,10 @@ message RerunJobRequest {
   // records that the caller allowed it. from_step must be the step in the job's
   // held_push.
   bool allow_held_push = 3;
+  // budget is the job's budget from now on, in place of its pipeline's, such
+  // as a higher one for a job that went over. It is unset to keep the budget
+  // the job has. Each unit must be from 0 up.
+  Budget budget = 4;
 }
 
 // RerunJobResponse is the job as it starts again.

@@ -38,6 +38,11 @@ uses it.
   `review.json` and moves the head, and it masks each text before it cuts it (`reviews_test.go`).
 - `usage.json` has its own bound, `maxUsageFile` (1 MiB), because an agent's 512 tool calls
   outgrow the 64 KiB of a control file (`TestAStepWithManyToolCallsKeepsItsUsage`).
+- A step gets `JIDOKA_BUDGET`, the smaller of its own budget and what the request's budget left
+  after the steps before it, and never one inherited from the runner. The runner, not the agent,
+  decides that a step went over: after the step it adds the step's usage and fails the run there
+  when either cap is passed, even when the step succeeded, with `OverBudget` and a checkpoint
+  (`budget_test.go`).
 - A spool keeps only whole JSON lines whose sequence follows the last one it kept, within
   `MaxEventLineBytes` and `MaxEventLogBytes`. A step can write into its own event log, so a
   connector writes a run's events only through `Spool` (`spool_test.go`,

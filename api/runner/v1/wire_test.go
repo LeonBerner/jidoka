@@ -70,6 +70,7 @@ var runRequest = RunRequest{
 		Run:               "claude -p",
 		Gate:              &Gate{Message: "Ship it?", TimeoutMillis: 60_000, Details: "plan.md"},
 		Trigger:           &Trigger{Pipeline: "docs", Vars: map[string]string{"topic": "api"}, From: "jobs.json", Pipelines: []string{"default"}, Max: 10},
+		Budget:            &Budget{Tokens: new(int64(500_000)), USD: new(2.5)},
 		TimeoutMillis:     600_000,
 		IdleTimeoutMillis: 60_000,
 		Harness:           "claude",
@@ -109,6 +110,7 @@ var runRequest = RunRequest{
 		Run:    "npm ci\n",
 	},
 	Prices: []Price{{Model: "gpt-5.2-codex", Input: 1.25, CachedInput: new(0.125), Output: 10}},
+	Budget: &Budget{Tokens: new(int64(2_000_000)), USD: new(10.0)},
 }
 
 var completion = Completion{
@@ -202,6 +204,7 @@ var completion = Completion{
 	},
 	PushHeld:   &PushHeld{Findings: []string{"changes protected path .github/workflows/ci.yml"}},
 	UsageLimit: &UsageLimit{Harness: "claude", Kind: "five_hour", ResetsAt: time.Date(2026, 12, 19, 15, 45, 0, 0, time.UTC), Source: LimitFromEvent},
+	OverBudget: &OverBudget{Scope: ScopeStep, Unit: UnitTokens, Limit: 500_000, Spent: 600_000, Step: "review"},
 }
 
 var runnerMessage = RunnerMessage{

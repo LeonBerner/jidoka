@@ -30,7 +30,7 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	next.Replied = next.Replied && next.State.InTurn()
 	// What was held matters only while the job waits for a person to look at it.
 	if next.State != Failed {
-		next.PushHeld = nil
+		next.PushHeld, next.OverBudget = nil, nil
 	}
 	effects = append(effects, tells(job, next, event, effects)...)
 	effects = append(effects, traces(job, next, event)...)
@@ -157,6 +157,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			return illegal(ErrNotWorking)
 		}
 		next, effects := runEnded(job, event, now)
+		next.Spent = job.Spent.Add(event.Spent)
 		if job.Replied && !readsReply(next) {
 			next, effects = replyRuns(next, effects, now)
 		}
@@ -182,6 +183,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			// The run goes on, and the job's next run reads the reply.
 			next := job.newTurn()
 			next.Replied = true
+			next.Spent = runnerv1.Spend{}
 			next.UpdatedAt = now
 			return next, append(notes(again), RecordTouch{Touch: TouchReply, By: event.By}), nil
 		}
@@ -327,15 +329,15 @@ type change struct {
 	report   string
 	prNumber int
 	// prLink is posted ahead of the message, so the message stays newest.
-	prLink     string
-	prOpenedAt *time.Time
-	mergedAt   *time.Time
-	reviews    *Reviews
-	shipping   string
-	mergeGate  *MergeGate
-	gate       *Gate
-	budget     *int64
-	triggers   []StartLinked
+	prLink      string
+	prOpenedAt  *time.Time
+	mergedAt    *time.Time
+	reviews     *Reviews
+	shipping    string
+	mergeGate   *MergeGate
+	gate        *Gate
+	timeoutLeft *int64
+	triggers    []StartLinked
 }
 
 // A move to working keeps where the next run resumes, unless clearResume is
@@ -373,8 +375,8 @@ func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 			next.RemainingTimeoutMillis = nil
 		}
 	}
-	if c.budget != nil {
-		next.RemainingTimeoutMillis = c.budget
+	if c.timeoutLeft != nil {
+		next.RemainingTimeoutMillis = c.timeoutLeft
 	}
 	if c.state == PRReady {
 		next.PRState, next.PRStateAt = PROpen, &now
@@ -427,6 +429,9 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	switch {
 	case e.Refused != "":
 		c = change{state: Failed, message: e.Refused}
+		if e.OverBudget != nil {
+			c.message = overBudget(*e.OverBudget)
+		}
 	case status == runs.Waiting && job.Automation && (e.Gate == nil || e.Gate.Timeout <= 0):
 		// Nobody would come to decide, so the run fails at the gate instead.
 		step := ""
@@ -440,7 +445,8 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		c = outcome(job, e, now)
 		// The same change would be held again, so a person decides at once.
 		held = c.state == Failed && e.PushHeld != nil
-		limited := c.state == Failed && !held && stoppedByLimit(e)
+		// A run over budget fails at once, whatever stopped it.
+		limited := c.state == Failed && !held && e.OverBudget == nil && stoppedByLimit(e)
 		if limited {
 			if next, effects, waits := waitOutLimit(job, e, now); waits {
 				return next, effects
@@ -448,7 +454,7 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 			// Running again before the limit resets would only hit it again.
 			c.message = sentence(c.message) + " " + pastLimit(job, e, now)
 		}
-		if failure, ok := failed(status, c.state); ok && !held && !limited {
+		if failure, ok := failed(status, c.state, e.OverBudget != nil); ok && !held && !limited {
 			if next, effects, retried := retryRun(job, c, failure, e.Retry[failure], now); retried {
 				return next, effects
 			}
@@ -472,6 +478,9 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 	if held {
 		next.PushHeld = e.PushHeld
 	}
+	if next.State == Failed {
+		next.OverBudget = e.OverBudget
+	}
 	effects = append(effects, moved...)
 	if c.state != Done && c.state != Cancelled {
 		switch {
@@ -486,11 +495,14 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 }
 
 // failed is the kind of failure a run that ended with status, taking its job to
-// state, retries after: a lost runner, or a run that failed or timed out.
-func failed(status runs.State, state State) (Failure, bool) {
+// state, retries after: a lost runner, a run that went over its budget, or a
+// run that failed or timed out.
+func failed(status runs.State, state State, overBudget bool) (Failure, bool) {
 	switch {
 	case status == runs.Interrupted:
 		return RunnerLost, true
+	case overBudget && state == Failed:
+		return OverBudget, true
 	case (status == runs.Failed || status == runs.TimedOut) && state == Failed:
 		return RunFailed, true
 	}
@@ -527,7 +539,7 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 		if report != nil {
 			c.report, c.message = report.Outcome+": "+report.Summary, report.Summary
 		}
-		c.budget = e.Budget
+		c.timeoutLeft = e.TimeoutLeft
 		gate := Gate{WaitingSince: &now}
 		if e.Gate != nil {
 			gate.Step, gate.Message, gate.Details = e.Gate.Step, e.Gate.Message, e.Gate.Details
@@ -589,6 +601,9 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 	if c.state == Failed && e.PushHeld != nil {
 		c.message = e.PushHeld.message()
 	}
+	if c.state == Failed && e.OverBudget != nil {
+		c.message = overBudget(*e.OverBudget)
+	}
 	if c.state == Failed && e.PatchSaved {
 		c.message = sentence(c.message) + " " + PatchSaved
 	}
@@ -623,6 +638,11 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	}
 	if e.ActsFor != "" {
 		next.ActsFor = e.ActsFor
+	}
+	// A person's turn starts the job's spend from nothing.
+	next.Spent = runnerv1.Spend{}
+	if e.Budget != nil {
+		next.Budget = e.Budget
 	}
 	next.State = Working
 	next.PRState, next.PRStateAt, next.Shipping = "", nil, ""
@@ -682,6 +702,9 @@ func readsReply(job Job) bool {
 func replyRuns(ended Job, effects []Effect, now time.Time) (Job, []Effect) {
 	next := runAgain(ended, RunAgain{}, now)
 	next.Replied = false
+	// The reply started the spend afresh when it came, and the run that ended
+	// since added to it.
+	next.Spent = ended.Spent
 	if finishedPR(ended) {
 		effects = append(effects, ForgetTouches{})
 	}

@@ -33,6 +33,7 @@ const (
 var (
 	ErrNotFound          = errors.New("not found")
 	ErrInvalidResumeStep = errors.New("invalid resume step")
+	ErrInvalidBudget     = errors.New("invalid budget")
 )
 
 type Store struct {

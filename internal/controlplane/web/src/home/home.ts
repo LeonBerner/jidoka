@@ -92,7 +92,7 @@ export type Failure = { step: string; reason: string };
 // not known yet.
 export type NeedsYouRow =
   | { kind: "setup"; check: SetupCheck }
-  | { kind: "gate" | "hold" | "push"; job: Job; since?: Timestamp }
+  | { kind: "gate" | "hold" | "push" | "budget"; job: Job; since?: Timestamp }
   | { kind: "failed"; job: Job; since?: Timestamp; failure?: Failure; loading: boolean };
 
 export type Lamp = { name: string; state: AndonState };

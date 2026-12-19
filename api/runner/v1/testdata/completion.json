@@ -164,5 +164,12 @@
     "kind": "five_hour",
     "resets_at": "2026-12-19T15:45:00Z",
     "source": "event"
+  },
+  "over_budget": {
+    "scope": "step",
+    "unit": "tokens",
+    "limit": 500000,
+    "spent": 600000,
+    "step": "review"
   }
 }

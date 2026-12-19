@@ -89,6 +89,10 @@ type Job struct {
 	Advisor             string
 	UsageLimitRetries   int64
 	UsageLimit          string
+	SpentTokens         int64
+	SpentUsd            float64
+	Budget              string
+	OverBudget          string
 }
 
 type JobEntry struct {

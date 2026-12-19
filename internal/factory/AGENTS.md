@@ -54,6 +54,9 @@ stores what the web app adds to them.
   (`load_errors_test.go`).
 - A pipeline's `push_guard:` block (`push_guard.go`) is kept the same way, and `PushGuard.Policy`
   fills in `ship.DefaultPushGuard`. No field turns off the search for secrets.
+- `budget:` on a pipeline inherits through `extends` unit by unit, as on a step that overrides
+  the base's. Only a step that runs a command takes one, and an empty `budget:` is refused
+  (`budget_test.go`).
 - Every run carries `agents/`, `prompts/`, `scripts/` and `skills/` with one project overlay
   applied, so together with every overlay they stay under 4 MiB.
 - Each folder in `skills/` is a skill, with files at any depth. A factory loads only when each

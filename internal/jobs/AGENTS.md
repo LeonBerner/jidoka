@@ -36,6 +36,13 @@ A job's lifecycle, and the store that records it.
   nobody. Past the `UsageLimit` policy's retries or `MaxWait` the job fails, and never takes a
   `RunFailed` retry for it. `Job.UsageLimit` is set only with `RetryAt`, and a reply keeps both
   (`usage_limit_test.go`).
+- A run that carries `OverBudget` fails its job at once with the `OverBudget` failure, whatever
+  the retry policies, and counts no retry. `Job.OverBudget` holds what it went over while the job
+  is failed, and goes at its next turn. `Job.Spent` adds each `RunEnded`'s spend, across retries
+  and PR Steward's runs; a reply or a `RunAgain` starts it from zero, and a `RunAgain` with a
+  `Budget` sets `Job.Budget` (`TestARunOverBudgetIsNeverRetried`,
+  `TestAJobsSpendCountsUntilAPersonsTurn`, the formal check's "a run over budget never
+  retries").
 - `access.Request.Reads` asks for read access, for the home repository of a job's project. Every other
   request asks for write access (`TestReadingNeedsOnlyReadAccess`). `access.Checker.ReadFor` says
   which of several repositories a job may read for whoever it acts for, for the projects of a home

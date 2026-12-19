@@ -30,6 +30,7 @@ type rawPipeline struct {
 	retry        Retry
 	pushGuard    PushGuard
 	mergeGateRun string
+	budget       *runnerv1.Budget
 	steps        []rawStep
 }
 
@@ -356,6 +357,7 @@ type rawStep struct {
 	timeoutMillis     int64
 	idleTimeoutMillis int64
 	override          harness.Override
+	budget            *runnerv1.Budget
 }
 
 // overrideYAML are the keys that override what an agent file chooses, which a

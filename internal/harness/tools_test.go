@@ -48,7 +48,7 @@ const claudeToolStream = `{"type":"system","subtype":"init","model":"claude-sonn
 `
 
 func TestClaudeReportsItsTokenSplitAndToolCalls(t *testing.T) {
-	usage, err := formatClaude(strings.NewReader(claudeToolStream), io.Discard, "/work", steppingClock())
+	usage, err := formatClaude(strings.NewReader(claudeToolStream), io.Discard, "/work", nil, steppingClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestClaudeCapsToolCallsAndCountsTheRest(t *testing.T) {
 		fmt.Fprintf(&stream, `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t%d","name":"Bash","input":{}}]}}`+"\n", i)
 		fmt.Fprintf(&stream, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t%d","is_error":true}]}}`+"\n", i)
 	}
-	usage, err := formatClaude(strings.NewReader(stream.String()), io.Discard, "", steppingClock())
+	usage, err := formatClaude(strings.NewReader(stream.String()), io.Discard, "", nil, steppingClock())
 	if err != nil || usage == nil {
 		t.Fatalf("usage = %+v, err = %v", usage, err)
 	}
@@ -90,7 +90,7 @@ func TestClaudeCapsToolCallsAndCountsTheRest(t *testing.T) {
 }
 
 func TestCodexReportsItsTokenSplitAndToolCalls(t *testing.T) {
-	usage, err := formatCodex(strings.NewReader(codexStream), io.Discard, "/work", steppingClock())
+	usage, err := formatCodex(strings.NewReader(codexStream), io.Discard, "/work", nil, steppingClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestCodexReportsItsTokenSplitAndToolCalls(t *testing.T) {
 }
 
 func TestPiReportsItsTokenSplitAndToolCalls(t *testing.T) {
-	usage, err := formatPi(strings.NewReader(piStream), io.Discard, "/work", steppingClock())
+	usage, err := formatPi(strings.NewReader(piStream), io.Discard, "/work", nil, steppingClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestPiReportsItsTokenSplitAndToolCalls(t *testing.T) {
 }
 
 func TestAgyReportsItsTokenSplitAndToolCalls(t *testing.T) {
-	usage, err := formatAgy(strings.NewReader(agyStream), io.Discard, "/work", steppingClock())
+	usage, err := formatAgy(strings.NewReader(agyStream), io.Discard, "/work", nil, steppingClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,11 +129,11 @@ func TestAgyReportsItsTokenSplitAndToolCalls(t *testing.T) {
 // and a run with no tools and no usage reports nothing.
 func TestToolCallsSurviveARunThatReportsNoUsage(t *testing.T) {
 	stream := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}` + "\n"
-	usage, err := formatClaude(strings.NewReader(stream), io.Discard, "", steppingClock())
+	usage, err := formatClaude(strings.NewReader(stream), io.Discard, "", nil, steppingClock())
 	if err != nil || usage == nil || len(usage.Tools) != 1 || usage.Input != nil {
 		t.Fatalf("usage = %+v, err = %v", usage, err)
 	}
-	if usage, _ := formatClaude(strings.NewReader("hello\n"), io.Discard, "", steppingClock()); usage != nil {
+	if usage, _ := formatClaude(strings.NewReader("hello\n"), io.Discard, "", nil, steppingClock()); usage != nil {
 		t.Fatalf("usage = %+v", usage)
 	}
 }
@@ -143,13 +143,15 @@ func TestToolCallsSurviveARunThatReportsNoUsage(t *testing.T) {
 func TestUsageFileHoldsEachAgentOfAStep(t *testing.T) {
 	path := filepath.Join(t.TempDir(), UsageFile)
 	clock := steppingClock()
-	format := func(r io.Reader, w io.Writer, cwd string) (*Usage, error) { return formatClaude(r, w, cwd, clock) }
+	format := func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+		return formatClaude(r, w, cwd, meter, clock)
+	}
 	script := func(lines ...string) []string {
 		return []string{"sh", "-c", "printf '%s\\n' '" + strings.Join(lines, "' '") + "'"}
 	}
 	agent := func(name string, command []string) {
 		recordAgent(path, runnerv1.Agent{Name: name, Harness: "claude"}, clock)
-		if code, err := run(t.Context(), format, command, nil, strings.NewReader(""), io.Discard, io.Discard, path, nil, clock); err != nil || code != 0 {
+		if code, err := run(t.Context(), format, command, nil, strings.NewReader(""), io.Discard, io.Discard, path, nil, nil, clock); err != nil || code != 0 {
 			t.Fatalf("code = %d, err = %v", code, err)
 		}
 	}

@@ -61,8 +61,9 @@ working | run ended: pull request ready but none open | -> failed
     do  notify failed
     do  tell failed "Reported a PR but none is open for this branch."
 working | run ended: no change | -> done
+    set Spent = "{1000 0.25}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -141,6 +142,32 @@ working | run ended: timed out | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
+working | run ended: over its step's budget | -> failed
+    set Spent = "{600000 1.5}"
+    set OverBudget = "{step tokens 500000 600000 implement}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+working | run ended: over the job's budget | -> failed
+    set Spent = "{900 2.5}"
+    set OverBudget = "{job usd 2 2.5 implement}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+working | run ended: refused, budget spent | -> failed
+    set OverBudget = "{job tokens 2e+06 2.1e+06 }"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
 working | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
@@ -187,6 +214,7 @@ working | run again from a step | illegal: the job is still running
 working | run again from a step, no checkpoint | illegal: the job is still running
 working | run again from a step, allowing the held push | illegal: the job is still running
 working | run again from another step, allowing the held push | illegal: the job is still running
+working | run again from a step with a higher budget | illegal: the job is still running
 working | run again, still busy | illegal: the job is still running
 working | pull request seen open | illegal: the job changed since it was listed
 working | pull request seen merged | illegal: the job changed since it was listed
@@ -270,8 +298,9 @@ working (automation) | run ended: pull request ready but none open | -> failed
     do  notify failed
     do  tell failed "Reported a PR but none is open for this branch."
 working (automation) | run ended: no change | -> done
+    set Spent = "{1000 0.25}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -350,6 +379,32 @@ working (automation) | run ended: timed out | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
+working (automation) | run ended: over its step's budget | -> failed
+    set Spent = "{600000 1.5}"
+    set OverBudget = "{step tokens 500000 600000 implement}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+working (automation) | run ended: over the job's budget | -> failed
+    set Spent = "{900 2.5}"
+    set OverBudget = "{job usd 2 2.5 implement}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+working (automation) | run ended: refused, budget spent | -> failed
+    set OverBudget = "{job tokens 2e+06 2.1e+06 }"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
 working (automation) | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
@@ -396,6 +451,7 @@ working (automation) | run again from a step | illegal: the job is still running
 working (automation) | run again from a step, no checkpoint | illegal: the job is still running
 working (automation) | run again from a step, allowing the held push | illegal: the job is still running
 working (automation) | run again from another step, allowing the held push | illegal: the job is still running
+working (automation) | run again from a step with a higher budget | illegal: the job is still running
 working (automation) | run again, still busy | illegal: the job is still running
 working (automation) | pull request seen open | illegal: the job changed since it was listed
 working (automation) | pull request seen merged | illegal: the job changed since it was listed
@@ -489,9 +545,10 @@ working (retries used up) | run ended: pull request ready but none open | -> fai
     do  tell failed "Reported a PR but none is open for this branch."
 working (retries used up) | run ended: no change | -> done
     set RetryAt = nil
+    set Spent = "{1000 0.25}"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -587,6 +644,38 @@ working (retries used up) | run ended: timed out | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "The run ended without a report: timed_out"
+working (retries used up) | run ended: over its step's budget | -> failed
+    set RetryAt = nil
+    set Spent = "{600000 1.5}"
+    set OverBudget = "{step tokens 500000 600000 implement}"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+working (retries used up) | run ended: over the job's budget | -> failed
+    set RetryAt = nil
+    set Spent = "{900 2.5}"
+    set OverBudget = "{job usd 2 2.5 implement}"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+working (retries used up) | run ended: refused, budget spent | -> failed
+    set RetryAt = nil
+    set OverBudget = "{job tokens 2e+06 2.1e+06 }"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
 working (retries used up) | run ended: refused | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -645,6 +734,7 @@ working (retries used up) | run again from a step | illegal: the job is still ru
 working (retries used up) | run again from a step, no checkpoint | illegal: the job is still running
 working (retries used up) | run again from a step, allowing the held push | illegal: the job is still running
 working (retries used up) | run again from another step, allowing the held push | illegal: the job is still running
+working (retries used up) | run again from a step with a higher budget | illegal: the job is still running
 working (retries used up) | run again, still busy | illegal: the job is still running
 working (retries used up) | pull request seen open | illegal: the job changed since it was listed
 working (retries used up) | pull request seen merged | illegal: the job changed since it was listed
@@ -726,9 +816,10 @@ working (replied) | run ended: pull request ready but none open | -> working
     do  drop checkpoints
 working (replied) | run ended: no change | -> working
     set Retried = {}
+    set Spent = "{1000 0.25}"
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -803,6 +894,29 @@ working (replied) | run ended: timed out | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out"}
     do  post "The run ended without a report: timed_out"
     do  drop checkpoints but this run's
+working (replied) | run ended: over its step's budget | -> working
+    set Retried = {}
+    set Spent = "{600000 1.5}"
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+working (replied) | run ended: over the job's budget | -> working
+    set Retried = {}
+    set Spent = "{900 2.5}"
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+working (replied) | run ended: refused, budget spent | -> working
+    set Retried = {}
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
 working (replied) | run ended: refused | -> working
     set Retried = {}
     set Replied = "false"
@@ -855,6 +969,7 @@ working (replied) | run again from a step | illegal: the job is still running
 working (replied) | run again from a step, no checkpoint | illegal: the job is still running
 working (replied) | run again from a step, allowing the held push | illegal: the job is still running
 working (replied) | run again from another step, allowing the held push | illegal: the job is still running
+working (replied) | run again from a step with a higher budget | illegal: the job is still running
 working (replied) | run again, still busy | illegal: the job is still running
 working (replied) | pull request seen open | illegal: the job changed since it was listed
 working (replied) | pull request seen merged | illegal: the job changed since it was listed
@@ -926,10 +1041,11 @@ working (replied, merge gate run next) | run ended: pull request ready but none 
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
 working (replied, merge gate run next) | run ended: no change | -> working
+    set Spent = "{1000 0.25}"
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7,"spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -1002,6 +1118,29 @@ working (replied, merge gate run next) | run ended: timed out | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","pr_number":7}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
+working (replied, merge gate run next) | run ended: over its step's budget | -> working
+    set Spent = "{600000 1.5}"
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+working (replied, merge gate run next) | run ended: over the job's budget | -> working
+    set Spent = "{900 2.5}"
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+working (replied, merge gate run next) | run ended: refused, budget spent | -> working
+    set MergeGateHead = ""
+    set Replied = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Over budget.","pr_number":7,"over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
 working (replied, merge gate run next) | run ended: refused | -> working
     set MergeGateHead = ""
     set Replied = "false"
@@ -1055,6 +1194,7 @@ working (replied, merge gate run next) | run again from a step | illegal: the jo
 working (replied, merge gate run next) | run again from a step, no checkpoint | illegal: the job is still running
 working (replied, merge gate run next) | run again from a step, allowing the held push | illegal: the job is still running
 working (replied, merge gate run next) | run again from another step, allowing the held push | illegal: the job is still running
+working (replied, merge gate run next) | run again from a step with a higher budget | illegal: the job is still running
 working (replied, merge gate run next) | run again, still busy | illegal: the job is still running
 working (replied, merge gate run next) | pull request seen open | illegal: the job changed since it was listed
 working (replied, merge gate run next) | pull request seen merged | illegal: the job changed since it was listed
@@ -1100,6 +1240,9 @@ waiting | run ended: step failed | illegal: the job is not working
 waiting | run ended: push held, patch saved | illegal: the job is not working
 waiting | run ended: usage limit | illegal: the job is not working
 waiting | run ended: timed out | illegal: the job is not working
+waiting | run ended: over its step's budget | illegal: the job is not working
+waiting | run ended: over the job's budget | illegal: the job is not working
+waiting | run ended: refused, budget spent | illegal: the job is not working
 waiting | run ended: refused | illegal: the job is not working
 waiting | cannot run | illegal: the job is not working
 waiting | queue timed out | illegal: the job is not working
@@ -1155,6 +1298,7 @@ waiting | run again from a step | illegal: the job is still running
 waiting | run again from a step, no checkpoint | illegal: the job is still running
 waiting | run again from a step, allowing the held push | illegal: the job is still running
 waiting | run again from another step, allowing the held push | illegal: the job is still running
+waiting | run again from a step with a higher budget | illegal: the job is still running
 waiting | run again, still busy | illegal: the job is still running
 waiting | pull request seen open | illegal: the job changed since it was listed
 waiting | pull request seen merged | illegal: the job changed since it was listed
@@ -1194,6 +1338,9 @@ pr_ready | run ended: step failed | illegal: the job is not working
 pr_ready | run ended: push held, patch saved | illegal: the job is not working
 pr_ready | run ended: usage limit | illegal: the job is not working
 pr_ready | run ended: timed out | illegal: the job is not working
+pr_ready | run ended: over its step's budget | illegal: the job is not working
+pr_ready | run ended: over the job's budget | illegal: the job is not working
+pr_ready | run ended: refused, budget spent | illegal: the job is not working
 pr_ready | run ended: refused | illegal: the job is not working
 pr_ready | cannot run | illegal: the job is not working
 pr_ready | queue timed out | illegal: the job is not working
@@ -1253,6 +1400,21 @@ pr_ready | run again from a step | -> working
 pr_ready | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 pr_ready | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 pr_ready | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set Retried = {}
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 pr_ready | run again, still busy | illegal: the job is still running
 pr_ready | pull request seen open | -> pr_ready
     set PRNumber = "8"
@@ -1425,6 +1587,9 @@ pr_ready (verdict allows) | run ended: step failed | illegal: the job is not wor
 pr_ready (verdict allows) | run ended: push held, patch saved | illegal: the job is not working
 pr_ready (verdict allows) | run ended: usage limit | illegal: the job is not working
 pr_ready (verdict allows) | run ended: timed out | illegal: the job is not working
+pr_ready (verdict allows) | run ended: over its step's budget | illegal: the job is not working
+pr_ready (verdict allows) | run ended: over the job's budget | illegal: the job is not working
+pr_ready (verdict allows) | run ended: refused, budget spent | illegal: the job is not working
 pr_ready (verdict allows) | run ended: refused | illegal: the job is not working
 pr_ready (verdict allows) | cannot run | illegal: the job is not working
 pr_ready (verdict allows) | queue timed out | illegal: the job is not working
@@ -1487,6 +1652,22 @@ pr_ready (verdict allows) | run again from a step | -> working
 pr_ready (verdict allows) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 pr_ready (verdict allows) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 pr_ready (verdict allows) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (verdict allows) | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{0 1 0}"
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 pr_ready (verdict allows) | run again, still busy | illegal: the job is still running
 pr_ready (verdict allows) | pull request seen open | -> pr_ready
     set PRNumber = "8"
@@ -1684,6 +1865,9 @@ pr_ready (verdict holds) | run ended: step failed | illegal: the job is not work
 pr_ready (verdict holds) | run ended: push held, patch saved | illegal: the job is not working
 pr_ready (verdict holds) | run ended: usage limit | illegal: the job is not working
 pr_ready (verdict holds) | run ended: timed out | illegal: the job is not working
+pr_ready (verdict holds) | run ended: over its step's budget | illegal: the job is not working
+pr_ready (verdict holds) | run ended: over the job's budget | illegal: the job is not working
+pr_ready (verdict holds) | run ended: refused, budget spent | illegal: the job is not working
 pr_ready (verdict holds) | run ended: refused | illegal: the job is not working
 pr_ready (verdict holds) | cannot run | illegal: the job is not working
 pr_ready (verdict holds) | queue timed out | illegal: the job is not working
@@ -1746,6 +1930,22 @@ pr_ready (verdict holds) | run again from a step | -> working
 pr_ready (verdict holds) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 pr_ready (verdict holds) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 pr_ready (verdict holds) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (verdict holds) | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 pr_ready (verdict holds) | run again, still busy | illegal: the job is still running
 pr_ready (verdict holds) | pull request seen open | -> pr_ready
     set PRNumber = "8"
@@ -1943,6 +2143,9 @@ done | run ended: step failed | illegal: the job is not working
 done | run ended: push held, patch saved | illegal: the job is not working
 done | run ended: usage limit | illegal: the job is not working
 done | run ended: timed out | illegal: the job is not working
+done | run ended: over its step's budget | illegal: the job is not working
+done | run ended: over the job's budget | illegal: the job is not working
+done | run ended: refused, budget spent | illegal: the job is not working
 done | run ended: refused | illegal: the job is not working
 done | cannot run | illegal: the job is not working
 done | queue timed out | illegal: the job is not working
@@ -1996,6 +2199,21 @@ done | run again from a step | -> working
 done | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 done | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 done | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+done | run again from a step with a higher budget | -> working
+    set PRNumber = "0"
+    set PreviousPRNumber = "7"
+    set PRState = ""
+    set PRStateAt = nil
+    set PROpenedAt = nil
+    set MergedAt = nil
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"done","to":"working","touch":"rerun","from_step":"implement","released_pr":7,"budget":{"tokens":4000000}}
+    do  forget touches
+    do  record rerun by ana
+    do  tell started
 done | run again, still busy | illegal: the job is still running
 done | pull request seen open | illegal: the job changed since it was listed
 done | pull request seen merged | illegal: the job changed since it was listed
@@ -2041,6 +2259,9 @@ failed | run ended: step failed | illegal: the job is not working
 failed | run ended: push held, patch saved | illegal: the job is not working
 failed | run ended: usage limit | illegal: the job is not working
 failed | run ended: timed out | illegal: the job is not working
+failed | run ended: over its step's budget | illegal: the job is not working
+failed | run ended: over the job's budget | illegal: the job is not working
+failed | run ended: refused, budget spent | illegal: the job is not working
 failed | run ended: refused | illegal: the job is not working
 failed | cannot run | illegal: the job is not working
 failed | queue timed out | illegal: the job is not working
@@ -2079,6 +2300,16 @@ failed | run again from a step | -> working
 failed | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 failed | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 failed | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 failed | run again, still busy | illegal: the job is still running
 failed | pull request seen open | -> failed
     set PRNumber = "8"
@@ -2162,6 +2393,164 @@ failed | merged by a person | -> failed
     do  comment on the pull request "Merged from Jidoka."
 failed | merged by a person, another pull request | illegal: the pull request is not the job's
 
+## failed (over budget)
+failed (over budget) | run started | illegal: the job is not working
+failed (over budget) | run ended: runner lost | illegal: the job is not working
+failed (over budget) | run ended: waiting at a gate with a timeout | illegal: the job is not working
+failed (over budget) | run ended: waiting at a gate without a timeout | illegal: the job is not working
+failed (over budget) | run ended: pull request ready and open | illegal: the job is not working
+failed (over budget) | run ended: pull request for the merge gate run | illegal: the job is not working
+failed (over budget) | run ended: pull request ready but none open | illegal: the job is not working
+failed (over budget) | run ended: no change | illegal: the job is not working
+failed (over budget) | run ended: no change, pull request left open | illegal: the job is not working
+failed (over budget) | run ended: no change, pull request merged | illegal: the job is not working
+failed (over budget) | run ended: reported failed, patch saved | illegal: the job is not working
+failed (over budget) | run ended: no report | illegal: the job is not working
+failed (over budget) | run ended: step failed | illegal: the job is not working
+failed (over budget) | run ended: push held, patch saved | illegal: the job is not working
+failed (over budget) | run ended: usage limit | illegal: the job is not working
+failed (over budget) | run ended: timed out | illegal: the job is not working
+failed (over budget) | run ended: over its step's budget | illegal: the job is not working
+failed (over budget) | run ended: over the job's budget | illegal: the job is not working
+failed (over budget) | run ended: refused, budget spent | illegal: the job is not working
+failed (over budget) | run ended: refused | illegal: the job is not working
+failed (over budget) | cannot run | illegal: the job is not working
+failed (over budget) | queue timed out | illegal: the job is not working
+failed (over budget) | reply | -> working
+    set Spent = "{0 0}"
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+failed (over budget) | reply, still busy | illegal: the job is still running
+failed (over budget) | gate approved | illegal: the job is not waiting at a gate
+failed (over budget) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed (over budget) | gate denied | illegal: the job is not waiting at a gate
+failed (over budget) | gate timed out | illegal: the job is not waiting at a gate
+failed (over budget) | cancel | illegal: the job has ended
+failed (over budget) | run again | -> working
+    set Spent = "{0 0}"
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
+    do  tell started
+failed (over budget) | run again from a step | -> working
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set Spent = "{0 0}"
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"test"}
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  tell started
+failed (over budget) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+failed (over budget) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed (over budget) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed (over budget) | run again from a step with a higher budget | -> working
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Spent = "{0 0}"
+    set Budget = "4M tokens"
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
+failed (over budget) | run again, still busy | illegal: the job is still running
+failed (over budget) | pull request seen open | -> failed
+    set PRNumber = "8"
+    set PRState = "open"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":8,"state":"open"}
+    do  tell pr
+failed (over budget) | pull request seen merged | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  tell pr
+    do  tell merged
+failed (over budget) | pull request seen merged, with no person's commit | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell pr
+    do  tell merged
+failed (over budget) | pull request seen merged, with a person's commit | -> done
+    set PRNumber = "7"
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell pr
+    do  tell merged
+failed (over budget) | pull request seen closed | -> failed
+    set PRNumber = "7"
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
+    do  tell pr
+    do  tell closed
+failed (over budget) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+failed (over budget) | checks seen merged | illegal: the job changed since it was listed
+failed (over budget) | checks seen failed | illegal: the job changed since it was listed
+failed (over budget) | checks seen still running | illegal: the job changed since it was listed
+failed (over budget) | checks seen unchanged | illegal: the job changed since it was listed
+failed (over budget) | steward requeue | illegal: the job changed since it was listed
+failed (over budget) | steward requeue, retries used up | illegal: the job changed since it was listed
+failed (over budget) | pull request comments, a person's fix | -> working
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Spent = "{0 0}"
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+failed (over budget) | pull request comments, a person's stop | -> failed
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "/jidoka stop"
+failed (over budget) | pull request comments, a person's retry | -> working
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Spent = "{0 0}"
+    set OverBudget = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"failed","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+failed (over budget) | pull request comments, a person's retry while a run is going | illegal: the job is still running
+failed (over budget) | pull request comments, a bot's fix | illegal: the job changed since it was listed
+failed (over budget) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
+failed (over budget) | merged by a person | illegal: the pull request is not the job's
+failed (over budget) | merged by a person, another pull request | illegal: the pull request is not the job's
+
 ## failed (push held)
 failed (push held) | run started | illegal: the job is not working
 failed (push held) | run ended: runner lost | illegal: the job is not working
@@ -2179,6 +2568,9 @@ failed (push held) | run ended: step failed | illegal: the job is not working
 failed (push held) | run ended: push held, patch saved | illegal: the job is not working
 failed (push held) | run ended: usage limit | illegal: the job is not working
 failed (push held) | run ended: timed out | illegal: the job is not working
+failed (push held) | run ended: over its step's budget | illegal: the job is not working
+failed (push held) | run ended: over the job's budget | illegal: the job is not working
+failed (push held) | run ended: refused, budget spent | illegal: the job is not working
 failed (push held) | run ended: refused | illegal: the job is not working
 failed (push held) | cannot run | illegal: the job is not working
 failed (push held) | queue timed out | illegal: the job is not working
@@ -2222,6 +2614,15 @@ failed (push held) | run again from a step, allowing the held push | -> working
     do  record rerun by ana
     do  tell started
 failed (push held) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed (push held) | run again from a step with a higher budget | -> working
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set PushHeld = nil
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 failed (push held) | run again, still busy | illegal: the job is still running
 failed (push held) | pull request seen open | -> failed
     set PRNumber = "8"
@@ -2387,9 +2788,10 @@ working (push allowed) | run ended: pull request ready but none open | -> failed
 working (push allowed) | run ended: no change | -> done
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
+    set Spent = "{1000 0.25}"
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -2484,6 +2886,41 @@ working (push allowed) | run ended: timed out | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
+working (push allowed) | run ended: over its step's budget | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set Spent = "{600000 1.5}"
+    set OverBudget = "{step tokens 500000 600000 implement}"
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+working (push allowed) | run ended: over the job's budget | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set Spent = "{900 2.5}"
+    set OverBudget = "{job usd 2 2.5 implement}"
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+working (push allowed) | run ended: refused, budget spent | -> failed
+    set ResumeFromStep = ""
+    set ResumeCheckpointRun = ""
+    set OverBudget = "{job tokens 2e+06 2.1e+06 }"
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
 working (push allowed) | run ended: refused | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
@@ -2542,6 +2979,7 @@ working (push allowed) | run again from a step | illegal: the job is still runni
 working (push allowed) | run again from a step, no checkpoint | illegal: the job is still running
 working (push allowed) | run again from a step, allowing the held push | illegal: the job is still running
 working (push allowed) | run again from another step, allowing the held push | illegal: the job is still running
+working (push allowed) | run again from a step with a higher budget | illegal: the job is still running
 working (push allowed) | run again, still busy | illegal: the job is still running
 working (push allowed) | pull request seen open | illegal: the job changed since it was listed
 working (push allowed) | pull request seen merged | illegal: the job changed since it was listed
@@ -2581,6 +3019,9 @@ cancelled | run ended: step failed | illegal: the job is not working
 cancelled | run ended: push held, patch saved | illegal: the job is not working
 cancelled | run ended: usage limit | illegal: the job is not working
 cancelled | run ended: timed out | illegal: the job is not working
+cancelled | run ended: over its step's budget | illegal: the job is not working
+cancelled | run ended: over the job's budget | illegal: the job is not working
+cancelled | run ended: refused, budget spent | illegal: the job is not working
 cancelled | run ended: refused | illegal: the job is not working
 cancelled | cannot run | illegal: the job is not working
 cancelled | queue timed out | illegal: the job is not working
@@ -2619,6 +3060,16 @@ cancelled | run again from a step | -> working
 cancelled | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 cancelled | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 cancelled | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+cancelled | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"cancelled","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 cancelled | run again, still busy | illegal: the job is still running
 cancelled | pull request seen open | -> cancelled
     set PRNumber = "8"
@@ -2765,8 +3216,9 @@ working (traced) | run ended: pull request ready but none open | -> failed
     do  trace run run_2
     do  trace the job
 working (traced) | run ended: no change | -> done
+    set Spent = "{1000 0.25}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -2859,6 +3311,38 @@ working (traced) | run ended: timed out | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
     do  trace run run_2
+working (traced) | run ended: over its step's budget | -> failed
+    set Spent = "{600000 1.5}"
+    set OverBudget = "{step tokens 500000 600000 implement}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: over the job's budget | -> failed
+    set Spent = "{900 2.5}"
+    set OverBudget = "{job usd 2 2.5 implement}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
+    do  trace run run_2
+    do  trace the job
+working (traced) | run ended: refused, budget spent | -> failed
+    set OverBudget = "{job tokens 2e+06 2.1e+06 }"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  drop checkpoints but this run's
+    do  notify failed
+    do  tell failed "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
+    do  trace run run_2
+    do  trace the job
 working (traced) | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
@@ -2910,6 +3394,7 @@ working (traced) | run again from a step | illegal: the job is still running
 working (traced) | run again from a step, no checkpoint | illegal: the job is still running
 working (traced) | run again from a step, allowing the held push | illegal: the job is still running
 working (traced) | run again from another step, allowing the held push | illegal: the job is still running
+working (traced) | run again from a step with a higher budget | illegal: the job is still running
 working (traced) | run again, still busy | illegal: the job is still running
 working (traced) | pull request seen open | illegal: the job changed since it was listed
 working (traced) | pull request seen merged | illegal: the job changed since it was listed
@@ -2949,6 +3434,9 @@ pr_ready (traced) | run ended: step failed | illegal: the job is not working
 pr_ready (traced) | run ended: push held, patch saved | illegal: the job is not working
 pr_ready (traced) | run ended: usage limit | illegal: the job is not working
 pr_ready (traced) | run ended: timed out | illegal: the job is not working
+pr_ready (traced) | run ended: over its step's budget | illegal: the job is not working
+pr_ready (traced) | run ended: over the job's budget | illegal: the job is not working
+pr_ready (traced) | run ended: refused, budget spent | illegal: the job is not working
 pr_ready (traced) | run ended: refused | illegal: the job is not working
 pr_ready (traced) | cannot run | illegal: the job is not working
 pr_ready (traced) | queue timed out | illegal: the job is not working
@@ -2997,6 +3485,17 @@ pr_ready (traced) | run again from a step | -> working
 pr_ready (traced) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 pr_ready (traced) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 pr_ready (traced) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (traced) | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set Shipping = ""
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 pr_ready (traced) | run again, still busy | illegal: the job is still running
 pr_ready (traced) | pull request seen open | -> pr_ready
     set PRNumber = "8"
@@ -3169,6 +3668,9 @@ failed (traced) | run ended: step failed | illegal: the job is not working
 failed (traced) | run ended: push held, patch saved | illegal: the job is not working
 failed (traced) | run ended: usage limit | illegal: the job is not working
 failed (traced) | run ended: timed out | illegal: the job is not working
+failed (traced) | run ended: over its step's budget | illegal: the job is not working
+failed (traced) | run ended: over the job's budget | illegal: the job is not working
+failed (traced) | run ended: refused, budget spent | illegal: the job is not working
 failed (traced) | run ended: refused | illegal: the job is not working
 failed (traced) | cannot run | illegal: the job is not working
 failed (traced) | queue timed out | illegal: the job is not working
@@ -3207,6 +3709,16 @@ failed (traced) | run again from a step | -> working
 failed (traced) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
 failed (traced) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
 failed (traced) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+failed (traced) | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
 failed (traced) | run again, still busy | illegal: the job is still running
 failed (traced) | pull request seen open | -> failed
     set PRNumber = "8"

@@ -39,7 +39,7 @@ func TestFormatSaysWhenClaudeStopsBackgroundWorkItStarted(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out bytes.Buffer
-			if _, err := Format(strings.NewReader(stream), &out, "/work"); err != nil {
+			if _, err := Format(strings.NewReader(stream), &out, "/work", nil); err != nil {
 				t.Fatal(err)
 			}
 			want := strings.Join([]string{
@@ -89,7 +89,7 @@ func TestFormatKeepsTheLastResultsUsage(t *testing.T) {
 		`{"type":"result","subtype":"success","is_error":false,"num_turns":3,"duration_ms":12000,"total_cost_usd":0.08,"usage":{"input_tokens":50,"output_tokens":30,"cache_creation_input_tokens":0,"cache_read_input_tokens":200}}` + "\n"
 	stream = strings.Replace(stream, `"status":"stopped"`, `"status":"completed"`, 1)
 	var out bytes.Buffer
-	usage, err := Format(strings.NewReader(stream), &out, "/work")
+	usage, err := Format(strings.NewReader(stream), &out, "/work", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

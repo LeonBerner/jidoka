@@ -73,6 +73,12 @@ var jobIn = []struct {
 	}},
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
 	{"failed", Job{State: Failed, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
+	// A run of the job went over its budget, after spending some of it.
+	{"failed (over budget)", Job{
+		State: Failed, Spent: runnerv1.Spend{Tokens: 2_100_000, USD: 3}, Budget: &runnerv1.Budget{Tokens: new(int64(2_000_000))},
+		OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000, Step: "implement"},
+		UpdatedAt:  t0,
+	}},
 	{"failed (push held)", Job{State: Failed, PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}, UpdatedAt: t0}},
 	// A person allowed the held push, and the run that makes it is going.
 	{"working (push allowed)", Job{State: Working, ResumeFromStep: "publish", ResumeCheckpointRun: "run_1", PushAllowedBy: "ana", UpdatedAt: t0}},
@@ -113,7 +119,7 @@ var events = []struct {
 	{"run started", func(Job) Event { return RunStarted{Run: "run_1"} }},
 	{"run ended: runner lost", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.Interrupted, Retry: policies} }},
 	{"run ended: waiting at a gate with a timeout", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, Budget: millis(300_000)}
+		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, TimeoutLeft: millis(300_000)}
 	}},
 	{"run ended: waiting at a gate without a timeout", func(Job) Event {
 		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve"}}
@@ -132,7 +138,9 @@ var events = []struct {
 	{"run ended: pull request ready but none open", func(Job) Event {
 		return succeeded(runnerv1.OutcomePRReady, "Opened a fix.")
 	}},
-	{"run ended: no change", func(Job) Event { return succeeded(runnerv1.OutcomeNoChange, "Nothing to do.") }},
+	{"run ended: no change", func(Job) Event {
+		return with(succeeded(runnerv1.OutcomeNoChange, "Nothing to do."), func(e *RunEnded) { e.Spent = runnerv1.Spend{Tokens: 1000, USD: 0.25} })
+	}},
 	{"run ended: no change, pull request left open", func(Job) Event {
 		return with(succeeded(runnerv1.OutcomeNoChange, "Left it for review."), func(e *RunEnded) { e.PR = openPR })
 	}},
@@ -160,11 +168,29 @@ var events = []struct {
 	}},
 	{"run ended: usage limit", func(Job) Event {
 		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Reason: "step review: exit status 75", Retry: policies, Budget: millis(300_000),
+			Run: "run_2", Status: runs.Failed, Reason: "step review: exit status 75", Retry: policies, TimeoutLeft: millis(300_000),
 			UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: now.Add(3 * time.Hour)}, FailedStep: "review", Checkpoint: true,
 		}
 	}},
 	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut, Retry: policies} }},
+	{"run ended: over its step's budget", func(Job) Event {
+		return RunEnded{
+			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runnerv1.Spend{Tokens: 600_000, USD: 1.5},
+			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeStep, Unit: runnerv1.UnitTokens, Limit: 500_000, Spent: 600_000, Step: "implement"},
+		}
+	}},
+	{"run ended: over the job's budget", func(Job) Event {
+		return RunEnded{
+			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runnerv1.Spend{Tokens: 900, USD: 2.5},
+			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitUSD, Limit: 2, Spent: 2.5, Step: "implement"},
+		}
+	}},
+	{"run ended: refused, budget spent", func(Job) Event {
+		return RunEnded{
+			Run: "run_2", Status: runs.Failed, Refused: "Over budget.", Retry: policies,
+			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000},
+		}
+	}},
 	{"run ended: refused", func(Job) Event {
 		return RunEnded{Run: "run_2", Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policies}
 	}},
@@ -201,6 +227,9 @@ var events = []struct {
 	}},
 	{"run again from another step, allowing the held push", func(Job) Event {
 		return RunAgain{By: "ana", Touch: TouchRerun, FromStep: "test", CheckpointRun: "run_1", AllowHeldPush: true}
+	}},
+	{"run again from a step with a higher budget", func(Job) Event {
+		return RunAgain{By: "ana", Touch: TouchRerun, FromStep: "implement", CheckpointRun: "run_1", Budget: &runnerv1.Budget{Tokens: new(int64(4_000_000))}}
 	}},
 	{"run again, still busy", func(Job) Event { return RunAgain{By: "ana", Touch: TouchRerun, Busy: true} }},
 	{"pull request seen open", func(j Job) Event {
@@ -498,6 +527,8 @@ func show(v reflect.Value) string {
 			}
 		}
 		return "{" + strings.Join(parts, " ") + "}"
+	case runnerv1.Budget:
+		return fmt.Sprintf("%q", value.String())
 	case Reviews:
 		first := "nil"
 		if value.First != nil {

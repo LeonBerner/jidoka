@@ -41,9 +41,11 @@ type Agent struct {
 	Program string
 	Args    []string
 	Prompt  string
-	// Prices price what the agent spent when its harness reports no cost.
-	// No agent file sets them: jidoka agent takes them from the run.
+	// Prices price what the agent spent when its harness reports no cost,
+	// and Budget is what the step it runs in may still spend. No agent file
+	// sets them: jidoka agent takes them from the run.
 	Prices []runnerv1.Price
+	Budget *runnerv1.Budget
 }
 
 const fence = "---\n"
@@ -121,6 +123,27 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor, ContextTokens: contextTokens}, now)
 	}
 	spec, _ := specOf(a.Harness)
+	if refusal := a.unpriced(spec); refusal != "" {
+		return 1, errors.New(refusal)
+	}
+	ctx, budget := a.watchBudget(ctx, usagePath)
+	defer budget.stop()
+	code, err := a.runTurn(ctx, spec, system, prompt, stdout, stderr, usagePath, lookPath, budget.meter, now)
+	if over := budget.passed(); over != "" {
+		// The stop is what ended the agent, so its exit says it failed and
+		// nothing else needs saying.
+		if errors.Is(err, context.Canceled) {
+			err = nil
+		}
+		if _, printErr := fmt.Fprintln(stdout, "Stopped: over budget ("+over+")"); printErr != nil && err == nil {
+			err = printErr
+		}
+		return max(code, 1), err
+	}
+	return code, err
+}
+
+func (a Agent) runTurn(ctx context.Context, spec Spec, system, prompt string, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), meter Meter, now func() time.Time) (int, error) {
 	if line := spec.effortOverridden(a.Effort, os.Getenv); line != "" {
 		if _, err := fmt.Fprintln(stdout, line); err != nil {
 			return 1, err
@@ -129,18 +152,18 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 	turn := Request{System: system, Prompt: prompt, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor}
 	if program, ok := ACPProgram(a.Harness); ok {
 		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", harness: a.Harness, signIn: program}
-		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, a.Prices, now)
+		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, a.Prices, meter, now)
 	}
 	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {
 		if program, err := lookPath(adapter.program); err == nil {
 			adapter.harness = a.Harness
 			// A harness's program has the harness's name.
 			executable, _ := lookPath(a.Harness)
-			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, a.Prices, now)
+			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, a.Prices, meter, now)
 		}
 	}
 	args, stdin, env := a.command(turn)
-	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, a.Prices, now)
+	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, a.Prices, meter, now)
 }
 
 // command is the agent's argv, stdin and the environment it adds, for one

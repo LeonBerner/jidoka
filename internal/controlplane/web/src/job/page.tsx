@@ -17,6 +17,7 @@ import { History } from "./history";
 import { LinkedJobs } from "./linked-jobs";
 import { HeldMerge, MergeGateVerdict } from "./merge-gate";
 import { FailurePanel, Prompt, ResultPanel } from "./outcome";
+import { OverBudgetPanel } from "./over-budget";
 import { ReplyBox } from "./reply";
 import { NextRun, PlannedSteps, RunList } from "./run-list";
 import { firstChoice, pickStep, pickTab, repliesByRun, resumableSteps, runLabel, runsColumn, selectionOf } from "./runs";
@@ -68,6 +69,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const failure = state === "failed" ? failureReason(history) : "";
   const resumable = resumableSteps(state, latest, planned);
   const heldPush = state === "failed" ? job.heldPush : undefined;
+  const overBudget = state === "failed" ? job.overBudget : undefined;
   const queued = waitLine(wait);
   const replies = repliesByRun(history);
   // A reply that a running or paused job has not read waits for its next run.
@@ -94,7 +96,8 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
     state === "waiting" && <GatePanel key={`gate:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />,
     state === "needs_you" && <HeldMerge key="held" job={job} canRun={canRun} />,
     heldPush && <HeldPushPanel key="push" job={job} push={heldPush} canAllow={canRun && resumable.includes(heldPush.step)} />,
-    failure && !heldPush && <FailurePanel key="failure" reason={failure} />,
+    overBudget && <OverBudgetPanel key="budget" job={job} over={overBudget} canRun={canRun} fromStep={resumable.includes(overBudget.step) ? overBudget.step : ""} />,
+    failure && !heldPush && !overBudget && <FailurePanel key="failure" reason={failure} />,
     state === "queued" && <WhyItWaits key="wait" wait={wait} />,
   ].filter(Boolean);
 
@@ -132,7 +135,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
           error={eventsError}
           onRetry={retryEvents}
           jobId={job.id}
-          rerunFrom={canRun && selected.run.id === latest?.id && resumable.includes(step?.name ?? "") && (heldPush ? "secondary" : "primary")}
+          rerunFrom={canRun && selected.run.id === latest?.id && resumable.includes(step?.name ?? "") && (heldPush || overBudget ? "secondary" : "primary")}
           pullRequest={job.pullRequest}
         />}
         {canRun && job.source !== "eval" && <ReplyBox jobId={job.id} state={state} />}
