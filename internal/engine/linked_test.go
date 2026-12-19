@@ -46,10 +46,10 @@ steps:
   - name: change
     run: "true"
 `,
-		"pipelines/careful.yaml": `description: Change one project, with a ticket.
+		"pipelines/careful.yaml": `description: Change one project, with a reference.
 inputs:
-  ticket:
-    description: The ticket
+  reference:
+    description: The reference
 steps:
   - name: change
     run: "true"
@@ -203,7 +203,7 @@ func TestATriggerStartsLinkedJobsInTheHomesProjects(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded,
 		runnerv1.LinkedJob{Repo: "acme/payments-api", Title: "Return the currency", Prompt: "Add `currency` to GET /prices."},
-		runnerv1.LinkedJob{Repo: "https://github.com/ACME/storefront", Prompt: "Show the currency next to each price.", Pipeline: "careful", Vars: map[string]string{"ticket": "PAY-12"}},
+		runnerv1.LinkedJob{Repo: "https://github.com/ACME/storefront", Prompt: "Show the currency next to each price.", Pipeline: "careful", Vars: map[string]string{"reference": "PAY-12"}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestATriggerStartsLinkedJobsInTheHomesProjects(t *testing.T) {
 	if payments.Repo != "acme/payments-api" || payments.Agent != "change" || payments.Title != "Return the currency" || payments.ParentJobID != parent.ID {
 		t.Fatalf("payments-api job = %+v", payments)
 	}
-	if storefront.Repo != "acme/storefront" || storefront.Agent != "careful" || storefront.Title != "Show the currency next to each price." || !maps.Equal(storefront.Vars, map[string]string{"ticket": "PAY-12"}) {
+	if storefront.Repo != "acme/storefront" || storefront.Agent != "careful" || storefront.Title != "Show the currency next to each price." || !maps.Equal(storefront.Vars, map[string]string{"reference": "PAY-12"}) {
 		t.Fatalf("storefront job = %+v", storefront)
 	}
 	entries, err := s.store.Entries(t.Context(), payments.ID)
@@ -252,7 +252,7 @@ func TestALinkedJobThatIsRefusedStartsNone(t *testing.T) {
 		"a repository outside the home":  {[]runnerv1.LinkedJob{good, {Repo: "acme/other", Prompt: "x"}}, "acme/other is neither acme/home nor a project"},
 		"a repository that is no name":   {[]runnerv1.LinkedJob{good, {Repo: "../../etc", Prompt: "x"}}, "is neither acme/home"},
 		"a pipeline the step leaves out": {[]runnerv1.LinkedJob{good, {Repo: "acme/home", Prompt: "x", Pipeline: "plan"}}, `pipeline "plan" is not one step start-work allows (change, careful)`},
-		"a required input missing":       {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api", Prompt: "x", Pipeline: "careful"}}, "ticket"},
+		"a required input missing":       {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api", Prompt: "x", Pipeline: "careful"}}, "reference"},
 		"an input the pipeline lacks":    {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api", Prompt: "x", Vars: map[string]string{"area": "api"}}}, "unknown vars: area"},
 		"the reserved repo input":        {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api", Prompt: "x", Vars: map[string]string{"repo": "acme/other"}}}, `var "repo" is reserved`},
 		"no prompt":                      {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api"}}, "entry 2: prompt is required"},

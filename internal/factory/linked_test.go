@@ -17,7 +17,7 @@ steps:
 func TestATriggerReadsItsJobsFromAFile(t *testing.T) {
 	fac, err := FromSources(map[string]string{
 		"pipelines/change.yaml":  linkedChange,
-		"pipelines/careful.yaml": "description: Change one project slowly.\ninputs:\n  ticket:\n    description: The ticket\nsteps:\n  - name: change\n    run: \"true\"\n",
+		"pipelines/careful.yaml": "description: Change one project slowly.\ninputs:\n  reference:\n    description: The reference\nsteps:\n  - name: change\n    run: \"true\"\n",
 		"pipelines/plan.yaml": `description: Plan a change across projects.
 steps:
   - name: plan
@@ -53,7 +53,7 @@ steps:
 			t.Errorf("step %s trigger = %+v, want %+v", step.Name, got, want[index])
 		}
 	}
-	// A careful job needs a ticket, which only an entry can give, so loading
+	// A careful job needs a reference, which only an entry can give, so loading
 	// does not ask the plan for one.
 	if _, err := plan.ResolveVars(nil); err != nil {
 		t.Fatalf("plan asks for inputs: %v", err)
