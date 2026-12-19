@@ -32,3 +32,6 @@ Title every pull request as a Conventional Commit, such as `feat(ship): add a ma
 `PR title` check fails on anything else, because the squash merge makes the title the commit
 subject that release-please reads. [docs/releasing.md](docs/releasing.md#commit-titles) lists the
 accepted types.
+
+Leave links to an agent session, such as `https://claude.ai/code/session_...`, out of commit
+messages and pull request descriptions. A `Co-Authored-By` line is fine.
