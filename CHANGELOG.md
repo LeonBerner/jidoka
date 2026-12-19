@@ -2,6 +2,65 @@
 
 Every release of Jidoka, newest first. Release-please writes each section from the Conventional Commit titles of the pull requests merged since the last release.
 
+## [0.8.0](https://github.com/LeonBerner/jidoka/compare/v0.7.0...v0.8.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove legacy formats, the upgrade alias and the unused GetUsage RPC ([#462](https://github.com/LeonBerner/jidoka/issues/462))
+
+### Features
+
+* **access:** hide jobs and automations people cannot read from writes too ([#522](https://github.com/LeonBerner/jidoka/issues/522)) ([e0abde2](https://github.com/LeonBerner/jidoka/commit/e0abde25d49b5d01d905c3254f5719fd02382abb))
+* **access:** show people only the jobs of repositories they can read ([#517](https://github.com/LeonBerner/jidoka/issues/517)) ([3bf2d5b](https://github.com/LeonBerner/jidoka/commit/3bf2d5b5c0362c52cf53ea32fa5a4f78799c0858))
+* **config:** let a project name its home repository ([#516](https://github.com/LeonBerner/jidoka/issues/516)) ([723efb8](https://github.com/LeonBerner/jidoka/commit/723efb8e78bd32502443f9777e6a5dec3fb047ed))
+* **config:** let each project turn auto-merge on ([#520](https://github.com/LeonBerner/jidoka/issues/520)) ([0cfa536](https://github.com/LeonBerner/jidoka/commit/0cfa53686bb0004ab196b9358cd1436c50d3440f))
+* **engine:** cap a project's and an automation's daily spend ([#541](https://github.com/LeonBerner/jidoka/issues/541)) ([d8ecdea](https://github.com/LeonBerner/jidoka/commit/d8ecdea4909744024dc82b8d12775b5c0936e670))
+* **engine:** give PR Steward's fix run what the failed check printed ([#498](https://github.com/LeonBerner/jidoka/issues/498)) ([5a9e8be](https://github.com/LeonBerner/jidoka/commit/5a9e8be3056a04b9a72871e673e0d3f5b3466880))
+* **engine:** start a linked job when another one's pull request opens or merges ([#538](https://github.com/LeonBerner/jidoka/issues/538)) ([166122c](https://github.com/LeonBerner/jidoka/commit/166122c2a84170bc3be34ec506272f190548e550))
+* **factory:** plan a job as reviewable pieces before implementing it ([#459](https://github.com/LeonBerner/jidoka/issues/459)) ([82689c5](https://github.com/LeonBerner/jidoka/commit/82689c5e3f847b13c795e4597d3d1f8dfca14809))
+* **factory:** price an agent's tokens from prices.yaml ([#534](https://github.com/LeonBerner/jidoka/issues/534)) ([2d0895c](https://github.com/LeonBerner/jidoka/commit/2d0895c982bbe1fd947b7f1e39bd25dc36da5614))
+* **forge:** ask the forge what a person may do on a repository ([#481](https://github.com/LeonBerner/jidoka/issues/481)) ([e5cd561](https://github.com/LeonBerner/jidoka/commit/e5cd561891a3649a0918fb62f5e5f6a839392635))
+* **forge:** say who wrote each pull request comment, and mark Jidoka's own ([#477](https://github.com/LeonBerner/jidoka/issues/477)) ([68cc399](https://github.com/LeonBerner/jidoka/commit/68cc39940f73ac3b692ed7b2d49cb621fb2bafae))
+* **harness:** give agents the home repository's instructions, docs and skills ([#531](https://github.com/LeonBerner/jidoka/issues/531)) ([b89d86b](https://github.com/LeonBerner/jidoka/commit/b89d86b7d225f40d5c7e68e54b6d5a1cb06dcbb6))
+* **harness:** set an agent's effort and advisor ([#523](https://github.com/LeonBerner/jidoka/issues/523)) ([0088509](https://github.com/LeonBerner/jidoka/commit/008850923110bf097d3b4c4963dc1ecdcfbc87b4))
+* **harness:** show when an agent repeats a tool call with the same result ([#525](https://github.com/LeonBerner/jidoka/issues/525)) ([d40a30a](https://github.com/LeonBerner/jidoka/commit/d40a30a8d0e6ae62bf6f880dd450bcd8b0552a3a))
+* **insights:** show how often people agree with the merge gate ([#521](https://github.com/LeonBerner/jidoka/issues/521)) ([0cfa536](https://github.com/LeonBerner/jidoka/commit/0cfa53686bb0004ab196b9358cd1436c50d3440f))
+* **jobs:** cap a job's spend with a budget ([#536](https://github.com/LeonBerner/jidoka/issues/536)) ([b145efc](https://github.com/LeonBerner/jidoka/commit/b145efcb690fec7331c98c42c1d4dc3241d58ba3))
+* **jobs:** let the forge decide who may have Jidoka write ([#489](https://github.com/LeonBerner/jidoka/issues/489)) ([6a099d2](https://github.com/LeonBerner/jidoka/commit/6a099d22689dbe6963111206a5b10b0ccc1820dd))
+* **jobs:** wait out a harness's usage limit and resume at the step that hit it ([#535](https://github.com/LeonBerner/jidoka/issues/535)) ([0c2f93f](https://github.com/LeonBerner/jidoka/commit/0c2f93ff5bc7f3e23023c201d5ed7ce09916202a))
+* **kuberunner:** keep the forge token out of steps on Kubernetes runners ([#539](https://github.com/LeonBerner/jidoka/issues/539)) ([c7fd4f0](https://github.com/LeonBerner/jidoka/commit/c7fd4f0ee8ace28e1276ba47191078319e5b3128))
+* **runner:** clone a project's home repository beside the job, read-only ([#519](https://github.com/LeonBerner/jidoka/issues/519)) ([b4f43f9](https://github.com/LeonBerner/jidoka/commit/b4f43f92a86dafee1505189e09da0ec24b1a9853))
+* **runner:** give agents a forge token that only reads ([#542](https://github.com/LeonBerner/jidoka/issues/542)) ([901137f](https://github.com/LeonBerner/jidoka/commit/901137fc20aaeed2392461e30ea4c961663dc631))
+* **runner:** keep model keys and forge tokens out of steps ([#470](https://github.com/LeonBerner/jidoka/issues/470)) ([c7cb0e4](https://github.com/LeonBerner/jidoka/commit/c7cb0e4c86ab7a96a591e0878d1daaa8e4aafbc8))
+* **runner:** keep model keys out of steps on Kubernetes ([#473](https://github.com/LeonBerner/jidoka/issues/473)) ([b20ba5c](https://github.com/LeonBerner/jidoka/commit/b20ba5cefebe783a54d145b0c952e6a45aeb2b72))
+* **runner:** let a job in the home repository read its projects ([#529](https://github.com/LeonBerner/jidoka/issues/529)) ([2044e08](https://github.com/LeonBerner/jidoka/commit/2044e08e3665007b9f88f9fe24c2ef3330b84bd6))
+* **runner:** let a trigger step start linked jobs a plan lists ([#533](https://github.com/LeonBerner/jidoka/issues/533)) ([940c8fa](https://github.com/LeonBerner/jidoka/commit/940c8fa5b5f203bd6e85abdb619f6a24b0009dfd))
+* **runner:** start E2B runs from a snapshot of a warm workspace ([#474](https://github.com/LeonBerner/jidoka/issues/474)) ([1d3ea94](https://github.com/LeonBerner/jidoka/commit/1d3ea9453d4b2d43cb5e18cb4887d6cc1156557b))
+* **runner:** start Kubernetes runs from an image of a warm workspace ([#478](https://github.com/LeonBerner/jidoka/issues/478)) ([91d11a9](https://github.com/LeonBerner/jidoka/commit/91d11a9f6c36fa4397737bdddff5f17197c20045))
+* **ship:** act on review comments and /jidoka commands on a pull request ([#483](https://github.com/LeonBerner/jidoka/issues/483)) ([287aa20](https://github.com/LeonBerner/jidoka/commit/287aa206f3eea439cd3009001c6ef6b2684f26e7))
+* **ship:** hold a push that touches protected paths, exceeds limits or carries secrets ([#471](https://github.com/LeonBerner/jidoka/issues/471)) ([0b292b2](https://github.com/LeonBerner/jidoka/commit/0b292b2d070a19b459dfb60d54b0fb62eff99e5f))
+* **ship:** name who started a job on its pull request and commits ([#499](https://github.com/LeonBerner/jidoka/issues/499)) ([2be4d61](https://github.com/LeonBerner/jidoka/commit/2be4d61ae6bc3f49e66eb826ba4c5f74be80419f))
+* **ship:** run the repository's checks before the push, with one repair round ([#497](https://github.com/LeonBerner/jidoka/issues/497)) ([94e2660](https://github.com/LeonBerner/jidoka/commit/94e2660c1dba1db2891b95e044031bbebbd671f3))
+* **ship:** show each changed screen before and after ([#532](https://github.com/LeonBerner/jidoka/issues/532)) ([a96b393](https://github.com/LeonBerner/jidoka/commit/a96b393fd85859b3f3d5eaa14993f7f547cafd38))
+* **ship:** tell a repeat review what earlier reviews found ([#511](https://github.com/LeonBerner/jidoka/issues/511)) ([e2f88c9](https://github.com/LeonBerner/jidoka/commit/e2f88c9f66ee53d0d35b2c40014d4363c1e53e0d))
+
+
+### Fixes
+
+* **controlplane:** read a runner's events while its stream looks for a run ([#524](https://github.com/LeonBerner/jidoka/issues/524)) ([020d56f](https://github.com/LeonBerner/jidoka/commit/020d56fafb2920f46b0be5dbdad8d7a42f87bd20))
+* **eval:** keep waiting when the control plane is slow or briefly unreachable ([#456](https://github.com/LeonBerner/jidoka/issues/456)) ([77a5abf](https://github.com/LeonBerner/jidoka/commit/77a5abff967f600948ba1bb5759eddcafd469aec))
+* **forge:** apply the 8 MiB limit to gh output ([#512](https://github.com/LeonBerner/jidoka/issues/512)) ([0198c8d](https://github.com/LeonBerner/jidoka/commit/0198c8d48c651ab529d124c71983d0da3088908b))
+* **runner:** forward every runner's events through one spool that drops bad lines ([#464](https://github.com/LeonBerner/jidoka/issues/464)) ([36e65e6](https://github.com/LeonBerner/jidoka/commit/36e65e65b21f2a59e329d9ef80e80e6c62ea5339))
+* **runner:** recover a local runner's lost runs when it starts again ([#480](https://github.com/LeonBerner/jidoka/issues/480)) ([affddef](https://github.com/LeonBerner/jidoka/commit/affddefa2cd3bdd57f4e0a2680c53ca13641c739))
+* **runner:** run steps at a lower CPU priority so they cannot starve the control plane ([#455](https://github.com/LeonBerner/jidoka/issues/455)) ([67daf9b](https://github.com/LeonBerner/jidoka/commit/67daf9b81542e9d4df46a9d989bec7e18783db62))
+* **runs:** store a run's unfinished output line as bytes ([#484](https://github.com/LeonBerner/jidoka/issues/484)) ([8454ae6](https://github.com/LeonBerner/jidoka/commit/8454ae6636f4e5fdff5144ef6a9bb42b773c3659))
+
+
+### Refactoring
+
+* remove legacy formats, the upgrade alias and the unused GetUsage RPC ([#462](https://github.com/LeonBerner/jidoka/issues/462)) ([99115a3](https://github.com/LeonBerner/jidoka/commit/99115a3659eee86e4f9689b0b83f4b59f5b7228e))
+
 ## [0.7.0](https://github.com/LeonBerner/jidoka/compare/v0.6.0...v0.7.0) (2026-12-14)
 
 
