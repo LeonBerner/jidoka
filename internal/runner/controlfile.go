@@ -1,11 +1,17 @@
 package runner
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"syscall"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 // openControlRoot opens a step's control directory. The runner works in it
@@ -106,4 +112,119 @@ func removeControlFile(directory, name string) {
 		_ = root.Remove(name)
 		root.Close()
 	}
+}
+
+// runRoute is the route the run's agent left in route.json, read the way
+// every control file is, or nil when it left none.
+func runRoute(control string) *runnerv1.Route {
+	body, err := readControlBytes(control, ship.RouteFile, runnerv1.MaxControlFileBytes)
+	if err != nil {
+		return &runnerv1.Route{Invalid: err.Error()}
+	}
+	if body == nil {
+		return nil
+	}
+	route := ship.ReportRoute(body)
+	return &route
+}
+
+// runHoldout is the holdout.json jidoka holdout left, read the way every
+// control file is and checked by ship.ParseHoldout, or nil when it left none
+// or none that is valid.
+func runHoldout(control string) *runnerv1.Holdout {
+	body, err := readControlBytes(control, ship.HoldoutFile, runnerv1.MaxControlFileBytes)
+	if err != nil || body == nil {
+		return nil
+	}
+	holdout, err := ship.ParseHoldout(body)
+	if err != nil {
+		return nil
+	}
+	return &holdout
+}
+
+// heldPush is the push-held.json jidoka push left when it held the step's
+// push, read the way every control file is and checked by ship.ParsePushHeld,
+// or nil when the step left none or none that is valid.
+func heldPush(control string) *runnerv1.PushHeld {
+	body, err := readControlBytes(control, runnerv1.PushHeldFile, runnerv1.MaxControlFileBytes)
+	if err != nil || body == nil {
+		return nil
+	}
+	held, err := ship.ParsePushHeld(body)
+	if err != nil {
+		return nil
+	}
+	return &held
+}
+
+// savedPatch is the change a step saved in the control directory because it
+// could not push it, or nil. The workspace is removed after the run, so this is
+// the only copy. A patch over runnerv1.MaxPatchBytes, or one that is not a
+// regular file, is not kept.
+func savedPatch(control string) []byte {
+	body, err := readControlBytes(control, runnerv1.PatchFile, runnerv1.MaxPatchBytes)
+	if err != nil || len(body) == 0 {
+		return nil
+	}
+	return body
+}
+
+// stepUsage reads what the step's agent reported, which jidoka agent
+// leaves in the control directory: its tokens and cost, and the agent,
+// harness and model that ran, with their times and tool calls. It removes the
+// file so the next step starts without it. A missing or unreadable file reports
+// none, and agents that cannot be decoded do not cost the step its tokens and cost.
+// It returns the usage limit an agent of the step reported, if any.
+func stepUsage(control string, entry *runnerv1.StageResult) *runnerv1.UsageLimit {
+	body, err := readControlBytes(control, harness.UsageFile, maxUsageFile)
+	removeControlFile(control, harness.UsageFile)
+	if err != nil || len(body) == 0 {
+		return nil
+	}
+	var usage struct {
+		harness.Usage
+		// Agents hides Usage.Agents, so that reading the totals does not depend on it.
+		Agents json.RawMessage `json:"agents"`
+	}
+	if json.Unmarshal(body, &usage) != nil {
+		return nil
+	}
+	if json.Unmarshal(usage.Agents, &entry.Agents) != nil {
+		entry.Agents = nil
+	}
+	if usage.Tokens < 0 || usage.Cost < 0 {
+		return usage.UsageLimit
+	}
+	// A harness that reports no cost leaves it unknown, not free, whether or
+	// not it reported tokens.
+	entry.CostUnknown = usage.CostUnknown
+	if usage.Tokens == 0 && usage.Cost == 0 {
+		return usage.UsageLimit
+	}
+	entry.Tokens = &usage.Tokens
+	if usage.Cost > 0 || !usage.CostUnknown {
+		entry.Cost = &usage.Cost
+	}
+	return usage.UsageLimit
+}
+
+func finalReport(directory string) (*runnerv1.Report, error) {
+	summary, err := readControlFile(directory, "result.md")
+	if err != nil {
+		return nil, err
+	}
+	if summary == "" {
+		summary = defaultSummary
+	}
+	return &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary}, nil
+}
+
+// A missing file is empty.
+func readControlFile(directory, name string) (string, error) {
+	body, err := readControlBytes(directory, name, maxControlFile)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(body)), nil
 }
