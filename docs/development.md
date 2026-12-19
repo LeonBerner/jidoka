@@ -256,6 +256,7 @@ Fixtures live in `internal/controlplane/web/e2e/fixtures/`, one scenario per fil
 | `empty` | a new install with no jobs, runners, automations or repositories |
 | `error` | `factory` with the data endpoints failing |
 | `push-held` | `factory`, with a job whose push the push guard held |
+| `linked-work` | `factory`, with a plan in a home repository at its gate and after it started linked jobs in other repositories |
 | `signed-out` | nobody signed in |
 
 A scenario maps `"<METHOD> <path>[?<query>]"` to `{ "status": 200, "body": ... }`. A key with a

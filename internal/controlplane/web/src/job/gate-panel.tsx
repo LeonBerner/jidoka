@@ -12,6 +12,7 @@ import { GateSchema, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO, timestampMillis } from "@/lib/timestamp";
 import { relativeTime, useNow } from "../display";
 import { errorText } from "../query";
+import { GateJobs } from "./gate-jobs";
 import { useGateDecision } from "./use-gate-decision";
 
 export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now()): string {
@@ -67,6 +68,7 @@ export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
     <PanelSection className="gap-4">
       {gate.message && <p className="max-w-(--size-prose) text-md font-medium text-pretty text-text-primary">{gate.message}</p>}
       {gate.details && <CodeBlock data-gate-details tabIndex={0} aria-label="Gate details" className={cn("max-h-96", focusRing)}>{gate.details}</CodeBlock>}
+      <GateJobs triggers={gate.triggers} />
       {canRun && <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
         <Input value={reason} onChange={(event: ChangeEvent<HTMLInputElement>) => setReason(event.target.value)} placeholder="Optional reason" aria-label="Reason" disabled={Boolean(busy)} className="sm:flex-1" />
         <div className="flex gap-2">

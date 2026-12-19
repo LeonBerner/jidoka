@@ -105,6 +105,7 @@ func (e *Engine) senders() map[string]sender {
 	}
 	if e.forges() != nil {
 		senders[jobstore.DeliverMessage] = e.sendMessage
+		senders[jobstore.DeliverWork] = e.sendWork
 	}
 	if e.Trackers != nil && len(e.Trackers()) > 0 {
 		senders[jobstore.DeliverTracker] = e.sendTracker

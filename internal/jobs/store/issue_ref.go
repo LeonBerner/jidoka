@@ -20,11 +20,18 @@ var trackerIdentifier = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-[0-9]+$`)
 // key, "<tracker>:<issue>", the same fact trackerMessage reads. An eval job
 // has none, so its pull request never shows on the real issue.
 func (s *Store) IssueRef(ctx context.Context, job Job) (string, error) {
+	return s.IssueRefIn(ctx, job, job.Repo)
+}
+
+// IssueRefIn is how a pull request in repo names the issue job works on, as
+// IssueRef names it from the job's own: a linked job's pull request names the
+// issue of the job that planned it.
+func (s *Store) IssueRefIn(ctx context.Context, job Job, repo string) (string, error) {
 	switch {
 	case job.Eval:
 		return "", nil
 	case job.IssueNumber > 0:
-		return "#" + strconv.Itoa(job.IssueNumber), nil
+		return forgeIssueRef(repo, job.Repo, strconv.Itoa(job.IssueNumber)), nil
 	case !fromTracker(job.Origin) || job.Origin != job.Source:
 		return "", nil
 	}
@@ -36,8 +43,8 @@ func (s *Store) IssueRef(ctx context.Context, job Job) (string, error) {
 	if !ok || issue == "" {
 		return "", nil
 	}
-	if repo, number, ok := strings.Cut(issue, "#"); ok {
-		return forgeIssueRef(job.Repo, repo, number), nil
+	if issueRepo, number, ok := strings.Cut(issue, "#"); ok {
+		return forgeIssueRef(repo, issueRepo, number), nil
 	}
 	return identifierIn(job.SourceURL), nil
 }

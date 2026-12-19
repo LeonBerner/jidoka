@@ -47,3 +47,22 @@ func TestAJobNamesTheIssueItWorksOn(t *testing.T) {
 		})
 	}
 }
+
+func TestALinkedJobsPullRequestNamesTheIssueOfTheJobThatPlannedIt(t *testing.T) {
+	store, _ := openStoreWithFactory(t)
+	numbered := request("api:issue-12")
+	numbered.Repo, numbered.IssueNumber = "acme/home", 12
+	planner, created, err := store.CreateJob(t.Context(), numbered)
+	if err != nil || !created {
+		t.Fatalf("created = %v, err = %v", created, err)
+	}
+	for repo, want := range map[string]string{"acme/home": "#12", "acme/storefront": "acme/home#12", "code.example/acme/api": "acme/home#12"} {
+		got, err := store.IssueRefIn(t.Context(), planner, repo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("IssueRefIn(%s) = %q, want %q", repo, got, want)
+		}
+	}
+}

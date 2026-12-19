@@ -13,6 +13,8 @@
     "head_sha": "6666666666666666666666666666666666666666",
     "replay_pr": 7,
     "issue": "#12",
+    "part_of": "owner/home#3",
+    "parent_job_url": "https://jidoka.example.com/#/jobs/j_fedcba9876543210",
     "started_by": {
       "login": "ana",
       "email": "5+ana@users.noreply.github.com",

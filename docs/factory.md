@@ -503,8 +503,8 @@ How triggers work:
   inputs, every required child input must be supplied via `vars:` or declared on the parent pipeline,
   and the combined graph of `trigger` steps and `on_merge` edges must contain no cycles (a cycle
   such as `A -> B -> A` fails factory load/reload).
-- **Parent/child links and reruns:** The parent's job page lists its direct children (ID, pipeline,
-  state, link), the child's job page links back to its parent, and each row on Jobs shows the job's
+- **Parent/child links and reruns:** The parent's job page lists its children and the jobs they
+  started (pipeline or repository, state, pull request, link), the child's job page links back to its parent, and each row on Jobs shows the job's
   pipeline. Rerunning a parent from scratch can fire its `trigger` steps again; resuming after
   a gate skips earlier steps and does not re-fire pre-gate triggers.
 
@@ -552,7 +552,13 @@ The file is a JSON array. Each entry has a `repo` and a `prompt`, and may have a
   delivery starts each one once.
 - **A gate between:** a checkpoint keeps the file, so a plan, then a [gate](#approval-gates) for a
   person to read it, then the trigger works: the run that resumes after the gate reads the plan
-  the first run wrote. The trigger step's output lists each job it asks for.
+  the first run wrote. The gate shows each job the trigger steps after it, up to the next gate,
+  would start, from the file as it stood when the run paused: its repository, title, pipeline,
+  inputs and whole prompt, and the jobs under it. A person approves those jobs, not a summary an
+  agent wrote beside them. When the trigger step reports other jobs than the gate showed, because
+  a step between them changed the file, none start and the job fails at the trigger step. When no
+  step had written the file yet, the gate says it cannot show the jobs. The trigger step's output
+  lists each job it asks for.
 - **Load-time checks:** every name in `pipelines` must exist, and counts as an edge for the cycle
   check. Required inputs are checked when the step runs, since the entries give them.
 
@@ -593,6 +599,32 @@ opens, under `on_pr`:
   entries under `on_merge`, as a pipeline's `on_merge:` would.
 - **A merge is not a deploy.** If the storefront needs the API to be live, its pipeline has to
   check it.
+
+#### Work across repositories as one piece of work
+
+A change across four repositories is five jobs and four pull requests. Jidoka shows them as one
+piece of work:
+
+- **The plan's page** lists every linked job under it, each after the job that started it: its
+  repository, title, state, pull request and how the pull request's checks stand, which Jidoka asks
+  the forge for while the page loads. A count such as "2 of 4 merged" sits beside them. A job that
+  starts when another one's pull request opens or merges, and has not started, says what it waits
+  for, or that it will not start and why.
+- **Each linked job's pull request** ends with a line that links the plan's job, when
+  [`server.public_url`](configuration.md) is set, so a reviewer of one pull request finds the
+  others.
+- **The issue stays open until the work is done.** When the plan works on an issue, no pull request
+  of the work closes it: the plan's own pull request and each linked job's say
+  `Part of acme/home#12` (`#12` in the home itself) in place of `Closes`, and `jidoka pr open`
+  turns a closing keyword an agent wrote before that issue into `Part of` too. A pull request in a
+  public project never names the issue of a home that is not public, and leaves the line out when
+  Jidoka cannot tell whether a repository is public.
+- **The last merge** of the work posts one comment on the issue that lists every pull request of
+  it. The work is done when every job of it ended with its pull request merged, or with nothing to
+  change, and no linked job is still to start. A public issue counts the pull requests in
+  repositories that are not public, and names none of them. Closing the issue is left to a person,
+  who knows whether something is missing. An issue on a tracker that is not a forge, such as
+  Linear, gets `Part of` lines but no comment.
 
 ### Worked example: Issue to production
 
@@ -1439,7 +1471,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | `jidoka checkout --read --all` | Clone every project the run may read, several at a time. `--max` (50) is how many there may be |
 | `jidoka check` | Run the [repository checks](#repository-checks) and write `checks.json`. It calls no forge |
 | `jidoka push` | Name the person who started the job as co-author on its new commits (see [Who started the job](#who-started-the-job)), check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
-| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)), and then with [who started the job](#who-started-the-job), whom a new pull request is assigned to. A refusal fails the step with the forge's answer |
+| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. When `$JIDOKA_PART_OF` names the issue the job's work is one part of, the line is `Part of acme/home#12`, and a closing keyword before that issue in the body becomes `Part of` too ([Work across repositories](#work-across-repositories-as-one-piece-of-work)). When `$JIDOKA_PARENT_JOB_URL` is set, the body's last line links the job that started this one. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)), and then with [who started the job](#who-started-the-job), whom a new pull request is assigned to. A refusal fails the step with the forge's answer |
 | `jidoka merge` | Comment the merge gate's judgment and label the pull request, then hand it to the control plane |
 
 `git` works too: the step's credential helper gives the token for the job's repository, on its
@@ -1681,7 +1713,7 @@ project takes one with `daily_budget` under [`projects`](configuration.md#contro
 | `JIDOKA_HEAD_SHA` | The pull request head a [merge gate run](#merge-gate-and-policy) judges, set only in that run. A checkout script switches the job's branch to it (the shipped `checkout.sh` does) |
 | `JIDOKA_REPLAY_PR` | The number of the merged pull request of the job an eval job replays, set only in the eval job's merge gate run. `jidoka holdout` fetches its [held-out tests](configuration.md#held-out-tests) from it |
 | `JIDOKA_JOB_ID` | The job's ID |
-| `JIDOKA_ISSUE` | The issue the job works on, as its pull request names it: `#12` for an issue of the job's repository (from [GitHub Issues](github-issues.md), [Forgejo](forgejo.md) or an `issue_number` job), `owner/repo#12` for an issue of another repository, and the identifier, such as `ENG-123`, from [Linear](linear.md). Unset for a job from a prompt, a schedule or a trigger, and for an eval job. `jidoka pr open` reads it |
+| `JIDOKA_ISSUE` | The issue the job works on, as its pull request names it: `#12` for an issue of the job's repository (from [GitHub Issues](github-issues.md), [Forgejo](forgejo.md) or an `issue_number` job), `owner/repo#12` for an issue of another repository, and the identifier, such as `ENG-123`, from [Linear](linear.md). Unset for a job from a prompt, a schedule or a trigger, for a job whose pipeline starts linked jobs from a file (which gets `JIDOKA_PART_OF`), and for an eval job. `jidoka pr open` reads it |
 | `JIDOKA_STARTED_BY` | The login, on the repository's forge, of the person who [started the job](#who-started-the-job). Unset, like the next two, when nobody is named. `jidoka push` and `jidoka pr open` read them |
 | `JIDOKA_STARTED_BY_EMAIL` | The forge's no-reply address for that account |
 | `JIDOKA_STARTED_FROM` | How they started it, such as `from the web app` or `with an automation` |
@@ -1689,6 +1721,8 @@ project takes one with `daily_budget` under [`projects`](configuration.md#contro
 | `JIDOKA_DIR` | The control directory, outside the workspace |
 | `JIDOKA_INPUT_<NAME>` | Value of each declared pipeline input (`<NAME>` upper-cased), such as `JIDOKA_INPUT_ENVIRONMENT` |
 | `JIDOKA_PARENT_JOB_ID` | The parent job's ID, when the job was started by a `trigger` step or `on_merge` |
+| `JIDOKA_PARENT_JOB_URL` | The parent job's page, when the job has a parent and `server.public_url` is set. `jidoka pr open` reads it |
+| `JIDOKA_PART_OF` | The issue the job's work is one part of, in the forms of `JIDOKA_ISSUE`: the issue of the job that planned a linked job, or a planning job's own issue, which then has no `JIDOKA_ISSUE`. Unset when the job's repository is public and the planning job's is not. `jidoka pr open` reads it |
 | `JIDOKA_MERGE_SHA` | The merge commit SHA landed on the base branch, when the job was started by `on_merge` |
 | `JIDOKA_HARNESS` | Effective harness override for the step, when set by the pipeline or step; read by `jidoka agent` |
 | `JIDOKA_MODEL` | Effective model override for the step, when set by the pipeline or step; read by `jidoka agent` |

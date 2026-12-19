@@ -108,6 +108,10 @@ A job's lifecycle, and the store that records it.
   marks and retries rows; the [engine](../engine/AGENTS.md) delivers them. A retry or a drop
   writes only while the row's `next_attempt_at` is still the claim it came from
   (`TestALateRetryOrDropLeavesTheNextClaimStanding`).
+- A linked job's merge owes a `work` row, by its job's key, which the engine sends by looking at
+  whether the work is done. Then it owes the planner's issue one `message` row with a key of its own
+  (`OweComment`), the one row written by a delivery and not with an event: the merge that caused it
+  is already in the log, and the key keeps a second look from owing another.
 - A `webhook` row's payload holds the job's metadata and the gate's static message, never its
   prompt, details or output. A `tracker` row is written only for a job that came from a tracker,
   and `CreateJob` writes the one for a new job's start, because creation is not an event

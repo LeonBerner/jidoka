@@ -657,7 +657,8 @@ test("linked jobs sit under the runs: the job that started this one, and each jo
   });
   const parentHTML = staticView(parentDetail);
   expect(parentHTML).not.toMatch(/data-parent-job/);
-  expect(parentHTML).toMatch(/<section data-linked="true" aria-labelledby="linked-jobs"[^>]*><h2 id="linked-jobs"[^>]*>Linked jobs<\/h2>/);
+  expect(parentHTML).toMatch(/<section data-linked="true" aria-labelledby="linked-jobs"[^>]*><div[^>]*><h2 id="linked-jobs"[^>]*>Linked jobs<\/h2><\/div>/);
+  expect(parentHTML, "jobs that make no pull request have no count").not.toMatch(/data-work-count/);
   expect(parentHTML.indexOf("data-runs") < parentHTML.indexOf("data-linked="), "linked jobs sit under the runs").toBeTruthy();
   expect(parentHTML, "the glossary says linked, not chained").not.toMatch(/[Cc]hain/);
   expect(parentHTML, "no em or en dashes in copy").not.toMatch(/[—–]/);

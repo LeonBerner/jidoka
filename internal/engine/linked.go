@@ -40,6 +40,9 @@ func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, paren
 	if count := runnerv1.CountLinkedJobs(reported.Jobs); count > declared.Max {
 		return nil, &refusedTrigger{step: reported.Step, reason: fmt.Sprintf("%s asks for %d linked jobs, and step %s allows at most %d", declared.From, count, reported.Step, declared.Max)}, nil
 	}
+	if refused, err := e.changedSinceGate(ctx, fac, parent, run, reported); refused != nil || err != nil {
+		return nil, refused, err
+	}
 	if len(reported.Jobs) == 0 {
 		return nil, nil, nil
 	}
