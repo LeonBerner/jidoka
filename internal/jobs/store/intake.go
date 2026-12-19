@@ -49,6 +49,9 @@ type NewJob struct {
 	// replays of that job it is, from 1.
 	ReplayOf string
 	Trial    int
+	// Later are the linked jobs the job starts when its pull request opens or
+	// merges.
+	Later Later
 }
 
 func jobForSourceKey(ctx context.Context, q queries, key string) (Job, error) {
@@ -108,6 +111,13 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		return Job{}, false, fmt.Errorf("runs_on: %w", err)
 	}
 	encodedVars, err := encodeVars(request.Vars)
+	if err != nil {
+		return Job{}, false, err
+	}
+	if eval && !request.Later.IsZero() {
+		return Job{}, false, errors.New("an eval job starts no linked job")
+	}
+	encodedLater, err := encodeLater(request.Later)
 	if err != nil {
 		return Job{}, false, err
 	}
@@ -173,6 +183,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			Trial:           int64(request.Trial),
 			CreatedBy:       request.CreatedBy,
 			ActsFor:         string(request.ActsFor),
+			LaterJobs:       encodedLater,
 			CreatedAt:       database.Stamp(now),
 		}); err != nil {
 			return err

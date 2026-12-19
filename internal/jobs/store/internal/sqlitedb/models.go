@@ -93,6 +93,7 @@ type Job struct {
 	SpentUsd            float64
 	Budget              string
 	OverBudget          string
+	LaterJobs           string
 }
 
 type JobEntry struct {

@@ -357,9 +357,19 @@ func TestOnlyAnOpenRunUsesTheProxy(t *testing.T) {
 	if status, _ := get(t, client, "https://api.example.test/", nil); status != http.StatusOK {
 		t.Fatalf("status = %d", status)
 	}
+	<-w.seen
 	run.Close()
+	// Close ends the run's connections as it returns, but a kept-alive tunnel
+	// may still carry one request before it is torn down. The proxy refuses
+	// that one itself, so either way the host never hears from a closed run.
 	if response, err := client.Get("https://api.example.test/"); err == nil {
-		t.Fatalf("a closed run got %d", response.StatusCode)
+		response.Body.Close()
+		if response.StatusCode != http.StatusForbidden {
+			t.Fatalf("a closed run got %d", response.StatusCode)
+		}
+	}
+	if len(w.seen) != 0 {
+		t.Fatalf("the host was asked %d times after the run closed", len(w.seen))
 	}
 	stranger := w.client(w.proxy.Open(nil))
 	stranger.Transport.(*http.Transport).Proxy = http.ProxyURL(&url.URL{Scheme: "http", Host: w.address})

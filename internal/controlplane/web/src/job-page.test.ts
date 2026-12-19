@@ -652,7 +652,7 @@ test("linked jobs sit under the runs: the job that started this one, and each jo
         gateMessage: "Promote to production?",
         steps: [{ name: "stage", state: StepState.SUCCEEDED, duration: 5000 }, { name: "approve-prod", state: StepState.WAITING }, { name: "prod", state: StepState.PENDING }],
       }),
-      child({ id: "j_child_3", pipeline: "smoke", state: JobState.DONE, title: "Smoke the release", runner: "vm-smoke", triggerOrigin: "start-smoke", summary: "All 42 smoke checks passed.", steps: [{ name: "smoke", state: StepState.SUCCEEDED, duration: 8000 }] }),
+      child({ id: "j_child_3", pipeline: "smoke", state: JobState.DONE, title: "Smoke the release", runner: "vm-smoke", triggerOrigin: "on_pr", summary: "All 42 smoke checks passed.", steps: [{ name: "smoke", state: StepState.SUCCEEDED, duration: 8000 }] }),
     ],
   });
   const parentHTML = staticView(parentDetail);
@@ -673,6 +673,7 @@ test("linked jobs sit under the runs: the job that started this one, and each jo
   expect(linked("j_child_2")).toMatch(/Waiting at <code[^>]*>approve-prod<\/code>: Promote to production\?/);
 
   expect(linked("j_child_3")).toMatch(/Smoke the release<\/p>/);
+  expect(linked("j_child_3")).toMatch(/On pull request/);
   expect(linked("j_child_3")).toMatch(/All 42 smoke checks passed\./);
 
   const childHTML = staticView(getJob({ job: job({ id: "j_child_1", title, repository: "owner/repo", pipeline: "deploy", state: JobState.RUNNING, source: "trigger", parentId: "j_parent", createdBy: "trigger", createdAt: stamp, updatedAt: stamp }) }));

@@ -320,6 +320,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 				SourceURL:   req.SourceURL,
 				By:          req.By,
 				ActsFor:     req.ActsFor,
+				Later:       req.Later,
 			})
 			if errors.Is(err, sources.ErrInvalidRequest) {
 				return tk, created, fmt.Errorf("%w: %w", engine.ErrPermanentTrigger, err)

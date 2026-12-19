@@ -111,6 +111,12 @@ pull request they open, and what runners and forges report.
   `max`. One refused entry starts none of the run's linked jobs and fails the run at the trigger
   step, with no retry and no checkpoint (`TestALinkedJobThatIsRefusedStartsNone`). Each entry's
   place is in its source key (`TestACrashBetweenTwoLinkedJobsStartsEachOnce`).
+- An entry's `on_pr` and `on_merge` entries are checked with it, at every depth, and `max` counts
+  them. Its linked job keeps them (`jobstore.Later`) and starts them through `laterTriggers`: the
+  `on_pr` ones with the run that succeeds with its pull request open, as step triggers, and the
+  `on_merge` ones with the pipeline's `on_merge` rules, wherever a merge is seen. Each must still be
+  the plan's repository or one of its projects, with a pipeline that still exists, when it starts;
+  one that is not is logged and left out (`linked_later_test.go`).
 - A notification carries job metadata and the static gate message only, never prompts, gate
   details or agent output, and it never blocks or fails a job (`notify_test.go`). Its `text`
   escapes `&`, `<` and `>`, so nothing it quotes can mention a channel or make a link

@@ -78,7 +78,8 @@ _Avoid_: sub-job, downstream build
 
 **Trigger**:
 A `trigger:` step or an `on_merge:` rule that starts a linked job. A `trigger:` step with `from`
-starts one for each entry of a file an earlier step wrote.
+starts one for each entry of a file an earlier step wrote. An entry's `on_pr` and `on_merge` list
+the linked jobs its own job starts when its pull request opens or merges.
 _Avoid_: hook, chain (and never for a schedule)
 
 **Schedule**:

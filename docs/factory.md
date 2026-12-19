@@ -556,6 +556,44 @@ The file is a JSON array. Each entry has a `repo` and a `prompt`, and may have a
 - **Load-time checks:** every name in `pipelines` must exist, and counts as an edge for the cycle
   check. Required inputs are checked when the step runs, since the entries give them.
 
+#### Jobs that start when another opens or merges
+
+Some changes have an order: the storefront can use a field only once the payments API has it. An
+entry can hold the entries that start when its pull request merges, under `on_merge`, or when it
+opens, under `on_pr`:
+
+```json
+[
+  {
+    "repo": "acme/payments-api",
+    "prompt": "Add `currency` to GET /prices...",
+    "on_merge": [
+      {"repo": "acme/storefront", "prompt": "Show the currency the API now returns..."}
+    ]
+  }
+]
+```
+
+- **A tree, and no job waits.** The job of each entry starts the entries under it as its own
+  linked jobs. An entry under `on_merge` works as a pipeline's [`on_merge:`](#triggers-and-on_merge)
+  does, on the same event and with the same `JIDOKA_MERGE_SHA`, and a job can have both. An entry
+  under `on_pr` starts when a run of the job succeeds with its pull request open, so the two pull
+  requests are worked on side by side. A job cannot start after two others have both merged.
+- **Checked twice.** The control plane checks every entry, at every depth, as it checks the
+  top ones when the trigger step reports them, and `max` counts them all. A job under another may
+  start days later, so when it starts its repository must still be the plan's repository or one
+  of its projects, and its pipeline must still exist. One that is not is left out and logged, and
+  the ones beside it start. Whether whoever the job acts for may write to its repository is asked
+  then too, as for every linked job.
+- **Kept with the job.** A linked job keeps the entries under it, so a reload or a restart loses
+  nothing. Each one's place is in its source key, so it starts once.
+- **When they do not start.** When a job fails before its pull request opens, is cancelled, or its
+  pull request closes without merging, the entries under `on_merge` do not start, nor those under
+  `on_pr` if it never opened. A person who merges the pull request of a failed job starts the
+  entries under `on_merge`, as a pipeline's `on_merge:` would.
+- **A merge is not a deploy.** If the storefront needs the API to be live, its pipeline has to
+  check it.
+
 ### Worked example: Issue to production
 
 `jidoka init` continues to install only the `default` pipeline. To build an end-to-end
@@ -1654,7 +1692,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | `retry-at` | When to try again, an RFC 3339 time, from a step that exits with status `75` because a [usage limit](#usage-limits) stopped it. The job waits until then and resumes at that step |
 | `checks.json` | What `jidoka check` found: `head`, the commit it ran on, and `checks`, one for each [repository check](#repository-checks) with its `name`, `command`, `result` (`pass` or `fail`), `exit_code` (`-1` when it was stopped or could not run) and `output`, the end of what it printed with the secrets Jidoka knows masked. `output_cut` is `true` when the start is missing: each check keeps at most 16 KiB, and less when the file would pass 64 KiB, the passing checks' first. The `fix-checks` agent reads it |
 | `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
-| `jobs.json` | The linked jobs a [trigger step with `from`](#linked-jobs-from-a-file) starts, usually written by a planning step: a JSON array of entries, each with a `repo`, a `prompt`, and optionally a `title`, a `pipeline` and `vars`. A checkpoint keeps it, and any other file a trigger step's `from` names, so a gate can come between the step that writes it and the trigger |
+| `jobs.json` | The linked jobs a [trigger step with `from`](#linked-jobs-from-a-file) starts, usually written by a planning step: a JSON array of entries, each with a `repo`, a `prompt`, and optionally a `title`, a `pipeline`, `vars`, and the entries that start when its pull request opens (`on_pr`) or merges (`on_merge`). A checkpoint keeps it, and any other file a trigger step's `from` names, so a gate can come between the step that writes it and the trigger |
 | `holdout.json` | What `jidoka holdout` found in an eval job's merge gate run: the `pull_request` its [held-out tests](configuration.md#held-out-tests) came from, the `files`, the `command`, its `exit_code`, whether it `passed` and the end of its `output`. The run reports it, and the eval report and comparison read it |
 
 Steps run headless and nothing can answer a question mid-step (use a [`gate:` step](#approval-gates)

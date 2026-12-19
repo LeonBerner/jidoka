@@ -44,7 +44,8 @@ type RunEnded struct {
 	// Reviews are the people's reviews of a pull request the run merged.
 	Reviews *Reviews
 	// StepTriggers and MergeTriggers say the run has linked jobs to start: from
-	// trigger steps, and from on_merge rules for a pull request it merged.
+	// trigger steps or for the pull request it left open, and from on_merge
+	// rules for a pull request it merged.
 	StepTriggers  bool
 	MergeTriggers bool
 	// MergeGateHead is the head of the pull request the run left open, when

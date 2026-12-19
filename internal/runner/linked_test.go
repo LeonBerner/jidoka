@@ -94,3 +94,22 @@ func TestATriggerFailsOnAFileItCannotUse(t *testing.T) {
 		})
 	}
 }
+
+func TestATriggerPrintsTheJobsThatStartLaterUnderTheirParent(t *testing.T) {
+	got := linkedIntent("jobs.json", []runnerv1.LinkedJob{{
+		Repo: "acme/payments-api", Title: "Return the currency",
+		OnPR:    []runnerv1.LinkedJob{{Repo: "acme/mobile"}},
+		OnMerge: []runnerv1.LinkedJob{{Repo: "acme/storefront", Pipeline: "careful", OnMerge: []runnerv1.LinkedJob{{Repo: "acme/docs"}}}},
+	}})
+	want := `Start 4 linked jobs from jobs.json:
+- acme/payments-api: Return the currency
+  when its pull request opens:
+  - acme/mobile
+  when its pull request merges:
+  - acme/storefront (careful)
+    when its pull request merges:
+    - acme/docs`
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

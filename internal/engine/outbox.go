@@ -221,6 +221,7 @@ func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 		SourceURL:   trigger.SourceURL,
 		By:          trigger.CreatedBy,
 		ActsFor:     trigger.ActsFor,
+		Later:       trigger.Later,
 	})
 	if access.Permanent(err) {
 		return fmt.Errorf("%w: %w", ErrPermanentTrigger, err)

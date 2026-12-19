@@ -66,7 +66,10 @@ linked account may write to the repository
 - A [trigger step with `from`](docs/factory.md#linked-jobs-from-a-file) starts the linked jobs that a
   file a step wrote lists. Jidoka starts them only in the job's own repository and the projects that
   name it as their home repository, only with the pipelines and at most as many as the step says,
-  and asks about each repository as each job starts. A job that acts for the operator, for a tracker
+  and asks about each repository as each job starts. An entry can list jobs that start when its
+  own job's pull request opens or merges. Those are checked with the rest, `max` counts them, and
+  each is checked against the home repository again when it starts, so a project taken out of the
+  home since the plan gets none. A job that acts for the operator, for a tracker
   such as Linear or for an app in `allowed_apps` is not asked about, so for it the projects of the
   home repository are the only limit on where its plan can start work. Text in an issue can steer a
   plan, so put a [gate](docs/factory.md#approval-gates) before such a trigger, and name a project's
