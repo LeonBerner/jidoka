@@ -17,9 +17,11 @@ stores what the web app adds to them.
 - `CheckSkills` and `ParseSkill` in `skills.go`, the one check of a skill. `internal/archtest`
   runs it on the repository's `skills/`.
 - The tables `automations`, `projects` and `factory_snapshots`. A project added in the web app
-  keeps its cap, `max_running_jobs`, its home repository, `home`, and whether it auto-merges,
-  `auto_merge`, in its row (`SetProjectCap`, `SetProjectHome`, `SetProjectAutoMerge`); `config.yaml`
-  holds all three for the projects it lists.
+  keeps its cap, `max_running_jobs`, its home repository, `home`, whether it auto-merges,
+  `auto_merge`, and its `daily_budget` in its row (`SetProjectCap`, `SetProjectHome`,
+  `SetProjectAutoMerge`, `SetProjectDailyBudget`); `config.yaml` holds all four for the projects
+  it lists. A saved automation keeps its `budget` and `daily_budget` as JSON, and a stored budget
+  that caps nothing is refused (`TestSavedBudgetsAreKept`).
 
 ## Invariants
 
@@ -56,7 +58,7 @@ stores what the web app adds to them.
   fills in `ship.DefaultPushGuard`. No field turns off the search for secrets.
 - `budget:` on a pipeline inherits through `extends` unit by unit, as on a step that overrides
   the base's. Only a step that runs a command takes one, and an empty `budget:` is refused
-  (`budget_test.go`).
+  (`budget_test.go`). An automation file takes `budget:` and `daily_budget:` the same way.
 - Every run carries `agents/`, `prompts/`, `scripts/` and `skills/` with one project overlay
   applied, so together with every overlay they stay under 4 MiB.
 - Each folder in `skills/` is a skill, with files at any depth. A factory loads only when each

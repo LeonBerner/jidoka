@@ -51,7 +51,7 @@ func writeFile(t *testing.T, path, content string) {
 var reloadConfig = []string{
 	"server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  run_timeout: 30m\n",
 	"github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n",
-	"projects:\n  owner/alpha:\n    auto_merge: true\n",
+	"projects:\n  owner/alpha:\n    auto_merge: true\n    daily_budget: {usd: 50}\n",
 }
 
 // configYAML is the config.yaml a reloadFixture starts with, with each section
@@ -196,6 +196,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 		"server.queue_timeout: none -> 4h0m0s",
 		"github.handle: jidoka-bot -> new-bot",
 		"projects.owner/alpha.auto_merge: true -> false",
+		"projects.owner/alpha.daily_budget: $50.00 -> no budget",
 		"github.steward_retries: 2 -> 4",
 		"github.review_bots: none -> lint[bot]",
 		"github.repositories: added owner/beta; removed owner/alpha",

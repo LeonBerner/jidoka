@@ -220,3 +220,9 @@ FROM run_stages s JOIN runs r ON r.id = s.run
 WHERE r.ended_at >= sqlc.arg(since) AND s.state <> sqlc.arg(skipped) AND s.agents <> ''
 ORDER BY r.seq, r.id, s.position;
 
+
+-- name: ListSpendSince :many
+-- What the runs of each job that ended at or after a time spent, for a daily budget.
+SELECT job_id, CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens, CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost
+FROM runs WHERE ended_at >= sqlc.arg(since)
+GROUP BY job_id;

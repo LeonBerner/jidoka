@@ -166,6 +166,12 @@ const (
 	// ScopeJob is the job's budget, over its runs since a person last
 	// replied or ran it again.
 	ScopeJob = "job"
+	// ScopeProject and ScopeAutomation are the daily budgets of the job's
+	// project and of the automation that started it, over a UTC day. Only the
+	// control plane holds a run to them, before it starts, so no runner
+	// reports them.
+	ScopeProject    = "project"
+	ScopeAutomation = "automation"
 )
 
 // OverBudget is a cap that a run went past, or that was spent before it
@@ -179,8 +185,8 @@ type OverBudget struct {
 	Step  string  `json:"step,omitempty"`
 }
 
-// Validate refuses a scope or unit this protocol does not name, and amounts
-// below zero.
+// Validate refuses a scope or unit a runner cannot report, and amounts below
+// zero.
 func (o OverBudget) Validate() error {
 	if o.Scope != ScopeStep && o.Scope != ScopeJob {
 		return fmt.Errorf("over budget: unknown scope %q", o.Scope)

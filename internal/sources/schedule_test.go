@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -314,5 +315,23 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	}
 	if got := c.jobs(t); len(got) != 0 {
 		t.Fatalf("disconnected RunNow created jobs: %+v", got)
+	}
+}
+
+// Each job an automation starts gets its budget, and its status shows both of
+// its budgets.
+func TestAnAutomationsJobsGetItsBudget(t *testing.T) {
+	c := newSchedule(t, "0 9 * * *")
+	budget, daily := &runnerv1.Budget{Tokens: new(int64(300_000))}, &runnerv1.Budget{USD: new(20.0)}
+	automations := c.schedule.fileAutomations()
+	automations[0].Budget, automations[0].DailyBudget = budget, daily
+	c.schedule.SetAutomations(automations)
+	job, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{})
+	if err != nil || !created || !runnerv1.BudgetsEqual(job.Budget, budget) {
+		t.Fatalf("job budget = %v, created = %v, err = %v, want %v", job.Budget, created, err, budget)
+	}
+	statuses, err := c.schedule.Status(t.Context())
+	if err != nil || !runnerv1.BudgetsEqual(statuses[0].Budget, budget) || !runnerv1.BudgetsEqual(statuses[0].DailyBudget, daily) {
+		t.Fatalf("statuses = %+v, err = %v", statuses, err)
 	}
 }

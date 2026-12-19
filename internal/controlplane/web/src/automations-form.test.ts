@@ -7,12 +7,12 @@ const pipelines = [
   pipelineSpec({ name: "default", inputs: [] }),
   pipelineSpec({ name: "deploy", inputs: [{ name: "environment", description: "Target" }, { name: "region", defaultValue: "us-east-1" }] }),
 ];
-const saved = automation({ name: "ship", spec: { repository: "acme/web", baseBranch: "develop", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", inputs: { environment: "staging" }, prompt: "Ship it." } });
+const saved = automation({ name: "ship", spec: { repository: "acme/web", baseBranch: "develop", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", inputs: { environment: "staging" }, prompt: "Ship it.", dailyBudget: { usd: 5 } } });
 
 test("a form holds one shape whether it starts empty or from an automation", () => {
-  expect(formFromAutomation(null)).toStrictEqual({ name: "", repository: "", baseBranch: "", pipeline: "", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "" });
+  expect(formFromAutomation(null)).toStrictEqual({ name: "", repository: "", baseBranch: "", pipeline: "", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" } });
   const form = formFromAutomation(saved);
-  expect(form).toStrictEqual({ name: "ship", repository: "acme/web", baseBranch: "develop", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", effort: "", advisor: "", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", inputs: { environment: "staging" }, prompt: "Ship it." });
+  expect(form).toStrictEqual({ name: "ship", repository: "acme/web", baseBranch: "develop", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", effort: "", advisor: "", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", inputs: { environment: "staging" }, prompt: "Ship it.", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "5" } });
   expect(form.inputs, "editing the form leaves the saved automation alone").not.toBe(saved.spec?.inputs);
 });
 

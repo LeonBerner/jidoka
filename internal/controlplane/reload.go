@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
@@ -643,6 +644,9 @@ func diffFactory(prev, next *factory.Factory) []string {
 
 func automationsEqual(a, b factory.Automation) bool {
 	if a.Name != b.Name || a.Repo != b.Repo || a.Pipeline != b.Pipeline || a.Override != b.Override || a.Prompt != b.Prompt || !slices.Equal(a.RunsOn, b.RunsOn) || !maps.Equal(a.Vars, b.Vars) {
+		return false
+	}
+	if !runnerv1.BudgetsEqual(a.Budget, b.Budget) || !runnerv1.BudgetsEqual(a.DailyBudget, b.DailyBudget) {
 		return false
 	}
 	if (a.Cron == nil) != (b.Cron == nil) {

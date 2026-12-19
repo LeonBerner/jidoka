@@ -688,9 +688,9 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
   const capAndActions = (repository: string) => queryAll(`[data-project="${repository}"] td`).slice(2).map(cell => cell.textContent);
   const field = () => query<HTMLInputElement>('input[aria-label="Cap for owner/web"]');
   const save = () => query<HTMLButtonElement>('button[aria-label="Save cap for owner/web"]');
-  expect(queryAll('table[aria-label="Projects"] th').map(head => head.textContent)).toStrictEqual(["Repository", "Source", "Cap", "Actions"]);
-  expect(capAndActions("owner/api"), "config.yaml sets its cap, so there is nothing to type in").toStrictEqual(["1 job at once", "Edit config.yaml to change or remove"]);
-  expect(capAndActions("owner/docs")).toStrictEqual(["No cap", "Edit config.yaml to change or remove"]);
+  expect(queryAll('table[aria-label="Projects"] th').map(head => head.textContent)).toStrictEqual(["Repository", "Source", "Caps", "Actions"]);
+  expect(capAndActions("owner/api"), "config.yaml sets its cap, so there is nothing to type in").toStrictEqual(["1 job at onceNo daily budget", "Edit config.yaml to change or remove"]);
+  expect(capAndActions("owner/docs")).toStrictEqual(["No capNo daily budget", "Edit config.yaml to change or remove"]);
   expect(field().value).toBe("");
   expect(field().placeholder).toBe("No cap");
   expect(save().disabled, "nothing to save yet").toBe(true);
@@ -726,6 +726,48 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
     { repository: "owner/web" },
   ]);
   expect(api.calls(SetupService.method.getSetup).length, "each answer is the new setup, so the page does not ask again").toBe(1);
+});
+
+test("Settings: Projects shows each project's daily budget, and an admin sets and clears the one of a project added in the web app", async () => {
+  const session: Session = { signedIn: true };
+  const projects: c.Friendly<typeof c.ProjectSchema>[] = [
+    { repository: "owner/api", source: c.ProjectSource.CONFIG, dailyBudget: { tokens: 2_000_000n, usd: 50 } },
+    { repository: "owner/web", source: c.ProjectSource.APP, addedBy: "alice" },
+  ];
+  const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
+  const api = appApi(session)
+    .on(SetupService.method.getSetup, () => ({ setup: setup() }))
+    .on(SetupService.method.setProjectDailyBudget, ({ dailyBudget }) => {
+      projects[1] = { ...projects[1], dailyBudget };
+      return { setup: setup() };
+    });
+  await openApp("#/settings/projects");
+  await eventually(() => expect(queryAll("[data-project]").length).toBe(2));
+
+  expect(query('[data-project="owner/api"] [data-daily-budget-line]').textContent, "config.yaml sets it").toBe("2M tokens and $50.00 a day");
+  const dollars = () => query<HTMLInputElement>('input[aria-label="Daily dollars for owner/web"]');
+  const tokens = () => query<HTMLInputElement>('input[aria-label="Daily tokens for owner/web"]');
+  const save = () => query<HTMLButtonElement>('button[aria-label="Save daily budget for owner/web"]');
+  expect(save().disabled, "nothing to save yet").toBe(true);
+
+  await setValue(dollars(), "-1");
+  expect(dollars().getAttribute("aria-invalid")).toBe("true");
+  expect(save().disabled, "a budget starts at 0").toBe(true);
+
+  await setValue(dollars(), "20");
+  await click(save());
+  await eventually(() => expect(save().disabled, "the saved budget is what the fields show").toBe(true));
+  expect(dollars().value).toBe("20");
+  expect(tokens().value).toBe("");
+
+  // Both fields empty is no daily budget.
+  await setValue(dollars(), "");
+  await click(save());
+  await eventually(() => expect(save().disabled).toBe(true));
+  expect(api.calls(SetupService.method.setProjectDailyBudget).map(call => call.wire)).toStrictEqual([
+    { repository: "owner/web", dailyBudget: { usd: 20 } },
+    { repository: "owner/web" },
+  ]);
 });
 
 test("Settings: Projects shows each project's home repository, and an admin sets and clears the one of a project added in the web app", async () => {

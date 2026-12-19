@@ -49,6 +49,9 @@ func TestProjectsRejectWhatIsNotACapOfAListedRepository(t *testing.T) {
 		{"twice", "  octo/app:\n    max_running_jobs: 1\n  OCTO/APP:\n    max_running_jobs: 2\n", "projects names octo/app twice"},
 		{"not a repository", "  octo:\n    max_running_jobs: 1\n", "projects: "},
 		{"unknown key", "  octo/app:\n    max_jobs: 1\n", "max_jobs"},
+		{"empty daily budget", "  octo/app:\n    daily_budget: {}\n", "octo/app.daily_budget: give tokens, usd or both"},
+		{"daily budget below zero", "  octo/app:\n    daily_budget: {usd: -1}\n", "octo/app.daily_budget: usd must be"},
+		{"daily budget in an unknown unit", "  octo/app:\n    daily_budget: {dollars: 5}\n", "dollars"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := loadForges(t, "github:\n  handle: jidoka-bot\n  repositories: [octo/app]\nprojects:\n"+tc.projects)
@@ -111,5 +114,24 @@ projects:
 	}
 	if !loaded.Projects["Octo/App"].AutoMerge || loaded.Projects["octo/site"].AutoMerge || loaded.Projects["octo/docs"].AutoMerge {
 		t.Fatalf("projects = %+v, want only Octo/App to auto-merge", loaded.Projects)
+	}
+}
+
+func TestAProjectsDailyBudgetParses(t *testing.T) {
+	loaded, err := loadForges(t, `github:
+  handle: jidoka-bot
+  repositories: [octo/app]
+projects:
+  octo/app:
+    daily_budget:
+      tokens: 5000000
+      usd: 50
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	budget := loaded.Projects["octo/app"].DailyBudget
+	if budget == nil || budget.Tokens == nil || *budget.Tokens != 5_000_000 || budget.USD == nil || *budget.USD != 50 {
+		t.Fatalf("daily budget = %v, want 5M tokens and $50.00", budget)
 	}
 }

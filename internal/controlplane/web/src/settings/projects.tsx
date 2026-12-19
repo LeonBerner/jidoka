@@ -21,6 +21,7 @@ import { errorText, useSeed, useWrite } from "../query";
 import { sentence } from "../settings";
 import { repoName } from "../setup";
 import { agreementFor, formatPercent, statsView, verdictsLine, type AgreementFigures } from "../stats";
+import { ProjectDailyBudget } from "./daily-budget";
 import { SettingsHead } from "./head";
 import { setupOf, useSetup } from "./use-setup";
 
@@ -179,13 +180,15 @@ function HomeRepository({ project, projects, busy, saving, onSave }: { project: 
   </form>;
 }
 
-function ProjectsTable({ projects, agreement, busy, busyAction, onRemove, onSetCap, onSetHome, onSetAutoMerge }: { projects: Project[]; agreement?: (repository: string) => AgreementFigures; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean>; onSetHome: (repository: string, home: string) => Promise<boolean>; onSetAutoMerge: (repository: string, autoMerge: boolean) => void }) {
+type DailyBudgetSave = (repository: string, budget?: { tokens?: bigint; usd?: number }) => Promise<boolean>;
+
+function ProjectsTable({ projects, agreement, busy, busyAction, onRemove, onSetCap, onSetDailyBudget, onSetHome, onSetAutoMerge }: { projects: Project[]; agreement?: (repository: string) => AgreementFigures; busy: boolean; busyAction: string; onRemove: (repository: string) => void; onSetCap: (repository: string, cap?: number) => Promise<boolean>; onSetDailyBudget: DailyBudgetSave; onSetHome: (repository: string, home: string) => Promise<boolean>; onSetAutoMerge: (repository: string, autoMerge: boolean) => void }) {
   return <Table label="Projects">
     <TableHeader className="static">
       <TableRow>
         <TableHead>Repository</TableHead>
         <TableHead className="max-sm:hidden">Source</TableHead>
-        <TableHead>Cap</TableHead>
+        <TableHead>Caps</TableHead>
         <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
       </TableRow>
     </TableHeader>
@@ -205,9 +208,12 @@ function ProjectsTable({ projects, agreement, busy, busyAction, onRemove, onSetC
           </TableCell>
           <TableCell className="text-text-secondary max-sm:hidden">{source}</TableCell>
           <TableCell className="py-2">
-            {project.source === ProjectSource.APP
-              ? <ProjectCap project={project} busy={busy} saving={busyAction === `cap:${project.repository}`} onSave={onSetCap} />
-              : project.maxRunningJobs === undefined ? "No cap" : jobsAtOnce(project.maxRunningJobs)}
+            <div className="flex flex-col gap-2">
+              {project.source === ProjectSource.APP
+                ? <ProjectCap project={project} busy={busy} saving={busyAction === `cap:${project.repository}`} onSave={onSetCap} />
+                : <span>{project.maxRunningJobs === undefined ? "No cap" : jobsAtOnce(project.maxRunningJobs)}</span>}
+              <ProjectDailyBudget project={project} busy={busy} saving={busyAction === `daily-budget:${project.repository}`} onSave={onSetDailyBudget} />
+            </div>
           </TableCell>
           <TableCell className="py-2 text-right">
             {project.source === ProjectSource.APP
@@ -254,12 +260,14 @@ function useProjectChanges() {
   const setProjectCap = useWrite(SetupService.method.setProjectCap, { invalidates: [] });
   const setProjectHome = useWrite(SetupService.method.setProjectHome, { invalidates: [] });
   const setProjectAutoMerge = useWrite(SetupService.method.setProjectAutoMerge, { invalidates: [] });
+  const setProjectDailyBudget = useWrite(SetupService.method.setProjectDailyBudget, { invalidates: [] });
   const [actionError, setActionError] = useState("");
   const busyAction = addProject.isPending ? "add"
     : removeProject.isPending ? `remove:${removeProject.variables?.repository}`
     : setProjectCap.isPending ? `cap:${setProjectCap.variables?.repository}`
     : setProjectHome.isPending ? `home:${setProjectHome.variables?.repository}`
     : setProjectAutoMerge.isPending ? `auto-merge:${setProjectAutoMerge.variables?.repository}`
+    : setProjectDailyBudget.isPending ? `daily-budget:${setProjectDailyBudget.variables?.repository}`
     : "";
 
   async function change(request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
@@ -282,12 +290,13 @@ function useProjectChanges() {
     setCap: (repository: string, maxRunningJobs?: number) => change(() => setProjectCap.mutateAsync({ repository, maxRunningJobs })),
     setHome: (repository: string, home: string) => change(() => setProjectHome.mutateAsync({ repository, home })),
     setAutoMerge: (repository: string, autoMerge: boolean) => change(() => setProjectAutoMerge.mutateAsync({ repository, autoMerge })),
+    setDailyBudget: ((repository, dailyBudget) => change(() => setProjectDailyBudget.mutateAsync({ repository, dailyBudget }))) as DailyBudgetSave,
   };
 }
 
 export function ProjectsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
-  const { actionError, busyAction, add, remove, setCap, setHome, setAutoMerge } = useProjectChanges();
+  const { actionError, busyAction, add, remove, setCap, setDailyBudget, setHome, setAutoMerge } = useProjectChanges();
   const stats = useQuery(InsightsService.method.getStats, { days: agreementDays }, { select: statsView }).data;
   const busy = Boolean(busyAction);
   const projects = setup?.projects || [];
@@ -312,7 +321,7 @@ export function ProjectsPage() {
       <AddProject busy={busy} adding={busyAction === "add"} onAdd={add} />
       {actionError && <ErrorBanner message={actionError} />}
       {projects.length > 0
-        ? <ProjectsTable projects={projects} agreement={stats && (repository => agreementFor(stats.byRepository, repository))} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetHome={setHome} onSetAutoMerge={setAutoMerge} />
+        ? <ProjectsTable projects={projects} agreement={stats && (repository => agreementFor(stats.byRepository, repository))} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetDailyBudget={setDailyBudget} onSetHome={setHome} onSetAutoMerge={setAutoMerge} />
         : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
     </section>}
   </>;

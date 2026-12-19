@@ -61,6 +61,9 @@ func diffProjects(prev, next map[string]config.Project) []string {
 		if before, after := prev[repository].AutoMerge, next[repository].AutoMerge; before != after {
 			changed = append(changed, fmt.Sprintf("projects.%s.auto_merge: %t -> %t", repository, before, after))
 		}
+		if before, after := prev[repository].DailyBudget.String(), next[repository].DailyBudget.String(); before != after {
+			changed = append(changed, fmt.Sprintf("projects.%s.daily_budget: %s -> %s", repository, before, after))
+		}
 	}
 	return changed
 }

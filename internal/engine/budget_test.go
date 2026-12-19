@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -100,5 +101,87 @@ func TestACompletionOverAnUnknownBudgetIsRefused(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("a completion over a budget of no known scope was accepted")
+	}
+}
+
+// dailyBudgets gives owner/repo a project budget and the automation nightly
+// its own.
+func dailyBudgets(project, automation *runnerv1.Budget) func(context.Context, jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
+	return func(_ context.Context, job jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
+		var mine, its *runnerv1.Budget
+		if job.Repo == "owner/repo" {
+			mine = project
+		}
+		if job.Source == "schedule:nightly" {
+			its = automation
+		}
+		return mine, its, nil
+	}
+}
+
+func spend(t *testing.T, e *Engine, tokens int64, cost float64) {
+	t.Helper()
+	run := assignRun(t, e)
+	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}, Tokens: &tokens, Cost: &cost})
+}
+
+// A project's runs spend from its daily budget, and once today's runs have
+// spent it, a run of the project fails its job before it starts. Another
+// project's runs and yesterday's spend from nothing of it.
+func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
+	e := newEngine(t)
+	e.DailyBudgets = dailyBudgets(&runnerv1.Budget{USD: new(5.0)}, nil)
+	newJob(t, e, jobstore.NewJob{Repo: "owner/other", Title: "elsewhere"})
+	spend(t, e, 100, 9)
+	newJob(t, e, jobstore.NewJob{Title: "first"})
+	spend(t, e, 100, 3)
+	newJob(t, e, jobstore.NewJob{Title: "second"})
+	spend(t, e, 100, 2.5)
+
+	third := newJob(t, e, jobstore.NewJob{Title: "third"})
+	noRunQueued(t, e, "today's runs spent the project's daily budget")
+	got := jobOf(t, e, third.ID)
+	want := &runnerv1.OverBudget{Scope: runnerv1.ScopeProject, Unit: runnerv1.UnitUSD, Limit: 5, Spent: 5.5}
+	if got.State != jobs.Failed || !reflect.DeepEqual(got.OverBudget, want) {
+		t.Fatalf("job = %+v, want failed over %+v", got.Job, want)
+	}
+	if message := lastMessage(t, e, third.ID); message != "Over budget: the project has spent $5.50 of its daily $5.00 today (UTC), so the run did not start. Run again tomorrow, or once someone raises the daily budget." {
+		t.Fatalf("message = %q", message)
+	}
+
+	later(e, 24*time.Hour)
+	tomorrow := newJob(t, e, jobstore.NewJob{Title: "tomorrow"})
+	if run := assignRun(t, e); run.JobID != tomorrow.ID {
+		t.Fatalf("the next day's run is for %s, want %s", run.JobID, tomorrow.ID)
+	}
+}
+
+// An automation's runs spend from its own daily budget, which a job a person
+// started in the same project leaves alone.
+func TestAnAutomationsDailyBudgetStopsOnlyItsJobs(t *testing.T) {
+	e := newEngine(t)
+	e.DailyBudgets = dailyBudgets(nil, &runnerv1.Budget{Tokens: new(int64(1000))})
+	newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Title: "monday"})
+	spend(t, e, 1000, 0)
+
+	nightly := newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Title: "again"})
+	noRunQueued(t, e, "today's runs spent the automation's daily budget")
+	want := &runnerv1.OverBudget{Scope: runnerv1.ScopeAutomation, Unit: runnerv1.UnitTokens, Limit: 1000, Spent: 1000}
+	if got := jobOf(t, e, nightly.ID); got.State != jobs.Failed || !reflect.DeepEqual(got.OverBudget, want) {
+		t.Fatalf("job = %+v, want failed over %+v", got.Job, want)
+	}
+	person := newJob(t, e, jobstore.NewJob{Title: "by hand"})
+	if run := assignRun(t, e); run.JobID != person.ID {
+		t.Fatalf("run is for %s, want the person's job %s", run.JobID, person.ID)
+	}
+}
+
+// An automation's budget caps each of its jobs in place of the pipeline's.
+func TestAnAutomationsBudgetCapsItsJobs(t *testing.T) {
+	e := budgetedEngine(t, 1000)
+	newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Budget: &runnerv1.Budget{Tokens: new(int64(300)), USD: new(1.0)}})
+	run := assignRun(t, e)
+	if want := (&runnerv1.Budget{Tokens: new(int64(300)), USD: new(1.0)}); !reflect.DeepEqual(run.Budget, want) {
+		t.Fatalf("budget = %v, want %v", run.Budget, want)
 	}
 }

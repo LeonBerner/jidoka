@@ -746,8 +746,8 @@ func (q *Queries) InsertEntry(ctx context.Context, arg InsertEntryParams) error 
 }
 
 const insertJob = `-- name: InsertJob :exec
-INSERT INTO jobs(id, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, effort, advisor, runs_on, vars, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, trial, created_by, acts_for, later_jobs, created_at, updated_at)
-VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $27)
+INSERT INTO jobs(id, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, effort, advisor, runs_on, vars, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, trial, created_by, acts_for, later_jobs, budget, created_at, updated_at)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $28)
 `
 
 type InsertJobParams = sqlitedb.InsertJobParams
@@ -780,6 +780,7 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) error {
 		arg.CreatedBy,
 		arg.ActsFor,
 		arg.LaterJobs,
+		arg.Budget,
 		arg.CreatedAt,
 	)
 	return err

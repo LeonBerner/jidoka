@@ -1,6 +1,7 @@
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AutomationForm } from "../automations";
+import { budgetFields } from "../budget";
 import { initialInputValues, pipelineInputs } from "../new-job";
 
 // One form serves the editor and a single run. A run has no name to give and no
@@ -25,6 +26,8 @@ export function formFromAutomation(automation: Automation | null | undefined): A
     timezone: spec?.timezone || "UTC",
     inputs: { ...spec?.inputs },
     prompt: spec?.prompt ?? "",
+    budget: budgetFields(spec?.budget),
+    dailyBudget: budgetFields(spec?.dailyBudget),
   };
 }
 

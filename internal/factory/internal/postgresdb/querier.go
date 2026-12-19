@@ -27,6 +27,7 @@ type Querier interface {
 	LockProjects(ctx context.Context) error
 	SetProjectAutoMerge(ctx context.Context, arg SetProjectAutoMergeParams) (int64, error)
 	SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error)
+	SetProjectDailyBudget(ctx context.Context, arg SetProjectDailyBudgetParams) (int64, error)
 	SetProjectHome(ctx context.Context, arg SetProjectHomeParams) (int64, error)
 	// Takes the row lock, so a prune that meets the row waits for the transaction,
 	// then sees the new used_at and skips the row.

@@ -124,6 +124,14 @@ message AutomationSpec {
   repeated string runs_on = 9;
   // inputs are the values of the pipeline's inputs, by name.
   map<string, string> inputs = 10;
+  // budget caps each job the automation starts, in place of its pipeline's
+  // budget, unit by unit. It is unset to keep the pipeline's. Each unit it sets
+  // must be from 0 up.
+  Budget budget = 13;
+  // daily_budget caps what all the automation's runs may spend in a UTC day.
+  // A run that would start past it fails its job as over budget. It is unset
+  // for no cap.
+  Budget daily_budget = 14;
 }
 
 // LastJob is the job an automation started last and what it reported.

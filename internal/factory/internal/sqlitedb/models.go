@@ -9,22 +9,24 @@ import (
 )
 
 type Automation struct {
-	Name       string
-	Repo       string
-	BaseBranch string
-	Pipeline   string
-	Prompt     string
-	Schedule   string
-	Timezone   string
-	Harness    string
-	Model      string
-	RunsOn     string
-	Vars       string
-	CreatedBy  string
-	CreatedAt  string
-	UpdatedAt  string
-	Effort     string
-	Advisor    string
+	Name        string
+	Repo        string
+	BaseBranch  string
+	Pipeline    string
+	Prompt      string
+	Schedule    string
+	Timezone    string
+	Harness     string
+	Model       string
+	RunsOn      string
+	Vars        string
+	CreatedBy   string
+	CreatedAt   string
+	UpdatedAt   string
+	Effort      string
+	Advisor     string
+	Budget      string
+	DailyBudget string
 }
 
 type Project struct {
@@ -34,4 +36,5 @@ type Project struct {
 	MaxRunningJobs sql.NullInt64
 	Home           string
 	AutoMerge      int64
+	DailyBudget    string
 }

@@ -4,6 +4,7 @@ package jidoka.v1;
 
 import "google/protobuf/duration.proto";
 import "jidoka/v1/access.proto";
+import "jidoka/v1/jobs.proto";
 import "jidoka/v1/pipelines.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
@@ -48,6 +49,16 @@ service SetupService {
   // project itself, or has a home repository, and when the project is another's
   // home repository.
   rpc SetProjectHome(SetProjectHomeRequest) returns (SetProjectHomeResponse) {
+    option (jidoka.v1.access) = ACCESS_ADMIN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+  }
+
+  // SetProjectDailyBudget sets what a project's runs may spend in a UTC day,
+  // or caps nothing. It fails with FAILED_PRECONDITION for a project
+  // config.yaml lists, whose daily budget only config.yaml sets, with NOT_FOUND
+  // for one that is not connected, and with INVALID_ARGUMENT for a budget that
+  // sets no unit or one below zero.
+  rpc SetProjectDailyBudget(SetProjectDailyBudgetRequest) returns (SetProjectDailyBudgetResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
@@ -181,6 +192,9 @@ message Project {
   // merge gate approved at low risk, once their checks pass. False is observe
   // mode: the merge gate comments its verdict and a person merges.
   bool auto_merge = 7;
+  // daily_budget is what the project's runs may spend in a UTC day. It is
+  // unset when nothing caps it.
+  Budget daily_budget = 8;
 }
 
 // AddProjectRequest names the repository to connect.
@@ -223,6 +237,21 @@ message SetProjectHomeRequest {
 
 // SetProjectHomeResponse is the setup after the home repository was set.
 message SetProjectHomeResponse {
+  // setup is the checklist and the repositories as they are now.
+  Setup setup = 1;
+}
+
+// SetProjectDailyBudgetRequest names a project added in the web app and what
+// its runs may spend in a UTC day.
+message SetProjectDailyBudgetRequest {
+  // repository is the repository's name, as GetSetup reports it.
+  string repository = 1;
+  // daily_budget is the cap. It is unset for no cap.
+  Budget daily_budget = 2;
+}
+
+// SetProjectDailyBudgetResponse is the setup after the daily budget was set.
+message SetProjectDailyBudgetResponse {
   // setup is the checklist and the repositories as they are now.
   Setup setup = 1;
 }

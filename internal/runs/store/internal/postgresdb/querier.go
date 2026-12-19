@@ -76,6 +76,8 @@ type Querier interface {
 	// time, whose output is not compacted yet: oldest first, up to a limit.
 	ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
+	// What the runs of each job that ended at or after a time spent, for a daily budget.
+	ListSpendSince(ctx context.Context, since sql.NullString) ([]ListSpendSinceRow, error)
 	// The job IDs are a JSON array. A run that is still going has no end.
 	ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error)
 	ListStepEvents(ctx context.Context, run string) ([]string, error)

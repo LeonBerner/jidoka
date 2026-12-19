@@ -108,6 +108,10 @@ func overBudget(over runnerv1.OverBudget) string {
 	if over.Scope == runnerv1.ScopeStep {
 		whose = "its own"
 	}
+	switch over.Scope {
+	case runnerv1.ScopeProject, runnerv1.ScopeAutomation:
+		return fmt.Sprintf("Over budget: the %s has spent %s of its daily %s today (UTC), so the run did not start. Run again tomorrow, or once someone raises the daily budget.", over.Scope, spent, limit)
+	}
 	if over.Step == "" {
 		return fmt.Sprintf("Over budget: the job has spent %s of its %s, so the run did not start. Run again with a higher budget to carry on.", spent, limit)
 	}

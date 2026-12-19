@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdvisorInput, EffortSelect } from "../agent-option-fields";
 import { harnessLabel } from "../agents";
+import { readOptionalBudget, type BudgetFields } from "../budget";
 import { automationHarnesses } from "../automations";
 import type { DeclaredInput } from "../new-job";
 import { withCurrent } from "./automation-form";
@@ -52,6 +53,23 @@ function PipelineInputs({ prefix, inputs, values, onChange, onShortcut, pending 
           disabled={pending}
         />
       </Field>)}
+    </div>
+  </fieldset>;
+}
+
+// BudgetInputs edits a budget's two units; both empty caps nothing.
+function BudgetInputs({ id, legend, hint, value, onChange, pending }: { id: string; legend: string; hint: string; value: BudgetFields; onChange: (value: BudgetFields) => void; pending: boolean }) {
+  const problem = readOptionalBudget(value).problem;
+  return <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-budget-fields={id}>
+    <legend className="mb-1 p-0 text-sm font-medium text-text-primary">{legend}</legend>
+    <p className="text-xs text-pretty text-text-secondary">{problem ?? hint}</p>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Tokens" optional>
+        <Input id={`${id}-tokens`} value={value.tokens} onChange={(event: ChangeEvent<HTMLInputElement>) => onChange({ ...value, tokens: event.target.value })} inputMode="numeric" autoComplete="off" placeholder="No cap" aria-invalid={Boolean(problem) || undefined} disabled={pending} />
+      </Field>
+      <Field label="Dollars" optional>
+        <Input id={`${id}-usd`} value={value.usd} onChange={(event: ChangeEvent<HTMLInputElement>) => onChange({ ...value, usd: event.target.value })} inputMode="decimal" autoComplete="off" placeholder="No cap" aria-invalid={Boolean(problem) || undefined} disabled={pending} />
+      </Field>
     </div>
   </fieldset>;
 }
@@ -133,6 +151,8 @@ export function AutomationFields({ mode, creating = false, flow, onlineHarnesses
         <Input id={`${prefix}-timezone`} value={form.timezone} onChange={(event: ChangeEvent<HTMLInputElement>) => set("timezone")(event.target.value)} placeholder="UTC" disabled={pending || !form.schedule.trim()} />
       </Field>
     </div>}
+    {editor && <BudgetInputs id={`${prefix}-budget`} legend="Budget per job" hint="Caps each job this automation starts, in place of the pipeline’s budget" value={form.budget} onChange={set("budget")} pending={pending} />}
+    {editor && <BudgetInputs id={`${prefix}-daily-budget`} legend="Daily budget" hint="Caps what all of this automation’s runs spend in a UTC day" value={form.dailyBudget} onChange={set("dailyBudget")} pending={pending} />}
     <Field
       label="Prompt"
       action={editor ? undefined : edited ? <EditedForThisRun onReset={reset} pending={pending} /> : null}

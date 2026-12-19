@@ -31,6 +31,8 @@ The intake: every way a job starts.
   reports the automation paused while that user may not start jobs. A manual run is the
   caller's, so it is not paused (`TestASavedAutomationPausesWhileItsCreatorCannotStartJobs` in
   `internal/controlplane`).
+- Each job an automation starts, scheduled or by hand, carries the automation's `budget`; its
+  `daily_budget` the engine reads through the control plane (`TestAnAutomationsJobsGetItsBudget`).
 - A tracker adapter implements the `tracker.Tracker` port in [`internal/tracker`](../tracker),
   which imports nothing from here.
 - The poller only reads: it starts jobs, runs a job again for a reply, and cancels a job whose

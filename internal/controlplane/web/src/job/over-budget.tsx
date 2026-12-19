@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { JobService, type Budget, type Job, type OverBudget } from "@/gen/jidoka/v1/jobs_pb";
+import { toBudget } from "../budget";
 import { errorText, useWrite } from "../query";
 import { sentence } from "../settings";
 import { formatUSD } from "../stats";
@@ -21,10 +22,17 @@ export function budgetAmount(unit: string, amount: number): string {
   return `${short(amount / 1_000_000)}M tokens`;
 }
 
+// isDaily says the cap is a project's or an automation's daily budget, which a
+// higher budget for the job does not raise.
+export function isDaily(over: OverBudget): boolean {
+  return over.scope === "project" || over.scope === "automation";
+}
+
 // overBudgetLine says what was spent against which cap.
 export function overBudgetLine(over: OverBudget): string {
   const spent = budgetAmount(over.unit, over.spent);
   const limit = budgetAmount(over.unit, over.limit);
+  if (isDaily(over)) return `The ${over.scope} has spent ${spent} of its daily ${limit} today (UTC), so the run did not start.`;
   if (!over.step) return `The job has spent ${spent} of its ${limit}, so the run did not start.`;
   return `${over.step} spent ${spent} of ${over.scope === "step" ? "its own" : "the job's"} ${limit}.`;
 }
@@ -37,23 +45,6 @@ export function raisedBudget(over: OverBudget, budget?: Budget): { tokens: strin
   if (over.unit === "tokens") raised.tokens = String(Math.ceil(over.limit * 2));
   if (over.unit === "usd") raised.usd = (Math.ceil(over.limit * 200) / 100).toFixed(2);
   return raised;
-}
-
-// toBudget reads the dialog's fields; a field left empty keeps that unit as it
-// is. It says what is wrong with a field it cannot read.
-export function toBudget(tokens: string, usd: string): { budget?: { tokens?: bigint; usd?: number }; problem?: string } {
-  const budget: { tokens?: bigint; usd?: number } = {};
-  if (tokens.trim()) {
-    if (!/^\d+$/.test(tokens.trim())) return { problem: "Tokens must be a whole number from 0 up." };
-    budget.tokens = BigInt(tokens.trim());
-  }
-  if (usd.trim()) {
-    const dollars = Number(usd.trim());
-    if (!Number.isFinite(dollars) || dollars < 0) return { problem: "Dollars must be a number from 0 up." };
-    budget.usd = dollars;
-  }
-  if (budget.tokens === undefined && budget.usd === undefined) return { problem: "Give tokens, dollars or both." };
-  return { budget };
 }
 
 // The dialog runs the job again from the step that went over, when its run
@@ -105,8 +96,18 @@ function RaiseBudgetDialog({ job, over, fromStep, onStarted }: { job: Job; over:
   </DialogContent>;
 }
 
+// dailyLine says how a job stopped by a daily budget can run.
+export function dailyLine(over: OverBudget): string {
+  return over.scope === "project"
+    ? "Run it again tomorrow, or once an admin raises the project’s daily budget in Settings."
+    : "Run it again tomorrow, or once someone raises the automation’s daily budget.";
+}
+
+// A daily budget is raised where it is set, not on the job, so a job it
+// stopped gets a line saying so in place of the button.
 export function RaiseBudgetButton({ job, over, fromStep = "", primary = false }: { job: Job; over: OverBudget; fromStep?: string; primary?: boolean }) {
   const [open, setOpen] = useState(false);
+  if (isDaily(over)) return <p className="text-sm text-pretty text-text-secondary" data-daily-budget>{dailyLine(over)}</p>;
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
       <Button size="sm" variant={primary ? "primary" : "secondary"} data-raise-budget>
