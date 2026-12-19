@@ -78,6 +78,42 @@ func forgeHosts(repo forge.RepoRef, endpoint forge.Endpoint) (hosts []string, pl
 	return append(hosts, net.JoinHostPort(strings.ToLower(parsed.Hostname()), port)), plain, nil
 }
 
+// TokenHosts are the hosts a run's forge token is bound to, nil for a run
+// that names no repository, and those the token of each repository in
+// request.Read is bound to, in its order. plain says whether a forge of the
+// run is reached over plain HTTP.
+func TokenHosts(request runnerv1.RunRequest) (token []string, read [][]string, plain bool, err error) {
+	if request.Repository != "" {
+		repo, err := forge.ParseRepo(request.Repository)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		if token, plain, err = forgeHosts(repo, ForgeEndpoint(request, repo)); err != nil {
+			return nil, nil, false, err
+		}
+	}
+	for _, each := range request.Read {
+		repo, err := forge.ParseRepo(each.Repository)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		hosts, overHTTP, err := forgeHosts(repo, readEndpoint(each, repo))
+		if err != nil {
+			return nil, nil, false, err
+		}
+		read, plain = append(read, hosts), plain || overHTTP
+	}
+	return token, read, plain, nil
+}
+
+// ReadsWithFallback reports whether the runner's own GH_TOKEN stands in for
+// the token of a repository the run may read, when it came without one: only
+// on GitHub.
+func ReadsWithFallback(each runnerv1.ReadRepository) bool {
+	repo, err := forge.ParseRepo(each.Repository)
+	return err == nil && readEndpoint(each, repo).Kind == forge.KindGitHub
+}
+
 // Open gives a run placeholders for the configured credentials and for its
 // tokens: token, its forge token, and read, one for each repository in
 // request.Read, as RunTokens gives them. Each has a placeholder of its own, even
@@ -100,35 +136,20 @@ func (c *Credentials) Open(request runnerv1.RunRequest, token string, read []str
 			opened.see(value)
 		}
 	}
-	plain := false
+	tokenHosts, readHosts, plain, err := TokenHosts(request)
+	if err != nil {
+		return nil, err
+	}
 	if request.Repository != "" {
-		repo, err := forge.ParseRepo(request.Repository)
-		if err != nil {
-			return nil, err
-		}
-		hosts, overHTTP, err := forgeHosts(repo, ForgeEndpoint(request, repo))
-		if err != nil {
-			return nil, err
-		}
-		plain = overHTTP
 		opened.Token = egress.NewPlaceholder()
 		opened.SetToken(token)
-		credentials = append(credentials, egress.Credential{Name: "the forge token", Placeholder: opened.Token, Hosts: hosts, Value: opened.currentToken})
+		credentials = append(credentials, egress.Credential{Name: "the forge token", Placeholder: opened.Token, Hosts: tokenHosts, Value: opened.currentToken})
 	}
 	for index, each := range request.Read {
-		repo, err := forge.ParseRepo(each.Repository)
-		if err != nil {
-			return nil, err
-		}
-		hosts, overHTTP, err := forgeHosts(repo, readEndpoint(each, repo))
-		if err != nil {
-			return nil, err
-		}
-		plain = plain || overHTTP
 		placeholder := egress.NewPlaceholder()
 		opened.Read = append(opened.Read, placeholder)
 		opened.setRead(each.Repository, read[index])
-		credentials = append(credentials, egress.Credential{Name: "the token to read " + each.Repository, Placeholder: placeholder, Hosts: hosts, Value: func() (string, error) {
+		credentials = append(credentials, egress.Credential{Name: "the token to read " + each.Repository, Placeholder: placeholder, Hosts: readHosts[index], Value: func() (string, error) {
 			opened.mu.Lock()
 			defer opened.mu.Unlock()
 			return opened.read[each.Repository], nil

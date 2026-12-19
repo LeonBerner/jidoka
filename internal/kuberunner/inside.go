@@ -5,15 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -26,8 +24,8 @@ const SourceDirectory = "/source/repository"
 
 const HomeDirectory = "/home/agent"
 
-// The connector sends the request to the init container without the run's GitHub
-// token.
+// Receive stores the request the connector sends to the init container. It
+// holds placeholders in place of the run's tokens.
 func Receive(input io.Reader, directory string) error {
 	body, err := io.ReadAll(io.LimitReader(input, runner.MaxRequestBytes+1))
 	if err != nil {
@@ -47,46 +45,22 @@ func Receive(input io.Reader, directory string) error {
 	return os.WriteFile(filepath.Join(directory, "ready"), []byte("ready"), 0o600)
 }
 
-// tokenFile holds the run's forge tokens, one to a line, which the connector
-// sends to the agent container once it starts: podTokens. An empty line means the
-// Secret's GH_TOKEN applies.
-const tokenFile = "token"
+// accessFile holds the egress.Access of a build's clone, which the connector
+// sends to the clone's container once it starts: its password picks the run's
+// forge token. The setup that follows has an access of its own, without it.
+const accessFile = "access"
 
-// podTokens are the run's forge token and the token of each repository it may
-// read, in the request's order.
-func podTokens(request runnerv1.RunRequest) string {
-	tokens := []string{request.ForgeToken}
-	for _, each := range request.Read {
-		tokens = append(tokens, each.Token)
-	}
-	return strings.Join(tokens, "\n")
-}
-
-// withPodTokens is the request with the tokens podTokens wrote.
-func withPodTokens(request runnerv1.RunRequest, body string) (runnerv1.RunRequest, error) {
-	tokens := strings.Split(body, "\n")
-	if len(tokens) != len(request.Read)+1 {
-		return request, fmt.Errorf("the run got %d tokens for its repository and the %d it may read", len(tokens), len(request.Read))
-	}
-	request.ForgeToken = strings.TrimSpace(tokens[0])
-	request.Read = slices.Clone(request.Read)
-	for index := range request.Read {
-		request.Read[index].Token = strings.TrimSpace(tokens[index+1])
-	}
-	return request, nil
-}
-
-// ReceiveToken stores the run's forge tokens sent on stdin. It writes a new
-// file and renames it, so a retried send replaces the first.
-func ReceiveToken(input io.Reader, directory string) error {
-	body, err := io.ReadAll(io.LimitReader(input, 4097))
+// ReceiveAccess stores the clone's access sent on stdin. It writes a new file
+// and renames it, so a retried send replaces the first.
+func ReceiveAccess(input io.Reader, directory string) error {
+	body, err := io.ReadAll(io.LimitReader(input, maxAccess+1))
 	if err != nil {
 		return err
 	}
-	if len(body) > 4096 {
-		return errors.New("invalid sandbox token")
+	if len(body) > maxAccess || !json.Valid(body) {
+		return errors.New("invalid sandbox access")
 	}
-	temporary, err := os.CreateTemp(directory, ".token-*")
+	temporary, err := os.CreateTemp(directory, ".access-*")
 	if err != nil {
 		return err
 	}
@@ -95,21 +69,24 @@ func ReceiveToken(input io.Reader, directory string) error {
 		_ = os.Remove(temporary.Name())
 		return err
 	}
-	return os.Rename(temporary.Name(), filepath.Join(directory, tokenFile))
+	return os.Rename(temporary.Name(), filepath.Join(directory, accessFile))
 }
 
-// readToken waits for what podTokens wrote and removes it from the exchange
-// volume, which outlives the steps.
-func readToken(ctx context.Context, exchange string) (string, error) {
-	path := filepath.Join(exchange, tokenFile)
+const maxAccess = 128 << 10
+
+// readAccess waits for the access ReceiveAccess stored and removes it from the
+// exchange volume, which outlives the clone.
+func readAccess(ctx context.Context, exchange string) (egress.Access, error) {
+	var access egress.Access
+	path := filepath.Join(exchange, accessFile)
 	if err := waitFile(ctx, path); err != nil {
-		return "", err
+		return access, err
 	}
 	body, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
+	if err == nil {
+		err = json.Unmarshal(body, &access)
 	}
-	return string(body), os.Remove(path)
+	return access, errors.Join(err, os.Remove(path))
 }
 
 func waitFile(ctx context.Context, path string) error {
@@ -127,28 +104,35 @@ func waitFile(ctx context.Context, path string) error {
 	}
 }
 
-// Prepare runs in the init container, which holds no credentials. It proves the
-// network is locked down before the agent container receives the Secret and
-// the run's GitHub token.
+// Prepare runs in the init container. It proves the network is locked down
+// before any container that runs a step starts.
 func Prepare(ctx context.Context, exchange, source string) error {
 	if err := waitFile(ctx, filepath.Join(exchange, "ready")); err != nil {
 		return err
 	}
-	if err := ProbeNetwork(ctx); err != nil {
+	request, err := readPodRequest(exchange)
+	if err != nil {
+		return err
+	}
+	if err := ProbeNetwork(ctx, request.Access.Proxy); err != nil {
 		return err
 	}
 	return os.MkdirAll(source, 0o700)
 }
 
-// useProxy has what this container runs, a run's steps or a build's clone and
-// setup, use the egress proxy at address and trust its certificate. The proxy
-// signs for every host a credential is bound to, whoever asks.
-func useProxy(ctx context.Context, address string) error {
-	access, err := egress.SharedAccess(ctx, address)
-	if err != nil {
-		return err
+// proxyPassword is the password in access, which the run's output never shows.
+func proxyPassword(access egress.Access) string {
+	proxy, err := url.Parse(access.Proxy)
+	if err != nil || proxy.User == nil {
+		return ""
 	}
-	access.Direct = "localhost,127.0.0.1,::1"
+	password, _ := proxy.User.Password()
+	return password
+}
+
+// useProxy has what this container runs, a run's steps or a build's clone and
+// setup, use the egress proxy through access and trust its certificate.
+func useProxy(access egress.Access) error {
 	encoded, err := json.Marshal(access)
 	if err != nil {
 		return err
@@ -157,25 +141,26 @@ func useProxy(ctx context.Context, address string) error {
 }
 
 // Inside runs in the agent container, whose steps reach HTTPS hosts through
-// proxy. It writes the result and then stays alive until the connector has read it and deletes the Job.
-func Inside(ctx context.Context, proxy, exchange, root, home string) error {
+// the egress proxy. They hold placeholders for the run's tokens and for the
+// credentials in runner.yaml, which the proxy fills in. It writes the result
+// and then stays alive until the connector has read it and deletes the Job.
+func Inside(ctx context.Context, exchange, root, home string) error {
 	request, err := readPodRequest(exchange)
 	if err != nil {
-		return err
-	}
-	tokens, err := readToken(ctx, exchange)
-	if err != nil {
-		return err
-	}
-	if request.RunRequest, err = withPodTokens(request.RunRequest, tokens); err != nil {
 		return err
 	}
 	opening, outcome := howStarted(exchange, request)
 	if err = os.Setenv(runner.WarmEnv, opening); err != nil {
 		return err
 	}
+	for _, entry := range request.Environment {
+		name, placeholder, _ := strings.Cut(entry, "=")
+		if err := os.Setenv(name, placeholder); err != nil {
+			return err
+		}
+	}
 	result := runner.RunResult{State: runner.StateFailed}
-	if err := useProxy(ctx, proxy); err != nil {
+	if err := useProxy(request.Access); err != nil {
 		result.Error = err.Error()
 	} else {
 		result = runner.RunInside(ctx, request.RunRequest, root, home, filepath.Join(exchange, "runtime"))

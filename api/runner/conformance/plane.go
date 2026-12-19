@@ -20,7 +20,11 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-const patience = 30 * time.Second
+// patience is how long the suite waits for a runner. A Kubernetes runner that
+// builds a warm workspace makes some thirty calls to kubectl, which take a
+// second each under the race detector. It stays below the two minutes a
+// cancelled step would sleep.
+const patience = 60 * time.Second
 
 // exchangeStream is the stream number of a message that came in an Exchange.
 const exchangeStream = 0

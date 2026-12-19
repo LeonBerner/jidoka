@@ -139,7 +139,8 @@ func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 		}
 	})
 	images, base := fakeRegistry(t)
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: base, Secret: "jidoka-agent", ProxyURL: "http://egress:3128", WarmRepository: images + "/jidoka-warm"}}
+	fakeEgress(t, state)
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: base, Secret: "jidoka-agent", ProxyURL: "http://" + fakeEgressHost, WarmRepository: images + "/jidoka-warm"}}
 	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -516,7 +517,7 @@ var placeholder = regexp.MustCompile(`^jidoka-placeholder-[0-9a-f]{32}$`)
 
 func keepsTheToken(executor Executor) bool {
 	switch executor.(type) {
-	case *Local, *Docker:
+	case *Local, *Docker, *Kubernetes:
 		return true
 	}
 	return false

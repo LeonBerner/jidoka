@@ -40,7 +40,10 @@ was tried.
   mounts their keys of the Secret. One proxy serves every run, so it cannot hold a run's forge token,
   and a key's placeholder is the same in every run. The network policy says who may use it. Its
   certificate authority lives in memory, so a restart cuts off the runs that are going. Keeping the
-  authority's key in a Secret would avoid that, and leave a key to steal.
+  authority's key in a Secret would avoid that, and leave a key to steal. (Amended by
+  [ADR 0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md): the runner
+  registers each run with the proxy, which then holds the run's forge token and fills in its
+  credentials only for that run, with placeholders of its own.)
 - **It reads only the hosts a credential is bound to.** Every other connection is a tunnel it
   cannot see into.
 - **The runner hides its own environment.** On macOS any process of the same user, a sandboxed
@@ -57,6 +60,7 @@ was tried.
 - A tool that pins certificates, or ignores the proxy variables, sends the placeholder and fails
   to sign in. Such a key has to go in `env`.
 - Steps on Kubernetes still hold their forge token, until the runner can hand the egress proxy a
-  run's token.
+  run's token. (Amended by
+  [ADR 0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md), which does.)
 - Steps on E2B still hold every credential. The sandbox runs outside the runner's network, so it has
   no way to the runner's proxy.

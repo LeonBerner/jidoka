@@ -115,12 +115,11 @@ func RunTokens(request runnerv1.RunRequest, fallback string) (string, []string, 
 	}
 	read := make([]string, len(request.Read))
 	for index, each := range request.Read {
-		repo, err := forge.ParseRepo(each.Repository)
-		if err != nil {
+		if _, err := forge.ParseRepo(each.Repository); err != nil {
 			return "", nil, err
 		}
 		read[index] = each.Token
-		if read[index] == "" && readEndpoint(each, repo).Kind == forge.KindGitHub {
+		if read[index] == "" && ReadsWithFallback(each) {
 			read[index] = fallback
 		}
 		if read[index] == "" {

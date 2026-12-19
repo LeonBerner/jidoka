@@ -34,6 +34,9 @@ type Options struct {
 	// Allowed, when set, are the only hosts runs reach besides their
 	// credentials' hosts: host names, or *.name for any name below one.
 	Allowed []string
+	// Held are the values the proxy reads itself, by name, which a
+	// Registration can bind to hosts for one run.
+	Held map[string]func() (string, error)
 }
 
 // Proxy serves every run of one runner. It reads only the requests to hosts
@@ -50,8 +53,10 @@ type Proxy struct {
 	inner *http.Server
 	read  *queue
 
-	// shared, when set, is the run of every request: see NewShared.
-	shared *Run
+	// shared is a cluster's proxy, whose runs a runner registers: see
+	// NewShared.
+	shared  bool
+	closers []func() error
 
 	mu   sync.Mutex
 	runs map[string]*Run
@@ -75,7 +80,7 @@ func New(options Options) (*Proxy, error) {
 			// Only a credential's host is reached this way, and the operator
 			// or the control plane named it. A shared proxy reaches only
 			// public hosts all the same.
-			return proxy.dial(ctx, address, proxy.shared != nil)
+			return proxy.dial(ctx, address, proxy.shared)
 		},
 		TLSClientConfig:     &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
 		ForceAttemptHTTP2:   true,
@@ -115,6 +120,9 @@ func (p *Proxy) Close() {
 	for _, run := range runs {
 		run.Close()
 	}
+	for _, close := range p.closers {
+		_ = close()
+	}
 	_ = p.outer.Close()
 	_ = p.inner.Close()
 	_ = p.read.Close()
@@ -132,7 +140,11 @@ type Run struct {
 // Open gives a run a password of its own for the proxy, which picks its
 // credentials. No other run or process can use them.
 func (p *Proxy) Open(credentials []Credential) *Run {
-	run := &Run{proxy: p, password: randomHex(), credentials: credentials}
+	return p.open(randomHex(), credentials)
+}
+
+func (p *Proxy) open(password string, credentials []Credential) *Run {
+	run := &Run{proxy: p, password: password, credentials: credentials}
 	run.ctx, run.end = context.WithCancel(context.Background())
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -181,15 +193,15 @@ func (p *Proxy) authenticate(r *http.Request) *Run {
 // ServeHTTP answers a CONNECT for an HTTPS host, and a request for an http://
 // address.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var run *Run
-	if p.shared != nil {
-		if run = p.admitShared(w, r); run == nil {
-			return
-		}
-	} else if run = p.authenticate(r); run == nil {
+	run := p.authenticate(r)
+	if run == nil {
 		// git sends the password only once it is asked for it.
 		w.Header().Set("Proxy-Authenticate", `Basic realm="jidoka"`)
 		http.Error(w, "this proxy serves only the runs of its runner", http.StatusProxyAuthRequired)
+		return
+	}
+	if _, port := hostPort(r.Host, ""); p.shared && (r.Method != http.MethodConnect || port != "443") {
+		http.Error(w, "CONNECT to approved HTTPS destinations only", http.StatusForbidden)
 		return
 	}
 	if r.Method != http.MethodConnect {
@@ -214,9 +226,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			refuseDial(w, err)
 			return
 		}
-		ctx, end := p.tunnelContext(run)
-		defer end()
-		splice(ctx, w, upstream)
+		splice(run.ctx, w, upstream)
 		return
 	}
 	client, buffered, err := accept(w)
@@ -256,7 +266,7 @@ func (p *Proxy) permit(host string) (public bool, err error) {
 	if len(p.options.Allowed) > 0 && !named {
 		return false, errors.New("allowed_hosts does not name this host")
 	}
-	return p.options.PublicOnly && (!named || p.shared != nil), nil
+	return p.options.PublicOnly && (!named || p.shared), nil
 }
 
 // dial connects to address, through the runner's own proxy when it needs one.

@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"os"
-
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/e2brunner"
@@ -28,15 +26,24 @@ func newKubernetesCommand(options *commandOptions) *cobra.Command {
 		return kuberunner.ServeProxy(cmd.Context(), allowed, credentials, options.stderr)
 	}}
 	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "Exact HTTPS destinations allowed by the operator")
-	proxy.Flags().StringArrayVar(&credentials, "credential", nil, "A credential the proxy fills in, as <name>=<host>,<host>")
+	proxy.Flags().StringArrayVar(&credentials, "credential", nil, "The name of a key of the Secret that the proxy fills in")
 	root.AddCommand(proxy)
+	// The runner runs these in the proxy's Pod, through kubectl exec.
+	root.AddCommand(&cobra.Command{Use: "register", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.Register(cmd.Context(), options.stdin, options.stdout)
+	}})
+	root.AddCommand(&cobra.Command{Use: "unregister", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.Unregister(cmd.Context(), options.stdin)
+	}})
 	return root
 }
 
 func newInsideCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{Use: "inside", Hidden: true}
 	root.AddCommand(&cobra.Command{Use: "receive", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error { return kuberunner.Receive(options.stdin, "/exchange") }})
-	root.AddCommand(&cobra.Command{Use: "token", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error { return kuberunner.ReceiveToken(options.stdin, "/exchange") }})
+	root.AddCommand(&cobra.Command{Use: "access", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return kuberunner.ReceiveAccess(options.stdin, "/exchange")
+	}})
 	root.AddCommand(&cobra.Command{Use: "prepare", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return kuberunner.Prepare(cmd.Context(), "/exchange", kuberunner.SourceDirectory)
 	}})
@@ -44,13 +51,13 @@ func newInsideCommand(options *commandOptions) *cobra.Command {
 		return kuberunner.CopyWarm(cmd.Context(), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory, kuberunner.WarmDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "run", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.Inside(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
+		return kuberunner.Inside(cmd.Context(), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "clone", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.Clone(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, runner.WarmCloner{})
+		return kuberunner.Clone(cmd.Context(), "/exchange", kuberunner.SourceDirectory, runner.WarmCloner{})
 	}})
 	root.AddCommand(&cobra.Command{Use: "setup", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		return kuberunner.SetUp(cmd.Context(), os.Getenv("HTTPS_PROXY"), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
+		return kuberunner.SetUp(cmd.Context(), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "export", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
 		return kuberunner.Export(options.stdout, kuberunner.SourceDirectory, kuberunner.HomeDirectory)

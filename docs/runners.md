@@ -616,13 +616,13 @@ kubernetes:
 ```
 
 1. The runner creates a Job for the setup, under gVisor and behind the egress proxy as a run's is.
-   One container clones the repository with the run's token, or with `GH_TOKEN` from the Secret.
-   The setup runs in the next container, which gets neither the token nor anything of `env` or
-   `credentials`.
+   One container clones the repository through the egress proxy, which holds the run's token, or
+   `GH_TOKEN` from the Secret. The setup runs in the next container, which gets neither the token
+   nor anything of `env` or `credentials`.
 2. The runner reads what the setup left out of the Pod and pushes it as it reads: the runner image
    with one more layer. It stores none of it on its own disk.
 3. A run's Pod first runs that image in a container that copies the workspace and home into the
-   run's own volumes, before any credential enters the Pod. The other containers run the runner
+   run's own volumes, before the Pod gets its request or any key of the Secret. The other containers run the runner
    image as always.
 
 The runner needs to pull and push in `warm_repository` and to pull the runner image. It signs in as
@@ -712,9 +712,10 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
 
 2.  Create the one Secret. It holds `GH_TOKEN`, unless the control plane uses a
     [GitHub App](github-app.md), and a key for each name in `credentials` and `env`. The egress
-    proxy waits until it holds every key in `credentials`. Steps get `GH_TOKEN`, the keys in `env`
-    and a [placeholder](credentials.md#keep-keys-out-of-steps) for each credential. A key that
-    `runner.yaml` does not name reaches nothing. Before each run the runner checks
+    proxy waits until it holds every key in `credentials`, and holds `GH_TOKEN` too. Steps get the
+    keys in `env`, and a [placeholder](credentials.md#keep-keys-out-of-steps) for the forge token and
+    each credential, which the proxy fills in for that run alone. A key that `runner.yaml` does not
+    name reaches nothing. Before each run the runner checks
     that the Secret exists and asks only for its name. Kubernetes cannot grant a name-only
     read, so the runner's role may `get` the Secret, and a Job it creates could mount it anyway:
     treat the runner's service account as able to read it.
@@ -732,8 +733,11 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
 
 After you change `credentials`, run `jidoka kubernetes install` again. Until then the runner starts
 no run. A new value in the Secret needs neither: Kubernetes updates the proxy's copy within a minute
-or so. The proxy makes a new certificate when it restarts, which an install can cause, and a run
-that is going then can no longer reach the hosts of `credentials`. Install while no run is going.
+or so. The proxy forgets its runs and makes a new certificate when it restarts, which an install
+can cause, so the runs that are going fail and say why. Install while no run is going.
+
+The runner registers each run with the proxy through `kubectl exec` into the proxy's Pod, so its
+role needs `pods/exec` there, as `deploy/kubernetes/runner-daemon` grants.
 
 Kubernetes runners have no `login` option. The egress proxy allows the model providers, the
 common package registries and GitHub's hosts (`github.com`, `api.github.com`,
