@@ -131,6 +131,9 @@ type RunRequest struct {
 	// Warm, when set, starts the run from a copy of its project's warm
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`
+	// Prices are the factory's prices.yaml. Steps get them as PricesEnv, so
+	// an agent whose harness reports no cost is priced by its tokens.
+	Prices []Price `json:"prices,omitempty"`
 }
 
 // ReadRepository is a repository other than the job's own that a run may read.

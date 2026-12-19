@@ -113,10 +113,11 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		if parsed.Type == "result" {
 			u := parsed.Usage
 			usage = &Usage{
-				Tokens: u.Input + u.Output + u.CacheCreation + u.CacheRead,
-				Cost:   parsed.TotalCost,
-				Input:  tokens(u.Input + u.CacheCreation + u.CacheRead),
-				Output: tokens(u.Output),
+				Tokens:      u.Input + u.Output + u.CacheCreation + u.CacheRead,
+				Cost:        parsed.TotalCost,
+				Input:       tokens(u.Input + u.CacheCreation + u.CacheRead),
+				CachedInput: tokens(u.CacheRead),
+				Output:      tokens(u.Output),
 			}
 		}
 		for _, b := range parsed.Message.Content {

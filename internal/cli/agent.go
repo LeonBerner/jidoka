@@ -30,7 +30,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			"then the agent file's prompt. JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR, when set, " +
 			"override the harness, model, effort and advisor from the agent file. A Claude Code agent runs through claude-agent-acp, " +
 			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
-			"and the tokens and cost the agent reports are recorded, with an estimate at four bytes a token of its context: " +
+			"and the tokens and cost the agent reports are recorded, the tokens priced by JIDOKA_PRICES when its harness reports no cost, with an estimate at four bytes a token of its context: " +
 			"the system prompt, skills/core/SKILL.md, and the CLAUDE.md and AGENTS.md of the workspace and the home repository. It exits with the agent's exit code.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
@@ -72,6 +72,9 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 	}))
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md with JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR applied: %w", name, err)
+	}
+	if agent.Prices, err = runnerv1.ParsePrices(os.Getenv(runnerv1.PricesEnv)); err != nil {
+		return "", "", harness.Agent{}, err
 	}
 	header := fmt.Sprintf("You are working in a clone of %s on branch %s.",
 		os.Getenv("JIDOKA_REPO"), os.Getenv("JIDOKA_BRANCH"))

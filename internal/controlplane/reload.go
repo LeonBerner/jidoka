@@ -619,6 +619,10 @@ func diffFactory(prev, next *factory.Factory) []string {
 		}
 	}
 
+	if !reflect.DeepEqual(prev.Prices, next.Prices) {
+		changed = append(changed, "prices updated")
+	}
+
 	prevAutomations := indexAutomations(prev.Automations)
 	nextAutomations := indexAutomations(next.Automations)
 	for _, name := range sortedUnionKeys(prevAutomations, nextAutomations) {

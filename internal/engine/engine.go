@@ -459,6 +459,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		PushGuard:      &guard,
 		PushAllowedBy:  claim.Job.PushAllowedBy,
 		Warm:           warm,
+		Prices:         cfg.factory.Prices,
 	}, nil
 }
 

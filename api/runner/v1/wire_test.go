@@ -108,6 +108,7 @@ var runRequest = RunRequest{
 		Commit: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
 		Run:    "npm ci\n",
 	},
+	Prices: []Price{{Model: "gpt-5.2-codex", Input: 1.25, CachedInput: new(0.125), Output: 10}},
 }
 
 var completion = Completion{
@@ -129,16 +130,17 @@ var completion = Completion{
 		DurationMillis: 9000,
 		Error:          "exit 1",
 		Agents: []Agent{{
-			Name:          "reviewer",
-			Harness:       "claude",
-			Model:         "opus",
-			Effort:        "high",
-			Advisor:       "fable",
-			StartedAt:     time.Date(2026, 12, 5, 12, 0, 1, 0, time.UTC),
-			EndedAt:       time.Date(2026, 12, 5, 12, 0, 9, 0, time.UTC),
-			InputTokens:   new(int64(1000)),
-			OutputTokens:  new(int64(200)),
-			ContextTokens: 3000,
+			Name:              "reviewer",
+			Harness:           "claude",
+			Model:             "opus",
+			Effort:            "high",
+			Advisor:           "fable",
+			StartedAt:         time.Date(2026, 12, 5, 12, 0, 1, 0, time.UTC),
+			EndedAt:           time.Date(2026, 12, 5, 12, 0, 9, 0, time.UTC),
+			InputTokens:       new(int64(1000)),
+			OutputTokens:      new(int64(200)),
+			CachedInputTokens: new(int64(600)),
+			ContextTokens:     3000,
 			Tools: []ToolCall{{
 				Name:      "Bash",
 				StartedAt: time.Date(2026, 12, 5, 12, 0, 2, 0, time.UTC),

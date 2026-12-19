@@ -67,6 +67,10 @@ agent that speaks ACP.
   `runnerv1.Agent.Repeats` (`TestRepeatsHoldNoInputOrResult`). A call whose result the stream
   lacks counts towards nothing, so such a harness reports no repeat rather than none found
   (`TestEveryHarnessFindsRepeats`). Nothing stops a step for a repeat.
+- A cost the harness reported always stands. Only an agent that reported none, with a split of
+  its input and output tokens, is priced, from `Agent.Prices` by the model the harness reported
+  and then the one the agent asked for, the cached input at its own rate (`recordEnd`,
+  `prices_test.go`). With no price its cost stays unknown.
 - `Run` adds to `usage.json` rather than replacing it, so a step that runs two agents reports
   both (`TestRunAddsUpEveryAgentInAStep`, `TestUsageFileHoldsEachAgentOfAStep`). Tool calls hold
   names, times and a failed flag, never a tool's input, output or error text, and stop at

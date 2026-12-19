@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -27,6 +28,9 @@ var (
 // definition per file and report problems under their label. The rest are
 // files that steps read, reported by path.
 type sourceKind struct {
+	// file is the one file of a kind that is a file at the factory's top,
+	// which has no directory.
+	file      string
 	directory string
 	// pattern matches the name of each file in directory. A nested kind has
 	// none: its files are at any depth in the folders in directory.
@@ -50,6 +54,13 @@ func (k sourceKind) holds(file string) bool {
 
 func (k sourceKind) find(directory string) ([]string, error) {
 	var paths []string
+	if k.file != "" {
+		_, err := os.Lstat(filepath.Join(directory, k.file))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return []string{k.file}, err
+	}
 	if !k.nested {
 		matches, err := filepath.Glob(filepath.Join(directory, k.directory, k.pattern))
 		for _, match := range matches {
@@ -90,6 +101,7 @@ var (
 	promptsKind     = sourceKind{directory: "prompts", pattern: "*.md", carried: true}
 	skillsKind      = sourceKind{directory: "skills", nested: true, carried: true}
 	projectsKind    = sourceKind{directory: "projects", nested: true, carried: true}
+	pricesKind      = sourceKind{file: pricesFile}
 	// sourceKinds is read in this order, so agents are known before pipelines.
 	sourceKinds = []sourceKind{
 		agentsKind,
@@ -99,12 +111,19 @@ var (
 		skillsKind,
 		projectsKind,
 		automationsKind,
+		pricesKind,
 	}
 )
 
 func kindOf(path string) (sourceKind, bool) {
 	directory, file, _ := strings.Cut(path, "/")
 	for _, kind := range sourceKinds {
+		if kind.file != "" {
+			if path == kind.file {
+				return kind, true
+			}
+			continue
+		}
 		if kind.directory == directory && kind.holds(file) {
 			return kind, true
 		}
@@ -152,7 +171,7 @@ func ReadSources(directory string) (map[string]string, error) {
 	for _, kind := range sourceKinds {
 		paths, err := kind.find(directory)
 		if err != nil {
-			return nil, kind.problem(kind.directory, err)
+			return nil, kind.problem(cmp.Or(kind.file, kind.directory), err)
 		}
 		for _, relative := range paths {
 			if err := checkName(kind, relative); err != nil {
@@ -275,6 +294,13 @@ func parse(sources map[string]string) (*Factory, error) {
 	}
 	problems = append(problems, CheckSkills(sources)...)
 	problems = append(problems, factory.checkOverlays())
+	if body, ok := sources[pricesFile]; ok {
+		prices, err := parsePrices(body)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", pricesFile, err))
+		}
+		factory.Prices = prices
+	}
 	problems = append(problems, eachSource(sources, automationsKind, func(name, body string) error {
 		automation, err := parseAutomation(name, body)
 		if err != nil {

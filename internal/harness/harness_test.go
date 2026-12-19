@@ -163,7 +163,7 @@ func TestCodexFormatTurnsEventsIntoLines(t *testing.T) {
 	if out.String() != want {
 		t.Fatalf("output =\n%s\nwant\n%s", out.String(), want)
 	}
-	if usage == nil || usage.Tokens != 150 || usage.Cost != 0 {
+	if usage == nil || usage.Tokens != 150 || usage.Cost != 0 || *usage.CachedInput != 100 {
 		t.Fatalf("usage = %+v", usage)
 	}
 }
@@ -197,7 +197,7 @@ func TestPiFormatTurnsEventsIntoLines(t *testing.T) {
 	if out.String() != want {
 		t.Fatalf("output =\n%s\nwant\n%s", out.String(), want)
 	}
-	if usage == nil || usage.Tokens != 130 || usage.Cost != 0.25 {
+	if usage == nil || usage.Tokens != 130 || usage.Cost != 0.25 || *usage.CachedInput != 5 {
 		t.Fatalf("usage = %+v", usage)
 	}
 }
@@ -236,7 +236,7 @@ func TestAgyFormatTurnsEventsIntoLines(t *testing.T) {
 	if out.String() != want {
 		t.Fatalf("output =\n%s\nwant\n%s", out.String(), want)
 	}
-	if usage == nil || usage.Tokens != 10933+6579 || usage.Cost != 0 || !usage.CostUnknown || usage.Model != "gemini-4-neon-high" {
+	if usage == nil || usage.Tokens != 10933+6579 || usage.Cost != 0 || !usage.CostUnknown || usage.Model != "gemini-4-neon-high" || *usage.CachedInput != 6579 {
 		t.Fatalf("usage = %+v", usage)
 	}
 }

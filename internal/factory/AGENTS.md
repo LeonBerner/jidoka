@@ -8,6 +8,9 @@ stores what the web app adds to them.
 - `internal/factory`: `Load` and `FromSources`, which read and validate a `factory/` directory,
   and `Upgrade`, which installs what `Shipped` holds against the manifest: the starter factory
   from `examples/factory` and each skill's folder from `skills/`.
+- `prices.yaml` (`prices.go`), the price table `jidoka agent` prices an agent's tokens by when
+  its harness reports no cost. It is a source, so a run's snapshot holds it, and not a file a
+  step reads: a run carries it as `RunRequest.Prices`.
 - `ReadSources`, which reads a factory directory's files without parsing them, so the control
   plane can show edits that do not load yet, and `Touched` in `touched.go`, which names the
   pipelines a candidate factory's changes touch and so the ones an eval replays.
