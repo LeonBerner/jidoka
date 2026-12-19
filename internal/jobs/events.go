@@ -51,9 +51,24 @@ type RunEnded struct {
 	// the job's pipeline has a merge gate run and the run that ended was not
 	// one. The job's next run is then the merge gate run, which judges it.
 	MergeGateHead string
-	// Retry is how the job retries after a lost runner or a failed run: as the
-	// pipeline the run was queued with says.
+	// Retry is how the job retries after a lost runner, a failed run or a
+	// usage limit: as the pipeline the run was queued with says.
 	Retry RetryPolicies
+	// UsageLimit is the usage limit that stopped the run's failed step,
+	// FailedStep. Checkpoint says the run saved a checkpoint at that step, to
+	// resume from once the limit resets, and Budget is then the run timeout
+	// left. Nil for any other end.
+	UsageLimit *Limit
+	FailedStep string
+	Checkpoint bool
+}
+
+// Limit is a harness's usage limit, which resets by itself at ResetsAt.
+type Limit struct {
+	// Harness names what hit it as people read it, such as Claude Code. It is
+	// empty when a step asked to wait without naming its harness.
+	Harness  string    `json:"harness,omitempty"`
+	ResetsAt time.Time `json:"resets_at"`
 }
 
 // PR is a pull request as the forge last reported it.

@@ -69,7 +69,8 @@ func (w Wait) String() string {
 }
 
 // WaitReason is one thing that holds a queued job back: NoRunnerOnline,
-// RunnerLacks, ProjectCap, RunnersBusy, RetryBackoff or CandidateUnread.
+// RunnerLacks, ProjectCap, RunnersBusy, RetryBackoff, UsageLimit or
+// CandidateUnread.
 type WaitReason interface {
 	String() string
 	waitReason()
@@ -91,6 +92,13 @@ type RunnersBusy struct{ Runners []string }
 // RetryBackoff is a job that runs again by itself at At.
 type RetryBackoff struct{ At time.Time }
 
+// UsageLimit is a job that waits for a harness's usage limit to reset, and
+// runs again by itself at At. Harness is empty when a step named none.
+type UsageLimit struct {
+	Harness string
+	At      time.Time
+}
+
 // CandidateUnread is an eval job whose candidate factory could not be read
 // yet, so no runner is given its run until it can.
 type CandidateUnread struct{}
@@ -100,6 +108,7 @@ func (RunnerLacks) waitReason()     {}
 func (ProjectCap) waitReason()      {}
 func (RunnersBusy) waitReason()     {}
 func (RetryBackoff) waitReason()    {}
+func (UsageLimit) waitReason()      {}
 func (CandidateUnread) waitReason() {}
 
 func (NoRunnerOnline) String() string { return "no runner was online" }
@@ -110,6 +119,13 @@ func (CandidateUnread) String() string {
 }
 func (r RetryBackoff) String() string {
 	return "it waits to retry until " + r.At.UTC().Format(time.RFC3339)
+}
+func (u UsageLimit) String() string {
+	limit := "a usage limit"
+	if u.Harness != "" {
+		limit = u.Harness + "'s usage limit"
+	}
+	return "it waits for " + limit + " to reset, until " + u.At.UTC().Format(time.RFC3339)
 }
 func (c ProjectCap) String() string {
 	if c.Cap == 1 {
@@ -123,6 +139,9 @@ func (c ProjectCap) String() string {
 // and its project's cap.
 func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
 	if _, waits := e.waitsToRetry(job); waits {
+		if limit := job.UsageLimit; limit != nil {
+			return Wait{Reasons: []WaitReason{UsageLimit{Harness: limit.Harness, At: *job.RetryAt}}}, nil
+		}
 		return Wait{Reasons: []WaitReason{RetryBackoff{At: *job.RetryAt}}}, nil
 	}
 	run, queued, err := e.Runs.QueuedFor(ctx, job.ID)

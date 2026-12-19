@@ -60,7 +60,9 @@ uses it.
   for it (`TestRunOutputAndTheReportHideSecrets`,
   `TestARouteThatIsNotValidSaysWhyAndHidesSecrets`, `TestHeldOutTestOutputHidesSecrets`).
 - Only the step that fails says its push was held: `push-held.json` is removed before each step and
-  read through `readControlBytes` after a failure. `JIDOKA_PUSH_ALLOWED_BY` goes only to the step a
+  read through `readControlBytes` after a failure. So does `retry-at`, which, with the
+  `usage_limit` in `usage.json`, a step that exits 75 reports as `RunResult.UsageLimit`, and only
+  with a reset ahead (`usage_limit.go`, `usage_limit_test.go`). `JIDOKA_PUSH_ALLOWED_BY` goes only to the step a
   run resumes from (`push_guard_test.go`).
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
   pipe on fd 3, and it accepts exactly one `Ship` with no unknown fields. The runner opens the

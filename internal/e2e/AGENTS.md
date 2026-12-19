@@ -37,6 +37,8 @@ End-to-end tests of the whole run path. It holds only tests.
   as its 45 s running out would, so the restarted process leads at once. The wait for checks lasts
   the default PR interval, a minute, so the test takes about that. Both jobs share the one kill so
   the suite pays that wait once.
+- `usage_limit_test.go` waits out a usage limit as a job does, a minute past its reset, so it
+  takes about that.
 - `lost_runner_test.go` runs `jidoka runner start` as a process of its own and kills it with SIGKILL
   in the middle of a run. The step it leaves runs this test binary, since `ps` on macOS hides the
   environment of system programs.

@@ -1574,6 +1574,7 @@ type WaitReason struct {
 	//	*WaitReason_RunnersBusy
 	//	*WaitReason_RetryBackoff
 	//	*WaitReason_CandidateUnread
+	//	*WaitReason_UsageLimit
 	Reason        isWaitReason_Reason `protobuf_oneof:"reason"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1670,6 +1671,15 @@ func (x *WaitReason) GetCandidateUnread() *CandidateUnread {
 	return nil
 }
 
+func (x *WaitReason) GetUsageLimit() *UsageLimit {
+	if x != nil {
+		if x, ok := x.Reason.(*WaitReason_UsageLimit); ok {
+			return x.UsageLimit
+		}
+	}
+	return nil
+}
+
 type isWaitReason_Reason interface {
 	isWaitReason_Reason()
 }
@@ -1709,6 +1719,12 @@ type WaitReason_CandidateUnread struct {
 	CandidateUnread *CandidateUnread `protobuf:"bytes,6,opt,name=candidate_unread,json=candidateUnread,proto3,oneof"`
 }
 
+type WaitReason_UsageLimit struct {
+	// usage_limit is set while the job waits for a harness's usage limit to
+	// reset, before it resumes at the step that hit it.
+	UsageLimit *UsageLimit `protobuf:"bytes,7,opt,name=usage_limit,json=usageLimit,proto3,oneof"`
+}
+
 func (*WaitReason_NoRunnerOnline) isWaitReason_Reason() {}
 
 func (*WaitReason_RunnerLacks) isWaitReason_Reason() {}
@@ -1720,6 +1736,8 @@ func (*WaitReason_RunnersBusy) isWaitReason_Reason() {}
 func (*WaitReason_RetryBackoff) isWaitReason_Reason() {}
 
 func (*WaitReason_CandidateUnread) isWaitReason_Reason() {}
+
+func (*WaitReason_UsageLimit) isWaitReason_Reason() {}
 
 // NoRunnerOnline says no runner is online to take the run.
 type NoRunnerOnline struct {
@@ -2019,6 +2037,62 @@ func (*CandidateUnread) Descriptor() ([]byte, []int) {
 	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{14}
 }
 
+// UsageLimit is a job's wait for a harness's usage limit to reset.
+type UsageLimit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// harness names the harness that hit the limit as people read it, such as
+	// "Claude Code". It is empty when a step asked to wait without naming one.
+	Harness string `protobuf:"bytes,1,opt,name=harness,proto3" json:"harness,omitempty"`
+	// retry_at is when the job runs again by itself, once the limit has reset.
+	RetryAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=retry_at,json=retryAt,proto3" json:"retry_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageLimit) Reset() {
+	*x = UsageLimit{}
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageLimit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageLimit) ProtoMessage() {}
+
+func (x *UsageLimit) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageLimit.ProtoReflect.Descriptor instead.
+func (*UsageLimit) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UsageLimit) GetHarness() string {
+	if x != nil {
+		return x.Harness
+	}
+	return ""
+}
+
+func (x *UsageLimit) GetRetryAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RetryAt
+	}
+	return nil
+}
+
 // Delivery is a message Jidoka sends outside itself for a job, such as a
 // comment on its issue, and has not delivered. Jidoka tries again until the
 // target accepts it or says it never will.
@@ -2047,7 +2121,7 @@ type Delivery struct {
 
 func (x *Delivery) Reset() {
 	*x = Delivery{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[15]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2059,7 +2133,7 @@ func (x *Delivery) String() string {
 func (*Delivery) ProtoMessage() {}
 
 func (x *Delivery) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[15]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2072,7 +2146,7 @@ func (x *Delivery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Delivery.ProtoReflect.Descriptor instead.
 func (*Delivery) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{15}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Delivery) GetKind() string {
@@ -2183,7 +2257,7 @@ type Job struct {
 
 func (x *Job) Reset() {
 	*x = Job{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[16]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2195,7 +2269,7 @@ func (x *Job) String() string {
 func (*Job) ProtoMessage() {}
 
 func (x *Job) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[16]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2208,7 +2282,7 @@ func (x *Job) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Job.ProtoReflect.Descriptor instead.
 func (*Job) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{16}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Job) GetId() string {
@@ -2380,7 +2454,7 @@ type HeldPush struct {
 
 func (x *HeldPush) Reset() {
 	*x = HeldPush{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[17]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2392,7 +2466,7 @@ func (x *HeldPush) String() string {
 func (*HeldPush) ProtoMessage() {}
 
 func (x *HeldPush) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[17]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2405,7 +2479,7 @@ func (x *HeldPush) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPush.ProtoReflect.Descriptor instead.
 func (*HeldPush) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{17}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *HeldPush) GetStep() string {
@@ -2450,7 +2524,7 @@ type Gate struct {
 
 func (x *Gate) Reset() {
 	*x = Gate{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[18]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2462,7 +2536,7 @@ func (x *Gate) String() string {
 func (*Gate) ProtoMessage() {}
 
 func (x *Gate) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[18]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2475,7 +2549,7 @@ func (x *Gate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Gate.ProtoReflect.Descriptor instead.
 func (*Gate) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{18}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Gate) GetStep() string {
@@ -2569,7 +2643,7 @@ type PullRequest struct {
 
 func (x *PullRequest) Reset() {
 	*x = PullRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[19]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2581,7 +2655,7 @@ func (x *PullRequest) String() string {
 func (*PullRequest) ProtoMessage() {}
 
 func (x *PullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[19]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2594,7 +2668,7 @@ func (x *PullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequest.ProtoReflect.Descriptor instead.
 func (*PullRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{19}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PullRequest) GetNumber() int32 {
@@ -2654,7 +2728,7 @@ type MergeGate struct {
 
 func (x *MergeGate) Reset() {
 	*x = MergeGate{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[20]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2666,7 +2740,7 @@ func (x *MergeGate) String() string {
 func (*MergeGate) ProtoMessage() {}
 
 func (x *MergeGate) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[20]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2679,7 +2753,7 @@ func (x *MergeGate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeGate.ProtoReflect.Descriptor instead.
 func (*MergeGate) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{20}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MergeGate) GetDecision() MergeDecision {
@@ -2725,7 +2799,7 @@ type HistoryEntry struct {
 
 func (x *HistoryEntry) Reset() {
 	*x = HistoryEntry{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[21]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2737,7 +2811,7 @@ func (x *HistoryEntry) String() string {
 func (*HistoryEntry) ProtoMessage() {}
 
 func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[21]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2750,7 +2824,7 @@ func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryEntry.ProtoReflect.Descriptor instead.
 func (*HistoryEntry) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{21}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *HistoryEntry) GetId() int64 {
@@ -2857,7 +2931,7 @@ type Run struct {
 
 func (x *Run) Reset() {
 	*x = Run{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[22]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2869,7 +2943,7 @@ func (x *Run) String() string {
 func (*Run) ProtoMessage() {}
 
 func (x *Run) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[22]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2882,7 +2956,7 @@ func (x *Run) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Run.ProtoReflect.Descriptor instead.
 func (*Run) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{22}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Run) GetId() string {
@@ -3043,7 +3117,7 @@ type RunRoute struct {
 
 func (x *RunRoute) Reset() {
 	*x = RunRoute{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[23]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3055,7 +3129,7 @@ func (x *RunRoute) String() string {
 func (*RunRoute) ProtoMessage() {}
 
 func (x *RunRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[23]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3068,7 +3142,7 @@ func (x *RunRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRoute.ProtoReflect.Descriptor instead.
 func (*RunRoute) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{23}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RunRoute) GetPlaybook() string {
@@ -3127,7 +3201,7 @@ type RoutePrinciple struct {
 
 func (x *RoutePrinciple) Reset() {
 	*x = RoutePrinciple{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[24]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3139,7 +3213,7 @@ func (x *RoutePrinciple) String() string {
 func (*RoutePrinciple) ProtoMessage() {}
 
 func (x *RoutePrinciple) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[24]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3152,7 +3226,7 @@ func (x *RoutePrinciple) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoutePrinciple.ProtoReflect.Descriptor instead.
 func (*RoutePrinciple) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{24}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RoutePrinciple) GetName() string {
@@ -3184,7 +3258,7 @@ type RunReport struct {
 
 func (x *RunReport) Reset() {
 	*x = RunReport{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[25]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3196,7 +3270,7 @@ func (x *RunReport) String() string {
 func (*RunReport) ProtoMessage() {}
 
 func (x *RunReport) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[25]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3209,7 +3283,7 @@ func (x *RunReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunReport.ProtoReflect.Descriptor instead.
 func (*RunReport) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{25}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RunReport) GetOutcome() string {
@@ -3274,7 +3348,7 @@ type StepResult struct {
 
 func (x *StepResult) Reset() {
 	*x = StepResult{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[26]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3286,7 +3360,7 @@ func (x *StepResult) String() string {
 func (*StepResult) ProtoMessage() {}
 
 func (x *StepResult) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[26]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3299,7 +3373,7 @@ func (x *StepResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StepResult.ProtoReflect.Descriptor instead.
 func (*StepResult) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{26}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *StepResult) GetName() string {
@@ -3403,7 +3477,7 @@ type ToolRepeat struct {
 
 func (x *ToolRepeat) Reset() {
 	*x = ToolRepeat{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[27]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3415,7 +3489,7 @@ func (x *ToolRepeat) String() string {
 func (*ToolRepeat) ProtoMessage() {}
 
 func (x *ToolRepeat) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[27]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3428,7 +3502,7 @@ func (x *ToolRepeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolRepeat.ProtoReflect.Descriptor instead.
 func (*ToolRepeat) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{27}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ToolRepeat) GetTool() string {
@@ -3465,7 +3539,7 @@ type PipelineStep struct {
 
 func (x *PipelineStep) Reset() {
 	*x = PipelineStep{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[28]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3477,7 +3551,7 @@ func (x *PipelineStep) String() string {
 func (*PipelineStep) ProtoMessage() {}
 
 func (x *PipelineStep) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[28]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3490,7 +3564,7 @@ func (x *PipelineStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineStep.ProtoReflect.Descriptor instead.
 func (*PipelineStep) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{28}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *PipelineStep) GetName() string {
@@ -3532,7 +3606,7 @@ type JobFigures struct {
 
 func (x *JobFigures) Reset() {
 	*x = JobFigures{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[29]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3544,7 +3618,7 @@ func (x *JobFigures) String() string {
 func (*JobFigures) ProtoMessage() {}
 
 func (x *JobFigures) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[29]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3557,7 +3631,7 @@ func (x *JobFigures) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JobFigures.ProtoReflect.Descriptor instead.
 func (*JobFigures) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{29}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *JobFigures) GetFeedbackRounds() int32 {
@@ -3639,7 +3713,7 @@ type ChildJob struct {
 
 func (x *ChildJob) Reset() {
 	*x = ChildJob{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[30]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3651,7 +3725,7 @@ func (x *ChildJob) String() string {
 func (*ChildJob) ProtoMessage() {}
 
 func (x *ChildJob) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[30]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3664,7 +3738,7 @@ func (x *ChildJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChildJob.ProtoReflect.Descriptor instead.
 func (*ChildJob) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{30}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ChildJob) GetId() string {
@@ -3761,7 +3835,7 @@ type ChildStep struct {
 
 func (x *ChildStep) Reset() {
 	*x = ChildStep{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[31]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3773,7 +3847,7 @@ func (x *ChildStep) String() string {
 func (*ChildStep) ProtoMessage() {}
 
 func (x *ChildStep) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[31]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3786,7 +3860,7 @@ func (x *ChildStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChildStep.ProtoReflect.Descriptor instead.
 func (*ChildStep) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{31}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ChildStep) GetName() string {
@@ -3828,7 +3902,7 @@ type CancelJobRequest struct {
 
 func (x *CancelJobRequest) Reset() {
 	*x = CancelJobRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[32]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3840,7 +3914,7 @@ func (x *CancelJobRequest) String() string {
 func (*CancelJobRequest) ProtoMessage() {}
 
 func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[32]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3853,7 +3927,7 @@ func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobRequest.ProtoReflect.Descriptor instead.
 func (*CancelJobRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{32}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CancelJobRequest) GetJobId() string {
@@ -3874,7 +3948,7 @@ type CancelJobResponse struct {
 
 func (x *CancelJobResponse) Reset() {
 	*x = CancelJobResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[33]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3886,7 +3960,7 @@ func (x *CancelJobResponse) String() string {
 func (*CancelJobResponse) ProtoMessage() {}
 
 func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[33]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3899,7 +3973,7 @@ func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobResponse.ProtoReflect.Descriptor instead.
 func (*CancelJobResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{33}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CancelJobResponse) GetJob() *Job {
@@ -3929,7 +4003,7 @@ type RerunJobRequest struct {
 
 func (x *RerunJobRequest) Reset() {
 	*x = RerunJobRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[34]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3941,7 +4015,7 @@ func (x *RerunJobRequest) String() string {
 func (*RerunJobRequest) ProtoMessage() {}
 
 func (x *RerunJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[34]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3954,7 +4028,7 @@ func (x *RerunJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RerunJobRequest.ProtoReflect.Descriptor instead.
 func (*RerunJobRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{34}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RerunJobRequest) GetJobId() string {
@@ -3989,7 +4063,7 @@ type RerunJobResponse struct {
 
 func (x *RerunJobResponse) Reset() {
 	*x = RerunJobResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[35]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4001,7 +4075,7 @@ func (x *RerunJobResponse) String() string {
 func (*RerunJobResponse) ProtoMessage() {}
 
 func (x *RerunJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[35]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4014,7 +4088,7 @@ func (x *RerunJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RerunJobResponse.ProtoReflect.Descriptor instead.
 func (*RerunJobResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{35}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RerunJobResponse) GetJob() *Job {
@@ -4038,7 +4112,7 @@ type ReplyJobRequest struct {
 
 func (x *ReplyJobRequest) Reset() {
 	*x = ReplyJobRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[36]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4050,7 +4124,7 @@ func (x *ReplyJobRequest) String() string {
 func (*ReplyJobRequest) ProtoMessage() {}
 
 func (x *ReplyJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[36]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4063,7 +4137,7 @@ func (x *ReplyJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplyJobRequest.ProtoReflect.Descriptor instead.
 func (*ReplyJobRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{36}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ReplyJobRequest) GetJobId() string {
@@ -4091,7 +4165,7 @@ type ReplyJobResponse struct {
 
 func (x *ReplyJobResponse) Reset() {
 	*x = ReplyJobResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[37]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4103,7 +4177,7 @@ func (x *ReplyJobResponse) String() string {
 func (*ReplyJobResponse) ProtoMessage() {}
 
 func (x *ReplyJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[37]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4116,7 +4190,7 @@ func (x *ReplyJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplyJobResponse.ProtoReflect.Descriptor instead.
 func (*ReplyJobResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{37}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ReplyJobResponse) GetJob() *Job {
@@ -4140,7 +4214,7 @@ type ApproveGateRequest struct {
 
 func (x *ApproveGateRequest) Reset() {
 	*x = ApproveGateRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[38]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4152,7 +4226,7 @@ func (x *ApproveGateRequest) String() string {
 func (*ApproveGateRequest) ProtoMessage() {}
 
 func (x *ApproveGateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[38]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4165,7 +4239,7 @@ func (x *ApproveGateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveGateRequest.ProtoReflect.Descriptor instead.
 func (*ApproveGateRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{38}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ApproveGateRequest) GetJobId() string {
@@ -4193,7 +4267,7 @@ type ApproveGateResponse struct {
 
 func (x *ApproveGateResponse) Reset() {
 	*x = ApproveGateResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[39]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4205,7 +4279,7 @@ func (x *ApproveGateResponse) String() string {
 func (*ApproveGateResponse) ProtoMessage() {}
 
 func (x *ApproveGateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[39]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4218,7 +4292,7 @@ func (x *ApproveGateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveGateResponse.ProtoReflect.Descriptor instead.
 func (*ApproveGateResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{39}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ApproveGateResponse) GetJob() *Job {
@@ -4242,7 +4316,7 @@ type DenyGateRequest struct {
 
 func (x *DenyGateRequest) Reset() {
 	*x = DenyGateRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[40]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4254,7 +4328,7 @@ func (x *DenyGateRequest) String() string {
 func (*DenyGateRequest) ProtoMessage() {}
 
 func (x *DenyGateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[40]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4267,7 +4341,7 @@ func (x *DenyGateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DenyGateRequest.ProtoReflect.Descriptor instead.
 func (*DenyGateRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{40}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *DenyGateRequest) GetJobId() string {
@@ -4295,7 +4369,7 @@ type DenyGateResponse struct {
 
 func (x *DenyGateResponse) Reset() {
 	*x = DenyGateResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[41]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4307,7 +4381,7 @@ func (x *DenyGateResponse) String() string {
 func (*DenyGateResponse) ProtoMessage() {}
 
 func (x *DenyGateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[41]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4320,7 +4394,7 @@ func (x *DenyGateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DenyGateResponse.ProtoReflect.Descriptor instead.
 func (*DenyGateResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{41}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DenyGateResponse) GetJob() *Job {
@@ -4341,7 +4415,7 @@ type MergePullRequestRequest struct {
 
 func (x *MergePullRequestRequest) Reset() {
 	*x = MergePullRequestRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[42]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4353,7 +4427,7 @@ func (x *MergePullRequestRequest) String() string {
 func (*MergePullRequestRequest) ProtoMessage() {}
 
 func (x *MergePullRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[42]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4366,7 +4440,7 @@ func (x *MergePullRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergePullRequestRequest.ProtoReflect.Descriptor instead.
 func (*MergePullRequestRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{42}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *MergePullRequestRequest) GetJobId() string {
@@ -4388,7 +4462,7 @@ type MergePullRequestResponse struct {
 
 func (x *MergePullRequestResponse) Reset() {
 	*x = MergePullRequestResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[43]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4400,7 +4474,7 @@ func (x *MergePullRequestResponse) String() string {
 func (*MergePullRequestResponse) ProtoMessage() {}
 
 func (x *MergePullRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[43]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4413,7 +4487,7 @@ func (x *MergePullRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergePullRequestResponse.ProtoReflect.Descriptor instead.
 func (*MergePullRequestResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{43}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *MergePullRequestResponse) GetJob() *Job {
@@ -4434,7 +4508,7 @@ type DeleteJobRequest struct {
 
 func (x *DeleteJobRequest) Reset() {
 	*x = DeleteJobRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[44]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4446,7 +4520,7 @@ func (x *DeleteJobRequest) String() string {
 func (*DeleteJobRequest) ProtoMessage() {}
 
 func (x *DeleteJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[44]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4459,7 +4533,7 @@ func (x *DeleteJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteJobRequest.ProtoReflect.Descriptor instead.
 func (*DeleteJobRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{44}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DeleteJobRequest) GetJobId() string {
@@ -4478,7 +4552,7 @@ type DeleteJobResponse struct {
 
 func (x *DeleteJobResponse) Reset() {
 	*x = DeleteJobResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[45]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4490,7 +4564,7 @@ func (x *DeleteJobResponse) String() string {
 func (*DeleteJobResponse) ProtoMessage() {}
 
 func (x *DeleteJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[45]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4503,7 +4577,7 @@ func (x *DeleteJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteJobResponse.ProtoReflect.Descriptor instead.
 func (*DeleteJobResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{45}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{46}
 }
 
 // WatchJobsRequest asks for every change to any job.
@@ -4515,7 +4589,7 @@ type WatchJobsRequest struct {
 
 func (x *WatchJobsRequest) Reset() {
 	*x = WatchJobsRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[46]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4527,7 +4601,7 @@ func (x *WatchJobsRequest) String() string {
 func (*WatchJobsRequest) ProtoMessage() {}
 
 func (x *WatchJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[46]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4540,7 +4614,7 @@ func (x *WatchJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobsRequest.ProtoReflect.Descriptor instead.
 func (*WatchJobsRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{46}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{47}
 }
 
 // WatchJobsResponse is one change, the first message, which has no job_id, or a
@@ -4559,7 +4633,7 @@ type WatchJobsResponse struct {
 
 func (x *WatchJobsResponse) Reset() {
 	*x = WatchJobsResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[47]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4571,7 +4645,7 @@ func (x *WatchJobsResponse) String() string {
 func (*WatchJobsResponse) ProtoMessage() {}
 
 func (x *WatchJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[47]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4584,7 +4658,7 @@ func (x *WatchJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobsResponse.ProtoReflect.Descriptor instead.
 func (*WatchJobsResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{47}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *WatchJobsResponse) GetJobId() string {
@@ -4616,7 +4690,7 @@ type WatchJobRequest struct {
 
 func (x *WatchJobRequest) Reset() {
 	*x = WatchJobRequest{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[48]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4628,7 +4702,7 @@ func (x *WatchJobRequest) String() string {
 func (*WatchJobRequest) ProtoMessage() {}
 
 func (x *WatchJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[48]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4641,7 +4715,7 @@ func (x *WatchJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobRequest.ProtoReflect.Descriptor instead.
 func (*WatchJobRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{48}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *WatchJobRequest) GetJobId() string {
@@ -4679,7 +4753,7 @@ type WatchJobResponse struct {
 
 func (x *WatchJobResponse) Reset() {
 	*x = WatchJobResponse{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[49]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4691,7 +4765,7 @@ func (x *WatchJobResponse) String() string {
 func (*WatchJobResponse) ProtoMessage() {}
 
 func (x *WatchJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[49]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4704,7 +4778,7 @@ func (x *WatchJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobResponse.ProtoReflect.Descriptor instead.
 func (*WatchJobResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{49}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *WatchJobResponse) GetSeq() int64 {
@@ -4758,7 +4832,7 @@ type JobEvent struct {
 
 func (x *JobEvent) Reset() {
 	*x = JobEvent{}
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[50]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4770,7 +4844,7 @@ func (x *JobEvent) String() string {
 func (*JobEvent) ProtoMessage() {}
 
 func (x *JobEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_jobs_proto_msgTypes[50]
+	mi := &file_jidoka_v1_jobs_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4783,7 +4857,7 @@ func (x *JobEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JobEvent.ProtoReflect.Descriptor instead.
 func (*JobEvent) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{50}
+	return file_jidoka_v1_jobs_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *JobEvent) GetSeq() int64 {
@@ -4909,7 +4983,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x10\vR\x15waiting_for_harnessesR\x12waiting_for_labelsR\x15waiting_for_isolation\"s\n" +
 	"\tQueueWait\x12/\n" +
 	"\areasons\x18\x01 \x03(\v2\x15.jidoka.v1.WaitReasonR\areasons\x125\n" +
-	"\bfails_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\afailsAt\"\x9a\x03\n" +
+	"\bfails_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\afailsAt\"\xd4\x03\n" +
 	"\n" +
 	"WaitReason\x12E\n" +
 	"\x10no_runner_online\x18\x01 \x01(\v2\x19.jidoka.v1.NoRunnerOnlineH\x00R\x0enoRunnerOnline\x12;\n" +
@@ -4918,7 +4992,9 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"projectCap\x12;\n" +
 	"\frunners_busy\x18\x04 \x01(\v2\x16.jidoka.v1.RunnersBusyH\x00R\vrunnersBusy\x12>\n" +
 	"\rretry_backoff\x18\x05 \x01(\v2\x17.jidoka.v1.RetryBackoffH\x00R\fretryBackoff\x12G\n" +
-	"\x10candidate_unread\x18\x06 \x01(\v2\x1a.jidoka.v1.CandidateUnreadH\x00R\x0fcandidateUnreadB\b\n" +
+	"\x10candidate_unread\x18\x06 \x01(\v2\x1a.jidoka.v1.CandidateUnreadH\x00R\x0fcandidateUnread\x128\n" +
+	"\vusage_limit\x18\a \x01(\v2\x15.jidoka.v1.UsageLimitH\x00R\n" +
+	"usageLimitB\b\n" +
 	"\x06reason\"\x10\n" +
 	"\x0eNoRunnerOnline\"w\n" +
 	"\vRunnerLacks\x12\x1c\n" +
@@ -4936,7 +5012,11 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\arunners\x18\x01 \x03(\tR\arunners\"E\n" +
 	"\fRetryBackoff\x125\n" +
 	"\bretry_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\aretryAt\"\x11\n" +
-	"\x0fCandidateUnread\"\xf3\x01\n" +
+	"\x0fCandidateUnread\"]\n" +
+	"\n" +
+	"UsageLimit\x12\x18\n" +
+	"\aharness\x18\x01 \x01(\tR\aharness\x125\n" +
+	"\bretry_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aretryAt\"\xf3\x01\n" +
 	"\bDelivery\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1a\n" +
 	"\battempts\x18\x02 \x01(\x05R\battempts\x12\x1d\n" +
@@ -5266,7 +5346,7 @@ func file_jidoka_v1_jobs_proto_rawDescGZIP() []byte {
 }
 
 var file_jidoka_v1_jobs_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_jidoka_v1_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_jidoka_v1_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_jidoka_v1_jobs_proto_goTypes = []any{
 	(JobState)(0),                    // 0: jidoka.v1.JobState
 	(RunState)(0),                    // 1: jidoka.v1.RunState
@@ -5294,150 +5374,153 @@ var file_jidoka_v1_jobs_proto_goTypes = []any{
 	(*RunnersBusy)(nil),              // 23: jidoka.v1.RunnersBusy
 	(*RetryBackoff)(nil),             // 24: jidoka.v1.RetryBackoff
 	(*CandidateUnread)(nil),          // 25: jidoka.v1.CandidateUnread
-	(*Delivery)(nil),                 // 26: jidoka.v1.Delivery
-	(*Job)(nil),                      // 27: jidoka.v1.Job
-	(*HeldPush)(nil),                 // 28: jidoka.v1.HeldPush
-	(*Gate)(nil),                     // 29: jidoka.v1.Gate
-	(*PullRequest)(nil),              // 30: jidoka.v1.PullRequest
-	(*MergeGate)(nil),                // 31: jidoka.v1.MergeGate
-	(*HistoryEntry)(nil),             // 32: jidoka.v1.HistoryEntry
-	(*Run)(nil),                      // 33: jidoka.v1.Run
-	(*RunRoute)(nil),                 // 34: jidoka.v1.RunRoute
-	(*RoutePrinciple)(nil),           // 35: jidoka.v1.RoutePrinciple
-	(*RunReport)(nil),                // 36: jidoka.v1.RunReport
-	(*StepResult)(nil),               // 37: jidoka.v1.StepResult
-	(*ToolRepeat)(nil),               // 38: jidoka.v1.ToolRepeat
-	(*PipelineStep)(nil),             // 39: jidoka.v1.PipelineStep
-	(*JobFigures)(nil),               // 40: jidoka.v1.JobFigures
-	(*ChildJob)(nil),                 // 41: jidoka.v1.ChildJob
-	(*ChildStep)(nil),                // 42: jidoka.v1.ChildStep
-	(*CancelJobRequest)(nil),         // 43: jidoka.v1.CancelJobRequest
-	(*CancelJobResponse)(nil),        // 44: jidoka.v1.CancelJobResponse
-	(*RerunJobRequest)(nil),          // 45: jidoka.v1.RerunJobRequest
-	(*RerunJobResponse)(nil),         // 46: jidoka.v1.RerunJobResponse
-	(*ReplyJobRequest)(nil),          // 47: jidoka.v1.ReplyJobRequest
-	(*ReplyJobResponse)(nil),         // 48: jidoka.v1.ReplyJobResponse
-	(*ApproveGateRequest)(nil),       // 49: jidoka.v1.ApproveGateRequest
-	(*ApproveGateResponse)(nil),      // 50: jidoka.v1.ApproveGateResponse
-	(*DenyGateRequest)(nil),          // 51: jidoka.v1.DenyGateRequest
-	(*DenyGateResponse)(nil),         // 52: jidoka.v1.DenyGateResponse
-	(*MergePullRequestRequest)(nil),  // 53: jidoka.v1.MergePullRequestRequest
-	(*MergePullRequestResponse)(nil), // 54: jidoka.v1.MergePullRequestResponse
-	(*DeleteJobRequest)(nil),         // 55: jidoka.v1.DeleteJobRequest
-	(*DeleteJobResponse)(nil),        // 56: jidoka.v1.DeleteJobResponse
-	(*WatchJobsRequest)(nil),         // 57: jidoka.v1.WatchJobsRequest
-	(*WatchJobsResponse)(nil),        // 58: jidoka.v1.WatchJobsResponse
-	(*WatchJobRequest)(nil),          // 59: jidoka.v1.WatchJobRequest
-	(*WatchJobResponse)(nil),         // 60: jidoka.v1.WatchJobResponse
-	(*JobEvent)(nil),                 // 61: jidoka.v1.JobEvent
-	nil,                              // 62: jidoka.v1.CreateJobRequest.InputsEntry
-	nil,                              // 63: jidoka.v1.Job.InputsEntry
-	(*timestamppb.Timestamp)(nil),    // 64: google.protobuf.Timestamp
-	(Isolation)(0),                   // 65: jidoka.v1.Isolation
-	(*durationpb.Duration)(nil),      // 66: google.protobuf.Duration
-	(*AgentRef)(nil),                 // 67: jidoka.v1.AgentRef
+	(*UsageLimit)(nil),               // 26: jidoka.v1.UsageLimit
+	(*Delivery)(nil),                 // 27: jidoka.v1.Delivery
+	(*Job)(nil),                      // 28: jidoka.v1.Job
+	(*HeldPush)(nil),                 // 29: jidoka.v1.HeldPush
+	(*Gate)(nil),                     // 30: jidoka.v1.Gate
+	(*PullRequest)(nil),              // 31: jidoka.v1.PullRequest
+	(*MergeGate)(nil),                // 32: jidoka.v1.MergeGate
+	(*HistoryEntry)(nil),             // 33: jidoka.v1.HistoryEntry
+	(*Run)(nil),                      // 34: jidoka.v1.Run
+	(*RunRoute)(nil),                 // 35: jidoka.v1.RunRoute
+	(*RoutePrinciple)(nil),           // 36: jidoka.v1.RoutePrinciple
+	(*RunReport)(nil),                // 37: jidoka.v1.RunReport
+	(*StepResult)(nil),               // 38: jidoka.v1.StepResult
+	(*ToolRepeat)(nil),               // 39: jidoka.v1.ToolRepeat
+	(*PipelineStep)(nil),             // 40: jidoka.v1.PipelineStep
+	(*JobFigures)(nil),               // 41: jidoka.v1.JobFigures
+	(*ChildJob)(nil),                 // 42: jidoka.v1.ChildJob
+	(*ChildStep)(nil),                // 43: jidoka.v1.ChildStep
+	(*CancelJobRequest)(nil),         // 44: jidoka.v1.CancelJobRequest
+	(*CancelJobResponse)(nil),        // 45: jidoka.v1.CancelJobResponse
+	(*RerunJobRequest)(nil),          // 46: jidoka.v1.RerunJobRequest
+	(*RerunJobResponse)(nil),         // 47: jidoka.v1.RerunJobResponse
+	(*ReplyJobRequest)(nil),          // 48: jidoka.v1.ReplyJobRequest
+	(*ReplyJobResponse)(nil),         // 49: jidoka.v1.ReplyJobResponse
+	(*ApproveGateRequest)(nil),       // 50: jidoka.v1.ApproveGateRequest
+	(*ApproveGateResponse)(nil),      // 51: jidoka.v1.ApproveGateResponse
+	(*DenyGateRequest)(nil),          // 52: jidoka.v1.DenyGateRequest
+	(*DenyGateResponse)(nil),         // 53: jidoka.v1.DenyGateResponse
+	(*MergePullRequestRequest)(nil),  // 54: jidoka.v1.MergePullRequestRequest
+	(*MergePullRequestResponse)(nil), // 55: jidoka.v1.MergePullRequestResponse
+	(*DeleteJobRequest)(nil),         // 56: jidoka.v1.DeleteJobRequest
+	(*DeleteJobResponse)(nil),        // 57: jidoka.v1.DeleteJobResponse
+	(*WatchJobsRequest)(nil),         // 58: jidoka.v1.WatchJobsRequest
+	(*WatchJobsResponse)(nil),        // 59: jidoka.v1.WatchJobsResponse
+	(*WatchJobRequest)(nil),          // 60: jidoka.v1.WatchJobRequest
+	(*WatchJobResponse)(nil),         // 61: jidoka.v1.WatchJobResponse
+	(*JobEvent)(nil),                 // 62: jidoka.v1.JobEvent
+	nil,                              // 63: jidoka.v1.CreateJobRequest.InputsEntry
+	nil,                              // 64: jidoka.v1.Job.InputsEntry
+	(*timestamppb.Timestamp)(nil),    // 65: google.protobuf.Timestamp
+	(Isolation)(0),                   // 66: jidoka.v1.Isolation
+	(*durationpb.Duration)(nil),      // 67: google.protobuf.Duration
+	(*AgentRef)(nil),                 // 68: jidoka.v1.AgentRef
 }
 var file_jidoka_v1_jobs_proto_depIdxs = []int32{
-	62, // 0: jidoka.v1.CreateJobRequest.inputs:type_name -> jidoka.v1.CreateJobRequest.InputsEntry
-	27, // 1: jidoka.v1.CreateJobResponse.job:type_name -> jidoka.v1.Job
+	63, // 0: jidoka.v1.CreateJobRequest.inputs:type_name -> jidoka.v1.CreateJobRequest.InputsEntry
+	28, // 1: jidoka.v1.CreateJobResponse.job:type_name -> jidoka.v1.Job
 	0,  // 2: jidoka.v1.ListJobsRequest.states:type_name -> jidoka.v1.JobState
 	9,  // 3: jidoka.v1.ListJobsRequest.sort:type_name -> jidoka.v1.JobSort
 	10, // 4: jidoka.v1.ListJobsRequest.view:type_name -> jidoka.v1.JobListView
-	27, // 5: jidoka.v1.ListJobsResponse.jobs:type_name -> jidoka.v1.Job
+	28, // 5: jidoka.v1.ListJobsResponse.jobs:type_name -> jidoka.v1.Job
 	15, // 6: jidoka.v1.ListJobsResponse.counts:type_name -> jidoka.v1.JobCounts
-	27, // 7: jidoka.v1.GetJobResponse.job:type_name -> jidoka.v1.Job
-	32, // 8: jidoka.v1.GetJobResponse.history:type_name -> jidoka.v1.HistoryEntry
-	33, // 9: jidoka.v1.GetJobResponse.runs:type_name -> jidoka.v1.Run
-	40, // 10: jidoka.v1.GetJobResponse.figures:type_name -> jidoka.v1.JobFigures
-	39, // 11: jidoka.v1.GetJobResponse.steps:type_name -> jidoka.v1.PipelineStep
-	41, // 12: jidoka.v1.GetJobResponse.children:type_name -> jidoka.v1.ChildJob
-	26, // 13: jidoka.v1.GetJobResponse.deliveries:type_name -> jidoka.v1.Delivery
+	28, // 7: jidoka.v1.GetJobResponse.job:type_name -> jidoka.v1.Job
+	33, // 8: jidoka.v1.GetJobResponse.history:type_name -> jidoka.v1.HistoryEntry
+	34, // 9: jidoka.v1.GetJobResponse.runs:type_name -> jidoka.v1.Run
+	41, // 10: jidoka.v1.GetJobResponse.figures:type_name -> jidoka.v1.JobFigures
+	40, // 11: jidoka.v1.GetJobResponse.steps:type_name -> jidoka.v1.PipelineStep
+	42, // 12: jidoka.v1.GetJobResponse.children:type_name -> jidoka.v1.ChildJob
+	27, // 13: jidoka.v1.GetJobResponse.deliveries:type_name -> jidoka.v1.Delivery
 	18, // 14: jidoka.v1.GetJobResponse.wait:type_name -> jidoka.v1.QueueWait
 	19, // 15: jidoka.v1.QueueWait.reasons:type_name -> jidoka.v1.WaitReason
-	64, // 16: jidoka.v1.QueueWait.fails_at:type_name -> google.protobuf.Timestamp
+	65, // 16: jidoka.v1.QueueWait.fails_at:type_name -> google.protobuf.Timestamp
 	20, // 17: jidoka.v1.WaitReason.no_runner_online:type_name -> jidoka.v1.NoRunnerOnline
 	21, // 18: jidoka.v1.WaitReason.runner_lacks:type_name -> jidoka.v1.RunnerLacks
 	22, // 19: jidoka.v1.WaitReason.project_cap:type_name -> jidoka.v1.ProjectCap
 	23, // 20: jidoka.v1.WaitReason.runners_busy:type_name -> jidoka.v1.RunnersBusy
 	24, // 21: jidoka.v1.WaitReason.retry_backoff:type_name -> jidoka.v1.RetryBackoff
 	25, // 22: jidoka.v1.WaitReason.candidate_unread:type_name -> jidoka.v1.CandidateUnread
-	65, // 23: jidoka.v1.RunnerLacks.isolation:type_name -> jidoka.v1.Isolation
-	64, // 24: jidoka.v1.RetryBackoff.retry_at:type_name -> google.protobuf.Timestamp
-	64, // 25: jidoka.v1.Delivery.next_attempt_at:type_name -> google.protobuf.Timestamp
-	64, // 26: jidoka.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 27: jidoka.v1.Job.state:type_name -> jidoka.v1.JobState
-	63, // 28: jidoka.v1.Job.inputs:type_name -> jidoka.v1.Job.InputsEntry
-	64, // 29: jidoka.v1.Job.created_at:type_name -> google.protobuf.Timestamp
-	64, // 30: jidoka.v1.Job.updated_at:type_name -> google.protobuf.Timestamp
-	29, // 31: jidoka.v1.Job.gate:type_name -> jidoka.v1.Gate
-	30, // 32: jidoka.v1.Job.pull_request:type_name -> jidoka.v1.PullRequest
-	31, // 33: jidoka.v1.Job.merge_gate:type_name -> jidoka.v1.MergeGate
-	28, // 34: jidoka.v1.Job.held_push:type_name -> jidoka.v1.HeldPush
-	64, // 35: jidoka.v1.Gate.waiting_since:type_name -> google.protobuf.Timestamp
-	64, // 36: jidoka.v1.Gate.timeout_at:type_name -> google.protobuf.Timestamp
-	64, // 37: jidoka.v1.Gate.decided_at:type_name -> google.protobuf.Timestamp
-	4,  // 38: jidoka.v1.Gate.decision:type_name -> jidoka.v1.GateDecision
-	5,  // 39: jidoka.v1.PullRequest.state:type_name -> jidoka.v1.PullRequestState
-	64, // 40: jidoka.v1.PullRequest.state_changed_at:type_name -> google.protobuf.Timestamp
-	6,  // 41: jidoka.v1.MergeGate.decision:type_name -> jidoka.v1.MergeDecision
-	7,  // 42: jidoka.v1.MergeGate.risk:type_name -> jidoka.v1.MergeRisk
-	8,  // 43: jidoka.v1.HistoryEntry.kind:type_name -> jidoka.v1.HistoryKind
-	64, // 44: jidoka.v1.HistoryEntry.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 45: jidoka.v1.Run.state:type_name -> jidoka.v1.RunState
-	36, // 46: jidoka.v1.Run.report:type_name -> jidoka.v1.RunReport
-	37, // 47: jidoka.v1.Run.steps:type_name -> jidoka.v1.StepResult
-	64, // 48: jidoka.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	64, // 49: jidoka.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
-	34, // 50: jidoka.v1.Run.route:type_name -> jidoka.v1.RunRoute
-	35, // 51: jidoka.v1.RunRoute.principles:type_name -> jidoka.v1.RoutePrinciple
-	3,  // 52: jidoka.v1.StepResult.kind:type_name -> jidoka.v1.StepKind
-	2,  // 53: jidoka.v1.StepResult.state:type_name -> jidoka.v1.StepState
-	66, // 54: jidoka.v1.StepResult.duration:type_name -> google.protobuf.Duration
-	67, // 55: jidoka.v1.StepResult.agents:type_name -> jidoka.v1.AgentRef
-	38, // 56: jidoka.v1.StepResult.repeats:type_name -> jidoka.v1.ToolRepeat
-	67, // 57: jidoka.v1.PipelineStep.agents:type_name -> jidoka.v1.AgentRef
-	66, // 58: jidoka.v1.JobFigures.elapsed:type_name -> google.protobuf.Duration
-	0,  // 59: jidoka.v1.ChildJob.state:type_name -> jidoka.v1.JobState
-	42, // 60: jidoka.v1.ChildJob.steps:type_name -> jidoka.v1.ChildStep
-	2,  // 61: jidoka.v1.ChildStep.state:type_name -> jidoka.v1.StepState
-	66, // 62: jidoka.v1.ChildStep.duration:type_name -> google.protobuf.Duration
-	27, // 63: jidoka.v1.CancelJobResponse.job:type_name -> jidoka.v1.Job
-	27, // 64: jidoka.v1.RerunJobResponse.job:type_name -> jidoka.v1.Job
-	27, // 65: jidoka.v1.ReplyJobResponse.job:type_name -> jidoka.v1.Job
-	27, // 66: jidoka.v1.ApproveGateResponse.job:type_name -> jidoka.v1.Job
-	27, // 67: jidoka.v1.DenyGateResponse.job:type_name -> jidoka.v1.Job
-	27, // 68: jidoka.v1.MergePullRequestResponse.job:type_name -> jidoka.v1.Job
-	61, // 69: jidoka.v1.WatchJobResponse.event:type_name -> jidoka.v1.JobEvent
-	64, // 70: jidoka.v1.JobEvent.at:type_name -> google.protobuf.Timestamp
-	11, // 71: jidoka.v1.JobService.CreateJob:input_type -> jidoka.v1.CreateJobRequest
-	13, // 72: jidoka.v1.JobService.ListJobs:input_type -> jidoka.v1.ListJobsRequest
-	16, // 73: jidoka.v1.JobService.GetJob:input_type -> jidoka.v1.GetJobRequest
-	43, // 74: jidoka.v1.JobService.CancelJob:input_type -> jidoka.v1.CancelJobRequest
-	45, // 75: jidoka.v1.JobService.RerunJob:input_type -> jidoka.v1.RerunJobRequest
-	47, // 76: jidoka.v1.JobService.ReplyJob:input_type -> jidoka.v1.ReplyJobRequest
-	49, // 77: jidoka.v1.JobService.ApproveGate:input_type -> jidoka.v1.ApproveGateRequest
-	51, // 78: jidoka.v1.JobService.DenyGate:input_type -> jidoka.v1.DenyGateRequest
-	53, // 79: jidoka.v1.JobService.MergePullRequest:input_type -> jidoka.v1.MergePullRequestRequest
-	55, // 80: jidoka.v1.JobService.DeleteJob:input_type -> jidoka.v1.DeleteJobRequest
-	57, // 81: jidoka.v1.JobService.WatchJobs:input_type -> jidoka.v1.WatchJobsRequest
-	59, // 82: jidoka.v1.JobService.WatchJob:input_type -> jidoka.v1.WatchJobRequest
-	12, // 83: jidoka.v1.JobService.CreateJob:output_type -> jidoka.v1.CreateJobResponse
-	14, // 84: jidoka.v1.JobService.ListJobs:output_type -> jidoka.v1.ListJobsResponse
-	17, // 85: jidoka.v1.JobService.GetJob:output_type -> jidoka.v1.GetJobResponse
-	44, // 86: jidoka.v1.JobService.CancelJob:output_type -> jidoka.v1.CancelJobResponse
-	46, // 87: jidoka.v1.JobService.RerunJob:output_type -> jidoka.v1.RerunJobResponse
-	48, // 88: jidoka.v1.JobService.ReplyJob:output_type -> jidoka.v1.ReplyJobResponse
-	50, // 89: jidoka.v1.JobService.ApproveGate:output_type -> jidoka.v1.ApproveGateResponse
-	52, // 90: jidoka.v1.JobService.DenyGate:output_type -> jidoka.v1.DenyGateResponse
-	54, // 91: jidoka.v1.JobService.MergePullRequest:output_type -> jidoka.v1.MergePullRequestResponse
-	56, // 92: jidoka.v1.JobService.DeleteJob:output_type -> jidoka.v1.DeleteJobResponse
-	58, // 93: jidoka.v1.JobService.WatchJobs:output_type -> jidoka.v1.WatchJobsResponse
-	60, // 94: jidoka.v1.JobService.WatchJob:output_type -> jidoka.v1.WatchJobResponse
-	83, // [83:95] is the sub-list for method output_type
-	71, // [71:83] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	26, // 23: jidoka.v1.WaitReason.usage_limit:type_name -> jidoka.v1.UsageLimit
+	66, // 24: jidoka.v1.RunnerLacks.isolation:type_name -> jidoka.v1.Isolation
+	65, // 25: jidoka.v1.RetryBackoff.retry_at:type_name -> google.protobuf.Timestamp
+	65, // 26: jidoka.v1.UsageLimit.retry_at:type_name -> google.protobuf.Timestamp
+	65, // 27: jidoka.v1.Delivery.next_attempt_at:type_name -> google.protobuf.Timestamp
+	65, // 28: jidoka.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
+	0,  // 29: jidoka.v1.Job.state:type_name -> jidoka.v1.JobState
+	64, // 30: jidoka.v1.Job.inputs:type_name -> jidoka.v1.Job.InputsEntry
+	65, // 31: jidoka.v1.Job.created_at:type_name -> google.protobuf.Timestamp
+	65, // 32: jidoka.v1.Job.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 33: jidoka.v1.Job.gate:type_name -> jidoka.v1.Gate
+	31, // 34: jidoka.v1.Job.pull_request:type_name -> jidoka.v1.PullRequest
+	32, // 35: jidoka.v1.Job.merge_gate:type_name -> jidoka.v1.MergeGate
+	29, // 36: jidoka.v1.Job.held_push:type_name -> jidoka.v1.HeldPush
+	65, // 37: jidoka.v1.Gate.waiting_since:type_name -> google.protobuf.Timestamp
+	65, // 38: jidoka.v1.Gate.timeout_at:type_name -> google.protobuf.Timestamp
+	65, // 39: jidoka.v1.Gate.decided_at:type_name -> google.protobuf.Timestamp
+	4,  // 40: jidoka.v1.Gate.decision:type_name -> jidoka.v1.GateDecision
+	5,  // 41: jidoka.v1.PullRequest.state:type_name -> jidoka.v1.PullRequestState
+	65, // 42: jidoka.v1.PullRequest.state_changed_at:type_name -> google.protobuf.Timestamp
+	6,  // 43: jidoka.v1.MergeGate.decision:type_name -> jidoka.v1.MergeDecision
+	7,  // 44: jidoka.v1.MergeGate.risk:type_name -> jidoka.v1.MergeRisk
+	8,  // 45: jidoka.v1.HistoryEntry.kind:type_name -> jidoka.v1.HistoryKind
+	65, // 46: jidoka.v1.HistoryEntry.created_at:type_name -> google.protobuf.Timestamp
+	1,  // 47: jidoka.v1.Run.state:type_name -> jidoka.v1.RunState
+	37, // 48: jidoka.v1.Run.report:type_name -> jidoka.v1.RunReport
+	38, // 49: jidoka.v1.Run.steps:type_name -> jidoka.v1.StepResult
+	65, // 50: jidoka.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	65, // 51: jidoka.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
+	35, // 52: jidoka.v1.Run.route:type_name -> jidoka.v1.RunRoute
+	36, // 53: jidoka.v1.RunRoute.principles:type_name -> jidoka.v1.RoutePrinciple
+	3,  // 54: jidoka.v1.StepResult.kind:type_name -> jidoka.v1.StepKind
+	2,  // 55: jidoka.v1.StepResult.state:type_name -> jidoka.v1.StepState
+	67, // 56: jidoka.v1.StepResult.duration:type_name -> google.protobuf.Duration
+	68, // 57: jidoka.v1.StepResult.agents:type_name -> jidoka.v1.AgentRef
+	39, // 58: jidoka.v1.StepResult.repeats:type_name -> jidoka.v1.ToolRepeat
+	68, // 59: jidoka.v1.PipelineStep.agents:type_name -> jidoka.v1.AgentRef
+	67, // 60: jidoka.v1.JobFigures.elapsed:type_name -> google.protobuf.Duration
+	0,  // 61: jidoka.v1.ChildJob.state:type_name -> jidoka.v1.JobState
+	43, // 62: jidoka.v1.ChildJob.steps:type_name -> jidoka.v1.ChildStep
+	2,  // 63: jidoka.v1.ChildStep.state:type_name -> jidoka.v1.StepState
+	67, // 64: jidoka.v1.ChildStep.duration:type_name -> google.protobuf.Duration
+	28, // 65: jidoka.v1.CancelJobResponse.job:type_name -> jidoka.v1.Job
+	28, // 66: jidoka.v1.RerunJobResponse.job:type_name -> jidoka.v1.Job
+	28, // 67: jidoka.v1.ReplyJobResponse.job:type_name -> jidoka.v1.Job
+	28, // 68: jidoka.v1.ApproveGateResponse.job:type_name -> jidoka.v1.Job
+	28, // 69: jidoka.v1.DenyGateResponse.job:type_name -> jidoka.v1.Job
+	28, // 70: jidoka.v1.MergePullRequestResponse.job:type_name -> jidoka.v1.Job
+	62, // 71: jidoka.v1.WatchJobResponse.event:type_name -> jidoka.v1.JobEvent
+	65, // 72: jidoka.v1.JobEvent.at:type_name -> google.protobuf.Timestamp
+	11, // 73: jidoka.v1.JobService.CreateJob:input_type -> jidoka.v1.CreateJobRequest
+	13, // 74: jidoka.v1.JobService.ListJobs:input_type -> jidoka.v1.ListJobsRequest
+	16, // 75: jidoka.v1.JobService.GetJob:input_type -> jidoka.v1.GetJobRequest
+	44, // 76: jidoka.v1.JobService.CancelJob:input_type -> jidoka.v1.CancelJobRequest
+	46, // 77: jidoka.v1.JobService.RerunJob:input_type -> jidoka.v1.RerunJobRequest
+	48, // 78: jidoka.v1.JobService.ReplyJob:input_type -> jidoka.v1.ReplyJobRequest
+	50, // 79: jidoka.v1.JobService.ApproveGate:input_type -> jidoka.v1.ApproveGateRequest
+	52, // 80: jidoka.v1.JobService.DenyGate:input_type -> jidoka.v1.DenyGateRequest
+	54, // 81: jidoka.v1.JobService.MergePullRequest:input_type -> jidoka.v1.MergePullRequestRequest
+	56, // 82: jidoka.v1.JobService.DeleteJob:input_type -> jidoka.v1.DeleteJobRequest
+	58, // 83: jidoka.v1.JobService.WatchJobs:input_type -> jidoka.v1.WatchJobsRequest
+	60, // 84: jidoka.v1.JobService.WatchJob:input_type -> jidoka.v1.WatchJobRequest
+	12, // 85: jidoka.v1.JobService.CreateJob:output_type -> jidoka.v1.CreateJobResponse
+	14, // 86: jidoka.v1.JobService.ListJobs:output_type -> jidoka.v1.ListJobsResponse
+	17, // 87: jidoka.v1.JobService.GetJob:output_type -> jidoka.v1.GetJobResponse
+	45, // 88: jidoka.v1.JobService.CancelJob:output_type -> jidoka.v1.CancelJobResponse
+	47, // 89: jidoka.v1.JobService.RerunJob:output_type -> jidoka.v1.RerunJobResponse
+	49, // 90: jidoka.v1.JobService.ReplyJob:output_type -> jidoka.v1.ReplyJobResponse
+	51, // 91: jidoka.v1.JobService.ApproveGate:output_type -> jidoka.v1.ApproveGateResponse
+	53, // 92: jidoka.v1.JobService.DenyGate:output_type -> jidoka.v1.DenyGateResponse
+	55, // 93: jidoka.v1.JobService.MergePullRequest:output_type -> jidoka.v1.MergePullRequestResponse
+	57, // 94: jidoka.v1.JobService.DeleteJob:output_type -> jidoka.v1.DeleteJobResponse
+	59, // 95: jidoka.v1.JobService.WatchJobs:output_type -> jidoka.v1.WatchJobsResponse
+	61, // 96: jidoka.v1.JobService.WatchJob:output_type -> jidoka.v1.WatchJobResponse
+	85, // [85:97] is the sub-list for method output_type
+	73, // [73:85] is the sub-list for method input_type
+	73, // [73:73] is the sub-list for extension type_name
+	73, // [73:73] is the sub-list for extension extendee
+	0,  // [0:73] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_jobs_proto_init() }
@@ -5460,18 +5543,19 @@ func file_jidoka_v1_jobs_proto_init() {
 		(*WaitReason_RunnersBusy)(nil),
 		(*WaitReason_RetryBackoff)(nil),
 		(*WaitReason_CandidateUnread)(nil),
+		(*WaitReason_UsageLimit)(nil),
 	}
-	file_jidoka_v1_jobs_proto_msgTypes[22].OneofWrappers = []any{}
-	file_jidoka_v1_jobs_proto_msgTypes[26].OneofWrappers = []any{}
-	file_jidoka_v1_jobs_proto_msgTypes[29].OneofWrappers = []any{}
-	file_jidoka_v1_jobs_proto_msgTypes[48].OneofWrappers = []any{}
+	file_jidoka_v1_jobs_proto_msgTypes[23].OneofWrappers = []any{}
+	file_jidoka_v1_jobs_proto_msgTypes[27].OneofWrappers = []any{}
+	file_jidoka_v1_jobs_proto_msgTypes[30].OneofWrappers = []any{}
+	file_jidoka_v1_jobs_proto_msgTypes[49].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_jobs_proto_rawDesc), len(file_jidoka_v1_jobs_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   53,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

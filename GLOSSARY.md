@@ -262,9 +262,15 @@ _Avoid_: snapshot, save point
 
 **Retry policy**:
 How often, and after how long a backoff, a job runs again by itself after one kind of failure:
-a lost runner, a failed run, or a pull request whose checks failed. A pipeline sets one for
-each kind with `retry:`.
+a lost runner, a failed run, a pull request whose checks failed, a review bot asking for changes,
+or a usage limit. A pipeline sets one for each kind with `retry:`.
 _Avoid_: retry strategy, attempts
+
+**Usage limit**:
+The session or weekly allowance of a harness's subscription, such as Claude Code's or Codex's,
+which resets by itself at a time the harness names. A job whose step hits it waits, holding no
+runner, and resumes at that step once it resets.
+_Avoid_: rate limit, quota
 
 ## Shipping
 

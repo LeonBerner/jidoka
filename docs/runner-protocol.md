@@ -115,6 +115,14 @@ run.
 failed step's push: 1 to 20 `findings`, each of at most 400 bytes. A step that did not fail, or
 left none that is valid, sends no `push_held`. The control plane refuses a completion whose
 `push_held` breaks these limits, and never retries a failed run that has one.
+`usage_limit` is the usage limit that stopped the failed step, which exited with status 75: the
+`harness` that hit it, the `kind` of limit, when it `resets_at` and the `source` of that time
+(`event`, `message`, `probe` or `step`). The runner reads it from the `usage_limit` in the step's
+`usage.json`, which `jidoka agent` writes, or else from the RFC 3339 time in
+`$JIDOKA_DIR/retry-at`. A step that exited otherwise, or left a time that has passed or none, sends
+no `usage_limit`. The `harness` and `kind`, when set, are words of at most 64 bytes, and the
+control plane refuses a completion with any other. It waits for the limit to reset, and then
+resumes the job at the failed step.
 `warm` says how a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces)
 says.
 

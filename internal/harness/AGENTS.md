@@ -51,6 +51,13 @@ agent that speaks ACP.
   command or monitor left over the same way gets a `  cut off: …` line and fails nothing
   (`TestRunNotesALeftoverBackgroundCommandWithoutFailing`). Otherwise `Run` keeps the agent's
   exit code.
+- A usage limit that stopped the agent goes in `Usage.UsageLimit`, and `Run` then exits
+  `runnerv1.ExitUsageLimit` (75), whatever the agent exited with, since `claude -p` can exit 0
+  when its limit stops it (`usage_limit.go`). Claude Code's comes from a `rate_limit_event` that
+  rejected a request with a reset ahead, not one on overage or one that needs credits bought;
+  Codex's and an ACP agent's from the message that says so ("hit your … limit"), with the time it
+  names in the runner's zone, or `limitProbe` from now when it names none. A tool call or a
+  finished turn after it clears it (`usage_limit_test.go`). No other code reads a vendor's text.
 - A formatter passes any line it does not know through unchanged
   (`TestFormatPassesOtherOutputThrough`).
 - The step log is the agent's transcript, and no raw harness stream leaves the runner: a stream

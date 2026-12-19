@@ -127,6 +127,18 @@ type Ended struct {
 	// empty when the job does not retry, and RetryAt when the retry starts at once.
 	Retry   int        `json:"retry,omitempty"`
 	RetryAt *time.Time `json:"retry_at,omitempty"`
+	// UsageLimit is the usage limit the job waits out before that retry, which
+	// resumes at ResumeFromStep when it is set. Nil when the retry waits for no
+	// usage limit.
+	UsageLimit     *UsageLimit `json:"usage_limit,omitempty"`
+	ResumeFromStep string      `json:"resume_from_step,omitempty"`
+}
+
+// UsageLimit is a harness's usage limit, named as people read it, such as
+// Claude Code. Harness is empty for a step that named none.
+type UsageLimit struct {
+	Harness  string    `json:"harness,omitempty"`
+	ResetsAt time.Time `json:"resets_at"`
 }
 
 type PushHeld struct {

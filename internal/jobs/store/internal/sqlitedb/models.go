@@ -87,6 +87,8 @@ type Job struct {
 	GateTooStrict       int64
 	Effort              string
 	Advisor             string
+	UsageLimitRetries   int64
+	UsageLimit          string
 }
 
 type JobEntry struct {

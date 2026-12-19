@@ -125,6 +125,16 @@ working | run ended: push held, patch saved | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+working | run ended: usage limit | -> working
+    set Retried = {usage_limit:1}
+    set RetryAt = 2026-01-02T15:01:00Z
+    set UsageLimit = "{Claude Code 2026-01-02 15:00:00 +0000 UTC}"
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = "review"
+    set ResumeCheckpointRun = "run_2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -324,6 +334,16 @@ working (automation) | run ended: push held, patch saved | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+working (automation) | run ended: usage limit | -> working
+    set Retried = {usage_limit:1}
+    set RetryAt = 2026-01-02T15:01:00Z
+    set UsageLimit = "{Claude Code 2026-01-02 15:00:00 +0000 UTC}"
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = "review"
+    set ResumeCheckpointRun = "run_2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (automation) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -547,6 +567,17 @@ working (retries used up) | run ended: push held, patch saved | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+working (retries used up) | run ended: usage limit | -> working
+    set Retried = {runner_lost:2 run_failed:2 usage_limit:1}
+    set RetryAt = 2026-01-02T15:01:00Z
+    set UsageLimit = "{Claude Code 2026-01-02 15:00:00 +0000 UTC}"
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = "review"
+    set ResumeCheckpointRun = "run_2"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (retries used up) | run ended: timed out | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
@@ -754,6 +785,17 @@ working (replied) | run ended: push held, patch saved | -> working
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
+working (replied) | run ended: usage limit | -> working
+    set Retried = {runner_lost:2 run_failed:2 usage_limit:1}
+    set RetryAt = 2026-01-02T15:01:00Z
+    set UsageLimit = "{Claude Code 2026-01-02 15:00:00 +0000 UTC}"
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = "review"
+    set ResumeCheckpointRun = "run_2"
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (replied) | run ended: timed out | -> working
     set Retried = {}
     set Replied = "false"
@@ -942,6 +984,18 @@ working (replied, merge gate run next) | run ended: push held, patch saved | -> 
     do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
+working (replied, merge gate run next) | run ended: usage limit | -> working
+    set Retried = {usage_limit:1}
+    set RetryAt = 2026-01-02T15:01:00Z
+    set UsageLimit = "{Claude Code 2026-01-02 15:00:00 +0000 UTC}"
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = "review"
+    set ResumeCheckpointRun = "run_2"
+    set MergeGateHead = ""
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (replied, merge gate run next) | run ended: timed out | -> working
     set MergeGateHead = ""
     set Replied = "false"
@@ -1044,6 +1098,7 @@ waiting | run ended: reported failed, patch saved | illegal: the job is not work
 waiting | run ended: no report | illegal: the job is not working
 waiting | run ended: step failed | illegal: the job is not working
 waiting | run ended: push held, patch saved | illegal: the job is not working
+waiting | run ended: usage limit | illegal: the job is not working
 waiting | run ended: timed out | illegal: the job is not working
 waiting | run ended: refused | illegal: the job is not working
 waiting | cannot run | illegal: the job is not working
@@ -1137,6 +1192,7 @@ pr_ready | run ended: reported failed, patch saved | illegal: the job is not wor
 pr_ready | run ended: no report | illegal: the job is not working
 pr_ready | run ended: step failed | illegal: the job is not working
 pr_ready | run ended: push held, patch saved | illegal: the job is not working
+pr_ready | run ended: usage limit | illegal: the job is not working
 pr_ready | run ended: timed out | illegal: the job is not working
 pr_ready | run ended: refused | illegal: the job is not working
 pr_ready | cannot run | illegal: the job is not working
@@ -1367,6 +1423,7 @@ pr_ready (verdict allows) | run ended: reported failed, patch saved | illegal: t
 pr_ready (verdict allows) | run ended: no report | illegal: the job is not working
 pr_ready (verdict allows) | run ended: step failed | illegal: the job is not working
 pr_ready (verdict allows) | run ended: push held, patch saved | illegal: the job is not working
+pr_ready (verdict allows) | run ended: usage limit | illegal: the job is not working
 pr_ready (verdict allows) | run ended: timed out | illegal: the job is not working
 pr_ready (verdict allows) | run ended: refused | illegal: the job is not working
 pr_ready (verdict allows) | cannot run | illegal: the job is not working
@@ -1625,6 +1682,7 @@ pr_ready (verdict holds) | run ended: reported failed, patch saved | illegal: th
 pr_ready (verdict holds) | run ended: no report | illegal: the job is not working
 pr_ready (verdict holds) | run ended: step failed | illegal: the job is not working
 pr_ready (verdict holds) | run ended: push held, patch saved | illegal: the job is not working
+pr_ready (verdict holds) | run ended: usage limit | illegal: the job is not working
 pr_ready (verdict holds) | run ended: timed out | illegal: the job is not working
 pr_ready (verdict holds) | run ended: refused | illegal: the job is not working
 pr_ready (verdict holds) | cannot run | illegal: the job is not working
@@ -1883,6 +1941,7 @@ done | run ended: reported failed, patch saved | illegal: the job is not working
 done | run ended: no report | illegal: the job is not working
 done | run ended: step failed | illegal: the job is not working
 done | run ended: push held, patch saved | illegal: the job is not working
+done | run ended: usage limit | illegal: the job is not working
 done | run ended: timed out | illegal: the job is not working
 done | run ended: refused | illegal: the job is not working
 done | cannot run | illegal: the job is not working
@@ -1980,6 +2039,7 @@ failed | run ended: reported failed, patch saved | illegal: the job is not worki
 failed | run ended: no report | illegal: the job is not working
 failed | run ended: step failed | illegal: the job is not working
 failed | run ended: push held, patch saved | illegal: the job is not working
+failed | run ended: usage limit | illegal: the job is not working
 failed | run ended: timed out | illegal: the job is not working
 failed | run ended: refused | illegal: the job is not working
 failed | cannot run | illegal: the job is not working
@@ -2117,6 +2177,7 @@ failed (push held) | run ended: reported failed, patch saved | illegal: the job 
 failed (push held) | run ended: no report | illegal: the job is not working
 failed (push held) | run ended: step failed | illegal: the job is not working
 failed (push held) | run ended: push held, patch saved | illegal: the job is not working
+failed (push held) | run ended: usage limit | illegal: the job is not working
 failed (push held) | run ended: timed out | illegal: the job is not working
 failed (push held) | run ended: refused | illegal: the job is not working
 failed (push held) | cannot run | illegal: the job is not working
@@ -2406,6 +2467,17 @@ working (push allowed) | run ended: push held, patch saved | -> failed
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
+working (push allowed) | run ended: usage limit | -> working
+    set Retried = {usage_limit:1}
+    set RetryAt = 2026-01-02T15:01:00Z
+    set UsageLimit = "{Claude Code 2026-01-02 15:00:00 +0000 UTC}"
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = "review"
+    set ResumeCheckpointRun = "run_2"
+    set PushAllowedBy = ""
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (push allowed) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -2507,6 +2579,7 @@ cancelled | run ended: reported failed, patch saved | illegal: the job is not wo
 cancelled | run ended: no report | illegal: the job is not working
 cancelled | run ended: step failed | illegal: the job is not working
 cancelled | run ended: push held, patch saved | illegal: the job is not working
+cancelled | run ended: usage limit | illegal: the job is not working
 cancelled | run ended: timed out | illegal: the job is not working
 cancelled | run ended: refused | illegal: the job is not working
 cancelled | cannot run | illegal: the job is not working
@@ -2768,6 +2841,17 @@ working (traced) | run ended: push held, patch saved | -> failed
     do  tell failed "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  trace run run_2
     do  trace the job
+working (traced) | run ended: usage limit | -> working
+    set Retried = {usage_limit:1}
+    set RetryAt = 2026-01-02T15:01:00Z
+    set UsageLimit = "{Claude Code 2026-01-02 15:00:00 +0000 UTC}"
+    set RemainingTimeoutMillis = "300000"
+    set ResumeFromStep = "review"
+    set ResumeCheckpointRun = "run_2"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
+    do  trace run run_2
 working (traced) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
@@ -2863,6 +2947,7 @@ pr_ready (traced) | run ended: reported failed, patch saved | illegal: the job i
 pr_ready (traced) | run ended: no report | illegal: the job is not working
 pr_ready (traced) | run ended: step failed | illegal: the job is not working
 pr_ready (traced) | run ended: push held, patch saved | illegal: the job is not working
+pr_ready (traced) | run ended: usage limit | illegal: the job is not working
 pr_ready (traced) | run ended: timed out | illegal: the job is not working
 pr_ready (traced) | run ended: refused | illegal: the job is not working
 pr_ready (traced) | cannot run | illegal: the job is not working
@@ -3082,6 +3167,7 @@ failed (traced) | run ended: reported failed, patch saved | illegal: the job is 
 failed (traced) | run ended: no report | illegal: the job is not working
 failed (traced) | run ended: step failed | illegal: the job is not working
 failed (traced) | run ended: push held, patch saved | illegal: the job is not working
+failed (traced) | run ended: usage limit | illegal: the job is not working
 failed (traced) | run ended: timed out | illegal: the job is not working
 failed (traced) | run ended: refused | illegal: the job is not working
 failed (traced) | cannot run | illegal: the job is not working

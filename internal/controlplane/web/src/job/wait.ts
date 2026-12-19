@@ -24,6 +24,11 @@ export function clockTime(at: Timestamp | undefined, now = Date.now()): string {
   return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${hour}`;
 }
 
+// "Claude Code’s usage limit", or "a usage limit" when a step named no harness.
+function usageLimitOf(harness: string): string {
+  return harness ? `${harness}’s usage limit` : "a usage limit";
+}
+
 // The words are the glossary's: label, isolation, project cap, place.
 function rowOf({ reason }: WaitReason, now: number): WaitRow | undefined {
   switch (reason.case) {
@@ -49,6 +54,8 @@ function rowOf({ reason }: WaitReason, now: number): WaitRow | undefined {
       return { kind: reason.case, says: `It retries at ${clockTime(reason.value.retryAt, now)}, once its backoff has passed`, fix: "", act: false };
     case "candidateUnread":
       return { kind: reason.case, says: "Jidoka could not read this eval’s candidate factory yet", fix: "It reads it again when a runner asks for work", act: false };
+    case "usageLimit":
+      return { kind: reason.case, says: `Waits for ${usageLimitOf(reason.value.harness)} to reset at ${clockTime(reason.value.retryAt, now)}`, fix: "It resumes at the step that hit it, holding no runner meanwhile", act: false };
     default:
       return undefined;
   }
@@ -69,6 +76,7 @@ export function waitLine(wait: QueueWait | undefined, now = Date.now()): string 
     case "runnersBusy": return "Waiting for a free runner";
     case "retryBackoff": return `Waiting to retry at ${clockTime(reason.value.retryAt, now)}`;
     case "candidateUnread": return "Waiting for its candidate factory";
+    case "usageLimit": return `Waiting for ${usageLimitOf(reason.value.harness)} to reset at ${clockTime(reason.value.retryAt, now)}`;
     default: return "Waiting for a runner";
   }
 }

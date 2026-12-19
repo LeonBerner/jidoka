@@ -23,7 +23,7 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	if err != nil {
 		return job, nil, err
 	}
-	next.HoldsPlace = holdsPlace(job, next, event)
+	next.HoldsPlace = holdsPlace(job, next, event, now)
 	next = agreement(job, next, event, now)
 	// A reply waits for a run only while the job's turn lasts. A job a person
 	// cancels, or that cannot run, drops it.
@@ -42,9 +42,14 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 
 // holdsPlace says whether next holds one of its project's places. A job takes
 // one when a runner claims its run and keeps it while it works or waits at a
-// gate, so a job's place outlasts the run that took it.
-func holdsPlace(job, next Job, event Event) bool {
+// gate, so a job's place outlasts the run that took it. A job that waits more
+// than placeHeld for a usage limit to reset gives its place up, and takes one
+// again when a runner claims its next run.
+func holdsPlace(job, next Job, event Event, now time.Time) bool {
 	if next.State != Working && next.State != Waiting {
+		return false
+	}
+	if next.UsageLimit != nil && next.RetryAt != nil && next.RetryAt.Sub(now) > placeHeld {
 		return false
 	}
 	_, started := event.(RunStarted)
@@ -339,7 +344,7 @@ func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 	next := job
 	next.State = c.state
 	next.UpdatedAt = now
-	next.RetryAt = nil
+	next.RetryAt, next.UsageLimit = nil, nil
 	if c.prNumber != 0 {
 		next.PRNumber = c.prNumber
 	}
@@ -435,7 +440,15 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		c = outcome(job, e, now)
 		// The same change would be held again, so a person decides at once.
 		held = c.state == Failed && e.PushHeld != nil
-		if failure, ok := failed(status, c.state); ok && !held {
+		limited := c.state == Failed && !held && stoppedByLimit(e)
+		if limited {
+			if next, effects, waits := waitOutLimit(job, e, now); waits {
+				return next, effects
+			}
+			// Running again before the limit resets would only hit it again.
+			c.message = sentence(c.message) + " " + pastLimit(job, e, now)
+		}
+		if failure, ok := failed(status, c.state); ok && !held && !limited {
 			if next, effects, retried := retryRun(job, c, failure, e.Retry[failure], now); retried {
 				return next, effects
 			}

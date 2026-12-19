@@ -10,6 +10,7 @@ covers:
   - internal/jobs/events.go
   - internal/jobs/effects.go
   - internal/jobs/retry.go
+  - internal/jobs/usage_limit.go
 sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
 ---
 
@@ -27,20 +28,23 @@ it checks, a change to `Decide` that breaks a property fails here.
   approval with no checkpoint or a rerun while a run is going, returns an `*IllegalError` and
   leaves the job and its effects untouched. Every move reaches a well-formed job: only a waiting
   job has a live gate, only a working job resumes, waits for a merge gate run or waits to retry,
-  only a job in review waits to merge, only a working or waiting job has a reply waiting, and no
-  job both resumes and waits for a merge gate run. Harm if broken: a job moves where no code path
+  a job that waits for a usage limit waits to retry, only a job in review waits to merge, only a
+  working or waiting job has a reply waiting, and no job both resumes and waits for a merge gate
+  run. Harm if broken: a job moves where no code path
   expects it, such as a cancelled job that starts running, or a waiting job with no gate to
   approve.
 - **A resumed gate keeps its checkpoint.** A run that stops at a gate keeps its own checkpoint.
   Once a person approves the gate, the job resumes from the step after it, from that checkpoint,
   and keeps both through a runner starting, a reply arriving and each retry after a lost runner or
-  a failed run, until a run settles the turn. No step on the way drops a checkpoint. Harm if
-  broken: an approved job reruns its work from scratch, or a retry restores the wrong workspace.
+  a failed run, until a run settles the turn. A usage limit that stops a run which saved a
+  checkpoint moves the job to the step that hit it, from that run's checkpoint, which holds the
+  work since the gate. No step on the way drops a checkpoint. Harm if broken: an approved job
+  reruns its work from scratch, or a retry restores the wrong workspace.
 - **A rerun ends active work.** A rerun, whether a person runs the job again or replies to a job
   with no run going, PR Steward runs it again, or a run that ends while a reply waits runs it
   again, leaves nothing of the turn before it live: no merge waits on checks, no merge gate
-  verdict or merge gate run is left, no gate is open, and no retry of the turn before is counted
-  or waits on its backoff. PR Steward's run waits only on PR Steward's own backoff. A person's
+  verdict or merge gate run is left, no gate is open, and no retry of the turn before, a usage
+  limit's included, is counted or waits on its backoff. PR Steward's run waits only on PR Steward's own backoff. A person's
   rerun starts afresh unless it names a step and a checkpoint. A rerun is refused while a run is
   going, which the first property checks. Harm if broken: the new run's pull request merges on
   the old run's verdict, the new turn gets fewer retries than its pipeline allows, or two turns
@@ -72,14 +76,15 @@ it checks, a change to `Decide` that breaks a property fails here.
 
 ## Bounds
 
-The search starts from a new job, an automation's and an eval job, and tries 53 events at every
+The search starts from a new job, an automation's and an eval job, and tries 54 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 48,000 states and 2,519,000
-steps in about six seconds. States are compared with their times reduced to set or not set,
-because `Decide` reads the clock only to time out a gate, and the gate's event picks its own time.
+checks, with stale and busy variants. It runs to a fixed point, about 97,000 states and 5,132,000
+steps in about fifteen seconds. States are compared with their times reduced to set or not set,
+because `Decide` reads the clock only to time out a gate and to measure the wait for a usage
+limit, and each of those events picks its own time.
 The agreement counts are left out of the comparison: they only grow, and `Decide` never reads them.
-The retry policies are small (two retries after a lost runner, one after a failed run, one for PR
-Steward, one for a review bot), which reaches every retry path without a larger state space. The search fails if it
+The retry policies are small (two retries after a lost runner, one after a failed run, one for a
+usage limit, one for PR Steward, one for a review bot), which reaches every retry path without a larger state space. The search fails if it
 never takes a move the table in the test allows, or never reaches the states a property
 constrains, such as a retry of a run that resumes from an approved gate, or a run that ends
 while a reply waits and would end the job.

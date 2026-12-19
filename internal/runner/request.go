@@ -45,6 +45,8 @@ type RunResult struct {
 	// PushHeld is the push-held.json the failed step left, or nil when it left
 	// none or none that is valid.
 	PushHeld *runnerv1.PushHeld `json:"push_held,omitempty"`
+	// UsageLimit is the usage limit that stopped the failed step, or nil.
+	UsageLimit *runnerv1.UsageLimit `json:"usage_limit,omitempty"`
 	// Warm is how a run whose request had Warm started.
 	Warm runnerv1.WarmOutcome `json:"warm,omitempty"`
 }

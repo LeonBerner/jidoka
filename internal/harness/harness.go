@@ -43,6 +43,9 @@ type Usage struct {
 	// model of an agent that left the choice to its harness.
 	Model  string           `json:"-"`
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
+	// UsageLimit is the usage limit that stopped an agent of the step, when
+	// one did. Run then exits runnerv1.ExitUsageLimit.
+	UsageLimit *runnerv1.UsageLimit `json:"usage_limit,omitempty"`
 
 	// What one agent reported, for addUsage to put on the step's last agent.
 	// A formatter sets Input, Output, CachedInput, Tools, ToolsDropped and
@@ -185,6 +188,18 @@ func title(name string) string {
 	return spec.Title
 }
 
+// Title names a harness as people read it, such as Claude Code: an acp agent
+// by its program, and a harness Jidoka does not know by its name.
+func Title(name string) string {
+	if program, acp := ACPProgram(name); acp {
+		return program
+	}
+	if spec, ok := lookup(name); ok && spec.Title != "" {
+		return spec.Title
+	}
+	return name
+}
+
 // startLine is the first line of an agent's log, which the web app's
 // transcript reads: what runs the agent, then the model when it is known.
 func startLine(title, model string) string {
@@ -318,6 +333,9 @@ func addUsage(path string, usage Usage) {
 	earlier.Tokens += usage.Tokens
 	earlier.Cost += usage.Cost
 	earlier.CostUnknown = earlier.CostUnknown || usage.CostUnknown
+	if usage.UsageLimit != nil {
+		earlier.UsageLimit = usage.UsageLimit
+	}
 	if last := len(earlier.Agents) - 1; last >= 0 {
 		agent := &earlier.Agents[last]
 		if usage.Model != "" && agent.Model == "" {
@@ -371,8 +389,9 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes
 // its stderr through. It adds the reported usage to usagePath, when the agent
-// reported any and usagePath is set, and returns the command's exit code, or
-// 1 when the command exited 0 with background work unfinished.
+// reported any and usagePath is set, and returns the command's exit code:
+// runnerv1.ExitUsageLimit when a usage limit stopped the agent, whatever it
+// exited with, and 1 when it exited 0 with background work unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
 	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, nil, time.Now)
 }
@@ -403,6 +422,9 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 	}
 	waitErr := process.Wait()
 	recordEnd(usagePath, usage, prices, now)
+	if usage != nil && usage.UsageLimit != nil && ctx.Err() == nil {
+		return runnerv1.ExitUsageLimit, nil
+	}
 	var exit *exec.ExitError
 	if errors.As(waitErr, &exit) {
 		return exit.ExitCode(), nil

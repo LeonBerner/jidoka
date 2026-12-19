@@ -128,11 +128,12 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 	}
 	turn := Request{System: system, Prompt: prompt, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor}
 	if program, ok := ACPProgram(a.Harness); ok {
-		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", signIn: program}
+		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", harness: a.Harness, signIn: program}
 		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, a.Prices, now)
 	}
 	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {
 		if program, err := lookPath(adapter.program); err == nil {
+			adapter.harness = a.Harness
 			// A harness's program has the harness's name.
 			executable, _ := lookPath(a.Harness)
 			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, a.Prices, now)

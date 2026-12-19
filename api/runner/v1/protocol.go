@@ -65,6 +65,10 @@ type Completion struct {
 	// PushHeld is the push-held.json the failed step left, so the job waits for
 	// a person instead of retrying. It is nil for any other end.
 	PushHeld *PushHeld `json:"push_held,omitempty"`
+	// UsageLimit is the usage limit that stopped the failed step, which exited
+	// ExitUsageLimit, so the job waits for it to reset and resumes at that
+	// step. It is nil for any other end.
+	UsageLimit *UsageLimit `json:"usage_limit,omitempty"`
 }
 
 // Change is the committed difference between a job's branch and the commit it
