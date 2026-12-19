@@ -247,6 +247,50 @@ func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 	}
 }
 
+// A run's agents get a token of their own, which only reads. A forge that
+// cannot make one leaves them none, and the run goes on.
+func TestAssignGivesTheRunsAgentsATokenThatOnlyReads(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		reads error
+		want  string
+	}{
+		{"a forge that narrows its token", nil, "ghs_reads"},
+		{"a forge that cannot", forge.ErrNoStepToken, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := newEngine(t)
+			fakeForge(e).StepTokenFunc = func(_ context.Context, _ forge.RepoRef, scope forge.TokenScope) (string, error) {
+				if scope == forge.ScopeRead {
+					return "ghs_reads", test.reads
+				}
+				return "ghs_writes", nil
+			}
+			newJob(t, e, jobstore.NewJob{})
+			if request := assignRun(t, e); request.ForgeToken != "ghs_writes" || request.AgentToken != test.want {
+				t.Fatalf("tokens = %q and %q, want ghs_writes and %q", request.ForgeToken, request.AgentToken, test.want)
+			}
+		})
+	}
+}
+
+// A run that outlasts its tokens gets a new one for its agents too, which only
+// reads.
+func TestARunTokenRefreshesTheAgentsToken(t *testing.T) {
+	e := newEngine(t)
+	minted := 0
+	fakeForge(e).StepTokenFunc = func(_ context.Context, _ forge.RepoRef, scope forge.TokenScope) (string, error) {
+		minted++
+		return fmt.Sprintf("ghs_%s_%d", scope, minted), nil
+	}
+	newJob(t, e, jobstore.NewJob{})
+	run := assignRun(t, e)
+	fresh, err := e.RunToken(t.Context(), run.RunID)
+	if err != nil || fresh.Token != "ghs_job_3" || fresh.Agent != "ghs_read_4" {
+		t.Fatalf("fresh = %+v, err = %v", fresh, err)
+	}
+}
+
 // A run names its forge's kind and API root, so the runner's steps reach a
 // forge whose kind does not follow from its host.
 func TestAssignNamesTheRepositorysForge(t *testing.T) {

@@ -482,8 +482,11 @@ func (f *Forge) File(ctx context.Context, repo forge.RepoRef, commit, path strin
 
 // StepToken is the bot's own token. It reaches every repository the bot
 // can, and does not expire. Forgejo has no way to narrow it, so one to read code
-// with can write too.
-func (f *Forge) StepToken(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
+// with can write too, and there is none for ScopeRead, which must only read.
+func (f *Forge) StepToken(_ context.Context, _ forge.RepoRef, scope forge.TokenScope) (string, error) {
+	if scope == forge.ScopeRead {
+		return "", forge.ErrNoStepToken
+	}
 	return f.options.Token, nil
 }
 

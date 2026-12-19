@@ -82,8 +82,10 @@ type Forge interface {
 	File(ctx context.Context, repo RepoRef, commit, path string) ([]byte, error)
 	// StepToken mints a short-lived token for one repository, for a run's
 	// steps, which can do what scope says. A forge that cannot narrow its token
-	// gives the one it has, whatever the scope. It returns ErrNoStepToken when
-	// runs use the runner's own credentials instead.
+	// gives the one it has for ScopeJob and ScopeReadCode, and returns
+	// ErrNoStepToken for ScopeRead, so an agent is never told a token reads
+	// only when it writes. It returns ErrNoStepToken when runs use the runner's
+	// own credentials instead.
 	StepToken(ctx context.Context, repo RepoRef, scope TokenScope) (string, error)
 	// ReadToken mints one short-lived token that reads the code of every one of
 	// repos, which have one host and owner, and nothing else, so a run that
@@ -248,6 +250,10 @@ const (
 	// ScopeJob is what a job needs in its own repository: push, open pull
 	// requests, comment and read checks.
 	ScopeJob TokenScope = "job"
+	// ScopeRead reads what ScopeJob may change, and changes nothing: the code,
+	// pull requests, issues, checks and their logs. A run's agents get it, so
+	// the forge refuses a push or a comment however an agent makes it.
+	ScopeRead TokenScope = "read"
 	// ScopeReadCode only reads the repository's code.
 	ScopeReadCode TokenScope = "read_code"
 )

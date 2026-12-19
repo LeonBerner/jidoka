@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -130,10 +131,11 @@ func newRemote(t *testing.T) string {
 
 // fakeLaterSteps is what the fake claude does after the implement step: the
 // review writes the verdict in the output directory's verdict file, or
-// accepted, the revise step re-reviews when asked to, and publish opens the
-// pull request on the branch scripts/publish.sh pushed with jidoka pr open,
-// which reaches the fake gh through the GitHub forge, and then reads it with
-// gh itself, as a user's own factory may. The
+// accepted, the revise step re-reviews when asked to, and publish writes the
+// pull request's title and body, which scripts/publish.sh opens with jidoka pr
+// open on the branch it pushed, through the GitHub forge to the fake gh. The
+// agent reads it with gh itself, as a user's own factory's may, with the token
+// that only reads. The
 // merge step is the real jidoka merge, which hands the pull request to the
 // control plane.
 func fakeLaterSteps(output string) string {
@@ -151,15 +153,12 @@ func fakeLaterSteps(output string) string {
   sed 's/"findings":\[\]/"findings":[{"unambiguous":true,"addressed":true,"text":"x"}]/' "$JIDOKA_DIR/review.json" > "$JIDOKA_DIR/review.tmp"
   mv "$JIDOKA_DIR/review.tmp" "$JIDOKA_DIR/review.json"
   exit 0;;
-*"Your step is to open the pull request"*)
+*"Your step is to write the pull request"*)
   cat > /dev/null
-  { echo "## Summary"; echo; echo "Uses Postgres."; echo; echo "## Assumptions"; echo; cat "$JIDOKA_DIR/assumptions.md"; } > "$JIDOKA_DIR/body.md"
-  url=$(jidoka pr open --title "Use Postgres" --body-file "$JIDOKA_DIR/body.md")
-  # Opening it again updates it rather than opening a second one.
-  jidoka pr open --title "Use Postgres" --body-file "$JIDOKA_DIR/body.md" > /dev/null
-  # A user's own factory may still call gh on a GitHub repository.
-  if [ "$JIDOKA_FORGE_KIND" = github ]; then gh pr view "$JIDOKA_BRANCH" > ` + output + `/gh-pr-view; fi
-  echo "Opened: $url" > "$JIDOKA_DIR/result.md"
+  { echo "## Summary"; echo; echo "Uses Postgres."; echo; echo "## Assumptions"; echo; cat "$JIDOKA_DIR/assumptions.md"; } > "$JIDOKA_DIR/pr-body.md"
+  echo "Use Postgres" > "$JIDOKA_DIR/pr-title.txt"
+  # The agent may read the branch's pull request, if it has one, with gh.
+  if [ "$JIDOKA_FORGE_KIND" = github ]; then gh pr view "$JIDOKA_BRANCH" > ` + output + `/gh-pr-view 2>&1 || true; echo "$GH_TOKEN" > ` + output + `/publish-agent-token; fi
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null
@@ -249,6 +248,7 @@ func prepare(t *testing.T, chosen options) outside {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+jidokaBin+string(os.PathListSeparator)+pathWithoutACP())
 	t.Setenv("GH_TOKEN", "fixture-github")
+	t.Setenv("JIDOKA_READ_TOKEN", "fixture-github-read")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("OPENAI_API_KEY", "fixture-openai")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
@@ -533,31 +533,33 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if figures, err := insights.New(s.store, s.runs).JobFigures(t.Context(), created.Id); err != nil || !figures.Merged {
 		t.Fatalf("a job that merged its own PR was not counted as merged: %+v, %v", figures, err)
 	}
-	// jidoka pr open created the pull request once against the default
-	// branch, and the second call updated it.
-	var creates, edits []string
-	for _, call := range s.github.Calls() {
+	// scripts/publish.sh, not the agent, created the pull request once against
+	// the default branch, with the step's token. The agent read with the token
+	// that only reads, which the runner's JIDOKA_READ_TOKEN stands behind.
+	var creates []string
+	calls, tokens := s.github.Calls(), s.github.Tokens()
+	createdWith, agentRead := "", strings.TrimSpace(s.read(t, "publish-agent-token"))
+	for index, call := range calls {
 		if strings.Contains(call, "--draft") {
 			t.Fatalf("the pull request was a draft: %s", call)
 		}
-		switch {
-		case strings.HasPrefix(call, "pr create "):
+		if strings.HasPrefix(call, "pr create ") {
 			creates = append(creates, call)
-		case strings.HasPrefix(call, "pr edit "):
-			edits = append(edits, call)
+			createdWith = tokens[index]
 		}
 	}
 	if len(creates) != 1 || creates[0] != "pr create --repo owner/repo --head "+finished.Branch()+" --title Use Postgres --body-file -" {
 		t.Fatalf("pr create calls = %q", creates)
 	}
-	if len(edits) != 1 || edits[0] != "pr edit 7 --repo owner/repo --title Use Postgres --body-file -" {
-		t.Fatalf("pr edit calls = %q", edits)
+	if !strings.HasPrefix(agentRead, "jidoka-placeholder-") || !strings.HasPrefix(createdWith, "jidoka-placeholder-") || agentRead == createdWith {
+		t.Fatalf("the agent had %q and the pull request was created with %q, want two placeholders", agentRead, createdWith)
 	}
 	if title := s.github.PRTitle(7); title != "Use Postgres" {
 		t.Fatalf("PR title = %q", title)
 	}
-	if view := strings.TrimSpace(s.read(t, "gh-pr-view")); view != "https://github.com/owner/repo/pull/7" {
-		t.Fatalf("a step's own gh pr view printed %q", view)
+	// The agent's own gh reached the forge with the token it holds.
+	if index := slices.IndexFunc(calls, func(call string) bool { return strings.HasPrefix(call, "pr view "+finished.Branch()) }); index < 0 || tokens[index] != agentRead {
+		t.Fatalf("the agent's gh pr view went out as call %d of %q with %q", index, calls, tokens)
 	}
 	for _, want := range []string{"JIDOKA_FORGE_HOST=github.com", "JIDOKA_FORGE_KIND=github", "JIDOKA_FORGE_TOKEN=jidoka-placeholder-", "GH_HOST=github.com"} {
 		if !strings.Contains(environment, want) {

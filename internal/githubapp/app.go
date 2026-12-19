@@ -81,6 +81,18 @@ type token struct {
 	expires time.Time
 }
 
+// ReadPermissions are what the token a run's agents get may do: read
+// everything Permissions lets a run change or read, and change nothing, so
+// GitHub refuses a push, a comment or a merge however an agent makes it.
+var ReadPermissions = map[string]string{
+	"contents":      "read",
+	"pull_requests": "read",
+	"issues":        "read",
+	"checks":        "read",
+	"statuses":      "read",
+	"actions":       "read",
+}
+
 // ReadCode are what the token of a repository a run may only read may do.
 // Installing the app gives every token metadata: read besides.
 var ReadCode = map[string]string{"contents": "read"}
@@ -159,8 +171,8 @@ func (a *App) jwt() (string, error) {
 }
 
 // Token returns a new token on each call, so a run has the whole hour. It can
-// reach repository, as owner/name, alone, with permissions: Permissions or
-// ReadCode. One token has the same permissions on every repository it reaches,
+// reach repository, as owner/name, alone, with permissions: Permissions,
+// ReadPermissions or ReadCode. One token has the same permissions on every repository it reaches,
 // so a run that writes to one and reads another needs two.
 func (a *App) Token(ctx context.Context, repository string, permissions map[string]string) (string, error) {
 	minted, err := a.mint(ctx, permissions, repository)

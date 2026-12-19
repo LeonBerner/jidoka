@@ -62,6 +62,11 @@ func (c Connector) newRun(request runnerv1.RunRequest, keys bool, timeout time.D
 	}
 	if request.Repository != "" {
 		request.ForgeToken = bind("the forge token", request.ForgeToken, token)
+		// The proxy's GH_TOKEN has no token that only reads beside it, so a
+		// run without one of its own keeps the agents on the token that writes.
+		if request.AgentToken != "" {
+			request.AgentToken = bind("the agents' forge token", request.AgentToken, token)
+		}
 	}
 	request.Read = slices.Clone(request.Read)
 	for index, each := range request.Read {

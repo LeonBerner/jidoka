@@ -33,15 +33,10 @@ func customBaseClaudeScript(output string) string {
 	return `#!/bin/sh
 set -e
 case "$*" in
-*"Your step is to open the pull request"*)
+*"Your step is to write the pull request"*)
   cat > /dev/null
-  echo "## Summary" > "$JIDOKA_DIR/body.md"
-  if [ -n "${JIDOKA_BASE_BRANCH:-}" ]; then
-    gh pr create --head "$JIDOKA_BRANCH" --base "$JIDOKA_BASE_BRANCH" --title "Targeted change" --body-file "$JIDOKA_DIR/body.md" > /dev/null
-  else
-    gh pr create --head "$JIDOKA_BRANCH" --title "Targeted change" --body-file "$JIDOKA_DIR/body.md" > /dev/null
-  fi
-  echo "Opened: $(gh pr view "$JIDOKA_BRANCH")" > "$JIDOKA_DIR/result.md"
+  echo "Targeted change" > "$JIDOKA_DIR/pr-title.txt"
+  echo "## Summary" > "$JIDOKA_DIR/pr-body.md"
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null

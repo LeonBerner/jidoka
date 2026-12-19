@@ -11,7 +11,9 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
 // MaxRequestBytes bounds the request.json a connector hands into a sandbox: 4 MiB of factory
@@ -115,9 +117,13 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		}
 		return RunResult{State: state, Error: err.Error()}
 	}
-	var token string
-	var read []string
+	var tokens Tokens
 	if request.Repository != "" {
+		// The runner outside resolved the agents' token, its own
+		// JIDOKA_READ_TOKEN included, and passed what stands in for it.
+		if passed := os.Getenv(forgeauth.AgentTokenEnv); passed != "" {
+			request.AgentToken = passed
+		}
 		if passed := os.Getenv(ReadTokensEnv); passed != "" {
 			tokens := strings.Split(passed, "\n")
 			if len(tokens) != len(request.Read) {
@@ -129,7 +135,7 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 			}
 		}
 		var err error
-		if token, read, err = RunTokens(request, os.Getenv("GH_TOKEN")); err != nil {
+		if tokens, err = RunTokens(request, insideToken); err != nil {
 			return failure(err)
 		}
 	}
@@ -141,8 +147,9 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		Access:      access,
 		Request:     request,
 		Root:        root,
-		GitHubToken: token,
-		ReadTokens:  read,
+		GitHubToken: tokens.Forge,
+		AgentToken:  tokens.Agent,
+		ReadTokens:  tokens.Read,
 		Environment: insideEnvironment(os.Environ()),
 		Home:        home,
 	})
@@ -151,6 +158,16 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 	}
 	workspace.Warm = os.Getenv(WarmEnv)
 	return RunSteps(ctx, request, workspace, runtime)
+}
+
+// insideToken is the container's GH_TOKEN, which stands in for the run's
+// token when it came without one. Its own JIDOKA_READ_TOKEN is no agents'
+// token: the runner outside passes that as forgeauth.AgentTokenEnv.
+func insideToken(name string) string {
+	if name == config.GitHubTokenEnv {
+		return os.Getenv(name)
+	}
+	return ""
 }
 
 // insideAccess returns nil when AccessEnv is not set.
@@ -167,13 +184,13 @@ func insideAccess() (*egress.Access, error) {
 }
 
 // insideEnvironment is the container's environment, less what PrepareWorkspace sets itself, the
-// Kubernetes service addresses, WarmEnv, AccessEnv and ReadTokensEnv. Every variable of a Kubernetes Secret reaches the
+// Kubernetes service addresses, the agents' token, WarmEnv, AccessEnv and ReadTokensEnv. Every variable of a Kubernetes Secret reaches the
 // steps.
 func insideEnvironment(environ []string) []string {
 	kept := []string{}
 	for _, entry := range sanitizedEnvironment(environ) {
 		name, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN", WarmEnv, AccessEnv, ReadTokensEnv}, name) {
+		if strings.HasPrefix(name, "KUBERNETES_") || slices.Contains([]string{"HOME", "GH_TOKEN", "GITHUB_TOKEN", forgeauth.AgentTokenEnv, WarmEnv, AccessEnv, ReadTokensEnv}, name) {
 			continue
 		}
 		kept = append(kept, entry)

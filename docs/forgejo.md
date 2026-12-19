@@ -214,6 +214,12 @@ Forgejo job, so factory scripts that call `gh` work only on GitHub repositories.
   step can write there wherever the bot can. If no job works in the home repository, give the bot
   read access to it only. A job in a home repository reads its
   [projects](factory.md#the-projects-of-a-home-repository) with the bot's token too, which can write to them, since jobs work in them.
+- **Agents can push.** Forgejo gives Jidoka no token that only reads, so a run's agents keep the
+  bot's token, and the forge would take a push, a comment or a merge an agent makes itself. On
+  GitHub, agents get a token that only reads
+  ([Which token an agent gets](credentials.md#which-token-an-agent-gets)). Here the
+  [push guard](factory.md#push-guard) in `jidoka push`, the tripwire and the branch rules you set
+  on the repository are what hold an agent's change back.
 - **No one-hour limit.** Because the token does not expire, long steps and long Docker or
   Kubernetes runs on Forgejo repositories are not capped at the GitHub App's one hour. With a
   GitHub App configured, a GitHub run whose step could outlive its token still fails when it

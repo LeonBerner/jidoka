@@ -147,6 +147,16 @@ each credential allows:
 - Make every `GH_TOKEN` fine-grained and limited to the connected repositories.
 - Set spend limits with each model provider.
 
+**An agent's token only reads, where the forge can make one.** An agent, whether an `agent:` step
+or one a script starts with `jidoka agent`, gets a second token for the job's repository that only
+reads, so the forge refuses a push, a comment or a merge it makes itself. Only `run:` steps, such as
+the one that runs `jidoka push` and `jidoka pr open`, hold the token that writes. With a
+[GitHub App](docs/github-app.md) the control plane makes it. Without one the runner's
+`JIDOKA_READ_TOKEN` is it, and without that, and on Forgejo, agents keep the token that writes. A
+script holds the token that writes while its agent runs, and a later step runs what an agent left in
+the workspace, so this makes a deliberate push harder, not impossible. See
+[Which token an agent gets](docs/credentials.md#which-token-an-agent-gets).
+
 **One token reaches many repositories.** A prompt injection in one repository can reach any
 other repository the token covers. Run one deployment per trust domain. A
 [GitHub App](docs/github-app.md) removes this: each run's token reaches its own repository

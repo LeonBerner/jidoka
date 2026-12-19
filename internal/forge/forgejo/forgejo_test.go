@@ -1,6 +1,7 @@
 package forgejo
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -344,6 +345,10 @@ func TestStepTokenIdentityAndEndpoint(t *testing.T) {
 	host := newForge(server)
 	if got, err := host.StepToken(t.Context(), repo, forge.ScopeJob); err != nil || got != token {
 		t.Fatalf("StepToken = %q, %v", got, err)
+	}
+	// Forgejo cannot narrow the bot's token, so it has none that only reads.
+	if got, err := host.StepToken(t.Context(), repo, forge.ScopeRead); got != "" || !errors.Is(err, forge.ErrNoStepToken) {
+		t.Fatalf("StepToken(ScopeRead) = %q, %v; want ErrNoStepToken", got, err)
 	}
 	if identity, err := host.Identity(t.Context()); err != nil || identity != (forge.Identity{Name: "jidoka", Email: "jidoka@forgejo.test"}) {
 		t.Fatalf("Identity = %+v, %v", identity, err)

@@ -59,6 +59,13 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   could be cloned or there are more than `--max`, and what is missing is kept in
   `runnerv1.ReadFailuresFile` for `jidoka agent`, whose system prompt lists the projects, cloned or
   not, and the ones left out (`checkout_read_test.go`).
+- `jidoka agent` and `jidoka agent-log` give their agent `JIDOKA_FORGE_AGENT_TOKEN`, the token that
+  only reads, in place of the step's forge token, and unset it, so a script keeps the token that
+  writes and its agent does not (`TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads`). Without it
+  the agent keeps the step's token.
+- `jidoka push` runs git with `runner.HardenedGitEnvironment`, so no hook, filter, fsmonitor or
+  other program the repository's `.git` names runs with the token that writes
+  (`TestPushRunsNothingTheRepositorySets`).
 - `jidoka agent` tells an agent of the project's home repository only when `$JIDOKA_HOME_REPO` is
   set, so a project with none gets the prompt it had before. It lists the home's docs by path,
   never their text, and its folders past `maxHomeDocs`. A skill of the factory's wins over the

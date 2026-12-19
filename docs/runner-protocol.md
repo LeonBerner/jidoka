@@ -313,7 +313,8 @@ may open the next stream first.
 
 ## Token refresh
 
-Before each step, a local runner calls `RefreshToken` with `{"run_id"}` and gets `{"token", "read"}`.
+Before each step, a local runner calls `RefreshToken` with `{"run_id"}` and gets
+`{"token", "agent", "read"}`. `agent` is a new `agent_token`, and is absent when the run has none.
 `read` holds a new token for each repository in the run's `read`, by its name. The run keeps the
 token it has for one that is left out, such as a project whoever the job acts for may no longer
 read, and ignores one for a repository that is not in its `read`. It

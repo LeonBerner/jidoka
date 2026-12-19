@@ -18,6 +18,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/spf13/cobra"
 )
@@ -100,12 +101,14 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			if base == "" {
 				base = runnerv1.DefaultBaseRef
 			}
+			git := hardenedGit(command.Context())
 			guard, err := pushGuard(base, options)
 			if err != nil {
 				return err
 			}
+			guard.Git = git
 			return ship.Push(command.Context(), ship.PushOptions{
-				Git:       runGit,
+				Git:       git,
 				Log:       options.stdout,
 				Patch:     filepath.Join(control, runnerv1.PatchFile),
 				Base:      base,
@@ -421,6 +424,24 @@ func workspaceHead(ctx context.Context) string {
 		return ""
 	}
 	return strings.TrimSpace(head.String())
+}
+
+// hardenedGit runs git with the step's token that writes and no program the
+// repository's settings name, which an agent may have written, such as a
+// pre-push hook. It reads the names of the settings once, which runs nothing.
+func hardenedGit(ctx context.Context) ship.Git {
+	var names bytes.Buffer
+	_, _ = runGit(ctx, &names, "config", "--null", "--name-only", "--list")
+	environment := runner.HardenedGitEnvironment(os.Environ(), strings.Split(names.String(), "\x00"))
+	return func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
+		var stderr bytes.Buffer
+		command := exec.CommandContext(ctx, "git", args...)
+		command.Env = environment
+		command.Stdout = stdout
+		command.Stderr = &stderr
+		err := command.Run()
+		return stderr.String(), err
+	}
 }
 
 func runGit(ctx context.Context, stdout io.Writer, args ...string) (string, error) {

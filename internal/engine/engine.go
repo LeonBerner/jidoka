@@ -460,6 +460,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		ForgeKind:      access.endpoint.Kind,
 		ForgeAPIURL:    access.endpoint.APIURL,
 		ForgeToken:     access.token,
+		AgentToken:     access.agent,
 		Read:           read,
 		Unreadable:     unreadable,
 		ResumeFromStep: claim.Run.ResumeFromStep,

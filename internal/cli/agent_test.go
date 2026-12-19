@@ -14,6 +14,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -149,6 +150,61 @@ func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
 	var usage harness.Usage
 	if err := json.Unmarshal(data, &usage); err != nil || len(usage.Agents) != 1 || usage.Agents[0].ContextTokens != want {
 		t.Fatalf("agents = %+v, err = %v, want context tokens %d", usage.Agents, err, want)
+	}
+}
+
+// A script holds the token that writes, for jidoka push and jidoka pr open, and
+// the agent it starts with jidoka agent gets the one that only reads. Without
+// one, the agent keeps the step's token.
+func TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		agent string
+		want  string
+	}{
+		{"with a token that only reads", "read-token", "JIDOKA_FORGE_TOKEN=read-token GH_TOKEN=read-token GITHUB_TOKEN=read-token JIDOKA_FORGE_AGENT_TOKEN=unset"},
+		{"without one", "", "JIDOKA_FORGE_TOKEN=write-token GH_TOKEN=write-token GITHUB_TOKEN=write-token JIDOKA_FORGE_AGENT_TOKEN=unset"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			control, bin := t.TempDir(), t.TempDir()
+			seen := filepath.Join(t.TempDir(), "tokens")
+			for path, body := range map[string]string{
+				filepath.Join(control, "agents", "publish.md"): "---\nharness: claude\n---\nWrite the pull request.\n",
+				filepath.Join(control, "prompt.md"):            "Fix the toast.",
+				filepath.Join(bin, "claude"): "#!/bin/sh\necho \"JIDOKA_FORGE_TOKEN=$JIDOKA_FORGE_TOKEN GH_TOKEN=$GH_TOKEN GITHUB_TOKEN=$GITHUB_TOKEN JIDOKA_FORGE_AGENT_TOKEN=${JIDOKA_FORGE_AGENT_TOKEN-unset}\" > " + seen + "\n" +
+					"printf '%s\\n' '{\"type\":\"result\",\"usage\":{\"input_tokens\":5}}'\n",
+			} {
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Chdir(t.TempDir())
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+pathWithoutACP())
+			t.Setenv("JIDOKA_DIR", control)
+			for _, name := range []string{"JIDOKA_HARNESS", "JIDOKA_MODEL", "JIDOKA_EFFORT", "JIDOKA_ADVISOR"} {
+				t.Setenv(name, "")
+			}
+			for _, name := range forgeauth.TokenVariables {
+				t.Setenv(name, "write-token")
+			}
+			t.Setenv(forgeauth.AgentTokenEnv, test.agent)
+			if test.agent == "" {
+				if err := os.Unsetenv(forgeauth.AgentTokenEnv); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var stdout, stderr bytes.Buffer
+			if code := Execute(t.Context(), []string{"agent", "publish"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
+				t.Fatalf("code = %d, stderr = %s", code, stderr.String())
+			}
+			got, err := os.ReadFile(seen)
+			if err != nil || strings.TrimSpace(string(got)) != test.want {
+				t.Fatalf("the agent had %q (%v), want %q", got, err, test.want)
+			}
+		})
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -380,6 +381,9 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 	if credentials.Token != "" {
 		pass("GH_TOKEN", credentials.Token)
 	}
+	if credentials.Agent != "" {
+		pass(forgeauth.AgentTokenEnv, credentials.Agent)
+	}
 	if len(credentials.Read) > 0 {
 		pass(runner.ReadTokensEnv, strings.Join(credentials.Read, "\n"))
 	}
@@ -387,7 +391,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 		name, placeholder, _ := strings.Cut(entry, "=")
 		pass(name, placeholder)
 	}
-	seenEnv := map[string]struct{}{"GH_TOKEN": {}, "GITHUB_TOKEN": {}}
+	seenEnv := map[string]struct{}{"GH_TOKEN": {}, "GITHUB_TOKEN": {}, forgeauth.AgentTokenEnv: {}}
 	for _, name := range c.Env {
 		if _, dup := seenEnv[name]; dup {
 			continue
@@ -446,7 +450,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := runner.CheckTokenLasts(request, timeout, "a Docker run"); err != nil {
 		return failure(err)
 	}
-	token, read, err := runner.RunTokens(request, c.getEnv("GH_TOKEN"))
+	tokens, err := runner.RunTokens(request, c.getEnv)
 	if err != nil {
 		return failure(err)
 	}
@@ -454,7 +458,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return failure(ctx.Err())
 	}
 
-	credentials, err := c.Credentials.Open(request, token, read)
+	credentials, err := c.Credentials.Open(request, tokens)
 	if err != nil {
 		return failure(err)
 	}

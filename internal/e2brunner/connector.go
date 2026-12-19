@@ -16,6 +16,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -83,14 +84,14 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := runner.CheckTokenLasts(request, timeout, "an E2B run"); err != nil {
 		return failure(err)
 	}
-	token, read, err := runner.RunTokens(request, os.Getenv(config.GitHubTokenEnv))
+	tokens, err := runner.RunTokens(request, os.Getenv)
 	if err != nil {
 		return failure(err)
 	}
 	if ctx.Err() != nil {
 		return failure(ctx.Err())
 	}
-	warm := c.startWarm(ctx, request, token, timeout)
+	warm := c.startWarm(ctx, request, tokens.Forge, timeout)
 	if snapshot := warm.snapshot; snapshot != "" {
 		defer c.releaseWarm(snapshot)
 	}
@@ -99,7 +100,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	}
 	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
 		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil {
-			if token, read, err = runner.RunTokens(request.WithTokens(fresh), os.Getenv(config.GitHubTokenEnv)); err != nil {
+			if tokens, err = runner.RunTokens(request.WithTokens(fresh), os.Getenv); err != nil {
 				return failure(err)
 			}
 		}
@@ -114,7 +115,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 		return withCleanup(result, c.killRun(request.RunID))
 	}
 	run := &sandboxRun{envd: envd{url: c.Config.SandboxURL, sandbox: created}, process: runProcess, request: request, lifetime: lifetime}
-	result := run.execute(runContext, c.environment(token, read, warm.Line()), dataDirectory)
+	result := run.execute(runContext, c.environment(tokens, warm.Line()), dataDirectory)
 	result.Warm = warm.Outcome
 	return withCleanup(result, c.kill(created.ID))
 }
@@ -166,17 +167,20 @@ func gitEnvironment() map[string]string {
 // environment is what a run's process gets: gitEnvironment, the run's tokens,
 // the line that says how its workspace started, and the runner's env. None
 // of it is written to a file.
-func (c Connector) environment(token string, read []string, warm string) map[string]string {
+func (c Connector) environment(tokens runner.Tokens, warm string) map[string]string {
 	environment := gitEnvironment()
-	environment["GH_TOKEN"] = token
-	if len(read) > 0 {
-		environment[runner.ReadTokensEnv] = strings.Join(read, "\n")
+	environment["GH_TOKEN"] = tokens.Forge
+	if tokens.Agent != "" {
+		environment[forgeauth.AgentTokenEnv] = tokens.Agent
+	}
+	if len(tokens.Read) > 0 {
+		environment[runner.ReadTokensEnv] = strings.Join(tokens.Read, "\n")
 	}
 	if warm != "" {
 		environment[runner.WarmEnv] = warm
 	}
 	for _, name := range c.Env {
-		if name == "GH_TOKEN" || name == "GITHUB_TOKEN" {
+		if name == "GH_TOKEN" || name == "GITHUB_TOKEN" || name == forgeauth.AgentTokenEnv {
 			continue
 		}
 		if value := os.Getenv(name); value != "" {

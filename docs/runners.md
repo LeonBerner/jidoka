@@ -36,7 +36,10 @@ credentials:
     hosts: [api.anthropic.com]
 ```
 
-`slots` is how many jobs it runs at once. Set `GH_TOKEN` to a token for the bot, then:
+`slots` is how many jobs it runs at once. Set `GH_TOKEN` to a token for the bot, and, unless the
+control plane has a [GitHub App](github-app.md), `JIDOKA_READ_TOKEN` to a second one that only reads
+the same repositories, which the runs' agents get in its place
+([Which token an agent gets](credentials.md#which-token-an-agent-gets)). Then:
 
 ```sh
 jidoka runner check --repo owner/name

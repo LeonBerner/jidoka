@@ -109,6 +109,47 @@ and the warning does not stop the runner. If GitHub cannot report scopes, the
 runner continues without a scope warning. Kubernetes runners use the token in
 their Secret, which only the egress proxy holds, so this local token check does not apply to them.
 
+### Which token an agent gets
+
+A step that pushes or opens a pull request needs a token that writes, and an agent does not: it
+reads issues, pull requests, checks and the repository, and Jidoka's own commands do the writing.
+So each run has two tokens for its repository, and an agent gets the one that only reads. The
+forge then refuses a push, a comment or a merge whatever command the agent makes it with, and
+`git fetch`, `gh pr view`, `gh pr diff`, `gh pr checks`, `gh run view --log-failed` and
+`gh issue view` keep working.
+
+| Step | The token |
+| --- | --- |
+| A `run:` step, such as `publish.sh` | The run's token, which writes. `jidoka push` and `jidoka pr open` use it |
+| An `agent:` step | The token that only reads, in place of the run's |
+| An agent a script starts with `jidoka agent` or `jidoka agent-log` | The token that only reads. The script keeps the run's |
+| An eval job's `agent:` step, and the merge gate's agent | None |
+
+Where the token that only reads comes from:
+
+| Forge | The token that only reads |
+| --- | --- |
+| GitHub, with a [GitHub App](github-app.md) | One made for the run, with `contents`, `pull_requests`, `issues`, `checks`, `statuses` and `actions` at `read`. It lasts an hour, and is refreshed as the run's is |
+| GitHub, without an app | The runner's `JIDOKA_READ_TOKEN`, a token you make that only reads the repositories the bot works on. Jidoka cannot narrow a `GH_TOKEN`. Without one, agents keep `GH_TOKEN` and the runner warns when it starts. A Kubernetes runner has no such setting |
+| [Forgejo](forgejo.md) | None: Forgejo cannot narrow the bot's token, so agents keep it |
+
+Steps get the token that only reads as `JIDOKA_FORGE_AGENT_TOKEN`, a placeholder on a local,
+Docker or Kubernetes runner, and `jidoka agent` puts it in `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and
+`GITHUB_TOKEN` before it starts the agent. An agent that cannot push also cannot open the pull
+request, so the shipped `publish.sh` opens it from what `agents/publish.md` writes.
+
+This stops an agent's own push. It does not stop all of them:
+
+- **A script holds the token that writes while its agent runs.** An agent may be able to read it
+  from that process, such as from `/proc` on Linux or with `ps` on macOS.
+- **A later step runs what an agent left.** An agent can change a script, a build file or a check
+  in the workspace that a later step runs with the token that writes. `jidoka push` itself runs no
+  hook, filter, fsmonitor or other program the repository's `.git` names.
+- **A local runner without the sandbox** gives steps the user's own `gh` login and SSH keys.
+
+The [push guard and the tripwire](factory.md#push-guard) and the forge's branch rules stay the
+backstop.
+
 ### The home repository's token
 
 A run whose project has a [home repository](configuration.md#home-repositories) holds a second

@@ -88,9 +88,24 @@ func TestRunInsideWithoutARepositoryNeedsNoTokenAndShowsHowItStarted(t *testing.
 }
 
 func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
-	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other", "JIDOKA_WARM=Warm workspace 3f2a91c"}
+	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "JIDOKA_FORGE_AGENT_TOKEN=a", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other", "JIDOKA_WARM=Warm workspace 3f2a91c"}
 	if got := strings.Join(insideEnvironment(environ), " "); got != "PATH=/bin ANTHROPIC_API_KEY=a AWS_REGION=r" {
 		t.Fatalf("environment = %s", got)
+	}
+}
+
+// A container's runner passes what stands in for the agents' token, and a step
+// gets it beside the run's token, for an agent to swap in. The container's own
+// JIDOKA_READ_TOKEN is no agents' token.
+func TestRunInsideGivesStepsTheAgentsTokenItWasPassed(t *testing.T) {
+	for _, passed := range []string{"read-token", ""} {
+		t.Setenv("GH_TOKEN", "write-token")
+		t.Setenv("JIDOKA_READ_TOKEN", "the-containers-own")
+		t.Setenv("JIDOKA_FORGE_AGENT_TOKEN", passed)
+		request := stepsRequest(runnerv1.Step{Name: "publish", Run: `test "$GH_TOKEN" = write-token && test "${JIDOKA_FORGE_AGENT_TOKEN:-}" = "` + passed + `"`})
+		if result := RunInside(t.Context(), request, t.TempDir(), t.TempDir(), t.TempDir()); result.State != StateSucceeded {
+			t.Errorf("passed %q: result = %+v", passed, result)
+		}
 	}
 }
 

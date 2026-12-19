@@ -42,6 +42,9 @@ type WorkspaceOptions struct {
 	Request     runnerv1.RunRequest
 	Root        string
 	GitHubToken string
+	// AgentToken is what the run's agents get in place of GitHubToken, which
+	// only reads, or empty when they keep GitHubToken.
+	AgentToken string
 	// ReadTokens is what steps read each repository in Request.Read with, in its
 	// order.
 	ReadTokens []string
@@ -131,7 +134,7 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 		}
 		paths[index] = canonical
 	}
-	workspace := Workspace{Directory: paths[0], Control: paths[1], SecretNames: slices.Concat(forgeauth.TokenVariables, options.SecretNames)}
+	workspace := Workspace{Directory: paths[0], Control: paths[1], SecretNames: slices.Concat(forgeauth.TokenVariables, []string{forgeauth.AgentTokenEnv}, options.SecretNames)}
 	for index := range request.Read {
 		workspace.SecretNames = append(workspace.SecretNames, forgeauth.ReadTokenVariable(index))
 	}
@@ -274,7 +277,10 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if err := runnerv1.ValidateHeadSHA(request.HeadSHA); err != nil {
 		return nil, err
 	}
-	environment := append([]string(nil), options.Environment...)
+	// Only the run's own agents' token may stand in for its forge token.
+	environment := slices.DeleteFunc(slices.Clone(options.Environment), func(entry string) bool {
+		return strings.HasPrefix(entry, forgeauth.AgentTokenEnv+"=")
+	})
 	environment = append(environment,
 		"HOME="+options.Home,
 		"GIT_CONFIG_GLOBAL=/dev/null",
@@ -361,7 +367,11 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		if err != nil {
 			return nil, err
 		}
-		environment = slices.Concat(environment, credentials, home)
+		agent, err := forgeauth.AgentEnvironment(options.AgentToken)
+		if err != nil {
+			return nil, err
+		}
+		environment = slices.Concat(environment, credentials, agent, home)
 	}
 	return environment, nil
 }
@@ -793,7 +803,8 @@ func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 
 // agentStep reports whether a step's whole command is jidoka agent <name>, as
 // a pipeline's agent: step is. Other steps may call jidoka agent too, but also
-// push or open a pull request, which needs the forge token.
+// push or open a pull request, which needs the forge token: there jidoka agent
+// gives its agent the token that only reads.
 func agentStep(run string) bool {
 	words := strings.Fields(run)
 	return len(words) == 3 && words[0] == "jidoka" && words[1] == "agent"
@@ -823,13 +834,18 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 	if err != nil {
 		return Result{}, nil, err
 	}
-	if request.BaseSHA != "" && agentStep(step.Run) {
+	switch {
+	case request.BaseSHA != "" && agentStep(step.Run):
 		// An eval job's agent gets no token to fetch what came after its
 		// base commit, such as the change the job it replays made.
 		environment = slices.DeleteFunc(environment, func(entry string) bool {
 			name, _, _ := strings.Cut(entry, "=")
 			return forgeauth.HoldsToken(name)
 		})
+	case agentStep(step.Run):
+		// An agent gets the token that only reads, so the forge refuses a
+		// push or a comment however it makes one.
+		environment = forgeauth.ForAgent(environment)
 	}
 	// What a person allowed is the change the run resumes with, which this step
 	// pushes. A later step's push may hold another, so it is checked again.

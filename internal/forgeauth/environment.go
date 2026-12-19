@@ -3,6 +3,7 @@
 package forgeauth
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -26,6 +27,11 @@ const (
 // new token replaces each and a script can strip them all.
 var TokenVariables = []string{TokenEnv, "GH_TOKEN", "GITHUB_TOKEN"}
 
+// AgentTokenEnv holds the token the step's agents get for the job's
+// repository, which only reads. A step has it only when there is one. ForAgent
+// puts it in place of the step's own token.
+const AgentTokenEnv = "JIDOKA_FORGE_AGENT_TOKEN"
+
 // readTokenPrefix starts the variable of each token that reads one of the
 // other repositories the run may read. The rest of the name is its position.
 const readTokenPrefix = "JIDOKA_FORGE_READ_TOKEN_"
@@ -35,9 +41,51 @@ const readTokenPrefix = "JIDOKA_FORGE_READ_TOKEN_"
 func ReadTokenVariable(index int) string { return readTokenPrefix + strconv.Itoa(index) }
 
 // HoldsToken reports whether a step's variable holds a forge token: one of
-// TokenVariables, or a token to read another repository.
+// TokenVariables, the agents' token, or a token to read another repository.
 func HoldsToken(name string) bool {
-	return slices.Contains(TokenVariables, name) || strings.HasPrefix(name, readTokenPrefix)
+	return slices.Contains(TokenVariables, name) || name == AgentTokenEnv || strings.HasPrefix(name, readTokenPrefix)
+}
+
+// AgentEnvironment is the variable that gives a step the agents' token, or
+// nothing when there is none.
+func AgentEnvironment(token string) ([]string, error) {
+	if token == "" {
+		return nil, nil
+	}
+	if strings.ContainsAny(token, "\r\n\x00") {
+		return nil, errors.New("the agents' forge token needs to be on one line")
+	}
+	return []string{AgentTokenEnv + "=" + token}, nil
+}
+
+// ForAgent is a step's environment as an agent gets it: each of
+// TokenVariables holds the token of AgentTokenEnv, which only reads, and
+// AgentTokenEnv is gone, so neither git nor gh nor the agent has the token
+// that writes. The git credential helper reads TokenEnv, so it sends the
+// token that reads too. An environment without AgentTokenEnv, where the forge
+// could make no such token, is returned as it is.
+func ForAgent(environment []string) []string {
+	agent, found := "", false
+	for _, entry := range environment {
+		if value, ok := strings.CutPrefix(entry, AgentTokenEnv+"="); ok {
+			agent, found = value, true
+		}
+	}
+	if !found {
+		return environment
+	}
+	swapped := make([]string, 0, len(environment))
+	for _, entry := range environment {
+		name, _, _ := strings.Cut(entry, "=")
+		switch {
+		case name == AgentTokenEnv:
+		case slices.Contains(TokenVariables, name):
+			swapped = append(swapped, name+"="+agent)
+		default:
+			swapped = append(swapped, entry)
+		}
+	}
+	return swapped
 }
 
 // Readable is a repository other than the job's own that a step may read, and

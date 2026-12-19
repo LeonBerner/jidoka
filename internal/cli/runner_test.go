@@ -510,6 +510,7 @@ func TestRunnerTokenScopeWarning(t *testing.T) {
 				}
 				token := "ghp_secretNeverPrintThis"
 				t.Setenv("GH_TOKEN", token)
+				t.Setenv("JIDOKA_READ_TOKEN", "github_pat_readOnly")
 				if test.name == "lookup-failure" {
 					github.Fail("bad credentials: " + token)
 				}
@@ -552,6 +553,29 @@ func TestRunnerTokenScopeWarning(t *testing.T) {
 					t.Fatal("token printed")
 				}
 			})
+		}
+	}
+}
+
+// Jidoka cannot narrow a GH_TOKEN, so a runner that has one and no token that
+// only reads says its agents can push.
+func TestARunnerWithoutAReadTokenWarnsThatAgentsCanPush(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		env  map[string]string
+		warn bool
+	}{
+		{"GH_TOKEN alone", map[string]string{"GH_TOKEN": "ghp_writes"}, true},
+		{"with JIDOKA_READ_TOKEN", map[string]string{"GH_TOKEN": "ghp_writes", "JIDOKA_READ_TOKEN": "github_pat_reads"}, false},
+		{"no GH_TOKEN", map[string]string{}, false},
+	} {
+		var stderr bytes.Buffer
+		warnAboutAgentToken(&stderr, func(name string) string { return test.env[name] })
+		if warned := strings.Contains(stderr.String(), "agents of a run on GH_TOKEN can push"); warned != test.warn {
+			t.Errorf("%s: stderr = %q, want a warning: %v", test.name, stderr.String(), test.warn)
+		}
+		if strings.Contains(stderr.String(), "ghp_writes") {
+			t.Errorf("%s: the token was printed", test.name)
 		}
 	}
 }
