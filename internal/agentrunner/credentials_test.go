@@ -396,10 +396,10 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 			hosts := newFakeHosts(t)
 			data := t.TempDir()
 			executor, _ := build(t, data)
-			// A local and a Docker run go through the proxy, which holds the tokens,
-			// and a sandbox that holds them itself does not trust the fake forge.
+			// A local, Docker and Kubernetes run go through the proxy, which holds the
+			// tokens, and a sandbox that holds them itself does not trust the fake forge.
 			prepare := "export GIT_SSL_NO_VERIFY=1\n"
-			if name == "local" || name == "docker" {
+			if name != "e2b" {
 				prepare = "export NO_PROXY= no_proxy=\n"
 			}
 			home := "https://" + hosts.address + "/acme/home.git"
@@ -456,7 +456,7 @@ func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
 			data := t.TempDir()
 			executor, _ := build(t, data)
 			prepare := "export GIT_SSL_NO_VERIFY=1\n"
-			if name == "local" || name == "docker" {
+			if name != "e2b" {
 				prepare = "export NO_PROXY= no_proxy=\n"
 			}
 			at := "https://" + hosts.address + "/acme/"

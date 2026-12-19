@@ -34,6 +34,9 @@ type Options struct {
 	// Allowed, when set, are the only hosts runs reach besides their
 	// credentials' hosts: host names, or *.name for any name below one.
 	Allowed []string
+	// Held are the values the proxy reads itself, by name, which a
+	// Registration can bind to hosts for one run.
+	Held map[string]func() (string, error)
 }
 
 // Proxy serves every run of one runner. It reads only the requests to hosts
@@ -51,9 +54,8 @@ type Proxy struct {
 	read  *queue
 
 	// shared is a cluster's proxy, whose runs a runner registers: see
-	// NewShared. held are the values it reads itself, by name.
+	// NewShared.
 	shared  bool
-	held    map[string]func() (string, error)
 	closers []func() error
 
 	mu   sync.Mutex

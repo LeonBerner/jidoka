@@ -23,15 +23,15 @@ const (
 
 // NewShared makes the proxy of a cluster, which serves every run of it. A run
 // uses it once its runner has registered it (ServeRegistrations). held are
-// the values the proxy reads itself, by name, which a registration can bind
-// to hosts for one run. It sends HTTPS only, and only to public hosts.
+// the values the proxy reads itself (Options.Held). It sends HTTPS only, and
+// only to public hosts.
 func NewShared(allowed []string, held map[string]func() (string, error), log io.Writer) (*Proxy, error) {
 	// An empty list would allow every host.
-	proxy, err := New(Options{Log: log, PublicOnly: true, Allowed: append([]string{""}, allowed...)})
+	proxy, err := New(Options{Log: log, PublicOnly: true, Allowed: append([]string{""}, allowed...), Held: held})
 	if err != nil {
 		return nil, err
 	}
-	proxy.shared, proxy.held = true, held
+	proxy.shared = true
 	return proxy, nil
 }
 
@@ -100,7 +100,7 @@ func (p *Proxy) credentialOf(registered Registered) (Credential, error) {
 	credential := Credential{Name: registered.Name, Placeholder: registered.Placeholder, Hosts: registered.Hosts}
 	if registered.Value != "" {
 		credential.Value = func() (string, error) { return registered.Value, nil }
-	} else if credential.Value = p.held[registered.Name]; credential.Value == nil {
+	} else if credential.Value = p.options.Held[registered.Name]; credential.Value == nil {
 		return Credential{}, fmt.Errorf("the egress proxy holds no %s; run jidoka kubernetes install again", registered.Name)
 	}
 	// One the proxy cannot use now fails the run at its start, not at its
