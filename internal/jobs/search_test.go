@@ -57,6 +57,7 @@ var (
 	retries = jobs.RetryPolicies{
 		jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second},
 		jobs.RunFailed:  {Retries: 1, Backoff: time.Minute},
+		jobs.UsageLimit: {Retries: 1, MaxWait: 24 * time.Hour},
 	}
 	steward = jobs.RetryPolicy{Retries: 1, Backoff: 5 * time.Minute}
 	rounds  = jobs.RetryPolicy{Retries: 1}
@@ -120,6 +121,9 @@ var moves = []move{
 	{"a step fails", ended(runs.Failed, func(e *jobs.RunEnded) { e.Report = reported(runnerv1.OutcomeFailed) })},
 	{"the push guard holds the run's push", ended(runs.Failed, func(e *jobs.RunEnded) {
 		e.PushHeld = &jobs.PushHeld{Step: heldStep, Findings: []string{"changes protected path go.mod"}}
+	})},
+	{"a usage limit stops a step", ended(runs.Failed, func(e *jobs.RunEnded) {
+		e.UsageLimit, e.FailedStep, e.Checkpoint, e.Budget = &jobs.Limit{Harness: "Claude Code", ResetsAt: start.Add(2 * time.Hour)}, afterGate, true, &budget
 	})},
 	{"the run times out", ended(runs.TimedOut, nil)},
 	{"the run reports nothing", ended(runs.Succeeded, func(e *jobs.RunEnded) { e.Reason = "result.json is missing" })},
@@ -525,6 +529,8 @@ func wellFormed(job jobs.Job) string {
 		return "a job both resumes and waits for a merge gate run"
 	case job.RetryAt != nil && job.State != working:
 		return fmt.Sprintf("a %s job waits to retry", job.State)
+	case job.UsageLimit != nil && job.RetryAt == nil:
+		return "a job waits for a usage limit with no time to retry"
 	case job.Shipping != "" && job.State != prReady:
 		return fmt.Sprintf("a %s job waits to merge", job.State)
 	case job.PushHeld != nil && job.State != failed:
@@ -560,6 +566,8 @@ func keepsCheckpoint(s step) string {
 		want = &resumption{e.NextStep, e.CheckpointRun}
 	} else if !continuesResumption(s) {
 		return ""
+	} else if moved := waitsOutLimit(s); moved != nil && want != nil {
+		want = moved
 	}
 	if want == nil {
 		return ""
@@ -596,10 +604,24 @@ func resumingAfter(s step) *resumption {
 	if e, ok := s.event.(jobs.GateApproved); ok {
 		return &resumption{e.NextStep, e.CheckpointRun}
 	}
-	if continuesResumption(s) {
-		return s.from.resuming
+	if !continuesResumption(s) || s.from.resuming == nil {
+		return nil
 	}
-	return nil
+	if moved := waitsOutLimit(s); moved != nil {
+		return moved
+	}
+	return s.from.resuming
+}
+
+// waitsOutLimit is where a job resumes once a usage limit that stopped its run
+// resets: at the step that hit it, from the checkpoint that run saved there,
+// which holds the work of the run it resumed. It is nil for any other step.
+func waitsOutLimit(s step) *resumption {
+	e, ok := s.event.(jobs.RunEnded)
+	if !ok || e.UsageLimit == nil || !e.Checkpoint || s.next.UsageLimit == nil {
+		return nil
+	}
+	return &resumption{e.FailedStep, e.Run}
 }
 
 func retriesResumption(s step) bool {
@@ -626,7 +648,7 @@ func endsActiveWork(s step) string {
 	if job.Gate != nil && (job.Gate.WaitingSince != nil || job.Gate.TimeoutAt != nil) {
 		left = append(left, "an open gate")
 	}
-	if job.Retried[jobs.RunnerLost] != 0 || job.Retried[jobs.RunFailed] != 0 {
+	if job.Retried[jobs.RunnerLost] != 0 || job.Retried[jobs.RunFailed] != 0 || job.Retried[jobs.UsageLimit] != 0 {
 		left = append(left, "the retries the turn before counted")
 	}
 	// PR Steward's run waits on PR Steward's own backoff, which is no work of the turn before.

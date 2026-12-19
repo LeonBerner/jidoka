@@ -525,6 +525,9 @@ message WaitReason {
     // candidate_unread is set when an eval job's candidate factory could not be
     // read yet, so no runner is given its run until it can.
     CandidateUnread candidate_unread = 6;
+    // usage_limit is set while the job waits for a harness's usage limit to
+    // reset, before it resumes at the step that hit it.
+    UsageLimit usage_limit = 7;
   }
 }
 
@@ -569,6 +572,15 @@ message RetryBackoff {
 
 // CandidateUnread says an eval job's candidate factory could not be read yet.
 message CandidateUnread {}
+
+// UsageLimit is a job's wait for a harness's usage limit to reset.
+message UsageLimit {
+  // harness names the harness that hit the limit as people read it, such as
+  // "Claude Code". It is empty when a step asked to wait without naming one.
+  string harness = 1;
+  // retry_at is when the job runs again by itself, once the limit has reset.
+  google.protobuf.Timestamp retry_at = 2;
+}
 
 // Delivery is a message Jidoka sends outside itself for a job, such as a
 // comment on its issue, and has not delivered. Jidoka tries again until the

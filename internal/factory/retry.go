@@ -11,6 +11,10 @@ const MaxRetries = config.MaxStewardRetries
 
 const MaxBackoff = time.Hour
 
+// MaxUsageLimitWait is the longest retry.usage_limit.max_wait: a weekly limit
+// resets within a week.
+const MaxUsageLimitWait = 7 * 24 * time.Hour
+
 // Retry is how a pipeline's jobs retry after each kind of failure, as its
 // retry: block says after extends. What the block leaves out is nil, and the
 // engine fills it with its default.
@@ -25,6 +29,9 @@ type Retry struct {
 	// ReviewRequested is an allowed review bot asking for changes on the pull
 	// request, which PR Steward runs the job again to make.
 	ReviewRequested RetryPolicy
+	// UsageLimit is a harness's usage limit stopping a step, which the job
+	// waits out and resumes at that step. It has a MaxWait, not a Backoff.
+	UsageLimit RetryPolicy
 }
 
 type RetryPolicy struct {
@@ -33,6 +40,8 @@ type RetryPolicy struct {
 	// Backoff is the wait before the first retry. It doubles for each retry
 	// after that, up to an hour.
 	Backoff *time.Duration
+	// MaxWait is the longest a job waits for a usage limit to reset.
+	MaxWait *time.Duration
 }
 
 // over is r with what it leaves out taken from base, as a pipeline that
@@ -43,6 +52,7 @@ func (r Retry) over(base Retry) Retry {
 		RunFailed:       r.RunFailed.over(base.RunFailed),
 		ChecksFailed:    r.ChecksFailed.over(base.ChecksFailed),
 		ReviewRequested: r.ReviewRequested.over(base.ReviewRequested),
+		UsageLimit:      r.UsageLimit.over(base.UsageLimit),
 	}
 }
 
@@ -53,6 +63,9 @@ func (p RetryPolicy) over(base RetryPolicy) RetryPolicy {
 	if p.Backoff == nil {
 		p.Backoff = base.Backoff
 	}
+	if p.MaxWait == nil {
+		p.MaxWait = base.MaxWait
+	}
 	return p
 }
 
@@ -61,11 +74,17 @@ type retryYAML struct {
 	RunFailed       retryPolicyYAML `yaml:"run_failed"`
 	ChecksFailed    retryPolicyYAML `yaml:"checks_failed"`
 	ReviewRequested retryPolicyYAML `yaml:"review_requested"`
+	UsageLimit      usageLimitYAML  `yaml:"usage_limit"`
 }
 
 type retryPolicyYAML struct {
 	Retries *int    `yaml:"retries"`
 	Backoff *string `yaml:"backoff"`
+}
+
+type usageLimitYAML struct {
+	Retries *int    `yaml:"retries"`
+	MaxWait *string `yaml:"max_wait"`
 }
 
 func parseRetry(written retryYAML) (Retry, error) {
@@ -94,6 +113,19 @@ func parseRetry(written retryYAML) (Retry, error) {
 			}
 			kind.policy.Backoff = &backoff
 		}
+	}
+	if retries := written.UsageLimit.Retries; retries != nil {
+		if *retries < 0 || *retries > MaxRetries {
+			return Retry{}, fmt.Errorf("retry.usage_limit.retries must be from 0 to %d, not %d", MaxRetries, *retries)
+		}
+		retry.UsageLimit.Retries = retries
+	}
+	if written := written.UsageLimit.MaxWait; written != nil {
+		wait, err := time.ParseDuration(*written)
+		if err != nil || wait <= 0 || wait > MaxUsageLimitWait {
+			return Retry{}, fmt.Errorf("retry.usage_limit.max_wait must be a duration from 1s to 168h, such as 24h, not %q", *written)
+		}
+		retry.UsageLimit.MaxWait = &wait
 	}
 	return retry, nil
 }

@@ -585,8 +585,10 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			continue
 		}
 		beforeResult, _ := readControlFile(workspace.Control, "result.md")
-		// Only the step that fails says whether its push was held.
+		// Only the step that fails says whether its push was held, or when
+		// to try again.
 		removeControlFile(workspace.Control, runnerv1.PushHeldFile)
+		removeControlFile(workspace.Control, runnerv1.RetryAtFile)
 		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
 		_, merges := runnerv1.ParseMergeStep(step.Run)
@@ -609,7 +611,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		entry.State = string(result.State)
 		entry.StartedAt = startedAt
 		entry.DurationMillis = result.DurationMillis
-		stepUsage(workspace.Control, entry)
+		limit := stepUsage(workspace.Control, entry)
 		reviews.stepEnded(step.Name)
 		if result.State != StateSucceeded {
 			output.State = result.State
@@ -623,6 +625,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			}
 			if result.State == StateFailed {
 				output.PushHeld = heldPush(workspace.Control)
+				output.UsageLimit = usageLimit(workspace.Control, result.ExitCode, limit, time.Now())
 			}
 			// Keep an explanation the failing step left in result.md.
 			if result.State == StateFailed || result.State == StateTimedOut {
@@ -698,8 +701,8 @@ func (w Workspace) secretValues() []string {
 // maskResult masks secrets in what a run reports to people: its error, each
 // step's error, its summary, its gate details, a lessons pass's groups, what
 // its agent wrote in its route, its held-out tests' command and output and why
-// its push was held. Its reviews come masked from reviewLog.report, which cuts
-// them too.
+// its push was held, and drops a usage limit that names a secret. Its reviews
+// come masked from reviewLog.report, which cuts them too.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
@@ -724,6 +727,11 @@ func maskResult(result *RunResult, secrets []string) {
 	}
 	if result.Report != nil {
 		result.Report.Summary = runnerv1.MaskSecrets(result.Report.Summary, secrets...)
+	}
+	if limit := result.UsageLimit; limit != nil && (runnerv1.MaskSecrets(limit.Harness, secrets...) != limit.Harness || runnerv1.MaskSecrets(limit.Kind, secrets...) != limit.Kind) {
+		// A mask is no word a usage limit may hold, so a limit that names a
+		// secret is dropped.
+		result.UsageLimit = nil
 	}
 	for index := range result.Stages {
 		result.Stages[index].Error = runnerv1.MaskSecrets(result.Stages[index].Error, secrets...)
@@ -791,11 +799,12 @@ func savedPatch(control string) []byte {
 // harness and model that ran, with their times and tool calls. It removes the
 // file so the next step starts without it. A missing or unreadable file reports
 // none, and agents that cannot be decoded do not cost the step its tokens and cost.
-func stepUsage(control string, entry *runnerv1.StageResult) {
+// It returns the usage limit an agent of the step reported, if any.
+func stepUsage(control string, entry *runnerv1.StageResult) *runnerv1.UsageLimit {
 	body, err := readControlBytes(control, harness.UsageFile, maxUsageFile)
 	removeControlFile(control, harness.UsageFile)
 	if err != nil || len(body) == 0 {
-		return
+		return nil
 	}
 	var usage struct {
 		harness.Usage
@@ -803,24 +812,25 @@ func stepUsage(control string, entry *runnerv1.StageResult) {
 		Agents json.RawMessage `json:"agents"`
 	}
 	if json.Unmarshal(body, &usage) != nil {
-		return
+		return nil
 	}
 	if json.Unmarshal(usage.Agents, &entry.Agents) != nil {
 		entry.Agents = nil
 	}
 	if usage.Tokens < 0 || usage.Cost < 0 {
-		return
+		return usage.UsageLimit
 	}
 	// A harness that reports no cost leaves it unknown, not free, whether or
 	// not it reported tokens.
 	entry.CostUnknown = usage.CostUnknown
 	if usage.Tokens == 0 && usage.Cost == 0 {
-		return
+		return usage.UsageLimit
 	}
 	entry.Tokens = &usage.Tokens
 	if usage.Cost > 0 || !usage.CostUnknown {
 		entry.Cost = &usage.Cost
 	}
+	return usage.UsageLimit
 }
 
 func finalReport(directory string) (*runnerv1.Report, error) {

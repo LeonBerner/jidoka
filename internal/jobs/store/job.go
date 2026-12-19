@@ -103,7 +103,11 @@ func toJob(row jobRow, err error) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
-	held, err := decodePushHeld(row.PushHeld)
+	held, err := decodeOptional[jobs.PushHeld](row.PushHeld, "held push")
+	if err != nil {
+		return Job{}, err
+	}
+	limit, err := decodeOptional[jobs.Limit](row.UsageLimit, "usage limit")
 	if err != nil {
 		return Job{}, err
 	}
@@ -154,8 +158,10 @@ func toJob(row jobRow, err error) (Job, error) {
 				jobs.RunFailed:       int(row.RunFailedRetries),
 				jobs.ChecksFailed:    int(row.StewardRetries),
 				jobs.ReviewRequested: int(row.ReviewRetries),
+				jobs.UsageLimit:      int(row.UsageLimitRetries),
 			},
 			RetryAt:             database.ParseTime(row.RetryAt),
+			UsageLimit:          limit,
 			ResumeFromStep:      row.ResumeFromStep,
 			ResumeCheckpointRun: row.ResumeCheckpointRun,
 			MergeGateHead:       row.MergeGateHead,
@@ -210,27 +216,32 @@ func toJobs(rows []jobRow, err error) ([]Job, error) {
 	return found, nil
 }
 
-func encodePushHeld(held *jobs.PushHeld) (string, error) {
-	if held == nil {
+// encodeOptional is value as a column holds it: JSON, or empty for nil.
+func encodeOptional[T any](value *T) (string, error) {
+	if value == nil {
 		return "", nil
 	}
-	body, err := json.Marshal(held)
+	body, err := json.Marshal(value)
 	return string(body), err
 }
 
-func decodePushHeld(body string) (*jobs.PushHeld, error) {
+func decodeOptional[T any](body, what string) (*T, error) {
 	if body == "" {
 		return nil, nil
 	}
-	var held jobs.PushHeld
-	if err := json.Unmarshal([]byte(body), &held); err != nil {
-		return nil, fmt.Errorf("decode the held push: %w", err)
+	var value T
+	if err := json.Unmarshal([]byte(body), &value); err != nil {
+		return nil, fmt.Errorf("decode the %s: %w", what, err)
 	}
-	return &held, nil
+	return &value, nil
 }
 
 func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
-	held, err := encodePushHeld(job.PushHeld)
+	held, err := encodeOptional(job.PushHeld)
+	if err != nil {
+		return err
+	}
+	limit, err := encodeOptional(job.UsageLimit)
 	if err != nil {
 		return err
 	}
@@ -271,8 +282,10 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		RunFailedRetries:    int64(job.Retried[jobs.RunFailed]),
 		StewardRetries:      int64(job.Retried[jobs.ChecksFailed]),
 		ReviewRetries:       int64(job.Retried[jobs.ReviewRequested]),
+		UsageLimitRetries:   int64(job.Retried[jobs.UsageLimit]),
 		PrReadThrough:       nullStamp(job.PRReadThrough),
 		RetryAt:             nullStamp(job.RetryAt),
+		UsageLimit:          limit,
 		GateStep:            gate.Step,
 		GateMessage:         gate.Message,
 		GateDetails:         gate.Details,

@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // Claude runs Claude Code headless and reads its stream-json output. It loads
@@ -59,6 +61,7 @@ type event struct {
 		Content []block `json:"content"`
 	} `json:"message"`
 	IsError    bool    `json:"is_error"`
+	Result     string  `json:"result"`
 	NumTurns   int     `json:"num_turns"`
 	DurationMS int64   `json:"duration_ms"`
 	TotalCost  float64 `json:"total_cost_usd"`
@@ -73,6 +76,10 @@ type event struct {
 		ResetsAt    int64   `json:"resetsAt"`
 		Type        string  `json:"rateLimitType"`
 		Utilization float64 `json:"utilization"`
+		// ErrorCode credits_required means the included usage is gone
+		// until someone buys credits.
+		ErrorCode      string `json:"errorCode"`
+		IsUsingOverage bool   `json:"isUsingOverage"`
 	} `json:"rate_limit_info"`
 }
 
@@ -90,11 +97,23 @@ type block struct {
 // formatClaude reports the usage of the last result, as Claude Code can take
 // another turn after one when background work ends. Once the stream ends it
 // says how background work ended, and lists what did not finish in the
-// usage's Unfinished.
+// usage's Unfinished. It reports a usage limit that stopped the agent: one a
+// rate_limit_event rejected, or a failed result's text names, unless the
+// agent called a tool or finished its turn after it.
 func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
+	var limit *runnerv1.UsageLimit
 	calls := newToolLog(now)
+	ended := func() *Usage {
+		if limit != nil {
+			if usage == nil {
+				usage = &Usage{}
+			}
+			usage.UsageLimit = limit
+		}
+		return calls.into(withModel(usage, model))
+	}
 	tasks := newClaudeTasks()
 	err := eachLine(r, w, cwd, calls.noting(func(line string) ([]string, bool) {
 		var parsed event
@@ -109,6 +128,16 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 			if json.Unmarshal([]byte(line), &task) == nil {
 				tasks.event(parsed.Subtype, task)
 			}
+		}
+		switch {
+		case parsed.Type == "rate_limit_event":
+			if hit := claudeLimit(parsed, now()); hit != nil {
+				limit = hit
+			}
+		case parsed.Type == "result" && !parsed.IsError && parsed.Result != "":
+			limit = nil
+		case parsed.Type == "result" && parsed.IsError && limit == nil:
+			limit = limitInText("claude", parsed.Result, now(), time.Local)
 		}
 		if parsed.Type == "result" {
 			u := parsed.Usage
@@ -125,6 +154,7 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 			case "tool_use":
 				calls.begin(b.ID, b.Name, b.Input)
 				tasks.call(b)
+				limit = nil
 			case "tool_result":
 				calls.end(b.ToolUseID, b.IsError, b.Content)
 			}
@@ -132,12 +162,12 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		return describe(parsed, cwd), true
 	}))
 	if err != nil {
-		return calls.into(withModel(usage, model)), err
+		return ended(), err
 	}
 	lines, unfinished := tasks.outcome()
 	for _, line := range lines {
 		if _, err := fmt.Fprintln(w, line); err != nil {
-			return calls.into(withModel(usage, model)), err
+			return ended(), err
 		}
 	}
 	if len(unfinished) > 0 && usage == nil {
@@ -146,7 +176,7 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 	if usage != nil {
 		usage.Unfinished = unfinished
 	}
-	return calls.into(withModel(usage, model)), nil
+	return ended(), nil
 }
 
 func describe(e event, cwd string) []string {

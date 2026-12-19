@@ -43,6 +43,10 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 				ended.Retry, ended.RetryAt = next.Retried[failure], next.RetryAt
 			}
 		}
+		if limit := next.UsageLimit; limit != nil && next.Retried[UsageLimit] > job.Retried[UsageLimit] {
+			ended.UsageLimit = &eventsv1.UsageLimit{Harness: limit.Harness, ResetsAt: limit.ResetsAt}
+			ended.ResumeFromStep = next.ResumeFromStep
+		}
 		body = ended
 	case CannotRun:
 		body = eventsv1.CannotRun{Move: move, Reason: e.Reason}

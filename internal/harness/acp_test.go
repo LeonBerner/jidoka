@@ -236,6 +236,11 @@ func playACPAgent(turn, logPath string) int {
 				update(`{"sessionUpdate":"usage_update","used":1,"size":1000,"cost":{"amount":0.01,"currency":"USD"}}`)
 				answer(`{"stopReason":"end_turn"}`)
 				continue
+			case "usage_limit":
+				// As claude-agent-acp says Claude Code hit its session limit.
+				update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"You've hit your session limit · resets 3:45pm"}}`)
+				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error"}}`, request.ID)
+				continue
 			case "needs_fs":
 				got.Refused = readFile()
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error","data":{"details":"could not read the repository"}}}`, request.ID)

@@ -27,8 +27,15 @@ A job's lifecycle, and the store that records it.
   timed out retry up to the policy, then the job fails. A refused run, a run that reported a
   failure, a queue timeout and an automated job at a gate never retry. A retry resumes where the
   run that ended did, from the same checkpoint. A person's turn (`Reply`, `GateApproved`,
-  `RunAgain`) and a PR Steward requeue count lost runners and failed runs from zero
+  `RunAgain`) and a PR Steward requeue count lost runners, failed runs and usage limits from zero
   (`retry_test.go`).
+- A failed run that reported no failure and carries a `RunEnded.UsageLimit` waits for the limit to
+  reset (`usage_limit.go`): the job stays working with `Job.UsageLimit` and `RetryAt` set, holding
+  no runner, and resumes at the failed step from that run's checkpoint with the run timeout left,
+  or, with no checkpoint, runs the run that ended again. It drops no checkpoint and notifies
+  nobody. Past the `UsageLimit` policy's retries or `MaxWait` the job fails, and never takes a
+  `RunFailed` retry for it. `Job.UsageLimit` is set only with `RetryAt`, and a reply keeps both
+  (`usage_limit_test.go`).
 - `access.Request.Reads` asks for read access, for the home repository of a job's project. Every other
   request asks for write access (`TestReadingNeedsOnlyReadAccess`). `access.Checker.ReadFor` says
   which of several repositories a job may read for whoever it acts for, for the projects of a home
@@ -63,7 +70,8 @@ A job's lifecycle, and the store that records it.
   (`merge_gate_test.go`).
 - A job holds one of its project's places (`Job.HoldsPlace`) from the `RunStarted` of a claim
   until it leaves working and waiting, so its retries, its resume after a gate and its merge
-  gate run belong to the place it took (`place_test.go`). `ClaimRun` counts the places after it
+  gate run belong to the place it took (`place_test.go`). A job that waits more than an hour for a
+  usage limit gives its place up, and its next claim takes one again. `ClaimRun` counts the places after it
   locks the job, under `LockPlaces`, so claims at once never take more than the cap
   (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`), and `WaitsForPlace` makes the same test for
   the job page (`places_test.go`).

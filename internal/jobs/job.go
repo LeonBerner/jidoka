@@ -168,6 +168,9 @@ type Job struct {
 	// RetryAt is when the next run of a job that waits to retry may start. Nil
 	// starts it at once.
 	RetryAt *time.Time `json:"-"`
+	// UsageLimit is the usage limit the job waits out until RetryAt. Nil when
+	// it waits for nothing, or for a backoff.
+	UsageLimit *Limit `json:"-"`
 
 	// Gate is the gate the job waits at, or how its last gate was resolved.
 	Gate *Gate `json:"gate,omitempty"`
@@ -244,7 +247,7 @@ func (j Job) decideGate(by string, at time.Time, decision GateDecision, reason s
 // start, and true when a person's approval of a gate is what starts it. A retry
 // of that run is not asked again: the run before it may have pushed itself.
 func (j Job) ApprovedHead() (string, bool) {
-	if j.ResumeFromStep == "" || j.Gate == nil || j.Gate.Decision != Approved || j.Retried[RunnerLost]+j.Retried[RunFailed] > 0 {
+	if j.ResumeFromStep == "" || j.Gate == nil || j.Gate.Decision != Approved || j.Retried[RunnerLost]+j.Retried[RunFailed]+j.Retried[UsageLimit] > 0 {
 		return "", false
 	}
 	return j.Gate.Head, true

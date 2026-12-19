@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // Codex runs OpenAI's Codex CLI with codex exec and reads its --json events.
@@ -93,6 +95,9 @@ func codexCall(e codexEvent) (input, result any) {
 
 func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
 	var usage *Usage
+	// limit is a usage limit Codex said stopped the turn. exec --json drops its
+	// reset time, so it comes from the message.
+	var limit *runnerv1.UsageLimit
 	turns := 0
 	calls := newToolLog(now)
 	err := eachLine(r, w, cwd, calls.noting(func(line string) ([]string, bool) {
@@ -118,6 +123,7 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 			return []string{startLine(title("codex"), "")}, true
 		case "turn.completed":
 			turns++
+			limit = nil
 			if usage == nil {
 				usage = &Usage{CostUnknown: true, Input: tokens(0), CachedInput: tokens(0), Output: tokens(0)}
 			}
@@ -128,8 +134,14 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 			*usage.Output += e.Usage.Output
 			return []string{fmt.Sprintf("Finished turn %d", turns)}, true
 		case "turn.failed":
+			if hit := limitInText("codex", e.Error.Message, now(), time.Local); hit != nil {
+				limit = hit
+			}
 			return []string{"Stopped: " + firstLine(e.Error.Message, 200)}, true
 		case "error":
+			if hit := limitInText("codex", e.Message, now(), time.Local); hit != nil {
+				limit = hit
+			}
 			return []string{"Error: " + firstLine(e.Message, 200)}, true
 		case "item.started":
 			if e.Item.Type == "command_execution" {
@@ -161,5 +173,11 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 		}
 		return nil, true
 	}))
+	if limit != nil {
+		if usage == nil {
+			usage = &Usage{CostUnknown: true}
+		}
+		usage.UsageLimit = limit
+	}
 	return calls.into(usage), err
 }

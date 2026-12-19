@@ -244,6 +244,18 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("retries = %v, want one after a failed run and one after a lost runner", got.Retried)
 	}
 
+	// A run a usage limit stopped, which waits for the limit and resumes at the step that hit it.
+	limited := start("project:usage-limit")
+	stopped := claimRun(t, store, limited).Run
+	limit := &jobs.Limit{Harness: "Claude Code", ResetsAt: clock.Add(3 * time.Hour)}
+	waits := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.UsageLimit: {Retries: 1, MaxWait: 24 * time.Hour}}, UsageLimit: limit, FailedStep: "review", Checkpoint: true}
+	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: stopped.ID, Status: runs.Failed, FailedStep: "review", Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "abc123"}}, waits, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := track(reload(t, store, limited.ID)); got.Retried[jobs.UsageLimit] != 1 || !reflect.DeepEqual(got.UsageLimit, limit) || got.ResumeFromStep != "review" || got.ResumeCheckpointRun != stopped.ID {
+		t.Fatalf("job = %+v, want it to wait for the limit and resume at review", got.Job)
+	}
+
 	held := start("project:held-push")
 	pushed := claimRun(t, store, held).Run
 	push := &jobs.PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}

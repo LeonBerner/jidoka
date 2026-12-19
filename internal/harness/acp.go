@@ -32,6 +32,8 @@ type acpAdapter struct {
 	program string
 	args    []string
 	title   string
+	// harness is the agent's harness, which a usage limit names.
+	harness string
 	// signIn is the program a person signs in to on the runner, as Jidoka
 	// never signs an agent in.
 	signIn string
@@ -146,11 +148,24 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	exit := time.AfterFunc(acpExitWait, kill)
 	_ = process.Wait()
 	exit.Stop()
-	recordEnd(usagePath, session.log.usage(session.turn != ""), prices, now)
+	usage := session.log.usage(session.turn != "")
+	if failed && ctx.Err() == nil {
+		// An adapter says a usage limit stopped the turn only in words: in
+		// the error that ended it, or the agent's last message.
+		said := session.log.said
+		if turnErr != nil {
+			said = turnErr.Error() + "\n" + said
+		}
+		usage.UsageLimit = limitInText(adapter.harness, said, now(), time.Local)
+	}
+	recordEnd(usagePath, usage, prices, now)
 	if !failed {
 		return 0, nil
 	}
 	logs.writeTo(stderr)
+	if usage.UsageLimit != nil {
+		return runnerv1.ExitUsageLimit, nil
+	}
 	if len(session.refused) > 0 {
 		asked := fmt.Sprintf("it asked for %s, which Jidoka does not offer", strings.Join(session.refused, " and "))
 		if turnErr == nil {
@@ -503,7 +518,9 @@ type acpUpdate struct {
 // formatter does with a harness's stream, and keeps what the turn reports for
 // its usage.
 type acpLog struct {
-	w         io.Writer
+	w io.Writer
+	// said is the agent's last message, which says why a turn that broke off did.
+	said      string
 	cwd       string
 	modelMeta string
 	calls     *toolLog
@@ -721,6 +738,7 @@ func (l *acpLog) flush() error {
 	if text == "" {
 		return nil
 	}
+	l.said = text
 	_, err := fmt.Fprintln(l.w, unlinkFiles(l.cwd, text))
 	return err
 }

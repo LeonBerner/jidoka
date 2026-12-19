@@ -500,6 +500,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 		}
 	}
+	if completion.UsageLimit != nil {
+		if err := completion.UsageLimit.Validate(); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
+		}
+	}
 	for _, trig := range completion.Triggers {
 		if strings.TrimSpace(trig.Step) == "" || strings.TrimSpace(trig.Pipeline) == "" {
 			return fmt.Errorf("%w: trigger step and pipeline are required", ErrInvalidCompletion)
@@ -603,6 +608,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
 	if runStatus == runs.Failed && completion.PushHeld != nil {
 		ended.PushHeld = &jobs.PushHeld{Step: failedStep, Findings: completion.PushHeld.Findings}
+	}
+	if runStatus == runs.Failed && completion.UsageLimit != nil {
+		ended.UsageLimit = limitOf(*completion.UsageLimit)
+		ended.FailedStep, ended.Checkpoint = failedStep, completion.Checkpoint != nil
+		ended.Budget = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
 	}
 	if runStatus == runs.Waiting {
 		ended.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}

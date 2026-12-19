@@ -180,6 +180,12 @@
       "findings": [
         "changes protected path .github/workflows/ci.yml"
       ]
+    },
+    "usage_limit": {
+      "harness": "claude",
+      "kind": "five_hour",
+      "resets_at": "2026-12-19T15:45:00Z",
+      "source": "event"
     }
   }
 }

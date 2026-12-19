@@ -31,7 +31,8 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			"override the harness, model, effort and advisor from the agent file. A Claude Code agent runs through claude-agent-acp, " +
 			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
 			"and the tokens and cost the agent reports are recorded, the tokens priced by JIDOKA_PRICES when its harness reports no cost, with an estimate at four bytes a token of its context: " +
-			"the system prompt, skills/core/SKILL.md, and the CLAUDE.md and AGENTS.md of the workspace and the home repository. It exits with the agent's exit code.",
+			"the system prompt, skills/core/SKILL.md, and the CLAUDE.md and AGENTS.md of the workspace and the home repository. It exits with the agent's exit code, " +
+			"or with 75 when the harness's usage limit stopped the agent, so the job waits for it to reset and resumes at this step.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			control := os.Getenv("JIDOKA_DIR")

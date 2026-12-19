@@ -178,6 +178,7 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		Reviews:      result.Reviews,
 		Holdout:      result.Holdout,
 		PushHeld:     result.PushHeld,
+		UsageLimit:   result.UsageLimit,
 		Warm:         result.Warm,
 	}
 	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)

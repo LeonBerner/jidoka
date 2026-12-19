@@ -174,7 +174,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 		PrStateAt: j.PrStateAt, Shipping: j.Shipping, PrOpenedAt: j.PrOpenedAt, FirstReviewAt: j.FirstReviewAt,
 		HumanReviews: j.HumanReviews, MergeGateDecision: j.MergeGateDecision, MergeGateRisk: j.MergeGateRisk,
 		MergeGateReason: j.MergeGateReason, MergeGateAt: j.MergeGateAt, GateAgreed: j.GateAgreed, GateTooLoose: j.GateTooLoose, GateTooStrict: j.GateTooStrict, StewardRetries: j.StewardRetries, ReviewRetries: j.ReviewRetries, PrReadThrough: j.PrReadThrough, RunnerLostRetries: j.RunnerLostRetries,
-		RunFailedRetries: j.RunFailedRetries, RetryAt: j.RetryAt, ResumeFromStep: j.ResumeFromStep,
+		RunFailedRetries: j.RunFailedRetries, UsageLimitRetries: j.UsageLimitRetries, RetryAt: j.RetryAt, UsageLimit: j.UsageLimit, ResumeFromStep: j.ResumeFromStep,
 		ResumeCheckpointRun: j.ResumeCheckpointRun, MergeGateHead: j.MergeGateHead, PushHeld: j.PushHeld, PushAllowedBy: j.PushAllowedBy, HoldsPlace: j.HoldsPlace, Replied: j.Replied, GateStep: j.GateStep, GateMessage: j.GateMessage, GateDetails: j.GateDetails,
 		GateWaitingSince: j.GateWaitingSince, GateTimeoutAt: j.GateTimeoutAt, GateDecidedBy: j.GateDecidedBy,
 		GateDecidedAt: j.GateDecidedAt, GateDecision: j.GateDecision, GateReason: j.GateReason,

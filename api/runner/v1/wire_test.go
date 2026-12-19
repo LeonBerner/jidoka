@@ -200,7 +200,8 @@ var completion = Completion{
 		Passed:      true,
 		Output:      "--- FAIL: TestAdd",
 	},
-	PushHeld: &PushHeld{Findings: []string{"changes protected path .github/workflows/ci.yml"}},
+	PushHeld:   &PushHeld{Findings: []string{"changes protected path .github/workflows/ci.yml"}},
+	UsageLimit: &UsageLimit{Harness: "claude", Kind: "five_hour", ResetsAt: time.Date(2026, 12, 19, 15, 45, 0, 0, time.UTC), Source: LimitFromEvent},
 }
 
 var runnerMessage = RunnerMessage{

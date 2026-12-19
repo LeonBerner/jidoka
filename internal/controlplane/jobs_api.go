@@ -265,6 +265,8 @@ func queueWait(wait engine.Wait) *jidokav1.QueueWait {
 			sent.Reason = &jidokav1.WaitReason_RunnersBusy{RunnersBusy: &jidokav1.RunnersBusy{Runners: reason.Runners}}
 		case engine.RetryBackoff:
 			sent.Reason = &jidokav1.WaitReason_RetryBackoff{RetryBackoff: &jidokav1.RetryBackoff{RetryAt: timestamp(reason.At)}}
+		case engine.UsageLimit:
+			sent.Reason = &jidokav1.WaitReason_UsageLimit{UsageLimit: &jidokav1.UsageLimit{Harness: reason.Harness, RetryAt: timestamp(reason.At)}}
 		case engine.CandidateUnread:
 			sent.Reason = &jidokav1.WaitReason_CandidateUnread{CandidateUnread: &jidokav1.CandidateUnread{}}
 		}

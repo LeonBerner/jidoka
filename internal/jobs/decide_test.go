@@ -90,6 +90,7 @@ const traceID = "0102030405060708090a0b0c0d0e0f10"
 var policies = RetryPolicies{
 	RunnerLost: {Retries: 2, Backoff: 10 * time.Second},
 	RunFailed:  {Retries: 2, Backoff: time.Minute},
+	UsageLimit: {Retries: 3, MaxWait: 24 * time.Hour},
 }
 
 func succeeded(outcome, summary string) RunEnded {
@@ -155,6 +156,12 @@ var events = []struct {
 		return RunEnded{
 			Run: "run_2", Status: runs.Failed, Reason: "step publish: exit status 1", PatchSaved: true, Retry: policies,
 			PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}},
+		}
+	}},
+	{"run ended: usage limit", func(Job) Event {
+		return RunEnded{
+			Run: "run_2", Status: runs.Failed, Reason: "step review: exit status 75", Retry: policies, Budget: millis(300_000),
+			UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: now.Add(3 * time.Hour)}, FailedStep: "review", Checkpoint: true,
 		}
 	}},
 	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut, Retry: policies} }},
@@ -502,7 +509,7 @@ func show(v reflect.Value) string {
 }
 
 // failureNames name each kind of failure as a pipeline's retry: block does.
-var failureNames = [failures]string{RunnerLost: "runner_lost", RunFailed: "run_failed", ChecksFailed: "checks_failed"}
+var failureNames = [failures]string{RunnerLost: "runner_lost", RunFailed: "run_failed", ChecksFailed: "checks_failed", UsageLimit: "usage_limit"}
 
 func firstDifference(got, want []byte) string {
 	gotLines, wantLines := strings.Split(string(got), "\n"), strings.Split(string(want), "\n")

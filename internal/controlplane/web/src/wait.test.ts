@@ -23,6 +23,7 @@ test("each reason a job waits says what holds it back, what fixes it, and whethe
   ]);
   expect(rows({ case: "retryBackoff", value: { retryAt: at(14, 5) } })).toStrictEqual([["retryBackoff", "It retries at 14:05, once its backoff has passed", "", false]]);
   expect(rows({ case: "candidateUnread", value: {} })).toStrictEqual([["candidateUnread", "Jidoka could not read this eval’s candidate factory yet", "It reads it again when a runner asks for work", false]]);
+  expect(rows({ case: "usageLimit", value: { harness: "Claude Code", retryAt: at(15, 46) } })).toStrictEqual([["usageLimit", "Waits for Claude Code’s usage limit to reset at 15:46", "It resumes at the step that hit it, holding no runner meanwhile", false]]);
   expect(rows(), "nothing holds the job back").toStrictEqual([]);
   expect(waitRows(undefined)).toStrictEqual([]);
 });
@@ -38,6 +39,8 @@ test("one line sums up why a job waits, from its first reason", () => {
   expect(line({ case: "runnersBusy", value: { runners: ["mac-1"] } })).toBe("Waiting for a free runner");
   expect(line({ case: "retryBackoff", value: { retryAt: at(14, 5) } })).toBe("Waiting to retry at 14:05");
   expect(line({ case: "candidateUnread", value: {} })).toBe("Waiting for its candidate factory");
+  expect(line({ case: "usageLimit", value: { harness: "Codex", retryAt: at(15, 46) } })).toBe("Waiting for Codex’s usage limit to reset at 15:46");
+  expect(line({ case: "usageLimit", value: { harness: "", retryAt: at(9, 1, 13) } })).toMatch(/^Waiting for a usage limit to reset at (Dec 13|13 Dec), 09:01$/);
 });
 
 test("a time of day names its day when it is not today", () => {

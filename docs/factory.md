@@ -142,7 +142,7 @@ stream holds no tool results, such as Pi's or Codex's for a web search, shows no
 
 ### Retries
 
-A job runs again by itself after four kinds of failure, as its pipeline's `retry:` block says:
+A job runs again by itself after five kinds of failure, as its pipeline's `retry:` block says:
 
 ```yaml
 # pipelines/default.yaml
@@ -151,6 +151,7 @@ retry:
   run_failed:    { retries: 1, backoff: 1m }
   checks_failed: { retries: 2 }
   review_requested: { retries: 2 }
+  usage_limit:   { retries: 3, max_wait: 24h }
 ```
 
 | Kind | The job retries when | Default |
@@ -159,6 +160,7 @@ retry:
 | `run_failed` | a step failed, or the run timed out | `retries: 0`, `backoff: 1m` |
 | `checks_failed` | its pull request's checks failed, or the branch conflicts with its base ([PR Steward](#pr-steward)) | `retries:` `github.steward_retries`, `backoff: 0s` |
 | `review_requested` | a review bot that `review_bots` lists asked for changes on its pull request ([Review comments and commands](#review-comments-and-commands)) | `retries: 2`, `backoff: 0s` |
+| `usage_limit` | a harness hit its [usage limit](#usage-limits), such as Claude Code's session or weekly limit | `retries: 3`, `max_wait: 24h` |
 
 - `retries` is how many times the job runs again after its first try, from `0`, which never
   retries, to `5`. So a pipeline that sets nothing runs a job whose runner keeps getting lost
@@ -183,6 +185,34 @@ retry:
 - A run's end retries as the factory the run was queued with says, so a reload changes only
   runs queued after it. PR Steward reads the current factory and `github.steward_retries` at
   each look.
+
+#### Usage limits
+
+A Claude Code or Codex subscription can run out of its session or weekly allowance in the
+middle of a job. Jidoka then keeps the work, waits until the limit resets, and resumes at the
+step that hit it:
+
+- `jidoka agent` sees the limit in what its harness reports: Claude Code's `rate_limit_event`
+  that rejects a request, or the "You've hit your usage limit" message of Codex, or of an
+  agent run through ACP. It exits with status `75` and records when the limit resets. When the
+  harness names no time, it tries again 15 minutes later. A limit that needs someone to buy
+  credits, or a spend cap, does not reset by itself and fails the run as any failure does.
+- Any other step can ask for the same: exit with status `75` and leave when to try again, an
+  RFC 3339 time, in `$JIDOKA_DIR/retry-at`. Status `75` with no time, or a time that has passed,
+  is a plain failure.
+- The job stays `working` and holds no runner. Its next run starts a minute after the limit
+  resets, at the step that hit it, from the checkpoint the run saved
+  there, with the run timeout that was left, so the steps before it do not run again. A limit hit
+  at or before `checkout` saved no checkpoint, so the run that ended runs again, as a retry does.
+- It posts one line, such as
+  `Claude Code hit its usage limit. Resuming at review at 15:46 UTC (1 of 3).`, and the job page
+  says what it waits for. Nobody is notified. A job that waits longer than an hour gives up its
+  place under its project's `max_running_jobs` cap, and takes one again when its run starts.
+- `retries` is how often a job waits for a usage limit, from `0` to `5`, and `max_wait` how far
+  ahead a reset may be, from `1s` to `168h`. Past either, the job fails, and its message says when
+  the limit resets. A failed run's retries never start for a usage limit, which would only hit it
+  again. A person's reply counts the waits from zero, and keeps the wait, since the limit holds
+  until it resets.
 
 ### Extending pipelines and overriding harness, model, effort or advisor
 
@@ -1525,6 +1555,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | `lessons-groups.json` | A [lessons pass](#lessons-from-corrections)'s groups: a JSON array, each entry the `lesson` it adds to or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence` and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
 | `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |
 | `push-held.json` | What the [push guard](#push-guard) found, from `jidoka push`, when it held the push. When the step fails, the job shows as **Push held** |
+| `retry-at` | When to try again, an RFC 3339 time, from a step that exits with status `75` because a [usage limit](#usage-limits) stopped it. The job waits until then and resumes at that step |
 | `checks.json` | What `jidoka check` found: `head`, the commit it ran on, and `checks`, one for each [repository check](#repository-checks) with its `name`, `command`, `result` (`pass` or `fail`), `exit_code` (`-1` when it was stopped or could not run) and `output`, the end of what it printed with the secrets Jidoka knows masked. `output_cut` is `true` when the start is missing: each check keeps at most 16 KiB, and less when the file would pass 64 KiB, the passing checks' first. The `fix-checks` agent reads it |
 | `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
 | `holdout.json` | What `jidoka holdout` found in an eval job's merge gate run: the `pull_request` its [held-out tests](configuration.md#held-out-tests) came from, the `files`, the `command`, its `exit_code`, whether it `passed` and the end of its `output`. The run reports it, and the eval report and comparison read it |

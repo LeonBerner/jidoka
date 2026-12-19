@@ -20,6 +20,9 @@ const (
 	// the job again to make. It counts one past the policy's retries once the job
 	// has said that they are used up.
 	ReviewRequested
+	// UsageLimit is a run that a harness's usage limit stopped, which the job
+	// waits out and resumes at the step that hit it.
+	UsageLimit
 	failures
 )
 
@@ -32,6 +35,9 @@ type RetryPolicy struct {
 	// Backoff is the wait before the first retry. It doubles for each retry
 	// after that, up to MaxBackoff.
 	Backoff time.Duration
+	// MaxWait is the longest a job waits for a usage limit to reset. A limit
+	// that resets later fails the job. Only a UsageLimit policy has one.
+	MaxWait time.Duration
 }
 
 // The first retry is number 1.
@@ -53,7 +59,7 @@ func (j Job) retry(failure Failure, policy RetryPolicy, now time.Time) (Job, boo
 		return j, false
 	}
 	j.Retried[failure]++
-	j.RetryAt = nil
+	j.RetryAt, j.UsageLimit = nil, nil
 	if delay := policy.Delay(j.Retried[failure]); delay > 0 {
 		at := now.Add(delay)
 		j.RetryAt = &at
@@ -62,11 +68,13 @@ func (j Job) retry(failure Failure, policy RetryPolicy, now time.Time) (Job, boo
 }
 
 // newTurn is the job set to work again by a person, or by PR Steward: it
-// counts lost runners and failed runs from zero again, and nothing waits to
-// retry.
+// counts lost runners, failed runs and usage limits from zero again, and
+// nothing waits to retry but a usage limit, which no turn resets.
 func (j Job) newTurn() Job {
-	j.Retried[RunnerLost], j.Retried[RunFailed] = 0, 0
-	j.RetryAt = nil
+	j.Retried[RunnerLost], j.Retried[RunFailed], j.Retried[UsageLimit] = 0, 0, 0
+	if j.UsageLimit == nil {
+		j.RetryAt = nil
+	}
 	return j
 }
 
