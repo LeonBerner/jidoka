@@ -45,9 +45,13 @@ type Usage struct {
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
 
 	// What one agent reported, for addUsage to put on the step's last agent.
-	// A formatter sets Input, Output, Tools, ToolsDropped and Repeats, and Run sets
-	// EndedAt. Input and Output are nil when the harness reports no split.
+	// A formatter sets Input, Output, CachedInput, Tools, ToolsDropped and
+	// Repeats, and Run sets EndedAt. Input and Output are nil when the harness
+	// reports no split. CachedInput counts the input tokens read from the
+	// provider's cache, which Input includes, and is nil when the harness
+	// reports none apart.
 	Input, Output *int64                `json:"-"`
+	CachedInput   *int64                `json:"-"`
 	Tools         []runnerv1.ToolCall   `json:"-"`
 	ToolsDropped  int                   `json:"-"`
 	Repeats       []runnerv1.ToolRepeat `json:"-"`
@@ -320,7 +324,7 @@ func addUsage(path string, usage Usage) {
 			agent.Model = usage.Model
 		}
 		agent.EndedAt = usage.EndedAt
-		agent.InputTokens, agent.OutputTokens = usage.Input, usage.Output
+		agent.InputTokens, agent.OutputTokens, agent.CachedInputTokens = usage.Input, usage.Output, usage.CachedInput
 		agent.Tools, agent.ToolsDropped, agent.Repeats = usage.Tools, usage.ToolsDropped, usage.Repeats
 	}
 	writeUsage(path, earlier)
@@ -370,11 +374,12 @@ type Formatter func(r io.Reader, w io.Writer, cwd string) (*Usage, error)
 // reported any and usagePath is set, and returns the command's exit code, or
 // 1 when the command exited 0 with background work unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
-	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, time.Now)
+	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, nil, time.Now)
 }
 
-// run is Run with env added to the runner's environment.
-func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
+// run is Run with env added to the runner's environment, pricing an agent
+// whose harness reports no cost by prices.
+func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, now func() time.Time) (int, error) {
 	if len(command) == 0 {
 		return 2, errors.New("name the agent command after --")
 	}
@@ -397,7 +402,7 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 		_, _ = io.Copy(io.Discard, output)
 	}
 	waitErr := process.Wait()
-	recordEnd(usagePath, usage, now)
+	recordEnd(usagePath, usage, prices, now)
 	var exit *exec.ExitError
 	if errors.As(waitErr, &exit) {
 		return exit.ExitCode(), nil
@@ -416,14 +421,47 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 
 // recordEnd adds what an agent reported to usagePath, when it is set, and
 // stamps the agent's end. An agent that reported nothing still ended, when
-// the step has recorded it.
-func recordEnd(usagePath string, usage *Usage, now func() time.Time) {
-	if usagePath == "" || usage == nil && len(readUsage(usagePath).Agents) == 0 {
+// the step has recorded it. An agent whose harness reported no cost is priced
+// by prices.
+func recordEnd(usagePath string, usage *Usage, prices []runnerv1.Price, now func() time.Time) {
+	if usagePath == "" {
+		return
+	}
+	agents := readUsage(usagePath).Agents
+	if usage == nil && len(agents) == 0 {
 		return
 	}
 	if usage == nil {
 		usage = &Usage{}
 	}
+	models := []string{usage.Model}
+	if len(agents) > 0 {
+		models = append(models, agents[len(agents)-1].Model)
+	}
+	price(usage, prices, models)
 	usage.EndedAt = now().UTC()
 	addUsage(usagePath, *usage)
+}
+
+// price puts a cost on usage when its harness reported none, from the price
+// of the first of models that prices has. The harness's own cost always
+// stands. Usage with no split of input and output tokens, or a model with no
+// price, keeps its cost unknown.
+func price(usage *Usage, prices []runnerv1.Price, models []string) {
+	if !usage.CostUnknown || usage.Input == nil || usage.Output == nil {
+		return
+	}
+	for _, model := range models {
+		found, ok := runnerv1.PriceOf(prices, model)
+		if model == "" || !ok {
+			continue
+		}
+		var cached int64
+		if usage.CachedInput != nil {
+			cached = *usage.CachedInput
+		}
+		usage.Cost += found.Cost(*usage.Input, cached, *usage.Output)
+		usage.CostUnknown = false
+		return
+	}
 }

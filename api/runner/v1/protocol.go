@@ -227,6 +227,10 @@ type Agent struct {
 	// nil when the harness reported no split.
 	InputTokens  *int64 `json:"input_tokens,omitempty"`
 	OutputTokens *int64 `json:"output_tokens,omitempty"`
+	// CachedInputTokens counts the input tokens read from the provider's
+	// cache, which InputTokens includes. It is nil when the harness reported
+	// none apart.
+	CachedInputTokens *int64 `json:"cached_input_tokens,omitempty"`
 	// ContextTokens estimates, at four bytes a token, what Jidoka put into
 	// the agent's context before its task: its instructions, the router
 	// skill, and the repository's CLAUDE.md and AGENTS.md. It is zero when

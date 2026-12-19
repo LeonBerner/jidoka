@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"golang.org/x/mod/semver"
 )
 
@@ -93,7 +94,7 @@ const (
 // and returns 0 when the agent ended its turn, or 1. The adapter's stderr
 // shows only when the turn fails. When ctx ends, the agent is asked to cancel
 // its turn and has acpExitWait to stop before it is killed.
-func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, now func() time.Time) (int, error) {
+func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, now func() time.Time) (int, error) {
 	alive, kill := context.WithCancel(context.WithoutCancel(ctx))
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
@@ -145,7 +146,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	exit := time.AfterFunc(acpExitWait, kill)
 	_ = process.Wait()
 	exit.Stop()
-	recordEnd(usagePath, session.log.usage(session.turn != ""), now)
+	recordEnd(usagePath, session.log.usage(session.turn != ""), prices, now)
 	if !failed {
 		return 0, nil
 	}
@@ -736,6 +737,7 @@ func (l *acpLog) usage(sent bool) *Usage {
 			usage.Tokens = t.Input + t.Output + t.CachedRead + t.CachedWrite
 		}
 		usage.Input, usage.Output = tokens(t.Input+t.CachedRead+t.CachedWrite), tokens(t.Output)
+		usage.CachedInput = tokens(t.CachedRead)
 	}
 	if l.cost != nil {
 		usage.Cost = *l.cost

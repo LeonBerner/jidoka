@@ -139,6 +139,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usa
 					Tokens:      u.TotalTokens + u.CacheReadTokens,
 					CostUnknown: true,
 					Input:       tokens(u.InputTokens + u.CacheReadTokens),
+					CachedInput: tokens(u.CacheReadTokens),
 					Output:      tokens(u.OutputTokens),
 				}
 			}

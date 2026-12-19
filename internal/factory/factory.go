@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
@@ -62,6 +63,10 @@ type Factory struct {
 	// Sources are every file the factory was parsed from, by path. They are
 	// all that is needed to rebuild it with FromSources.
 	Sources map[string]string
+	// Prices are prices.yaml: what each model's tokens cost, which a run
+	// carries so jidoka agent can price an agent whose harness reports no
+	// cost.
+	Prices []runnerv1.Price
 	// Updates lists shipped factory files that are out of date, edited against
 	// an older shipped version, or missing from the factory directory.
 	Updates []FileUpdate

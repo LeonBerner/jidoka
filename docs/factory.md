@@ -22,6 +22,7 @@ factory/
   skills/<name>/SKILL.md    a skill: how an agent works, with the files it links to
   projects/<repo>/          a project overlay: prompts/ and skills/ for one project's jobs
   automations/<name>.md     YAML front matter and a prompt
+  prices.yaml               what each model's tokens cost, for an agent that reports no cost
   manifest.yaml             hashes of the shipped files as last installed
 ```
 
@@ -660,8 +661,9 @@ Review the change on this branch...
 - **Tools.** The agent uses its own. Jidoka offers it no files and no terminal of its own, and
   when a turn fails after the agent asked for them, the step's error names what it asked for.
 - **Cost.** The step records the tokens the agent reports, and the cost when it reports one.
-  When it reports none, the log's last line ends `cost unknown`, and the job page and Insights
-  show the cost as not reported, never as $0.
+  When it reports none, the log's last line ends `cost unknown`, and the step is priced from
+  [`prices.yaml`](#prices) when it has the model. With no price, the job page and Insights show
+  the cost as not reported, never as $0.
 - **Stopping.** A cancelled or timed-out step asks the agent to cancel its turn, and stops its
   process five seconds later if it is still running.
 - **Overrides.** A pipeline, step or job can switch an `acp` agent to another harness, which drops
@@ -1423,13 +1425,41 @@ turns, or `Finished in 3m10s, cost unknown` when the agent reported no cost, and
 fails the step log ends with what the adapter wrote to stderr.
 `jidoka agent` also records the tokens and cost the agent reports, so the
 job page and the dashboard can count them. Codex and agy report tokens but no cost, and an
-[`acp` agent](#any-agent-that-speaks-acp) may report neither, so their
-steps show the cost as not reported, and a total that leaves them out ends in `+`. An agent
+[`acp` agent](#any-agent-that-speaks-acp) may report neither. `jidoka agent` prices such an
+agent's tokens from [`prices.yaml`](#prices) when it has a price for the model. Otherwise its
+step shows the cost as not reported, and a total that leaves it out ends in `+`. An agent
 with no `model:` shows the model its harness said it started with. To run some other command from
 a `run` step with the same live lines, wrap it: `jidoka agent-log -- <command>`. Output
 that is not Claude Code's stream passes through unchanged.
 
 Step names are letters, digits, hyphens and underscores, and are unique in a pipeline.
+
+### Prices
+
+Claude Code and Pi report what an agent cost, and Codex and agy report only its tokens. An
+[`acp` agent](#any-agent-that-speaks-acp) reports a cost only if its adapter does. To see a
+cost for the rest, price their models in `factory/prices.yaml`:
+
+```yaml
+# US dollars per million tokens, by the model name the harness reports.
+# A model left out has no price, so its cost stays unknown.
+prices:
+  - model: gpt-5.2-codex
+    input: 1.25
+    cached_input: 0.125   # optional, defaults to input
+    output: 10.00
+```
+
+When an agent ends with no cost of its own, `jidoka agent` looks up the model its harness said
+it used, then the model the agent asked for, and prices its tokens: the input tokens read from
+the provider's cache at `cached_input`, the rest of the input at `input`, and the output at
+`output`. A cost the harness reported always stands, and the table never changes it. The job page and Insights then show the
+priced cost like any other. The step log's last line still says what the agent itself
+reported.
+
+Prices are part of the factory a run keeps when it is queued, so a reload never reprices a run
+that is waiting. A model priced twice, a price below zero and a row with no `input` or `output`
+stop the factory from loading.
 
 ### What a step gets
 
@@ -1467,6 +1497,7 @@ Step names are letters, digits, hyphens and underscores, and are unique in a pip
 | `JIDOKA_EFFORT` | Effective effort override for the step, set and read the same way |
 | `JIDOKA_ADVISOR` | Effective advisor override for the step, set and read the same way |
 | `JIDOKA_PUSH_GUARD` | The pipeline's [push guard](#push-guard) as JSON, for `jidoka push` |
+| `JIDOKA_PRICES` | The factory's [prices](#prices) as JSON, or empty when it has none, for `jidoka agent` |
 | `JIDOKA_SECRET_NAMES` | The names in the runner's `env` list, separated by commas. `jidoka push` holds a change that carries one's value |
 | `JIDOKA_PUSH_ALLOWED_BY` | Who allowed the held push, set only on the step the job resumes from |
 | `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from the project's `auto_merge` when the run starts, and always `"false"` on an eval job |

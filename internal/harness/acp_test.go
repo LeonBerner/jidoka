@@ -334,12 +334,12 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", Disallowed: "ScheduleWakeup,CronCreate", BackgroundWait: "0", AsyncTasks: true}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
-	// Input counts the cache tokens. The model is the one Claude Code says it
+	// Input counts the cache tokens, and CachedInput the ones read. The model is the one Claude Code says it
 	// used, since the agent file left it to the harness.
 	wantAgents := []runnerv1.Agent{{
 		Name: "implement", Harness: "claude", Model: "claude-haiku-5-5",
 		StartedAt: clockStart, EndedAt: clockStart,
-		InputTokens: tokens(504), OutputTokens: tokens(270), ContextTokens: 1500,
+		InputTokens: tokens(504), OutputTokens: tokens(270), CachedInputTokens: tokens(300), ContextTokens: 1500,
 		Tools: []runnerv1.ToolCall{
 			{Name: "Bash", StartedAt: clockStart, EndedAt: clockStart},
 			{Name: "Bash", StartedAt: clockStart, EndedAt: clockStart, Failed: true},

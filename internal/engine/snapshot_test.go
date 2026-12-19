@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -91,6 +92,28 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	got, err := third.Store.Job(t.Context(), job.ID)
 	if err != nil || got.State != jobs.Waiting || got.Gate == nil || got.Gate.Message != "Ship it?" {
 		t.Fatalf("job = %+v, err = %v", got, err)
+	}
+}
+
+// A queued run is priced as the factory was when it was queued, so a reload
+// never reprices it.
+func TestAQueuedRunKeepsItsPricesAcrossAReload(t *testing.T) {
+	priced := func(input string) map[string]string {
+		files := sourcesWith(quickPipeline, "rules")
+		files["prices.yaml"] = "prices:\n  - model: gpt-5.2-codex\n    input: " + input + "\n    output: 10\n"
+		return files
+	}
+	e := newSnapshotEngine(t, loadSources(t, priced("1.25")))
+	newJob(t, e, jobstore.NewJob{})
+	queueRuns(t, e)
+	e.Reload(loadSources(t, priced("9")), 5*time.Minute, 0, "bot-two", 0, e.Forges)
+
+	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
+	if err != nil || request == nil {
+		t.Fatalf("request = %+v, err = %v", request, err)
+	}
+	if want := []runnerv1.Price{{Model: "gpt-5.2-codex", Input: 1.25, Output: 10}}; !reflect.DeepEqual(request.Prices, want) {
+		t.Fatalf("prices = %+v, want %+v", request.Prices, want)
 	}
 }
 

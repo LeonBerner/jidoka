@@ -337,6 +337,19 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		}
 		environment = append(environment, runnerv1.PushGuardEnv+"="+string(policy))
 	}
+	// Set even when the request has none, over any value of the runner's own.
+	prices := ""
+	if len(request.Prices) > 0 {
+		if err := runnerv1.ValidatePrices(request.Prices); err != nil {
+			return nil, err
+		}
+		encoded, err := json.Marshal(request.Prices)
+		if err != nil {
+			return nil, err
+		}
+		prices = string(encoded)
+	}
+	environment = append(environment, runnerv1.PricesEnv+"="+prices)
 	if request.Repository != "" {
 		repo, err := forge.ParseRepo(request.Repository)
 		if err != nil {

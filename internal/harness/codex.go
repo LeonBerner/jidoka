@@ -60,7 +60,8 @@ type codexEvent struct {
 
 var codexEvents = map[string]bool{"thread.started": true, "turn.started": true, "turn.completed": true, "turn.failed": true, "item.started": true, "item.updated": true, "item.completed": true, "error": true}
 
-// Codex reports tokens but not cost, so the usage has no cost.
+// Codex reports tokens but not cost, so the usage has no cost until
+// jidoka agent prices it.
 func (Codex) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
 	return formatCodex(r, w, cwd, time.Now)
 }
@@ -118,11 +119,12 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 		case "turn.completed":
 			turns++
 			if usage == nil {
-				usage = &Usage{CostUnknown: true, Input: tokens(0), Output: tokens(0)}
+				usage = &Usage{CostUnknown: true, Input: tokens(0), CachedInput: tokens(0), Output: tokens(0)}
 			}
 			usage.Tokens += e.Usage.Input + e.Usage.Output
 			// Codex counts cached tokens within its input tokens.
 			*usage.Input += e.Usage.Input
+			*usage.CachedInput += e.Usage.CachedInput
 			*usage.Output += e.Usage.Output
 			return []string{fmt.Sprintf("Finished turn %d", turns)}, true
 		case "turn.failed":

@@ -41,6 +41,9 @@ type Agent struct {
 	Program string
 	Args    []string
 	Prompt  string
+	// Prices price what the agent spent when its harness reports no cost.
+	// No agent file sets them: jidoka agent takes them from the run.
+	Prices []runnerv1.Price
 }
 
 const fence = "---\n"
@@ -126,17 +129,17 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 	turn := Request{System: system, Prompt: prompt, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor}
 	if program, ok := ACPProgram(a.Harness); ok {
 		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", signIn: program}
-		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, now)
+		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, a.Prices, now)
 	}
 	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {
 		if program, err := lookPath(adapter.program); err == nil {
 			// A harness's program has the harness's name.
 			executable, _ := lookPath(a.Harness)
-			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, now)
+			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, a.Prices, now)
 		}
 	}
 	args, stdin, env := a.command(turn)
-	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, now)
+	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, a.Prices, now)
 }
 
 // command is the agent's argv, stdin and the environment it adds, for one

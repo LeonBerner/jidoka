@@ -90,10 +90,11 @@ func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usag
 			}
 			u := e.Message.Usage
 			if usage == nil {
-				usage = &Usage{Input: tokens(0), Output: tokens(0)}
+				usage = &Usage{Input: tokens(0), CachedInput: tokens(0), Output: tokens(0)}
 			}
 			usage.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
 			*usage.Input += u.Input + u.CacheRead + u.CacheWrite
+			*usage.CachedInput += u.CacheRead
 			*usage.Output += u.Output
 			usage.Cost += u.Cost.Total
 			var lines []string

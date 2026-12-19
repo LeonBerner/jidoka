@@ -147,7 +147,10 @@ steps as `JIDOKA_ISSUE`. `started_by` is the person who started the job: their `
 repository's forge, the forge's no-reply `email` for the account, and `from`, how they started it. It
 is absent when no person did, when they have no linked account there, and for an eval job. The runner
 gives it to steps as `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL` and `JIDOKA_STARTED_FROM`. `warm` asks the runner to start the run from a
-[warm workspace](#warm-workspaces).
+[warm workspace](#warm-workspaces). `prices` is the factory's
+[price table](factory.md#prices): each model's `input`, `cached_input` and `output` price, in US
+dollars per million tokens. The runner gives it to steps as JSON in `JIDOKA_PRICES`, so
+`jidoka agent` can price an agent whose harness reports no cost.
 
 `read` lists the other repositories the run may read: its project's
 [home repository](configuration.md#home-repositories), or, for a job whose repository is a home
