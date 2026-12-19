@@ -52,6 +52,9 @@ type Job struct {
 	// replays of that job it is, from 1. They are empty and 0 for any other job.
 	ReplayOf string `json:"replay_of,omitempty"`
 	Trial    int    `json:"trial,omitempty"`
+	// Later are the linked jobs this job starts when its pull request opens or
+	// merges. Only a linked job whose plan listed some under it has any.
+	Later Later `json:"later,omitzero"`
 	// Job is the job's lifecycle, which only jobs.Decide changes.
 	jobs.Job
 }
@@ -120,6 +123,10 @@ func toJob(row jobRow, err error) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	later, err := decodeLater(row.LaterJobs)
+	if err != nil {
+		return Job{}, err
+	}
 	job := Job{
 		ID:              row.ID,
 		Source:          row.Source,
@@ -141,6 +148,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		BaseSHA:         row.BaseSha,
 		ReplayOf:        row.ReplayOf,
 		Trial:           int(row.Trial),
+		Later:           later,
 		Job: jobs.Job{
 			State:             jobs.State(row.State),
 			Automation:        strings.HasPrefix(row.Source, sourceSchedulePrefix),

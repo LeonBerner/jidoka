@@ -347,7 +347,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	case ship.Merged:
 		shipped.Merged = true
 		mergeSHA = look.MergeSHA
-		if mergeSHA == "" && e.hasOnMerge(job.Agent) {
+		if mergeSHA == "" && e.hasOnMerge(job) {
 			if found, findErr := host.FindPR(ctx, repo, job.Branch()); findErr == nil && found != nil && found.Merged {
 				mergeSHA = found.MergeSHA
 			}

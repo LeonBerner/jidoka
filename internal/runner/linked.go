@@ -30,14 +30,19 @@ func linkedJobs(control string, step runnerv1.Step) (runnerv1.TriggerRequest, er
 	return runnerv1.TriggerRequest{Step: step.Name, Jobs: jobs}, nil
 }
 
-// linkedIntent is what a trigger step with from prints: each job it asks for.
+// linkedIntent is what a trigger step with from prints: each job it asks for,
+// and under it the jobs it starts when its pull request opens or merges.
 func linkedIntent(from string, jobs []runnerv1.LinkedJob) string {
 	if len(jobs) == 0 {
 		return fmt.Sprintf("%s lists no jobs, so this step starts none", from)
 	}
-	lines := []string{fmt.Sprintf("Start %d linked jobs from %s:", len(jobs), from)}
+	lines := []string{fmt.Sprintf("Start %d linked jobs from %s:", runnerv1.CountLinkedJobs(jobs), from)}
+	return strings.Join(linkedLines(lines, jobs, ""), "\n")
+}
+
+func linkedLines(lines []string, jobs []runnerv1.LinkedJob, indent string) []string {
 	for _, job := range jobs {
-		line := "- " + job.Repo
+		line := indent + "- " + job.Repo
 		if job.Pipeline != "" {
 			line += " (" + job.Pipeline + ")"
 		}
@@ -45,8 +50,14 @@ func linkedIntent(from string, jobs []runnerv1.LinkedJob) string {
 			line += ": " + title
 		}
 		lines = append(lines, line)
+		if len(job.OnPR) > 0 {
+			lines = linkedLines(append(lines, indent+"  when its pull request opens:"), job.OnPR, indent+"  ")
+		}
+		if len(job.OnMerge) > 0 {
+			lines = linkedLines(append(lines, indent+"  when its pull request merges:"), job.OnMerge, indent+"  ")
+		}
 	}
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // linkedJobFiles are the control files the trigger steps of a run read, which

@@ -52,6 +52,9 @@ type TriggerRequest struct {
 	SourceURL   string
 	By          string
 	ActsFor     jobs.ActsFor
+	// Later are the linked jobs the child starts when its pull request opens
+	// or merges.
+	Later jobstore.Later
 }
 
 // TriggerStarter is idempotent: the same Key gives the job the first call made.
@@ -610,6 +613,12 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	if pr != nil && pr.Merged && runStatus == runs.Succeeded && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
 		onMergeTriggers = e.resolveOnMerge(ctx, runFac, loadedJob, pr.MergeSHA)
 	}
+	if pr != nil && !pr.Merged && !pr.Closed && runStatus == runs.Succeeded && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
+		// The jobs that start when the pull request opens go with the run that
+		// opened it. A later run with the pull request still open asks for
+		// them again, and their source keys start each once.
+		stepTriggers = append(stepTriggers, e.laterTriggers(ctx, runFac, loadedJob, nil)...)
+	}
 	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
 	if refused != nil {
 		// The same file would be refused again.
@@ -788,50 +797,6 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		})
 	}
 	return pending, nil, nil
-}
-
-func (e *Engine) hasOnMerge(pipelineName string) bool {
-	fac := e.currentFactory()
-	if fac == nil {
-		return false
-	}
-	pipeline, ok := fac.Pipeline(pipelineName)
-	return ok && len(pipeline.OnMerge) > 0
-}
-
-func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent jobstore.Job, mergeSHA string) []jobstore.Trigger {
-	if parent.State == jobs.Cancelled || fac == nil {
-		return nil
-	}
-	parentPipeline, ok := fac.Pipeline(parent.Agent)
-	if !ok || len(parentPipeline.OnMerge) == 0 {
-		return nil
-	}
-	prompt := e.Store.Request(ctx, parent)
-	parentURL := e.jobURL(parent.ID)
-	sha := strings.TrimSpace(mergeSHA)
-	var pending []jobstore.Trigger
-	for idx, spec := range parentPipeline.OnMerge {
-		targetPipeline, ok := fac.Pipeline(spec.Pipeline)
-		if !ok {
-			fmt.Fprintf(e.Log, "jidoka: ignoring on_merge[%d] for job %s: target pipeline %q not found\n", idx, parent.ID, spec.Pipeline)
-			continue
-		}
-		childVars := buildChildVars(parent.Vars, targetPipeline, spec.Vars)
-		pending = append(pending, jobstore.Trigger{
-			SourceKey:   fmt.Sprintf("on_merge:%s:%d:%s", parent.ID, idx, spec.Pipeline),
-			ParentJobID: parent.ID,
-			Pipeline:    spec.Pipeline,
-			Repo:        parent.Repo,
-			Prompt:      prompt,
-			Vars:        childVars,
-			MergeSHA:    sha,
-			SourceURL:   parentURL,
-			CreatedBy:   jobstore.OriginTrigger,
-			ActsFor:     parent.ActsFor,
-		})
-	}
-	return pending
 }
 
 // jobURL is empty when there is no public URL.

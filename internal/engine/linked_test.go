@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -62,6 +63,13 @@ type linkedSetup struct {
 	intake *sources.Intake
 	eng    *engine.Engine
 	clock  *time.Time
+	// forge holds each linked job's pull request, and projects the projects
+	// of acme/home, which a test may change.
+	forge    *forgetest.Forge
+	projects []string
+	// restart makes a new engine on the same database, as a control plane
+	// that restarted would.
+	restart func()
 	// starts is how often each linked job's key was asked for, and fail lets
 	// a test fail a start after it made the job, as a crash would.
 	mu     sync.Mutex
@@ -81,7 +89,7 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	// The outbox's rows are written at the wall clock's time, so the engine's
 	// runs a little ahead of it to find them due.
 	now := time.Now().Add(time.Minute)
-	setup := &linkedSetup{store: store, clock: &now, starts: map[string]int{}}
+	setup := &linkedSetup{store: store, clock: &now, starts: map[string]int{}, forge: forgetest.New(), projects: []string{"acme/storefront", "acme/payments-api"}}
 	setup.intake = &sources.Intake{
 		Orchestrator:    engine.New(engine.Options{Store: store}),
 		Store:           store,
@@ -90,35 +98,40 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 		Repositories:    []string{"acme/home", "acme/storefront", "acme/payments-api", "acme/other"},
 		Pipelines:       fac.Pipeline,
 	}
-	setup.eng = engine.New(engine.Options{
-		Store:      store,
-		Runs:       runStore,
-		Snapshots:  setup.intake.FactoryStore,
-		Factory:    fac,
-		RunTimeout: 30 * time.Minute,
-		Log:        testLog{t},
-		Clock:      func() time.Time { return *setup.clock },
-		Projects: func(_ context.Context, repo string) ([]string, error) {
-			if repo == "acme/home" {
-				return []string{"acme/storefront", "acme/payments-api"}, nil
-			}
-			return nil, nil
-		},
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
-			setup.mu.Lock()
-			setup.starts[req.Key]++
-			attempt := setup.starts[req.Key]
-			setup.mu.Unlock()
-			job, created, err := setup.intake.Trigger(ctx, sources.TriggerRequest{
-				Key: req.Key, Pipeline: req.Pipeline, Repo: req.Repo, Title: req.Title, Prompt: req.Prompt,
-				Vars: req.Vars, ParentJobID: req.ParentJobID, SourceURL: req.SourceURL, By: req.By,
-			})
-			if err == nil && setup.fail != nil {
-				err = setup.fail(req.Key, attempt)
-			}
-			return job, created, err
-		},
-	})
+	setup.restart = func() {
+		setup.eng = engine.New(engine.Options{
+			Store:      store,
+			Runs:       runStore,
+			Snapshots:  setup.intake.FactoryStore,
+			Factory:    fac,
+			RunTimeout: 30 * time.Minute,
+			Log:        testLog{t},
+			Clock:      func() time.Time { return *setup.clock },
+			Forges:     setup.forge.Forges(),
+			Projects: func(_ context.Context, repo string) ([]string, error) {
+				if repo == "acme/home" {
+					return slices.Clone(setup.projects), nil
+				}
+				return nil, nil
+			},
+			Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
+				setup.mu.Lock()
+				setup.starts[req.Key]++
+				attempt := setup.starts[req.Key]
+				setup.mu.Unlock()
+				job, created, err := setup.intake.Trigger(ctx, sources.TriggerRequest{
+					Key: req.Key, Pipeline: req.Pipeline, Repo: req.Repo, Title: req.Title, Prompt: req.Prompt,
+					Vars: req.Vars, ParentJobID: req.ParentJobID, MergeSHA: req.MergeSHA, SourceURL: req.SourceURL, By: req.By,
+					Later: req.Later,
+				})
+				if err == nil && setup.fail != nil {
+					err = setup.fail(req.Key, attempt)
+				}
+				return job, created, err
+			},
+		})
+	}
+	setup.restart()
 	return setup
 }
 
@@ -257,6 +270,9 @@ func TestALinkedJobThatIsRefusedStartsNone(t *testing.T) {
 		"the reserved repo input":        {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api", Prompt: "x", Vars: map[string]string{"repo": "acme/other"}}}, `var "repo" is reserved`},
 		"no prompt":                      {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api"}}, "entry 2: prompt is required"},
 		"more than max":                  {[]runnerv1.LinkedJob{good, good, good, good}, "asks for 4 linked jobs, and step start-work allows at most 3"},
+		"more than max under an entry":   {[]runnerv1.LinkedJob{good, {Repo: "acme/payments-api", Prompt: "x", OnMerge: []runnerv1.LinkedJob{good, good}}}, "asks for 4 linked jobs, and step start-work allows at most 3"},
+		"an entry under one outside":     {[]runnerv1.LinkedJob{{Repo: "acme/payments-api", Prompt: "x", OnMerge: []runnerv1.LinkedJob{{Repo: "acme/other", Prompt: "y"}}}}, "jobs.json entry 1 on_merge 1: acme/other is neither acme/home"},
+		"a pipeline under one left out":  {[]runnerv1.LinkedJob{{Repo: "acme/payments-api", Prompt: "x", OnPR: []runnerv1.LinkedJob{{Repo: "acme/storefront", Prompt: "y", Pipeline: "plan"}}}}, `jobs.json entry 1 on_pr 1: pipeline "plan" is not one`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newLinkedSetup(t)

@@ -19,19 +19,33 @@ const MaxLinkedJobTitleBytes = 200
 
 // LinkedJob is one entry of a trigger step's control file: a linked job to
 // start in Repo with Prompt. Pipeline is one of the step's pipelines, its first
-// when empty, and Vars its inputs. A step wrote it, so the control plane trusts
-// none of it.
+// when empty, and Vars its inputs. OnPR are the entries that start when this
+// job's pull request opens, and OnMerge those that start when it merges, each
+// a linked job of this one. A step wrote it, so the control plane trusts none
+// of it.
 type LinkedJob struct {
 	Repo     string            `json:"repo"`
 	Title    string            `json:"title,omitempty"`
 	Prompt   string            `json:"prompt"`
 	Pipeline string            `json:"pipeline,omitempty"`
 	Vars     map[string]string `json:"vars,omitempty"`
+	OnPR     []LinkedJob       `json:"on_pr,omitempty"`
+	OnMerge  []LinkedJob       `json:"on_merge,omitempty"`
+}
+
+// CountLinkedJobs counts entries and the entries under them, which is what a
+// trigger step's max bounds.
+func CountLinkedJobs(entries []LinkedJob) int {
+	count := len(entries)
+	for _, entry := range entries {
+		count += CountLinkedJobs(entry.OnPR) + CountLinkedJobs(entry.OnMerge)
+	}
+	return count
 }
 
 // ParseLinkedJobs reads a trigger step's control file: a JSON array of
-// LinkedJob with no other field, of at most limit entries. An empty array is
-// valid and starts nothing.
+// LinkedJob with no other field, of at most limit entries, counting the ones
+// under on_pr and on_merge. An empty array is valid and starts nothing.
 func ParseLinkedJobs(body []byte, limit int) ([]LinkedJob, error) {
 	if len(bytes.TrimSpace(body)) == 0 {
 		return nil, errors.New("it is empty, and must be a JSON array")
@@ -48,15 +62,29 @@ func ParseLinkedJobs(body []byte, limit int) ([]LinkedJob, error) {
 	if entries == nil {
 		return nil, errors.New("it is null, and must be a JSON array")
 	}
-	if len(entries) > limit {
-		return nil, fmt.Errorf("it has %d entries, and the step allows at most %d", len(entries), limit)
+	if count := CountLinkedJobs(entries); count > limit {
+		return nil, fmt.Errorf("it has %d entries, and the step allows at most %d", count, limit)
 	}
-	for index, entry := range entries {
-		if err := entry.Validate(); err != nil {
-			return nil, fmt.Errorf("entry %d: %w", index+1, err)
-		}
+	if err := validateLinkedJobs(entries, "entry"); err != nil {
+		return nil, err
 	}
 	return entries, nil
+}
+
+func validateLinkedJobs(entries []LinkedJob, place string) error {
+	for index, entry := range entries {
+		if err := entry.Validate(); err != nil {
+			return fmt.Errorf("%s %d: %w", place, index+1, err)
+		}
+		within := fmt.Sprintf("%s %d", place, index+1)
+		if err := validateLinkedJobs(entry.OnPR, within+" on_pr"); err != nil {
+			return err
+		}
+		if err := validateLinkedJobs(entry.OnMerge, within+" on_merge"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Validate reports an entry that names no repository or has no prompt, or

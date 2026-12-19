@@ -91,6 +91,9 @@ type TriggerRequest struct {
 	By          string
 	// ActsFor is whom the parent job acts for.
 	ActsFor jobs.ActsFor
+	// Later are the linked jobs the child starts when its pull request opens
+	// or merges.
+	Later jobstore.Later
 }
 
 // The bool reports whether this call created the job.
@@ -119,6 +122,7 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.
 		mergeSHA:    request.MergeSHA,
 		by:          by,
 		actsFor:     request.ActsFor,
+		later:       request.Later,
 	})
 }
 
@@ -131,6 +135,7 @@ type start struct {
 	vars                                                                     map[string]string
 	runsOn                                                                   []string
 	actsFor                                                                  jobs.ActsFor
+	later                                                                    jobstore.Later
 	// preResolved means the caller, such as Poller, already validated the
 	// pipeline and resolved its vars.
 	preResolved  bool
@@ -210,6 +215,7 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		CreatedBy:   job.by,
 		ActsFor:     job.actsFor,
 		SourceKey:   job.key,
+		Later:       job.later,
 	})
 }
 

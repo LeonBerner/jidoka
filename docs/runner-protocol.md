@@ -127,14 +127,15 @@ resumes the job at the failed step.
 `triggers` has one entry for each trigger step the run carried out, with the step's name in `step`.
 A trigger step with `pipeline` reports that pipeline and its `vars`. A trigger step with `from`
 reads that file in `$JIDOKA_DIR` and reports its entries in `jobs`, each with a `repo`, a
-`prompt`, and optionally a `title`, a `pipeline` and `vars`. The file is a JSON array of such
-entries and nothing else, read as every other control file is: a regular file of at most 64 KiB.
-An empty list passes and reports no jobs. A file that is missing, is not such a list or has more
-than `max` entries fails the step. A step wrote the file, so the control plane trusts none of it:
-it starts no linked job of the run when an entry names a repository other than the job's own or
-a project whose home repository that is, a pipeline that is not in the step's `pipelines`, or
-inputs that pipeline does not take, or when there are more than `max`. The run then fails at the
-trigger step.
+`prompt`, and optionally a `title`, a `pipeline`, `vars`, and in `on_pr` and `on_merge` the
+entries of the same shape that start when that job's pull request opens or merges. The file is a
+JSON array of such entries and nothing else, read as every other control file is: a regular file
+of at most 64 KiB. An empty list passes and reports no jobs. A file that is missing, is not such a
+list or has more than `max` entries, counting those under `on_pr` and `on_merge`, fails the step.
+A step wrote the file, so the control plane trusts none of it: it starts no linked job of the run
+when an entry names a repository other than the job's own or a project whose home repository that
+is, a pipeline that is not in the step's `pipelines`, or inputs that pipeline does not take, at
+any depth, or when there are more than `max`. The run then fails at the trigger step.
 `over_budget` says a step went past a [budget](factory.md#budgets) and failed the run there:
 its `scope` (`step` for the step's own budget, `job` for what the request's `budget` left),
 its `unit` (`tokens` or `usd`), the `limit`, what was `spent` against it, and the `step`. A

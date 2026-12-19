@@ -15,7 +15,7 @@ function LinkedJob({ child, parentTitle }: { child: ChildJob; parentTitle: strin
   const state = childState(child);
   const { state: andon, label, icon } = jobAndon(state);
   const title = child.title && child.title !== parentTitle ? child.title : "";
-  const origin = child.triggerOrigin === "on_merge" ? "On merge" : child.triggerOrigin ? <>From <Code>{child.triggerOrigin}</Code></> : null;
+  const origin = child.triggerOrigin === "on_merge" ? "On merge" : child.triggerOrigin === "on_pr" ? "On pull request" : child.triggerOrigin ? <>From <Code>{child.triggerOrigin}</Code></> : null;
   const atGate = state === "waiting";
   return <li data-linked-job={child.id} data-state={state} className="flex min-w-0 flex-col gap-1 px-2 py-2">
     <p className="flex min-w-0 flex-wrap items-center gap-2">

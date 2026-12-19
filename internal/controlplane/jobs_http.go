@@ -37,6 +37,9 @@ func childTriggerOrigin(child jobstore.Job, requestKey string) string {
 			return step
 		}
 	}
+	if strings.HasPrefix(requestKey, "on_pr:") {
+		return "on_pr"
+	}
 	if strings.HasPrefix(requestKey, "on_merge:") || child.MergeSHA != "" {
 		return "on_merge"
 	}

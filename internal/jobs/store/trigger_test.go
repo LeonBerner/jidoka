@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"maps"
+	"reflect"
 	"testing"
 	"time"
 
@@ -304,4 +305,40 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 			t.Fatalf("triggers = %+v", pending)
 		}
 	})
+}
+
+// A linked job keeps the jobs it starts later, and a rebuild from its log
+// keeps them, so neither a restart nor a rebuild loses one.
+func TestALinkedJobKeepsTheJobsItStartsLater(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	later := Later{
+		OnPR: []Trigger{{Pipeline: "change", Repo: "acme/mobile", Prompt: "Read the currency.", Home: "acme/home"}},
+		OnMerge: []Trigger{{
+			Pipeline: "careful", Repo: "acme/storefront", Title: "Show the currency", Prompt: "Show it.", Vars: map[string]string{"reference": "PAY-12"}, Home: "acme/home",
+			Later: Later{OnMerge: []Trigger{{Pipeline: "change", Repo: "acme/home", Prompt: "Document it.", Home: "acme/home"}}},
+		}},
+	}
+	job, created, err := store.CreateJob(ctx, NewJob{
+		Source: OriginTrigger, Origin: OriginTrigger, Repo: "acme/payments-api", Title: "Add currency", Body: "Add currency.",
+		Agent: "change", CreatedBy: OriginTrigger, SourceKey: "trigger:run_1:start-work:0", Later: later,
+	})
+	if err != nil || !created {
+		t.Fatalf("create: created=%v err=%v", created, err)
+	}
+	if got := reload(t, store, job.ID).Later; !reflect.DeepEqual(got, later) {
+		t.Fatalf("later = %+v, want %+v", got, later)
+	}
+	if _, err := store.q().ExecContext(ctx, `UPDATE jobs SET later_jobs='' WHERE id=?`, job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rebuilt, err := store.RebuildProjections(ctx); err != nil || rebuilt.Changed != 1 {
+		t.Fatalf("rebuilt = %+v, err = %v", rebuilt, err)
+	}
+	if got := reload(t, store, job.ID).Later; !reflect.DeepEqual(got, later) {
+		t.Fatalf("later after a rebuild = %+v, want %+v", got, later)
+	}
+	if plain := createJob(t, store, "run:plain"); !plain.Later.IsZero() {
+		t.Fatalf("a job no plan listed anything under has %+v", plain.Later)
+	}
 }

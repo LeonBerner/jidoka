@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -168,7 +169,7 @@ var completion = Completion{
 	GateDetails:  "Looks fine.",
 	Checkpoint:   checkpoint,
 	Warm:         WarmBuilt,
-	Triggers:     []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}, Jobs: []LinkedJob{{Repo: "acme/storefront", Title: "Show the currency", Prompt: "Show the currency next to each price.", Pipeline: "default", Vars: map[string]string{"topic": "api"}}}}},
+	Triggers:     []TriggerRequest{{Step: "docs", Pipeline: "docs", Vars: map[string]string{"topic": "api"}, Jobs: []LinkedJob{{Repo: "acme/storefront", Title: "Show the currency", Prompt: "Show the currency next to each price.", Pipeline: "default", Vars: map[string]string{"topic": "api"}, OnPR: []LinkedJob{{Repo: "acme/mobile", Prompt: "Read the currency."}}, OnMerge: []LinkedJob{{Repo: "acme/docs", Prompt: "Document the currency."}}}}}},
 	Change:       &Change{BaseSHA: "5555555555555555555555555555555555555555", Files: 3, Additions: 40, Deletions: 7},
 	LessonGroups: `[{"statement":"Wrap errors with context.","change":"rule","evidence":["ev_1"]}]`,
 	Route: &Route{
@@ -295,19 +296,25 @@ func TestEveryPayloadMatchesItsGoldenJSON(t *testing.T) {
 
 // zeroFields names each field below value that holds its zero value, so a
 // sample payload cannot leave a field out of its golden file.
-func zeroFields(value reflect.Value, path string) []string {
+func zeroFields(value reflect.Value, path string, within ...reflect.Type) []string {
 	switch value.Kind() {
 	case reflect.Pointer:
 		if value.IsNil() {
 			return []string{path}
 		}
-		return zeroFields(value.Elem(), path)
+		return zeroFields(value.Elem(), path, within...)
 	case reflect.Struct:
+		if slices.Contains(within, value.Type()) {
+			// A type that holds itself, as a linked job holds the ones after
+			// it, is pinned where it first appears.
+			return nil
+		}
+		within = append(within, value.Type())
 		var zero []string
 		for i := range value.NumField() {
 			field := value.Type().Field(i)
 			if field.IsExported() {
-				zero = append(zero, zeroFields(value.Field(i), path+"."+field.Name)...)
+				zero = append(zero, zeroFields(value.Field(i), path+"."+field.Name, within...)...)
 			}
 		}
 		return zero
@@ -316,7 +323,7 @@ func zeroFields(value reflect.Value, path string) []string {
 			return []string{path}
 		}
 		if value.Kind() == reflect.Slice {
-			return zeroFields(value.Index(0), path+"[0]")
+			return zeroFields(value.Index(0), path+"[0]", within...)
 		}
 		return nil
 	}

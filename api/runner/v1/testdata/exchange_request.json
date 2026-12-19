@@ -143,7 +143,19 @@
                 "pipeline": "default",
                 "vars": {
                   "topic": "api"
-                }
+                },
+                "on_pr": [
+                  {
+                    "repo": "acme/mobile",
+                    "prompt": "Read the currency."
+                  }
+                ],
+                "on_merge": [
+                  {
+                    "repo": "acme/docs",
+                    "prompt": "Document the currency."
+                  }
+                ]
               }
             ]
           }
