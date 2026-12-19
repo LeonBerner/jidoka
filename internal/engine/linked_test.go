@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -67,6 +69,11 @@ type linkedSetup struct {
 	// of acme/home, which a test may change.
 	forge    *forgetest.Forge
 	projects []string
+	// issue, when set, is the issue of acme/home the plan works on.
+	issue int
+	// atGate, when set, is jobs.json as the gate shows it, which the trigger
+	// step's report then differs from.
+	atGate string
 	// restart makes a new engine on the same database, as a control plane
 	// that restarted would.
 	restart func()
@@ -140,7 +147,15 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.LinkedJob) (jobstore.Job, error) {
 	t.Helper()
 	ctx := t.Context()
-	parent, _, err := s.intake.Run(ctx, sources.RunRequest{Key: "plan-1", Pipeline: "plan", Vars: map[string]string{"repo": "acme/home"}, Prompt: "Add a currency field everywhere", Origin: jobstore.OriginAPI}, "alice")
+	var parent jobstore.Job
+	var err error
+	if s.issue > 0 {
+		s.forge.SetIssue("acme/home", s.issue, forge.Issue{Title: "Add a currency field everywhere", Body: "Prices need a currency."})
+		s.intake.SetForges(s.forge.Forges())
+		parent, _, err = s.intake.Assign(ctx, sources.AssignRequest{Key: "plan-1", Repo: "acme/home", Pipeline: "plan", IssueNumber: s.issue}, "alice")
+	} else {
+		parent, _, err = s.intake.Run(ctx, sources.RunRequest{Key: "plan-1", Pipeline: "plan", Vars: map[string]string{"repo": "acme/home"}, Prompt: "Add a currency field everywhere", Origin: jobstore.OriginAPI}, "alice")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +168,7 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 		// The first run pauses at the gate, and the run after it starts the jobs.
 		if err := s.eng.Complete(ctx, request.RunID, runnerv1.Completion{
 			State: string(runs.Waiting), GateStep: "approve",
-			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", ControlFiles: map[string]string{"jobs.json": "[]"}},
+			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", ControlFiles: map[string]string{"jobs.json": s.shown(t, linked)}},
 			Stages: []runnerv1.StageResult{
 				{Name: "plan", Kind: "step", State: "succeeded"},
 				{Name: "approve", Kind: "gate", State: runnerv1.StageWaiting},
@@ -182,6 +197,23 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 	}
 	err = s.eng.Complete(ctx, request.RunID, completion)
 	return parent, err
+}
+
+// shown is jobs.json as it stood at the gate: the jobs the trigger step
+// reports, unless the test changes it after the gate with atGate.
+func (s *linkedSetup) shown(t *testing.T, linked []runnerv1.LinkedJob) string {
+	t.Helper()
+	if s.atGate != "" {
+		return s.atGate
+	}
+	if linked == nil {
+		linked = []runnerv1.LinkedJob{}
+	}
+	body, err := json.Marshal(linked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
 }
 
 // message is the job's last message.
@@ -348,4 +380,69 @@ type testLog struct{ t *testing.T }
 func (l testLog) Write(p []byte) (int, error) {
 	l.t.Log(strings.TrimSpace(string(p)))
 	return len(p), nil
+}
+
+// A step between the gate and the trigger may not change the jobs a person
+// approved.
+func TestJobsThatChangedAfterTheGateShowedThemStartNone(t *testing.T) {
+	for name, atGate := range map[string]string{
+		"another entry": `[{"repo":"acme/storefront","prompt":"Show the currency."}]`,
+		"an empty list": `[]`,
+		"another repo":  `[{"repo":"acme/storefront","prompt":"Show the currency."},{"repo":"acme/home","prompt":"Add currency."}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newLinkedSetup(t)
+			s.atGate = atGate
+			parent, err := s.plan(t, runs.Succeeded,
+				runnerv1.LinkedJob{Repo: "acme/storefront", Prompt: "Show the currency."},
+				runnerv1.LinkedJob{Repo: "acme/payments-api", Prompt: "Add currency."},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if children := s.children(t, parent.ID); len(children) != 0 {
+				t.Fatalf("children = %+v, want none", children)
+			}
+			got, err := s.store.Job(t.Context(), parent.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if message := s.message(t, parent.ID); got.State != jobs.Failed || !strings.Contains(message, "jobs.json changed after gate approve showed it") {
+				t.Fatalf("parent = %s: %q", got.State, message)
+			}
+		})
+	}
+}
+
+// The gate shows the jobs the trigger after it would start, as the file stood
+// when the run paused.
+func TestAGateShowsTheJobsTheTriggerAfterItWouldStart(t *testing.T) {
+	fac, err := factory.FromSources(linkedFactorySources())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipeline, _ := fac.Pipeline("plan")
+	shown := engine.GateTriggers(pipeline, &runnerv1.Checkpoint{FailedStep: "approve", ControlFiles: map[string]string{
+		"jobs.json": `[{"repo":"acme/storefront","title":"Show it","prompt":"Show the currency.","on_merge":[{"repo":"acme/home","prompt":"Document it."}]}]`,
+	}})
+	if len(shown) != 1 || shown[0].Step != "start-work" || shown[0].From != "jobs.json" || len(shown[0].Jobs) != 1 || shown[0].Jobs[0].Repo != "acme/storefront" || len(shown[0].Jobs[0].OnMerge) != 1 {
+		t.Fatalf("shown = %+v", shown)
+	}
+	for name, test := range map[string]struct {
+		checkpoint *runnerv1.Checkpoint
+		want       engine.GateTrigger
+	}{
+		"no file yet":   {&runnerv1.Checkpoint{FailedStep: "approve"}, engine.GateTrigger{Step: "start-work", From: "jobs.json", Missing: true}},
+		"a broken file": {&runnerv1.Checkpoint{FailedStep: "approve", ControlFiles: map[string]string{"jobs.json": "{"}}, engine.GateTrigger{Step: "start-work", From: "jobs.json"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := engine.GateTriggers(pipeline, test.checkpoint)
+			if len(got) != 1 || got[0].Missing != test.want.Missing || (got[0].Invalid == "") == (name == "a broken file") || got[0].Jobs != nil {
+				t.Fatalf("shown = %+v", got)
+			}
+		})
+	}
+	if got := engine.GateTriggers(pipeline, &runnerv1.Checkpoint{FailedStep: "plan"}); got != nil {
+		t.Fatalf("a checkpoint at a step that is no gate shows %+v", got)
+	}
 }

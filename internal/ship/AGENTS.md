@@ -23,6 +23,9 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
 - `route.json`, where an agent says which playbook of the core skill it followed, its strict
   reader (`ReadRoute`, `ParseRoute`), `AddRoute`, which ends a pull request's body with the
   route, and `ReportRoute`, the route a run reports when it ends.
+- How a pull request names its issue and its parent (`issue.go`): `AddIssue`, which closes the issue
+  in `$JIDOKA_ISSUE`, `AddPartOf`, which only links the issue in `$JIDOKA_PART_OF` and turns a closing
+  keyword before it into Part of, and `AddParentJob`, which links a linked job's parent.
 - Who started the job (`starter.go`): `AddStarter`, which ends a pull request's body with them, and the
   co-author trailer `Push` puts on the job's commits. `OpenPR` assigns the pull request to them.
 - An eval's held-out tests: `Holdout`, which copies the test files the replayed job's merged pull
@@ -87,6 +90,8 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
   pull request must not merge yet (`comments_test.go`).
 - `QuoteCheckOutput` masks before it cuts, so no part of a secret is left at the cut, and puts all a
   check printed in one code fence that nothing in it can close (`check_output_test.go`).
+- A body with `$JIDOKA_PART_OF` never closes that issue: no closing keyword stays before it
+  (`TestAPullRequestThatIsPartOfAnIssueNeverClosesIt`).
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
 
 ## Tests

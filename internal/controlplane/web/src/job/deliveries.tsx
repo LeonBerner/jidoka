@@ -12,6 +12,7 @@ const kindWords: Record<string, string> = {
   trigger: "Start the child job",
   message: "Comment on the issue",
   webhook: "Webhook",
+  work: "See whether the work is done",
   tracker: "Update the tracker",
   trace: "Send the trace",
 };

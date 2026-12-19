@@ -73,7 +73,12 @@ linked account may write to the repository
   such as Linear or for an app in `allowed_apps` is not asked about, so for it the projects of the
   home repository are the only limit on where its plan can start work. Text in an issue can steer a
   plan, so put a [gate](docs/factory.md#approval-gates) before such a trigger, and name a project's
-  home repository only where that is fine.
+  home repository only where that is fine. The gate shows the jobs the file lists, as they stood when
+  the run paused, and a step that changes the file after the gate starts none of them.
+- The issue a plan works on is named in its linked jobs' pull requests, and their merges are listed
+  in one comment on it. A pull request in a public project never names the issue of a home that is
+  not public, nor when Jidoka cannot tell, and a comment on a public issue names no pull request of a
+  repository that is not public.
 - It asks when someone starts, reruns or replies to a job, decides a gate, merges a held pull
   request, or saves or runs an automation, and at each scheduled start and linked job. A team
   member's API token counts as that member.

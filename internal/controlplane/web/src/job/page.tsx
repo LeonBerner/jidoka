@@ -122,7 +122,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
             <p className="px-2 text-sm text-pretty text-text-secondary">No run yet. The first run shows here once a runner takes the job.</p>
             <PlannedSteps steps={planned.map(each => blankStep(each.name, "pending", { agents: each.agents }))} now={now} />
           </div>}
-        <LinkedJobs parentId={job.parentId} children={children} parentTitle={job.title} />
+        <LinkedJobs parentId={job.parentId} children={children} parentTitle={job.title} jobId={job.id} parentRepo={job.repository} />
       </div>
       <div ref={stepColumn} data-step-column className="flex min-w-0 scroll-mt-(--size-row-touch) flex-col gap-6 px-4 pt-5 pb-12 md:px-8 lg:col-start-2 lg:pl-6">
         {selected && selection && <StepPanel

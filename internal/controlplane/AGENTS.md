@@ -80,6 +80,11 @@ The control plane's HTTP server, and the web app it embeds.
   change to a job never holds back a runner's events or completion
   (`TestAStreamAnswersItsRunnerWhileItLooksForARun`). `Serve` speaks h2c, because a bidi
   stream needs HTTP/2.
+- A job's page lists the jobs it started and the jobs they started, leaving out one the caller may
+  not read with the jobs it started (`linkedJobs`, `TestALinkedJobThePersonMayNotReadIsLeftOut`).
+  It asks the forge how each open pull request's checks stand, for at most `checksReadTimeout`, and
+  leaves out what it does not hear. A gate shows the jobs the trigger steps after it would start
+  from the checkpoint the run paused with (`gateTriggers`).
 - A public project with a private home repository is warned about at start and by `Reload`
   (`homeWarnings`). A forge that gives no answer is a warning too, and never stops either.
 - `config.yaml` sets the cap, the home repository and the auto-merge of the projects it lists, and

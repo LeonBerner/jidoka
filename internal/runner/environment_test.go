@@ -100,6 +100,28 @@ func TestAStepGetsTheIssueItsJobWorksOn(t *testing.T) {
 	}
 }
 
+func TestAStepGetsTheIssueItsWorkIsPartOfAndItsParentJob(t *testing.T) {
+	request := runnerv1.RunRequest{JobID: "j_1", PartOf: "acme/home#12", ParentJobURL: "https://jidoka.example.com/#/jobs/j_0"}
+	environment, err := stepEnvironment(WorkspaceOptions{Request: request, Home: t.TempDir()}, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"JIDOKA_PART_OF=acme/home#12", "JIDOKA_PARENT_JOB_URL=https://jidoka.example.com/#/jobs/j_0"} {
+		if !slices.Contains(environment, want) {
+			t.Fatalf("environment lacks %q: %q", want, environment)
+		}
+	}
+	environment, err = stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1"}, Home: t.TempDir()}, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range environment {
+		if strings.HasPrefix(entry, "JIDOKA_PART_OF=") || strings.HasPrefix(entry, "JIDOKA_PARENT_JOB_URL=") {
+			t.Fatalf("a job with neither got %q", entry)
+		}
+	}
+}
+
 // Only a run the control plane gives the replayed job's pull request, an eval
 // job's merge gate run, tells its steps.
 func TestAStepGetsThePullRequestItsEvalJobReplaysOnlyWhenItsRunHasOne(t *testing.T) {

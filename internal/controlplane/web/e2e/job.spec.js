@@ -41,6 +41,48 @@ for (const [viewport, size] of Object.entries(viewports)) {
       }
     });
 
+    test("a plan's gate lists every job it would start, with its repository and prompt, before Approve", async ({ page }) => {
+      await open(page, "#/jobs/j_plan_gate", { scenario: "linked-work" });
+      const gate = page.locator("[data-gate]");
+      await expect(gate.getByRole("heading", { name: "Approving starts 4 jobs from jobs.json" })).toBeVisible();
+      const planned = gate.locator("[data-planned-job]");
+      await expect(planned).toHaveCount(4);
+      await expect(gate.locator('[data-planned-job="1"]')).toContainText("acme/payments-api");
+      await expect(gate.getByLabel("Prompt for acme/payments-api")).toContainText("Add `currency` (ISO 4217, such as EUR)");
+      await expect(gate.locator('[data-planned-job="1.on_merge.1"]')).toContainText("acme/storefront");
+      await expect(gate.locator('[data-planned-job="2"]')).toContainText("reference=PAY-12");
+      const approve = gate.getByRole("button", { name: "Approve" });
+      for (const each of await planned.all()) expect(await top(each), "each job comes before Approve").toBeLessThan(await top(approve));
+
+      // A long prompt scrolls in its well, which the keyboard reaches with a ring.
+      const prompt = gate.getByLabel("Prompt for acme/payments-api");
+      await prompt.focus();
+      await expect(prompt).toBeFocused();
+      expect(await ring(prompt)).toBe("solid");
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, "nothing in the gate runs past the page").toBeLessThanOrEqual(size.width);
+    });
+
+    test("a plan's page lists its linked jobs as one piece of work, with each pull request and its checks", async ({ page }) => {
+      await open(page, "#/jobs/j_plan", { scenario: "linked-work" });
+      const linked = page.locator("[data-linked]");
+      await expect(linked.locator("[data-work-count]")).toHaveText("1 of 5 merged");
+      const rows = linked.locator("[data-linked-job]");
+      await expect(rows).toHaveCount(4);
+      await expect(rows.nth(0)).toContainText("acme/payments-api");
+      await expect(rows.nth(1), "a job sits after the job that started it").toContainText("acme/storefront");
+      expect(await rows.nth(1).evaluate(row => parseFloat(getComputedStyle(row).paddingLeft)), "and is indented under it").toBeGreaterThan(await rows.nth(0).evaluate(row => parseFloat(getComputedStyle(row).paddingLeft)));
+      await expect(rows.nth(0).getByRole("link", { name: "Pull request #418, merged" })).toHaveAttribute("href", "https://github.com/acme/payments-api/pull/418");
+      await expect(rows.nth(1).locator("[data-checks]")).toHaveText("2 of 9 checks running");
+      await expect(rows.nth(2).locator("[data-checks]")).toHaveText("1 of 5 checks failed");
+      await expect(rows.nth(2).locator("[data-later-job]")).toContainText("Waits for the pull request in acme/admin to merge");
+      await expect(rows.nth(3).locator("[data-later-job]")).toContainText("Will not start. The job before it was cancelled");
+      await rows.nth(0).getByRole("link", { name: "Open job Return the currency with each price" }).focus();
+      expect(await ring(rows.nth(0).getByRole("link", { name: "Open job Return the currency with each price" }))).toBe("solid");
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, "nothing in the list runs past the page").toBeLessThanOrEqual(size.width);
+    });
+
     test("Cancel job asks in place, and Escape gives focus back", async ({ page }) => {
       await open(page, "#/jobs/j_running");
       const cancel = page.getByRole("button", { name: "Cancel job" });

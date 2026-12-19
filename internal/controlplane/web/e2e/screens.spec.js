@@ -29,6 +29,8 @@ export const screens = [
   { name: "push-held-home", hash: "#/home", scenario: "push-held", themes },
   { name: "push-held-job", hash: "#/jobs/j_held", scenario: "push-held", themes },
   { name: "push-held-allow", hash: "#/jobs/j_held", scenario: "push-held", click: "Allow this push", shows: "[data-allow-push-dialog]", themes },
+  { name: "linked-work-gate", hash: "#/jobs/j_plan_gate", scenario: "linked-work", themes },
+  { name: "linked-work", hash: "#/jobs/j_plan", scenario: "linked-work", themes },
   { name: "job-retried", hash: "#/jobs/j_retried", themes },
   { name: "job-retried-changes", hash: "#/jobs/j_retried", tab: "Changes", click: "Run 2", shows: "[data-patch]", themes },
   { name: "job-cancelled", hash: "#/jobs/j_cancelled", themes },

@@ -1,0 +1,400 @@
+{
+  "description": "Work across repositories: a plan in the home waits at its gate with the jobs it would start, and the same plan after it started them, with their pull requests and checks.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/jidoka.v1.JobService/GetJob": {
+      "from": "factory"
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents": {
+      "from": "factory"
+    },
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_plan_gate\"}": {
+      "body": {
+        "job": {
+          "id": "j_plan_gate",
+          "title": "Add a currency field everywhere",
+          "state": "JOB_STATE_WAITING",
+          "repository": "acme/home",
+          "pipeline": "plan-across",
+          "source": "github",
+          "createdBy": "mlindqvist",
+          "createdAt": "2026-06-01T10:40:01Z",
+          "updatedAt": "2026-06-01T10:52:41Z",
+          "gate": {
+            "step": "approve",
+            "message": "Start these jobs?",
+            "waitingSince": "2026-06-01T10:52:41Z",
+            "timeoutAt": "2026-06-02T10:52:41Z",
+            "triggers": [
+              {
+                "step": "start-work",
+                "from": "jobs.json",
+                "jobs": [
+                  {
+                    "repo": "acme/payments-api",
+                    "title": "Return the currency with each price",
+                    "prompt": "Add `currency` (ISO 4217, such as EUR) to every price GET /prices and GET /products/{id} return. Read it from the price list's currency column. Keep the old `amount` field as it is, so the storefront keeps working until it reads the new one.",
+                    "onMerge": [
+                      {
+                        "repo": "acme/storefront",
+                        "title": "Show the currency next to each price",
+                        "prompt": "GET /prices now returns `currency`. Show it next to each price on the product page and in the cart, formatted for the visitor's locale."
+                      }
+                    ]
+                  },
+                  {
+                    "repo": "acme/admin",
+                    "title": "Show the currency in the price editor",
+                    "pipeline": "careful",
+                    "vars": {
+                      "reference": "PAY-12"
+                    },
+                    "prompt": "Show the price list's currency beside each price in the price editor, read-only."
+                  },
+                  {
+                    "repo": "acme/home",
+                    "title": "Document the currency field",
+                    "prompt": "Add `currency` to the glossary and to docs/api/prices.md."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "history": [
+          {
+            "id": "301",
+            "kind": "HISTORY_KIND_REQUEST",
+            "author": "mlindqvist",
+            "body": "Add a currency field to every price we show: the API returns it, the storefront and the admin show it, and the docs in the home say so. Issue acme/home#12.",
+            "createdAt": "2026-06-01T10:40:01Z",
+            "consumedByRun": "run_plan_1"
+          }
+        ],
+        "runs": [
+          {
+            "id": "run_plan_gate_1",
+            "state": "RUN_STATE_WAITING",
+            "harness": "steps",
+            "runner": "build-02",
+            "tokens": "198400",
+            "costUsd": 1.92,
+            "steps": [
+              {
+                "name": "checkout",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "6.100s"
+              },
+              {
+                "name": "plan",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "412s",
+                "tokens": "198400",
+                "costUsd": 1.92,
+                "agents": [
+                  {
+                    "name": "plan",
+                    "harness": "claude",
+                    "model": "opus"
+                  }
+                ]
+              },
+              {
+                "name": "approve",
+                "kind": "STEP_KIND_GATE",
+                "state": "STEP_STATE_WAITING"
+              }
+            ],
+            "startedAt": "2026-06-01T10:40:05Z",
+            "endedAt": "2026-06-01T10:52:41Z",
+            "hasCheckpoint": true
+          }
+        ],
+        "figures": {
+          "tokens": "198400",
+          "costUsd": 1.92,
+          "elapsed": "418.400s"
+        },
+        "steps": [
+          {
+            "name": "checkout"
+          },
+          {
+            "name": "plan",
+            "agents": [
+              {
+                "name": "plan",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "approve"
+          },
+          {
+            "name": "start-work"
+          }
+        ]
+      }
+    },
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_plan\"}": {
+      "body": {
+        "job": {
+          "id": "j_plan",
+          "title": "Add a currency field everywhere",
+          "state": "JOB_STATE_DONE",
+          "repository": "acme/home",
+          "pipeline": "plan-across",
+          "source": "github",
+          "createdBy": "mlindqvist",
+          "createdAt": "2026-06-01T10:40:01Z",
+          "updatedAt": "2026-06-01T10:52:41Z"
+        },
+        "history": [
+          {
+            "id": "301",
+            "kind": "HISTORY_KIND_REQUEST",
+            "author": "mlindqvist",
+            "body": "Add a currency field to every price we show: the API returns it, the storefront and the admin show it, and the docs in the home say so. Issue acme/home#12.",
+            "createdAt": "2026-06-01T10:40:01Z",
+            "consumedByRun": "run_plan_1"
+          }
+        ],
+        "runs": [
+          {
+            "id": "run_plan_1",
+            "state": "RUN_STATE_SUCCEEDED",
+            "harness": "steps",
+            "runner": "build-02",
+            "tokens": "198400",
+            "costUsd": 1.92,
+            "steps": [
+              {
+                "name": "checkout",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "6.100s"
+              },
+              {
+                "name": "plan",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "412s",
+                "tokens": "198400",
+                "costUsd": 1.92,
+                "agents": [
+                  {
+                    "name": "plan",
+                    "harness": "claude",
+                    "model": "opus"
+                  }
+                ]
+              },
+              {
+                "name": "approve",
+                "kind": "STEP_KIND_GATE",
+                "state": "STEP_STATE_APPROVED"
+              },
+              {
+                "name": "start-work",
+                "kind": "STEP_KIND_TRIGGER",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "0.200s"
+              }
+            ],
+            "startedAt": "2026-06-01T10:40:05Z",
+            "endedAt": "2026-06-01T10:52:41Z"
+          }
+        ],
+        "figures": {
+          "tokens": "198400",
+          "costUsd": 1.92,
+          "elapsed": "418.400s"
+        },
+        "steps": [
+          {
+            "name": "checkout"
+          },
+          {
+            "name": "plan",
+            "agents": [
+              {
+                "name": "plan",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "approve"
+          },
+          {
+            "name": "start-work"
+          }
+        ],
+        "children": [
+          {
+            "id": "j_currency_api",
+            "pipeline": "default",
+            "state": "JOB_STATE_DONE",
+            "title": "Return the currency with each price",
+            "runner": "build-01",
+            "triggerOrigin": "start-work",
+            "repo": "acme/payments-api",
+            "parentId": "j_plan",
+            "pullRequest": {
+              "number": 418,
+              "state": "PULL_REQUEST_STATE_MERGED",
+              "url": "https://github.com/acme/payments-api/pull/418",
+              "stateChangedAt": "2026-06-01T11:40:00Z"
+            },
+            "steps": [
+              {
+                "name": "checkout",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "implement",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "review",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "merge",
+                "state": "STEP_STATE_SUCCEEDED"
+              }
+            ]
+          },
+          {
+            "id": "j_currency_store",
+            "pipeline": "default",
+            "state": "JOB_STATE_PR_READY",
+            "waitsForChecks": true,
+            "title": "Show the currency next to each price",
+            "runner": "build-02",
+            "triggerOrigin": "on_merge",
+            "repo": "acme/storefront",
+            "parentId": "j_currency_api",
+            "pullRequest": {
+              "number": 1093,
+              "state": "PULL_REQUEST_STATE_OPEN",
+              "url": "https://github.com/acme/storefront/pull/1093",
+              "stateChangedAt": "2026-06-01T11:40:00Z",
+              "waitsForChecks": true
+            },
+            "checks": {
+              "passed": 7,
+              "pending": 2
+            },
+            "steps": [
+              {
+                "name": "checkout",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "implement",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "review",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "merge",
+                "state": "STEP_STATE_RUNNING"
+              }
+            ]
+          },
+          {
+            "id": "j_currency_admin",
+            "pipeline": "careful",
+            "state": "JOB_STATE_PR_READY",
+            "title": "Show the currency in the price editor",
+            "runner": "build-01",
+            "triggerOrigin": "start-work",
+            "repo": "acme/admin",
+            "parentId": "j_plan",
+            "pullRequest": {
+              "number": 77,
+              "state": "PULL_REQUEST_STATE_OPEN",
+              "url": "https://github.com/acme/admin/pull/77",
+              "stateChangedAt": "2026-06-01T11:40:00Z"
+            },
+            "checks": {
+              "passed": 4,
+              "failed": 1
+            },
+            "steps": [
+              {
+                "name": "checkout",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "implement",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "review",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "merge",
+                "state": "STEP_STATE_SUCCEEDED"
+              }
+            ],
+            "later": [
+              {
+                "repo": "acme/mobile",
+                "title": "Show the currency in the app",
+                "when": "on_merge"
+              }
+            ]
+          },
+          {
+            "id": "j_currency_docs",
+            "pipeline": "default",
+            "state": "JOB_STATE_CANCELLED",
+            "title": "Document the currency field",
+            "triggerOrigin": "start-work",
+            "repo": "acme/home",
+            "parentId": "j_plan",
+            "summary": "Cancelled by mlindqvist.",
+            "steps": [
+              {
+                "name": "checkout",
+                "state": "STEP_STATE_SUCCEEDED"
+              },
+              {
+                "name": "implement",
+                "state": "STEP_STATE_CANCELLED"
+              }
+            ],
+            "later": [
+              {
+                "repo": "acme/home",
+                "title": "Announce the currency field",
+                "when": "on_merge",
+                "willNotStart": "The job before it was cancelled"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_plan_gate_1\"}": {
+      "body": {
+        "events": []
+      }
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_plan_1\"}": {
+      "body": {
+        "events": []
+      }
+    }
+  }
+}

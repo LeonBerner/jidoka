@@ -222,6 +222,11 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		Children: children,
 		Hold:     holdOf(record, entries),
 	}
+	if gate := response.Job.Gate; gate != nil {
+		if gate.Triggers, err = s.gateTriggers(ctx, record); err != nil {
+			return nil, apiError(err)
+		}
+	}
 	for _, entry := range entries {
 		response.History = append(response.History, &jidokav1.HistoryEntry{
 			Id:            entry.ID,
@@ -530,16 +535,7 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 			Reason:       gate.Reason,
 		}
 	}
-	if record.PRNumber > 0 {
-		job.PullRequest = &jidokav1.PullRequest{
-			Number:         int32(record.PRNumber),
-			State:          pullRequestStates.value(record.PRState, jidokav1.PullRequestState_PULL_REQUEST_STATE_UNSPECIFIED),
-			StateChangedAt: timestampPointer(record.PRStateAt),
-			Url:            s.state().forges.PRURL(record.Repo, record.PRNumber),
-			WaitsForChecks: isWaitingForCI(record),
-			MergedBy:       mergedBy(record.Job, members),
-		}
-	}
+	job.PullRequest = s.pullRequestMessage(record, members)
 	if record.MergeGateDecision != "" || record.MergeGateRisk != "" || record.MergeGateReason != "" {
 		job.MergeGate = &jidokav1.MergeGate{
 			Decision: mergeDecisions.value(strings.ToLower(strings.TrimSpace(record.MergeGateDecision)), jidokav1.MergeDecision_MERGE_DECISION_UNSPECIFIED),

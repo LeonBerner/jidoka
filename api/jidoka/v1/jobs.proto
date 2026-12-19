@@ -474,7 +474,9 @@ message GetJobResponse {
   // steps are the steps of the job's pipeline, in order, with the agents each
   // runs. It is empty when the pipeline no longer exists.
   repeated PipelineStep steps = 5;
-  // children are the jobs this job started, such as with a trigger step.
+  // children are the jobs this job started, such as with a trigger step, and
+  // the jobs they started in turn, each after the job that started it. A job
+  // the caller may not read is left out, with the jobs it started.
   repeated ChildJob children = 8;
   // deliveries are the messages Jidoka sends outside itself for the job that
   // are not delivered yet or ended with an error, oldest first. Messages that
@@ -587,8 +589,9 @@ message UsageLimit {
 // target accepts it or says it never will.
 message Delivery {
   // kind says what the message is: "trigger" starts a linked job, "message" is
-  // a comment on the job's issue, "webhook" is the notify.webhook post and
-  // "tracker" updates the issue tracker. A kind this list does not name is
+  // a comment on the job's issue, "webhook" is the notify.webhook post,
+  // "tracker" updates the issue tracker and "work" looks whether a linked
+  // job's merge finished the work it is part of. A kind this list does not name is
   // still sent, as its name.
   string kind = 1;
   // attempts counts the failed attempts so far.
@@ -732,6 +735,10 @@ message Gate {
   GateDecision decision = 8;
   // reason is what the decider said about the decision.
   string reason = 9;
+  // triggers are the trigger steps after the gate, up to the next one, that
+  // read the jobs they start from a file, with the jobs each would start. It
+  // is empty when the job does not wait at the gate.
+  repeated GateTrigger triggers = 10;
 }
 
 // PullRequest is the pull request a job opened.
@@ -986,6 +993,80 @@ message ChildJob {
   string gate_message = 10;
   // steps are the child's steps in order, with where each is.
   repeated ChildStep steps = 11;
+  // repo is the repository the child works on.
+  string repo = 12;
+  // parent_id is the job that started the child: the job asked for, or one of
+  // its children.
+  string parent_id = 13;
+  // pull_request is the child's pull request. It is unset before it has one.
+  PullRequest pull_request = 14;
+  // checks are how the open pull request's checks stand on its forge. It is
+  // unset when the pull request is not open, and when the forge did not say.
+  ChecksSummary checks = 15;
+  // later are the jobs the child's plan starts when its pull request opens or
+  // merges, and that have not started.
+  repeated LaterJob later = 16;
+}
+
+// ChecksSummary counts a pull request's checks by where they stand.
+message ChecksSummary {
+  // passed counts the checks that passed or were skipped.
+  int32 passed = 1;
+  // failed counts the checks that failed.
+  int32 failed = 2;
+  // pending counts the checks still running or queued.
+  int32 pending = 3;
+}
+
+// LaterJob is a linked job that a job starts when its pull request opens or
+// merges, as the plan listed it, before it starts.
+message LaterJob {
+  // repo is the repository it would work on.
+  string repo = 1;
+  // title is its title, or empty when the plan gave none.
+  string title = 2;
+  // when is "on_pr" when it starts as the pull request opens, and "on_merge"
+  // when it starts as the pull request merges.
+  string when = 3;
+  // will_not_start says why it will never start, such as a pull request that
+  // closed without merging. It is empty while it still may.
+  string will_not_start = 4;
+}
+
+// GateTrigger is a trigger step after a gate that reads the jobs it starts from
+// a file, with those jobs as the file stood when the run paused at the gate.
+message GateTrigger {
+  // step is the trigger step.
+  string step = 1;
+  // from is the file the step reads.
+  string from = 2;
+  // jobs are the file's entries.
+  repeated PlannedJob jobs = 3;
+  // missing is true when no step had written the file when the run paused,
+  // so the gate cannot show what the step starts.
+  bool missing = 4;
+  // invalid says why the step would fail on the file. It is empty when the
+  // file is valid.
+  string invalid = 5;
+}
+
+// PlannedJob is one entry of a trigger step's file: a linked job the step asks
+// for, with the ones it starts when its pull request opens or merges.
+message PlannedJob {
+  // repo is the repository the job works on, as the file names it.
+  string repo = 1;
+  // title is its title, or empty.
+  string title = 2;
+  // prompt is what the job is asked to do.
+  string prompt = 3;
+  // pipeline is the pipeline it runs, or empty for the step's first.
+  string pipeline = 4;
+  // vars are its pipeline's inputs.
+  map<string, string> vars = 5;
+  // on_pr start when its pull request opens.
+  repeated PlannedJob on_pr = 6;
+  // on_merge start when its pull request merges.
+  repeated PlannedJob on_merge = 7;
 }
 
 // ChildStep is where one step of a child job's pipeline is.

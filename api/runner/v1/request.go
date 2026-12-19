@@ -95,6 +95,17 @@ type RunRequest struct {
 	// tracker's identifier such as ENG-123. Steps get it as JIDOKA_ISSUE.
 	// Empty when the job works on no issue, as an eval job never does.
 	Issue string `json:"issue,omitempty"`
+	// PartOf names, in the same forms as Issue, the issue the job's work is a
+	// part of, and that its pull request must not close: the issue of the job
+	// that planned it, for a linked job, or the job's own issue when it plans
+	// linked jobs. Steps get it as JIDOKA_PART_OF. A job with it has no Issue.
+	// Empty when there is none, or when the job's repository is public and the
+	// planning job's repository is not.
+	PartOf string `json:"part_of,omitempty"`
+	// ParentJobURL links the job's parent job in the web app, for its pull
+	// request to name. Steps get it as JIDOKA_PARENT_JOB_URL. Empty for a job
+	// with no parent, and when the control plane has no public URL.
+	ParentJobURL string `json:"parent_job_url,omitempty"`
 	// StartedBy is the person who started the job, for its commits and its pull
 	// request to name. Nil when no person did, when they have no linked account
 	// on Repository's forge, and for an eval job.

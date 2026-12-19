@@ -403,10 +403,6 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if files, err = e.withReviewHistory(ctx, files, claim.Job.ID); err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the job's earlier reviews.")
 	}
-	issue, err := e.Store.IssueRef(ctx, claim.Job)
-	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the issue this job works on.")
-	}
 	replayPR, err := e.replayPR(ctx, claim.Job, claim.Run)
 	if err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the job this eval job replays.")
@@ -435,7 +431,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read whether this project auto-merges.")
 	}
 	guard := pipeline.PushGuard.Policy()
-	return &runnerv1.RunRequest{
+	request := &runnerv1.RunRequest{
 		RunID:          claim.Run.ID,
 		JobID:          claim.Job.ID,
 		ParentJobID:    claim.Job.ParentJobID,
@@ -447,7 +443,6 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		BaseSHA:        claim.Job.BaseSHA,
 		HeadSHA:        claim.Run.Head,
 		ReplayPR:       replayPR,
-		Issue:          issue,
 		StartedBy:      e.startedBy(ctx, claim.Job),
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(autoMerge)},
 		Inputs:         inputs,
@@ -469,7 +464,11 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		Warm:           warm,
 		Prices:         cfg.factory.Prices,
 		Budget:         budget.Left(claim.Job.Spent),
-	}, nil
+	}
+	if err := e.withLinks(ctx, request, claim.Job, pipeline); err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the issue this job works on.")
+	}
+	return request, nil
 }
 
 func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1.Completion) error {

@@ -14,7 +14,8 @@ pull request they open, and what runners and forges report.
   Steward and the merge, linked job triggers and `on_merge`, an eval's candidate snapshot, and
   what a lessons pass reads and records (`lessons.go`).
 - The outbox worker (`outbox.go`), which delivers child-job triggers, Jidoka's messages on
-  issues, the `notify.webhook` post, what jobs tell their issue trackers and trace spans.
+  issues, the `notify.webhook` post, what jobs tell their issue trackers, trace spans, and the look
+  after a linked job's merge at whether its work is done (`work.go`).
 - No table: it works through the jobs, runs, factory and lessons stores. DBOS migrates its own
   tables, in the SQLite file or the `dbos` schema on PostgreSQL, outside the goose history.
 
@@ -117,6 +118,17 @@ pull request they open, and what runners and forges report.
   `on_merge` ones with the pipeline's `on_merge` rules, wherever a merge is seen. Each must still be
   the plan's repository or one of its projects, with a pipeline that still exists, when it starts;
   one that is not is logged and left out (`linked_later_test.go`).
+- A run that resumed after a gate which showed a trigger step's file starts that step's jobs only
+  when it reports the jobs the gate showed, from the checkpoint the run resumed from. Other jobs,
+  or a checkpoint that is gone, fail the run at the trigger step (`approved.go`, `GateTriggers`,
+  `TestJobsThatChangedAfterTheGateShowedThemStartNone`).
+- No pull request of work across repositories closes its issue: a planning job's and each linked
+  job's run get it as `PartOf`, never `Issue`, and a run in a public project gets none of a home
+  that is not public, or when the forge does not say (`work.go`,
+  `TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue`). A linked job's merge owes a `work`
+  row; `sendWork` owes the planner's forge issue one comment, by a key of its own, once every job
+  of the work merged or ended with nothing to change and no trigger row is still owed. A public issue
+  names no pull request of a repository that is not public (`work_done_test.go`).
 - A notification carries job metadata and the static gate message only, never prompts, gate
   details or agent output, and it never blocks or fails a job (`notify_test.go`). Its `text`
   escapes `&`, `<` and `>`, so nothing it quotes can mention a channel or make a link

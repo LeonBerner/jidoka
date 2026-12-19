@@ -170,7 +170,13 @@ pipeline's push guard, with its defaults filled in. The runner gives it to every
 the step in `resume_from_step`, as `JIDOKA_PUSH_ALLOWED_BY`. `issue` names the
 issue the job works on, as its pull request links it (`#12`, `owner/repo#12` or a tracker's
 identifier such as `ENG-123`), and is absent when it works on none. The runner gives it to
-steps as `JIDOKA_ISSUE`. `started_by` is the person who started the job: their `login` on the
+steps as `JIDOKA_ISSUE`. `part_of` names, in the same forms, the issue the job's work is a part
+of and that its pull request must not close: the issue of the job that planned a
+[linked job](factory.md#linked-jobs-from-a-file), or a planning job's own issue. A job with
+`part_of` has no `issue`, and `part_of` is absent when the job's repository is public and the
+planning job's is not. The runner gives it to steps as `JIDOKA_PART_OF`. `parent_job_url` links a
+linked job's parent in the web app, and is absent without a parent or a public URL. The runner
+gives it to steps as `JIDOKA_PARENT_JOB_URL`. `started_by` is the person who started the job: their `login` on the
 repository's forge, the forge's no-reply `email` for the account, and `from`, how they started it. It
 is absent when no person did, when they have no linked account there, and for an eval job. The runner
 gives it to steps as `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL` and `JIDOKA_STARTED_FROM`. `warm` asks the runner to start the run from a
