@@ -67,6 +67,7 @@
     "forge_kind": "github",
     "forge_api_url": "https://api.github.com",
     "forge_token": "ghs_token",
+    "agent_token": "ghs_agent_token",
     "read": [
       {
         "repository": "git.example.test/acme/home",

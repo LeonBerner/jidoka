@@ -59,6 +59,15 @@ uses it.
   `JIDOKA_UNREADABLE_REPOS` (`TestStepsAreToldOfTheProjectsTheyMayRead`).
 - A new forge token goes to the proxy, never into a step's environment, so a step's placeholder
   stays the same for the whole run (`TestEachStepStartsWithAFreshForgeToken`).
+- An agent gets the token that only reads: the request's `AgentToken`, or, for a run on the
+  runner's own `GH_TOKEN`, its `JIDOKA_READ_TOKEN` (`TestAgentsGetATokenThatOnlyReads`). It has a
+  placeholder of its own, every step gets it as `JIDOKA_FORGE_AGENT_TOKEN`, and a step whose whole
+  command is `jidoka agent <name>` gets it in place of the forge token's variables
+  (`TestAnAgentStepGetsTheTokenThatOnlyReads`, `TestAnAgentReadsTheRepositoryAndCannotPushToIt`).
+  A container gets it as `JIDOKA_FORGE_AGENT_TOKEN` from its connector, never from its own
+  `JIDOKA_READ_TOKEN`.
+- `HardenedGitEnvironment` gives `jidoka push` the overrides `workspaceGit` uses, before the step's
+  own command-line config, so a push runs no program the repository's `.git` names.
 - No secret leaves a run in its output or report. Each stream of a step goes through a
   `runnerv1.Masker`, and `maskResult` masks the error, summary, gate details, route, push guard
   findings and held-out tests' command and output with every value a step got or the proxy sent

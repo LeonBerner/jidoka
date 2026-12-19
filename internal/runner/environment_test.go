@@ -75,6 +75,61 @@ func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
 	}
 }
 
+// An agent: step gets the token that only reads in place of the run's, and a
+// step that also pushes keeps the run's, with the one for its agent beside it,
+// for jidoka agent to swap in. An eval job's agent gets neither.
+func TestAnAgentStepGetsTheTokenThatOnlyReads(t *testing.T) {
+	jidoka := filepath.Join(t.TempDir(), "jidoka")
+	if err := os.WriteFile(jidoka, []byte("#!/bin/sh\nenv > \"$JIDOKA_DIR/$1-$2.env\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"", strings.Repeat("a", 40)} {
+		request := stepsRequest(
+			runnerv1.Step{Name: "implement", Run: "jidoka agent implement"},
+			runnerv1.Step{Name: "publish", Run: "jidoka push && jidoka agent publish"},
+		)
+		request.BaseSHA = base
+		root := t.TempDir()
+		// A runner's own variable never stands in for the run's.
+		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "write-token", AgentToken: "read-token", Environment: []string{"PATH=" + os.Getenv("PATH"), forgeauth.AgentTokenEnv + "=runners-own"}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(workspace.SecretNames, forgeauth.AgentTokenEnv) {
+			t.Errorf("the run's output may show %s", forgeauth.AgentTokenEnv)
+		}
+		if result := RunSteps(t.Context(), request, workspace, t.TempDir()); result.State != StateSucceeded {
+			t.Fatalf("result = %+v", result)
+		}
+		implement := "read-token"
+		if base != "" {
+			implement = ""
+		}
+		for file, want := range map[string]struct{ token, agent string }{
+			"agent-implement.env": {implement, ""},
+			"push-.env":           {"write-token", "read-token"},
+		} {
+			environment, err := os.ReadFile(filepath.Join(workspace.Control, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			held := map[string]string{}
+			for line := range strings.Lines(string(environment)) {
+				name, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+				held[name] = value
+			}
+			for _, name := range forgeauth.TokenVariables {
+				if held[name] != want.token {
+					t.Errorf("base %q: %s has %s=%q, want %q", base, file, name, held[name], want.token)
+				}
+			}
+			if held[forgeauth.AgentTokenEnv] != want.agent {
+				t.Errorf("base %q: %s has %s=%q, want %q", base, file, forgeauth.AgentTokenEnv, held[forgeauth.AgentTokenEnv], want.agent)
+			}
+		}
+	}
+}
+
 func TestSanitizedEnvironmentRemovesRepositoryOverrides(t *testing.T) {
 	joined := strings.Join(sanitizedEnvironment([]string{"PATH=/bin", "GIT_DIR=/other", "GIT_WORK_TREE=/other", "GIT_CONFIG_KEY_0=x", "GH_TOKEN=kept"}), "\n")
 	if joined != "PATH=/bin\nGH_TOKEN=kept" {

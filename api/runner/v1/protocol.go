@@ -183,6 +183,8 @@ const (
 // run outlasts the one it started with.
 type RefreshedToken struct {
 	Token string `json:"token"`
+	// Agent is a new RunRequest.AgentToken, or empty when the run has none.
+	Agent string `json:"agent,omitempty"`
 	// Read is a new token for each repository of RunRequest.Read, by its name.
 	// One the control plane has no new token for is left out, and the run goes on
 	// with the token it has.

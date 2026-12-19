@@ -236,15 +236,15 @@ func environmentOf(getenv func(string) string, names []string) []string {
 }
 
 func (l *Local) openCredentials(request runnerv1.RunRequest) (*runner.RunCredentials, error) {
-	token, read, err := runner.RunTokens(request, l.getenv("GH_TOKEN"))
+	tokens, err := runner.RunTokens(request, l.getenv)
 	if err != nil {
 		return nil, err
 	}
-	return l.credentials.Open(request, token, read)
+	return l.credentials.Open(request, tokens)
 }
 
 func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, credentials *runner.RunCredentials) (runner.WorkspaceOptions, error) {
-	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, ReadTokens: credentials.Read, Access: &credentials.Access, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
+	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, AgentToken: credentials.Agent, ReadTokens: credentials.Read, Access: &credentials.Access, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
 	options.Environment = slices.Concat(l.environment(environmentAllowlist), l.environment(l.config.Env), credentials.Environment)
 	// The variables runner.yaml passes on hold the steps' credentials.
 	options.SecretNames = l.config.Env

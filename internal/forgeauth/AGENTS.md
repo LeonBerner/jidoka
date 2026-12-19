@@ -1,13 +1,15 @@
 # internal/forgeauth
 
-A step's forge credentials: one for the job's repository and one for each other it may read.
+A step's forge credentials: one for the job's repository, one that only reads it for the run's
+agents, and one for each other repository it may read.
 
 ## Owns
 
 - `internal/forgeauth`: `StepEnvironment`, the forge variables every step gets
   (`JIDOKA_FORGE_HOST`, `JIDOKA_FORGE_KIND`, `JIDOKA_FORGE_TOKEN`, `JIDOKA_FORGE_API_URL`, and
-  `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` on GitHub), `ReadTokenVariable` for each `Readable`, and
-  the git credential helper.
+  `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` on GitHub), `ReadTokenVariable` for each `Readable`,
+  `AgentEnvironment` and `ForAgent` for the agents' token (`JIDOKA_FORGE_AGENT_TOKEN`), and the git
+  credential helper.
 
 ## Invariants
 
@@ -23,7 +25,10 @@ A step's forge credentials: one for the job's repository and one for each other 
   `forge.ParseRepo` gives back unchanged may reach it. A token with a line break or NUL is
   refused.
 - `TokenVariables` lists every variable that holds the job's token, and `HoldsToken` knows those of
-  the other repositories too. To strip a step's tokens, ask `HoldsToken`.
+  the other repositories and `AgentTokenEnv` too. To strip a step's tokens, ask `HoldsToken`.
+- `ForAgent` puts `AgentTokenEnv`, the token that only reads, in each of `TokenVariables` and drops
+  it, so an agent's git and gh send that token. Without it the environment is unchanged
+  (`TestAnAgentSendsTheTokenThatOnlyReads`).
 
 ## Tests
 

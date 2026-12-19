@@ -23,19 +23,49 @@ func TestRunTokenPrefersTheRunsOwnToken(t *testing.T) {
 	}
 }
 
+// runnerEnv is a runner's environment, as RunTokens reads it.
+func runnerEnv(values map[string]string) func(string) string {
+	return func(name string) string { return values[name] }
+}
+
 func TestTheRunnersTokenReadsOnlyGitHubRepositories(t *testing.T) {
+	getenv := runnerEnv(map[string]string{"GH_TOKEN": "runner's"})
 	github, forgejo := runnerv1.ReadRepository{Repository: "acme/home"}, runnerv1.ReadRepository{Repository: "git.example.test/acme/home", ForgeKind: "forgejo"}
 	request := runnerv1.RunRequest{ForgeToken: "own", Read: []runnerv1.ReadRepository{github}}
-	if token, read, err := RunTokens(request, "runner's"); err != nil || token != "own" || len(read) != 1 || read[0] != "runner's" {
-		t.Fatalf("token = %q, read = %q, err = %v", token, read, err)
+	if tokens, err := RunTokens(request, getenv); err != nil || tokens.Forge != "own" || len(tokens.Read) != 1 || tokens.Read[0] != "runner's" {
+		t.Fatalf("tokens = %+v, err = %v", tokens, err)
 	}
 	request.Read = []runnerv1.ReadRepository{forgejo}
-	if _, read, err := RunTokens(request, "runner's"); !errors.Is(err, ErrNoForgeToken) {
-		t.Fatalf("read = %q, err = %v; want the runner's GitHub token kept from another forge", read, err)
+	if tokens, err := RunTokens(request, getenv); !errors.Is(err, ErrNoForgeToken) {
+		t.Fatalf("tokens = %+v, err = %v; want the runner's GitHub token kept from another forge", tokens, err)
 	}
 	request.Read[0].Token = "bot's"
-	if _, read, err := RunTokens(request, "runner's"); err != nil || read[0] != "bot's" {
-		t.Fatalf("read = %q, err = %v", read, err)
+	if tokens, err := RunTokens(request, getenv); err != nil || tokens.Read[0] != "bot's" {
+		t.Fatalf("tokens = %+v, err = %v", tokens, err)
+	}
+}
+
+// The agents of a run get the token the control plane made for them, and of a
+// run on the runner's own GH_TOKEN, the runner's JIDOKA_READ_TOKEN. A runner's
+// token that only reads never stands beside a token it did not pair with.
+func TestAgentsGetATokenThatOnlyReads(t *testing.T) {
+	both := runnerEnv(map[string]string{"GH_TOKEN": "runner's", "JIDOKA_READ_TOKEN": "runner's read"})
+	for _, test := range []struct {
+		name    string
+		request runnerv1.RunRequest
+		getenv  func(string) string
+		forge   string
+		agent   string
+	}{
+		{"the control plane's", runnerv1.RunRequest{ForgeToken: "app's", AgentToken: "app's read"}, both, "app's", "app's read"},
+		{"the runner's", runnerv1.RunRequest{}, both, "runner's", "runner's read"},
+		{"none beside a token of the run's own", runnerv1.RunRequest{ForgeToken: "bot's"}, both, "bot's", ""},
+		{"none without JIDOKA_READ_TOKEN", runnerv1.RunRequest{}, runnerEnv(map[string]string{"GH_TOKEN": "runner's"}), "runner's", ""},
+	} {
+		tokens, err := RunTokens(test.request, test.getenv)
+		if err != nil || tokens.Forge != test.forge || tokens.Agent != test.agent {
+			t.Errorf("%s: tokens = %+v, err = %v; want %q and %q", test.name, tokens, err, test.forge, test.agent)
+		}
 	}
 }
 

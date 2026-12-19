@@ -13,10 +13,12 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// runAccess is how a run reaches its repository's forge: the token, the git
-// identity it commits as, and the forge's endpoint.
+// runAccess is how a run reaches its repository's forge: the token, the one
+// its agents get, which only reads, the git identity it commits as, and the
+// forge's endpoint.
 type runAccess struct {
 	token    string
+	agent    string
 	identity forge.Identity
 	endpoint forge.Endpoint
 }
@@ -42,6 +44,9 @@ func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, re
 	default:
 		access.token = token
 	}
+	if access.agent, err = agentToken(ctx, host, ref); err != nil {
+		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not get a token for %s that only reads: %v", ref.Host, err))
+	}
 	found, err := host.Identity(ctx)
 	switch {
 	case errors.Is(err, forge.ErrNoIdentity):
@@ -53,11 +58,21 @@ func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, re
 	return access, ""
 }
 
+// agentToken is the token a run's agents get for repo, which only reads, or
+// empty when the forge cannot make one.
+func agentToken(ctx context.Context, host forge.Forge, repo forge.RepoRef) (string, error) {
+	token, err := host.StepToken(ctx, repo, forge.ScopeRead)
+	if errors.Is(err, forge.ErrNoStepToken) {
+		return "", nil
+	}
+	return token, err
+}
+
 // ErrNoGitHubApp means the control plane has no GitHub App to make tokens with.
 var ErrNoGitHubApp = errors.New("the control plane has no GitHub App, so runs use the runner's GH_TOKEN")
 
-// RunToken makes new tokens for an active run: one for its repository, and one
-// for each repository it may read, so a run can last longer than one token. It
+// RunToken makes new tokens for an active run: one for its repository, one
+// that only reads it for its agents, and one for each repository it may read, so a run can last longer than one token. It
 // first checks that whoever the job acts for may still write, and read what the
 // run reads, and ends the run when they may not: the runner asks before each
 // step, so before each that pushes or merges.
@@ -94,13 +109,17 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.Refreshed
 	if err != nil {
 		return runnerv1.RefreshedToken{}, err
 	}
+	agent, err := agentToken(ctx, host, ref)
+	if err != nil {
+		return runnerv1.RefreshedToken{}, err
+	}
 	read := map[string]string{}
 	maps.Copy(read, e.freshProjectTokens(ctx, job, run))
 	maps.Copy(read, e.freshHomeTokens(ctx, forges, job, run))
 	if len(read) == 0 {
 		read = nil
 	}
-	return runnerv1.RefreshedToken{Token: token, Read: read}, nil
+	return runnerv1.RefreshedToken{Token: token, Agent: agent, Read: read}, nil
 }
 
 // Heartbeat renews a run's lease and reports whether the runner should stop it.

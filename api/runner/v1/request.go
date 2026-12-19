@@ -119,6 +119,11 @@ type RunRequest struct {
 	// for Repository alone when the control plane has a GitHub App, and on
 	// Forgejo, the bot's token. Without it, the runner uses GH_TOKEN.
 	ForgeToken string `json:"forge_token,omitempty"`
+	// AgentToken is the token the run's agents get for Repository, which only
+	// reads: on GitHub, a short-lived one with the GitHub App's read
+	// permissions. It is empty when the forge cannot make one, and then a
+	// runner may use its own JIDOKA_READ_TOKEN, or its agents keep ForgeToken.
+	AgentToken string `json:"agent_token,omitempty"`
 	// Read are the other repositories the run may read, and never write to.
 	Read []ReadRepository `json:"read,omitempty"`
 	// Unreadable are the projects a run in their home repository would read, and
@@ -213,7 +218,7 @@ const ReadFailuresFile = "read-failures.json"
 // WithoutTokens is the request with no token in it, for a runner to write to a
 // file.
 func (r RunRequest) WithoutTokens() RunRequest {
-	r.ForgeToken = ""
+	r.ForgeToken, r.AgentToken = "", ""
 	r.Read = slices.Clone(r.Read)
 	for index := range r.Read {
 		r.Read[index].Token = ""
@@ -226,6 +231,9 @@ func (r RunRequest) WithoutTokens() RunRequest {
 func (r RunRequest) WithTokens(fresh RefreshedToken) RunRequest {
 	if fresh.Token != "" {
 		r.ForgeToken = fresh.Token
+	}
+	if fresh.Agent != "" {
+		r.AgentToken = fresh.Agent
 	}
 	r.Read = slices.Clone(r.Read)
 	for index, each := range r.Read {

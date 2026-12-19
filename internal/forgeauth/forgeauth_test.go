@@ -588,3 +588,42 @@ func TestTheHelperGivesEachRepositoryItsOwnToken(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAgentSendsTheTokenThatOnlyReads(t *testing.T) {
+	env, err := StepEnvironment("write-token", repo(t, "LeonBerner/jidoka"), forge.Endpoint{Kind: forge.KindGitHub})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same := ForAgent(env); !slices.Equal(same, env) {
+		t.Fatalf("without an agent token, ForAgent changed the environment to %q", same)
+	}
+	agent, err := AgentEnvironment("read-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	swapped := parseEnv(t, ForAgent(append(env, agent...)))
+	if _, ok := swapped[AgentTokenEnv]; ok {
+		t.Errorf("an agent still has %s", AgentTokenEnv)
+	}
+	for _, name := range TokenVariables {
+		if swapped[name] != "read-token" {
+			t.Errorf("%s = %q, want the token that only reads", name, swapped[name])
+		}
+	}
+	if !HoldsToken(AgentTokenEnv) {
+		t.Errorf("HoldsToken(%s) = false", AgentTokenEnv)
+	}
+	fill := exec.Command("git", "credential", "fill")
+	fill.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS="}, ForAgent(append(env, agent...))...)
+	fill.Stdin = strings.NewReader("protocol=https\nhost=github.com\npath=LeonBerner/jidoka.git\n\n")
+	output, err := fill.Output()
+	if err != nil || !strings.Contains(string(output), "password=read-token\n") {
+		t.Fatalf("git sent %q (%v), want the token that only reads", output, err)
+	}
+	if empty, err := AgentEnvironment(""); err != nil || empty != nil {
+		t.Errorf("AgentEnvironment(\"\") = %q, %v", empty, err)
+	}
+	if _, err := AgentEnvironment("two\nlines"); err == nil {
+		t.Error("AgentEnvironment took a token on two lines")
+	}
+}

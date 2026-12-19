@@ -1,5 +1,6 @@
 {
   "token": "ghs_fresh",
+  "agent": "ghs_fresh_agent",
   "read": {
     "acme/home": "ghs_fresh_read"
   }

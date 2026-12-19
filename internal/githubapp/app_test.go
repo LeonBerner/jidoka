@@ -291,6 +291,25 @@ func TestATokenToReadCodeReadsContentsAlone(t *testing.T) {
 	}
 }
 
+// The token a run's agents get reads what the run's own token may change, and
+// writes nothing, so GitHub refuses an agent's push, comment or merge.
+func TestTheAgentsTokenWritesNothing(t *testing.T) {
+	app, fake := newApp(t)
+	if _, err := app.Token(t.Context(), "owner/repo", ReadPermissions); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(fake.tokenRequests[0])
+	want := `{"permissions":{"actions":"read","checks":"read","contents":"read","issues":"read","pull_requests":"read","statuses":"read"},"repositories":["repo"]}`
+	if string(body) != want {
+		t.Fatalf("asked for %s, want %s", body, want)
+	}
+	for permission := range Permissions {
+		if ReadPermissions[permission] != "read" {
+			t.Errorf("the agents' token cannot read %s, which the run's may reach", permission)
+		}
+	}
+}
+
 // A run that reads many repositories of one owner gets one token for them all,
 // which reads contents alone.
 func TestOneTokenReadsManyRepositoriesOfAnOwner(t *testing.T) {

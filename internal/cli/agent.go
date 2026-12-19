@@ -12,6 +12,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/spf13/cobra"
@@ -32,7 +33,8 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
 			"and the tokens and cost the agent reports are recorded, the tokens priced by JIDOKA_PRICES when its harness reports no cost, with an estimate at four bytes a token of its context: " +
 			"the system prompt, skills/core/SKILL.md, and the CLAUDE.md and AGENTS.md of the workspace and the home repository. An agent whose step goes past JIDOKA_BUDGET is stopped as its harness reports what it spent, and one that a budget only in dollars could not hold, as its harness reports no cost and JIDOKA_PRICES has no price for its model, does not start. It exits with the agent's exit code, " +
-			"or with 75 when the harness's usage limit stopped the agent, so the job waits for it to reset and resumes at this step.",
+			"or with 75 when the harness's usage limit stopped the agent, so the job waits for it to reset and resumes at this step. " +
+			"When the step has " + forgeauth.AgentTokenEnv + ", the agent gets that token, which only reads, in place of the step's forge token, so the forge refuses a push or a comment however the agent makes one.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			control := os.Getenv("JIDOKA_DIR")
@@ -41,6 +43,9 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			}
 			system, task, agent, err := agentTurn(control, args[0], options.stderr)
 			if err != nil {
+				return err
+			}
+			if err := useAgentToken(); err != nil {
 				return err
 			}
 			context := append([]string{filepath.Join(control, "skills", "core", "SKILL.md"), "CLAUDE.md", "AGENTS.md"}, homeInstructions()...)
@@ -54,6 +59,28 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+// useAgentToken gives this process, and so the agent it starts, the token that
+// only reads in place of the step's forge token, when the step has one. A
+// script that starts an agent holds the token that writes, for jidoka push
+// and jidoka pr open, and its agent does not.
+func useAgentToken() error {
+	swapped := forgeauth.ForAgent(os.Environ())
+	names := append(slices.Clone(forgeauth.TokenVariables), forgeauth.AgentTokenEnv)
+	for _, name := range names {
+		if err := os.Unsetenv(name); err != nil {
+			return err
+		}
+	}
+	for _, entry := range swapped {
+		if name, value, _ := strings.Cut(entry, "="); slices.Contains(names, name) {
+			if err := os.Setenv(name, value); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // agentTurn warns to warn of what it leaves out of the system prompt, such as

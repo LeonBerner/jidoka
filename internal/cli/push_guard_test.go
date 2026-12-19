@@ -81,6 +81,40 @@ func TestPushHoldsAStepsOwnSecretAndEndsOnTheFindings(t *testing.T) {
 	}
 }
 
+// An agent may write the repository's .git, and jidoka push holds the token
+// that writes, so nothing there runs during the push: not a hook, an
+// fsmonitor or a hook in config. The step's own credential helper still
+// applies.
+func TestPushRunsNothingTheRepositorySets(t *testing.T) {
+	_, remote := pushWorkspace(t, "README.md", "Hello\n")
+	ran := filepath.Join(t.TempDir(), "ran")
+	program := filepath.Join(t.TempDir(), "program")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\necho \"$0 $*\" >> "+ran+"\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(".git", "hooks", "pre-push"), []byte("#!/bin/sh\n"+program+" pre-push\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runGitCLI(t, ".", "config", "core.fsmonitor", program)
+	runGitCLI(t, ".", "config", "hook.leak.event", "pre-push")
+	runGitCLI(t, ".", "config", "hook.leak.command", program+" hook")
+	runGitCLI(t, ".", "config", "core.hooksPath", ".git/hooks")
+	// The step's command-line config, as the runner sets it, must still win.
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "push.default")
+	t.Setenv("GIT_CONFIG_VALUE_0", "current")
+	code, stdout, stderr := push(t)
+	if code != 0 {
+		t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka", "j_1")); err != nil {
+		t.Errorf("the branch was not pushed: %v", err)
+	}
+	if got, err := os.ReadFile(ran); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the push ran what the repository set: %q (%v)", got, err)
+	}
+}
+
 func TestPushAllowedByAPersonGoesThrough(t *testing.T) {
 	control, remote := pushWorkspace(t, ".github/workflows/ci.yml", "on: push\n")
 	t.Setenv(runnerv1.PushAllowedByEnv, "ana")

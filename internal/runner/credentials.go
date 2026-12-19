@@ -43,6 +43,9 @@ type RunCredentials struct {
 	// Token stands in for the run's forge token. It is empty for a run that
 	// names no repository.
 	Token string
+	// Agent stands in for the token the run's agents get, which only reads. It
+	// is empty when the run has none.
+	Agent string
 	// Read stands in for the token of each repository in the request's Read, in
 	// its order.
 	Read []string
@@ -52,9 +55,11 @@ type RunCredentials struct {
 
 	run *egress.Run
 	mu  sync.Mutex
-	// token is the forge token as it is now, read the token of each repository
-	// the run may read, by its name, and seen every value the run has had.
+	// token is the forge token as it is now, agent the agents' token, read the
+	// token of each repository the run may read, by its name, and seen every
+	// value the run has had.
 	token string
+	agent string
 	read  map[string]string
 	seen  []string
 }
@@ -115,10 +120,10 @@ func ReadsWithFallback(each runnerv1.ReadRepository) bool {
 }
 
 // Open gives a run placeholders for the configured credentials and for its
-// tokens: token, its forge token, and read, one for each repository in
-// request.Read, as RunTokens gives them. Each has a placeholder of its own, even
-// when they go to the same host. Close ends their use.
-func (c *Credentials) Open(request runnerv1.RunRequest, token string, read []string) (*RunCredentials, error) {
+// tokens, as RunTokens gives them: its forge token, its agents' token when it
+// has one, and one for each repository in request.Read. Each has a placeholder
+// of its own, even when they go to the same host. Close ends their use.
+func (c *Credentials) Open(request runnerv1.RunRequest, tokens Tokens) (*RunCredentials, error) {
 	opened := &RunCredentials{read: map[string]string{}}
 	var credentials []egress.Credential
 	for _, each := range c.configured {
@@ -142,13 +147,25 @@ func (c *Credentials) Open(request runnerv1.RunRequest, token string, read []str
 	}
 	if request.Repository != "" {
 		opened.Token = egress.NewPlaceholder()
-		opened.SetToken(token)
+		opened.SetToken(tokens.Forge)
 		credentials = append(credentials, egress.Credential{Name: "the forge token", Placeholder: opened.Token, Hosts: tokenHosts, Value: opened.currentToken})
+		if tokens.Agent != "" {
+			opened.Agent = egress.NewPlaceholder()
+			opened.setAgent(tokens.Agent)
+			credentials = append(credentials, egress.Credential{Name: "the agents' forge token", Placeholder: opened.Agent, Hosts: tokenHosts, Value: func() (string, error) {
+				opened.mu.Lock()
+				defer opened.mu.Unlock()
+				return opened.agent, nil
+			}})
+		}
+	}
+	if len(tokens.Read) != len(request.Read) {
+		return nil, fmt.Errorf("%d tokens for the %d repositories the run may read", len(tokens.Read), len(request.Read))
 	}
 	for index, each := range request.Read {
 		placeholder := egress.NewPlaceholder()
 		opened.Read = append(opened.Read, placeholder)
-		opened.setRead(each.Repository, read[index])
+		opened.setRead(each.Repository, tokens.Read[index])
 		credentials = append(credentials, egress.Credential{Name: "the token to read " + each.Repository, Placeholder: placeholder, Hosts: readHosts[index], Value: func() (string, error) {
 			opened.mu.Lock()
 			defer opened.mu.Unlock()
@@ -180,6 +197,13 @@ func (c *RunCredentials) SetToken(token string) {
 	c.token = token
 }
 
+func (c *RunCredentials) setAgent(token string) {
+	c.see(token)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.agent = token
+}
+
 func (c *RunCredentials) setRead(repository, token string) {
 	c.see(token)
 	c.mu.Lock()
@@ -197,6 +221,10 @@ func (c *RunCredentials) Refresh(ctx context.Context, ask func(context.Context) 
 	valid := func(token string) bool { return token != "" && !strings.ContainsAny(token, "\r\n\x00") }
 	if valid(fresh.Token) {
 		c.SetToken(fresh.Token)
+	}
+	// A run that started without an agents' token has no placeholder for one.
+	if c.Agent != "" && valid(fresh.Agent) {
+		c.setAgent(fresh.Agent)
 	}
 	for repository, token := range fresh.Read {
 		if valid(token) {

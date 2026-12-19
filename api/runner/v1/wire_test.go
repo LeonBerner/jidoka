@@ -86,6 +86,7 @@ var runRequest = RunRequest{
 	ForgeKind:     "github",
 	ForgeAPIURL:   "https://api.github.com",
 	ForgeToken:    "ghs_token",
+	AgentToken:    "ghs_agent_token",
 	Read: []ReadRepository{{
 		Repository:  "git.example.test/acme/home",
 		Commit:      "89abcdef0123456789abcdef0123456789abcdef",
@@ -243,7 +244,7 @@ var payloads = map[string]any{
 	"run_request":           runRequest,
 	"run_event":             event,
 	"run_event_page":        RunEventPage{Cursor: 7, Events: []json.RawMessage{mustMarshal(event)}},
-	"refreshed_token":       RefreshedToken{Token: "ghs_fresh", Read: map[string]string{"acme/home": "ghs_fresh_read"}},
+	"refreshed_token":       RefreshedToken{Token: "ghs_fresh", Agent: "ghs_fresh_agent", Read: map[string]string{"acme/home": "ghs_fresh_read"}},
 	"completion":            completion,
 }
 

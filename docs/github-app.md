@@ -8,8 +8,14 @@ one, which only reads that repository's code, and a run in a home repository one
 of the [projects it may read](factory.md#the-projects-of-a-home-repository), which only reads their
 code. The runner hands that token to the steps in place of its own `GH_TOKEN`.
 
+A run's agents get one more token for the job's repository, which reads what the run's token may
+change and changes nothing, so GitHub refuses an agent's push, comment or merge however it makes
+one. Only Jidoka's own commands in `run:` steps, such as `jidoka push` and `jidoka pr open`,
+hold the token that writes ([Which token an agent gets](credentials.md#which-token-an-agent-gets)).
+
 A prompt injection in one repository can then write only to that repository, and only for the
-rest of that run.
+rest of that run, and an agent it steers cannot write at all, short of reading the token that
+writes from the script that started it.
 
 ## What a run's token can do
 
@@ -27,7 +33,10 @@ and the job fails.
 | Actions | Read | Read workflow run status for `gh pr checks`, and a failed job's log |
 | Metadata | Read | Always granted by GitHub |
 
-It cannot change workflow files, settings, secrets, branch protection, or any other
+The token a run's agents get has each of the first six at **Read** and nothing more. The app
+needs no other permission for it.
+
+Neither can change workflow files, settings, secrets, branch protection, or any other
 repository. A push that changes `.github/workflows/` is refused, because the app has no
 Workflows permission.
 

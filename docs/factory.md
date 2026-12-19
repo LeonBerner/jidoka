@@ -806,7 +806,7 @@ The shipped agents:
 | `fix-checks` | Fix the [repository checks](#repository-checks) that failed, from their output in `checks.json`, and commit. `scripts/check.sh` runs it at most once, and only when a check failed, then runs the checks again |
 | `review` | Shipped for opt-in review pipelines (such as `cross-model-review.yaml`): review the branch in the router's review mode without changing it, run the checks, and write `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not. A repeat review checks what [earlier reviews](#repeat-reviews) found |
 | `revise` | Shipped for opt-in review pipelines: fix the unambiguous findings and mark them addressed, or give a reason for each one left. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, then runs `review` again |
-| `publish` | Open one ready pull request with `jidoka pr open`, titled in the form the repository asks for (such as a Conventional Commit, read from its contributing guides, title checks and recent commit subjects), with a summary, testing, optional review (only when `review.json` exists), and assumptions. `jidoka pr open` adds the screenshots and the route from `route.json` after them. It never pushes or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, and runs it only when the branch has commits |
+| `publish` | Write one pull request's title, in the form the repository asks for (such as a Conventional Commit, read from its contributing guides, title checks and recent commit subjects), to `pr-title.txt`, and its body, with a summary, testing, optional review (only when `review.json` exists), and assumptions, to `pr-body.md`. Its token only reads, so it never pushes, opens or merges. `scripts/publish.sh` pushes the branch first with `jidoka push`, runs it only when the branch has commits, and then opens the pull request as ready with `jidoka pr open`, which adds the screenshots and the route from `route.json` |
 | `merge-gate` | Judge the final diff against `.jidoka/merge-policy.md` from `origin/HEAD` (or `prompts/merge-policy.md`), without changing files or forge credentials, and write `merge-gate.json` (`approve` + `low` risk, or `human_review`). `scripts/merge-gate.sh` skips branches with no commits or unaccepted reviews |
 
 When you opt into a separate review step (see [`cross-model-review.yaml`](../examples/pipelines/cross-model-review.yaml)),
@@ -998,7 +998,7 @@ The default pipeline runs a read-only `merge-gate` step (`scripts/merge-gate.sh`
 - **Blast-radius judgment:** Code quality and tests are verified in `implement` (and any opt-in `review` step), and CI runs before merge. `agents/merge-gate.md` (pinned to `haiku` by default for low cost and latency) inspects `git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"` and decides whether the change is reversible, low-risk work (`decision: "approve"`, `risk: "low"`) or needs a person (`decision: "human_review"`, `risk: "medium"` or `"high"`).
 - **Default policy:** `prompts/merge-policy.md` approves normal, reversible engineering work (features, UI updates, bug fixes, refactors, tests, documentation) and requires human review for high-blast-radius or hard-to-revert changes (database migrations/schema changes, auth/session/token/secrets logic, billing or breaking public APIs, CI/deployment/dependency upgrades, or weakening tests/safety checks).
 - **Per-repository override (security invariant):** Commit `.jidoka/merge-policy.md` to a repository's default branch to override `prompts/merge-policy.md` for that repository. The agent **always** reads it from the repository's default branch via `git show origin/HEAD:.jidoka/merge-policy.md` — never from the working tree, the PR branch, or a custom target `base_branch` (`$JIDOKA_BASE_REF`) — so neither a pull request nor a target feature branch can weaken its own merge policy. See [Merge policies](merge-policies.md) for copy-paste starter policies (`conservative`, `balanced`, `fast-startup`, `strict-fintech`).
-- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, the [warm workspace setup](#warm-workspaces) (`.jidoka/setup.yaml`), the [repository checks](#repository-checks) (`.jidoka/checks.yaml`), [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
+- **Credential isolation & deterministic tripwire:** `scripts/merge-gate.sh` unsets `JIDOKA_FORGE_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` and `JIDOKA_FORGE_AGENT_TOKEN` before running the judge agent, skips branches with no commits or unaccepted reviews, and runs `jidoka gate --tripwire` so plain Go code forces `human_review` (`high` risk) for workflow files (`.github/workflows/`, `.forgejo/workflows/`, `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), merge-policy edits, the [warm workspace setup](#warm-workspaces) (`.jidoka/setup.yaml`), the [repository checks](#repository-checks) (`.jidoka/checks.yaml`), [formal checks](#formal-checks) (`.jidoka/verify/`), SQL migrations, or newly skipped tests — regardless of what the model returned.
 - **PR comments, outcome labels & observe mode:** `jidoka merge` posts the Merge Gate judgment as a comment on the pull request through the job's forge and applies an outcome label (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`). A project whose `auto_merge` is off is in **observe mode**, where every project starts: the gate still evaluates every pull request and comments its judgment without merging anything.
 - **Opting out:** In a custom pipeline without a `merge-gate` step, use `jidoka merge --without-review` (or `jidoka merge` if you include a `review` step), without `--require-gate`.
 
@@ -1096,9 +1096,25 @@ command that is not there, holds the push, so install the scanner on every runne
 pipeline's jobs. The end of what it prints goes to the step's log, with the secrets Jidoka knows
 masked.
 
-The guard is in `jidoka push`. An agent that runs `git push` itself goes around it, so keep
-pushing out of your agents' prompts, as the shipped ones do, and let the
-[tripwire](#merge-gate-and-policy) and the forge's branch rules hold the merge.
+The guard is in `jidoka push`, and an agent that runs `git push` itself would go around it. So
+agents get a token that only reads, and the forge refuses their push whatever command makes it
+([Which token an agent gets](credentials.md#which-token-an-agent-gets)):
+
+| Step | Its forge token |
+| --- | --- |
+| A `run:` step, such as `publish.sh`, and so `jidoka push` and `jidoka pr open` | The run's, which writes |
+| An `agent:` step, and an agent a script starts with `jidoka agent` | One that only reads |
+| An eval job's `agent:` step, and the merge gate's agent | None |
+
+Where the forge cannot make a token that only reads, on [Forgejo](forgejo.md) and on GitHub
+without a [GitHub App](github-app.md) or the runner's `JIDOKA_READ_TOKEN`, agents keep the run's
+token. `jidoka push` runs no hook, filter, fsmonitor or other program the repository's `.git`
+names, so an agent cannot leave one there that runs with the token that writes.
+
+What stays open: a script holds the token that writes while its agent runs, and an agent may be
+able to read it from that process, and a later step runs whatever scripts and build files an agent
+changed in the workspace. Keep pushing out of your agents' prompts, as the shipped ones do, and let
+the [tripwire](#merge-gate-and-policy) and the forge's branch rules hold the merge.
 
 ### Repository checks
 
@@ -1650,7 +1666,8 @@ project takes one with `daily_budget` under [`projects`](configuration.md#contro
 | `JIDOKA_FORGE_HOST` | The host of the job's forge, such as `github.com` |
 | `JIDOKA_FORGE_KIND` | The kind of forge: `github` or `forgejo` |
 | `JIDOKA_FORGE_API_URL` | The forge's API root, on [Forgejo](forgejo.md) |
-| `JIDOKA_FORGE_TOKEN` | The step's token for the job's repository, for `jidoka` and `git` |
+| `JIDOKA_FORGE_TOKEN` | The step's token for the job's repository, for `jidoka` and `git`. An agent gets the one that only reads here |
+| `JIDOKA_FORGE_AGENT_TOKEN` | The token that only reads the job's repository, which `jidoka agent` gives its agent in place of `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN`. Unset when the forge cannot make one, and in an `agent:` step, which already has it in their place |
 | `JIDOKA_HOME_REPO` | The project's [home repository](#the-home-repository). Unset, like the next two, when it has none and in a merge gate run |
 | `JIDOKA_HOME_REPO_DIR` | Where `jidoka checkout` clones it, to read |
 | `JIDOKA_HOME_REPO_SHA` | The commit it is cloned at |

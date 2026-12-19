@@ -7,6 +7,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
@@ -104,29 +105,46 @@ func EndedState(ctx context.Context) State {
 
 var ErrNoForgeToken = errors.New("no forge token: give the control plane a GitHub App (github.app), or set GH_TOKEN on the runner")
 
-// RunTokens are a run's forge token, as RunToken finds it, and the token for each
-// repository in request.Read, in its order. A GitHub repository that came without
-// one is read with fallback, the runner's own GH_TOKEN, which goes to no other
+// Tokens are what a run's steps reach its forges with.
+type Tokens struct {
+	// Forge is the token for the run's repository, as RunToken finds it.
+	Forge string
+	// Agent is the token the run's agents get for its repository, which only
+	// reads, or empty when there is none and they keep Forge.
+	Agent string
+	// Read is the token for each repository in the request's Read, in its
+	// order.
+	Read []string
+}
+
+// RunTokens are a run's tokens. Without a token of the run's own, a runner
+// uses its own GH_TOKEN from getenv, and gives its agents its own
+// JIDOKA_READ_TOKEN, if it has one. A GitHub repository the run may read that
+// came without a token is read with GH_TOKEN too, which goes to no other
 // forge.
-func RunTokens(request runnerv1.RunRequest, fallback string) (string, []string, error) {
+func RunTokens(request runnerv1.RunRequest, getenv func(string) string) (Tokens, error) {
+	fallback := getenv(config.GitHubTokenEnv)
 	token, err := RunToken(request, fallback)
 	if err != nil {
-		return "", nil, err
+		return Tokens{}, err
 	}
-	read := make([]string, len(request.Read))
+	tokens := Tokens{Forge: token, Agent: request.AgentToken, Read: make([]string, len(request.Read))}
+	if request.ForgeToken == "" && tokens.Agent == "" {
+		tokens.Agent = getenv(config.ReadTokenEnv)
+	}
 	for index, each := range request.Read {
 		if _, err := forge.ParseRepo(each.Repository); err != nil {
-			return "", nil, err
+			return Tokens{}, err
 		}
-		read[index] = each.Token
-		if read[index] == "" && ReadsWithFallback(each) {
-			read[index] = fallback
+		tokens.Read[index] = each.Token
+		if tokens.Read[index] == "" && ReadsWithFallback(each) {
+			tokens.Read[index] = fallback
 		}
-		if read[index] == "" {
-			return "", nil, fmt.Errorf("no token to read %s: %w", each.Repository, ErrNoForgeToken)
+		if tokens.Read[index] == "" {
+			return Tokens{}, fmt.Errorf("no token to read %s: %w", each.Repository, ErrNoForgeToken)
 		}
 	}
-	return token, read, nil
+	return tokens, nil
 }
 
 func RunToken(request runnerv1.RunRequest, fallback string) (string, error) {

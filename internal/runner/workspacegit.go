@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -143,6 +144,36 @@ func workspaceGitEnv(base []string) []string {
 		"SSH_ASKPASS=",
 	)
 	return env
+}
+
+// HardenedGitEnvironment is environment for a git in a step that must run no
+// program the repository names, such as jidoka push, which holds the token
+// that writes while an agent may have written the repository's .git: hooks,
+// fsmonitor, filters, drivers, helpers, pagers, signing and transports that run
+// commands are off, as for the runner's own git. names are the names of the
+// repository's settings, which git config --name-only --list gives without
+// running anything. The step's own command-line config, such as the forge's
+// credential helper, comes after the overrides, so it still applies.
+func HardenedGitEnvironment(environment []string, names []string) []string {
+	var own [][2]string
+	values := map[string]string{}
+	for _, entry := range environment {
+		name, value, _ := strings.Cut(entry, "=")
+		values[name] = value
+	}
+	if count, err := strconv.Atoi(values["GIT_CONFIG_COUNT"]); err == nil {
+		for index := range count {
+			key, found := values[fmt.Sprintf("GIT_CONFIG_KEY_%d", index)]
+			if found {
+				own = append(own, [2]string{key, values[fmt.Sprintf("GIT_CONFIG_VALUE_%d", index)]})
+			}
+		}
+	}
+	kept := slices.DeleteFunc(slices.Clone(environment), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return name == "GIT_CONFIG_COUNT" || strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_")
+	})
+	return append(kept, configEnv(slices.Concat(staticGitOverrides, namedGitOverrides(names), own))...)
 }
 
 // configEnv is config as command-line config, which git reads after every

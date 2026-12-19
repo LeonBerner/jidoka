@@ -316,7 +316,10 @@ func (f *Forge) StepToken(ctx context.Context, repo forge.RepoRef, scope forge.T
 		return "", forge.ErrNoStepToken
 	}
 	permissions := githubapp.Permissions
-	if scope == forge.ScopeReadCode {
+	switch scope {
+	case forge.ScopeRead:
+		permissions = githubapp.ReadPermissions
+	case forge.ScopeReadCode:
 		permissions = githubapp.ReadCode
 	}
 	return f.app.Token(ctx, repo.Path(), permissions)

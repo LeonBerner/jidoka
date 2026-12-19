@@ -172,12 +172,25 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 		executor, err = agentrunner.NewLocal(runnerConfig, options.stderr)
 	}
 	if err == nil {
+		warnAboutAgentToken(options.stderr, os.Getenv)
 		// A failed scope lookup must not prevent the runner from taking work.
 		if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
 			warnAboutTokenScopes(options.stderr, scopes)
 		}
 	}
 	return runnerConfig, executor, err
+}
+
+// warnAboutAgentToken warns when a run on the runner's GH_TOKEN would leave
+// its agents a token that can push: Jidoka cannot narrow a GH_TOKEN, so only a
+// second token, JIDOKA_READ_TOKEN, gives them one that only reads. A run with
+// a GitHub App token gets one from the control plane.
+func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {
+	if strings.TrimSpace(getenv(config.GitHubTokenEnv)) == "" || strings.TrimSpace(getenv(config.ReadTokenEnv)) != "" {
+		return
+	}
+	fmt.Fprintf(stderr, "jidoka: warning: %s is set and %s is not, so the agents of a run on %s can push with it; set %s to a token that only reads, or give the control plane a GitHub App\n",
+		config.GitHubTokenEnv, config.ReadTokenEnv, config.GitHubTokenEnv, config.ReadTokenEnv)
 }
 
 // warnAboutTokenScopes warns about a classic token's scopes. GitHub App and

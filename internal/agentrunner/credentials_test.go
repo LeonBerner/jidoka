@@ -118,6 +118,14 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 			http.Error(w, "this token only reads other repositories", http.StatusForbidden)
 			return
 		}
+		if password == agentToken {
+			if strings.HasSuffix(r.URL.Path, "/git-receive-pack") || r.URL.Query().Get("service") == "git-receive-pack" {
+				http.Error(w, "this token may only read owner/repo", http.StatusForbidden)
+				return
+			}
+			backend.ServeHTTP(w, r)
+			return
+		}
 		hosts.tokens <- password
 		backend.ServeHTTP(w, r)
 	})
@@ -135,6 +143,9 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 const (
 	homeToken     = "home-token-81be"
 	projectsToken = "projects-token-3c7a"
+	// agentToken reads owner/repo and pushes nothing, as the token the control
+	// plane makes for a run's agents does.
+	agentToken = "agent-token-6e91"
 )
 
 // The kinds of runner that keep credentials from their steps. A Kubernetes
@@ -526,5 +537,51 @@ func TestTheProxySendsTheFreshTokenForTheHome(t *testing.T) {
 	request.Read = []runnerv1.ReadRepository{{Repository: hosts.address + "/acme/home", Commit: hosts.homeCommit, Home: true, ForgeKind: "forgejo", Token: "expired"}}
 	if result := local.Execute(t.Context(), request); result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v", result)
+	}
+}
+
+// An agent: step gets the token that only reads, so the forge refuses its push
+// however it makes one, and it can still fetch. The steps around it keep the
+// token that writes, as jidoka push needs.
+func TestAnAgentReadsTheRepositoryAndCannotPushToIt(t *testing.T) {
+	const token = "forge-token-5d20"
+	hosts := newFakeHosts(t)
+	data := t.TempDir()
+	// The agent is what jidoka agent would start: it fetches, then tries to push.
+	agent := filepath.Join(t.TempDir(), "jidoka")
+	if err := os.WriteFile(agent, []byte("#!/bin/sh\nexport NO_PROXY= no_proxy=\ngit fetch --quiet origin main && echo fetched\nif git push origin HEAD:refs/heads/by-agent 2>&1; then echo \"the agent pushed\"; exit 1; fi\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	local, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(local.Close)
+	local.Jidoka = agent
+	const proxied = "export NO_PROXY= no_proxy=\n"
+	origin := "https://" + hosts.address + "/owner/repo.git"
+	request := conformanceRequest(
+		runnerv1.Step{Name: "seed", Run: proxied + `git init --quiet . && git commit --quiet --allow-empty -m 'the work' && git remote add origin "` + origin + `" && git push --quiet origin HEAD:refs/heads/main`},
+		runnerv1.Step{Name: "agent", Run: "jidoka agent probe"},
+		runnerv1.Step{Name: "publish", Run: proxied + `git push --quiet origin HEAD:refs/heads/published`},
+	)
+	request.Repository = hosts.address + "/owner/repo"
+	request.ForgeKind, request.ForgeAPIURL = "forgejo", "https://"+hosts.address+"/api/v1"
+	request.ForgeToken, request.AgentToken = token, agentToken
+	result := local.Execute(t.Context(), request)
+	printed := printedBySteps(t, data, request.RunID)
+	if result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v, printed = %q", result, printed)
+	}
+	if !strings.Contains(printed["agent"], "fetched") || !strings.Contains(printed["agent"], "403") {
+		t.Errorf("the agent printed %q, want a fetch and the forge's 403 on its push", printed["agent"])
+	}
+	if branches, err := exec.Command("git", "-C", hosts.repository, "for-each-ref", "--format=%(refname)").Output(); err != nil || strings.TrimSpace(string(branches)) != "refs/heads/main\nrefs/heads/published" {
+		t.Errorf("the repository has %q, %v; want main and published alone", branches, err)
+	}
+	for _, secret := range []string{token, agentToken} {
+		if strings.Contains(fmt.Sprint(printed, result), secret) {
+			t.Errorf("the run shows %s", secret)
+		}
 	}
 }

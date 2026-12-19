@@ -464,13 +464,13 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 		return base(ctx, input, limit, args...)
 	}
 	request := fixtureRequest()
-	request.ForgeToken = "ghs_run_token"
+	request.ForgeToken, request.AgentToken = "ghs_run_token", "ghs_agent_token"
 	request.Read = []runnerv1.ReadRepository{{Repository: "acme/home", Token: "ghs_read_token"}, {Repository: "acme/docs"}}
 	if result := c.Execute(t.Context(), request, t.TempDir()); result.State != runner.StateSucceeded || result.Error != "" {
 		t.Fatalf("result = %+v", result)
 	}
 	for _, each := range seen {
-		for _, token := range []string{"ghs_run_token", "ghs_read_token", "ghs_secret_token", "sk-ant-secret"} {
+		for _, token := range []string{"ghs_run_token", "ghs_agent_token", "ghs_read_token", "ghs_secret_token", "sk-ant-secret"} {
 			if strings.Contains(each, token) {
 				t.Fatalf("the Pod got %s: %s", token, each)
 			}
@@ -485,6 +485,7 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 	}
 	want := map[string]struct{ name, value, host string }{
 		prepared.ForgeToken:                                 {"the forge token", "ghs_run_token", "github.com"},
+		prepared.AgentToken:                                 {"the agents' forge token", "ghs_agent_token", "github.com"},
 		prepared.Read[0].Token:                              {"the token to read acme/home", "ghs_read_token", "github.com"},
 		prepared.Read[1].Token:                              {"GH_TOKEN", "", "github.com"},
 		prepared.Environment[0][len("ANTHROPIC_API_KEY="):]: {"ANTHROPIC_API_KEY", "", "gateway.example.com"},

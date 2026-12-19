@@ -14,5 +14,5 @@ fi
 if [ -f "$JIDOKA_DIR/review.json" ] && [ "$(jidoka verdict)" != accepted ]; then
   exit 0
 fi
-env -u JIDOKA_FORGE_TOKEN -u GH_TOKEN -u GITHUB_TOKEN jidoka agent merge-gate
+env -u JIDOKA_FORGE_TOKEN -u GH_TOKEN -u GITHUB_TOKEN -u JIDOKA_FORGE_AGENT_TOKEN jidoka agent merge-gate
 jidoka gate --tripwire --base "$base_ref"
