@@ -22,8 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const (
@@ -530,6 +528,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				}
 				extraFiles = append(extraFiles, step.Gate.Details)
 			}
+			extraFiles = append(extraFiles, linkedJobFiles(request.Steps)...)
 			cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name, extraFiles...)
 			if cpErr != nil {
 				entry.State = string(StateFailed)
@@ -562,6 +561,23 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			}
 			entry.StartedAt = time.Now().UTC()
 			_ = log.stepStarted(step.Name)
+			if step.Trigger.From != "" {
+				asked, err := linkedJobs(workspace.Control, step)
+				if err != nil {
+					entry.State = string(StateFailed)
+					entry.Error = err.Error()
+					output.State = StateFailed
+					output.FailedStep = step.Name
+					output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
+					break
+				}
+				intent := linkedIntent(step.Trigger.From, asked.Jobs)
+				_ = log.appendOutput("stdout", []byte(intent+"\n"))
+				_ = log.append("step.trigger", "", intent)
+				output.Triggers = append(output.Triggers, asked)
+				entry.State = string(StateSucceeded)
+				continue
+			}
 			intent := fmt.Sprintf("Trigger pipeline %s", step.Trigger.Pipeline)
 			if len(step.Trigger.Vars) > 0 {
 				parts := make([]string, 0, len(step.Trigger.Vars))
@@ -634,7 +650,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				}
 				// A merge gate run starts over at its head, so it keeps nothing to resume from.
 				if request.HeadSHA == "" && canCheckpointStep(request.Steps, index) {
-					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name)
+					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name, linkedJobFiles(request.Steps)...)
 					if cpErr != nil {
 						// The workspace is deleted after the run, so without a
 						// checkpoint every earlier step's work is gone.
@@ -736,121 +752,6 @@ func maskResult(result *RunResult, secrets []string) {
 	for index := range result.Stages {
 		result.Stages[index].Error = runnerv1.MaskSecrets(result.Stages[index].Error, secrets...)
 	}
-}
-
-// runRoute is the route the run's agent left in route.json, read the way
-// every control file is, or nil when it left none.
-func runRoute(control string) *runnerv1.Route {
-	body, err := readControlBytes(control, ship.RouteFile, runnerv1.MaxControlFileBytes)
-	if err != nil {
-		return &runnerv1.Route{Invalid: err.Error()}
-	}
-	if body == nil {
-		return nil
-	}
-	route := ship.ReportRoute(body)
-	return &route
-}
-
-// runHoldout is the holdout.json jidoka holdout left, read the way every
-// control file is and checked by ship.ParseHoldout, or nil when it left none
-// or none that is valid.
-func runHoldout(control string) *runnerv1.Holdout {
-	body, err := readControlBytes(control, ship.HoldoutFile, runnerv1.MaxControlFileBytes)
-	if err != nil || body == nil {
-		return nil
-	}
-	holdout, err := ship.ParseHoldout(body)
-	if err != nil {
-		return nil
-	}
-	return &holdout
-}
-
-// heldPush is the push-held.json jidoka push left when it held the step's
-// push, read the way every control file is and checked by ship.ParsePushHeld,
-// or nil when the step left none or none that is valid.
-func heldPush(control string) *runnerv1.PushHeld {
-	body, err := readControlBytes(control, runnerv1.PushHeldFile, runnerv1.MaxControlFileBytes)
-	if err != nil || body == nil {
-		return nil
-	}
-	held, err := ship.ParsePushHeld(body)
-	if err != nil {
-		return nil
-	}
-	return &held
-}
-
-// savedPatch is the change a step saved in the control directory because it
-// could not push it, or nil. The workspace is removed after the run, so this is
-// the only copy. A patch over runnerv1.MaxPatchBytes, or one that is not a
-// regular file, is not kept.
-func savedPatch(control string) []byte {
-	body, err := readControlBytes(control, runnerv1.PatchFile, runnerv1.MaxPatchBytes)
-	if err != nil || len(body) == 0 {
-		return nil
-	}
-	return body
-}
-
-// stepUsage reads what the step's agent reported, which jidoka agent
-// leaves in the control directory: its tokens and cost, and the agent,
-// harness and model that ran, with their times and tool calls. It removes the
-// file so the next step starts without it. A missing or unreadable file reports
-// none, and agents that cannot be decoded do not cost the step its tokens and cost.
-// It returns the usage limit an agent of the step reported, if any.
-func stepUsage(control string, entry *runnerv1.StageResult) *runnerv1.UsageLimit {
-	body, err := readControlBytes(control, harness.UsageFile, maxUsageFile)
-	removeControlFile(control, harness.UsageFile)
-	if err != nil || len(body) == 0 {
-		return nil
-	}
-	var usage struct {
-		harness.Usage
-		// Agents hides Usage.Agents, so that reading the totals does not depend on it.
-		Agents json.RawMessage `json:"agents"`
-	}
-	if json.Unmarshal(body, &usage) != nil {
-		return nil
-	}
-	if json.Unmarshal(usage.Agents, &entry.Agents) != nil {
-		entry.Agents = nil
-	}
-	if usage.Tokens < 0 || usage.Cost < 0 {
-		return usage.UsageLimit
-	}
-	// A harness that reports no cost leaves it unknown, not free, whether or
-	// not it reported tokens.
-	entry.CostUnknown = usage.CostUnknown
-	if usage.Tokens == 0 && usage.Cost == 0 {
-		return usage.UsageLimit
-	}
-	entry.Tokens = &usage.Tokens
-	if usage.Cost > 0 || !usage.CostUnknown {
-		entry.Cost = &usage.Cost
-	}
-	return usage.UsageLimit
-}
-
-func finalReport(directory string) (*runnerv1.Report, error) {
-	summary, err := readControlFile(directory, "result.md")
-	if err != nil {
-		return nil, err
-	}
-	if summary == "" {
-		summary = defaultSummary
-	}
-	return &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary}, nil
-}
-
-// A missing file is empty.
-func readControlFile(directory, name string) (string, error) {
-	body, err := readControlBytes(directory, name, maxControlFile)
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(body)), nil
 }
 
 // stepOverrideEnvironment builds a step's environment from the workspace base,

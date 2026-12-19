@@ -149,7 +149,11 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.override = harness.Override{}
 					}
 				case override.trigger != nil:
-					if existing.trigger != nil {
+					// A trigger with from replaces the step's trigger whole, and so does one that
+					// replaces a trigger with from.
+					if existing.trigger != nil && (existing.trigger.linked.from != "" || override.trigger.linked.from != "") {
+						existing.trigger = cloneRawTrigger(override.trigger)
+					} else if existing.trigger != nil {
 						mergedTrigger := cloneRawTrigger(existing.trigger)
 						if override.trigger.hasPipeline {
 							if override.trigger.pipeline != existing.trigger.pipeline {
@@ -304,6 +308,22 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						Message:       msg,
 						TimeoutMillis: step.gate.timeoutMillis,
 						Details:       step.gate.details,
+					},
+				}
+				continue
+			}
+			if step.trigger != nil && step.trigger.linked.from != "" {
+				linked := step.trigger.linked
+				limit := linked.max
+				if !linked.hasMax {
+					limit = DefaultLinkedJobsMax
+				}
+				steps[i] = runnerv1.Step{
+					Name: step.name,
+					Trigger: &runnerv1.Trigger{
+						From:      linked.from,
+						Pipelines: slices.Clone(linked.pipelines),
+						Max:       limit,
 					},
 				}
 				continue

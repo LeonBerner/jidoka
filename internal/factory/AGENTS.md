@@ -35,7 +35,9 @@ stores what the web app adds to them.
   automation's, and every `Validate` problem (`TestFromSourcesReportsEveryFilesProblem`,
   `TestValidateReportsEveryProblem`).
 - `FromSources` validates exactly as `Load` does (`TestFromSourcesValidatesLikeLoad`). Trigger
-  and `on_merge` cycles are checked after `extends` is expanded.
+  and `on_merge` cycles are checked after `extends` is expanded. Every name in a trigger's
+  `pipelines` is an edge of that check, and its required inputs are left to the control plane,
+  since the entries of its file give them (`TestEveryPipelineATriggerMayStartCountsForTheCycleCheck`).
 - A pipeline's merge policy comes from its own last `jidoka merge` step, never from a run
   (`MergePolicy`).
 - A pipeline that merges has a merge gate run, named by `merge_gate_run:`, and its merge step is

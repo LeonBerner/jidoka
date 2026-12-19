@@ -33,6 +33,9 @@ type Options struct {
 	// as an API key, which the setup of a warm workspace must not get. Empty
 	// skips that case.
 	SecretVariable string
+	// TriggerSteps says the runner runs trigger steps and gives steps
+	// $JIDOKA_DIR. False skips the cases of trigger steps.
+	TriggerSteps bool
 }
 
 // Run runs every case as a subtest of t. For each, it serves a fresh control
@@ -47,7 +50,7 @@ func Run(t *testing.T, options Options, start func(t *testing.T, target Target))
 	for _, each := range cases {
 		t.Run(each.name, func(t *testing.T) {
 			p := newPlane(t, each.streams)
-			each.check(&check{T: t, plane: p, heartbeat: heartbeat, secret: options.SecretVariable, start: func() { start(t, p.target()) }})
+			each.check(&check{T: t, plane: p, heartbeat: heartbeat, secret: options.SecretVariable, triggers: options.TriggerSteps, start: func() { start(t, p.target()) }})
 		})
 	}
 }
@@ -58,6 +61,8 @@ type check struct {
 	heartbeat time.Duration
 	// secret is Options.SecretVariable.
 	secret string
+	// triggers is Options.TriggerSteps.
+	triggers bool
 	// start launches the runner, once the case has set up its plane.
 	start func()
 }
@@ -84,6 +89,8 @@ var cases = []struct {
 	{"a new warm key builds a new warm workspace", true, newWarmKeyBuilds},
 	{"a setup that fails starts the run empty and cold, and never fails it", true, failingSetup},
 	{"a setup runs with none of the run's secrets", true, setupWithoutSecrets},
+	{"a trigger step with from reports the jobs its file lists", true, triggerFromAFile},
+	{"a trigger step with from fails on a file it cannot use", true, triggerFromABadFile},
 }
 
 func newRun(steps ...runnerv1.Step) runnerv1.RunRequest {

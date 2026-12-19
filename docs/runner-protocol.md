@@ -84,7 +84,8 @@ A `RunnerMessage` sets exactly one field.
 by one from 1 within a run.
 
 `Completion` carries the run's end state, report, stage results, token and cost totals, and
-optionally a patch, a checkpoint, a gate step, triggered pipelines and the branch's change.
+optionally a patch, a checkpoint, a gate step, the linked jobs its trigger steps ask for and the
+branch's change.
 [`completion.json`](../api/runner/v1/testdata/completion.json) shows every field. `state` is
 `succeeded`, `failed`, `cancelled`, `timed_out` or `waiting`. `stages` holds one
 `StageResult` for each step of the run, in order and named after the step, and a step that
@@ -123,6 +124,17 @@ left none that is valid, sends no `push_held`. The control plane refuses a compl
 no `usage_limit`. The `harness` and `kind`, when set, are words of at most 64 bytes, and the
 control plane refuses a completion with any other. It waits for the limit to reset, and then
 resumes the job at the failed step.
+`triggers` has one entry for each trigger step the run carried out, with the step's name in `step`.
+A trigger step with `pipeline` reports that pipeline and its `vars`. A trigger step with `from`
+reads that file in `$JIDOKA_DIR` and reports its entries in `jobs`, each with a `repo`, a
+`prompt`, and optionally a `title`, a `pipeline` and `vars`. The file is a JSON array of such
+entries and nothing else, read as every other control file is: a regular file of at most 64 KiB.
+An empty list passes and reports no jobs. A file that is missing, is not such a list or has more
+than `max` entries fails the step. A step wrote the file, so the control plane trusts none of it:
+it starts no linked job of the run when an entry names a repository other than the job's own or
+a project whose home repository that is, a pipeline that is not in the step's `pipelines`, or
+inputs that pipeline does not take, or when there are more than `max`. The run then fails at the
+trigger step.
 `warm` says how a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces)
 says.
 
@@ -159,6 +171,11 @@ gives it to steps as `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL` and `JIDOKA_
 [price table](factory.md#prices): each model's `input`, `cached_input` and `output` price, in US
 dollars per million tokens. The runner gives it to steps as JSON in `JIDOKA_PRICES`, so
 `jidoka agent` can price an agent whose harness reports no cost.
+
+A step in `steps` has `run`, `gate` or `trigger`. A `trigger` names a `pipeline` with its `vars`,
+or a file in `from`, the `pipelines` an entry of that file may ask for, the first being the one an
+entry gets when it names none, and `max`, the most entries it may hold. The runner runs nothing
+for a trigger step: it reports what the step asks for in the completion's `triggers`.
 
 `read` lists the other repositories the run may read: its project's
 [home repository](configuration.md#home-repositories), or, for a job whose repository is a home
@@ -364,7 +381,8 @@ func TestMyRunner(t *testing.T) {
 
 The runs it sends have shell steps such as `true`, `exit 3` and `sleep 120`. The cases of warm
 workspaces run only for a runner whose hello says `warm_workspaces`, and send setups without a
-repository. Set `conformance.Options.SecretVariable` to a variable your runner passes to every
+repository. The cases of trigger steps run only when `conformance.Options.TriggerSteps` says your
+runner runs them and gives each step `JIDOKA_DIR`. Set `conformance.Options.SecretVariable` to a variable your runner passes to every
 step, and the suite checks that a setup does not get it. Give your runner a
 short heartbeat interval for the test and the suite the same one: with the spec's 30 seconds
 the suite takes minutes, and with 300 ms it takes about half a minute.

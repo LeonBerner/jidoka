@@ -26,7 +26,8 @@ End-to-end tests of the whole run path. It holds only tests.
   sends each request to the next replica (`plane_test.go`,
   [ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). A test reaches the replicas
   directly through `system.replicas`. The test's stores are the scheduler's, so a write it makes
-  wakes the scheduler as a commit does.
+  wakes the scheduler as a commit does. A system holds about 20 of PostgreSQL's 100 connections,
+  so this mode runs at most 3 tests at once unless `JIDOKA_TEST_PROCESSES` says otherwise.
 - A system on SQLite starts on a copy of a database that a control plane has run on once
   (`installed` in `plane_test.go`), so it skips the migrations that take most of a second under
   the race detector. The crash tests start `jidoka start` on a new database, as a fresh install

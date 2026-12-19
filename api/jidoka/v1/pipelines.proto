@@ -119,12 +119,20 @@ message PipelineInput {
 }
 
 // PipelineTrigger names a pipeline to start as a new job, and the values of its
-// inputs.
+// inputs. A trigger step with from starts instead one job for each entry of a
+// file an earlier step wrote.
 message PipelineTrigger {
-  // pipeline is the pipeline to start.
+  // pipeline is the pipeline to start. It is empty when from is set.
   string pipeline = 1;
   // inputs are the values of that pipeline's inputs, by name.
   map<string, string> inputs = 2;
+  // from is the file in $JIDOKA_DIR that lists the jobs to start.
+  string from = 3;
+  // pipelines are the pipelines an entry of from may ask for. The first is the
+  // one an entry gets when it names none.
+  repeated string pipelines = 4;
+  // max is the most entries from may hold.
+  int32 max = 5;
 }
 
 // StepDefinition is a step as its pipeline file defines it: a command, an

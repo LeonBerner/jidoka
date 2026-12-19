@@ -77,7 +77,8 @@ A job another job started through a trigger. The job that started it is its pare
 _Avoid_: sub-job, downstream build
 
 **Trigger**:
-A `trigger:` step or an `on_merge:` rule that starts a linked job.
+A `trigger:` step or an `on_merge:` rule that starts a linked job. A `trigger:` step with `from`
+starts one for each entry of a file an earlier step wrote.
 _Avoid_: hook, chain (and never for a schedule)
 
 **Schedule**:

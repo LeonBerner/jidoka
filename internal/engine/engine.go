@@ -44,6 +44,7 @@ type TriggerRequest struct {
 	Key         string
 	Pipeline    string
 	Repo        string
+	Title       string
 	Prompt      string
 	Vars        map[string]string
 	ParentJobID string
@@ -506,28 +507,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	for _, trig := range completion.Triggers {
-		if strings.TrimSpace(trig.Step) == "" || strings.TrimSpace(trig.Pipeline) == "" {
-			return fmt.Errorf("%w: trigger step and pipeline are required", ErrInvalidCompletion)
+		// A trigger step with from that found no jobs reports only its name.
+		if strings.TrimSpace(trig.Step) == "" {
+			return fmt.Errorf("%w: a trigger's step is required", ErrInvalidCompletion)
 		}
 	}
-	reason := completion.Error
-	report := completion.Report
-	if report != nil {
-		if err := report.Validate(); err != nil {
-			reason, report = err.Error(), nil
-		}
-	}
-	var pr *forge.PR
-	var err error
-	if runStatus != runs.Waiting {
-		pr, err = e.findPR(ctx, runID)
-		if err != nil {
-			return err
-		}
-	}
-	var remainingTimeoutMillis *int64
-	var gateStepName string
-	var gate *runnerv1.Gate
 	loadedRun, err := e.Runs.Get(ctx, runID)
 	if err != nil {
 		return err
@@ -538,6 +522,38 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	if err != nil {
 		return err
 	}
+	// Linked jobs start only from a run that went on past its trigger steps,
+	// and only while the job still waits for it.
+	var stepTriggers []jobstore.Trigger
+	var refused *refusedTrigger
+	if len(completion.Triggers) > 0 && (runStatus == runs.Succeeded || runStatus == runs.Waiting) && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
+		stepTriggers, refused, err = e.resolveTriggers(ctx, runFac, loadedJob, loadedRun, runStatus, waitingGateStep(completion), completion.Triggers)
+		if err != nil {
+			return err
+		}
+		if refused != nil {
+			fmt.Fprintf(e.Log, "jidoka: job %s run %s starts no linked jobs: step %s: %s\n", loadedJob.ID, runID, refused.step, refused.reason)
+			refuseTriggers(*refused, &completion)
+			runStatus = runs.Failed
+		}
+	}
+	reason := completion.Error
+	report := completion.Report
+	if report != nil {
+		if err := report.Validate(); err != nil {
+			reason, report = err.Error(), nil
+		}
+	}
+	var pr *forge.PR
+	if runStatus != runs.Waiting {
+		pr, err = e.findPR(ctx, runID)
+		if err != nil {
+			return err
+		}
+	}
+	var remainingTimeoutMillis *int64
+	var gateStepName string
+	var gate *runnerv1.Gate
 	if loadedRun.Head != "" {
 		// A merge gate run starts over at its head, so nothing resumes from it.
 		completion.Checkpoint = nil
@@ -548,18 +564,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		completion.Holdout = nil
 	}
 	if runStatus == runs.Waiting {
-		gateStepName = completion.GateStep
-		if gateStepName == "" && completion.Checkpoint != nil {
-			gateStepName = completion.Checkpoint.FailedStep
-		}
-		if gateStepName == "" {
-			for _, stage := range completion.Stages {
-				if stage.State == runnerv1.StageWaiting {
-					gateStepName = stage.Name
-					break
-				}
-			}
-		}
+		gateStepName = waitingGateStep(completion)
 		gate = lookupGateIn(runFac, loadedJob.Agent, gateStepName)
 		remainingTimeoutMillis = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
 	}
@@ -591,21 +596,15 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			}
 		}
 	}
-	var stepTriggers []jobstore.Trigger
 	var onMergeTriggers []jobstore.Trigger
-	wantStepTriggers := len(completion.Triggers) > 0 && (runStatus == runs.Succeeded || runStatus == runs.Waiting)
-	wantOnMerge := pr != nil && pr.Merged && runStatus == runs.Succeeded
-	if wantStepTriggers || wantOnMerge {
-		if loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
-			if wantStepTriggers {
-				stepTriggers = e.resolveTriggers(ctx, runFac, loadedJob, loadedRun, runStatus, gateStepName, completion.Triggers)
-			}
-			if wantOnMerge {
-				onMergeTriggers = e.resolveOnMerge(ctx, runFac, loadedJob, pr.MergeSHA)
-			}
-		}
+	if pr != nil && pr.Merged && runStatus == runs.Succeeded && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
+		onMergeTriggers = e.resolveOnMerge(ctx, runFac, loadedJob, pr.MergeSHA)
 	}
 	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
+	if refused != nil {
+		// The same file would be refused again.
+		ended.Retry[jobs.RunFailed] = jobs.RetryPolicy{}
+	}
 	if runStatus == runs.Failed && completion.PushHeld != nil {
 		ended.PushHeld = &jobs.PushHeld{Step: failedStep, Findings: completion.PushHeld.Findings}
 	}
@@ -669,31 +668,34 @@ func pipelineStepIndex(steps []runnerv1.Step, name string) int {
 	return -1
 }
 
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) []jobstore.Trigger {
+// resolveTriggers are the linked jobs a run's trigger steps start, or the step
+// whose jobs are refused, when none of them may start. A report that does not
+// match the pipeline is ignored, as a runner's mistake.
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
 	if len(triggers) == 0 {
-		return nil
+		return nil, nil, nil
 	}
 	if fac == nil {
 		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: factory is not configured\n", parent.ID, run.ID)
-		return nil
+		return nil, nil, nil
 	}
 	pipeline, ok := fac.Pipeline(parent.Agent)
 	if !ok {
 		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: parent pipeline %q not found\n", parent.ID, run.ID, parent.Agent)
-		return nil
+		return nil, nil, nil
 	}
 	// A run may report only the trigger steps it carries out.
 	part, ok := runPart(pipeline, run)
 	if !ok {
 		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: pipeline %q has no merge gate run\n", parent.ID, run.ID, parent.Agent)
-		return nil
+		return nil, nil, nil
 	}
 	minStepIdx := 0
 	if run.ResumeFromStep != "" {
 		minStepIdx = pipelineStepIndex(part.Steps, run.ResumeFromStep)
 		if minStepIdx < 0 {
 			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: resume step %q not in pipeline %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
-			return nil
+			return nil, nil, nil
 		}
 	}
 	maxStepIdx := len(part.Steps)
@@ -707,11 +709,11 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		gateIdx := pipelineStepIndex(part.Steps, gateStepName)
 		if gateStepName == "" || gateIdx < minStepIdx || gateIdx >= len(part.Steps) || part.Steps[gateIdx].Gate == nil {
 			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q not declared in pipeline %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
-			return nil
+			return nil, nil, nil
 		}
 		if gateIdx != maxStepIdx {
 			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in pipeline %q\n", parent.ID, run.ID, gateStepName, part.Steps[maxStepIdx].Name, parent.Agent)
-			return nil
+			return nil, nil, nil
 		}
 	}
 	allowed := make(map[string]*runnerv1.Trigger)
@@ -734,6 +736,14 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		declared, ok := allowed[trig.Step]
 		if !ok {
 			fmt.Fprintf(e.Log, "jidoka: ignoring unauthorized trigger step %q for job %s run %s (pipeline %q)\n", trig.Step, parent.ID, run.ID, parent.Agent)
+			continue
+		}
+		if declared.From != "" {
+			linked, refused, err := e.linkedTriggers(ctx, fac, parent, run, declared, trig)
+			if refused != nil || err != nil {
+				return nil, refused, err
+			}
+			pending = append(pending, linked...)
 			continue
 		}
 		if trig.Pipeline != declared.Pipeline || !maps.Equal(trig.Vars, declared.Vars) {
@@ -762,7 +772,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			ActsFor:     parent.ActsFor,
 		})
 	}
-	return pending
+	return pending, nil, nil
 }
 
 func (e *Engine) hasOnMerge(pipelineName string) bool {

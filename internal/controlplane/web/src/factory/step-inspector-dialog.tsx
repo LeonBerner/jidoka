@@ -53,6 +53,10 @@ function GateBlocks({ gate }: { gate: StepGate }) {
 
 function TriggerBlocks({ trigger }: { trigger: PipelineTrigger }) {
   const inputs = sortedEntries(trigger.inputs);
+  if (trigger.from) return <>
+    <Block title="Jobs file"><p className="text-base text-pretty">Starts one job for each entry of <Code>{trigger.from}</Code>, at most {trigger.max}.</p></Block>
+    <Block title="Pipelines an entry may use"><div className="flex flex-wrap gap-2">{trigger.pipelines.map(name => <Code key={name}>{name}</Code>)}</div></Block>
+  </>;
   return <>
     <Block title="Target pipeline"><Code className="w-fit">{trigger.pipeline}</Code></Block>
     {inputs.length > 0 && <Block title="Inputs">

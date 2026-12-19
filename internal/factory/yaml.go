@@ -3,6 +3,8 @@ package factory
 import (
 	"fmt"
 	"maps"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -114,7 +116,20 @@ type rawTrigger struct {
 	hasPipeline bool
 	vars        map[string]string
 	hasVars     bool
+	linked      linkedTrigger
 }
+
+// linkedTrigger is a trigger step's from, pipelines and max: the linked jobs
+// it starts are the entries of a control file.
+type linkedTrigger struct {
+	from         string
+	pipelines    []string
+	hasPipelines bool
+	max          int
+	hasMax       bool
+}
+
+func (l linkedTrigger) set() bool { return l.from != "" || l.hasPipelines || l.hasMax }
 
 func cloneRawTrigger(trigger *rawTrigger) *rawTrigger {
 	if trigger == nil {
@@ -124,6 +139,7 @@ func cloneRawTrigger(trigger *rawTrigger) *rawTrigger {
 	if len(trigger.vars) > 0 {
 		copied.vars = maps.Clone(trigger.vars)
 	}
+	copied.linked.pipelines = slices.Clone(trigger.linked.pipelines)
 	return &copied
 }
 
@@ -133,6 +149,63 @@ type rawTriggerYAML struct {
 	hasPipeline bool
 	vars        map[string]string
 	hasVars     bool
+	linked      linkedTrigger
+}
+
+// unmarshalLinked takes a trigger mapping's from, pipelines and max, and
+// returns the mapping without them.
+func unmarshalLinked(value *yaml.Node) (linkedTrigger, *yaml.Node, error) {
+	var linked linkedTrigger
+	rest := *value
+	rest.Content = nil
+	seen := map[string]bool{}
+	for i := 0; i+1 < len(value.Content); i += 2 {
+		keyNode, valNode := value.Content[i], value.Content[i+1]
+		switch keyNode.Value {
+		case "from", "pipelines", "max":
+			if keyNode.Kind != yaml.ScalarNode {
+				break
+			}
+			if seen[keyNode.Value] {
+				return linked, nil, fmt.Errorf("line %d: duplicate trigger key %q", keyNode.Line, keyNode.Value)
+			}
+			seen[keyNode.Value] = true
+			switch keyNode.Value {
+			case "from":
+				if valNode.Kind != yaml.ScalarNode || valNode.Tag != "!!str" {
+					return linked, nil, fmt.Errorf("line %d: trigger from must be a file name", valNode.Line)
+				}
+				linked.from = strings.TrimSpace(valNode.Value)
+				if !runnerv1.ValidControlFileName(linked.from) {
+					return linked, nil, fmt.Errorf("line %d: trigger from %q must be a file name in $JIDOKA_DIR, such as %s", valNode.Line, valNode.Value, runnerv1.LinkedJobsFile)
+				}
+			case "pipelines":
+				if valNode.Kind != yaml.SequenceNode {
+					return linked, nil, fmt.Errorf("line %d: trigger pipelines must be a list of pipeline names", valNode.Line)
+				}
+				for _, item := range valNode.Content {
+					name := strings.TrimSpace(item.Value)
+					if item.Kind != yaml.ScalarNode || item.Tag != "!!str" || name == "" {
+						return linked, nil, fmt.Errorf("line %d: trigger pipelines must be a list of pipeline names", item.Line)
+					}
+					if slices.Contains(linked.pipelines, name) {
+						return linked, nil, fmt.Errorf("line %d: trigger pipelines names %q twice", item.Line, name)
+					}
+					linked.pipelines = append(linked.pipelines, name)
+				}
+				linked.hasPipelines = true
+			case "max":
+				count, err := strconv.Atoi(valNode.Value)
+				if valNode.Kind != yaml.ScalarNode || valNode.Tag != "!!int" || err != nil || count < 1 {
+					return linked, nil, fmt.Errorf("line %d: trigger max must be a whole number of at least 1", valNode.Line)
+				}
+				linked.max, linked.hasMax = count, true
+			}
+			continue
+		}
+		rest.Content = append(rest.Content, keyNode, valNode)
+	}
+	return linked, &rest, nil
 }
 
 func unmarshalTriggerMapping(value *yaml.Node, fieldName string) (pipeline string, hasPipeline bool, vars map[string]string, hasVars bool, err error) {
@@ -201,10 +274,15 @@ func (t *rawTriggerYAML) UnmarshalYAML(value *yaml.Node) error {
 		t.hasPipeline = true
 		return nil
 	case yaml.MappingNode:
-		pipeline, hasPipeline, vars, hasVars, err := unmarshalTriggerMapping(value, "trigger")
+		linked, rest, err := unmarshalLinked(value)
 		if err != nil {
 			return err
 		}
+		pipeline, hasPipeline, vars, hasVars, err := unmarshalTriggerMapping(rest, "trigger")
+		if err != nil {
+			return err
+		}
+		t.linked = linked
 		t.pipeline = pipeline
 		t.hasPipeline = hasPipeline
 		t.vars = vars

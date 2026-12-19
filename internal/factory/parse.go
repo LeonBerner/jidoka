@@ -205,12 +205,17 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			if override != (harness.Override{}) {
 				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set harness, model, effort or advisor", step.Name)
 			}
+			if err := checkLinked(step.Trigger); err != nil {
+				return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
+			}
 			trigger = &rawTrigger{
 				pipeline:    strings.TrimSpace(step.Trigger.pipeline),
 				hasPipeline: step.Trigger.hasPipeline,
 				vars:        maps.Clone(step.Trigger.vars),
 				hasVars:     step.Trigger.hasVars,
+				linked:      step.Trigger.linked,
 			}
+			trigger.linked.pipelines = slices.Clone(step.Trigger.linked.pipelines)
 		} else {
 			switch {
 			case step.Agent != "" && strings.TrimSpace(step.Run) != "":
@@ -252,4 +257,29 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		return rawPipeline{}, errors.New("add a description: one sentence on what a job on this pipeline does")
 	}
 	return pipeline, nil
+}
+
+// DefaultLinkedJobsMax is how many entries a trigger step with from allows
+// when it sets no max.
+const DefaultLinkedJobsMax = 10
+
+// checkLinked holds a trigger step with from to its rules: it names the
+// pipelines its entries may ask for, and leaves pipeline and vars to them.
+func checkLinked(trigger rawTriggerYAML) error {
+	linked := trigger.linked
+	if linked.from == "" {
+		if linked.set() {
+			return errors.New("trigger pipelines and max need trigger from")
+		}
+		return nil
+	}
+	switch {
+	case trigger.hasPipeline:
+		return errors.New("give the trigger from or pipeline, not both")
+	case trigger.hasVars:
+		return errors.New("a trigger with from takes no vars: each entry of its file gives its own")
+	case len(linked.pipelines) == 0:
+		return errors.New("a trigger with from needs pipelines, the pipelines its entries may ask for")
+	}
+	return nil
 }

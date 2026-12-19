@@ -96,13 +96,15 @@ func (c Change) Validate() error {
 	return nil
 }
 
-// TriggerRequest records a downstream pipeline triggered by a trigger step during
-// a run. The control plane creates the linked child job when the run completes
-// or pauses at a gate, so sandboxed runners never call the API mid-run.
+// TriggerRequest records a trigger step that ran: the pipeline it starts, or,
+// for a step with from, the entries its control file held. The control plane
+// creates the linked jobs when the run completes or pauses at a gate, so
+// sandboxed runners never call the API mid-run.
 type TriggerRequest struct {
 	Step     string            `json:"step"`
-	Pipeline string            `json:"pipeline"`
+	Pipeline string            `json:"pipeline,omitempty"`
 	Vars     map[string]string `json:"vars,omitempty"`
+	Jobs     []LinkedJob       `json:"jobs,omitempty"`
 }
 
 // CheckpointControlFiles lists the $JIDOKA_DIR control files persisted in a
@@ -113,6 +115,7 @@ var CheckpointControlFiles = []string{
 	"assumptions.md",
 	"merge-gate.json",
 	"route.json",
+	LinkedJobsFile,
 }
 
 // Checkpoint is the workspace state saved when a step after checkout fails or

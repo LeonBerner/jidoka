@@ -474,7 +474,8 @@ on_merge:
 How triggers work:
 
 - **Syntax rules:** `trigger` is mutually exclusive with `run`, `agent`, and `gate`, and cannot set
-  `timeout`, `idle_timeout`, `harness`, `model`, `effort`, or `advisor`.
+  `timeout`, `idle_timeout`, `harness`, `model`, `effort`, or `advisor`. A trigger can read its
+  jobs from a file instead of naming one pipeline: see [Linked jobs from a file](#linked-jobs-from-a-file).
 - **What the child job receives:** Each triggered child job inherits the parent's `repo` and
   initial `prompt`, records `source: trigger` and `parent_job_id` (plus `source_url` linking to the
   parent job when `server.public_url` is set), and receives any parent `vars` whose names are
@@ -504,6 +505,54 @@ How triggers work:
   state, link), the child's job page links back to its parent, and each row on Jobs shows the job's
   pipeline. Rerunning a parent from scratch can fire its `trigger` steps again; resuming after
   a gate skips earlier steps and does not re-fire pre-gate triggers.
+
+#### Linked jobs from a file
+
+A `trigger:` step can start the linked jobs an earlier step wrote down, such as a plan for a change
+across the [projects of a home repository](#the-projects-of-a-home-repository): one job in each
+repository the change touches, each with its own branch, pull request, checks and merge gate.
+
+```yaml
+- name: start-work
+  trigger:
+    from: jobs.json        # a file in $JIDOKA_DIR
+    pipelines: [default]   # what an entry may ask for; the first is the default
+    max: 10                # more entries than this fail the step; 10 when unset
+```
+
+The file is a JSON array. Each entry has a `repo` and a `prompt`, and may have a `title`, a
+`pipeline` from `pipelines` and `vars` for that pipeline's inputs:
+
+```json
+[
+  {"repo": "acme/payments-api", "title": "Return the currency", "prompt": "Add `currency` to GET /prices..."},
+  {"repo": "acme/storefront", "title": "Show the currency", "prompt": "...", "pipeline": "default"}
+]
+```
+
+- **Syntax rules:** `from` excludes `pipeline` and `vars`, since each entry gives its own, and
+  `pipelines` and `max` need `from`. `from` is a file name, not a path. An `extends` override of a
+  trigger step with `from` replaces its trigger whole.
+- **What the runner checks:** a file that is missing, is not such an array, has another field or
+  has more than `max` entries fails the step. An empty array starts nothing and the step passes,
+  so a plan that finds nothing to change writes `[]`.
+- **What the control plane checks:** a step wrote the file, so nothing in it is trusted. Each
+  `repo` must be the job's own repository or a project that names it as its
+  [home](configuration.md#home-repositories), each `pipeline` one of `pipelines`, its `vars` that
+  pipeline's inputs with every required one given, and there are at most `max` entries. When any
+  entry fails, none of the run's linked jobs start, and the job fails at the trigger step with the
+  reason and is not retried: half a change across repositories is worse than none. Whether whoever
+  the job acts for may write to each repository is asked as each linked job starts, as for every
+  linked job ([Security](../SECURITY.md)).
+- **What each linked job gets:** the entry's repository, prompt, title (from the prompt when there
+  is none) and pipeline, and the parent's `vars` that the pipeline declares, overlaid with the
+  entry's `vars`. Each entry's place in the file is in its source key, so a crash or a second
+  delivery starts each one once.
+- **A gate between:** a checkpoint keeps the file, so a plan, then a [gate](#approval-gates) for a
+  person to read it, then the trigger works: the run that resumes after the gate reads the plan
+  the first run wrote. The trigger step's output lists each job it asks for.
+- **Load-time checks:** every name in `pipelines` must exist, and counts as an edge for the cycle
+  check. Required inputs are checked when the step runs, since the entries give them.
 
 ### Worked example: Issue to production
 
@@ -1437,6 +1486,9 @@ A [merge gate run](#merge-gate-and-policy) reads no projects, and neither does a
 [eval job](configuration.md#trying-a-factory-change-on-past-jobs): the projects have gone on since
 the job it replays, and may hold the change that job planned.
 
+To change the projects too, the plan lists one job for each, and a
+[trigger step with `from`](#linked-jobs-from-a-file) starts them.
+
 ### Live output from an agent
 
 `jidoka agent` turns each harness's event stream into one line per message or action
@@ -1558,6 +1610,7 @@ so a commit never picks them up. Each file must be a regular file of at most 64 
 | `retry-at` | When to try again, an RFC 3339 time, from a step that exits with status `75` because a [usage limit](#usage-limits) stopped it. The job waits until then and resumes at that step |
 | `checks.json` | What `jidoka check` found: `head`, the commit it ran on, and `checks`, one for each [repository check](#repository-checks) with its `name`, `command`, `result` (`pass` or `fail`), `exit_code` (`-1` when it was stopped or could not run) and `output`, the end of what it printed with the secrets Jidoka knows masked. `output_cut` is `true` when the start is missing: each check keeps at most 16 KiB, and less when the file would pass 64 KiB, the passing checks' first. The `fix-checks` agent reads it |
 | `verify.json` | What `jidoka verify` found: `head`, the commit it ran on, and `checks`, one for each [formal check](#formal-checks) the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
+| `jobs.json` | The linked jobs a [trigger step with `from`](#linked-jobs-from-a-file) starts, usually written by a planning step: a JSON array of entries, each with a `repo`, a `prompt`, and optionally a `title`, a `pipeline` and `vars`. A checkpoint keeps it, and any other file a trigger step's `from` names, so a gate can come between the step that writes it and the trigger |
 | `holdout.json` | What `jidoka holdout` found in an eval job's merge gate run: the `pull_request` its [held-out tests](configuration.md#held-out-tests) came from, the `files`, the `command`, its `exit_code`, whether it `passed` and the end of its `output`. The run reports it, and the eval report and comparison read it |
 
 Steps run headless and nothing can answer a question mid-step (use a [`gate:` step](#approval-gates)
