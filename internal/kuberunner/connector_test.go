@@ -118,22 +118,24 @@ func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {
 		}
 		text := string(mustJSON(object))
 		for _, want := range []string{
-			`"--credential=ANTHROPIC_API_KEY=api.anthropic.com,gateway.example.com"`,
-			`"volumes":[{"name":"credentials","secret":{"items":[{"key":"ANTHROPIC_API_KEY","path":"ANTHROPIC_API_KEY"}],"secretName":"jidoka-agent"}}]`,
+			`"--credential=ANTHROPIC_API_KEY"`,
+			`{"name":"credentials","secret":{"items":[{"key":"ANTHROPIC_API_KEY","path":"ANTHROPIC_API_KEY"}],"secretName":"jidoka-agent"}}`,
+			`{"name":"forge-token","secret":{"items":[{"key":"GH_TOKEN","path":"GH_TOKEN"}],"optional":true,"secretName":"jidoka-agent"}}`,
 			`"mountPath":"/credentials"`,
+			`"mountPath":"/forge"`,
 			`"strategy":{"type":"Recreate"}`,
 		} {
 			if !strings.Contains(text, want) {
 				t.Errorf("the proxy's Deployment misses %s:\n%s", want, text)
 			}
 		}
-		if strings.Contains(text, "NPM_TOKEN") || strings.Contains(text, "GH_TOKEN") {
+		if strings.Contains(text, "NPM_TOKEN") {
 			t.Errorf("the proxy gets a key it does not fill in:\n%s", text)
 		}
 	}
-	job := keeping().manifest("test-job", 300, warmImage{})
-	if text := string(mustJSON(job)); strings.Contains(text, `"key":"ANTHROPIC_API_KEY"`) || !strings.Contains(text, `{"name":"ANTHROPIC_API_KEY","value":"`+egress.SharedPlaceholder("ANTHROPIC_API_KEY")+`"}`) {
-		t.Errorf("the Job does not hold just a placeholder:\n%s", text)
+	job := string(mustJSON(keeping().manifest("test-job", 300, warmImage{})))
+	if strings.Contains(job, "ANTHROPIC_API_KEY") || strings.Contains(job, "GH_TOKEN") {
+		t.Errorf("the Job names a credential the proxy keeps:\n%s", job)
 	}
 }
 
@@ -185,7 +187,7 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 			fromSecret[source["key"].(string)] = source["optional"].(bool)
 		}
 	}
-	if agent["envFrom"] != nil || !maps.Equal(fromSecret, map[string]bool{"GH_TOKEN": true, "NPM_TOKEN": false}) {
+	if agent["envFrom"] != nil || !maps.Equal(fromSecret, map[string]bool{"NPM_TOKEN": false}) {
 		t.Fatalf("the agent gets %v from the Secret", fromSecret)
 	}
 	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "secretKeyRef") || strings.Contains(init, "jidoka-agent") {
@@ -229,13 +231,72 @@ func TestInstallAllowsTheHostsOfEachForge(t *testing.T) {
 	}
 }
 
-func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.Context) error) {
+// fakeEgress is the cluster's egress proxy, which holds the Secret's GH_TOKEN
+// and a model key, and the runs registered with it.
+type fakeEgress struct {
+	proxy         *egress.Proxy
+	registrations []egress.Registration
+	ended         []string
+	// lost has the proxy forget every run, as a restart does.
+	lost bool
+}
+
+func (f *fakeEgress) answer(line string, input io.Reader) ([]byte, error) {
+	body, _ := io.ReadAll(input)
+	if strings.HasSuffix(line, "jidoka kubernetes register") {
+		var registrations []egress.Registration
+		if err := json.Unmarshal(body, &registrations); err != nil {
+			return nil, err
+		}
+		var authority []byte
+		for _, registration := range registrations {
+			f.registrations = append(f.registrations, registration)
+			var err error
+			if authority, err = f.proxy.Register(registration); err != nil {
+				return nil, err
+			}
+		}
+		return authority, nil
+	}
+	var ended []egress.Unregistration
+	if err := json.Unmarshal(body, &ended); err != nil {
+		return nil, err
+	}
+	if f.lost {
+		return nil, &commandFailure{cause: errors.New("exit status 1"), hint: errUnknownRunLine}
+	}
+	for _, each := range ended {
+		if err := f.proxy.Unregister(each.Password); err != nil {
+			return nil, &commandFailure{cause: err, hint: errUnknownRunLine}
+		}
+		f.ended = append(f.ended, each.Password)
+	}
+	return nil, nil
+}
+
+// open is the number of runs the proxy holds.
+func (f *fakeEgress) open() int {
+	return len(f.registrations) - len(f.ended)
+}
+
+func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.Context) error) *fakeEgress {
+	held := map[string]func() (string, error){
+		"GH_TOKEN":          func() (string, error) { return "ghs_secret_token", nil },
+		"ANTHROPIC_API_KEY": func() (string, error) { return "sk-ant-secret", nil },
+	}
+	proxy, err := egress.NewShared(nil, held, io.Discard)
+	if err != nil {
+		panic(err)
+	}
+	fake := &fakeEgress{proxy: proxy}
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		line := strings.Join(args, " ")
 		switch {
+		case strings.HasPrefix(line, "exec -i deploy/jidoka-egress -c proxy -- jidoka kubernetes "):
+			return fake.answer(line, input)
 		case strings.HasPrefix(line, "get runtimeclass "), strings.HasPrefix(line, "get networkpolicy "):
 			return []byte(`{}`), nil
 		case strings.HasPrefix(line, "get secret "):
@@ -273,6 +334,7 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 		}
 		return nil, fmt.Errorf("unexpected command %s", line)
 	}
+	return fake
 }
 
 func TestCancellationDeletesTheJobAndWaitsForThePod(t *testing.T) {
@@ -363,69 +425,128 @@ func TestMissingSecretSaysWhatToCreate(t *testing.T) {
 	}
 }
 
-func TestTheRunsGitHubTokenReachesOnlyTheAgentContainer(t *testing.T) {
+// The runner registers a run's tokens and keys with the egress proxy before
+// its Job starts, and removes them once the Job is gone. The Pod gets
+// placeholders and the password that picks them, and no container gets a
+// token.
+func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 	deleted := false
-	c := Connector{Config: configuration()}
-	fakeCluster(&c, &deleted, true, func(context.Context) error { return nil })
+	c := keeping()
+	fake := fakeCluster(&c, &deleted, true, func(context.Context) error { return nil })
 	base := c.run
-	var prepared, sent string
-	tries := 0
+	var seen []string
+	var prepared podRequest
+	openWhenDeleted := -1
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
 		case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"):
 			body, _ := io.ReadAll(input)
-			prepared = string(body)
-			return nil, nil
-		case strings.HasSuffix(line, "-c agent -- jidoka inside token"):
-			if tries++; tries < 2 {
-				return nil, errors.New("container agent is waiting to start")
+			if err := json.Unmarshal(body, &prepared); err != nil {
+				t.Fatal(err)
 			}
-			body, _ := io.ReadAll(input)
-			sent = string(body)
+			seen = append(seen, string(body))
 			return nil, nil
+		case args[0] == "create" || strings.Contains(line, "jidoka inside access"):
+			body, _ := io.ReadAll(input)
+			seen = append(seen, line+" "+string(body))
+			return base(ctx, strings.NewReader(string(body)), limit, args...)
+		case strings.HasPrefix(line, "delete job "):
+			openWhenDeleted = fake.open()
+		case strings.HasPrefix(line, "get deployment "):
+			for _, object := range c.InstallObjects() {
+				if object["kind"] == "Deployment" {
+					object["status"] = map[string]any{"availableReplicas": 1}
+					return mustJSON(object), nil
+				}
+			}
 		}
 		return base(ctx, input, limit, args...)
 	}
 	request := fixtureRequest()
 	request.ForgeToken = "ghs_run_token"
-	request.Read = []runnerv1.ReadRepository{{Repository: "acme/home", Token: "ghs_read_token"}}
-	if result := c.Execute(t.Context(), request, t.TempDir()); result.State != runner.StateSucceeded {
+	request.Read = []runnerv1.ReadRepository{{Repository: "acme/home", Token: "ghs_read_token"}, {Repository: "acme/docs"}}
+	if result := c.Execute(t.Context(), request, t.TempDir()); result.State != runner.StateSucceeded || result.Error != "" {
 		t.Fatalf("result = %+v", result)
 	}
-	if !strings.Contains(prepared, "acme/home") || strings.Contains(prepared, "ghs_run_token") || strings.Contains(prepared, "ghs_read_token") {
-		t.Fatalf("the init container got %s", prepared)
+	for _, each := range seen {
+		for _, token := range []string{"ghs_run_token", "ghs_read_token", "ghs_secret_token", "sk-ant-secret"} {
+			if strings.Contains(each, token) {
+				t.Fatalf("the Pod got %s: %s", token, each)
+			}
+		}
 	}
-	if sent != "ghs_run_token\nghs_read_token" {
-		t.Fatalf("the agent container got %q", sent)
+	if len(fake.registrations) != 1 {
+		t.Fatalf("registrations = %+v", fake.registrations)
+	}
+	registered := map[string]egress.Registered{}
+	for _, each := range fake.registrations[0].Credentials {
+		registered[each.Placeholder] = each
+	}
+	want := map[string]struct{ name, value, host string }{
+		prepared.ForgeToken:                                 {"the forge token", "ghs_run_token", "github.com"},
+		prepared.Read[0].Token:                              {"the token to read acme/home", "ghs_read_token", "github.com"},
+		prepared.Read[1].Token:                              {"GH_TOKEN", "", "github.com"},
+		prepared.Environment[0][len("ANTHROPIC_API_KEY="):]: {"ANTHROPIC_API_KEY", "", "gateway.example.com"},
+	}
+	for placeholder, credential := range want {
+		got, ok := registered[placeholder]
+		if !ok || got.Name != credential.name || got.Value != credential.value || !slices.Contains(got.Hosts, credential.host) {
+			t.Errorf("%s is registered as %+v", credential.name, got)
+		}
+	}
+	if len(registered) != len(want) || !strings.HasPrefix(prepared.Environment[0], "ANTHROPIC_API_KEY=jidoka-placeholder-") {
+		t.Errorf("registered = %+v, environment = %q", registered, prepared.Environment)
+	}
+	if password := proxyPassword(prepared.Access); password != fake.registrations[0].Password || !strings.HasPrefix(prepared.Access.Proxy, "http://run:") || !strings.Contains(prepared.Access.Authority, "BEGIN CERTIFICATE") {
+		t.Errorf("access = %+v", prepared.Access)
+	}
+	if openWhenDeleted != 1 || fake.open() != 0 {
+		t.Errorf("the run was open %d times when its Job was deleted, and %d times after", openWhenDeleted, fake.open())
 	}
 }
 
-func TestTheSandboxReadsTheTokenAndRemovesIt(t *testing.T) {
+// A proxy that restarts loses its runs and its certificate, so a run that
+// fails after it says why.
+func TestARunTheProxyLostSaysSo(t *testing.T) {
+	for _, succeeds := range []bool{true, false} {
+		deleted := false
+		c := Connector{Config: configuration()}
+		fake := fakeCluster(&c, &deleted, true, func(context.Context) error { return nil })
+		fake.lost = true
+		base := c.run
+		c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
+			if strings.Contains(strings.Join(args, " "), "/exchange/result.json") && !succeeds {
+				return []byte(`{"State":"failed","Error":"git push failed"}`), nil
+			}
+			return base(ctx, input, limit, args...)
+		}
+		result := c.Execute(t.Context(), fixtureRequest(), t.TempDir())
+		if said := strings.Contains(result.Error, "the egress proxy restarted"); said == succeeds {
+			t.Errorf("succeeds = %v: result = %+v", succeeds, result)
+		}
+	}
+}
+
+func TestTheCloneReadsItsAccessAndRemovesIt(t *testing.T) {
 	exchange := t.TempDir()
-	if err := ReceiveToken(strings.NewReader("first"), exchange); err != nil {
+	if err := ReceiveAccess(strings.NewReader(`{"proxy":"http://run:first@egress:3128"}`), exchange); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReceiveToken(strings.NewReader("\nghs_read_token"), exchange); err != nil {
+	if err := ReceiveAccess(strings.NewReader(`{"proxy":"http://run:second@egress:3128"}`), exchange); err != nil {
 		t.Fatal(err)
 	}
-	tokens, err := readToken(t.Context(), exchange)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := runnerv1.RunRequest{Read: []runnerv1.ReadRepository{{Repository: "acme/home"}}}
-	// The run has no token of its own, so its first line is empty.
-	if got, err := withPodTokens(request, tokens); err != nil || got.ForgeToken != "" || got.Read[0].Token != "ghs_read_token" {
-		t.Fatalf("request = %+v, err = %v", got, err)
-	}
-	if _, err := withPodTokens(runnerv1.RunRequest{}, tokens); err == nil {
-		t.Fatal("a token for no repository was accepted")
+	access, err := readAccess(t.Context(), exchange)
+	if err != nil || proxyPassword(access) != "second" {
+		t.Fatalf("access = %+v, err = %v", access, err)
 	}
 	if entries, _ := os.ReadDir(exchange); len(entries) != 0 {
 		t.Fatalf("left in the exchange volume: %v", entries)
 	}
-	if ReceiveToken(strings.NewReader(strings.Repeat("x", 5000)), exchange) == nil {
-		t.Fatal("an oversized token was accepted")
+	for _, bad := range []string{"not json", `"` + strings.Repeat("x", maxAccess) + `"`} {
+		if ReceiveAccess(strings.NewReader(bad), exchange) == nil {
+			t.Fatalf("%.20s was accepted", bad)
+		}
 	}
 }
 
@@ -684,7 +805,7 @@ func TestAMissingKeyInTheSecretEndsTheRun(t *testing.T) {
 }
 
 func TestServeProxyRefusesACredentialItCannotRead(t *testing.T) {
-	for _, bad := range []string{"NAME", "=host", "NAME=", "../NAME=host"} {
+	for _, bad := range []string{"", "../NAME", "NAME=host"} {
 		if err := ServeProxy(t.Context(), nil, []string{bad}, io.Discard); err == nil || !strings.Contains(err.Error(), "--credential") {
 			t.Errorf("%q: %v", bad, err)
 		}

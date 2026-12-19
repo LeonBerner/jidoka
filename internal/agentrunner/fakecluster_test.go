@@ -3,10 +3,12 @@ package agentrunner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -38,6 +40,41 @@ import (
 // Pod shares. It holds the Pod's volumes.
 func jobPath(state, job string) string { return filepath.Join(state, "jobs", job) }
 
+// fakeEgressHost is the egress proxy's name in the cluster. The fake has no
+// DNS, so a Pod gets the proxy's address in its place.
+const fakeEgressHost = "jidoka-egress:3128"
+
+// fakeEgress serves the cluster's egress proxy, which holds the Secret's
+// GH_TOKEN. kubectl exec reaches its registrations, and the steps the proxy,
+// at the addresses in the cluster's egress file.
+func fakeEgress(t *testing.T, state string) {
+	t.Helper()
+	held := map[string]func() (string, error){}
+	for _, entry := range strings.Split(strings.TrimSpace(secretValues), "\n") {
+		name, value, _ := strings.Cut(entry, "=")
+		held[name] = func() (string, error) { return value, nil }
+	}
+	proxy, err := egress.NewShared(nil, held, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(proxy.Close)
+	steps, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	registrations, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy.Serve(steps)
+	proxy.ServeRegistrations(registrations)
+	addresses := registrations.Addr().String() + "\n" + steps.Addr().String()
+	if err := os.WriteFile(filepath.Join(state, "egress"), []byte(addresses), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // fakeKubectl answers kubectl as a cluster would. The cluster is the
 // directory that --context names, so each test has one of its own.
 func fakeKubectl(args []string) int {
@@ -57,6 +94,31 @@ func fakeKubectl(args []string) int {
 	// pod is the directory of the Pod an exec names, and volume maps a path
 	// inside it to the one that stands for it.
 	var pod string
+	addresses, err := os.ReadFile(filepath.Join(state, "egress"))
+	if err != nil {
+		return fail(err.Error())
+	}
+	registrations, steps, _ := strings.Cut(string(addresses), "\n")
+	if strings.HasPrefix(line, "exec -i deploy/jidoka-egress -c proxy -- jidoka kubernetes ") {
+		var batch []json.RawMessage
+		if err := json.NewDecoder(os.Stdin).Decode(&batch); err != nil {
+			return fail(err.Error())
+		}
+		method := map[string]string{"register": http.MethodPut, "unregister": http.MethodDelete}[args[len(args)-1]]
+		var answer []byte
+		for _, body := range batch {
+			var err error
+			answer, err = egress.SendRegistration(context.Background(), registrations, method, body)
+			if errors.Is(err, egress.ErrUnknownRun) {
+				return fail("jidoka: the egress proxy does not know the run")
+			}
+			if err != nil {
+				return fail(err.Error())
+			}
+		}
+		_, _ = os.Stdout.Write(answer)
+		return 0
+	}
 	if args[0] == "exec" {
 		rest := args[1:]
 		if rest[0] == "-i" {
@@ -88,12 +150,16 @@ func fakeKubectl(args []string) int {
 	case strings.HasPrefix(line, "get pod "):
 		fmt.Print(`{"status":{"phase":"Running"}}`)
 	case args[0] == "logs":
-	case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"):
-		if err := kuberunner.Receive(os.Stdin, volume("/exchange")); err != nil {
+	case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"), strings.HasSuffix(line, "-- jidoka inside access"):
+		body, err := io.ReadAll(os.Stdin)
+		if err != nil {
 			return fail(err.Error())
 		}
-	case strings.HasSuffix(line, "-- jidoka inside token"):
-		if err := kuberunner.ReceiveToken(os.Stdin, volume("/exchange")); err != nil {
+		receive := kuberunner.Receive
+		if strings.HasSuffix(line, "access") {
+			receive = kuberunner.ReceiveAccess
+		}
+		if err := receive(strings.NewReader(strings.ReplaceAll(string(body), "@"+fakeEgressHost, "@"+steps)), volume("/exchange")); err != nil {
 			return fail(err.Error())
 		}
 	case strings.HasSuffix(line, "-c setup -- jidoka inside export"):
@@ -288,16 +354,6 @@ func runFakePod(ctx context.Context, state, directory string) error {
 	if err != nil {
 		return err
 	}
-	proxy, err := egress.NewShared(nil, nil, os.Stderr)
-	if err != nil {
-		return err
-	}
-	defer proxy.Close()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
-	proxy.Serve(listener)
 	for _, each := range append(spec.InitContainers[1:], spec.Containers...) {
 		credentials, err := each.credentials(state)
 		if err != nil {
@@ -305,7 +361,7 @@ func runFakePod(ctx context.Context, state, directory string) error {
 		}
 		container := exec.CommandContext(ctx, binary)
 		container.Cancel = func() error { return container.Process.Signal(syscall.SIGTERM) }
-		container.Env = append([]string{"JIDOKA_TEST_ROLE=container", "FAKE_KUBE_COMMAND=" + strings.Join(each.Command, " "), "FAKE_KUBE_JOB=" + directory, "HTTPS_PROXY=http://" + listener.Addr().String(), "PATH=" + os.Getenv("PATH")}, credentials...)
+		container.Env = append([]string{"JIDOKA_TEST_ROLE=container", "FAKE_KUBE_COMMAND=" + strings.Join(each.Command, " "), "FAKE_KUBE_JOB=" + directory, "PATH=" + os.Getenv("PATH")}, credentials...)
 		container.Stdout, container.Stderr = os.Stdout, os.Stderr
 		if err := container.Run(); err != nil {
 			return fmt.Errorf("container %s: %w", each.Name, err)
@@ -342,16 +398,16 @@ func unpackWarmImage(reference, directory string) error {
 func fakeContainer() int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	directory, proxy := os.Getenv("FAKE_KUBE_JOB"), os.Getenv("HTTPS_PROXY")
+	directory := os.Getenv("FAKE_KUBE_JOB")
 	exchange, source, home := filepath.Join(directory, "exchange"), filepath.Join(directory, kuberunner.SourceDirectory), filepath.Join(directory, kuberunner.HomeDirectory)
 	var err error
 	switch command := os.Getenv("FAKE_KUBE_COMMAND"); command {
 	case "jidoka inside run":
-		err = kuberunner.Inside(ctx, proxy, exchange, source, home)
+		err = kuberunner.Inside(ctx, exchange, source, home)
 	case "jidoka inside clone":
-		err = kuberunner.Clone(ctx, proxy, exchange, source, runner.WarmCloner{})
+		err = kuberunner.Clone(ctx, exchange, source, runner.WarmCloner{})
 	case "jidoka inside setup":
-		err = kuberunner.SetUp(ctx, proxy, exchange, source, home)
+		err = kuberunner.SetUp(ctx, exchange, source, home)
 	default:
 		err = fmt.Errorf("unknown command %q", command)
 	}

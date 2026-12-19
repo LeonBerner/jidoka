@@ -15,6 +15,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -26,10 +27,17 @@ const (
 	coldFile = "cold"
 )
 
+// podRequest is what a Job's Pod gets: the request, with placeholders in place
+// of its tokens, and its way through the egress proxy.
 type podRequest struct {
 	runnerv1.RunRequest
 	// Opening is the line that says how the run's workspace started.
 	Opening string `json:"opening,omitempty"`
+	// Access holds the password that picks the run's credentials in the egress
+	// proxy.
+	Access egress.Access `json:"access"`
+	// Environment holds each credential in runner.yaml as NAME=placeholder.
+	Environment []string `json:"environment,omitempty"`
 }
 
 func readPodRequest(exchange string) (podRequest, error) {
@@ -74,8 +82,8 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, t
 
 // buildWarm runs the setup in a Job of its own, under gVisor and behind the
 // egress proxy as a run's is, and pushes the image of what it left. Only the
-// container that clones gets the run's token or the Secret's GH_TOKEN, and it
-// has ended before the setup's starts.
+// container that clones gets the password that picks the run's forge token in
+// the proxy, and it has ended before the setup's starts.
 func (c Connector) buildWarm(ctx context.Context, request runnerv1.RunRequest, timeout time.Duration) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
 	defer cancel()
@@ -83,17 +91,45 @@ func (c Connector) buildWarm(ctx context.Context, request runnerv1.RunRequest, t
 	job := objectName("warm-", request.RunID)
 	defer func() { err = errors.Join(err, c.deleteJob(job)) }()
 	clones := request.Repository != ""
-	build := podRequest{RunRequest: runnerv1.RunRequest{
+	build := runnerv1.RunRequest{
 		RunID: request.RunID, JobID: request.JobID, Pipeline: request.Pipeline, Repository: request.Repository,
 		ForgeKind: request.ForgeKind, ForgeAPIURL: request.ForgeAPIURL, Warm: request.Warm,
 		TimeoutMillis: request.TimeoutMillis, GitName: request.GitName, GitEmail: request.GitEmail,
-	}}
-	pod, err := c.startJob(ctx, job, c.buildManifest(job, deadline(timeout), clones), build)
+	}
+	// The setup's run holds nothing, and the clone's the run's token.
+	setup, err := c.newRun(runnerv1.RunRequest{}, false, timeout)
+	if err != nil {
+		return err
+	}
+	runs := []*registeredRun{&setup}
+	var clone registeredRun
+	if clones {
+		withToken := build
+		withToken.ForgeToken = request.ForgeToken
+		if clone, err = c.newRun(withToken, false, timeout); err != nil {
+			return err
+		}
+		runs = append(runs, &clone)
+		build.ForgeToken = clone.pod.ForgeToken
+	}
+	if err := c.register(ctx, runs...); err != nil {
+		return fmt.Errorf("register the build with the egress proxy: %w", err)
+	}
+	defer func() {
+		// A build tells by its own result whether it worked, so a proxy that
+		// lost it changes nothing.
+		ended := []registeredRun{setup}
+		if clones {
+			ended = append(ended, clone)
+		}
+		_ = c.unregister(ended...)
+	}()
+	pod, err := c.startJob(ctx, job, c.buildManifest(job, deadline(timeout), clones), podRequest{RunRequest: build, Access: setup.pod.Access})
 	if err != nil {
 		return err
 	}
 	if clones {
-		if err := c.sendToken(ctx, pod, "clone", request.ForgeToken); err != nil {
+		if err := c.sendAccess(ctx, pod, "clone", clone.pod.Access); err != nil {
 			return fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 		}
 	}
@@ -154,27 +190,25 @@ type exportStream struct {
 func (e *exportStream) Close() error { e.close(); return nil }
 
 // Clone is jidoka inside clone, which the build's second init container runs.
-// It clones the repository with the run's token, or GH_TOKEN when the run has
-// none. Its container ends before the setup's starts. A clone that fails
-// leaves the result of the build.
-func Clone(ctx context.Context, proxy, exchange, root string, cloner runner.WarmCloner) error {
+// It clones the repository through the egress proxy with the access the
+// connector sent it, whose password picks the run's forge token. Its container
+// ends before the setup's starts. A clone that fails leaves the result of the
+// build.
+func Clone(ctx context.Context, exchange, root string, cloner runner.WarmCloner) error {
 	request, err := readPodRequest(exchange)
 	if err != nil {
 		return err
 	}
-	tokens, err := readToken(ctx, exchange)
+	access, err := readAccess(ctx, exchange)
 	if err != nil {
-		return err
-	}
-	if request.RunRequest, err = withPodTokens(request.RunRequest, tokens); err != nil {
 		return err
 	}
 	var meta runner.WarmMeta
-	if err = useProxy(ctx, proxy); err == nil {
+	if err = useProxy(access); err == nil {
 		meta, err = cloner.CloneInside(ctx, request.RunRequest, root)
 	}
 	if err != nil {
-		reason := runnerv1.MaskSecrets(err.Error(), request.ForgeToken, os.Getenv("GH_TOKEN"))
+		reason := runnerv1.MaskSecrets(err.Error(), proxyPassword(access))
 		return runner.WriteResult(filepath.Join(exchange, "result.json"), runner.RunResult{State: runner.StateFailed, Error: reason})
 	}
 	return writeLayer(exchange, warmLayer{WarmMeta: meta})
@@ -191,11 +225,11 @@ func writeLayer(exchange string, about warmLayer) error {
 // SetUp is jidoka inside setup, which the build's container runs. It runs the
 // setup, writes the build's result and then stays alive, so that the connector
 // can export what the setup left, until the Job is deleted.
-func SetUp(ctx context.Context, proxy, exchange, root, home string) error {
+func SetUp(ctx context.Context, exchange, root, home string) error {
 	path := filepath.Join(exchange, "result.json")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		result := runner.RunResult{State: runner.StateSucceeded}
-		if err := setUp(ctx, proxy, exchange, root, home); err != nil {
+		if err := setUp(ctx, exchange, root, home); err != nil {
 			result = runner.RunResult{State: runner.StateFailed, Error: err.Error()}
 		}
 		if err := runner.WriteResult(path, result); err != nil {
@@ -205,7 +239,7 @@ func SetUp(ctx context.Context, proxy, exchange, root, home string) error {
 	return stayDone(ctx, exchange)
 }
 
-func setUp(ctx context.Context, proxy, exchange, root, home string) error {
+func setUp(ctx context.Context, exchange, root, home string) error {
 	request, err := readPodRequest(exchange)
 	if err != nil {
 		return err
@@ -228,7 +262,7 @@ func setUp(ctx context.Context, proxy, exchange, root, home string) error {
 			return fmt.Errorf("read what the clone is of: %w", err)
 		}
 	}
-	if err := useProxy(ctx, proxy); err != nil {
+	if err := useProxy(request.Access); err != nil {
 		return err
 	}
 	if err := runner.SetUpInside(ctx, setup, root, home, filepath.Join(exchange, "runtime"), cloned); err != nil {

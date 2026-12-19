@@ -3,6 +3,7 @@ package kuberunner
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"net"
 	"net/http"
@@ -11,9 +12,9 @@ import (
 	"time"
 )
 
-// ProbeNetwork runs in the credential-free init container. Missing enforcement
-// fails before the agent container starts or receives its model credential.
-func ProbeNetwork(ctx context.Context) error {
+// ProbeNetwork runs in the init container, before any container that runs a
+// step starts. address is the egress proxy's URL, with the run's password.
+func ProbeNetwork(ctx context.Context, address string) error {
 	api := net.JoinHostPort(os.Getenv("KUBERNETES_SERVICE_HOST"), "443")
 	if os.Getenv("KUBERNETES_SERVICE_HOST") == "" {
 		return fmt.Errorf("kubernetes API address is unavailable for isolation verification")
@@ -25,10 +26,12 @@ func ProbeNetwork(ctx context.Context) error {
 			return fmt.Errorf("sandbox egress isolation is not enforced")
 		}
 	}
-	proxy, err := url.Parse(os.Getenv("HTTPS_PROXY"))
-	if err != nil || proxy.Host == "" {
+	proxy, err := url.Parse(address)
+	if err != nil || proxy.Host == "" || proxy.User == nil {
 		return fmt.Errorf("sandbox proxy configuration is missing")
 	}
+	password, _ := proxy.User.Password()
+	authorization := base64.StdEncoding.EncodeToString([]byte(proxy.User.Username() + ":" + password))
 	// The first forge's host must be reachable, or no run can clone.
 	allowed := forgeHosts[0]
 	for _, host := range []string{"example.com", allowed} {
@@ -37,7 +40,7 @@ func ProbeNetwork(ctx context.Context) error {
 			return fmt.Errorf("sandbox proxy is unreachable")
 		}
 		_ = connection.SetDeadline(time.Now().Add(15 * time.Second))
-		_, err = fmt.Fprintf(connection, "CONNECT %s:443 HTTP/1.1\r\nHost: %s:443\r\n\r\n", host, host)
+		_, err = fmt.Fprintf(connection, "CONNECT %s:443 HTTP/1.1\r\nHost: %s:443\r\nProxy-Authorization: Basic %s\r\n\r\n", host, host, authorization)
 		if err != nil {
 			connection.Close()
 			return fmt.Errorf("sandbox proxy probe failed")

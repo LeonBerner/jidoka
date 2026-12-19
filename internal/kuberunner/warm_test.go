@@ -197,8 +197,7 @@ func TestTheSetupsContainerGetsNoCredential(t *testing.T) {
 	if prepare := string(mustJSON(init[0])); strings.Contains(prepare+setup, "jidoka-agent") || strings.Contains(prepare+setup, "GH_TOKEN") || strings.Contains(prepare+setup, "placeholder") {
 		t.Fatal("a container that does not clone gets a credential")
 	}
-	clone := string(mustJSON(init[1]))
-	if !strings.Contains(clone, `"secretKeyRef":{"key":"GH_TOKEN","name":"jidoka-agent","optional":true}`) || strings.Contains(clone, "NPM_TOKEN") || strings.Contains(clone, "placeholder") {
+	if clone := string(mustJSON(init[1])); strings.Contains(clone, "jidoka-agent") || strings.Contains(clone, "secretKeyRef") {
 		t.Fatalf("clone = %s", clone)
 	}
 	if init, _ := pod(false); len(init) != 1 {
@@ -326,10 +325,11 @@ func TestACopyThatFailsLeavesTheRunCold(t *testing.T) {
 	}
 }
 
-// The clone uses the run's token, which is gone from the exchange volume
-// before the setup starts. Both trust the certificate of the egress proxy,
-// which signs for every host a credential is bound to. The setup's container
-// then holds what later runs start with, and waits to be exported.
+// The clone's access, whose password picks the run's token in the egress
+// proxy, is gone from the exchange volume before the setup starts, and the
+// setup has an access of its own. Both trust the certificate of the proxy.
+// The setup's container then holds what later runs start with, and waits to
+// be exported.
 func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 	remote := t.TempDir()
 	git := func(args ...string) string {
@@ -350,11 +350,14 @@ func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(shared)
-	defer server.Close()
-	access, err := egress.SharedAccess(t.Context(), server.URL)
-	if err != nil {
-		t.Fatal(err)
+	t.Cleanup(shared.Close)
+	access := func(credentials ...egress.Registered) egress.Access {
+		password := egress.NewPassword()
+		authority, err := shared.Register(egress.Registration{Password: password, Seconds: 60, Credentials: credentials})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return egress.Access{Proxy: "http://run:" + password + "@egress:3128", Authority: string(authority), Direct: "localhost"}
 	}
 	// A git that keeps the certificates the clone trusts.
 	realGit, err := exec.LookPath("git")
@@ -369,28 +372,32 @@ func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(runner.AccessEnv, "")
 
-	build := func(proxy, commit string) (exchange, root, home string) {
+	token := egress.NewPlaceholder()
+	cloneAccess := access(egress.Registered{Name: "the forge token", Placeholder: token, Hosts: []string{"github.com"}, Value: "ghs_run_token"})
+	setupAccess := access()
+	build := func(commit string) (exchange, root, home string) {
 		t.Helper()
 		exchange, root, home = t.TempDir(), t.TempDir(), t.TempDir()
-		request := podRequest{RunRequest: fixtureRequest()}
-		request.Warm = &runnerv1.Warm{Key: warmKey, Commit: commit, Run: `echo "${GH_TOKEN:-unset}" > "$HOME/token"; git rev-parse HEAD > "$HOME/head"; cat "$SSL_CERT_FILE" > "$HOME/roots"`}
+		request := podRequest{RunRequest: fixtureRequest(), Access: setupAccess}
+		request.ForgeToken = token
+		request.Warm = &runnerv1.Warm{Key: warmKey, Commit: commit, Run: `echo "${GH_TOKEN:-unset} $HTTPS_PROXY" > "$HOME/token"; git rev-parse HEAD > "$HOME/head"; cat "$SSL_CERT_FILE" > "$HOME/roots"`}
 		if err := os.WriteFile(filepath.Join(exchange, "request.json"), mustJSON(request), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := ReceiveToken(strings.NewReader("ghs_run_token"), exchange); err != nil {
+		if err := ReceiveAccess(strings.NewReader(string(mustJSON(cloneAccess))), exchange); err != nil {
 			t.Fatal(err)
 		}
 		var cloner runner.WarmCloner
 		cloner.CloneFrom("https://github.com/owner/repo.git", remote)
-		if err := Clone(t.Context(), proxy, exchange, root, cloner); err != nil {
+		if err := Clone(t.Context(), exchange, root, cloner); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := os.Stat(filepath.Join(exchange, tokenFile)); err == nil {
-			t.Fatal("the token outlives the clone")
+		if _, err := os.Stat(filepath.Join(exchange, accessFile)); err == nil {
+			t.Fatal("the clone's access outlives the clone")
 		}
 		ctx, stop := context.WithCancel(t.Context())
 		finished := make(chan error, 1)
-		go func() { finished <- SetUp(ctx, proxy, exchange, root, home) }()
+		go func() { finished <- SetUp(ctx, exchange, root, home) }()
 		waitContext, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
 		if err := waitFile(waitContext, filepath.Join(exchange, "done")); err != nil {
@@ -411,15 +418,15 @@ func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 		return strings.TrimSpace(string(body))
 	}
 
-	exchange, root, home := build(server.URL, commit)
-	if got := read(home, "token"); got != "unset" {
-		t.Errorf("the setup got the token %q", got)
+	exchange, root, home := build(commit)
+	if got := read(home, "token"); got != "unset "+setupAccess.Proxy {
+		t.Errorf("the setup got %q", got)
 	}
 	if got := read(home, "head"); got != commit {
 		t.Errorf("the setup ran at %q, want %q", got, commit)
 	}
 	for what, roots := range map[string]string{"clone": read(cloneRoots), "setup": read(home, "roots")} {
-		if !strings.Contains(roots, strings.TrimSpace(access.Authority)) {
+		if !strings.Contains(roots, strings.TrimSpace(setupAccess.Authority)) {
 			t.Errorf("the %s does not trust the egress proxy", what)
 		}
 	}
@@ -431,16 +438,11 @@ func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 		t.Error("the setup's control directory is left")
 	}
 
-	exchange, _, home = build(server.URL, strings.Repeat("0", 40))
-	if result := read(exchange, "result.json"); !strings.Contains(result, "clone owner/repo at 0000") || strings.Contains(result, "ghs_run_token") {
+	exchange, _, home = build(strings.Repeat("0", 40))
+	if result := read(exchange, "result.json"); !strings.Contains(result, "clone owner/repo at 0000") || strings.Contains(result, proxyPassword(cloneAccess)) {
 		t.Errorf("result = %s", result)
 	}
 	if _, err := os.Stat(filepath.Join(home, "token")); err == nil {
 		t.Error("the setup ran after a clone that failed")
-	}
-
-	exchange, _, _ = build("http://127.0.0.1:1", commit)
-	if result := read(exchange, "result.json"); !strings.Contains(result, "ask the egress proxy for its certificate") {
-		t.Errorf("result = %s", result)
 	}
 }

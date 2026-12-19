@@ -110,7 +110,7 @@ with `jidoka token create` belongs to no one, so revoke it by hand when its hold
 
 ### What a step holds
 
-**On a local or Docker runner, steps hold placeholders.** Issue text, comments and repository files
+**On a local, Docker or Kubernetes runner, steps hold placeholders.** Issue text, comments and repository files
 can be written by outsiders, and that text can steer the agent in a step. So the runner keeps the
 forge token and every key in its `credentials` to itself. A step sees a random placeholder in each
 variable (`JIDOKA_FORGE_TOKEN`, `GH_TOKEN`, `ANTHROPIC_API_KEY`), and the runner's egress proxy puts
@@ -122,7 +122,7 @@ work for one run. See [Keep keys out of steps](docs/credentials.md#keep-keys-out
 | Local with the sandbox or `step_users`, and [one container](docs/docker.md) | Kept from steps | Kept, when in `credentials`. A step can read what is in `env` |
 | Docker | Kept from steps | The same |
 | Local with neither | A placeholder, but a step runs as the runner's own user, so it can read the runner's files and process. The runner warns at start | The same |
-| Kubernetes | Steps can read it | Kept, when in `credentials`. A step can read what is in `env` |
+| Kubernetes | Kept from steps | Kept, when in `credentials`. A step can read what is in `env` |
 | E2B | Steps can read it | Steps can read them |
 
 **A step can still use what it cannot read.** While its run lasts, a step can spend on the model key
@@ -290,8 +290,8 @@ the clone's token ends before the setup starts, no file holds the token, and the
 runner keeps leaves out the sandbox's memory. A Kubernetes runner clones in a container of its
 own, pushes the result as an image and starts runs from it, so whoever can push to
 `kubernetes.warm_repository` also chooses what they start from. Its setup goes through the
-cluster's egress proxy, which cannot tell it from a run: a setup that sends a credential's
-placeholder to that credential's hosts can use it, but never sees its value. A dependency that
+cluster's egress proxy with a password of its own, which picks no credential, and the clone's
+password is gone before it starts. A dependency that
 the setup installs is in every later run of the project until the key changes, so protect the
 default branch.
 
@@ -340,14 +340,14 @@ not protect against a kernel exploit.
 
 #### Kubernetes runners
 
-Each run is a gVisor Job with no service account token. An init container with no credentials
-proves the network is locked down before the run's forge token or any key of the Secret enters the
-Pod. The keys in `credentials` never do: the egress proxy holds them, and a step gets placeholders.
-That proxy asks for no password and fills them in for any Pod that can reach it, so it relies on the
-`proxy-isolation` network policy to let only runs in. It hands its certificate to a run over the
-cluster's network, so whoever can rewrite that traffic can read what a run sends to those hosts.
-The token goes only to the agent container, once it starts, and is removed from the shared
-volume as soon as the run reads it. The egress proxy blocks all but listed hosts. It does not
+Each run is a gVisor Job with no service account token. An init container proves the network is
+locked down before any step runs, and before the keys in `env` enter the Pod. The run's forge tokens
+and the keys in `credentials` never do: the egress proxy holds them, and a step gets placeholders.
+Before the Job starts, the runner registers the run with the proxy through `kubectl exec`: a random
+password, and each token and key with a placeholder of its own and its hosts. The proxy fills them in
+only for a request with that run's password, and forgets the run once its Job is gone. Steps reach
+the proxy's port for runs, never the one it takes registrations on. A proxy that restarts forgets
+its runs and its certificate, so the runs that are going fail. The egress proxy blocks all but listed hosts. It does not
 stop data leaving through an allowed service, such as a push to another repository on
 `github.com`, or in the names a step looks up in the cluster's DNS. See
 [Kubernetes runner](docs/runners.md#kubernetes-runner).

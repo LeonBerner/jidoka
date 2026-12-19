@@ -451,9 +451,15 @@ func TestProxyDeniesUnapprovedAndInternalDestinations(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(handler.Close)
+	password := randomHex()
+	if _, err := handler.Register(Registration{Password: password, Seconds: 60}); err != nil {
+		t.Fatal(err)
+	}
 	for _, target := range []string{"169.254.169.254:443", "10.0.0.1:443", "evil.example:443", "chatgpt.com:80", "chatgpt.com.evil.test:443"} {
 		request := httptest.NewRequest(http.MethodConnect, "http://"+target, nil)
 		request.Host = target
+		request.SetBasicAuth("run", password)
+		request.Header.Set("Proxy-Authorization", request.Header.Get("Authorization"))
 		answer := httptest.NewRecorder()
 		handler.ServeHTTP(answer, request)
 		if answer.Code != http.StatusForbidden {

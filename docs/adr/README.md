@@ -33,5 +33,6 @@ mark the old one superseded; do not edit or delete it.
 | [0025](0025-a-review-is-told-what-earlier-reviews-found.md) | Each run reports its reviews, and later runs of the job get them as claims to check, the merge gate run included; the merge still reads only the review its own run wrote |
 | [0026](0026-one-repository-per-job-and-a-home-repository.md) | A job keeps one repository: work across repositories is linked jobs, the operator names a project's home repository in `config.yaml`, other repositories are read-only, and a trigger may choose its linked jobs at run time |
 | [0027](0027-the-forge-decides-who-may-read-a-repositorys-jobs.md) | The forge decides who may read a repository's jobs: each read asks which repositories the caller's account may read, by answers kept for an hour, and the store's queries take that set |
+| [0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md) | A Kubernetes runner registers each run's password, tokens and keys with the cluster's egress proxy before its Job starts, so no step there holds a forge token |
 
 Name a new record `NNNN-short-title.md` with the next number.

@@ -39,9 +39,10 @@ the value in place of the placeholder and sends the request on. It tunnels every
 without reading it. The forge token works the same way on its own, bound to the forge's hosts, so
 it needs no entry.
 
-On a Kubernetes runner the cluster's egress proxy does this instead. One proxy serves every run and
-cannot tell them apart, so each key's placeholder is the same in every run, and steps still get the
-forge token itself.
+On a Kubernetes runner the cluster's egress proxy does this instead. It holds the keys of the
+Secret, and the runner registers each run with it before the run's Job starts: a password, the run's
+forge token, and a placeholder of the run's own for each token and key. So a Kubernetes run's
+placeholders work for that run alone, as a local or Docker run's do.
 
 - A request that carries a placeholder to a bound host of another credential gets a 403, and the
   runner's log names the host.
@@ -91,7 +92,7 @@ With a [GitHub App](github-app.md), each run gets its own token for its reposito
 lasts an hour, and the rest of this section does not apply.
 
 Without one, steps use the runner's `GH_TOKEN`, so `gh` and `git` can clone, push and open
-pull requests. On a local or Docker runner they hold a placeholder for it. On Kubernetes and E2B they hold the token.
+pull requests. On a local, Docker or Kubernetes runner they hold a placeholder for it. On E2B they hold the token.
 `jidoka runner check` and `jidoka runner start` print one warning if a classic token
 reports scopes beyond `repo` (private repositories), `public_repo` (public repositories)
 and `workflow` (changes to `.github/workflows/`). The warning names the extra scopes, such
@@ -106,7 +107,7 @@ not report OAuth scopes, so they produce no scope warning. A missing warning is
 not a check of their repository permissions. The token value is never printed,
 and the warning does not stop the runner. If GitHub cannot report scopes, the
 runner continues without a scope warning. Kubernetes runners use the token in
-their job Secret, so this local token check does not apply to them.
+their Secret, which only the egress proxy holds, so this local token check does not apply to them.
 
 ### The home repository's token
 
@@ -119,8 +120,8 @@ token, to clone it with. `git` gets each token only for its own repository.
 | GitHub, without an app | The runner's `GH_TOKEN`, which must reach the home repository | Where that token can. Jidoka cannot narrow it |
 | [Forgejo](forgejo.md) | The bot's own token | Where the bot can. Give the bot read access only, if no job works in the home repository |
 
-Local and Docker runners keep both tokens from steps, with a placeholder for each. Steps on
-Kubernetes and E2B hold the tokens themselves.
+Local, Docker and Kubernetes runners keep both tokens from steps, with a placeholder for each.
+Steps on E2B hold the tokens themselves.
 
 A run of a job in a home repository can read
 [the projects that name it](factory.md#the-projects-of-a-home-repository), and the same table holds

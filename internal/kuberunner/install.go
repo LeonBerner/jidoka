@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
@@ -56,8 +57,11 @@ func (c Connector) InstallObjects() []map[string]any {
 	proxyPolicy := object("NetworkPolicy", "proxy-isolation", map[string]any{"podSelector": selector("jidoka-egress"), "policyTypes": []string{"Ingress", "Egress"}, "ingress": []any{map[string]any{"from": []any{map[string]any{"podSelector": selector("jidoka-agent")}}, "ports": []any{port("TCP", 3128)}}}, "egress": []any{dns, map[string]any{"to": []any{map[string]any{"ipBlock": map[string]any{"cidr": "0.0.0.0/0", "except": []string{"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16"}}}}, "ports": []any{port("TCP", 443)}}}})
 	labels := map[string]string{"app": egressName}
 	// The proxy's Pod alone gets the credentials, as files, so a new value in
-	// the Secret applies without a restart.
-	mounts, volumes := []any{}, []any{}
+	// the Secret applies without a restart. GH_TOKEN is for a run that comes
+	// without a forge token, and a Secret needs none with a GitHub App.
+	forgeToken := map[string]any{"secretName": c.Config.Secret, "optional": true, "items": []any{map[string]string{"key": config.GitHubTokenEnv, "path": config.GitHubTokenEnv}}}
+	mounts := []any{map[string]any{"name": "forge-token", "mountPath": forgeTokenDirectory, "readOnly": true}}
+	volumes := []any{map[string]any{"name": "forge-token", "secret": forgeToken}}
 	if len(c.Credentials) > 0 {
 		items := []any{}
 		for _, credential := range c.Credentials {
