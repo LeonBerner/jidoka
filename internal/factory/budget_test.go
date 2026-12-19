@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -102,5 +103,64 @@ func TestABudgetThatCapsNothingIsRefused(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestAnAutomationFileSetsABudgetAndADailyBudget(t *testing.T) {
+	files := validFactory()
+	files["automations/nightly.md"] = "---\nrepo: owner/repo\npipeline: default\nbudget:\n  tokens: 300000\ndaily_budget:\n  usd: 20\n---\nTidy up.\n"
+	loaded, err := FromSources(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	automation := loaded.Automations[slices.IndexFunc(loaded.Automations, func(a Automation) bool { return a.Name == "nightly" })]
+	if !runnerv1.BudgetsEqual(automation.Budget, budgetOf(300000, 0)) || !runnerv1.BudgetsEqual(automation.DailyBudget, budgetOf(0, 20)) {
+		t.Fatalf("budget = %v, daily budget = %v", automation.Budget, automation.DailyBudget)
+	}
+	for body, want := range map[string]string{
+		"budget: {}":              "budget: give tokens, usd or both",
+		"daily_budget: {usd: -1}": "daily_budget: usd must be",
+	} {
+		files["automations/nightly.md"] = "---\nrepo: owner/repo\npipeline: default\n" + body + "\n---\nTidy up.\n"
+		if _, err := FromSources(files); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", body, err, want)
+		}
+	}
+}
+
+// A saved automation and a project added in the app keep their budgets, and
+// refuse one that caps nothing.
+func TestSavedBudgetsAreKept(t *testing.T) {
+	store, _ := openStore(t, nil)
+	ctx := t.Context()
+	saved, err := store.CreateAutomation(ctx, SavedAutomation{Name: "nightly", Repo: "owner/app", Pipeline: "default", Prompt: "Tidy.", Budget: budgetOf(1000, 0), DailyBudget: budgetOf(0, 7.5)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !runnerv1.BudgetsEqual(saved.Budget, budgetOf(1000, 0)) || !runnerv1.BudgetsEqual(saved.DailyBudget, budgetOf(0, 7.5)) {
+		t.Fatalf("saved = %+v", saved)
+	}
+	if _, err := store.UpdateAutomation(ctx, SavedAutomation{Name: "nightly", Repo: "owner/app", Pipeline: "default", Prompt: "Tidy.", Budget: &runnerv1.Budget{}}); err == nil {
+		t.Fatal("an automation whose budget caps nothing was saved")
+	}
+
+	if err := store.AddProject(ctx, "owner/web", "octo"); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := store.SetProjectDailyBudget(ctx, "Owner/Web", budgetOf(0, 50)); err != nil || !found {
+		t.Fatalf("found = %v, err = %v", found, err)
+	}
+	projects, err := store.Projects(ctx)
+	if err != nil || len(projects) != 1 || !runnerv1.BudgetsEqual(projects[0].DailyBudget, budgetOf(0, 50)) {
+		t.Fatalf("projects = %+v, err = %v", projects, err)
+	}
+	if found, err := store.SetProjectDailyBudget(ctx, "owner/web", nil); err != nil || !found {
+		t.Fatalf("clearing: found = %v, err = %v", found, err)
+	}
+	if projects, _ := store.Projects(ctx); projects[0].DailyBudget != nil {
+		t.Fatalf("daily budget after clearing = %v", projects[0].DailyBudget)
+	}
+	if found, err := store.SetProjectDailyBudget(ctx, "owner/other", budgetOf(0, 1)); err != nil || found {
+		t.Fatalf("a repository the app did not add: found = %v, err = %v", found, err)
 	}
 }

@@ -14,6 +14,7 @@ import { harnessOptionLabel, supportedHarnesses } from "../new-job";
 import { PipelineInputs } from "../new-job/pipeline-inputs";
 import { useJobDraft } from "../new-job/use-job-draft";
 import { useRunOptions, type RunOptions } from "../new-job/use-run-options";
+import { noBudget } from "../budget";
 import { useWrite } from "../query";
 import { isApplePlatform } from "../shortcuts";
 import { automationName } from "./home";
@@ -62,7 +63,7 @@ function ComposerForm({ options }: { options: RunOptions }) {
   function saveAutomation() {
     const chosen = name.trim();
     if (!chosen || save.pending) return;
-    const spec = automationSpec({ name: chosen, repository: repo, baseBranch: "", pipeline, harness, model, effort, advisor, schedule: "", timezone: "", inputs, prompt }, { pipelineInputs: declaredInputs });
+    const spec = automationSpec({ name: chosen, repository: repo, baseBranch: "", pipeline, harness, model, effort, advisor, schedule: "", timezone: "", inputs, prompt, budget: noBudget, dailyBudget: noBudget }, { pipelineInputs: declaredInputs });
     save.submit(() => createAutomation.mutateAsync({ name: chosen, spec }), () => {
       setSaved(chosen);
       setNaming(false);

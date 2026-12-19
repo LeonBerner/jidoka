@@ -124,15 +124,17 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 			}
 			all = append(all, resolvedAutomation{
 				Automation: factory.Automation{
-					Name:       a.Name,
-					Repo:       a.Repo,
-					BaseBranch: a.BaseBranch,
-					Pipeline:   a.Pipeline,
-					Override:   a.Override,
-					RunsOn:     slices.Clone(a.RunsOn),
-					Vars:       maps.Clone(a.Vars),
-					Prompt:     a.Prompt,
-					Cron:       cron,
+					Name:        a.Name,
+					Repo:        a.Repo,
+					BaseBranch:  a.BaseBranch,
+					Pipeline:    a.Pipeline,
+					Override:    a.Override,
+					RunsOn:      slices.Clone(a.RunsOn),
+					Vars:        maps.Clone(a.Vars),
+					Prompt:      a.Prompt,
+					Cron:        cron,
+					Budget:      a.Budget,
+					DailyBudget: a.DailyBudget,
 				},
 				editable:  true,
 				createdBy: a.CreatedBy,
@@ -330,6 +332,7 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 		CreatedBy:  by,
 		ActsFor:    actsFor,
 		SourceKey:  "schedule:" + automation.Name + ":" + occurrence,
+		Budget:     automation.Budget,
 	})
 }
 
@@ -383,6 +386,9 @@ type AutomationStatus struct {
 	// them. A paused automation has no NextDue.
 	Paused  bool     `json:"paused,omitempty"`
 	LastJob *LastJob `json:"last_job,omitempty"`
+	// Budget and DailyBudget are as on factory.Automation.
+	Budget      *runnerv1.Budget `json:"budget,omitempty"`
+	DailyBudget *runnerv1.Budget `json:"daily_budget,omitempty"`
 }
 
 func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
@@ -394,17 +400,19 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 	for _, item := range all {
 		automation := item.Automation
 		status := AutomationStatus{
-			Name:       automation.Name,
-			Repo:       automation.Repo,
-			BaseBranch: automation.BaseBranch,
-			Agent:      automation.Pipeline,
-			Pipeline:   automation.Pipeline,
-			Override:   automation.Override,
-			RunsOn:     slices.Clone(automation.RunsOn),
-			Vars:       maps.Clone(automation.Vars),
-			Prompt:     automation.Prompt,
-			Editable:   item.editable,
-			CreatedBy:  item.createdBy,
+			Name:        automation.Name,
+			Repo:        automation.Repo,
+			BaseBranch:  automation.BaseBranch,
+			Agent:       automation.Pipeline,
+			Pipeline:    automation.Pipeline,
+			Override:    automation.Override,
+			RunsOn:      slices.Clone(automation.RunsOn),
+			Vars:        maps.Clone(automation.Vars),
+			Prompt:      automation.Prompt,
+			Editable:    item.editable,
+			CreatedBy:   item.createdBy,
+			Budget:      automation.Budget,
+			DailyBudget: automation.DailyBudget,
 		}
 		if automation.Cron != nil {
 			status.Schedule = automation.Cron.Expression()

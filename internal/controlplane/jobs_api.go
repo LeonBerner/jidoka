@@ -300,12 +300,9 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apiError(err)
 	}
-	var budget *runnerv1.Budget
-	if given := request.Msg.GetBudget(); given != nil {
-		budget = &runnerv1.Budget{Tokens: given.Tokens, USD: given.Usd}
-		if err := budget.Validate(); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("budget: %w", err))
-		}
+	budget, err := budgetFromAPI("budget", request.Msg.GetBudget())
+	if err != nil {
+		return nil, err
 	}
 	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, actsFor, strings.TrimSpace(request.Msg.GetFromStep()), request.Msg.GetAllowHeldPush(), budget)
 	if err != nil {
@@ -553,9 +550,7 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 	if over := record.OverBudget; over != nil {
 		job.OverBudget = &jidokav1.OverBudget{Scope: over.Scope, Unit: over.Unit, Limit: over.Limit, Spent: over.Spent, Step: over.Step}
 	}
-	if budget := record.Budget; budget != nil {
-		job.Budget = &jidokav1.Budget{Tokens: budget.Tokens, Usd: budget.USD}
-	}
+	job.Budget = budgetToAPI(record.Budget)
 	return job
 }
 

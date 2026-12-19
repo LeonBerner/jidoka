@@ -90,12 +90,14 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   await setValue(query("#automation-edit-harness"), "codex");
   await setValue(query("#automation-edit-model"), "gpt-5.3-codex");
   await setValue(query("#automation-edit-prompt"), "Fix lint issues.");
+  await setValue(query("#automation-edit-budget-tokens"), "300000");
+  await setValue(query("#automation-edit-daily-budget-usd"), "20");
   await submit();
 
   await eventually(() => expect(wires(createAutomation).length).toBe(1));
   expect(wires(createAutomation)[0]).toStrictEqual({
     name: "quick-lint",
-    spec: { repository: "owner/app", pipeline: "default", harness: "codex", model: "gpt-5.3-codex", prompt: "Fix lint issues." },
+    spec: { repository: "owner/app", pipeline: "default", harness: "codex", model: "gpt-5.3-codex", prompt: "Fix lint issues.", budget: { tokens: "300000" }, dailyBudget: { usd: 20 } },
   });
   await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(3));
 

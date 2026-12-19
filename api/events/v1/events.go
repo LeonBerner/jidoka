@@ -88,6 +88,9 @@ type Created struct {
 	// replays of that job it is, from 1.
 	ReplayOf string `json:"replay_of,omitempty"`
 	Trial    int    `json:"trial,omitempty"`
+	// Budget is the job's budget in place of its pipeline's, such as its
+	// automation's. Nil leaves the pipeline's.
+	Budget *Budget `json:"budget,omitempty"`
 }
 
 // Started is a runner taking one of the job's queued runs.

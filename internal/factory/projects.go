@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 )
@@ -21,6 +22,9 @@ type Project struct {
 	Home string `json:"home,omitempty"`
 	// AutoMerge is false in observe mode, where every project starts.
 	AutoMerge bool `json:"auto_merge,omitempty"`
+	// DailyBudget caps what the project's runs may spend in a UTC day. Nil
+	// caps nothing.
+	DailyBudget *runnerv1.Budget `json:"daily_budget,omitempty"`
 }
 
 func (s *Store) Projects(ctx context.Context) ([]Project, error) {
@@ -42,6 +46,11 @@ func listProjects(ctx context.Context, queries queries) ([]Project, error) {
 			limit := int(row.MaxRunningJobs.Int64)
 			project.MaxRunningJobs = &limit
 		}
+		budget, err := decodeBudget(row.DailyBudget)
+		if err != nil {
+			return nil, err
+		}
+		project.DailyBudget = budget
 		projects = append(projects, project)
 	}
 	return projects, nil
@@ -101,6 +110,18 @@ func (s *Store) SetProjectCap(ctx context.Context, repo string, limit *int) (boo
 		stored = sql.NullInt64{Int64: int64(*limit), Valid: true}
 	}
 	changed, err := s.pool.SetProjectCap(ctx, sqlitedb.SetProjectCapParams{MaxRunningJobs: stored, Repo: repo})
+	return changed > 0, err
+}
+
+// SetProjectDailyBudget sets what a repository's runs may spend in a UTC day,
+// or caps nothing when budget is nil. It reports whether the web app added the
+// repository, which is the only kind whose daily budget is stored here.
+func (s *Store) SetProjectDailyBudget(ctx context.Context, repo string, budget *runnerv1.Budget) (bool, error) {
+	stored, err := encodeBudget("daily_budget", budget)
+	if err != nil {
+		return false, err
+	}
+	changed, err := s.pool.SetProjectDailyBudget(ctx, sqlitedb.SetProjectDailyBudgetParams{DailyBudget: stored, Repo: repo})
 	return changed > 0, err
 }
 

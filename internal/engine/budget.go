@@ -3,6 +3,10 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -12,21 +16,82 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// jobBudget is the budget that caps a job: its pipeline's, with each unit a
-// person set when they ran it again in place of the pipeline's. Nil caps
-// nothing.
+// jobBudget is the budget that caps a job: its pipeline's, with each unit its
+// automation set, or a person set when they ran it again, in place of the
+// pipeline's. Nil caps nothing.
 func jobBudget(job jobstore.Job, pipeline factory.Pipeline) *runnerv1.Budget {
 	return job.Budget.Over(pipeline.Budget)
 }
 
-// spentBudget is the cap a job's runs have spent all of, so its next run would
-// have none to spend, or nil while some is left.
-func spentBudget(budget *runnerv1.Budget, spent runnerv1.Spend) *runnerv1.OverBudget {
+// spentBudget is the cap of scope that spent has used all of, so a next run
+// would have none to spend, or nil while some is left.
+func spentBudget(scope string, budget *runnerv1.Budget, spent runnerv1.Spend) *runnerv1.OverBudget {
 	unit, limit, used, ok := budget.Spent(spent)
 	if !ok {
 		return nil
 	}
-	return &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: unit, Limit: limit, Spent: used}
+	return &runnerv1.OverBudget{Scope: scope, Unit: unit, Limit: limit, Spent: used}
+}
+
+// automationPrefix starts the source of a job a scheduled automation started,
+// which names the automation after it.
+const automationPrefix = "schedule:"
+
+// dailyOverBudget is the daily budget of job's project or automation that
+// today's runs have spent, so the job's run would start past it, or nil. A day
+// is a UTC day, as Insights counts it. A run counts once it ends, so runs that
+// go at once can pass a daily budget together.
+func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runnerv1.OverBudget, error) {
+	if e.DailyBudgets == nil {
+		return nil, nil
+	}
+	project, automation, err := e.DailyBudgets(ctx, job)
+	if err != nil || (project.IsZero() && automation.IsZero()) {
+		return nil, err
+	}
+	now := e.now().UTC()
+	spent, err := e.Runs.SpendSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		return nil, err
+	}
+	found, err := e.Store.JobsByID(ctx, slices.Collect(maps.Keys(spent)))
+	if err != nil {
+		return nil, err
+	}
+	byAutomation := strings.HasPrefix(job.Source, automationPrefix)
+	var projectSpent, automationSpent runnerv1.Spend
+	for _, other := range found {
+		if strings.EqualFold(other.Repo, job.Repo) {
+			projectSpent = projectSpent.Add(spent[other.ID])
+		}
+		if byAutomation && other.Source == job.Source {
+			automationSpent = automationSpent.Add(spent[other.ID])
+		}
+	}
+	if over := spentBudget(runnerv1.ScopeProject, project, projectSpent); over != nil {
+		return over, nil
+	}
+	if !byAutomation {
+		return nil, nil
+	}
+	return spentBudget(runnerv1.ScopeAutomation, automation, automationSpent), nil
+}
+
+// refusedForBudget refuses a claimed run, failing its job, when the job has
+// spent its budget or today's runs have spent its project's or automation's
+// daily budget. It reports whether it refused the run.
+func (e *Engine) refusedForBudget(ctx context.Context, runID string, job jobstore.Job, budget *runnerv1.Budget) (bool, error) {
+	if over := spentBudget(runnerv1.ScopeJob, budget, job.Spent); over != nil {
+		return true, e.refuseOverBudget(ctx, runID, over)
+	}
+	over, err := e.dailyOverBudget(ctx, job)
+	if err != nil {
+		return true, e.refuse(ctx, runID, "Jidoka could not read what this job's project spent today.")
+	}
+	if over != nil {
+		return true, e.refuseOverBudget(ctx, runID, over)
+	}
+	return false, nil
 }
 
 // refuseOverBudget ends a claimed run before it starts, failing its job as

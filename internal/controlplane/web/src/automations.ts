@@ -5,6 +5,7 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { AutomationSpec, AutomationSpecSchema, RunAutomationRequestSchema } from "@/gen/jidoka/v1/automations_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { timestampMillis } from "@/lib/timestamp";
+import { readOptionalBudget, type BudgetFields } from "./budget";
 import type { DeclaredInput } from "./new-job";
 
 export const automationHarnesses = ["agy", "claude", "codex", "pi"];
@@ -36,6 +37,10 @@ export type AutomationForm = {
   timezone: string;
   inputs: Record<string, string>;
   prompt: string;
+  // budget caps each job the automation starts, and dailyBudget all its runs
+  // in a UTC day. Empty fields cap nothing.
+  budget: BudgetFields;
+  dailyBudget: BudgetFields;
 };
 
 // inputs is unset until the pipeline is known to declare some, so a run sends none
@@ -103,9 +108,10 @@ export function canRunAutomation(prompt: string, inputs: Record<string, string> 
   return declared.every(item => !item.required || inputs[item.name]?.trim());
 }
 
-export function canSaveAutomation(form: Pick<AutomationForm, "name" | "repository" | "pipeline" | "prompt" | "inputs">, { requireName = true, pipelineInputs: declared = [] }: { requireName?: boolean; pipelineInputs?: DeclaredInput[] } = {}): boolean {
+export function canSaveAutomation(form: Pick<AutomationForm, "name" | "repository" | "pipeline" | "prompt" | "inputs" | "budget" | "dailyBudget">, { requireName = true, pipelineInputs: declared = [] }: { requireName?: boolean; pipelineInputs?: DeclaredInput[] } = {}): boolean {
   if (requireName && !form.name.trim()) return false;
   if (!form.repository.trim() || !form.pipeline.trim() || !form.prompt.trim()) return false;
+  if (readOptionalBudget(form.budget).problem || readOptionalBudget(form.dailyBudget).problem) return false;
   return declared.every(item => !item.required || form.inputs[item.name]?.trim());
 }
 
@@ -127,6 +133,8 @@ export function automationSpec(form: AutomationForm, { pipelineInputs: declared,
     advisor: form.advisor.trim(),
     runsOn,
     inputs: normalizeInputs(form.inputs, declared),
+    budget: readOptionalBudget(form.budget).budget,
+    dailyBudget: readOptionalBudget(form.dailyBudget).budget,
   };
 }
 

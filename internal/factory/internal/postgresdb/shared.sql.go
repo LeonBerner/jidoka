@@ -52,7 +52,7 @@ func (q *Queries) DeleteStaleSnapshot(ctx context.Context, arg DeleteStaleSnapsh
 }
 
 const getAutomation = `-- name: GetAutomation :one
-SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at, effort, advisor
+SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at, effort, advisor, budget, daily_budget
 FROM automations WHERE name = $1
 `
 
@@ -76,6 +76,8 @@ func (q *Queries) GetAutomation(ctx context.Context, name string) (Automation, e
 		&i.UpdatedAt,
 		&i.Effort,
 		&i.Advisor,
+		&i.Budget,
+		&i.DailyBudget,
 	)
 	return i, err
 }
@@ -92,8 +94,8 @@ func (q *Queries) GetSnapshot(ctx context.Context, hash string) ([]byte, error) 
 }
 
 const insertAutomation = `-- name: InsertAutomation :exec
-INSERT INTO automations(name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, effort, advisor, runs_on, vars, created_by, created_at, updated_at)
-VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+INSERT INTO automations(name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, effort, advisor, runs_on, vars, budget, daily_budget, created_by, created_at, updated_at)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
 `
 
 type InsertAutomationParams = sqlitedb.InsertAutomationParams
@@ -113,6 +115,8 @@ func (q *Queries) InsertAutomation(ctx context.Context, arg InsertAutomationPara
 		arg.Advisor,
 		arg.RunsOn,
 		arg.Vars,
+		arg.Budget,
+		arg.DailyBudget,
 		arg.CreatedBy,
 		arg.Now,
 	)
@@ -144,7 +148,7 @@ func (q *Queries) InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) 
 }
 
 const listAutomations = `-- name: ListAutomations :many
-SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at, effort, advisor
+SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, runs_on, vars, created_by, created_at, updated_at, effort, advisor, budget, daily_budget
 FROM automations ORDER BY name
 `
 
@@ -174,6 +178,8 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 			&i.UpdatedAt,
 			&i.Effort,
 			&i.Advisor,
+			&i.Budget,
+			&i.DailyBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -189,7 +195,7 @@ func (q *Queries) ListAutomations(ctx context.Context) ([]Automation, error) {
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT repo, added_by, added_at, max_running_jobs, home, auto_merge FROM projects ORDER BY LOWER(repo), repo
+SELECT repo, added_by, added_at, max_running_jobs, home, auto_merge, daily_budget FROM projects ORDER BY LOWER(repo), repo
 `
 
 func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
@@ -208,6 +214,7 @@ func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
 			&i.MaxRunningJobs,
 			&i.Home,
 			&i.AutoMerge,
+			&i.DailyBudget,
 		); err != nil {
 			return nil, err
 		}
@@ -290,6 +297,20 @@ func (q *Queries) SetProjectCap(ctx context.Context, arg SetProjectCapParams) (i
 	return result.RowsAffected()
 }
 
+const setProjectDailyBudget = `-- name: SetProjectDailyBudget :execrows
+UPDATE projects SET daily_budget = $1 WHERE LOWER(repo) = LOWER($2)
+`
+
+type SetProjectDailyBudgetParams = sqlitedb.SetProjectDailyBudgetParams
+
+func (q *Queries) SetProjectDailyBudget(ctx context.Context, arg SetProjectDailyBudgetParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setProjectDailyBudget, arg.DailyBudget, arg.Repo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setProjectHome = `-- name: SetProjectHome :execrows
 UPDATE projects SET home = $1 WHERE LOWER(repo) = LOWER($2)
 `
@@ -321,8 +342,8 @@ func (q *Queries) TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) (i
 }
 
 const updateAutomation = `-- name: UpdateAutomation :execrows
-UPDATE automations SET repo = $1, base_branch = $2, pipeline = $3, prompt = $4, schedule = $5, timezone = $6, harness = $7, model = $8, effort = $9, advisor = $10, runs_on = $11, vars = $12, created_by = $13, updated_at = $14
-WHERE name = $15
+UPDATE automations SET repo = $1, base_branch = $2, pipeline = $3, prompt = $4, schedule = $5, timezone = $6, harness = $7, model = $8, effort = $9, advisor = $10, runs_on = $11, vars = $12, budget = $13, daily_budget = $14, created_by = $15, updated_at = $16
+WHERE name = $17
 `
 
 type UpdateAutomationParams = sqlitedb.UpdateAutomationParams
@@ -341,6 +362,8 @@ func (q *Queries) UpdateAutomation(ctx context.Context, arg UpdateAutomationPara
 		arg.Advisor,
 		arg.RunsOn,
 		arg.Vars,
+		arg.Budget,
+		arg.DailyBudget,
 		arg.CreatedBy,
 		arg.UpdatedAt,
 		arg.Name,

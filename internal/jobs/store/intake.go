@@ -52,6 +52,9 @@ type NewJob struct {
 	// Later are the linked jobs the job starts when its pull request opens or
 	// merges.
 	Later Later
+	// Budget is the job's budget in place of its pipeline's, unit by unit,
+	// such as the one its automation sets. Nil leaves the pipeline's.
+	Budget *jobs.Budget
 }
 
 func jobForSourceKey(ctx context.Context, q queries, key string) (Job, error) {
@@ -148,6 +151,10 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		if origin == "" {
 			origin = originOf(request.Source, request.SourceKey)
 		}
+		budget, err := encodeOptional(request.Budget)
+		if err != nil {
+			return err
+		}
 		snapshot := ""
 		if request.Snapshot != nil {
 			// Stored or marked as used in this transaction, so a prune cannot delete it
@@ -184,6 +191,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			CreatedBy:       request.CreatedBy,
 			ActsFor:         string(request.ActsFor),
 			LaterJobs:       encodedLater,
+			Budget:          budget,
 			CreatedAt:       database.Stamp(now),
 		}); err != nil {
 			return err
@@ -203,6 +211,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			Source: request.Source, Origin: origin, Repo: request.Repo, BaseBranch: request.BaseBranch,
 			IssueNumber: request.IssueNumber, ParentJobID: request.ParentJobID, ActsFor: string(request.ActsFor),
 			FactorySnapshot: snapshot, BaseSHA: request.BaseSHA, ReplayOf: request.ReplayOf, Trial: request.Trial,
+			Budget: createdBudget(request.Budget),
 		}, now); err != nil {
 			return err
 		}
@@ -298,4 +307,11 @@ func (s *Store) ActiveJobFor(ctx context.Context, repo string, number int) (Job,
 	return toJob(s.pool.GetActiveNumberJob(ctx, sqlitedb.GetActiveNumberJobParams{
 		Repo: repo, Number: int64(number), Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady),
 	}))
+}
+
+func createdBudget(budget *jobs.Budget) *eventsv1.Budget {
+	if budget == nil {
+		return nil
+	}
+	return &eventsv1.Budget{Tokens: budget.Tokens, USD: budget.USD}
 }

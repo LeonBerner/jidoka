@@ -165,7 +165,15 @@ type AutomationSpec struct {
 	// of the pipeline's. It is empty when the pipeline's labels are enough.
 	RunsOn []string `protobuf:"bytes,9,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
 	// inputs are the values of the pipeline's inputs, by name.
-	Inputs        map[string]string `protobuf:"bytes,10,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Inputs map[string]string `protobuf:"bytes,10,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// budget caps each job the automation starts, in place of its pipeline's
+	// budget, unit by unit. It is unset to keep the pipeline's. Each unit it sets
+	// must be from 0 up.
+	Budget *Budget `protobuf:"bytes,13,opt,name=budget,proto3" json:"budget,omitempty"`
+	// daily_budget caps what all the automation's runs may spend in a UTC day.
+	// A run that would start past it fails its job as over budget. It is unset
+	// for no cap.
+	DailyBudget   *Budget `protobuf:"bytes,14,opt,name=daily_budget,json=dailyBudget,proto3" json:"daily_budget,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -280,6 +288,20 @@ func (x *AutomationSpec) GetRunsOn() []string {
 func (x *AutomationSpec) GetInputs() map[string]string {
 	if x != nil {
 		return x.Inputs
+	}
+	return nil
+}
+
+func (x *AutomationSpec) GetBudget() *Budget {
+	if x != nil {
+		return x.Budget
+	}
+	return nil
+}
+
+func (x *AutomationSpec) GetDailyBudget() *Budget {
+	if x != nil {
+		return x.DailyBudget
 	}
 	return nil
 }
@@ -1017,7 +1039,7 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\blast_job\x18\x05 \x01(\v2\x12.jidoka.v1.LastJobR\alastJob\x12\x1d\n" +
 	"\n" +
 	"created_by\x18\x06 \x01(\tR\tcreatedBy\x12\x16\n" +
-	"\x06paused\x18\a \x01(\bR\x06paused\"\xb2\x03\n" +
+	"\x06paused\x18\a \x01(\bR\x06paused\"\x93\x04\n" +
 	"\x0eAutomationSpec\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1034,7 +1056,9 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\aadvisor\x18\f \x01(\tR\aadvisor\x12\x17\n" +
 	"\aruns_on\x18\t \x03(\tR\x06runsOn\x12=\n" +
 	"\x06inputs\x18\n" +
-	" \x03(\v2%.jidoka.v1.AutomationSpec.InputsEntryR\x06inputs\x1a9\n" +
+	" \x03(\v2%.jidoka.v1.AutomationSpec.InputsEntryR\x06inputs\x12)\n" +
+	"\x06budget\x18\r \x01(\v2\x11.jidoka.v1.BudgetR\x06budget\x124\n" +
+	"\fdaily_budget\x18\x0e \x01(\v2\x11.jidoka.v1.BudgetR\vdailyBudget\x1a9\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"E\n" +
@@ -1137,38 +1161,41 @@ var file_jidoka_v1_automations_proto_goTypes = []any{
 	nil,                              // 15: jidoka.v1.AutomationSpec.InputsEntry
 	nil,                              // 16: jidoka.v1.PipelineInputValues.ValuesEntry
 	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
-	(*Job)(nil),                      // 18: jidoka.v1.Job
+	(*Budget)(nil),                   // 18: jidoka.v1.Budget
+	(*Job)(nil),                      // 19: jidoka.v1.Job
 }
 var file_jidoka_v1_automations_proto_depIdxs = []int32{
 	1,  // 0: jidoka.v1.Automation.spec:type_name -> jidoka.v1.AutomationSpec
 	17, // 1: jidoka.v1.Automation.next_due:type_name -> google.protobuf.Timestamp
 	2,  // 2: jidoka.v1.Automation.last_job:type_name -> jidoka.v1.LastJob
 	15, // 3: jidoka.v1.AutomationSpec.inputs:type_name -> jidoka.v1.AutomationSpec.InputsEntry
-	18, // 4: jidoka.v1.LastJob.job:type_name -> jidoka.v1.Job
-	0,  // 5: jidoka.v1.ListAutomationsResponse.automations:type_name -> jidoka.v1.Automation
-	1,  // 6: jidoka.v1.CreateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
-	0,  // 7: jidoka.v1.CreateAutomationResponse.automation:type_name -> jidoka.v1.Automation
-	1,  // 8: jidoka.v1.UpdateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
-	0,  // 9: jidoka.v1.UpdateAutomationResponse.automation:type_name -> jidoka.v1.Automation
-	16, // 10: jidoka.v1.PipelineInputValues.values:type_name -> jidoka.v1.PipelineInputValues.ValuesEntry
-	11, // 11: jidoka.v1.RunAutomationRequest.runs_on:type_name -> jidoka.v1.HostLabels
-	12, // 12: jidoka.v1.RunAutomationRequest.inputs:type_name -> jidoka.v1.PipelineInputValues
-	18, // 13: jidoka.v1.RunAutomationResponse.job:type_name -> jidoka.v1.Job
-	3,  // 14: jidoka.v1.AutomationService.ListAutomations:input_type -> jidoka.v1.ListAutomationsRequest
-	5,  // 15: jidoka.v1.AutomationService.CreateAutomation:input_type -> jidoka.v1.CreateAutomationRequest
-	7,  // 16: jidoka.v1.AutomationService.UpdateAutomation:input_type -> jidoka.v1.UpdateAutomationRequest
-	9,  // 17: jidoka.v1.AutomationService.DeleteAutomation:input_type -> jidoka.v1.DeleteAutomationRequest
-	13, // 18: jidoka.v1.AutomationService.RunAutomation:input_type -> jidoka.v1.RunAutomationRequest
-	4,  // 19: jidoka.v1.AutomationService.ListAutomations:output_type -> jidoka.v1.ListAutomationsResponse
-	6,  // 20: jidoka.v1.AutomationService.CreateAutomation:output_type -> jidoka.v1.CreateAutomationResponse
-	8,  // 21: jidoka.v1.AutomationService.UpdateAutomation:output_type -> jidoka.v1.UpdateAutomationResponse
-	10, // 22: jidoka.v1.AutomationService.DeleteAutomation:output_type -> jidoka.v1.DeleteAutomationResponse
-	14, // 23: jidoka.v1.AutomationService.RunAutomation:output_type -> jidoka.v1.RunAutomationResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	18, // 4: jidoka.v1.AutomationSpec.budget:type_name -> jidoka.v1.Budget
+	18, // 5: jidoka.v1.AutomationSpec.daily_budget:type_name -> jidoka.v1.Budget
+	19, // 6: jidoka.v1.LastJob.job:type_name -> jidoka.v1.Job
+	0,  // 7: jidoka.v1.ListAutomationsResponse.automations:type_name -> jidoka.v1.Automation
+	1,  // 8: jidoka.v1.CreateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
+	0,  // 9: jidoka.v1.CreateAutomationResponse.automation:type_name -> jidoka.v1.Automation
+	1,  // 10: jidoka.v1.UpdateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
+	0,  // 11: jidoka.v1.UpdateAutomationResponse.automation:type_name -> jidoka.v1.Automation
+	16, // 12: jidoka.v1.PipelineInputValues.values:type_name -> jidoka.v1.PipelineInputValues.ValuesEntry
+	11, // 13: jidoka.v1.RunAutomationRequest.runs_on:type_name -> jidoka.v1.HostLabels
+	12, // 14: jidoka.v1.RunAutomationRequest.inputs:type_name -> jidoka.v1.PipelineInputValues
+	19, // 15: jidoka.v1.RunAutomationResponse.job:type_name -> jidoka.v1.Job
+	3,  // 16: jidoka.v1.AutomationService.ListAutomations:input_type -> jidoka.v1.ListAutomationsRequest
+	5,  // 17: jidoka.v1.AutomationService.CreateAutomation:input_type -> jidoka.v1.CreateAutomationRequest
+	7,  // 18: jidoka.v1.AutomationService.UpdateAutomation:input_type -> jidoka.v1.UpdateAutomationRequest
+	9,  // 19: jidoka.v1.AutomationService.DeleteAutomation:input_type -> jidoka.v1.DeleteAutomationRequest
+	13, // 20: jidoka.v1.AutomationService.RunAutomation:input_type -> jidoka.v1.RunAutomationRequest
+	4,  // 21: jidoka.v1.AutomationService.ListAutomations:output_type -> jidoka.v1.ListAutomationsResponse
+	6,  // 22: jidoka.v1.AutomationService.CreateAutomation:output_type -> jidoka.v1.CreateAutomationResponse
+	8,  // 23: jidoka.v1.AutomationService.UpdateAutomation:output_type -> jidoka.v1.UpdateAutomationResponse
+	10, // 24: jidoka.v1.AutomationService.DeleteAutomation:output_type -> jidoka.v1.DeleteAutomationResponse
+	14, // 25: jidoka.v1.AutomationService.RunAutomation:output_type -> jidoka.v1.RunAutomationResponse
+	21, // [21:26] is the sub-list for method output_type
+	16, // [16:21] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_automations_proto_init() }

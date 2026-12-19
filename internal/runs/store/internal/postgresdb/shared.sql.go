@@ -1016,6 +1016,38 @@ func (q *Queries) ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUse
 	return items, nil
 }
 
+const listSpendSince = `-- name: ListSpendSince :many
+SELECT job_id, CAST(COALESCE(SUM(tokens), 0) AS BIGINT) AS tokens, CAST(COALESCE(SUM(cost), 0) AS DOUBLE PRECISION) AS cost
+FROM runs WHERE ended_at >= $1
+GROUP BY job_id
+`
+
+type ListSpendSinceRow = sqlitedb.ListSpendSinceRow
+
+// What the runs of each job that ended at or after a time spent, for a daily budget.
+func (q *Queries) ListSpendSince(ctx context.Context, since sql.NullString) ([]ListSpendSinceRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSpendSince, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSpendSinceRow
+	for rows.Next() {
+		var i ListSpendSinceRow
+		if err := rows.Scan(&i.JobID, &i.Tokens, &i.Cost); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStepEvents = `-- name: ListStepEvents :many
 SELECT body FROM run_activity_events
 WHERE run = $1 AND body LIKE '%"step.started"%'

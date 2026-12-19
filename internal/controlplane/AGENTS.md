@@ -82,9 +82,10 @@ The control plane's HTTP server, and the web app it embeds.
   stream needs HTTP/2.
 - A public project with a private home repository is warned about at start and by `Reload`
   (`homeWarnings`). A forge that gives no answer is a warning too, and never stops either.
-- `config.yaml` sets the cap, the home repository and the auto-merge of the projects it lists, and
-  Settings those of the others. The engine asks `projectAutoMerge` before each merge, so a project
-  that is no longer connected merges nothing
+- `config.yaml` sets the cap, the home repository, the auto-merge and the daily budget of the
+  projects it lists, and Settings those of the others. `dailyBudgets` gives the engine a job's
+  project's and automation's daily budgets (`daily_budget_test.go`). The engine asks
+  `projectAutoMerge` before each merge, so a project that is no longer connected merges nothing
   (`TestAProjectsAutoMergeComesFromTheFileThatListsItOrFromSettings`). `New` and `Reload` refuse a `config.yaml` that takes away, or gives a home repository
   to, one that Settings names (`checkAddedHomes`,
   `TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings`).

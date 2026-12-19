@@ -96,6 +96,10 @@ type Options struct {
 	// at each claim so a change applies to the next one. Without it, no project
 	// has a cap.
 	ProjectCaps func(context.Context) (jobstore.ProjectCaps, error)
+	// DailyBudgets is what job's project, and the automation that started it,
+	// may spend in a UTC day, read as each run starts so a change applies to the
+	// next one. Nil caps nothing; without it, nothing has a daily budget.
+	DailyBudgets func(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error)
 	// Home is the home repository of repo's project, or empty when it has none,
 	// read as each run starts so a change applies to the next one. Without it, no
 	// project has one.
@@ -346,8 +350,8 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		return nil, e.refuse(ctx, claim.Run.ID, message)
 	}
 	budget := jobBudget(claim.Job, pipeline)
-	if over := spentBudget(budget, claim.Job.Spent); over != nil {
-		return nil, e.refuseOverBudget(ctx, claim.Run.ID, over)
+	if refused, err := e.refusedForBudget(ctx, claim.Run.ID, claim.Job, budget); refused {
+		return nil, err
 	}
 	timeout := cfg.runTimeout
 	if pipeline.Timeout > 0 {

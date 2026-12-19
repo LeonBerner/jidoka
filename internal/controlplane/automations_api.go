@@ -258,17 +258,27 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	} else if timezone != "" {
 		return factory.SavedAutomation{}, invalidArgument("timezone requires schedule")
 	}
+	budget, err := budgetFromAPI("budget", spec.GetBudget())
+	if err != nil {
+		return factory.SavedAutomation{}, err
+	}
+	daily, err := budgetFromAPI("daily_budget", spec.GetDailyBudget())
+	if err != nil {
+		return factory.SavedAutomation{}, err
+	}
 	return factory.SavedAutomation{
-		Name:       name,
-		Repo:       canonicalRepo,
-		BaseBranch: spec.GetBaseBranch(),
-		Pipeline:   pipeline,
-		Prompt:     prompt,
-		Schedule:   schedule,
-		Timezone:   timezone,
-		Override:   override,
-		RunsOn:     runsOn,
-		Vars:       inputs,
+		Name:        name,
+		Repo:        canonicalRepo,
+		BaseBranch:  spec.GetBaseBranch(),
+		Pipeline:    pipeline,
+		Prompt:      prompt,
+		Schedule:    schedule,
+		Timezone:    timezone,
+		Override:    override,
+		RunsOn:      runsOn,
+		Vars:        inputs,
+		Budget:      budget,
+		DailyBudget: daily,
 	}, nil
 }
 
@@ -383,18 +393,20 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 		automation := &jidokav1.Automation{
 			Name: status.Name,
 			Spec: &jidokav1.AutomationSpec{
-				Repository: status.Repo,
-				BaseBranch: status.BaseBranch,
-				Pipeline:   status.Pipeline,
-				Prompt:     status.Prompt,
-				Schedule:   status.Schedule,
-				Timezone:   status.Timezone,
-				Harness:    status.Harness,
-				Model:      status.Model,
-				Effort:     status.Effort,
-				Advisor:    status.Advisor,
-				RunsOn:     status.RunsOn,
-				Inputs:     status.Vars,
+				Repository:  status.Repo,
+				BaseBranch:  status.BaseBranch,
+				Pipeline:    status.Pipeline,
+				Prompt:      status.Prompt,
+				Schedule:    status.Schedule,
+				Timezone:    status.Timezone,
+				Harness:     status.Harness,
+				Model:       status.Model,
+				Effort:      status.Effort,
+				Advisor:     status.Advisor,
+				RunsOn:      status.RunsOn,
+				Inputs:      status.Vars,
+				Budget:      budgetToAPI(status.Budget),
+				DailyBudget: budgetToAPI(status.DailyBudget),
 			},
 			NextDue:   timestampPointer(status.NextDue),
 			Editable:  status.Editable,

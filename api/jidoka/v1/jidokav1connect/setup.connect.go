@@ -43,6 +43,9 @@ const (
 	// SetupServiceSetProjectHomeProcedure is the fully-qualified name of the SetupService's
 	// SetProjectHome RPC.
 	SetupServiceSetProjectHomeProcedure = "/jidoka.v1.SetupService/SetProjectHome"
+	// SetupServiceSetProjectDailyBudgetProcedure is the fully-qualified name of the SetupService's
+	// SetProjectDailyBudget RPC.
+	SetupServiceSetProjectDailyBudgetProcedure = "/jidoka.v1.SetupService/SetProjectDailyBudget"
 	// SetupServiceSetProjectAutoMergeProcedure is the fully-qualified name of the SetupService's
 	// SetProjectAutoMerge RPC.
 	SetupServiceSetProjectAutoMergeProcedure = "/jidoka.v1.SetupService/SetProjectAutoMerge"
@@ -84,6 +87,12 @@ type SetupServiceClient interface {
 	// project itself, or has a home repository, and when the project is another's
 	// home repository.
 	SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error)
+	// SetProjectDailyBudget sets what a project's runs may spend in a UTC day,
+	// or caps nothing. It fails with FAILED_PRECONDITION for a project
+	// config.yaml lists, whose daily budget only config.yaml sets, with NOT_FOUND
+	// for one that is not connected, and with INVALID_ARGUMENT for a budget that
+	// sets no unit or one below zero.
+	SetProjectDailyBudget(context.Context, *connect.Request[v1.SetProjectDailyBudgetRequest]) (*connect.Response[v1.SetProjectDailyBudgetResponse], error)
 	// SetProjectAutoMerge lets Jidoka merge a project's pull requests, or puts the
 	// project in observe mode, where a person merges them. It fails with
 	// FAILED_PRECONDITION for a project config.yaml lists, whose auto-merge only
@@ -142,6 +151,12 @@ func NewSetupServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(setupServiceMethods.ByName("SetProjectHome")),
 			connect.WithClientOptions(opts...),
 		),
+		setProjectDailyBudget: connect.NewClient[v1.SetProjectDailyBudgetRequest, v1.SetProjectDailyBudgetResponse](
+			httpClient,
+			baseURL+SetupServiceSetProjectDailyBudgetProcedure,
+			connect.WithSchema(setupServiceMethods.ByName("SetProjectDailyBudget")),
+			connect.WithClientOptions(opts...),
+		),
 		setProjectAutoMerge: connect.NewClient[v1.SetProjectAutoMergeRequest, v1.SetProjectAutoMergeResponse](
 			httpClient,
 			baseURL+SetupServiceSetProjectAutoMergeProcedure,
@@ -180,15 +195,16 @@ func NewSetupServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // setupServiceClient implements SetupServiceClient.
 type setupServiceClient struct {
-	getSetup            *connect.Client[v1.GetSetupRequest, v1.GetSetupResponse]
-	addProject          *connect.Client[v1.AddProjectRequest, v1.AddProjectResponse]
-	setProjectCap       *connect.Client[v1.SetProjectCapRequest, v1.SetProjectCapResponse]
-	setProjectHome      *connect.Client[v1.SetProjectHomeRequest, v1.SetProjectHomeResponse]
-	setProjectAutoMerge *connect.Client[v1.SetProjectAutoMergeRequest, v1.SetProjectAutoMergeResponse]
-	removeProject       *connect.Client[v1.RemoveProjectRequest, v1.RemoveProjectResponse]
-	listRepositories    *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
-	getGitHubSettings   *connect.Client[v1.GetGitHubSettingsRequest, v1.GetGitHubSettingsResponse]
-	getLinearSettings   *connect.Client[v1.GetLinearSettingsRequest, v1.GetLinearSettingsResponse]
+	getSetup              *connect.Client[v1.GetSetupRequest, v1.GetSetupResponse]
+	addProject            *connect.Client[v1.AddProjectRequest, v1.AddProjectResponse]
+	setProjectCap         *connect.Client[v1.SetProjectCapRequest, v1.SetProjectCapResponse]
+	setProjectHome        *connect.Client[v1.SetProjectHomeRequest, v1.SetProjectHomeResponse]
+	setProjectDailyBudget *connect.Client[v1.SetProjectDailyBudgetRequest, v1.SetProjectDailyBudgetResponse]
+	setProjectAutoMerge   *connect.Client[v1.SetProjectAutoMergeRequest, v1.SetProjectAutoMergeResponse]
+	removeProject         *connect.Client[v1.RemoveProjectRequest, v1.RemoveProjectResponse]
+	listRepositories      *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
+	getGitHubSettings     *connect.Client[v1.GetGitHubSettingsRequest, v1.GetGitHubSettingsResponse]
+	getLinearSettings     *connect.Client[v1.GetLinearSettingsRequest, v1.GetLinearSettingsResponse]
 }
 
 // GetSetup calls jidoka.v1.SetupService.GetSetup.
@@ -209,6 +225,11 @@ func (c *setupServiceClient) SetProjectCap(ctx context.Context, req *connect.Req
 // SetProjectHome calls jidoka.v1.SetupService.SetProjectHome.
 func (c *setupServiceClient) SetProjectHome(ctx context.Context, req *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error) {
 	return c.setProjectHome.CallUnary(ctx, req)
+}
+
+// SetProjectDailyBudget calls jidoka.v1.SetupService.SetProjectDailyBudget.
+func (c *setupServiceClient) SetProjectDailyBudget(ctx context.Context, req *connect.Request[v1.SetProjectDailyBudgetRequest]) (*connect.Response[v1.SetProjectDailyBudgetResponse], error) {
+	return c.setProjectDailyBudget.CallUnary(ctx, req)
 }
 
 // SetProjectAutoMerge calls jidoka.v1.SetupService.SetProjectAutoMerge.
@@ -260,6 +281,12 @@ type SetupServiceHandler interface {
 	// project itself, or has a home repository, and when the project is another's
 	// home repository.
 	SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error)
+	// SetProjectDailyBudget sets what a project's runs may spend in a UTC day,
+	// or caps nothing. It fails with FAILED_PRECONDITION for a project
+	// config.yaml lists, whose daily budget only config.yaml sets, with NOT_FOUND
+	// for one that is not connected, and with INVALID_ARGUMENT for a budget that
+	// sets no unit or one below zero.
+	SetProjectDailyBudget(context.Context, *connect.Request[v1.SetProjectDailyBudgetRequest]) (*connect.Response[v1.SetProjectDailyBudgetResponse], error)
 	// SetProjectAutoMerge lets Jidoka merge a project's pull requests, or puts the
 	// project in observe mode, where a person merges them. It fails with
 	// FAILED_PRECONDITION for a project config.yaml lists, whose auto-merge only
@@ -314,6 +341,12 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(setupServiceMethods.ByName("SetProjectHome")),
 		connect.WithHandlerOptions(opts...),
 	)
+	setupServiceSetProjectDailyBudgetHandler := connect.NewUnaryHandler(
+		SetupServiceSetProjectDailyBudgetProcedure,
+		svc.SetProjectDailyBudget,
+		connect.WithSchema(setupServiceMethods.ByName("SetProjectDailyBudget")),
+		connect.WithHandlerOptions(opts...),
+	)
 	setupServiceSetProjectAutoMergeHandler := connect.NewUnaryHandler(
 		SetupServiceSetProjectAutoMergeProcedure,
 		svc.SetProjectAutoMerge,
@@ -357,6 +390,8 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 			setupServiceSetProjectCapHandler.ServeHTTP(w, r)
 		case SetupServiceSetProjectHomeProcedure:
 			setupServiceSetProjectHomeHandler.ServeHTTP(w, r)
+		case SetupServiceSetProjectDailyBudgetProcedure:
+			setupServiceSetProjectDailyBudgetHandler.ServeHTTP(w, r)
 		case SetupServiceSetProjectAutoMergeProcedure:
 			setupServiceSetProjectAutoMergeHandler.ServeHTTP(w, r)
 		case SetupServiceRemoveProjectProcedure:
@@ -390,6 +425,10 @@ func (UnimplementedSetupServiceHandler) SetProjectCap(context.Context, *connect.
 
 func (UnimplementedSetupServiceHandler) SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.SetupService.SetProjectHome is not implemented"))
+}
+
+func (UnimplementedSetupServiceHandler) SetProjectDailyBudget(context.Context, *connect.Request[v1.SetProjectDailyBudgetRequest]) (*connect.Response[v1.SetProjectDailyBudgetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.SetupService.SetProjectDailyBudget is not implemented"))
 }
 
 func (UnimplementedSetupServiceHandler) SetProjectAutoMerge(context.Context, *connect.Request[v1.SetProjectAutoMergeRequest]) (*connect.Response[v1.SetProjectAutoMergeResponse], error) {

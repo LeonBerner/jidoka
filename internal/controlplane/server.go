@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
@@ -327,11 +328,14 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 			}
 			return tk, created, err
 		},
-		Trackers:     func() []tracker.Tracker { return server.trackers() },
-		Home:         func(ctx context.Context, repo string) (string, error) { return server.projectHome(ctx, repo) },
-		Projects:     func(ctx context.Context, repo string) ([]string, error) { return server.homeProjects(ctx, repo) },
-		ProjectCaps:  func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
-		AutoMerges:   func(ctx context.Context, repo string) (bool, error) { return server.projectAutoMerge(ctx, repo) },
+		Trackers:    func() []tracker.Tracker { return server.trackers() },
+		Home:        func(ctx context.Context, repo string) (string, error) { return server.projectHome(ctx, repo) },
+		Projects:    func(ctx context.Context, repo string) ([]string, error) { return server.homeProjects(ctx, repo) },
+		ProjectCaps: func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
+		AutoMerges:  func(ctx context.Context, repo string) (bool, error) { return server.projectAutoMerge(ctx, repo) },
+		DailyBudgets: func(ctx context.Context, job jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
+			return server.dailyBudgets(ctx, job)
+		},
 		Lessons:      stores.Lessons,
 		MayStartJobs: mayStartJobs(stores.Identity),
 		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {

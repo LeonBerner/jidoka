@@ -304,8 +304,15 @@ What a job may spend over its runs, in tokens, US dollars or both, set with `bud
 pipeline. A step's own `budget:` caps that step in one run. A job's spend counts from when it
 was created, or from when a person last replied or ran it again, across its retries and PR
 Steward's runs. A job that goes over fails as **over budget**, never retries by itself, and a
-person runs it again with a higher budget.
+person runs it again with a higher budget. An automation's `budget:` sets its jobs' in place of
+the pipeline's.
 _Avoid_: quota, cost cap (a provider's spend limit is its own)
+
+**Daily budget**:
+What all the runs of a project, or of an automation's jobs, may spend in a UTC day, set with
+`daily_budget`. A run counts on the day it ends. A run that would start past it fails its job as
+**over budget**.
+_Avoid_: daily cap (a **project cap** counts jobs, not spend), quota
 
 **Project cap**:
 How many of a project's jobs may run at once, set with `max_running_jobs`. A job holds one of

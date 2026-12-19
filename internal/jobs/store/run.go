@@ -422,3 +422,11 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 	}
 	return updated, moved, nil
 }
+
+// JobsByID is the jobs ids names that exist, in no order.
+func (s *Store) JobsByID(ctx context.Context, ids []string) ([]Job, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return toJobs(s.pool.ListJobsByID(ctx, names(ids)))
+}

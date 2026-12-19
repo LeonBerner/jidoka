@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
@@ -22,6 +23,10 @@ type Project struct {
 	// pass, its review is clean and the merge gate approves it at low risk.
 	// Off is observe mode, where a person merges every pull request.
 	AutoMerge bool `yaml:"auto_merge"`
+	// DailyBudget caps what the project's runs may spend in a UTC day, in
+	// tokens, US dollars or both. A run that would start past it fails its
+	// job as over budget. Nil caps nothing.
+	DailyBudget *runnerv1.Budget `yaml:"daily_budget"`
 }
 
 // checkProjects keys each project by the name listed lists it under, and checks
@@ -51,6 +56,14 @@ func checkProjects(projects map[string]Project, listed []string) (map[string]Pro
 		}
 		if limit := project.MaxRunningJobs; limit != nil && *limit < 1 {
 			return nil, fmt.Errorf("projects: %s.max_running_jobs must be at least 1. Leave it out for no cap", name)
+		}
+		if budget := project.DailyBudget; budget != nil {
+			if budget.IsZero() {
+				return nil, fmt.Errorf("projects: %s.daily_budget: give tokens, usd or both. Leave it out for no cap", name)
+			}
+			if err := budget.Validate(); err != nil {
+				return nil, fmt.Errorf("projects: %s.daily_budget: %w", name, err)
+			}
 		}
 		if project.Home = strings.TrimSpace(project.Home); project.Home != "" {
 			home, err := forge.ParseRepo(project.Home)

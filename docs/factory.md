@@ -1623,6 +1623,24 @@ steps:
   [`prices.yaml`](#prices) has no price for its model. Price the model or add `tokens`.
 - A cap acts on what the harness reports, and `usage.json` sits in a directory a step can
   write. A budget stops runaway cost, not an agent that forges its own usage.
+- An [automation](#automations)'s `budget:` caps each job it starts in place of the pipeline's,
+  unit by unit, so a unit it leaves out keeps the pipeline's.
+
+#### Daily budgets
+
+A daily budget caps what many jobs spend together in a UTC day, the day Insights counts by. A
+project takes one with `daily_budget` under [`projects`](configuration.md#control-plane-configyaml) in
+`config.yaml`, or on Settings → Projects for one added there. An automation takes one with
+`daily_budget:` in its file or on the Automations page.
+
+- A run counts once it ends, toward the day it ended in. Every run of the project's jobs counts
+  toward the project's, and every run of the automation's jobs toward the automation's.
+- Before a run starts, the control plane adds up what the day's runs spent. A run that would
+  start at or past either cap does not start, and its job fails as over budget: `Over budget:
+  the project has spent $20.40 of its daily $20.00 today (UTC), so the run did not start.`
+- Runs that started before the cap was reached finish, so the day can end a run or two past it.
+- Raising the daily budget, or the next UTC day, lets the job run again. Run again on a job a
+  daily budget stopped does not offer a higher budget, since the job's own was not the one spent.
 
 ### What a step gets
 
@@ -1730,6 +1748,8 @@ effort: high              # optional; advisor: too, for claude
 runs_on: [linux, gpu]     # optional; adds to the pipeline's runs_on
 vars:                     # optional; pipeline input values (validated against pipeline inputs)
   environment: staging
+budget: { tokens: 300000 }   # optional; caps each job, in place of the pipeline's budget
+daily_budget: { usd: 20 }    # optional; caps all its runs in a UTC day
 ---
 The prompt goes here.
 ```

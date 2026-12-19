@@ -29,6 +29,9 @@ type SavedAutomation struct {
 	harness.Override
 	RunsOn []string          `json:"runs_on,omitempty"`
 	Vars   map[string]string `json:"vars,omitempty"`
+	// Budget and DailyBudget are as on Automation.
+	Budget      *runnerv1.Budget `json:"budget,omitempty"`
+	DailyBudget *runnerv1.Budget `json:"daily_budget,omitempty"`
 	// CreatedBy is the ID of the user the automation acts for: the person
 	// who saved it, or the owner of the token they saved it with. It is empty
 	// for one saved with a token made on the host.
@@ -54,6 +57,12 @@ func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
 	if a.Vars, err = decodeVars(row.Vars); err != nil {
 		return SavedAutomation{}, err
 	}
+	if a.Budget, err = decodeBudget(row.Budget); err != nil {
+		return SavedAutomation{}, err
+	}
+	if a.DailyBudget, err = decodeBudget(row.DailyBudget); err != nil {
+		return SavedAutomation{}, err
+	}
 	if at := parseStamp(row.CreatedAt); at != nil {
 		a.CreatedAt = *at
 	}
@@ -63,20 +72,32 @@ func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
 	return a, nil
 }
 
-// stored checks a and returns its runs_on and vars as the database keeps them.
-func (a SavedAutomation) stored() (runsOn, vars string, err error) {
+// storedAutomation is what the database keeps of a saved automation's
+// columns that are not plain text.
+type storedAutomation struct {
+	runsOn, vars, budget, dailyBudget string
+}
+
+// stored checks a and returns the columns the database keeps for it.
+func (a SavedAutomation) stored() (storedAutomation, error) {
 	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
-		return "", "", err
+		return storedAutomation{}, err
 	}
 	labels, err := config.NormalizeLabels(a.RunsOn)
 	if err != nil {
-		return "", "", fmt.Errorf("runs_on: %w", err)
+		return storedAutomation{}, fmt.Errorf("runs_on: %w", err)
 	}
-	vars, err = encodeVars(a.Vars)
-	if err != nil {
-		return "", "", err
+	stored := storedAutomation{runsOn: strings.Join(labels, ",")}
+	if stored.vars, err = encodeVars(a.Vars); err != nil {
+		return storedAutomation{}, err
 	}
-	return strings.Join(labels, ","), vars, nil
+	if stored.budget, err = encodeBudget("budget", a.Budget); err != nil {
+		return storedAutomation{}, err
+	}
+	if stored.dailyBudget, err = encodeBudget("daily_budget", a.DailyBudget); err != nil {
+		return storedAutomation{}, err
+	}
+	return stored, nil
 }
 
 func (s *Store) Automations(ctx context.Context) ([]SavedAutomation, error) {
@@ -107,26 +128,28 @@ func (s *Store) Automation(ctx context.Context, name string) (SavedAutomation, e
 
 // CreateAutomation returns ErrAutomationExists when the name is taken.
 func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedAutomation, error) {
-	runsOn, vars, err := a.stored()
+	stored, err := a.stored()
 	if err != nil {
 		return SavedAutomation{}, err
 	}
 	err = s.pool.InsertAutomation(ctx, sqlitedb.InsertAutomationParams{
-		Name:       a.Name,
-		Repo:       a.Repo,
-		BaseBranch: a.BaseBranch,
-		Pipeline:   a.Pipeline,
-		Prompt:     a.Prompt,
-		Schedule:   a.Schedule,
-		Timezone:   a.Timezone,
-		Harness:    a.Harness,
-		Model:      a.Model,
-		Effort:     a.Effort,
-		Advisor:    a.Advisor,
-		RunsOn:     runsOn,
-		Vars:       vars,
-		CreatedBy:  a.CreatedBy,
-		Now:        database.Stamp(s.now()),
+		Name:        a.Name,
+		Repo:        a.Repo,
+		BaseBranch:  a.BaseBranch,
+		Pipeline:    a.Pipeline,
+		Prompt:      a.Prompt,
+		Schedule:    a.Schedule,
+		Timezone:    a.Timezone,
+		Harness:     a.Harness,
+		Model:       a.Model,
+		Effort:      a.Effort,
+		Advisor:     a.Advisor,
+		RunsOn:      stored.runsOn,
+		Vars:        stored.vars,
+		Budget:      stored.budget,
+		DailyBudget: stored.dailyBudget,
+		CreatedBy:   a.CreatedBy,
+		Now:         database.Stamp(s.now()),
 	})
 	if database.IsUniqueViolation(err) {
 		return SavedAutomation{}, ErrAutomationExists
@@ -137,26 +160,28 @@ func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 }
 
 func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedAutomation, error) {
-	runsOn, vars, err := a.stored()
+	stored, err := a.stored()
 	if err != nil {
 		return SavedAutomation{}, err
 	}
 	updated, err := s.pool.UpdateAutomation(ctx, sqlitedb.UpdateAutomationParams{
-		Repo:       a.Repo,
-		BaseBranch: a.BaseBranch,
-		Pipeline:   a.Pipeline,
-		Prompt:     a.Prompt,
-		Schedule:   a.Schedule,
-		Timezone:   a.Timezone,
-		Harness:    a.Harness,
-		Model:      a.Model,
-		Effort:     a.Effort,
-		Advisor:    a.Advisor,
-		RunsOn:     runsOn,
-		Vars:       vars,
-		CreatedBy:  a.CreatedBy,
-		UpdatedAt:  database.Stamp(s.now()),
-		Name:       a.Name,
+		Repo:        a.Repo,
+		BaseBranch:  a.BaseBranch,
+		Pipeline:    a.Pipeline,
+		Prompt:      a.Prompt,
+		Schedule:    a.Schedule,
+		Timezone:    a.Timezone,
+		Harness:     a.Harness,
+		Model:       a.Model,
+		Effort:      a.Effort,
+		Advisor:     a.Advisor,
+		RunsOn:      stored.runsOn,
+		Vars:        stored.vars,
+		Budget:      stored.budget,
+		DailyBudget: stored.dailyBudget,
+		CreatedBy:   a.CreatedBy,
+		UpdatedAt:   database.Stamp(s.now()),
+		Name:        a.Name,
 	})
 	if err != nil {
 		return SavedAutomation{}, err

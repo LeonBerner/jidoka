@@ -22,6 +22,11 @@ type Automation struct {
 	Vars   map[string]string
 	Prompt string
 	Cron   *triggers.Cron
+	// Budget caps each of the automation's jobs in place of its pipeline's
+	// budget, unit by unit, and DailyBudget all its runs in a UTC day. Nil caps
+	// nothing.
+	Budget      *runnerv1.Budget
+	DailyBudget *runnerv1.Budget
 }
 
 const frontMatterFence = "---\n"
@@ -35,13 +40,15 @@ func parseAutomation(name, body string) (Automation, error) {
 		return Automation{}, errors.New("front matter is not closed with ---")
 	}
 	var settings struct {
-		Schedule   string            `yaml:"schedule"`
-		Timezone   string            `yaml:"timezone"`
-		Repo       string            `yaml:"repo"`
-		BaseBranch string            `yaml:"base_branch"`
-		Pipeline   string            `yaml:"pipeline"`
-		RunsOn     []string          `yaml:"runs_on"`
-		Vars       map[string]string `yaml:"vars"`
+		Schedule    string            `yaml:"schedule"`
+		Timezone    string            `yaml:"timezone"`
+		Repo        string            `yaml:"repo"`
+		BaseBranch  string            `yaml:"base_branch"`
+		Pipeline    string            `yaml:"pipeline"`
+		RunsOn      []string          `yaml:"runs_on"`
+		Vars        map[string]string `yaml:"vars"`
+		Budget      *budgetYAML       `yaml:"budget"`
+		DailyBudget *budgetYAML       `yaml:"daily_budget"`
 
 		overrideYAML `yaml:",inline"`
 	}
@@ -66,6 +73,14 @@ func parseAutomation(name, body string) (Automation, error) {
 	if strings.TrimSpace(prompt) == "" {
 		return Automation{}, errors.New("prompt is empty")
 	}
+	budget, err := parseBudget("budget", settings.Budget)
+	if err != nil {
+		return Automation{}, err
+	}
+	daily, err := parseBudget("daily_budget", settings.DailyBudget)
+	if err != nil {
+		return Automation{}, err
+	}
 	var cron *triggers.Cron
 	schedule := strings.TrimSpace(settings.Schedule)
 	timezone := strings.TrimSpace(settings.Timezone)
@@ -83,14 +98,16 @@ func parseAutomation(name, body string) (Automation, error) {
 		vars = maps.Clone(settings.Vars)
 	}
 	return Automation{
-		Name:       name,
-		Repo:       settings.Repo,
-		BaseBranch: settings.BaseBranch,
-		Pipeline:   pipeline,
-		Override:   override,
-		RunsOn:     runsOn,
-		Vars:       vars,
-		Prompt:     strings.TrimSpace(prompt),
-		Cron:       cron,
+		Name:        name,
+		Repo:        settings.Repo,
+		BaseBranch:  settings.BaseBranch,
+		Pipeline:    pipeline,
+		Override:    override,
+		RunsOn:      runsOn,
+		Vars:        vars,
+		Prompt:      strings.TrimSpace(prompt),
+		Cron:        cron,
+		Budget:      budget,
+		DailyBudget: daily,
 	}, nil
 }

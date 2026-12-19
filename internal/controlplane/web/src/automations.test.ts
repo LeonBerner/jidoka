@@ -45,17 +45,19 @@ test("runAutomationRequest overrides only the fields the run changed", () => {
 });
 
 test("automationSpec and canSaveAutomation handle manual and scheduled forms", () => {
-  const form = (fields = {}) => ({ name: "audit", repository: "o/r", baseBranch: "", pipeline: "default", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "Go", ...fields });
+  const form = (fields = {}) => ({ name: "audit", repository: "o/r", baseBranch: "", pipeline: "default", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
   expect(canSaveAutomation(form({ name: "" }))).toBe(false);
   expect(canSaveAutomation(form({ name: "" }), { requireName: false })).toBe(true);
   expect(canSaveAutomation(form())).toBe(true);
 
-  const spec = (fields = {}) => ({ repository: "owner/app", baseBranch: "", pipeline: "default", prompt: "Audit", schedule: "", timezone: "", harness: "", model: "", effort: "", advisor: "", runsOn: [], inputs: {}, ...fields });
+  const spec = (fields = {}) => ({ repository: "owner/app", baseBranch: "", pipeline: "default", prompt: "Audit", schedule: "", timezone: "", harness: "", model: "", effort: "", advisor: "", runsOn: [], inputs: {}, budget: undefined, dailyBudget: undefined, ...fields });
   expect(automationSpec(form({ repository: "owner/app", harness: "codex", model: "gpt-5-codex", prompt: " Audit " })), "a form without a schedule has no timezone").toStrictEqual(spec({ harness: "codex", model: "gpt-5-codex" }));
   expect(automationSpec(form({ repository: "owner/app", schedule: "0 9 * * *", timezone: "", prompt: "Audit" }))).toStrictEqual(spec({ schedule: "0 9 * * *", timezone: "UTC" }));
   expect(automationSpec(form({ repository: "owner/app", prompt: "Audit" }), { runsOn: ["gpu", "vpc"] }), "saving keeps the labels the form does not edit").toStrictEqual(spec({ runsOn: ["gpu", "vpc"] }));
   expect(automationSpec(form({ repository: "owner/app", baseBranch: " release/2.0 ", prompt: "Audit" }))).toStrictEqual(spec({ baseBranch: "release/2.0" }));
   expect(automationSpec(form({ repository: "owner/app", baseBranch: "  ", prompt: "Audit" }))).toStrictEqual(spec());
+  expect(automationSpec(form({ repository: "owner/app", prompt: "Audit", budget: { tokens: "300000", usd: "" }, dailyBudget: { tokens: "", usd: "20" } })), "a unit left empty stays unset").toStrictEqual(spec({ budget: { tokens: 300000n }, dailyBudget: { usd: 20 } }));
+  expect(canSaveAutomation(form({ dailyBudget: { tokens: "", usd: "-1" } })), "a budget below zero").toBe(false);
 
   const now = Date.parse("2026-11-29T12:00:00Z");
   expect([...onlineHarnessSet([
@@ -71,7 +73,7 @@ test("automation helpers validate, serialize, and override pipeline inputs", () 
     { name: "environment", description: "Env", default: undefined, required: true },
     { name: "region", description: "Region", default: "us-east-1", required: false },
   ];
-  const form = (inputs: Record<string, string>, fields = {}) => ({ name: "deploy", repository: "o/r", baseBranch: "", pipeline: "deploy", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs, prompt: "Go", ...fields });
+  const form = (inputs: Record<string, string>, fields = {}) => ({ name: "deploy", repository: "o/r", baseBranch: "", pipeline: "deploy", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
   expect(canSaveAutomation(form({ environment: "", region: "us-east-1" }), { pipelineInputs: declared })).toBe(false);
   expect(canSaveAutomation(form({ environment: "staging", region: "us-east-1" }), { pipelineInputs: declared })).toBe(true);
   expect(automationSpec(form({ environment: "staging" }), { pipelineInputs: declared }).inputs).toStrictEqual({ environment: "staging", region: "us-east-1" });
