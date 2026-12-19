@@ -179,6 +179,8 @@ retry:
   the job again, counts PR Steward's retries from zero too.
 - A run whose push was [held](#push-guard) never retries, because the same change would be
   held again. A person decides at once.
+- A run that went over its [budget](#budgets) never retries, because a retry would spend it
+  again. The job lands in Home's inbox, and a person runs it again with a higher budget.
 - A run the control plane refused (its pipeline is gone, its checkpoint cannot be read, it has
   no token), a run whose agent reported `failed`, and an automated job that reached a gate with
   no timeout never retry.
@@ -1543,6 +1545,47 @@ Prices are part of the factory a run keeps when it is queued, so a reload never 
 that is waiting. A model priced twice, a price below zero and a row with no `input` or `output`
 stop the factory from loading.
 
+### Budgets
+
+A budget caps what a job may spend, so a job that runs with nobody watching, such as an
+automation's or PR Steward's, costs at most one budget. Give it in tokens, US dollars or both:
+
+```yaml
+# pipelines/default.yaml
+budget:
+  tokens: 2000000     # every agent's input and output tokens
+  usd: 10             # what the agents cost
+steps:
+  - name: implement
+    run: jidoka agent claude --prompt implement
+    budget: { tokens: 500000 }   # this step, in one run
+```
+
+- A pipeline's `budget:` caps the job: everything its runs spend, from when it was created or
+  when a person last replied or ran it again. Retries and PR Steward's runs spend from the same
+  budget. A step's `budget:` caps that step in each run. A gate or a trigger runs no agent, so it
+  takes no budget.
+- A pipeline that `extends` another inherits its budget, and each unit it sets replaces the
+  base's. A step that overrides one inherits the base step's budget the same way.
+- Before each step, the runner sets `JIDOKA_BUDGET` to what the step may still spend: the
+  smaller of the step's budget and what is left of the job's. `jidoka agent` stops an agent as
+  soon as its running total passes that, and prints `Stopped: over budget (2.1M tokens of 2M
+  tokens)`. Claude Code, Pi and an `acp` agent report as they go, so they stop mid-turn. Codex
+  and agy report at the end of a turn, so a step can go over by one turn.
+- After each step, the runner adds up what it spent. A step past either cap fails the run
+  there, even when its command succeeded, and saves the workspace as any failed step does. The
+  job fails as over budget and never [retries](#retries). Its log and Home say what it spent
+  against which cap, such as `Over budget: implement spent 2.1M tokens of the job's 2M tokens.`
+- A job whose budget is already spent fails before its next run starts.
+- Run again on the job page or in Home offers a higher budget, filled in at twice the cap it
+  hit, and carries on from the step that went over. The job keeps that budget for its later
+  runs. A step's own budget comes from the pipeline, so only a change there raises it.
+- A dollar cap holds only an agent whose cost is known. `jidoka agent` refuses to start an
+  agent under a dollars-only budget when its harness reports no cost and
+  [`prices.yaml`](#prices) has no price for its model. Price the model or add `tokens`.
+- A cap acts on what the harness reports, and `usage.json` sits in a directory a step can
+  write. A budget stops runaway cost, not an agent that forges its own usage.
+
 ### What a step gets
 
 | Variable | Value |
@@ -1580,6 +1623,7 @@ stop the factory from loading.
 | `JIDOKA_ADVISOR` | Effective advisor override for the step, set and read the same way |
 | `JIDOKA_PUSH_GUARD` | The pipeline's [push guard](#push-guard) as JSON, for `jidoka push` |
 | `JIDOKA_PRICES` | The factory's [prices](#prices) as JSON, or empty when it has none, for `jidoka agent` |
+| `JIDOKA_BUDGET` | What the step may still spend as JSON, such as `{"tokens":400000}`, for `jidoka agent`. Unset when no [budget](#budgets) caps it |
 | `JIDOKA_SECRET_NAMES` | The names in the runner's `env` list, separated by commas. `jidoka push` holds a change that carries one's value |
 | `JIDOKA_PUSH_ALLOWED_BY` | Who allowed the held push, set only on the step the job resumes from |
 | `JIDOKA_AUTO_MERGE` | `"true"` or `"false"`, from the project's `auto_merge` when the run starts, and always `"false"` on an eval job |

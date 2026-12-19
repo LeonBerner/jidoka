@@ -16,6 +16,7 @@ import { canDecideGates } from "../inbox";
 import { formatCountdown } from "../job/gate-panel";
 import { AllowPushButton, Findings } from "../job/held-push";
 import { MergeButton } from "../job/merge-gate";
+import { overBudgetLine, RaiseBudgetButton } from "../job/over-budget";
 import { useGateDecision } from "../job/use-gate-decision";
 import { mergeGateRisk, mergesFromJidoka } from "../jobs";
 import { errorText } from "../query";
@@ -127,6 +128,22 @@ function PushRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
+function BudgetRow({ job, now }: { job: Job; now: number }) {
+  const over = job.overBudget;
+  if (!over) return null;
+  return <div role="listitem" data-inbox-budget={job.id} className="flex gap-3 px-4 py-3">
+    <StatusIcon state="attention" className="mt-0.5" />
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-1">
+        <JobTitle job={job} at={job.updatedAt} now={now} />
+        <Meta>{[<StateWord key="state" state="attention">Over budget</StateWord>, job.repository, job.pipeline, job.createdBy && `by ${job.createdBy}`]}</Meta>
+      </div>
+      <p className="max-w-(--size-prose) text-sm text-pretty text-text-primary">{overBudgetLine(over)}</p>
+      <div className="flex flex-wrap items-center gap-2"><RaiseBudgetButton job={job} over={over} fromStep={over.step} /></div>
+    </div>
+  </div>;
+}
+
 // The step a job stopped at, and why, show once its runs are read.
 function FailedRow({ row, now }: { row: Extract<NeedsYouRow, { kind: "failed" }>; now: number }) {
   const { job, failure, loading } = row;
@@ -171,6 +188,7 @@ function Row({ row, now }: { row: NeedsYouRow; now: number }) {
   if (row.kind === "failed") return <FailedRow row={row} now={now} />;
   if (row.kind === "gate") return <GateRow job={row.job} now={now} />;
   if (row.kind === "push") return <PushRow job={row.job} now={now} />;
+  if (row.kind === "budget") return <BudgetRow job={row.job} now={now} />;
   return <HoldRow job={row.job} now={now} />;
 }
 
@@ -182,7 +200,7 @@ function Empty({ role }: { role?: UserRole }) {
     </EmptyState>;
   }
   return <EmptyState title="Nothing waits on you" figure="needs-you" action={action}>
-    Jobs paused at a gate you can approve, pull requests held for a person to merge, held pushes, and jobs you started that failed this week show up here.
+    Jobs paused at a gate you can approve, pull requests held for a person to merge, held pushes, jobs over budget, and jobs you started that failed this week show up here.
   </EmptyState>;
 }
 

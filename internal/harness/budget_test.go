@@ -1,0 +1,183 @@
+package harness
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+)
+
+// meterTokens collects the token totals a formatter reports as it goes.
+func meterTokens(totals *[]int64) Meter {
+	return func(usage Usage) { *totals = append(*totals, usage.Tokens) }
+}
+
+func TestEachFormatterReportsARunningTotal(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		format Formatter
+		stream string
+		want   []int64
+	}{
+		{"codex", func(r io.Reader, w io.Writer, cwd string, m Meter) (*Usage, error) {
+			return formatCodex(r, w, cwd, m, steppingClock())
+		},
+			`{"type":"turn.completed","usage":{"input_tokens":100,"output_tokens":10}}` + "\n" + `{"type":"turn.completed","usage":{"input_tokens":50,"output_tokens":5}}` + "\n",
+			[]int64{110, 165}},
+		{"pi", func(r io.Reader, w io.Writer, cwd string, m Meter) (*Usage, error) {
+			return formatPi(r, w, cwd, m, steppingClock())
+		},
+			`{"type":"message_end","message":{"role":"assistant","usage":{"input":10,"output":5,"cost":{"total":0.1}}}}` + "\n" + `{"type":"message_end","message":{"role":"assistant","usage":{"input":20,"output":5,"cost":{"total":0.2}}}}` + "\n",
+			[]int64{15, 40}},
+		{"agy", func(r io.Reader, w io.Writer, cwd string, m Meter) (*Usage, error) {
+			return formatAgy(r, w, cwd, m, steppingClock())
+		},
+			`{"event":"result","result":{"status":"SUCCESS","num_turns":1,"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}}` + "\n",
+			[]int64{15}},
+		// One message comes in several events with one ID, so it counts once,
+		// at its latest usage, and the result gives the turn's total.
+		{"claude", func(r io.Reader, w io.Writer, cwd string, m Meter) (*Usage, error) {
+			return formatClaude(r, w, cwd, m, steppingClock())
+		},
+			`{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"output_tokens":1},"content":[{"type":"text","text":"a"}]}}` + "\n" +
+				`{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"output_tokens":20},"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}` + "\n" +
+				`{"type":"assistant","message":{"id":"m2","usage":{"input_tokens":30,"output_tokens":3,"cache_read_input_tokens":200},"content":[{"type":"text","text":"b"}]}}` + "\n" +
+				`{"type":"result","subtype":"success","total_cost_usd":0.5,"usage":{"input_tokens":130,"output_tokens":23,"cache_read_input_tokens":200}}` + "\n",
+			[]int64{101, 120, 353, 353}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var totals []int64
+			if _, err := tc.format(strings.NewReader(tc.stream), io.Discard, "/work", meterTokens(&totals)); err != nil {
+				t.Fatal(err)
+			}
+			if !equalInts(totals, tc.want) {
+				t.Fatalf("totals = %v, want %v", totals, tc.want)
+			}
+		})
+	}
+}
+
+func equalInts(a, b []int64) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// A Claude Code turn cut off before its result reports what its messages
+// spent, with the cost unknown.
+func TestAClaudeTurnCutOffKeepsWhatItsMessagesSpent(t *testing.T) {
+	stream := `{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"output_tokens":20},"content":[]}}` + "\n"
+	usage, err := formatClaude(strings.NewReader(stream), io.Discard, "", nil, steppingClock())
+	if err != nil || usage == nil || usage.Tokens != 120 || !usage.CostUnknown {
+		t.Fatalf("usage = %+v, err = %v", usage, err)
+	}
+}
+
+func TestACPReportsTheCostOfEachUsageUpdate(t *testing.T) {
+	var costs []float64
+	log := &acpLog{w: io.Discard, meter: func(u Usage) { costs = append(costs, u.Cost) }, calls: newToolLog(steppingClock()), open: map[string]*acpToolCall{}, tasks: map[string]*acpTask{}}
+	for _, amount := range []string{"0.1", "0.25"} {
+		var update acpUpdate
+		if err := json.Unmarshal([]byte(`{"sessionUpdate":"usage_update","cost":{"amount":`+amount+`,"currency":"USD"}}`), &update); err != nil {
+			t.Fatal(err)
+		}
+		if err := log.update(update); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(costs) != 2 || costs[0] != 0.1 || costs[1] != 0.25 {
+		t.Fatalf("costs = %v", costs)
+	}
+}
+
+// fakeCodex is a codex that reports spending tokens in one turn, then works
+// on until it is stopped.
+func fakeCodex(t *testing.T, tokens string) string {
+	t.Helper()
+	program := filepath.Join(t.TempDir(), "codex")
+	stream := `{"type":"turn.completed","usage":{"input_tokens":` + tokens + `,"output_tokens":0}}`
+	script := "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '" + stream + "'\nexec sleep 30\n"
+	if err := os.WriteFile(program, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return program
+}
+
+var noACP = func(string) (string, error) { return "", errors.New("not found") }
+
+// An agent that goes past what its step may still spend is stopped at once,
+// and the step's usage holds what it spent, so the runner finds it over.
+func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
+	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	limit := int64(2000000)
+	agent := Agent{Name: "implement", Harness: "codex", Program: fakeCodex(t, "2100000"), Budget: &runnerv1.Budget{Tokens: &limit}}
+	var out bytes.Buffer
+	started := time.Now()
+	code, err := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP)
+	if err != nil || code == 0 {
+		t.Fatalf("code = %d, err = %v", code, err)
+	}
+	if elapsed := time.Since(started); elapsed > 20*time.Second {
+		t.Fatalf("the agent ran on for %s", elapsed)
+	}
+	if !strings.Contains(out.String(), "Stopped: over budget (2.1M tokens of 2M tokens)") {
+		t.Fatalf("output = %q", out.String())
+	}
+	if usage := readUsage(usagePath); usage.Tokens != 2100000 {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
+// The budget is the step's, so what an earlier agent in the step spent counts.
+func TestAnEarlierAgentInTheStepCountsAgainstTheBudget(t *testing.T) {
+	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	writeUsage(usagePath, Usage{Tokens: 900})
+	limit := int64(1000)
+	agent := Agent{Name: "review", Harness: "codex", Program: fakeCodex(t, "200"), Budget: &runnerv1.Budget{Tokens: &limit}}
+	var out bytes.Buffer
+	if code, _ := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP); code == 0 || !strings.Contains(out.String(), "1.1k tokens of 1k tokens") {
+		t.Fatalf("code = %d, output = %q", code, out.String())
+	}
+}
+
+func TestADollarBudgetAHarnessCannotBeHeldToRefusesTheAgent(t *testing.T) {
+	usd := 5.0
+	dollars := &runnerv1.Budget{USD: &usd}
+	agent := Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: fakeCodex(t, "1"), Budget: dollars}
+	code, err := agent.Run(t.Context(), "system", "task", 0, io.Discard, io.Discard, "", noACP)
+	if code == 0 || err == nil || !strings.Contains(err.Error(), "Codex reports no cost and prices.yaml has no price for gpt-5.2-codex") {
+		t.Fatalf("code = %d, err = %v", code, err)
+	}
+	// A price, or a cap in tokens as well, lets it start.
+	for _, allowed := range []Agent{
+		{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Budget: dollars, Prices: []runnerv1.Price{codexPrice}},
+		{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Budget: &runnerv1.Budget{USD: &usd, Tokens: new(int64(10))}},
+		{Name: "implement", Harness: "claude", Budget: dollars},
+	} {
+		if refusal := allowed.unpriced(mustSpec(t, allowed.Harness)); refusal != "" {
+			t.Errorf("%+v: %s", allowed, refusal)
+		}
+	}
+}
+
+func mustSpec(t *testing.T, name string) Spec {
+	t.Helper()
+	spec, ok := specOf(name)
+	if !ok {
+		t.Fatalf("no harness %s", name)
+	}
+	return spec
+}

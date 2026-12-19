@@ -69,6 +69,10 @@ type Completion struct {
 	// ExitUsageLimit, so the job waits for it to reset and resumes at that
 	// step. It is nil for any other end.
 	UsageLimit *UsageLimit `json:"usage_limit,omitempty"`
+	// OverBudget is the cap a step went past, which failed the run at that
+	// step. Its scope is the step's own budget or the run's, ScopeJob. It is
+	// nil for any other end.
+	OverBudget *OverBudget `json:"over_budget,omitempty"`
 }
 
 // Change is the committed difference between a job's branch and the commit it

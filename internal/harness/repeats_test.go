@@ -21,7 +21,7 @@ func claudeCall(id int, name, input, result string, failed bool) string {
 func formatClaudeStream(t *testing.T, stream string) (*Usage, string) {
 	t.Helper()
 	var out strings.Builder
-	usage, err := formatClaude(strings.NewReader(stream), &out, "/work", steppingClock())
+	usage, err := formatClaude(strings.NewReader(stream), &out, "/work", nil, steppingClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,20 +194,20 @@ func TestEveryHarnessFindsRepeats(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			formats := map[string]func(io.Reader, io.Writer, string) (*Usage, error){
-				"codex": func(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
-					return formatCodex(r, w, cwd, steppingClock())
+			formats := map[string]Formatter{
+				"codex": func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+					return formatCodex(r, w, cwd, meter, steppingClock())
 				},
-				"pi": func(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
-					return formatPi(r, w, cwd, steppingClock())
+				"pi": func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+					return formatPi(r, w, cwd, meter, steppingClock())
 				},
-				"agy": func(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
-					return formatAgy(r, w, cwd, steppingClock())
+				"agy": func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+					return formatAgy(r, w, cwd, meter, steppingClock())
 				},
 			}
 			harness, _, _ := strings.Cut(test.name, " ")
 			var log strings.Builder
-			usage, err := formats[harness](strings.NewReader(test.stream), &log, "/work")
+			usage, err := formats[harness](strings.NewReader(test.stream), &log, "/work", nil)
 			if err != nil || usage == nil {
 				t.Fatalf("usage = %+v, err = %v", usage, err)
 			}

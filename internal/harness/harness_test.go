@@ -146,7 +146,7 @@ not json at all
 
 func TestCodexFormatTurnsEventsIntoLines(t *testing.T) {
 	var out bytes.Buffer
-	usage, err := Codex{}.Format(strings.NewReader(codexStream), &out, "/work")
+	usage, err := Codex{}.Format(strings.NewReader(codexStream), &out, "/work", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ const piStream = `{"type":"agent_start"}
 
 func TestPiFormatTurnsEventsIntoLines(t *testing.T) {
 	var out bytes.Buffer
-	usage, err := Pi{}.Format(strings.NewReader(piStream), &out, "/work")
+	usage, err := Pi{}.Format(strings.NewReader(piStream), &out, "/work", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ not json at all
 
 func TestAgyFormatTurnsEventsIntoLines(t *testing.T) {
 	var out bytes.Buffer
-	usage, err := Agy{}.Format(strings.NewReader(agyStream), &out, "/work")
+	usage, err := Agy{}.Format(strings.NewReader(agyStream), &out, "/work", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ a warning line
 {"event":"step_update","step_update":{"state":"ACTIVE","step_type":"agent_response","text_delta":" answer"}}
 {"event":"result","result":{"status":"ERROR","error":{"message":"authentication required"},"usage":{"total_tokens":10}}}
 `
-	usage, err := Agy{}.Format(strings.NewReader(stream), &out, "/work")
+	usage, err := Agy{}.Format(strings.NewReader(stream), &out, "/work", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

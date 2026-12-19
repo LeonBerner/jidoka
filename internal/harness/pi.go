@@ -54,11 +54,11 @@ type piEvent struct {
 
 var piEvents = map[string]bool{"agent_start": true, "agent_end": true, "turn_start": true, "turn_end": true, "message_start": true, "message_update": true, "message_end": true, "tool_execution_start": true, "tool_execution_update": true, "tool_execution_end": true}
 
-func (Pi) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
-	return formatPi(r, w, cwd, time.Now)
+func (Pi) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+	return formatPi(r, w, cwd, meter, time.Now)
 }
 
-func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
+func formatPi(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	turns := 0
 	calls := newToolLog(now)
@@ -97,6 +97,7 @@ func formatPi(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usag
 			*usage.CachedInput += u.CacheRead
 			*usage.Output += u.Output
 			usage.Cost += u.Cost.Total
+			metered(meter, usage)
 			var lines []string
 			for _, block := range e.Message.Content {
 				if text := strings.TrimSpace(block.Text); block.Type == "text" && text != "" {

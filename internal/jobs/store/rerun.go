@@ -5,34 +5,76 @@ import (
 	"fmt"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// Rerun works on any job with nothing running: done, failed, cancelled, or
+// Again is how a person runs a job again.
+type Again struct {
+	// FromStep is the step to resume from, in the workspace the job's latest
+	// failed run saved there. Empty runs the whole pipeline again.
+	FromStep string
+	// AllowHeldPush lets the run push what the push guard held at FromStep.
+	AllowHeldPush bool
+	// Budget is the job's budget from now on, in place of its pipeline's. Nil
+	// keeps the budget the job has.
+	Budget *runnerv1.Budget
+}
+
+// RunAgain works on any job with nothing running: done, failed, cancelled, or
 // with its pull request open. A cancelled run that has not stopped yet still
 // counts as running. The request is logged as a comment from by, so the next
 // run sees it. The job acts for actsFor, who by is, from then on; empty leaves
 // who it acts for as it is.
-func (s *Store) Rerun(ctx context.Context, jobID, by string, actsFor jobs.ActsFor) (Job, error) {
-	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, ActsFor: actsFor, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: "Run the job again."}}})
-}
-
-// RerunFromStep resumes a failed job from fromStep using the checkpoint saved
-// by its latest failed run. It returns jobs.ErrNoCheckpoint when the latest run
+//
+// With a FromStep the job resumes from that step using the checkpoint saved by
+// its latest failed run. It returns jobs.ErrNoCheckpoint when the latest run
 // has no saved checkpoint, or jobs.ErrStillWorking when a run is still active.
-func (s *Store) RerunFromStep(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, fromStep string) (Job, error) {
-	fromStep = strings.TrimSpace(fromStep)
-	if fromStep == "" {
+// With AllowHeldPush it returns jobs.ErrNoHeldPush when no push was held at
+// that step.
+func (s *Store) RunAgain(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, again Again) (Job, error) {
+	again.FromStep = strings.TrimSpace(again.FromStep)
+	if again.FromStep == "" && again.AllowHeldPush {
 		return Job{}, ErrInvalidResumeStep
 	}
-	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, ActsFor: actsFor, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: fmt.Sprintf("Retry from step %s.", fromStep)}}, FromStep: fromStep})
+	if again.Budget != nil {
+		if err := again.Budget.Validate(); err != nil {
+			return Job{}, fmt.Errorf("%w: %w", ErrInvalidBudget, err)
+		}
+	}
+	body := "Run the job again."
+	switch {
+	case again.AllowHeldPush:
+		body = fmt.Sprintf("Retry from step %s and allow the held push.", again.FromStep)
+	case again.FromStep != "":
+		body = fmt.Sprintf("Retry from step %s.", again.FromStep)
+	}
+	if again.Budget != nil {
+		body += " Budget: " + again.Budget.String() + "."
+	}
+	return s.runAgain(ctx, jobID, jobs.RunAgain{
+		By: by, ActsFor: actsFor, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: body}},
+		FromStep: again.FromStep, AllowHeldPush: again.AllowHeldPush, Budget: again.Budget,
+	})
 }
 
-// AllowHeldPush is RerunFromStep for a job whose push was held at fromStep. The
-// run pushes what the push guard holds there, and the job records that by let
-// it. It returns jobs.ErrNoHeldPush when no push was held at that step.
+// Rerun is RunAgain for the whole pipeline.
+func (s *Store) Rerun(ctx context.Context, jobID, by string, actsFor jobs.ActsFor) (Job, error) {
+	return s.RunAgain(ctx, jobID, by, actsFor, Again{})
+}
+
+// RerunFromStep is RunAgain from fromStep, which must not be empty.
+func (s *Store) RerunFromStep(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, fromStep string) (Job, error) {
+	if strings.TrimSpace(fromStep) == "" {
+		return Job{}, ErrInvalidResumeStep
+	}
+	return s.RunAgain(ctx, jobID, by, actsFor, Again{FromStep: fromStep})
+}
+
+// AllowHeldPush is RunAgain from fromStep, the step whose push was held,
+// letting the run push it.
 func (s *Store) AllowHeldPush(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, fromStep string) (Job, error) {
-	return s.runAgain(ctx, jobID, jobs.RunAgain{By: by, ActsFor: actsFor, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: fmt.Sprintf("Retry from step %s and allow the held push.", fromStep)}}, FromStep: fromStep, AllowHeldPush: true})
+	return s.RunAgain(ctx, jobID, by, actsFor, Again{FromStep: fromStep, AllowHeldPush: true})
 }
 
 // Reply adds a person's comments to a job's log for its next run, whose prompt

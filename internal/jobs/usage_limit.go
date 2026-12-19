@@ -41,7 +41,7 @@ func waitOutLimit(job Job, e RunEnded, now time.Time) (Job, []Effect, bool) {
 	c := change{state: Working}
 	resumes := e.Checkpoint && e.FailedStep != ""
 	if resumes {
-		c.budget = e.Budget
+		c.timeoutLeft = e.TimeoutLeft
 	}
 	next, effects := move(job, c, now, false)
 	next.Retried[UsageLimit]++

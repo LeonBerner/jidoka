@@ -96,7 +96,7 @@ const (
 // and returns 0 when the agent ended its turn, or 1. The adapter's stderr
 // shows only when the turn fails. When ctx ends, the agent is asked to cancel
 // its turn and has acpExitWait to stop before it is killed.
-func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, now func() time.Time) (int, error) {
+func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, meter Meter, now func() time.Time) (int, error) {
 	alive, kill := context.WithCancel(context.WithoutCancel(ctx))
 	defer kill()
 	process := exec.CommandContext(alive, program, adapter.args...)
@@ -127,7 +127,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		encoder: json.NewEncoder(in),
 		receive: json.NewDecoder(out),
 		now:     now,
-		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, calls: newToolLog(now), open: map[string]*acpToolCall{}, tasks: map[string]*acpTask{}},
+		log:     &acpLog{w: stdout, cwd: cwd, modelMeta: adapter.modelMeta, meter: meter, calls: newToolLog(now), open: map[string]*acpToolCall{}, tasks: map[string]*acpTask{}},
 	}
 	stopWatching := context.AfterFunc(ctx, func() {
 		if session.cancel() {
@@ -523,7 +523,9 @@ type acpLog struct {
 	said      string
 	cwd       string
 	modelMeta string
-	calls     *toolLog
+	// meter is told the session's cost each time a usage_update says it.
+	meter Meter
+	calls *toolLog
 	// open are the tool calls that have not ended, by id.
 	open map[string]*acpToolCall
 	// message is the agent's message so far. It shows when it ends.
@@ -600,6 +602,9 @@ func (l *acpLog) update(u acpUpdate) error {
 	case "usage_update":
 		if u.Cost != nil && (u.Cost.Currency == "USD" || u.Cost.Currency == "") {
 			l.cost = &u.Cost.Amount
+			// Tokens come only with the prompt's answer, so the cost is what
+			// a budget can hold the turn to while it runs.
+			metered(l.meter, &Usage{Cost: *l.cost, Model: l.model})
 		}
 		var model string
 		if l.modelMeta != "" && json.Unmarshal(u.Meta[l.modelMeta], &model) == nil && model != "" {

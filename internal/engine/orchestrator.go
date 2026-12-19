@@ -42,13 +42,7 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 		if err := may(s.ActsFor, "run a job again"); err != nil {
 			return jobstore.Job{}, err
 		}
-		if s.AllowHeldPush {
-			return e.Store.AllowHeldPush(ctx, jobID, s.By, s.ActsFor, s.FromStep)
-		}
-		if s.FromStep == "" {
-			return e.Store.Rerun(ctx, jobID, s.By, s.ActsFor)
-		}
-		return e.Store.RerunFromStep(ctx, jobID, s.By, s.ActsFor, s.FromStep)
+		return e.Store.RunAgain(ctx, jobID, s.By, s.ActsFor, jobstore.Again{FromStep: s.FromStep, AllowHeldPush: s.AllowHeldPush, Budget: s.Budget})
 	case orchestrator.Reply:
 		if err := may(s.ActsFor, "take a reply to a job"); err != nil {
 			return jobstore.Job{}, err

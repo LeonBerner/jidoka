@@ -203,6 +203,21 @@ var Tools = []Tool{
 			"description": "allow_held_push lets the run push what the push guard held, and the job records that the caller allowed it. from_step must be the step in the job's held_push.",
 			"type": "boolean"
 		},
+		"budget": {
+			"additionalProperties": false,
+			"description": "budget is the job's budget from now on, in place of its pipeline's, such as a higher one for a job that went over. It is unset to keep the budget the job has. Each unit must be from 0 up.",
+			"properties": {
+				"tokens": {
+					"description": "tokens is the most tokens the job's agents may use.",
+					"type": "integer"
+				},
+				"usd": {
+					"description": "usd is the most the job's agents may cost, in US dollars.",
+					"type": "number"
+				}
+			},
+			"type": "object"
+		},
 		"from_step": {
 			"description": "from_step is the step to carry on from, in a workspace saved at that step. It is empty to run the whole pipeline again. The latest run must have a checkpoint, and the step must come after checkout and not after the step that failed.",
 			"type": "string"

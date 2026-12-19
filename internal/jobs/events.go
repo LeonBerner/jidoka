@@ -33,9 +33,9 @@ type RunEnded struct {
 	// one. It is empty when the job has no issue to post it on.
 	PRLink string
 	Gate   *Pause
-	// Budget is the run timeout left for the run that resumes after the gate.
-	Budget     *int64
-	PatchSaved bool
+	// TimeoutLeft is the run timeout left for the run that resumes after the gate.
+	TimeoutLeft *int64
+	PatchSaved  bool
 	// PushHeld is set when the run failed because the push guard held its push.
 	PushHeld *PushHeld
 	// Handover is set when the run handed its pull request to the control
@@ -54,10 +54,15 @@ type RunEnded struct {
 	// Retry is how the job retries after a lost runner, a failed run or a
 	// usage limit: as the pipeline the run was queued with says.
 	Retry RetryPolicies
+	// Spent is what the run spent, which counts against the job's budget.
+	Spent runnerv1.Spend
+	// OverBudget is the cap the run went past, or that was spent before it
+	// could start. The job fails and never retries.
+	OverBudget *runnerv1.OverBudget
 	// UsageLimit is the usage limit that stopped the run's failed step,
 	// FailedStep. Checkpoint says the run saved a checkpoint at that step, to
-	// resume from once the limit resets, and Budget is then the run timeout
-	// left. Nil for any other end.
+	// resume from once the limit resets, and TimeoutLeft is then the run
+	// timeout left. Nil for any other end.
 	UsageLimit *Limit
 	FailedStep string
 	Checkpoint bool
@@ -147,6 +152,9 @@ type RunAgain struct {
 	CheckpointRun string
 	// AllowHeldPush lets the push through that the guard held at FromStep.
 	AllowHeldPush bool
+	// Budget, when set, is the job's budget from now on, in place of its
+	// pipeline's, such as a higher one after the job went over.
+	Budget *Budget
 	// Busy says a run of the job, or another job of its automation, is going.
 	Busy bool
 }

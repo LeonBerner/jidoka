@@ -175,7 +175,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 		HumanReviews: j.HumanReviews, MergeGateDecision: j.MergeGateDecision, MergeGateRisk: j.MergeGateRisk,
 		MergeGateReason: j.MergeGateReason, MergeGateAt: j.MergeGateAt, GateAgreed: j.GateAgreed, GateTooLoose: j.GateTooLoose, GateTooStrict: j.GateTooStrict, StewardRetries: j.StewardRetries, ReviewRetries: j.ReviewRetries, PrReadThrough: j.PrReadThrough, RunnerLostRetries: j.RunnerLostRetries,
 		RunFailedRetries: j.RunFailedRetries, UsageLimitRetries: j.UsageLimitRetries, RetryAt: j.RetryAt, UsageLimit: j.UsageLimit, ResumeFromStep: j.ResumeFromStep,
-		ResumeCheckpointRun: j.ResumeCheckpointRun, MergeGateHead: j.MergeGateHead, PushHeld: j.PushHeld, PushAllowedBy: j.PushAllowedBy, HoldsPlace: j.HoldsPlace, Replied: j.Replied, GateStep: j.GateStep, GateMessage: j.GateMessage, GateDetails: j.GateDetails,
+		ResumeCheckpointRun: j.ResumeCheckpointRun, MergeGateHead: j.MergeGateHead, PushHeld: j.PushHeld, PushAllowedBy: j.PushAllowedBy, SpentTokens: j.SpentTokens, SpentUsd: j.SpentUsd, Budget: j.Budget, OverBudget: j.OverBudget, HoldsPlace: j.HoldsPlace, Replied: j.Replied, GateStep: j.GateStep, GateMessage: j.GateMessage, GateDetails: j.GateDetails,
 		GateWaitingSince: j.GateWaitingSince, GateTimeoutAt: j.GateTimeoutAt, GateDecidedBy: j.GateDecidedBy,
 		GateDecidedAt: j.GateDecidedAt, GateDecision: j.GateDecision, GateReason: j.GateReason,
 		RemainingTimeoutMs: j.RemainingTimeoutMs, ParentJobID: j.ParentJobID, MergeSha: j.MergeSha, TraceID: j.TraceID,

@@ -84,6 +84,7 @@ func (p Pipeline) Equal(other Pipeline) bool {
 		retryEqual(p.Retry, other.Retry) &&
 		pushGuardsEqual(p.PushGuard, other.PushGuard) &&
 		p.MergeGateRun == other.MergeGateRun &&
+		runnerv1.BudgetsEqual(p.Budget, other.Budget) &&
 		slices.EqualFunc(p.Steps, other.Steps, stepsEqual)
 }
 
@@ -119,6 +120,7 @@ func stepsEqual(a, b runnerv1.Step) bool {
 		triggersEqual(a.Trigger, b.Trigger) &&
 		a.TimeoutMillis == b.TimeoutMillis &&
 		a.IdleTimeoutMillis == b.IdleTimeoutMillis &&
+		runnerv1.BudgetsEqual(a.Budget, b.Budget) &&
 		stepOverride(a) == stepOverride(b)
 }
 

@@ -74,11 +74,11 @@ var agyCreatedAt = regexp.MustCompile(`(?m)^Created At: .*\n?`)
 // Format copies agy's stream-json events from r to w as readable lines. The
 // agent's text arrives in pieces across a step's updates, so it is written
 // when the step is done.
-func (Agy) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
-	return formatAgy(r, w, cwd, time.Now)
+func (Agy) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+	return formatAgy(r, w, cwd, meter, time.Now)
 }
 
-func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
+func formatAgy(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
 	calls := newToolLog(now)
@@ -142,6 +142,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usa
 					CachedInput: tokens(u.CacheReadTokens),
 					Output:      tokens(u.OutputTokens),
 				}
+				metered(meter, usage)
 			}
 			if e.Result.Status != "SUCCESS" {
 				return []string{"Stopped: " + firstLine(agyError(e), 200)}, true

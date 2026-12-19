@@ -53,7 +53,7 @@ func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingM
 			{Name: "checkout", Kind: "step", State: string(runs.Succeeded)},
 			{Name: gate.Step, Kind: "gate", State: string(runs.Waiting)},
 		},
-	}, jobs.RunEnded{Gate: &pause, Budget: remainingMS}, nil, nil)
+	}, jobs.RunEnded{Gate: &pause, TimeoutLeft: remainingMS}, nil, nil)
 	if err != nil || !transitioned {
 		t.Fatalf("CompleteRun(runs.Waiting) = (%+v, %v, %v)", updated, transitioned, err)
 	}

@@ -4,20 +4,12 @@ Expect: a held push waits for a person: a held push left a working job
 diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 --- a/internal/jobs/decide.go
 +++ b/internal/jobs/decide.go
-@@ -440,15 +440,15 @@
- 		c = outcome(job, e, now)
- 		// The same change would be held again, so a person decides at once.
- 		held = c.state == Failed && e.PushHeld != nil
- 		limited := c.state == Failed && !held && stoppedByLimit(e)
- 		if limited {
- 			if next, effects, waits := waitOutLimit(job, e, now); waits {
- 				return next, effects
- 			}
+@@ -454,7 +454,7 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
  			// Running again before the limit resets would only hit it again.
  			c.message = sentence(c.message) + " " + pastLimit(job, e, now)
  		}
--		if failure, ok := failed(status, c.state); ok && !held && !limited {
-+		if failure, ok := failed(status, c.state); ok && !limited {
+-		if failure, ok := failed(status, c.state, e.OverBudget != nil); ok && !held && !limited {
++		if failure, ok := failed(status, c.state, e.OverBudget != nil); ok && !limited {
  			if next, effects, retried := retryRun(job, c, failure, e.Retry[failure], now); retried {
  				return next, effects
  			}

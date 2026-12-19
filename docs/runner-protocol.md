@@ -135,6 +135,12 @@ it starts no linked job of the run when an entry names a repository other than t
 a project whose home repository that is, a pipeline that is not in the step's `pipelines`, or
 inputs that pipeline does not take, or when there are more than `max`. The run then fails at the
 trigger step.
+`over_budget` says a step went past a [budget](factory.md#budgets) and failed the run there:
+its `scope` (`step` for the step's own budget, `job` for what the request's `budget` left),
+its `unit` (`tokens` or `usd`), the `limit`, what was `spent` against it, and the `step`. A
+`job` cap is in terms of the request's `budget`, and the control plane restates it against the
+job's whole budget. It refuses a completion whose `over_budget` has another scope or unit, or
+an amount below zero, and never retries a run that has one.
 `warm` says how a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces)
 says.
 
@@ -170,7 +176,12 @@ gives it to steps as `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL` and `JIDOKA_
 [warm workspace](#warm-workspaces). `prices` is the factory's
 [price table](factory.md#prices): each model's `input`, `cached_input` and `output` price, in US
 dollars per million tokens. The runner gives it to steps as JSON in `JIDOKA_PRICES`, so
-`jidoka agent` can price an agent whose harness reports no cost.
+`jidoka agent` can price an agent whose harness reports no cost. `budget` is what the job's
+[budget](factory.md#budgets) has left, in `tokens`, `usd` or both, and is absent when nothing
+caps the job. A step's `budget` caps that step in this run. The runner gives each step the
+smaller of the two, less what the run spent before it, as JSON in `JIDOKA_BUDGET`, adds up each
+step's usage when it ends, and fails the run at the first step past either cap, with
+`over_budget` in its completion.
 
 A step in `steps` has `run`, `gate` or `trigger`. A `trigger` names a `pipeline` with its `vars`,
 or a file in `from`, the `pipelines` an entry of that file may ask for, the first being the one an

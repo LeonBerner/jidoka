@@ -33,8 +33,12 @@ pull request they open, and what runners and forges report.
   changes only runs queued after it. Forges and PR Steward's retries are read live
   (`snapshot_test.go`, `retry_test.go`, `overlay_test.go`).
 - A run that cannot go out as it was queued is refused, which fails its job: its pipeline or
-  merge gate run is gone, its timeout budget is spent, no forge token would outlast a step, or
-  its checkpoint, lessons input, issue or replayed pull request cannot be read.
+  merge gate run is gone, it has no run timeout left, no forge token would outlast a step, or
+  its checkpoint, lessons input, issue or replayed pull request cannot be read. A job whose
+  budget its runs have spent is refused as over budget.
+- A job's budget is its pipeline's, with each unit a person set on Run again in place of the
+  pipeline's (`jobBudget`). `Assign` sends what is left of it, and `Complete` restates a `job`
+  cap the runner reports against the whole budget and all the job spent (`budget_test.go`).
 - The control plane picks the commit of the home repository a run reads and records it on the run
   before the run starts, so no step can choose or forge it. Whoever the job acts for must be able to
   read it. A merge gate run gets none, and an eval job the commit its original's first run had

@@ -298,6 +298,14 @@ itself, has no home repository of its own, and each project that uses it names i
 _Avoid_: home (alone in UI copy, where **Home** is a page of the web app, and since a step has a
 home directory too), hub, parent repository
 
+**Budget**:
+What a job may spend over its runs, in tokens, US dollars or both, set with `budget:` on a
+pipeline. A step's own `budget:` caps that step in one run. A job's spend counts from when it
+was created, or from when a person last replied or ran it again, across its retries and PR
+Steward's runs. A job that goes over fails as **over budget**, never retries by itself, and a
+person runs it again with a higher budget.
+_Avoid_: quota, cost cap (a provider's spend limit is its own)
+
 **Project cap**:
 How many of a project's jobs may run at once, set with `max_running_jobs`. A job holds one of
 its project's places from when a runner claims its run until it stops working or waiting at a

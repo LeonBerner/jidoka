@@ -18,7 +18,7 @@ sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
 
 `TestDecideHoldsOnEveryBoundedSequence` in `internal/jobs/search_test.go` searches every
 sequence of events a job can take, breadth first from a new job, and calls the real
-`jobs.Decide` at each step. It checks seven properties on every step. Because it calls the code
+`jobs.Decide` at each step. It checks eight properties on every step. Because it calls the code
 it checks, a change to `Decide` that breaks a property fails here.
 
 ## Properties
@@ -60,6 +60,11 @@ it checks, a change to `Decide` that breaks a property fails here.
   the job again from the step that held it lets the push through (`Job.PushAllowedBy`), and only for
   that run and its retries. Harm if broken: a change a person never saw reaches the forge, or the
   job burns its retries on a push that is held each time.
+- **A run over budget never retries.** A run that went over its budget, or that a spent budget
+  kept from starting, fails its job at once with the cap it hit (`Job.OverBudget`) and counts no
+  retry, whatever the pipeline's retry policy, unless a waiting reply runs the job again. Only a
+  failed job keeps what it went over. Harm if broken: a job with nobody watching spends its
+  budget again on every retry, so a loop costs more than one budget.
 - **A comment acts once, and a bot within its rounds.** Comments on the pull request that a job acts
   on move its place among them (`Job.PRReadThrough`) to the last one read, and no other event moves
   it. Comments read before, from a stale look, or on a pull request the job no longer follows are
@@ -76,12 +81,14 @@ it checks, a change to `Decide` that breaks a property fails here.
 
 ## Bounds
 
-The search starts from a new job, an automation's and an eval job, and tries 54 events at every
+The search starts from a new job, an automation's and an eval job, and tries 56 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 97,000 states and 5,132,000
-steps in about fifteen seconds. States are compared with their times reduced to set or not set,
-because `Decide` reads the clock only to time out a gate and to measure the wait for a usage
-limit, and each of those events picks its own time.
+checks, with stale and busy variants. It runs to a fixed point, about 109,000 states and 6,023,000
+steps in about twenty seconds. Every run spends nothing, so what a job has spent stays zero and the
+states stay few; a person raising the budget is left to `decide_test.go` for the same reason.
+States are compared with their times reduced to set or not set, because `Decide` reads the clock
+only to time out a gate and to measure the wait for a usage limit, and each of those events picks
+its own time.
 The agreement counts are left out of the comparison: they only grow, and `Decide` never reads them.
 The retry policies are small (two retries after a lost runner, one after a failed run, one for a
 usage limit, one for PR Steward, one for a review bot), which reaches every retry path without a larger state space. The search fails if it
@@ -90,5 +97,5 @@ constrains, such as a retry of a run that resumes from an approved gate, or a ru
 while a reply waits and would end the job.
 
 What the search does not cover: the store applying the effects, events that arrive at once (the
-store takes the job's row for each, so they never do), and inputs outside the 53 events, such as
+store takes the job's row for each, so they never do), and inputs outside the 56 events, such as
 other gate timeouts or retry policies.

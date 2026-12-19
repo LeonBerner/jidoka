@@ -249,3 +249,62 @@ func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 		t.Fatalf("job = %+v", fresh)
 	}
 }
+
+// A run over budget fails its job, whatever retries its pipeline allows, and
+// leaves the retries it counted as they were.
+func TestARunOverBudgetIsNeverRetried(t *testing.T) {
+	job := Job{State: Working, UpdatedAt: t0}
+	over := &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000, Step: "implement"}
+	next, effects := decide(t, job, RunEnded{Run: "run_1", Status: runs.Failed, Retry: policies, OverBudget: over}, now)
+	if next.State != Failed || next.OverBudget != over || next.Retried != job.Retried || next.RetryAt != nil {
+		t.Fatalf("job = %+v", next)
+	}
+	want := "Over budget: implement spent 2.1M tokens of the job's 2M tokens. Run again with a higher budget to carry on."
+	if got := posts(effects); !slices.Equal(got, []string{want}) {
+		t.Fatalf("posts = %q", got)
+	}
+}
+
+// What a job spends adds up over its retries and PR Steward's runs, and a
+// person's turn starts it afresh. A run that ends after a reply keeps the spend
+// counted since the reply.
+func TestAJobsSpendCountsUntilAPersonsTurn(t *testing.T) {
+	spent := func(tokens int64) runnerv1.Spend { return runnerv1.Spend{Tokens: tokens, USD: float64(tokens) / 4} }
+	job := Job{State: Working, UpdatedAt: t0}
+	job, _ = decide(t, job, RunEnded{Run: "run_1", Status: runs.Failed, Retry: policies, Spent: spent(100)}, now)
+	if job.State != Working || job.Spent != spent(100) {
+		t.Fatalf("after a retry: %+v", job)
+	}
+	job, _ = decide(t, job, with(succeeded(runnerv1.OutcomePRReady, "Opened."), func(e *RunEnded) {
+		e.PR, e.Spent, e.Handover = openPR, spent(200), &Handover{Watch: "watch-1"}
+	}), now)
+	job, _ = decide(t, job, StewardRequeue{Listed: job.Generation(), Retry: RetryPolicy{Retries: 1}, Prompt: "Fix the check."}, now)
+	job, _ = decide(t, job, RunEnded{Run: "run_3", Status: runs.Failed, Retry: policies, Spent: spent(400)}, now)
+	if job.Spent != spent(700) {
+		t.Fatalf("after PR Steward's run: spent %+v", job.Spent)
+	}
+
+	job, _ = decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "Keep going."}}}, now)
+	if job.Spent != (runnerv1.Spend{}) {
+		t.Fatalf("a reply kept spent %+v", job.Spent)
+	}
+	job, _ = decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "And the docs."}}}, now)
+	job, _ = decide(t, job, succeeded(runnerv1.OutcomeNoChange, "Done."), now)
+	job.Spent = spent(50)
+	job.Replied = true
+	ended, _ := decide(t, job, with(succeeded(runnerv1.OutcomeNoChange, "Done."), func(e *RunEnded) { e.Spent = spent(10) }), now)
+	if ended.State != Working || ended.Spent != spent(60) {
+		t.Fatalf("a run that ended while a reply waited: %+v", ended)
+	}
+
+	raised := &runnerv1.Budget{Tokens: new(int64(4_000_000))}
+	failed := Job{State: Failed, Spent: spent(900), UpdatedAt: t0}
+	again, _ := decide(t, failed, RunAgain{By: "ana", Touch: TouchRerun, Budget: raised}, now)
+	if again.Spent != (runnerv1.Spend{}) || again.Budget != raised {
+		t.Fatalf("run again: %+v", again)
+	}
+	again, _ = decide(t, Job{State: Failed, Budget: raised, UpdatedAt: t0}, RunAgain{By: "ana", Touch: TouchRerun}, now)
+	if again.Budget != raised {
+		t.Fatalf("a run again with no budget dropped the raised one: %+v", again.Budget)
+	}
+}

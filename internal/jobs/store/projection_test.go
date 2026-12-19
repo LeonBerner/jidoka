@@ -402,6 +402,8 @@ func TestRestoreWritesEveryColumnOfARow(t *testing.T) {
 			field.SetString(strings.ToLower(name))
 		case int64:
 			field.SetInt(int64(i + 1))
+		case float64:
+			field.SetFloat(float64(i) + 0.5)
 		case sql.NullString:
 			field.Set(reflect.ValueOf(sql.NullString{String: strings.ToLower(name), Valid: true}))
 		case sql.NullInt64:

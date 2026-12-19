@@ -42,11 +42,13 @@ func (Claude) Command(request Request) ([]string, string) {
 	return args, request.Prompt
 }
 
-func (Claude) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) { return Format(r, w, cwd) }
+func (Claude) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+	return Format(r, w, cwd, meter)
+}
 
 // cwd shortens file paths in actions.
-func Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
-	return formatClaude(r, w, cwd, time.Now)
+func Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+	return formatClaude(r, w, cwd, meter, time.Now)
 }
 
 // claudeEvents are the event types Claude Code's stream-json writes. A JSON
@@ -58,20 +60,17 @@ type event struct {
 	Subtype string `json:"subtype"`
 	Model   string `json:"model"`
 	Message struct {
-		Content []block `json:"content"`
+		ID      string       `json:"id"`
+		Usage   *claudeUsage `json:"usage"`
+		Content []block      `json:"content"`
 	} `json:"message"`
-	IsError    bool    `json:"is_error"`
-	Result     string  `json:"result"`
-	NumTurns   int     `json:"num_turns"`
-	DurationMS int64   `json:"duration_ms"`
-	TotalCost  float64 `json:"total_cost_usd"`
-	Usage      struct {
-		Input         int64 `json:"input_tokens"`
-		Output        int64 `json:"output_tokens"`
-		CacheCreation int64 `json:"cache_creation_input_tokens"`
-		CacheRead     int64 `json:"cache_read_input_tokens"`
-	} `json:"usage"`
-	RateLimit struct {
+	IsError    bool        `json:"is_error"`
+	Result     string      `json:"result"`
+	NumTurns   int         `json:"num_turns"`
+	DurationMS int64       `json:"duration_ms"`
+	TotalCost  float64     `json:"total_cost_usd"`
+	Usage      claudeUsage `json:"usage"`
+	RateLimit  struct {
 		Status      string  `json:"status"`
 		ResetsAt    int64   `json:"resetsAt"`
 		Type        string  `json:"rateLimitType"`
@@ -81,6 +80,53 @@ type event struct {
 		ErrorCode      string `json:"errorCode"`
 		IsUsingOverage bool   `json:"isUsingOverage"`
 	} `json:"rate_limit_info"`
+}
+
+type claudeUsage struct {
+	Input         int64 `json:"input_tokens"`
+	Output        int64 `json:"output_tokens"`
+	CacheCreation int64 `json:"cache_creation_input_tokens"`
+	CacheRead     int64 `json:"cache_read_input_tokens"`
+}
+
+// usage is what u counts, at no cost the stream says.
+func (u claudeUsage) usage() *Usage {
+	return &Usage{
+		Tokens:      u.Input + u.Output + u.CacheCreation + u.CacheRead,
+		Input:       tokens(u.Input + u.CacheCreation + u.CacheRead),
+		CachedInput: tokens(u.CacheRead),
+		Output:      tokens(u.Output),
+	}
+}
+
+// claudeMessages adds up the usage of each assistant message as the stream
+// goes, before the result says the turn's total. One message can come in
+// several events with the same ID, so each ID counts once, at its latest
+// usage.
+type claudeMessages struct {
+	order []string
+	byID  map[string]claudeUsage
+}
+
+func (m *claudeMessages) add(id string, u claudeUsage) *Usage {
+	if m.byID == nil {
+		m.byID = map[string]claudeUsage{}
+	}
+	if _, seen := m.byID[id]; !seen {
+		m.order = append(m.order, id)
+	}
+	m.byID[id] = u
+	var total claudeUsage
+	for _, each := range m.byID {
+		total.Input += each.Input
+		total.Output += each.Output
+		total.CacheCreation += each.CacheCreation
+		total.CacheRead += each.CacheRead
+	}
+	running := total.usage()
+	// The messages carry no cost: only the result does.
+	running.CostUnknown = true
+	return running
 }
 
 type block struct {
@@ -100,10 +146,13 @@ type block struct {
 // usage's Unfinished. It reports a usage limit that stopped the agent: one a
 // rate_limit_event rejected, or a failed result's text names, unless the
 // agent called a tool or finished its turn after it.
-func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
+func formatClaude(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
 	var limit *runnerv1.UsageLimit
+	// running is what the messages of a turn with no result yet have spent.
+	var running *Usage
+	var messages claudeMessages
 	calls := newToolLog(now)
 	ended := func() *Usage {
 		if limit != nil {
@@ -115,6 +164,17 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		return calls.into(withModel(usage, model))
 	}
 	tasks := newClaudeTasks()
+	// A turn cut off before its result still reports what its messages spent.
+	settle := func() {
+		switch {
+		case running == nil:
+		case usage == nil:
+			usage = running
+		default:
+			usage = usage.plus(*running)
+		}
+		running = nil
+	}
 	err := eachLine(r, w, cwd, calls.noting(func(line string) ([]string, bool) {
 		var parsed event
 		if json.Unmarshal([]byte(line), &parsed) != nil || !claudeEvents[parsed.Type] {
@@ -139,15 +199,16 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		case parsed.Type == "result" && parsed.IsError && limit == nil:
 			limit = limitInText("claude", parsed.Result, now(), time.Local)
 		}
+		if parsed.Type == "assistant" && parsed.Message.ID != "" && parsed.Message.Usage != nil {
+			running = messages.add(parsed.Message.ID, *parsed.Message.Usage)
+			metered(meter, running)
+		}
 		if parsed.Type == "result" {
-			u := parsed.Usage
-			usage = &Usage{
-				Tokens:      u.Input + u.Output + u.CacheCreation + u.CacheRead,
-				Cost:        parsed.TotalCost,
-				Input:       tokens(u.Input + u.CacheCreation + u.CacheRead),
-				CachedInput: tokens(u.CacheRead),
-				Output:      tokens(u.Output),
-			}
+			usage = parsed.Usage.usage()
+			usage.Cost = parsed.TotalCost
+			metered(meter, usage)
+			// A turn after this one counts its messages afresh.
+			messages, running = claudeMessages{}, nil
 		}
 		for _, b := range parsed.Message.Content {
 			switch b.Type {
@@ -161,6 +222,7 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*
 		}
 		return describe(parsed, cwd), true
 	}))
+	settle()
 	if err != nil {
 		return ended(), err
 	}

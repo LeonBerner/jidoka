@@ -300,7 +300,14 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apiError(err)
 	}
-	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, actsFor, strings.TrimSpace(request.Msg.GetFromStep()), request.Msg.GetAllowHeldPush())
+	var budget *runnerv1.Budget
+	if given := request.Msg.GetBudget(); given != nil {
+		budget = &runnerv1.Budget{Tokens: given.Tokens, USD: given.Usd}
+		if err := budget.Validate(); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("budget: %w", err))
+		}
+	}
+	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, actsFor, strings.TrimSpace(request.Msg.GetFromStep()), request.Msg.GetAllowHeldPush(), budget)
 	if err != nil {
 		return nil, lookupError("job", request.Msg.GetJobId(), err)
 	}
@@ -404,7 +411,7 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 
 // The job runs from its first step, or from fromStep when the latest run saved
 // a checkpoint to resume from.
-func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, fromStep string, allowHeldPush bool) (jobstore.Job, error) {
+func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, fromStep string, allowHeldPush bool, budget *runnerv1.Budget) (jobstore.Job, error) {
 	if fromStep == "" && allowHeldPush {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
 	}
@@ -413,7 +420,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 		return jobstore.Job{}, err
 	}
 	if fromStep == "" {
-		return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor})
+		return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, Budget: budget})
 	}
 	if existing.State == jobs.Working || existing.State == jobs.Waiting {
 		return jobstore.Job{}, jobs.ErrStillWorking
@@ -439,7 +446,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 			}
 		}
 	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, FromStep: fromStep, AllowHeldPush: allowHeldPush})
+	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, FromStep: fromStep, AllowHeldPush: allowHeldPush, Budget: budget})
 }
 
 // maxReplyBytes is a few paragraphs, a small part of the log a run reads
@@ -542,6 +549,12 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 	}
 	if held := record.PushHeld; held != nil {
 		job.HeldPush = &jidokav1.HeldPush{Step: held.Step, Findings: held.Findings}
+	}
+	if over := record.OverBudget; over != nil {
+		job.OverBudget = &jidokav1.OverBudget{Scope: over.Scope, Unit: over.Unit, Limit: over.Limit, Spent: over.Spent, Step: over.Step}
+	}
+	if budget := record.Budget; budget != nil {
+		job.Budget = &jidokav1.Budget{Tokens: budget.Tokens, Usd: budget.USD}
 	}
 	return job
 }

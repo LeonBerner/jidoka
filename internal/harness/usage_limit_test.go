@@ -38,7 +38,7 @@ func TestAClaudeRejectionStopsTheAgentUntilItResets(t *testing.T) {
 		{"within the limit", []string{`{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1796648400}}`, failed}, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			usage, err := formatClaude(strings.NewReader(strings.Join(test.lines, "\n")+"\n"), io.Discard, "", steppingClock())
+			usage, err := formatClaude(strings.NewReader(strings.Join(test.lines, "\n")+"\n"), io.Discard, "", nil, steppingClock())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +106,7 @@ func TestCodexReportsTheUsageLimitThatFailedItsTurn(t *testing.T) {
 {"type":"error","message":"You’ve hit your usage limit. Try again later."}
 {"type":"turn.failed","error":{"message":"You’ve hit your usage limit. Try again later."}}
 `
-	usage, err := formatCodex(strings.NewReader(stream), io.Discard, "", steppingClock())
+	usage, err := formatCodex(strings.NewReader(stream), io.Discard, "", nil, steppingClock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestCodexReportsTheUsageLimitThatFailedItsTurn(t *testing.T) {
 		t.Fatalf("usage = %+v", usage)
 	}
 	// A later turn that completed was not stopped.
-	usage, err = formatCodex(strings.NewReader(stream+`{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}`+"\n"), io.Discard, "", steppingClock())
+	usage, err = formatCodex(strings.NewReader(stream+`{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}`+"\n"), io.Discard, "", nil, steppingClock())
 	if err != nil || usage.UsageLimit != nil {
 		t.Fatalf("usage = %+v, err = %v", usage, err)
 	}

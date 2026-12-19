@@ -202,7 +202,7 @@ func apiError(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, identity.ErrLastAdmin):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, jobs.ErrNoCheckpoint), errors.Is(err, jobs.ErrNoHeldPush), errors.Is(err, jobstore.ErrInvalidResumeStep):
+	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, jobs.ErrNoCheckpoint), errors.Is(err, jobs.ErrNoHeldPush), errors.Is(err, jobstore.ErrInvalidResumeStep), errors.Is(err, jobstore.ErrInvalidBudget):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, runstore.ErrNotActive), errors.Is(err, fleet.ErrRunnerBusy), errors.Is(err, fleet.ErrRunnerOnline),
 		errors.Is(err, jobs.ErrEnded), errors.Is(err, jobs.ErrStillWorking), errors.Is(err, jobs.ErrIssueTaken), errors.Is(err, jobs.ErrNotWaiting), errors.Is(err, jobs.ErrNotItsPR), errors.Is(err, errGateUnresumable):

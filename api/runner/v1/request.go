@@ -49,6 +49,9 @@ type Step struct {
 	// may consult.
 	Effort  string `json:"effort,omitempty"`
 	Advisor string `json:"advisor,omitempty"`
+	// Budget caps what the step may spend in one run. Nil sets no cap of its
+	// own, and the run's budget still holds.
+	Budget *Budget `json:"budget,omitempty"`
 	// TraceParent is the W3C traceparent of the step's span in its job's
 	// trace, or empty when the job is not traced. The runner gives it to the
 	// step as TRACEPARENT, so a tool that traces itself joins the job's trace.
@@ -140,6 +143,10 @@ type RunRequest struct {
 	// Prices are the factory's prices.yaml. Steps get them as PricesEnv, so
 	// an agent whose harness reports no cost is priced by its tokens.
 	Prices []Price `json:"prices,omitempty"`
+	// Budget is what the run may spend: what its job's budget has left. Nil
+	// sets no cap. A step that takes the run past it fails the run with
+	// Completion.OverBudget.
+	Budget *Budget `json:"budget,omitempty"`
 }
 
 // ReadRepository is a repository other than the job's own that a run may read.

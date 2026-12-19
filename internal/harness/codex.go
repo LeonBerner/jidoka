@@ -64,8 +64,8 @@ var codexEvents = map[string]bool{"thread.started": true, "turn.started": true, 
 
 // Codex reports tokens but not cost, so the usage has no cost until
 // jidoka agent prices it.
-func (Codex) Format(r io.Reader, w io.Writer, cwd string) (*Usage, error) {
-	return formatCodex(r, w, cwd, time.Now)
+func (Codex) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
+	return formatCodex(r, w, cwd, meter, time.Now)
 }
 
 // codexToolName names a tool call item, or returns "" for an item that is not
@@ -93,7 +93,7 @@ func codexCall(e codexEvent) (input, result any) {
 	return nil, nil
 }
 
-func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*Usage, error) {
+func formatCodex(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	// limit is a usage limit Codex said stopped the turn. exec --json drops its
 	// reset time, so it comes from the message.
@@ -131,6 +131,7 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, now func() time.Time) (*U
 			// Codex counts cached tokens within its input tokens.
 			*usage.Input += e.Usage.Input
 			*usage.CachedInput += e.Usage.CachedInput
+			metered(meter, usage)
 			*usage.Output += e.Usage.Output
 			return []string{fmt.Sprintf("Finished turn %d", turns)}, true
 		case "turn.failed":
