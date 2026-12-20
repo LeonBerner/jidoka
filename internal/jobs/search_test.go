@@ -240,6 +240,17 @@ var moves = []move{
 	{"PR Steward runs the job again", always(func(job jobs.Job) jobs.Event {
 		return jobs.StewardRequeue{Listed: job.Generation(), Retry: steward, Prompt: "Fix the failing check."}
 	})},
+	{"PR Steward runs the job again to fix a failed check", always(func(job jobs.Job) jobs.Event {
+		return jobs.StewardRequeue{Listed: job.Generation(), Retry: steward, Prompt: "Fix the failing check.", Check: &jobs.FixingCheck{Check: "test", Watch: "watch"}}
+	})},
+	{"the run says the failed check is flaky", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report, e.PR, e.MergeGateHead = reported(runnerv1.OutcomeNoChange), openPR, "head"
+		e.Diagnosis = &jobs.Diagnosis{Cause: runnerv1.CauseFlaky, Watch: "watch-rerun", Message: "Running check test again."}
+	})},
+	{"the run says the failed check fails on the base branch", ended(runs.Succeeded, func(e *jobs.RunEnded) {
+		e.Report, e.PR = reported(runnerv1.OutcomeNoChange), openPR
+		e.Diagnosis = &jobs.Diagnosis{Cause: runnerv1.CauseFailsOnBase, Message: "Left open: check test fails on the base branch too."}
+	})},
 	{"PR Steward runs the job again while a run is going", always(func(job jobs.Job) jobs.Event {
 		return jobs.StewardRequeue{Listed: job.Generation(), Retry: steward, Prompt: "Fix the failing check.", Busy: true}
 	})},
@@ -316,6 +327,42 @@ var properties = []property{
 	{"a run over budget never retries", neverRetriesOverBudget, goesOverBudget, "a run that goes over its budget with a retry left"},
 	{"a comment acts once, and a bot within its rounds", actsOnce, pastItsRounds, "a review bot asking for changes past its rounds"},
 	{"a verdict counts once, and only when a person answers it", countsOnce, answersVerdict, "a person answering the merge gate's verdict"},
+	{"a diagnosis follows only a fix run", followsAFixRun, diagnoses, "a fix run whose agent said its check is flaky"},
+}
+
+// followsAFixRun checks that only PR Steward's run for a failed check keeps that check, and only
+// while its turn lasts, and that a run's diagnosis moves the job only when it ends that run, back
+// to its pull request with no merge gate run, watching it again only when the diagnosis says to.
+func followsAFixRun(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	if s.next.FixingCheck != nil && !inTurn(s.next) {
+		return fmt.Sprintf("a %s job keeps the check it was sent to fix", s.next.State)
+	}
+	if s.next.FixingCheck != nil && s.from.job.FixingCheck == nil {
+		if e, ok := s.event.(jobs.StewardRequeue); !ok || e.Check == nil {
+			return fmt.Sprintf("%s gave the job a check to fix", s.event)
+		}
+	}
+	e, ok := s.event.(jobs.RunEnded)
+	if !ok || e.Diagnosis == nil {
+		return ""
+	}
+	took := s.from.job.FixingCheck != nil && e.Status == runs.Succeeded && !s.from.job.Replied
+	switch {
+	case !took && e.Diagnosis.Watch != "" && s.next.Shipping == e.Diagnosis.Watch:
+		return "a run no PR Steward turn sent to fix a check went back to watching its pull request"
+	case took && (s.next.State != prReady || s.next.MergeGateHead != "" || s.next.Shipping != e.Diagnosis.Watch):
+		return fmt.Sprintf("a diagnosed fix run left a %s job watching %q with merge gate head %q", s.next.State, s.next.Shipping, s.next.MergeGateHead)
+	}
+	return ""
+}
+
+// diagnoses reports a fix run that ends on its agent's word that the check is flaky.
+func diagnoses(s step) bool {
+	e, ok := s.event.(jobs.RunEnded)
+	return ok && s.err == nil && e.Diagnosis != nil && e.Diagnosis.Watch != "" && s.from.job.FixingCheck != nil && s.next.Shipping == e.Diagnosis.Watch
 }
 
 // maxStates bounds the search. It reaches a fixed point far below it.

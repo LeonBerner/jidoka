@@ -155,6 +155,9 @@ type StewardRequeueRequest struct {
 	// Prompt is the system timeline and follow-up instructions entry added as
 	// EntryCI so the next run sees what failed and how to fix it.
 	Prompt string
+	// Check is the failed check the run is sent to fix, or nil for a merge
+	// conflict.
+	Check *jobs.FixingCheck
 }
 
 // StewardRequeue returns the job to working on the same branch, without recording
@@ -170,7 +173,7 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardR
 		if err != nil {
 			return err
 		}
-		event := jobs.StewardRequeue{Listed: listed.Generation(), Retry: request.Retry, Prompt: request.Prompt}
+		event := jobs.StewardRequeue{Listed: listed.Generation(), Retry: request.Retry, Prompt: request.Prompt, Check: request.Check}
 		if event.Busy, err = s.busy(ctx, tx, job); err != nil {
 			return err
 		}

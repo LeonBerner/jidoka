@@ -36,6 +36,26 @@ type fakeGitHub struct {
 	// base holds the commits on the base branch.
 	parents map[string][]string
 	base    []string
+	// output is what every check printed, and rerunErr the answer to each
+	// rerun, which reran records.
+	output   forge.CheckOutput
+	rerunErr error
+	reran    []forge.Check
+}
+
+func (f *fakeGitHub) CheckOutput(context.Context, forge.Check) (forge.CheckOutput, error) {
+	if f.output.Empty() {
+		return f.output, forge.ErrNoCheckOutput
+	}
+	return f.output, nil
+}
+
+func (f *fakeGitHub) RerunCheck(_ context.Context, check forge.Check) error {
+	if f.rerunErr != nil {
+		return f.rerunErr
+	}
+	f.reran = append(f.reran, check)
+	return nil
 }
 
 func (f *fakeGitHub) Parents(_ context.Context, sha string) ([]string, error) {
@@ -166,7 +186,8 @@ func TestLookFailsOnAFailedCheckEvenWhenTheChangeStaysOpen(t *testing.T) {
 			t.Fatalf("hold %q: look = %+v, merged %v", hold, got, github.merged)
 		}
 	}
-	cancelled := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{{{Name: "test", State: forge.CheckCancelled}}}}
+	// A forge that cannot run it again leaves a cancelled check failed.
+	cancelled := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{{{Name: "test", State: forge.CheckCancelled}}}, rerunErr: forge.ErrCannotRerun}
 	if got := look(t, cancelled, Watch{Since: start, Head: "sha1"}, start); got.Outcome != CheckFailed {
 		t.Fatalf("a cancelled check: %+v", got)
 	}

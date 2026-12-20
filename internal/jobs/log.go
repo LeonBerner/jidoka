@@ -38,6 +38,9 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		if held := e.PushHeld; held != nil {
 			ended.PushHeld = &eventsv1.PushHeld{Step: held.Step, Findings: held.Findings}
 		}
+		if diagnosed(job, e) {
+			ended.Cause = e.Diagnosis.Cause
+		}
 		ended.SpentTokens, ended.SpentUSD = e.Spent.Tokens, e.Spent.USD
 		if over := e.OverBudget; over != nil {
 			ended.OverBudget = &eventsv1.OverBudget{Scope: over.Scope, Unit: over.Unit, Limit: over.Limit, Spent: over.Spent, Step: over.Step}

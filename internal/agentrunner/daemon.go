@@ -175,6 +175,7 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		Change:       result.Change,
 		LessonGroups: result.LessonGroups,
 		Route:        result.Route,
+		CheckCause:   result.CheckCause,
 		Reviews:      result.Reviews,
 		Holdout:      result.Holdout,
 		PushHeld:     result.PushHeld,

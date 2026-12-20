@@ -32,6 +32,8 @@ type Host interface {
 	SetCommits(number int, commits ...forge.Commit)
 	// FailCheck gives a pull request's head a failed CI job with that log.
 	FailCheck(number int, log string) forge.Check
+	// Reran lists the links of the checks the forge was asked to run again.
+	Reran() []string
 	AddAccount(login string) string
 	RenameAccount(id, login string)
 	// SetPermission sets what the account with an ID may do on Repo.
@@ -89,6 +91,7 @@ var cases = []struct {
 	{"ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst", reviewComments},
 	{"PullCommitsNameTheirAuthors", pullCommits},
 	{"CheckOutputReadsTheLogOfAFailedCheck", checkOutput},
+	{"RerunCheckRunsAFailedCheckAgainOrSaysItCannot", rerunCheck},
 	{"AccountByIDFollowsARename", accountRename},
 	{"PermissionIsTheAccountsAndNotTheLogins", permissions},
 	{"ReadsIsWhetherTheAccountMayReadAPrivateRepository", reads},
@@ -144,6 +147,30 @@ func checkOutput(t *testing.T, h Host) {
 	unknown := forge.Check{Name: "another", Link: "https://ci.example.test/1"}
 	if output, err := h.Forge().CheckOutput(t.Context(), h.Repo(), number, unknown); !errors.Is(err, forge.ErrNoCheckOutput) || !output.Empty() {
 		t.Fatalf("CheckOutput of a check the head lacks = %+v, %v", output, err)
+	}
+}
+
+// A forge that can run its own check again does; one that cannot says so and
+// asks for nothing. Nothing can run a check the forge does not run itself.
+func rerunCheck(t *testing.T, h Host) {
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	check := h.FailCheck(number, "--- FAIL: TestAdd\n")
+	err := h.Forge().RerunCheck(t.Context(), h.Repo(), number, check)
+	switch {
+	case errors.Is(err, forge.ErrCannotRerun):
+		if reran := h.Reran(); len(reran) != 0 {
+			t.Fatalf("a forge that cannot run a check again ran %q", reran)
+		}
+	case err != nil:
+		t.Fatalf("RerunCheck = %v", err)
+	default:
+		if reran := h.Reran(); !slices.Equal(reran, []string{check.Link}) {
+			t.Fatalf("ran %q again; want %q", reran, check.Link)
+		}
+	}
+	unknown := forge.Check{Name: "another", State: forge.CheckFail, Link: "https://ci.example.test/1"}
+	if err := h.Forge().RerunCheck(t.Context(), h.Repo(), number, unknown); !errors.Is(err, forge.ErrCannotRerun) {
+		t.Fatalf("RerunCheck of a check another service runs = %v, want ErrCannotRerun", err)
 	}
 }
 

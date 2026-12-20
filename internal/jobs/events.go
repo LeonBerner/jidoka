@@ -67,6 +67,20 @@ type RunEnded struct {
 	UsageLimit *Limit
 	FailedStep string
 	Checkpoint bool
+	// Diagnosis is what the control plane makes of the cause the agent of a
+	// run sent to fix a failed check gave, when that cause ended the run. Nil
+	// for any other end.
+	Diagnosis *Diagnosis
+}
+
+// Diagnosis is why a failed check failed, as the agent of the run PR Steward
+// sent to fix it said, and what Jidoka does about it: watch the pull request
+// again with Watch, which runs the check again, or, with no Watch, leave the
+// pull request for a person. Message says which, and why.
+type Diagnosis struct {
+	Cause   string
+	Watch   string
+	Message string
 }
 
 // Limit is a harness's usage limit, which resets by itself at ResetsAt.
@@ -272,6 +286,9 @@ type StewardRequeue struct {
 	Listed Generation
 	Retry  RetryPolicy
 	Prompt string
+	// Check is the failed check the run is sent to fix, or nil for a merge
+	// conflict.
+	Check *FixingCheck
 	// Busy says a run of the job, or another job of its automation, is going.
 	Busy bool
 }

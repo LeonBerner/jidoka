@@ -217,6 +217,14 @@ func (f *fakePull) Checks(context.Context) ([]forge.Check, error) { return f.che
 
 func (*fakePull) UnmetRules(context.Context, forge.Account) ([]string, error) { return nil, nil }
 
+func (*fakePull) CheckOutput(context.Context, forge.Check) (forge.CheckOutput, error) {
+	return forge.CheckOutput{}, forge.ErrNoCheckOutput
+}
+
+// RerunCheck cannot, so a cancelled check is a failure here as it is on a
+// forge with no reruns.
+func (*fakePull) RerunCheck(context.Context, forge.Check) error { return forge.ErrCannotRerun }
+
 func (f *fakePull) Parents(_ context.Context, sha string) ([]string, error) {
 	if sha != f.head {
 		return nil, fmt.Errorf("asked for the parents of %s, not of the head %s", sha, f.head)

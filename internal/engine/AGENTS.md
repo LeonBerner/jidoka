@@ -92,6 +92,11 @@ pull request they open, and what runners and forges report.
   write goes by, and the engine asks it about every account and decides nothing itself. A person
   who has the job run again is who it acts for from then on. Which pull requests were read is kept only in
   memory, so a new leader reads each once more.
+- A run PR Steward sends to fix a failed check gets its name (`RunRequest.FailedCheck`), and only
+  that run's cause counts. `diagnose` (`diagnosis.go`) sends a flaky check back to the watch the
+  check failed in, to run again at the same head under ship's rules, and leaves any other cause's
+  pull request for a person; the agent's word never merges anything (`diagnosis_test.go`). A rerun
+  goes through `guardedPull`, which asks whether whoever the job acts for may still write.
 - A fix run never waits long for what its check printed, or fails over it: `checkOutput` gives up after
   `checkOutputTimeout` and logs why (`check_output_test.go`).
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the

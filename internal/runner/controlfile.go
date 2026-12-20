@@ -228,3 +228,37 @@ func readControlFile(directory, name string) (string, error) {
 	}
 	return strings.TrimSpace(string(body)), nil
 }
+
+// causeReader reads the check-cause.json the agent of a run PR Steward sent to
+// fix a failed check left, after each step. It says once in the run's log why
+// a file is not valid, and the run then goes on to fix the check.
+type causeReader struct{ noted bool }
+
+// after returns the cause that ends the run: a valid one that is not a
+// regression. A missing file, an invalid one and a regression return nil.
+func (r *causeReader) after(control string, log *eventLog) *runnerv1.CheckCause {
+	body, err := readControlBytes(control, runnerv1.CheckCauseFile, runnerv1.MaxControlFileBytes)
+	if err == nil && body == nil {
+		return nil
+	}
+	var cause runnerv1.CheckCause
+	if err == nil {
+		cause, err = ship.ParseCheckCause(body)
+	}
+	if err != nil {
+		if !r.noted {
+			r.noted = true
+			_ = log.appendOutput("stderr", []byte("jidoka: "+err.Error()+"; the run goes on to fix the check\n"))
+		}
+		return nil
+	}
+	if cause.Cause == runnerv1.CauseRegression {
+		return nil
+	}
+	return &cause
+}
+
+// causeSummary is the result of a run that a cause ended.
+func causeSummary(check string, cause runnerv1.CheckCause) string {
+	return fmt.Sprintf("Check %q: %s. %s Nothing was pushed.", check, strings.ReplaceAll(cause.Cause, "_", " "), cause.Evidence)
+}

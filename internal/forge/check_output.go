@@ -5,6 +5,10 @@ import "errors"
 // ErrNoCheckOutput means the forge has nothing that the check printed.
 var ErrNoCheckOutput = errors.New("the forge has no output for this check")
 
+// ErrCannotRerun means the forge cannot run the check again: it has no way
+// to, or the check is not one it runs itself.
+var ErrCannotRerun = errors.New("the forge cannot run this check again")
+
 // CheckOutput is what a check printed, as the forge keeps it. The change's own
 // code can write any of it, secrets included, so mask it before it goes
 // anywhere.

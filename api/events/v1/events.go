@@ -125,6 +125,10 @@ type Ended struct {
 	// merge gate run, judges. It is empty when the next run is any other.
 	MergeGateHead string    `json:"merge_gate_head,omitempty"`
 	PushHeld      *PushHeld `json:"push_held,omitempty"`
+	// Cause is why the failed check a PR Steward run was sent to fix failed,
+	// as its agent said, when that ended the run: fails_on_base, flaky or
+	// unknown. It is empty for any other end.
+	Cause string `json:"cause,omitempty"`
 	// Retry is the retry the job runs next because the run's runner was lost or
 	// the run failed, counted from 1, and RetryAt the time it may start. Both are
 	// empty when the job does not retry, and RetryAt when the retry starts at once.

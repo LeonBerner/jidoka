@@ -21,6 +21,10 @@ type Forge interface {
 	// by its Name and Link. It returns ErrNoCheckOutput when the forge has
 	// nothing. Any other error may come with the part that was read.
 	CheckOutput(ctx context.Context, repo RepoRef, number int, check Check) (CheckOutput, error)
+	// RerunCheck runs a failed or cancelled check of a pull request's head
+	// again, at the same head, named by its Name and Link. It changes no code.
+	// A forge, or a check, it cannot run again answers ErrCannotRerun.
+	RerunCheck(ctx context.Context, repo RepoRef, number int, check Check) error
 	// UnmetRules says, in words, which reviews and checks the base branch's rules
 	// still want of a pull request. It is asked apart from the merge state, which
 	// may leave out what Jidoka's own account could bypass. A forge that never

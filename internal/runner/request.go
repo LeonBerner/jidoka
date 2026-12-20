@@ -38,6 +38,9 @@ type RunResult struct {
 	LessonGroups string `json:"lesson_groups,omitempty"`
 	// Route is the route.json the run's agent left, or nil when it left none.
 	Route *runnerv1.Route `json:"route,omitempty"`
+	// CheckCause is the cause the run's agent gave for the failed check it
+	// was sent to fix, when that ended the run.
+	CheckCause *runnerv1.CheckCause `json:"check_cause,omitempty"`
 	// Reviews are the reviews the run's steps left, oldest first.
 	Reviews []runnerv1.Review `json:"reviews,omitempty"`
 	// Holdout is the holdout.json jidoka holdout left, or nil when it left

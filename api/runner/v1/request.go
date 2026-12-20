@@ -142,6 +142,11 @@ type RunRequest struct {
 	// control plane got no token for them. Steps get them as UnreadableReposEnv,
 	// so an agent can say what it could not see.
 	Unreadable []string `json:"unreadable,omitempty"`
+	// FailedCheck names the failed check that PR Steward sent this run to fix,
+	// or is empty. The run's agent may say in CheckCauseFile why the check
+	// failed, and a cause other than CauseRegression ends the run after that
+	// step, with nothing pushed. Steps get it as FailedCheckEnv.
+	FailedCheck string `json:"failed_check,omitempty"`
 	// ResumeFromStep, when set, runs checkout (if present), restores
 	// Checkpoint, skips earlier steps, and executes from this step onward.
 	ResumeFromStep string      `json:"resume_from_step,omitempty"`

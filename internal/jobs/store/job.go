@@ -127,6 +127,10 @@ func toJob(row jobRow, err error) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	fixing, err := decodeOptional[jobs.FixingCheck](row.FixingCheck, "fixing check")
+	if err != nil {
+		return Job{}, err
+	}
 	job := Job{
 		ID:              row.ID,
 		Source:          row.Source,
@@ -183,6 +187,7 @@ func toJob(row jobRow, err error) (Job, error) {
 			ResumeCheckpointRun: row.ResumeCheckpointRun,
 			MergeGateHead:       row.MergeGateHead,
 			PushHeld:            held,
+			FixingCheck:         fixing,
 			PushAllowedBy:       row.PushAllowedBy,
 			Spent:               runnerv1.Spend{Tokens: row.SpentTokens, USD: row.SpentUsd},
 			Budget:              budget,
@@ -273,6 +278,10 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	fixing, err := encodeOptional(job.FixingCheck)
+	if err != nil {
+		return err
+	}
 	var gate jobs.Gate
 	if job.Gate != nil {
 		gate = *job.Gate
@@ -329,6 +338,7 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		ResumeCheckpointRun: job.ResumeCheckpointRun,
 		MergeGateHead:       job.MergeGateHead,
 		PushHeld:            held,
+		FixingCheck:         fixing,
 		PushAllowedBy:       job.PushAllowedBy,
 		SpentTokens:         job.Spent.Tokens,
 		SpentUsd:            job.Spent.USD,

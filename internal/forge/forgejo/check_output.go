@@ -48,6 +48,12 @@ func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int,
 	return output, nil
 }
 
+// RerunCheck cannot run a check again: Forgejo's API has no call that runs a
+// job of Forgejo Actions again.
+func (f *Forge) RerunCheck(context.Context, forge.RepoRef, int, forge.Check) error {
+	return forge.ErrCannotRerun
+}
+
 // jobLog reads the end of a job's log, and whether its start was cut off.
 func (c *client) jobLog(ctx context.Context, repo forge.RepoRef, runNumber string, jobIndex int) (string, bool, error) {
 	actions := repoPath(repo) + "/actions"

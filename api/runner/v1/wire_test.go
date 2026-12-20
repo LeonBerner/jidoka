@@ -61,6 +61,7 @@ var runRequest = RunRequest{
 	BaseSHA:      "5555555555555555555555555555555555555555",
 	HeadSHA:      "6666666666666666666666666666666666666666",
 	ReplayPR:     7,
+	FailedCheck:  "ci / test",
 	Issue:        "#12",
 	PartOf:       "owner/home#3",
 	ParentJobURL: "https://jidoka.example.com/#/jobs/j_fedcba9876543210",
@@ -183,6 +184,7 @@ var completion = Completion{
 		Checks:        []string{"go test ./internal/webhooks/..."},
 		Invalid:       "route.json has no reason",
 	},
+	CheckCause: &CheckCause{Cause: CauseFlaky, Evidence: "TestDial timed out on main too.", Paths: []string{"net/dial_test.go"}},
 	Reviews: []Review{{
 		Step:    "review",
 		Head:    "6666666666666666666666666666666666666666",

@@ -182,6 +182,13 @@
           ],
           "invalid": "route.json has no reason"
         },
+        "check_cause": {
+          "cause": "flaky",
+          "evidence": "TestDial timed out on main too.",
+          "paths": [
+            "net/dial_test.go"
+          ]
+        },
         "reviews": [
           {
             "step": "review",

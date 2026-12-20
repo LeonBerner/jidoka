@@ -43,6 +43,12 @@ A job's lifecycle, and the store that records it.
   `Budget` sets `Job.Budget` (`TestARunOverBudgetIsNeverRetried`,
   `TestAJobsSpendCountsUntilAPersonsTurn`, the formal check's "a run over budget never
   retries").
+- `Job.FixingCheck` is the failed check a `StewardRequeue` sent the job's turn to fix, and lasts only
+  while that turn does: a person's turn, a review bot's and any state but working or waiting drop it.
+  A `RunEnded.Diagnosis` moves the job only when it ends that turn's run, which succeeded with its
+  pull request open, back to review with no merge gate run, watching the pull request again only
+  with the diagnosis's watch (`diagnosis_test.go`, the formal check's "a diagnosis follows only a
+  fix run").
 - `access.Request.Reads` asks for read access, for the home repository of a job's project. Every other
   request asks for write access (`TestReadingNeedsOnlyReadAccess`). `access.Checker.ReadFor` says
   which of several repositories a job may read for whoever it acts for, for the projects of a home

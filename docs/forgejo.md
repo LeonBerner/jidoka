@@ -193,6 +193,9 @@ Forgejo job, so factory scripts that call `gh` work only on GitHub repositories.
 - **A failed check's log** goes to the run PR Steward starts. Forgejo gives out Forgejo Actions logs
   from v16. On an older server, or for another CI, the run gets only the status's description, such as
   "Failing after 1m".
+- **A flaky or cancelled check** is never run again: Forgejo's API has no call that runs an Actions
+  job again, so PR Steward leaves the pull request for a person
+  ([Why a check failed](factory.md#why-a-check-failed)).
 - **Merging** pins the head commit the checks passed on, deletes the branch, and uses the first
   merge style the repository allows, in this order: merge commit, rebase, rebase with merge
   commit, squash, fast-forward only.
