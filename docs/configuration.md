@@ -88,6 +88,7 @@ github:
 
 # telemetry:
 #   otlp_endpoint: http://localhost:4318
+#   metrics_listen: 127.0.0.1:9464
 ```
 
 | Key | Meaning |
@@ -122,6 +123,7 @@ github:
 | `linear.*` | Start jobs from Linear issues. Off unless `linear.projects` or `linear.teams` is set. See [Linear](linear.md) |
 | `notify.webhook` | Optional HTTP or HTTPS URL (overridden by `NOTIFY_WEBHOOK_URL`) that gets one JSON `POST` when a job pauses at an approval gate (`waiting`), needs a person on a pull request, or fails. Sends a Slack-compatible `text` field, with `&`, `<` and `>` escaped so a title cannot mention a channel or make a link, plus `job_id`, `title`, `repo`, `state`, `created_by`, and `url` (when `server.public_url` is set). Gate alerts include the pipeline's static `gate.message` and job URL; `gate.details`, prompts, and agent output are never sent |
 | `telemetry.otlp_endpoint` | Off when empty. The base URL of an OTLP/HTTP collector, such as `http://localhost:4318`, which turns each job into one [OpenTelemetry trace](#job-traces). Needs a restart |
+| `telemetry.metrics_listen` | Off when empty. An address of its own, such as `127.0.0.1:9464`, on which every control-plane process serves its [metrics](#metrics) at `GET /metrics`. It must differ from `listen`. A scraper sends `JIDOKA_METRICS_TOKEN` as a bearer token when that is set. Needs a restart |
 
 ### Home repositories
 
@@ -224,10 +226,11 @@ reload, `jidoka reload` names them and does not apply them):
 - `auth.*`
 - `notify.webhook`
 - `telemetry.otlp_endpoint`
+- `telemetry.metrics_listen`
 
 Environment variables read by the control plane process (`DATABASE_URL`, `GH_TOKEN`,
 `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `JIDOKA_BOOTSTRAP_ADMIN`,
-`JIDOKA_PROXY_SECRET`, `NOTIFY_WEBHOOK_URL`, `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`,
+`JIDOKA_PROXY_SECRET`, `JIDOKA_METRICS_TOKEN`, `NOTIFY_WEBHOOK_URL`, `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`,
 `LINEAR_API_TOKEN`) also need a restart when changed.
 
 ### Trying a factory change on past jobs
@@ -671,6 +674,64 @@ and states. A tool whose name is not made of letters, digits and `_ . : / -` (at
 reported as `other`. They never carry a prompt, a report, agent output, a tool's input or output, a gate's
 message or details, an error's text, a pipeline input or a secret. A failed span says only its
 state. [ADR 0011](adr/0011-job-traces-from-the-outbox.md) has the design.
+
+## Metrics
+
+Set `telemetry.metrics_listen` and each control-plane process serves its metrics in the
+Prometheus text format at `GET /metrics` on that address, in every role. Prometheus, the
+OpenTelemetry Collector's Prometheus receiver, Grafana Alloy and most other agents read it. The
+listener serves nothing else, and `/metrics` on `server.listen` never serves metrics.
+
+Set `JIDOKA_METRICS_TOKEN` in the control plane's environment, such as from `openssl rand -hex 32`,
+and a scrape needs `Authorization: Bearer <token>`, or it gets 401. Without it anything that
+reaches the address can read the metrics, and the control plane warns at start. Loopback is no
+boundary: agent steps on a local runner, and in the Docker image, share the network with the
+control plane.
+
+```sh
+curl -H "Authorization: Bearer $JIDOKA_METRICS_TOKEN" http://127.0.0.1:9464/metrics
+```
+
+Scrape every process on its own address, not through a load balancer: each process keeps its own
+counters and histograms.
+
+```yaml
+scrape_configs:
+  - job_name: jidoka
+    authorization:
+      credentials_file: /etc/prometheus/jidoka-metrics-token
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+```
+
+| Metric | Type | Reported by | Meaning |
+| --- | --- | --- | --- |
+| `jidoka_runs_queued` | gauge | the leader | Runs waiting for a runner |
+| `jidoka_runs_running` | gauge | the leader | Runs a runner holds |
+| `jidoka_oldest_queued_run_age_seconds` | gauge | the leader | How long the oldest queued run has waited, `0` when none waits |
+| `jidoka_runners_online` | gauge | the leader | Runners that made contact in the last 90 seconds, by `isolation` (`none`, `process`, `container`, `gvisor`, `microvm`) |
+| `jidoka_runner_slots` | gauge | the leader | Runs the online runners can hold at once |
+| `jidoka_runner_slots_used` | gauge | the leader | Runs the online runners hold |
+| `jidoka_run_claim_seconds` | histogram | the process that commits the claim | Seconds from a run's `queued_at` to a runner's claim of it |
+| `jidoka_runs_lost_total` | counter | the process that records the loss | Runs ended as lost because their runner stopped renewing the lease |
+
+Only the process that holds the leader lease reports the gauges, so replicas do not count the
+database twice. It reads them every 15 seconds, so a scrape never touches the database, and it
+stops reporting them when it loses the lease. Sum them across processes, or take `max`: only one
+process has them at a time. A label never holds a job ID, run ID, branch, user, error text or text
+a model wrote.
+
+`jidoka_run_claim_seconds` counts the time a run waits for a free slot. The claim latency
+objective in [docs/slo.md](slo.md) ends when the runner's executor receives the run, and the load
+harness always has a free slot, so in a busy deployment the metric is higher than the objective
+measures. When runs wait for runners, `jidoka_oldest_queued_run_age_seconds` and
+`jidoka_runner_slots_used` against `jidoka_runner_slots` say why.
+
+On Kubernetes, the `deploy/kubernetes/control-plane-metrics` component opens the port and admits
+pods labelled `jidoka.dev/metrics-scraper: "true"`, in a namespace labelled the same. Set
+`metrics_listen: 0.0.0.0:9464` in `config.yaml` and create the `jidoka-metrics` Secret with a
+`JIDOKA_METRICS_TOKEN` key. [ADR 0029](adr/0029-metrics-are-scraped-from-a-listener-of-their-own.md)
+has the design.
 
 ## API
 

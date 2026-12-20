@@ -66,3 +66,33 @@ func check(graph map[string][]string, rules []rule) []string {
 	}
 	return problems
 }
+
+// A libraryRule lets only the packages only matches import a path that starts
+// with one of libraries.
+type libraryRule struct {
+	libraries []string
+	only      []string
+	why       string
+}
+
+// checkLibraries returns each import in libraries, a package's direct imports
+// from outside this module by path, that rule forbids.
+func checkLibraries(libraries map[string][]string, rule libraryRule) []string {
+	var problems []string
+	packages := make([]string, 0, len(libraries))
+	for path := range libraries {
+		packages = append(packages, path)
+	}
+	sort.Strings(packages)
+	for _, from := range packages {
+		if matchesAny(rule.only, from) {
+			continue
+		}
+		for _, to := range libraries[from] {
+			if slices.ContainsFunc(rule.libraries, func(library string) bool { return strings.HasPrefix(to, library) }) {
+				problems = append(problems, fmt.Sprintf("%s imports %s, which the dependency rule forbids: %s", from, to, rule.why))
+			}
+		}
+	}
+	return problems
+}

@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -86,5 +87,22 @@ func TestARuleCanExemptPackagesItsPatternCovers(t *testing.T) {
 
 	if len(problems) != 1 || !strings.Contains(problems[0], "internal/engine imports internal/cli") {
 		t.Fatalf("problems = %q, want only the engine's import", problems)
+	}
+}
+
+func TestOnlyTheMetricsAdaptersImportAMetricsLibrary(t *testing.T) {
+	libraries := map[string][]string{
+		"internal/engine":             {"context", "github.com/prometheus/client_golang/prometheus"},
+		"internal/controlplane":       {"go.opentelemetry.io/otel/metric"},
+		"internal/metrics/prometheus": {"github.com/prometheus/common/expfmt"},
+		"internal/traces/otlp":        {"go.opentelemetry.io/proto/otlp/trace/v1"},
+	}
+	got := checkLibraries(libraries, metricsLibraries)
+	want := []string{
+		"internal/controlplane imports go.opentelemetry.io/otel/metric, which the dependency rule forbids: " + metricsLibraries.why,
+		"internal/engine imports github.com/prometheus/client_golang/prometheus, which the dependency rule forbids: " + metricsLibraries.why,
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
 	}
 }

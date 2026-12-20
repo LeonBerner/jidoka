@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
+	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -135,7 +136,9 @@ type Options struct {
 	// Clock tells the time the outbox worker claims and retries rows by. Without one,
 	// the time of day does.
 	Clock func() time.Time
-	Log   io.Writer
+	// Metrics records the claims and the lost runs. Without it, nothing is recorded.
+	Metrics metrics.Meter
+	Log     io.Writer
 }
 
 type Engine struct {
@@ -144,9 +147,10 @@ type Engine struct {
 	// current is the config new runs are queued with. It is derived from the
 	// factory and run settings in Options, so currentConfig rebuilds it when
 	// they change, and Reload only has to change them.
-	current *runConfig
-	configs configCache
-	now     func() time.Time
+	current  *runConfig
+	configs  configCache
+	now      func() time.Time
+	measured measured
 	// wake asks the delivery loop to look for due rows now, instead of at its next tick.
 	wake chan struct{}
 	// recheck is the longest a job's workflow waits before Advance looks at
@@ -170,7 +174,7 @@ func New(options Options) *Engine {
 	if now == nil {
 		now = time.Now
 	}
-	return &Engine{Options: options, now: now, recheck: LeaseDuration, wake: make(chan struct{}, 1), warmTimeout: warmReadTimeout}
+	return &Engine{Options: options, now: now, measured: measure(options.Metrics), recheck: LeaseDuration, wake: make(chan struct{}, 1), warmTimeout: warmReadTimeout}
 }
 
 // autoMerges says whether the control plane may merge job's pull request. An
@@ -327,6 +331,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if err != nil || claim == nil {
 		return nil, err
 	}
+	e.measured.claimed(claim.Run, e.now())
 	claimed := resolve(claim.Run)
 	cfg := claimed.cfg
 	if reason := e.startRefusal(ctx, claim.Job); reason != "" {

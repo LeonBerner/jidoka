@@ -11,6 +11,8 @@ unit internal/harness
 unit internal/jobs
 unit internal/jobs/access
 unit internal/lessons
+unit internal/metrics
+unit internal/metrics/prometheus
 unit internal/runs
 unit internal/tools/sqlcshare
 unit internal/traces

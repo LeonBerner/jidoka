@@ -45,10 +45,15 @@ func newFixture(t *testing.T) *fixture {
 }
 
 func newFixtureOn(t *testing.T, stores Stores) *fixture {
-	github := fakegh.Install(t, testConfig().GitHub.Handle)
+	t.Helper()
+	return newFixtureWith(t, stores, testConfig())
+}
+
+func newFixtureWith(t *testing.T, stores Stores, cfg config.Config) *fixture {
+	github := fakegh.Install(t, cfg.GitHub.Handle)
 	t.Helper()
 	store := stores.Jobs
-	server, err := New(testConfig(), stores, testFactory(), "v1.2.3", io.Discard)
+	server, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,6 +40,7 @@ func (e *Engine) expireLeases(ctx context.Context) error {
 			continue
 		}
 		interrupted++
+		e.measured.lost.Inc()
 		e.changed(job.ID)
 	}
 	if interrupted > 0 {
