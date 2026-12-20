@@ -11,8 +11,14 @@ import (
 )
 
 // SnapshotGrace is how long a factory snapshot that no queued or running run
-// uses survives after it was last used to queue a run.
+// uses survives, at least, after it was last used to queue a run.
 const SnapshotGrace = time.Hour
+
+// snapshotTouchEvery is how stale a snapshot's used_at gets before a queue
+// moves it on. Most queues only read it, so the queues of one factory do not
+// wait for each other to write the row. A prune adds it to SnapshotGrace, so
+// the grace still runs from the last queue.
+const snapshotTouchEvery = SnapshotGrace / 4
 
 // RunSnapshot is the snapshot a run is queued with, as jobstore.Store.QueueRun
 // takes it. Keep stores it and marks it as used.
@@ -33,24 +39,30 @@ func (r RunSnapshot) Keep(ctx context.Context, tx *sql.Tx) error {
 }
 
 // UseSnapshot makes sure the snapshot a run is queued with is stored, and marks
-// it as used now. The queue calls it in the transaction tx that inserts the
-// run.
+// it as used. The queue calls it in the transaction tx that inserts the run.
 //
-// The UPDATE comes first so that it takes the row lock: a prune that meets the
-// row while this transaction is open waits for it, then sees the new used_at
-// and skips the row. That is what keeps PruneSnapshots from deleting a
-// snapshot between a queue's write and its commit, which READ COMMITTED would
-// otherwise allow.
+// It shares the row's lock until tx ends: queues do not wait for each other,
+// and a prune that wants to delete the row waits for tx to commit and then
+// sees its run (see PruneSnapshots). It writes used_at only when that is older
+// than snapshotTouchEvery.
 func (s *Store) UseSnapshot(ctx context.Context, tx *sql.Tx, hash string, body []byte) error {
 	queries := s.bind(tx)
-	used := database.Stamp(s.now())
-	touched, err := queries.TouchSnapshot(ctx, sqlitedb.TouchSnapshotParams{UsedAt: used, Hash: hash})
-	if err != nil || touched > 0 {
+	now := s.now()
+	used := database.Stamp(now)
+	usedAt, err := queries.ShareSnapshot(ctx, hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		// A snapshot another queue inserted a moment ago is just as good, so a
+		// conflict is not an error.
+		return queries.InsertSnapshot(ctx, sqlitedb.InsertSnapshotParams{Hash: hash, Body: body, UsedAt: used})
+	}
+	if err != nil {
 		return err
 	}
-	// A snapshot another queue inserted a moment ago is just as good, so a
-	// conflict is not an error.
-	return queries.InsertSnapshot(ctx, sqlitedb.InsertSnapshotParams{Hash: hash, Body: body, UsedAt: used})
+	stale := database.Stamp(now.Add(-snapshotTouchEvery))
+	if usedAt >= stale {
+		return nil
+	}
+	return queries.TouchSnapshot(ctx, sqlitedb.TouchSnapshotParams{UsedAt: used, Hash: hash, Stale: stale})
 }
 
 func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
@@ -66,23 +78,29 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 // deleted.
 //
 // An eval job keeps its snapshot from creation until it is deleted, and it
-// stores or touches the snapshot in the transaction that inserts it, just as a
+// stores or uses the snapshot in the transaction that inserts it, just as a
 // queue does, so the argument below holds for it too.
 //
-// It asks which snapshots runs use first, and then deletes the stale ones one
-// at a time. Each DELETE repeats the used_at test, and that keeps a snapshot
-// that a queue is about to commit a run for. A run becomes queued only through
-// UseSnapshot, in its own transaction, and the touch there locks the row. A
-// DELETE that meets the lock waits for that transaction, then evaluates its
-// WHERE again on the row the queue wrote. There used_at is now, so the row is
-// skipped. A DELETE that gets the lock first makes the queue's UPDATE find no
-// row, so the queue inserts the snapshot again. Runs that were already queued
-// when the question was asked are in the answer, and a run never becomes
-// queued or running again after it ended, so the answer cannot go stale in a
-// way that matters.
+// It locks the stale rows first, and only then asks which snapshots are in
+// use. A run becomes queued only through UseSnapshot, in a transaction that
+// shares the row's lock or inserts the row. Take a queue that commits a run on
+// a stale row. If it shared the lock before the prune's lock, the prune waited
+// for its commit, so the question, asked later, sees its run, and that row is
+// kept. If it asked for the lock after, it waited for the prune to commit, then
+// found no row and inserted the snapshot again. A row that a queue inserts is
+// not stale. Runs that were queued when the question was asked are in the
+// answer, and a run never becomes queued or running again after it ended, so
+// the answer cannot go stale in a way that matters. SQLite runs one writing
+// transaction at a time, which keeps the same order.
 func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) {
 	var deleted int64
 	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
+		queries := s.bind(tx)
+		cutoff := database.Stamp(s.now().Add(-SnapshotGrace - snapshotTouchEvery))
+		stale, err := queries.LockStaleSnapshots(ctx, sqlitedb.LockStaleSnapshotsParams{Keep: keep, Cutoff: cutoff})
+		if err != nil || len(stale) == 0 {
+			return err
+		}
 		inUse, err := s.users.SnapshotsInUse(ctx, tx)
 		if err != nil {
 			return err
@@ -91,17 +109,11 @@ func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) 
 		for _, hash := range inUse {
 			used[hash] = true
 		}
-		queries := s.bind(tx)
-		cutoff := database.Stamp(s.now().Add(-SnapshotGrace))
-		stale, err := queries.ListStaleSnapshots(ctx, sqlitedb.ListStaleSnapshotsParams{Keep: keep, Cutoff: cutoff})
-		if err != nil {
-			return err
-		}
 		for _, hash := range stale {
 			if used[hash] {
 				continue
 			}
-			removed, err := queries.DeleteStaleSnapshot(ctx, sqlitedb.DeleteStaleSnapshotParams{Hash: hash, Cutoff: cutoff})
+			removed, err := queries.DeleteSnapshot(ctx, hash)
 			if err != nil {
 				return err
 			}

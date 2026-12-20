@@ -44,10 +44,10 @@ UPDATE projects SET daily_budget = sqlc.arg(daily_budget) WHERE LOWER(repo) = LO
 -- name: SetProjectAutoMerge :execrows
 UPDATE projects SET auto_merge = sqlc.arg(auto_merge) WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
 
--- name: TouchSnapshot :execrows
--- Takes the row lock, so a prune that meets the row waits for the transaction,
--- then sees the new used_at and skips the row.
-UPDATE factory_snapshots SET used_at = sqlc.arg(used_at) WHERE hash = sqlc.arg(hash);
+-- name: TouchSnapshot :exec
+-- Moves used_at on only while it is older than stale, so of the queues that
+-- find it stale at once, one writes it and the others skip the row.
+UPDATE factory_snapshots SET used_at = sqlc.arg(used_at) WHERE hash = sqlc.arg(hash) AND used_at < sqlc.arg(stale);
 
 -- name: InsertSnapshot :exec
 INSERT INTO factory_snapshots(hash, body, used_at) VALUES(sqlc.arg(hash), sqlc.arg(body), sqlc.arg(used_at))
@@ -56,10 +56,5 @@ ON CONFLICT(hash) DO NOTHING;
 -- name: GetSnapshot :one
 SELECT body FROM factory_snapshots WHERE hash = sqlc.arg(hash);
 
--- name: ListStaleSnapshots :many
-SELECT hash FROM factory_snapshots WHERE hash <> sqlc.arg(keep) AND used_at < sqlc.arg(cutoff);
-
--- name: DeleteStaleSnapshot :execrows
--- Repeats the used_at test of ListStaleSnapshots, so a snapshot a queue touched
--- since the list was read is not deleted.
-DELETE FROM factory_snapshots WHERE hash = sqlc.arg(hash) AND used_at < sqlc.arg(cutoff);
+-- name: DeleteSnapshot :execrows
+DELETE FROM factory_snapshots WHERE hash = sqlc.arg(hash);
