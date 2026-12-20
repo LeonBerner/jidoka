@@ -58,10 +58,11 @@ func openPostgres(dsn string) (*DB, error) {
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 
 	db := stdlib.OpenDB(*cfg)
+	// The pool keeps every connection it may open, so a burst of work reuses the
+	// connections the last one opened, instead of paying a backend process and
+	// a SCRAM handshake for each. ConnMaxIdleTime still closes them once the
+	// process has been quiet for a while.
 	db.SetMaxOpenConns(maxOpen)
-	// A connection given back while every idle slot is full is closed, so under
-	// a burst a pool with fewer idle slots than open connections keeps opening
-	// new ones. Connections idle for long still close (ConnMaxIdleTime).
 	db.SetMaxIdleConns(maxOpen)
 	db.SetConnMaxIdleTime(defaultPostgresConnMaxIdleTime)
 	db.SetConnMaxLifetime(defaultPostgresConnMaxLifetime)

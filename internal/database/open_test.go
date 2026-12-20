@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,5 +93,36 @@ func TestSQLiteFilesAreReadableOnlyByTheirOwner(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A burst that uses every connection the pool may open leaves them all idle for
+// the next, rather than closing all but a few (#528).
+func TestPostgresKeepsItsConnectionsBetweenBursts(t *testing.T) {
+	dsn := databasetest.PostgresDSN(t, databasetest.RequirePostgres(t))
+	t.Setenv(database.DatabaseMaxOpenConnsEnv, "4")
+	db, err := database.Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	pool := db.Pool()
+	for range 2 {
+		var held []*sql.Conn
+		for range 4 {
+			conn, err := pool.Conn(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			held = append(held, conn)
+		}
+		for _, conn := range held {
+			if err := conn.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if stats := pool.Stats(); stats.Idle != 4 || stats.MaxIdleClosed != 0 {
+			t.Fatalf("after a burst of 4: %d idle, %d closed for too many idle; want 4 and 0", stats.Idle, stats.MaxIdleClosed)
+		}
 	}
 }
