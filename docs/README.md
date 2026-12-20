@@ -13,6 +13,7 @@ Start with the [quick start](../README.md#quick-start).
 | [Issue trackers](trackers.md) | Choose a pipeline per issue, and see how replies and polling work in every tracker |
 | [Factory files](factory.md) | Write pipelines and agents, and configure gates, triggers, retries, the merge gate, formal checks, PR Steward, and automations |
 | [Pipeline recipes](pipelines.md) | Copy pipelines for cross-model review, approval gates, deploys, inputs, and observe mode |
+| [Home repositories](home-repository.md) | Share instructions, skills and docs across repositories, and turn one request into a pull request in each repository it touches |
 | [Merge policies](merge-policies.md) | Configure risk-based auto-merge and starter policies |
 | [Evals](configuration.md#trying-a-factory-change-on-past-jobs) | Replay past jobs with a changed prompt, model, or pipeline, and compare the results |
 

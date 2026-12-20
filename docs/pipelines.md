@@ -21,6 +21,7 @@ Pick the closest match and copy it into `factory/pipelines/`:
 | [`release-cut.yaml`](../examples/pipelines/release-cut.yaml) | Parameterized release cuts with downstream handoff | Required & optional `inputs:`, `gate:`, `trigger:` step | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
 | [`pr-only-observe.yaml`](../examples/pipelines/pr-only-observe.yaml) | High-sensitivity repos or trial runs that never auto-merge | `extends: default`, step `run:` override (`JIDOKA_AUTO_MERGE=false`) | None |
 | [`frontend.yaml`](../examples/pipelines/frontend.yaml) | Changing a web app's screens, where the agent takes screenshots with Playwright | `extends: default`, `runs_on: [browser]` | A [runner with a browser](runners.md#runners-with-a-browser) |
+| [`plan-across-repos.yaml`](../examples/pipelines/plan-across-repos.yaml) | One request in a [home repository](home-repository.md) that changes several of its projects | `jidoka checkout --read --all`, `gate:`, `trigger:` with `from` | Copy [`agents/plan-across-repos.md`](../examples/pipelines/agents/plan-across-repos.md) to `factory/agents/plan-across-repos.md`, and set `home:` for each project |
 
 See [Factory files](factory.md) for the full pipeline syntax and rules, and
 [Merge policies](merge-policies.md) for tuning `.jidoka/merge-policy.md`.
@@ -130,6 +131,20 @@ label takes its jobs. Such a runner has Chromium for Playwright, so the agent ca
 screenshots of the screens it changes. [Runners with a browser](runners.md#runners-with-a-browser)
 says how to run one. Until one is online, the jobs wait in the queue, and the Runners page says
 which label they wait for.
+
+## Plan a change across repositories
+
+**Files:** [`examples/pipelines/plan-across-repos.yaml`](../examples/pipelines/plan-across-repos.yaml)
+and [`examples/pipelines/agents/plan-across-repos.md`](../examples/pipelines/agents/plan-across-repos.md)
+
+For jobs in a [home repository](home-repository.md). It clones the home and every project that
+names it, lets the `plan-across-repos` agent write `jobs.json`, one entry for each repository the
+change touches, pauses at a gate that shows each job with its whole prompt, and then starts them
+as linked jobs with a [trigger step with `from`](factory.md#linked-jobs-from-a-file). Each linked
+job runs `default` and opens its own pull request. The plan's job opens none.
+
+When the request is unclear, the plan starts nothing and writes its questions to `result.md`.
+[Home repositories](home-repository.md) says how to set up the home and start work there.
 
 ## Reaching the forge from your own steps
 
