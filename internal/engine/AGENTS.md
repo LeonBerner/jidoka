@@ -174,6 +174,10 @@ pull request they open, and what runners and forges report.
   `TestAMergeStartsOneLinkedJobUnderTheNextLeader`).
 - A workflow ends after `maxSteps` steps, so its history and a recovery's replay stay short. The
   supervisor starts the job's next one.
+- The engine records what this process did through `Options.Metrics`, a `metrics.Meter`, never a
+  metrics library: `Assign` observes `jidoka_run_claim_seconds` once the claim commits, from the
+  run's `queued_at`, and `expireLeases` counts `jidoka_runs_lost_total` for each run it ends
+  (`metrics_test.go`). Figures about the whole database are the control plane leader's.
 
 ## Tests
 

@@ -34,6 +34,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
+	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -116,6 +117,14 @@ type Server struct {
 	// sendTimeout is how long one message of a stream may take to reach its
 	// client. Tests shorten it.
 	sendTimeout time.Duration
+	// metrics is what telemetry.metrics_listen serves, nil when it is empty.
+	metrics *prometheus.Registry
+	// gauges are the leader's figures about the queue and the fleet.
+	gauges queueGauges
+	// gaugeInterval is how often the leader reads them. Tests shorten it.
+	gaugeInterval time.Duration
+	// metricsListening hears the metrics listener's address. Tests set it.
+	metricsListening func(net.Addr)
 	// ignoredForward is the senders not in server.trusted_proxies whose
 	// X-Forwarded-For origin has logged that it ignored.
 	ignoredForward ignoredSenders
@@ -289,6 +298,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
+	registry, meter := newMeter(jidokaConfig.Telemetry)
 	// The engine tells the trackers that are on when it delivers, caps each project's
 	// running jobs at each claim, and asks whether a project auto-merges before each merge, so
 	// it reads all three through the server, which reload changes.
@@ -342,6 +352,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 			return server.commentWriter(ctx, repo, account, jobID, commands)
 		},
 		PublicURL: jidokaConfig.Server.PublicURL,
+		Metrics:   meter,
 		Log:       log,
 	})
 	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
@@ -402,6 +413,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		githubAPIBase:        defaultGitHubAPIBase,
 		oauthHTTPClient:      &http.Client{Timeout: 10 * time.Second},
 		githubSem:            make(chan struct{}, maxConcurrentGitHubLookups),
+		metrics:              registry,
+		gauges:               newQueueGauges(meter),
 	}
 	if app != nil {
 		server.app = app
@@ -777,6 +790,10 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 		return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
 	}
 	defer listener.Close()
+	stopMetrics, err := s.serveMetrics(ctx, cfg.Telemetry, s.metricsListening)
+	if err != nil {
+		return err
+	}
 	if onListening != nil {
 		onListening(listener.Addr())
 	}
@@ -836,9 +853,9 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 	defer drainTimer.Stop()
 	<-bgDone
 	if errors.Is(err, http.ErrServerClosed) {
-		return nil
+		err = nil
 	}
-	return err
+	return errors.Join(err, stopMetrics())
 }
 
 // A runner's stream needs HTTP/2, and a control plane behind a proxy that ends

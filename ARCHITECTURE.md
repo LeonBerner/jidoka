@@ -140,6 +140,7 @@ internal/insights      the stats Insights and Home show, the ledger, each job's 
 internal/lessons       lessons from corrections, pure: which corrections on a merged job count (Corrections) and what a lessons pass proposes (Plan)
 internal/lessons/store owns the lessons, their evidence and the merged jobs a pass read, recording what Plan decides
 internal/traces        a job as one OpenTelemetry trace: the span model, derived span IDs and pure builders from stored facts (ADR 0011); its otlp package exports spans to an OTLP/HTTP collector
+internal/metrics       the port modules record metrics through, with bounded labels; its prometheus package serves them in the Prometheus text format on a listener of their own
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and hands out the pool and transactions that each module's generated queries run on; it owns the leader leases and no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
 internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself

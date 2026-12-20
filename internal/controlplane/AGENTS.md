@@ -90,7 +90,17 @@ The control plane's HTTP server, and the web app it embeds.
   to, one that Settings names (`checkAddedHomes`,
   `TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings`).
 - `telemetry.otlp_endpoint` is read at startup, so a reload that changes it reports it as
-  needing a restart (`TestReloadTreatsTheOTLPEndpointAsRestartOnly`).
+  needing a restart (`TestReloadTreatsTheOTLPEndpointAsRestartOnly`). So is
+  `telemetry.metrics_listen`.
+- `telemetry.metrics_listen` opens a listener of its own in every role, which serves only
+  `GET /metrics` from the `internal/metrics/prometheus` registry; with it empty, none opens and
+  every module records to `metrics.Discard`. `/metrics` on the main listener never serves metrics
+  (`TestTheMetricsListenerServesMetricsAndTheMainOneNever`). Start warns when it has no
+  `JIDOKA_METRICS_TOKEN` ([ADR 0029](../../docs/adr/0029-metrics-are-scraped-from-a-listener-of-their-own.md)).
+- The figures about the whole database, the queue and the fleet (`metrics.go`), are one of the
+  leader's background workers: it reads them on a timer, never on a scrape, and clears them when
+  it loses the lease, so only the lease holder reports them
+  (`TestOnlyTheLeaseHolderReportsTheQueue`).
 - The sign-in limit, sessions and the audit log take a request's address from `requestFrom`:
   the address that sent it, unless that is in `server.trusted_proxies`. Then it is the first
   entry of `X-Forwarded-For`, read from the right, that is not in `server.trusted_proxies`, and

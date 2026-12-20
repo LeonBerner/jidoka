@@ -13,6 +13,11 @@ misses one.
 | Event delivery | p95 ≤ 3 s | The runner appending the event to its spool | A client that watches the job with `JobService/WatchJob` reading the event with `RunService/ListRunEvents` |
 | Throughput | ≥ 10,000 jobs a day | The first `CreateJob` | The last job ending `done` |
 
+A deployment that serves [metrics](configuration.md#metrics) reports `jidoka_run_claim_seconds`,
+from `queued_at` to the committed claim. It is not the claim latency objective: it counts the wait
+for a free slot, which the load harness never has, and it ends before the runner's executor gets
+the run.
+
 The runner SDK sends a run's events once a second by default, so event delivery includes up to a
 second of waiting on the runner before the control plane sees an event at all.
 

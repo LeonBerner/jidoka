@@ -1,0 +1,28 @@
+# Opt in to metrics: add this component to an overlay of control-plane, set
+# telemetry.metrics_listen: 0.0.0.0:9464 in config.yaml, and create the
+# jidoka-metrics Secret with a JIDOKA_METRICS_TOKEN key. Only pods labelled
+# jidoka.dev/metrics-scraper: "true", in a namespace labelled the same, may
+# scrape. See docs/configuration.md#metrics.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - network-policy.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: jidoka-control-plane
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/ports
+        value:
+          - name: metrics
+            containerPort: 9464
+            protocol: TCP
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: JIDOKA_METRICS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: jidoka-metrics
+              key: JIDOKA_METRICS_TOKEN

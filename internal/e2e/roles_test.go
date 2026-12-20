@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -51,11 +53,16 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Setenv(config.MetricsTokenEnv, metricsToken)
 	processes := map[string]*crashable{}
+	scrapes := map[string]string{}
 	for _, role := range []string{"scheduler", "api", "fanout"} {
 		address := freeAddress(t)
+		scrapes[role] = freeAddress(t)
+		withMetrics := chosen
+		withMetrics.config += "telemetry:\n  metrics_listen: " + scrapes[role] + "\n"
 		configPath := filepath.Join(found.root, "config-"+role+".yaml")
-		if err := os.Rename(found.writeConfig(t, chosen, address), configPath); err != nil {
+		if err := os.Rename(found.writeConfig(t, withMetrics, address), configPath); err != nil {
 			t.Fatal(err)
 		}
 		c := &crashable{configPath: configPath, role: role, system: &system{
@@ -122,9 +129,52 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 		if !strings.Contains(scheduler.log.String(), "acquired leader lease") || strings.Contains(api.log.String()+fanout.log.String(), "acquired leader lease") {
 			t.Fatal("a process other than the scheduler took the leader lease")
 		}
+		// Every role serves its metrics; only the leader reports the queue, and
+		// only the process that committed the claim counts it.
+		for role, address := range scrapes {
+			body := scrapeMetrics(t, address)
+			if leads := strings.Contains(body, "jidoka_runs_queued "); leads != (role == "scheduler") {
+				t.Errorf("the %s reports the queue: %v\n%s", role, leads, body)
+			}
+			if claimed := strings.Contains(body, "jidoka_run_claim_seconds_count 1\n"); claimed != (role == "api") {
+				t.Errorf("the %s counted the claim: %v\n%s", role, claimed, body)
+			}
+		}
 		return
 	}
 	t.Fatalf("the stream ended before run.ended: %v", stream.Err())
+}
+
+const metricsToken = "e2e-metrics-token"
+
+// scrapeMetrics reads a process's metrics listener as a scraper does, and
+// checks that it refuses a scrape without the token.
+func scrapeMetrics(t *testing.T, address string) string {
+	t.Helper()
+	get := func(token string) (int, string) {
+		request, err := http.NewRequest(http.MethodGet, "http://"+address+"/metrics", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if token != "" {
+			request.Header.Set("Authorization", "Bearer "+token)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(response.Body)
+		return response.StatusCode, string(body)
+	}
+	if status, _ := get(""); status != http.StatusUnauthorized {
+		t.Errorf("a scrape of %s without the token got %d, want 401", address, status)
+	}
+	status, body := get(metricsToken)
+	if status != http.StatusOK {
+		t.Fatalf("a scrape of %s got %d: %s", address, status, body)
+	}
+	return body
 }
 
 // The processes keep the durable orchestrator's tables in the new database too,

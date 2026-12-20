@@ -210,6 +210,9 @@ func restartSettingsDiff(prev, next config.Config) []string {
 	if next.Telemetry.OTLPEndpoint != prev.Telemetry.OTLPEndpoint {
 		needed = append(needed, "telemetry.otlp_endpoint")
 	}
+	if next.Telemetry.MetricsListen != prev.Telemetry.MetricsListen {
+		needed = append(needed, "telemetry.metrics_listen")
+	}
 	return needed
 }
 

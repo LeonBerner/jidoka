@@ -93,8 +93,19 @@ var rules = []rule{
 		why:     "the example runner shows what a runner outside Jidoka needs: the protocol and the SDK",
 	},
 	{
-		from: []string{"internal/forge", "internal/tracker"},
+		from: []string{"internal/forge", "internal/tracker", "internal/metrics"},
 		why:  "a port depends on nothing else in Jidoka",
+	},
+	{
+		from:    []string{"internal/metrics/prometheus"},
+		mayOnly: []string{"internal/metrics"},
+		why:     "the metrics adapter implements the metrics port and knows no module",
+	},
+	{
+		from:    []string{"internal/...", "cmd/..."},
+		except:  []string{"internal/controlplane", "internal/metrics/..."},
+		mustNot: []string{"internal/metrics/prometheus"},
+		why:     "a module records through the metrics port, and only the control plane, which serves the metrics listener, picks the adapter",
 	},
 	{
 		from:    shared,
@@ -201,14 +212,27 @@ var rules = []rule{
 }
 
 func TestImportsFollowTheDependencyRule(t *testing.T) {
-	for _, problem := range check(importGraph(t), rules) {
+	graph, libraries := importGraph(t)
+	for _, problem := range check(graph, rules) {
+		t.Error(problem)
+	}
+	for _, problem := range checkLibraries(libraries, metricsLibraries) {
 		t.Error(problem)
 	}
 }
 
+// metricsLibraries are the metrics libraries that only an adapter of the
+// metrics port may import, so a module never records but through the port.
+var metricsLibraries = libraryRule{
+	libraries: []string{"github.com/prometheus/", "go.opentelemetry.io/otel/metric", "go.opentelemetry.io/otel/sdk/metric"},
+	only:      []string{"internal/metrics/..."},
+	why:       "a module records through the metrics port, and only its adapters may use a metrics library",
+}
+
 // Test files are left out: a test may reach across layers to set up what it
-// checks.
-func importGraph(t *testing.T) map[string][]string {
+// checks. The graph holds the imports from this module, and libraries every
+// other import.
+func importGraph(t *testing.T) (graph, libraries map[string][]string) {
 	t.Helper()
 	command := exec.Command("go", "list", "-json=ImportPath,Imports", module+"...")
 	command.Dir = "../.."
@@ -220,7 +244,7 @@ func importGraph(t *testing.T) map[string][]string {
 		}
 		t.Fatalf("go list: %v", err)
 	}
-	graph := map[string][]string{}
+	graph, libraries = map[string][]string{}, map[string][]string{}
 	decoder := json.NewDecoder(strings.NewReader(string(output)))
 	for {
 		var listed struct {
@@ -237,11 +261,13 @@ func importGraph(t *testing.T) map[string][]string {
 		for _, imported := range listed.Imports {
 			if local, ok := strings.CutPrefix(imported, module); ok {
 				graph[path] = append(graph[path], local)
+			} else {
+				libraries[path] = append(libraries[path], imported)
 			}
 		}
 	}
 	if len(graph) < 10 {
 		t.Fatalf("go list found %d packages, which means it did not list the module", len(graph))
 	}
-	return graph
+	return graph, libraries
 }
