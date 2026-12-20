@@ -11,7 +11,7 @@ A credential is an environment variable that a tool already reads, such as `ANTH
   else: settings, a key a tool signs requests with, such as AWS credentials, and a service account
   file's path.
 
-On a Kubernetes runner both name keys of one Secret. An E2B runner has only `env`. See [Runners](runners.md#what-steps-can-use).
+On a Kubernetes runner both name keys of one Secret. See [Runners](runners.md#what-steps-can-use).
 
 Every step of every pipeline on a runner gets its credentials. Run pipelines that need
 different credentials on different runners.
@@ -92,7 +92,7 @@ With a [GitHub App](github-app.md), each run gets its own token for its reposito
 lasts an hour, and the rest of this section does not apply.
 
 Without one, steps use the runner's `GH_TOKEN`, so `gh` and `git` can clone, push and open
-pull requests. On a local, Docker or Kubernetes runner they hold a placeholder for it. On E2B they hold the token.
+pull requests. On a local, Docker or Kubernetes runner they hold a placeholder for it.
 `jidoka runner check` and `jidoka runner start` print one warning if a classic token
 reports scopes beyond `repo` (private repositories), `public_repo` (public repositories)
 and `workflow` (changes to `.github/workflows/`). The warning names the extra scopes, such
@@ -162,7 +162,6 @@ token, to clone it with. `git` gets each token only for its own repository.
 | [Forgejo](forgejo.md) | The bot's own token | Where the bot can. Give the bot read access only, if no job works in the home repository |
 
 Local, Docker and Kubernetes runners keep both tokens from steps, with a placeholder for each.
-Steps on E2B hold the tokens themselves.
 
 A run of a job in a home repository can read
 [the projects that name it](factory.md#the-projects-of-a-home-repository), and the same table holds

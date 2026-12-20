@@ -149,7 +149,7 @@ const (
 )
 
 // The kinds of runner that keep credentials from their steps. A Kubernetes
-// and an E2B runner give theirs to the step (SECURITY.md).
+// runner gives its to the step (SECURITY.md).
 var keepers = map[string]func(t *testing.T, runnerConfig config.Runner) Executor{
 	"local": func(t *testing.T, runnerConfig config.Runner) Executor {
 		local, err := NewLocal(runnerConfig, io.Discard)
@@ -401,18 +401,14 @@ func TestARunnerThatCannotReadACredentialDoesNotStart(t *testing.T) {
 func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 	const token = "forge-token-5d20"
 	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
-		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes, "e2b": buildE2B,
+		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes,
 	} {
 		t.Run(name, func(t *testing.T) {
 			hosts := newFakeHosts(t)
 			data := t.TempDir()
 			executor, _ := build(t, data)
-			// A local, Docker and Kubernetes run go through the proxy, which holds the
-			// tokens, and a sandbox that holds them itself does not trust the fake forge.
-			prepare := "export GIT_SSL_NO_VERIFY=1\n"
-			if name != "e2b" {
-				prepare = "export NO_PROXY= no_proxy=\n"
-			}
+			// Every run goes through the proxy, which holds the tokens.
+			prepare := "export NO_PROXY= no_proxy=\n"
 			home := "https://" + hosts.address + "/acme/home.git"
 			request := conformanceRequest(
 				runnerv1.Step{Name: "clone", Run: prepare + `git clone --quiet "` + home + `" "$JIDOKA_HOME_REPO_DIR" && git -C "$JIDOKA_HOME_REPO_DIR" log -1 --format="%s at %H"`},
@@ -460,16 +456,13 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
 	const token = "forge-token-5d20"
 	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
-		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes, "e2b": buildE2B,
+		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes,
 	} {
 		t.Run(name, func(t *testing.T) {
 			hosts := newFakeHosts(t)
 			data := t.TempDir()
 			executor, _ := build(t, data)
-			prepare := "export GIT_SSL_NO_VERIFY=1\n"
-			if name != "e2b" {
-				prepare = "export NO_PROXY= no_proxy=\n"
-			}
+			prepare := "export NO_PROXY= no_proxy=\n"
 			at := "https://" + hosts.address + "/acme/"
 			request := conformanceRequest(
 				runnerv1.Step{Name: "clone", Run: prepare + `for name in storefront payments; do git clone --quiet "` + at + `$name.git" "$JIDOKA_DIR/repositories/$name" && git -C "$JIDOKA_DIR/repositories/$name" log -1 --format="%s"; done`},

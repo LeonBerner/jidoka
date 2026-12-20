@@ -7,7 +7,7 @@ uses it.
 
 - `internal/runner`: preparing the workspace and private home, running each step, the event log
   (`events.jsonl`), reading the control files a step leaves, gate checkpoints, the merge
-  hand-off pipe, and `RunInside`, the run a Docker or Kubernetes container or an E2B sandbox
+  hand-off pipe, and `RunInside`, the run a Docker or Kubernetes container
   makes from its `request.json`, with `WriteResult`, which writes its `result.json` whole or not
   at all.
 - `Credentials` and `RunCredentials` (`credentials.go`): what a run holds in place of the runner's
@@ -17,7 +17,7 @@ uses it.
   `warmbuild.go`. A runner whose sandboxes share no disk with it runs two of them in a sandbox:
   `WarmCloner.CloneInside` with the token, then `SetUpInside` in a process without it. `StartKept`
   (`warmkept.go`) finds or builds what such a runner keeps, once for each key.
-- The host half of the exchange, which the Docker, Kubernetes and E2B connectors share: `Spool`
+- The host half of the exchange, which the Docker and Kubernetes connectors share: `Spool`
   (`spool.go`), `TailLines` (`tail.go`), `EndedState`, `MaxResultBytes`, `LimitedWriter` and
   `CheckTokenLasts`. Each connector keeps its own start, wait and stop, which share no shape. A
   new runner kind builds its `Execute` from these parts and `RunInside`.

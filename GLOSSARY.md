@@ -212,7 +212,7 @@ _Avoid_: server, backend, coordinator
 
 **Runner**:
 A daemon that asks the control plane for runs and executes their steps: on a laptop, a VM, a
-Docker host or a Kubernetes cluster, or in an E2B sandbox for each run.
+Docker host or a Kubernetes cluster.
 _Avoid_: worker, agent, executor
 
 **Label**:

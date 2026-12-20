@@ -9,8 +9,8 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-
 
 FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS target-toolchain
 
-# The runner image, ghcr.io/leonberner/jidoka-runner: what a Docker, Kubernetes
-# or E2B runner runs each run in. Build it with --target runner.
+# The runner image, ghcr.io/leonberner/jidoka-runner: what a Docker or
+# Kubernetes runner runs each run in. Build it with --target runner.
 FROM node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e AS runner
 ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl python3 build-essential procps && rm -rf /var/lib/apt/lists/*

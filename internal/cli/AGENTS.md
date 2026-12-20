@@ -7,8 +7,8 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
 - `internal/cli`: the cobra commands. The operator commands (`init`, `start`, `reload`, `eval`, `runner`,
   `token`, `invite`, `user`, `admin`, `factory`, `update`, `kubernetes`), the commands a step runs inside
   a run (`agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `check`, `verify`,
-  `holdout`, `lessons`), and the hidden `inside` commands a Docker, Kubernetes or E2B run uses
-  inside its container or sandbox.
+  `holdout`, `lessons`), and the hidden `inside` commands a Docker or Kubernetes run uses
+  inside its container.
 
 ## Invariants
 
