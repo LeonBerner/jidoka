@@ -225,7 +225,8 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 }
 
 // assign sends runs until each Ready has one or no queued run is left that the
-// runner can take. It claims none once quit closes.
+// runner can take, claiming as many at once as Readies wait. It claims none
+// once quit closes.
 func (h *runHandout) assign(ctx context.Context) error {
 	for h.waiting.Load() > 0 {
 		select {
@@ -233,21 +234,27 @@ func (h *runHandout) assign(ctx context.Context) error {
 			return nil
 		default:
 		}
-		run, err := h.session.assign(ctx)
+		runs, err := h.session.assignMany(ctx, int(min(h.waiting.Load(), maxClaimed)))
+		for _, run := range runs {
+			if err := h.out.send(runnerv1.ControlMessage{Run: run}); err != nil {
+				return err
+			}
+			h.waiting.Add(-1)
+		}
 		if err != nil {
 			fmt.Fprintf(h.server.log, "jidoka: could not give runner %s a run: %v\n", h.session.name, err)
 			return nil
 		}
-		if run == nil {
+		if len(runs) == 0 {
 			return nil
 		}
-		if err := h.out.send(runnerv1.ControlMessage{Run: run}); err != nil {
-			return err
-		}
-		h.waiting.Add(-1)
 	}
 	return nil
 }
+
+// maxClaimed is the most runs a stream claims in one transaction, which keeps
+// their jobs locked until it commits.
+const maxClaimed = 20
 
 // stillRunner checks again the token a stream was opened with, so a stream
 // ends once its token is revoked or replaced. A failure to check is no

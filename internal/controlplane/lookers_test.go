@@ -127,3 +127,25 @@ func TestEveryWaitingRunnerGetsARunThoughOnlySomeLookAtOnce(t *testing.T) {
 		delete(jobs, run.JobID)
 	}
 }
+
+// A runner with several free slots gets a run for each, claimed at once, and
+// no more.
+func TestAStreamClaimsARunForEachWaitingReadyAtOnce(t *testing.T) {
+	f := newFixture(t)
+	jobs := map[string]bool{}
+	for i := range 4 {
+		jobs[f.queueJob(t, fmt.Sprintf("k%d", i)).ID] = true
+	}
+	stream := f.welcomed(t, f.token, stepsHello)
+	for range 3 {
+		stream.send(runnerv1.RunnerMessage{Ready: &runnerv1.Ready{}})
+	}
+	for range 3 {
+		run := stream.receive(5 * time.Second).Run
+		if run == nil || !jobs[run.JobID] {
+			t.Fatalf("run = %+v, want one of jobs %v", run, jobs)
+		}
+		delete(jobs, run.JobID)
+	}
+	stream.quiet(200 * time.Millisecond)
+}

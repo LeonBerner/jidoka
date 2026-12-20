@@ -77,7 +77,11 @@ pull request they open, and what runners and forges report.
 - What a run needs of a runner is `runNeeds`, read against the factory the run was queued with.
   `Assign`, the Runners page's `Blocked` and `Wait` all read it, and `Wait` names nothing exactly
   when a free runner that asks takes the run (`wait_test.go`).
-- `Assign` reads each project's cap at every claim, and `jobstore.ClaimRun` holds a run back
+- `AssignMany` claims as many runs as a runner asks for in one transaction and builds their run
+  requests `requestBuilders` at a time. It returns every run it claimed and could hand over, even
+  with an error, so the runs claimed with a refused one still reach the runner
+  (`assign_test.go`). `Assign` is `AssignMany` for one run.
+- `Assign` reads each project's cap at every claim, and `jobstore.ClaimRuns` holds a run back
   while its project has no free place. A merge gate run belongs to a job that holds its place,
   so it is claimed at the cap (`project_cap_test.go`).
 - A run whose lease ran out ends through `jobstore.ExpireLease`, in the transaction that applies

@@ -136,12 +136,21 @@ func (s *Server) openRunnerSession(ctx context.Context, name string, hello runne
 
 // assign returns nil when no run is queued that the runner can take.
 func (r *runnerSession) assign(ctx context.Context) (*runnerv1.RunRequest, error) {
-	run, err := r.server.engine.Assign(ctx, r.name, r.hello)
-	if err != nil || run == nil {
+	runs, err := r.assignMany(ctx, 1)
+	if len(runs) == 0 {
 		return nil, err
 	}
-	r.hold(run.RunID, run.JobID)
-	return run, nil
+	return runs[0], err
+}
+
+// assignMany claims up to most runs at once. It returns every run it claimed
+// and holds, even with an error, so each is sent to the runner.
+func (r *runnerSession) assignMany(ctx context.Context, most int) ([]*runnerv1.RunRequest, error) {
+	runs, err := r.server.engine.AssignMany(ctx, r.name, r.hello, most)
+	for _, run := range runs {
+		r.hold(run.RunID, run.JobID)
+	}
+	return runs, err
 }
 
 func (r *runnerSession) hold(runID, jobID string) {
