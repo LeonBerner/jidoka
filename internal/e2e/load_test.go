@@ -149,14 +149,20 @@ func sleepFor(ctx context.Context, duration time.Duration) bool {
 }
 
 type loadReport struct {
-	Scenario      loadScenario  `json:"scenario"`
-	Claim         latencyReport `json:"claim"`
-	Delivery      latencyReport `json:"delivery"`
-	PeakRunning   int64         `json:"peak_running"`
-	RunnerStreams int           `json:"runner_streams"`
-	ElapsedMillis int64         `json:"elapsed_ms"`
-	JobsPerDay    float64       `json:"jobs_per_day"`
-	Missed        []string      `json:"missed"`
+	Scenario loadScenario  `json:"scenario"`
+	Claim    latencyReport `json:"claim"`
+	// Start is from a job's creation until a runner's executor gets its run:
+	// the claim and the time the plane took to queue the run before it.
+	Start latencyReport `json:"start"`
+	// QueuedOverMillis is how long the plane took to queue every run, from
+	// the first queued_at to the last.
+	QueuedOverMillis int64         `json:"queued_over_ms"`
+	Delivery         latencyReport `json:"delivery"`
+	PeakRunning      int64         `json:"peak_running"`
+	RunnerStreams    int           `json:"runner_streams"`
+	ElapsedMillis    int64         `json:"elapsed_ms"`
+	JobsPerDay       float64       `json:"jobs_per_day"`
+	Missed           []string      `json:"missed"`
 }
 
 type latencyReport struct {
@@ -299,26 +305,40 @@ func TestLoad(t *testing.T) {
 	elapsed := time.Since(begin)
 	watchers.Wait()
 
-	var claimLatencies []time.Duration
+	var claimLatencies, startLatencies []time.Duration
+	var firstQueued, lastQueued time.Time
 	for _, got := range claimTimes {
-		var stamp string
-		if err := leader.db.Pool().QueryRowContext(t.Context(), "SELECT queued_at FROM runs WHERE id = $1", got.runID).Scan(&stamp); err != nil {
-			t.Fatalf("queued_at of %s: %v", got.runID, err)
+		var createdStamp, queuedStamp string
+		if err := leader.db.Pool().QueryRowContext(t.Context(), "SELECT jobs.created_at, runs.queued_at FROM runs JOIN jobs ON jobs.id = runs.job_id WHERE runs.id = $1", got.runID).Scan(&createdStamp, &queuedStamp); err != nil {
+			t.Fatalf("created_at and queued_at of %s: %v", got.runID, err)
 		}
-		queued, err := time.Parse(time.RFC3339Nano, stamp)
+		created, err := time.Parse(time.RFC3339Nano, createdStamp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		queued, err := time.Parse(time.RFC3339Nano, queuedStamp)
 		if err != nil {
 			t.Fatal(err)
 		}
 		claimLatencies = append(claimLatencies, got.at.Sub(queued))
+		startLatencies = append(startLatencies, got.at.Sub(created))
+		if firstQueued.IsZero() || queued.Before(firstQueued) {
+			firstQueued = queued
+		}
+		if queued.After(lastQueued) {
+			lastQueued = queued
+		}
 	}
-	claim, delivery := summarize(claimLatencies), summarize(deliveries)
+	claim, start, delivery := summarize(claimLatencies), summarize(startLatencies), summarize(deliveries)
+	queuedOver := lastQueued.Sub(firstQueued)
 	report := loadReport{
-		Scenario: scenario, Claim: reportLatency(claim), Delivery: reportLatency(delivery),
-		PeakRunning:   peak.Load(),
-		RunnerStreams: strings.Count(runnerLog.String(), "connected to the control plane"),
-		ElapsedMillis: elapsed.Milliseconds(),
-		JobsPerDay:    float64(scenario.Runs) / elapsed.Seconds() * 86400,
-		Missed:        []string{},
+		Scenario: scenario, Claim: reportLatency(claim), Start: reportLatency(start), Delivery: reportLatency(delivery),
+		QueuedOverMillis: queuedOver.Milliseconds(),
+		PeakRunning:      peak.Load(),
+		RunnerStreams:    strings.Count(runnerLog.String(), "connected to the control plane"),
+		ElapsedMillis:    elapsed.Milliseconds(),
+		JobsPerDay:       float64(scenario.Runs) / elapsed.Seconds() * 86400,
+		Missed:           []string{},
 	}
 	miss := func(format string, args ...any) { report.Missed = append(report.Missed, fmt.Sprintf(format, args...)) }
 	if report.PeakRunning < int64(scenario.Runs) {
@@ -345,6 +365,8 @@ func TestLoad(t *testing.T) {
 
 	t.Logf("%d runs on %d runners of %d slots, %d API replicas, each run held %s", scenario.Runs, scenario.Runners, slots, scenario.Replicas, scenario.Hold)
 	t.Logf("claim (queued_at -> Execute): %s", claim)
+	t.Logf("start (job created_at -> Execute): %s", start)
+	t.Logf("the plane queued all %d runs over %s", len(claimTimes), queuedOver.Round(time.Millisecond))
 	t.Logf("delivery (Append -> ListRunEvents on a watching client): %s", delivery)
 	t.Logf("peak running %d, %d jobs done in %s, %.0f jobs a day", report.PeakRunning, scenario.Runs, elapsed.Round(time.Millisecond), report.JobsPerDay)
 	t.Logf("%d runner streams for %d runners", report.RunnerStreams, scenario.Runners)
