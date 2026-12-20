@@ -18,8 +18,8 @@ runners together.
 ### Wiring
 
 - No package under `internal/` imports `internal/cli`. Only `cmd/jidoka` does
-  (`internal/archtest/imports_test.go`). The reason is that this is the only package that can
-  import both the control plane and the runner side.
+  (`internal/archtest/imports_test.go`). It is the only package that can import both the
+  control plane and the runner side.
 - Commands parse flags and wire packages. Rules stay in their module: merge rules in
   [`internal/ship`](../ship/AGENTS.md), and configuration in
   [`internal/config`](../config/AGENTS.md).
@@ -49,7 +49,7 @@ runners together.
 - A token that a command makes for itself goes only to a loopback address, and expires after
   `ownTokenLifetime`. A `--wait` therefore dials again for each look
   (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
-- After the first look of a wait has answered, a look that times out or cannot reach the control
+- After the first look of a wait answered, a look that times out or cannot reach the control
   plane asks again. Any other failure, or a failure on the first look, ends the command
   (`TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer`, `TestAWaitEndsOnAFailureItCannotWaitOut`).
 - `jidoka eval compare` only formats what the control plane returns.
@@ -80,7 +80,7 @@ runners together.
   - The branch that it is on, the same branch on origin, `origin/HEAD` and `$JIDOKA_BASE_BRANCH`
     on origin point at the base commit.
   - The job's own branch on origin stays.
-  - No other ref, no reflog entry and no object that no ref reaches is left.
+  - The command leaves no other ref, no reflog entry and no object that no ref reaches.
 - `jidoka checkout --read` clones only repositories in `$JIDOKA_READ_REPOS`, and never the job's
   own repository. It clones each one to `runnerv1.ReadDirectory`, at the tip of its default
   branch, without history.
@@ -119,7 +119,7 @@ runners together.
 ### Lessons
 
 - `jidoka lessons plan` and `jidoka lessons pr` each plan from the read-only input of the pass
-  and the groups of the agent. They never plan from a file that a later step could have changed.
+  and the groups of the agent. They never plan from a file that a later step can change.
 - `pr` writes the title and the body itself with `lessons.Body`. It opens nothing when the pass
   proposes nothing, and it refuses a branch that changes a file outside `factory/`
   (`lessons_test.go`).

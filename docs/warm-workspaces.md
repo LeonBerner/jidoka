@@ -152,11 +152,11 @@ A Kubernetes runner builds and uses an image in these stages:
    is. One container clones the repository through the egress proxy, which holds the run's token
    or `GH_TOKEN` from the Secret. The setup runs in the next container, which gets neither the
    token nor anything of `env` or `credentials`.
-2. The runner reads what the setup left out of the Pod, and pushes it as it reads: the runner image
-   with one more layer. It stores none of it on its own disk.
-3. A run's Pod first runs that image in a container that copies the workspace and home into the
-   run's own volumes. This happens before the Pod gets its request or any key of the Secret. The
-   other containers run the runner image as always.
+2. The runner reads what the setup left out of the Pod, and pushes it as it reads. It pushes the
+   runner image with one more layer. It stores none of it on its own disk.
+3. Before a run's Pod gets its request or any key of the Secret, it runs that image in a
+   container. The container copies the workspace and home into the run's own volumes. The other
+   containers run the runner image as always.
 
 The image's tag is a hash of the runner image and the key, so a new runner image or a new key builds
 again. Runners that share a repository and a runner image share what they built. Runs go to nodes of

@@ -48,7 +48,7 @@ A job passes through six stages. Each stage has one owner.
 | Decide | [`internal/jobs`](internal/jobs/AGENTS.md) | An event changes the job's state |
 | Orchestrate | [`internal/engine`](internal/engine/AGENTS.md) | The job's workflow does what the job waits for |
 | Run | A runner | The runner executes the steps |
-| Ship | The merge gate run and the job's workflow | The pull request is judged and merged |
+| Ship | The merge gate run and the job's workflow | The merge gate run judges the pull request, and the workflow merges it |
 | Tell | The engine | Jidoka tells the world outside about the job |
 
 ### Intake
@@ -85,20 +85,22 @@ runner ([Runners](docs/runners.md)).
 
 ### Ship
 
-Some pipelines have a merge gate run, as the default pipeline does. In such a pipeline, a run that
-ends with an open pull request is followed by the merge gate run. The merge gate run starts at the
-pull request's head, in a fresh workspace
+Some pipelines have a merge gate run, as the default pipeline does. In such a pipeline, the merge
+gate run follows a run that ends with an open pull request. The merge gate run starts at the pull
+request's head, in a fresh workspace
 ([ADR 0019](docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)).
 
-The job's workflow then watches the pull request. It merges only when the project's `auto_merge` is
-on, the merge gate approved the change as `low` risk, and every check passes. **PR Steward** queues a fix run when a check fails, the branch conflicts, or a reviewer
-asks for changes on the pull request ([PR Steward](docs/pr-steward.md)).
+The job's workflow then watches the pull request. It merges only when the project's `auto_merge`
+is on, the merge gate approved the change as `low` risk, and every check passes. PR Steward queues
+a fix run when a check fails, the branch conflicts, or a reviewer asks for changes on the pull
+request ([PR Steward](docs/pr-steward.md)).
 
 ### Tell
 
 Jidoka sends some things outside itself: a tracker update, an issue comment, the `notify.webhook`
-post, trace spans and child jobs. Each is an `outbox` row, written with the event that causes it,
-and the engine delivers it ([ADR 0010](docs/adr/0010-transactional-outbox.md)).
+post, trace spans and child jobs. Each is an `outbox` row. The jobs store writes the row with the
+event that causes it, and the engine delivers it
+([ADR 0010](docs/adr/0010-transactional-outbox.md)).
 
 ## Job states
 
@@ -108,7 +110,7 @@ and the engine delivers it ([ADR 0010](docs/adr/0010-transactional-outbox.md)).
 | `waiting` | Paused at a human approval gate, with a saved checkpoint. The runner slot is free until someone approves, denies or cancels the job, or the gate times out |
 | `pr_ready` | A pull request is open, and no run is active |
 | `done` | Finished, with no open pull request |
-| `failed` | One of these: a step failed after its retries, a gate checkpoint could not be saved, an automation hit a gate without a timeout, or the pipeline is gone. Also when no runner took its run within the queue timeout, or the runner was lost more often than its retries allow |
+| `failed` | One of these: a step failed after its retries, Jidoka could not save a gate checkpoint, an automation hit a gate without a timeout, or the pipeline is gone. Also when no runner took its run within the queue timeout, or the runner was lost more often than its retries allow |
 | `cancelled` | Someone cancelled or denied the job, or a gate timed out. Its pull request stays open |
 
 ## Forges
@@ -148,7 +150,7 @@ Every other process serves the API, and wakes workflows through a DBOS client.
 
 ## Packages
 
-The packages are being regrouped into domain modules
+The move of the packages into domain modules is not finished
 ([ADR 0001](docs/adr/0001-modular-monolith.md)). Their imports must follow its dependency rule,
 which `internal/archtest` checks.
 

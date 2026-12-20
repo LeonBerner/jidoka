@@ -87,11 +87,11 @@ Never point experiments at live state.
 
 ## Change a query
 
-A module that has moved to sqlc writes its queries in `internal/<module>/queries/`
+A module that moved to sqlc writes its queries in `internal/<module>/queries/`
 ([ADR 0005](adr/0005-typed-queries-with-sqlc.md)).
 
 1. Put a query that reads the same on SQLite and PostgreSQL in `shared.sql`.
-2. If a query must differ between the two engines, put one copy in `sqlite.sql` and one in
+2. If a query must differ between the two engines, put one copy in `sqlite.sql`. Put the other in
    `postgres.sql`, under the same name.
 3. If the query needs a new column or table, add a goose migration in
    `internal/database/migrations`.

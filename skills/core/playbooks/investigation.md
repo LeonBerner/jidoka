@@ -3,13 +3,13 @@
 Change nothing. The output is an answer with its sources.
 
 1. Restate the question in one sentence. If its premise is wrong, say so, and answer the question
-   that the person should have asked.
+   that the person needed to ask.
 2. Read the code that the question is about. When the question asks why, also read the history:
    commits, pull requests and design notes.
 3. Write the answer first.
 4. Back each claim with a file and line, a command and its output, or a commit. Label the rest
    `guess`. See [Back every claim](../references/principles/back-every-claim.md).
-5. If you are asked to choose, give one recommendation and a table of the options with their
+5. If the task asks you to choose, give one recommendation and a table of the options with their
    costs.
 
 If the answer calls for a code change, end with the change as a proposal. Do not make it.

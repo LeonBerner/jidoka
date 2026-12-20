@@ -38,7 +38,7 @@ pipeline's, unit by unit. A unit that it leaves out keeps the pipeline's.
 ## Price a model
 
 Claude Code and Pi report what an agent cost. Codex and agy report only its tokens. An
-[`acp` agent](agents.md#run-any-agent-that-speaks-acp) reports a cost only if its adapter does.
+[`acp` agent](agents-and-skills.md#run-any-agent-that-speaks-acp) reports a cost only if its adapter does.
 
 1. Add the model to `factory/prices.yaml`, under the model name that its harness reports:
 
@@ -132,7 +132,7 @@ at `output`. A cost that the harness reported always stands, and the table never
 step log's last line still says what the agent itself reported.
 
 Prices are part of the factory that a run keeps when it is queued. A reload never reprices a run
-that is waiting.
+that waits.
 
 ## Limits
 

@@ -14,7 +14,7 @@ _Avoid_: ticket, task, build
 
 **Run**:
 One attempt to carry out a job on a runner, from its first step to its last or to a gate. A job
-has a new run each time it is retried, rerun, replied to or resumed.
+has a new run each time it retries, resumes, or gets a rerun or a reply.
 _Avoid_: attempt, execution
 
 **Step**:
@@ -52,12 +52,12 @@ _Avoid_: attempt, repetition, sample
 **Held-out tests**:
 The test files that a job's merged pull request changed. An eval job's merge gate run copies them
 onto the eval job's work and runs them with `jidoka holdout`. They say whether a replay's code
-does what the job's own code did, which the merge gate does not judge. An eval is judged by them
-when the evals that it is compared with ran them for the same jobs.
+does what the job's own code did, which the merge gate does not judge. Jidoka judges an eval by
+them when the other evals in the comparison ran them for the same jobs.
 _Avoid_: hidden tests, golden tests, oracle tests
 
 **Intake**:
-The one path that every request takes to become a job. A request that it has seen before does
+The one path that every request takes to become a job. A request that it saw before does
 not make a second job.
 _Avoid_: ingestion, import
 
@@ -124,7 +124,7 @@ A named value that a pipeline declares and a job supplies, available to every st
 _Avoid_: variable, parameter, argument
 
 **Factory snapshot**:
-The exact factory and run settings that a run was queued with. Jidoka keeps it so that a reload
+The exact factory and run settings that Jidoka queued a run with. Jidoka keeps it so that a reload
 never changes a run already queued. An eval job keeps its candidate's snapshot for every run.
 _Avoid_: pin, version
 
@@ -148,9 +148,9 @@ no longer earn their place. It runs as an automation, weekly by default.
 _Avoid_: learning run, retro, reflection
 
 **Project overlay**:
-The prompts and skills in `factory/projects/<repo>/`, which apply only to that project's jobs. Its
-prompt is added after the shared prompt of the same name. Its skill takes the place of the shared
-skill of the same name.
+The prompts and skills in `factory/projects/<repo>/`, which apply only to that project's jobs.
+Jidoka adds its prompt after the shared prompt of the same name. Its skill takes the place of the
+shared skill of the same name.
 _Avoid_: project factory, override, repo config
 
 ## Skills
@@ -182,7 +182,7 @@ _Avoid_: trace, plan
 `plan.md` in the control directory: a job's change cut into numbered pieces, `T1`, `T2` and on,
 in build order. Each piece is small enough to review in a few minutes. A plan step writes it before
 `implement`, which builds one commit per piece, so a person can review the pull request commit by
-commit. A plan says what to build, and a route says how the work was done.
+commit. A plan says what to build, and a route says how the agent did the work.
 _Avoid_: spec, task list
 
 **Transcript**:
@@ -285,7 +285,7 @@ _Avoid_: git host, SCM, provider
 
 **Forge account**:
 A person's account on a forge, linked to them by the forge's ID for it, which never changes.
-Signing in with GitHub links their github.com account. An admin links the others.
+A sign-in with GitHub links their github.com account. An admin links the others.
 _Avoid_: identity, connected account
 
 **Tracker**:
@@ -319,7 +319,7 @@ _Avoid_: daily cap (a **project cap** counts jobs, not spend), quota
 **Project cap**:
 How many of a project's jobs can run at once, set with `max_running_jobs`. A job holds one of its
 project's places from when a runner claims its run until it stops working or waiting at a gate.
-This means that the later runs of the same work never wait for a place.
+So the later runs of the same work never wait for a place.
 _Avoid_: concurrency limit, quota
 
 **Observe mode**:
@@ -329,8 +329,8 @@ _Avoid_: shadow mode, dry run, trial mode
 
 **Agreement**:
 How often the merge gate's verdict matched what a person did with the pull request that it
-judged. It is **too loose** when the gate would have merged what the person changed or closed. It
-is **too strict** when the gate held what the person merged as it was.
+judged. It is **too loose** when the gate approved a pull request that the person then changed
+or closed. It is **too strict** when the gate held what the person merged as it was.
 _Avoid_: accuracy, precision, confidence
 
 **Merge gate**:

@@ -18,7 +18,7 @@ the step puts it there, the step never has to hold it.
 
 | | A proxy that reads bound hosts (chosen) | A base URL per tool | Short-lived credentials only |
 | --- | --- | --- | --- |
-| What it is | The step holds a placeholder. The runner's proxy ends TLS for the hosts a credential is bound to and fills the value in | Each tool is pointed at a local address that adds the key | Every key is exchanged for one that expires soon |
+| What it is | The step holds a placeholder. The runner's proxy ends TLS for the hosts a credential is bound to and fills the value in | The operator points each tool at a local address that adds the key | Every key is exchanged for one that expires soon |
 | Claude Code, Codex, Pi, Antigravity, git | Works | Works, with a setting for each | Only where the vendor offers it |
 | `gh` | Works | Has no such setting | GitHub App tokens only, for an hour |
 | A tool we do not know | Works if it reads the proxy and certificate variables | Needs a setting of its own | Depends on the vendor |
@@ -40,7 +40,7 @@ tools that we tried.
 - **A Kubernetes runner's credentials stay in the cluster's egress proxy**, `jidoka-egress`, which
   mounts their keys of the Secret. One proxy serves every run, so it cannot hold a run's forge
   token, and a key's placeholder is the same in every run. The network policy says who can use the
-  proxy. Its certificate authority lives in memory, so a restart cuts off the runs that are going.
+  proxy. Its certificate authority lives in memory, so a restart cuts off the active runs.
   A Secret that kept the authority's key would avoid that, and leave a key to steal.
 - **Amended by
   [ADR 0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md).** The
@@ -65,5 +65,5 @@ tools that we tried.
 - Steps on Kubernetes still hold their forge token, until the runner can hand the egress proxy a
   run's token. (Amended by
   [ADR 0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md), which does.)
-- Steps on E2B still hold every credential. The sandbox runs outside the runner's network, so it has
-  no way to the runner's proxy. (The E2B runner has since been removed.)
+- Steps on E2B still hold every credential. The sandbox runs outside the runner's network, so it
+  has no way to the runner's proxy. (Jidoka removed the E2B runner later.)

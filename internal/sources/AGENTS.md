@@ -18,8 +18,8 @@ The sources module is the intake: every way that a job starts.
 ### Starting jobs
 
 - **One way in.** Only this module creates jobs. Every path ends in `Intake.Orchestrator.Start` (the
-  [Orchestrator port](../orchestrator/AGENTS.md)). This means that a new way to start work goes
-  through `Intake`, not around it. `Schedule` and `Poller` start, reply to and cancel jobs through
+  [Orchestrator port](../orchestrator/AGENTS.md)). So a new way to start work goes through
+  `Intake`, not around it. `Schedule` and `Poller` start, reply to and cancel jobs through
   their `Intake`.
 - **Source keys.** Every request has a source key. A repeated key returns the job that it first
   made, so a retry starts nothing new. Held by `intake_test.go`.
@@ -36,8 +36,8 @@ The sources module is the intake: every way that a job starts.
   start of the eval start only the trials that it lacks. Held by
   `TestStartEvalReplaysEachJobOncePerTrial`.
 - **No weaker placement.** The candidate's pipeline must ask for at least the isolation and every
-  `runs_on` label of the current factory's pipeline of that name. This means that an eval job runs
-  only where that pipeline can run. Held by
+  `runs_on` label of the current factory's pipeline of that name. So an eval job runs only where
+  that pipeline can run. Held by
   `TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot`.
 - **Default replays.** An eval that names no job replays the newest finished jobs of the
   pipelines that the candidate changes (`factory.Touched`). It never replays an eval job, or a job
@@ -65,21 +65,20 @@ The sources module is the intake: every way that a job starts.
   That message is an outbox row that the jobs store writes with the event, and the
   [engine](../engine/AGENTS.md) sends it.
 - **Moves after the start.** The poller watches a job for a move only once the engine delivered its
-  start. This means that the poller never reads a start that the engine still retries as a person
-  who moved the issue.
-- **Linear comments are sent once.** A Linear comment with a key carries an ID derived from the
+  start. So the poller never reads a start that the engine still retries as a person who moved the
+  issue.
+- **One Linear comment per key.** A Linear comment with a key carries an ID derived from the
   key (`commentID`). A repeat of the same comment finds it and counts as sent. Held by
   `linear_test.go` and `tracker_crash_test.go`.
-- **The cursor.** `Poller` moves its cursor past a timestamp only once every assignment at that
-  timestamp is handled. As a result, a cap, an error or a restart neither misses nor repeats an
-  assignment.
+- **The cursor.** `Poller` moves its cursor past a timestamp only once it handled every assignment
+  at that timestamp. So a cap, an error or a restart neither misses nor repeats an assignment.
 - **Who can start a job.** An assignment starts a job, and a reply runs one again, only when
   `Poller.Senders` (`senders.go`) lets its author. On a forge, the author must be able to write
   to the repository. On Linear, the author must be in `allowed_users`. Held by
   `senders_test.go`.
-- **Text that can change.** A text that can have changed after the label went on starts nothing
-  unless its author can write too. Otherwise anyone could edit an issue after a writer labelled
-  it. Held by `senders_test.go`.
+- **Text that can change.** A text that someone could edit after the label went on starts nothing
+  unless its author can write too. Whoever put the label on read only the text at that time. Held
+  by `senders_test.go`.
 
 ## Tests
 

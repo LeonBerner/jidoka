@@ -11,8 +11,7 @@ The Orchestrator port: how every module starts, signals and cancels a job.
 
 - **One way in.** Every module outside the adapter starts, signals and cancels a job through
   this port. It never calls the jobs store's commands for this: `CreateJob`, `ApproveGate`,
-  `DenyGate`, `Rerun`, `RerunFromStep`, `Reply`, `RecordMerge` and `Cancel`. A direct call would
-  change the job without waking its workflow.
+  `DenyGate`, `Rerun`, `RerunFromStep`, `Reply`, `RecordMerge` and `Cancel`.
   `TestOnlyTheOrchestratorStartsSignalsAndCancelsJobs` in
   [`internal/archtest`](../archtest/orchestrator_test.go) type-checks every package that imports
   the jobs store, and fails on a call to one of these commands.

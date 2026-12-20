@@ -13,7 +13,7 @@ in requests, so that steps never hold them. See
   - the `Credential` with its placeholder
   - `Access`, which turns a run's use of the proxy into the variables that tools read.
 - `NewShared` (`shared.go`), the proxy of a Kubernetes install. It serves every run of the
-  cluster, each once a runner has registered it (`Registration`, `ServeRegistrations`). It holds
+  cluster, each once a runner registered it (`Registration`, `ServeRegistrations`). It holds
   values of its own that a registration binds by name.
 
 ## Invariants
@@ -52,8 +52,8 @@ in requests, so that steps never hold them. See
 - **Leaf names.** A leaf's name is not the authority's, because OpenSSL would take that leaf for
   a self-signed certificate. Held by `TestACertificateIsNotNamedLikeItsIssuer`.
 - **`PublicOnly`.** `PublicOnly` refuses a host that resolves to an internal address unless the
-  operator named it. This means that a container cannot use a proxy on the host to reach what only
-  the host is meant to reach.
+  operator named it. So a container cannot use a proxy on the host to reach what only the host
+  should reach.
 - **Jidoka inside a step.** `jidoka`'s own commands inside a step use `StepTransport`. On macOS,
   Go reads `SSL_CERT_FILE` only in a program at Go 1.27 or later. Go never uses a proxy for a
   loopback address.

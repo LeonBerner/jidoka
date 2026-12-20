@@ -32,7 +32,7 @@ Retention ages out each kind of data on its own clock. `jobstore.Retention` list
 A run's data ages from when the run ended, and a snapshot from when the store wrote its event. Some
 jobs keep all of it:
 
-- a job that is working, waiting or in review
+- a job in the `working` or `waiting` state, or in review
 - a job that waits at a gate
 - a job with a queued or running run
 
@@ -77,8 +77,8 @@ data, not for event types.
 - **Find the runs to compact by reading their events.** Every pass would scan every old run's
   output to learn that it is compact already. The flag costs one column and one index entry a
   run.
-- **Remember the last cutoff that the pass compacted.** The pass would never compact a run that was
-  protected at that cutoff.
+- **Remember the last cutoff that the pass compacted.** The pass would never compact a run that
+  retention protected at that cutoff.
 - **Keep the end of the run's output instead of each step's.** The job page shows output step by
   step, and each step's end says how that step went. A budget for the run would leave the early
   steps empty.
@@ -87,8 +87,8 @@ data, not for event types.
 
 - A finished job holds what its runs printed in full for a week. Then it holds the end of each
   step's output until `server.retention_days`. After that it holds its log's facts and one
-  snapshot. That is about 2 KiB a job in the store's long-running test, however much its runs
-  printed (`TestRetentionKeepsTheDatabaseBounded`).
+  snapshot. That is about 2 KiB a job in the store's long-running test, no matter how much its
+  runs printed (`TestRetentionKeepsTheDatabaseBounded`).
 - A run's event sequences have gaps once the pass compacts it. Readers page by cursor and never
   counted on them.
 - [ADR 0007](0007-job-event-log.md) said that nothing updates a row. Its facts still never change,

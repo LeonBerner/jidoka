@@ -252,10 +252,10 @@ later agent what to do.
 
 - **IP**: any host, including services that listen on the host's `localhost`.
 - **Unix sockets on macOS**: no socket outside its run and its `sandbox.write` paths, except the
-  DNS responder. This means that a local tmux server, ssh agent or gpg agent stays out of reach.
+  DNS responder. So a local tmux server, ssh agent or gpg agent stays out of reach.
 - **Unix sockets on Linux**: a socket at any path that the step can see, the paths in
   `sandbox.read` included. Keep an agent's socket out of them.
-- **Abstract Unix sockets on Linux**: a Linux step shares the host's network. This means that it can
+- **Abstract Unix sockets on Linux**: a Linux step shares the host's network. So it can
   reach an abstract Unix socket, which has no path, such as an X server's.
 
 ## How it works
@@ -328,13 +328,13 @@ run as that user, with its primary group and no other groups. The git that the r
 run's workspace does too. The user owns its run's workspace, control directory, private home and
 private `TMPDIR`, and nothing else that the runner writes.
 
-Every user can read and write `/tmp`. For this reason, without the sandbox the runner points
+Every user can read and write `/tmp`, so without the sandbox the runner points
 `TMPDIR` at a directory in the run, as the sandbox does. The runner makes `data_directory` and
 `data_directory/work` mode `0711`. A user can then reach its own run, but cannot list the others.
 
 Before a run's first step, the runner kills every process of the run's user and waits until none is
-left. It does the same again when the run ends, before it removes the run's directory. This means
-that a process that a step detached does not outlive its run. A process that a crashed runner left
+left. It does the same again when the run ends, before it removes the run's directory. So
+a process that a step detached does not outlive its run. A process that a crashed runner left
 behind is gone before the next run starts. If a process of the user still runs after the kill, the
 run fails and does not start beside it.
 
@@ -351,7 +351,7 @@ own run. The sandbox leaves out any path to read that the run's user cannot reac
 
 ### How a runner matches a pipeline's level
 
-A runner takes a job only when its level is at least the pipeline's. This means that a `gvisor`
+A runner takes a job only when its level is at least the pipeline's. So a `gvisor`
 runner also takes `container` pipelines, but a `container` runner never takes a `gvisor` one. A
 pipeline without `isolation:` runs on any runner. A runner of your own counts as `none` when it
 leaves `isolation` out of its [hello](runner-protocol.md#hello). It also counts as `none` when it

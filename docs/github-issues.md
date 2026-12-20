@@ -49,8 +49,8 @@ Never put a token in `config.yaml`.
 4. In a watched repository, create a small test issue, such as "Add a sentence to the README saying
    hello".
 5. Put the `jidoka` label on the issue, as a team member with write access to the repository.
-   Within a minute, Jidoka comments on the issue that it started a job, and puts on
-   `in_progress_label` if you set one.
+   Within a minute, Jidoka comments on the issue that it started a job. If you set
+   `in_progress_label`, Jidoka puts it on the issue.
 6. Open the web app's **Jobs** page. The job shows with the source **GitHub**, which is
    `source: "github"` in the [run API](run-api.md).
 

@@ -1,6 +1,6 @@
 # Attack the premise
 
-When two fixes have failed the same check, the thing that they both assumed is the likely fault.
+When two fixes failed the same check, the thing that they both assumed is the likely fault.
 Do not try a third fix on the same assumption.
 
 - Write the premise down: the one sentence that every failed fix took for granted.

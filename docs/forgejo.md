@@ -120,9 +120,10 @@ rights for that. For a person's own repository, there is nothing to do. For an o
 repository, a person's teams decide, and only someone in a team can see who is in it.
 
 1. In the organization, look at each team that has access to the repository.
-2. Add the bot to each team that has no **write** access to code, but has **read** access to pull
-   requests or **write** access to anything. Forgejo lists that team's members next to the
-   people who write code.
+2. Choose the teams that have **read** access to pull requests or **write** access to anything.
+   Leave out each team with **write** access to code.
+3. Add the bot to each team that you chose. Forgejo lists that team's members next to the people
+   who write code.
 
 The bot gets what that team may do, which is never admin. Settings → Projects refuses a repository
 that has such a team without the bot, and names the team. **Integrations → GitHub** warns about such
@@ -206,7 +207,7 @@ Jidoka asks Forgejo what a person's linked account may do
 - **Who wrote the issue.** Forgejo does not say when an issue's title or description changed, so an
   outsider could edit it after the label went on. Jidoka starts a job by label only when the issue's
   author may write to the repository too. Otherwise it comments to say so. Start such a job in the
-  web app, with the text that you have read.
+  web app, with the text that you read.
 - **Renamed labels.** Forgejo's timeline shows a label by its current name, even for an event from
   before a rename. Anyone who can edit a repository's labels can rename them, so Jidoka keeps the
   name of each label at every poll. A label put on before Jidoka saw its current name does not count

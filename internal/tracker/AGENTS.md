@@ -28,11 +28,11 @@ else.
   issue to a state is idempotent.
 - **Best effort writes.** A claim on an issue (an assignee) is best effort, and so is a status
   beyond what the tracker needs to keep the issue Jidoka's. If a tracker does not take them, Jidoka
-  logs it, and it is never an error. As a result, they never hold a milestone back.
+  logs it, and it is never an error. So they never hold a milestone back.
 - **Check the answer.** Each write checks the tracker's answer, because GitHub ignores an
   assignee or a status that it cannot take, without an error.
 - **Agents never write.** Jidoka writes to a tracker, never an agent. An agent reads issue text
-  that anyone can have written, so it gets no way to change the tracker.
+  that anyone can write, so it gets no way to change the tracker.
 
 ### Identity
 
@@ -43,8 +43,8 @@ else.
 
 ### The web app
 
-- **Source names.** A tracker's `Name()` is the source of the jobs that it starts. This means that
-  the jobs show in the jobs list and its filter with no change outside the adapter.
+- **Source names.** A tracker's `Name()` is the source of the jobs that it starts. So the
+  jobs show in the jobs list and its filter with no change outside the adapter.
 - **Icon and label.** The tracker's icon and label are a line each in the web app
   (`source-mark.tsx` and `sourceLabels` in `jobs.ts`). Until someone adds those lines, the
   tracker shows a generic icon.

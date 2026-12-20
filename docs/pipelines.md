@@ -47,7 +47,7 @@ Use `extends` to run the steps of another pipeline with another harness or model
 agent prompt and no script.
 
 1. Create a pipeline file, and set `extends` to the name of the base pipeline.
-2. Set `harness` and `model`. Set `effort` and [`advisor`](agents.md#effort-and-advisor) the same
+2. Set `harness` and `model`. Set `effort` and [`advisor`](agents-and-skills.md#effort-and-advisor) the same
    way, if you need them.
 3. Run `jidoka factory check`, then `jidoka reload`.
 
@@ -173,7 +173,7 @@ waits.
    ```
 
 3. If an automation starts jobs of this pipeline, set a `timeout`.
-   An automated job that reaches a gate with no `timeout` fails at once, so that a scheduled job
+   An automated job that reaches a gate with no `timeout` fails at once. Then a scheduled job
    cannot block its schedule.
 
 [Gate fields](#gate-fields) has the rules.
@@ -384,7 +384,7 @@ same wait.
 1. Write the time to try again, as an RFC 3339 time, to `$JIDOKA_DIR/retry-at`.
 2. Exit with status `75`.
    The job waits until that time, then resumes at this step. Status `75` with no time, or with
-   a time that has passed, is a plain failure.
+   a time in the past, is a plain failure.
 
 [Usage limits](#usage-limits) describes the wait.
 
@@ -509,9 +509,9 @@ pipeline, and the pipeline wins over the front matter of `agents/<name>.md`.
 | Environment | Each step gets each input as `JIDOKA_INPUT_<UPPER(NAME)>`. `environment` becomes `JIDOKA_INPUT_ENVIRONMENT`. The prefix keeps inputs apart from the other `JIDOKA_*` variables |
 | `extends` | A child pipeline inherits the inputs of its base. It can add inputs and change the `description` or `default` of an inherited input |
 
-The pipelines in `server.default_pipeline`, `linear.pipeline` and `github_issues.pipeline` cannot
-have required inputs. [GitHub Issues](github-issues.md) and [Linear](linear.md) cannot give a job
-custom `vars`.
+Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
+`github_issues.pipeline` must be optional. [GitHub Issues](github-issues.md) and
+[Linear](linear.md) cannot give a job custom `vars`.
 
 | Job source | Where its inputs come from |
 | --- | --- |
@@ -1075,7 +1075,7 @@ piece of work.
   the work. A public issue counts the pull requests in repositories that are not public, and names
   none of them.
 
-The work is done when no linked job is still to start. Every job of the work must have ended with
+The work is done when no linked job is still to start. Every job of the work must end with
 its pull request merged, or with nothing to change. Jidoka leaves the issue for a person to close,
 because a person knows whether something is missing. An issue on a tracker that is not a forge, such
 as Linear, gets `Part of` lines but no comment.
@@ -1092,8 +1092,8 @@ Claude Code started with <model>
 Finished after 12 turns in 3m10s, $0.42
 ```
 
-- Lines that start with `▸` are actions. The job page shows the latest one as what a running job
-  is doing.
+- Lines that start with `▸` are actions. The job page shows the latest one as the current action
+  of a `running` job.
 - Through ACP, the last line reads `Finished in 3m10s, $0.42`, because ACP counts no turns. It reads
   `Finished in 3m10s, cost unknown` when the agent reported no cost. When the turn fails, the step
   log ends with what the adapter wrote to stderr.
@@ -1101,7 +1101,7 @@ Finished after 12 turns in 3m10s, $0.42
 
 `jidoka agent` also records the tokens and cost that the agent reports, so the job page and the
 Dashboard can count them. Codex and agy report tokens but no cost. An
-[`acp` agent](agents.md#run-any-agent-that-speaks-acp) can report neither. `jidoka agent` prices the
+[`acp` agent](agents-and-skills.md#run-any-agent-that-speaks-acp) can report neither. `jidoka agent` prices the
 tokens of such an agent from [`prices.yaml`](budgets.md#prices), if it has a price for the model.
 If not, its step shows the cost as not reported, and a total that leaves it out ends in `+`.
 
@@ -1110,7 +1110,7 @@ If not, its step shows the cost as not reported, and a total that leaves it out 
 - A pipeline has no branches, loops or parallel steps. To review and then fix, write the review
   step and then the fix step.
 - Nothing can answer a question in the middle of a step. Use a gate to pause between steps.
-- The factory files that a run carries, with every [project overlay](agents.md#add-a-project-overlay),
+- The factory files that a run carries, with every [project overlay](agents-and-skills.md#add-a-project-overlay),
   must be under 4 MiB.
 - Loop detection shows nothing for a harness whose stream holds no tool results. Examples are
   the stream of Pi, and the stream of Codex for a web search.

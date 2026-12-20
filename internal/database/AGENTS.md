@@ -13,8 +13,9 @@ and transactions.
   - `Channel`, which carries short messages between processes over PostgreSQL
     `LISTEN`/`NOTIFY`.
 - `internal/database/databasetest`: fresh migrated databases for tests. On SQLite each one is a
-  copy of a `Template` that the test process migrates once. A migration under the race detector
-  takes most of a second. `Open` still checks the copy's migrations.
+  copy of a `Template` that the test process migrates once. The copy saves time, because a
+  migration under the race detector takes most of a second. `Open` still checks the copy's
+  migrations.
 
 ## Invariants
 

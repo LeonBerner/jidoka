@@ -19,7 +19,7 @@ Pod that reached the proxy could also use every key it held.
 | The token in a step | A placeholder | A placeholder, but the token is in the Pod, which a gVisor escape reaches | The token |
 | Who may use a key | A run with its password | The Pod's own steps | Any Pod that reaches the proxy |
 | How the runner reaches it | `kubectl exec` into the proxy's Pod, to a port on its loopback | Through the Job | Not at all |
-| Cost | Registrations live in the proxy's memory, so a restart ends the runs that are going | A Secret or an exec for each run, and a proxy and certificate for each Pod | None |
+| Cost | Registrations live in the proxy's memory, so a restart ends the active runs | A Secret or an exec for each run, and a proxy and certificate for each Pod | None |
 
 ## Decision
 
@@ -38,10 +38,10 @@ Pod that reached the proxy could also use every key it held.
 - **The runner removes the run once its Job is gone.** Each registration also has a lifetime,
   the Job's deadline. If the runner never removes the registration, the proxy ends it after that
   deadline.
-- **A restart fails the runs that are going.** The proxy keeps its registrations and its
-  certificate authority in memory. Registering again would not help, since the run's Pod trusts
-  the old certificate. The runner finds the run gone when it removes it, and a run that failed
-  says the proxy restarted.
+- **A restart fails the active runs.** The proxy keeps its registrations and its certificate
+  authority in memory. A second registration would not help, because the run's Pod trusts the old
+  certificate. The runner finds the run gone when it removes it, and a run that failed says that the
+  proxy restarted.
 
 ## Consequences
 

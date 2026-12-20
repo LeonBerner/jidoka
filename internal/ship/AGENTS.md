@@ -69,8 +69,9 @@ request can merge.
 - A head that moved holds the pull request (`ErrHeadMoved`). A hand-off with no head never merges
   (`ErrNoHead`).
 - A new head after a branch update counts as the head of the update only in one case. Its parents
-  must be the old head and a commit on the base branch. The diff of the pull request must also make the edits that it
-  made at the old head (`editsOf`). Any other new head leaves the pull request for a person.
+  must be the old head and a commit on the base branch. The diff of the pull request must also
+  make the edits that it made at the old head (`editsOf`). Any other new head leaves the pull
+  request for a person.
 
 ### Checks
 

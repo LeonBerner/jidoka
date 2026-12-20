@@ -34,11 +34,10 @@ events.
 ### Job state and retries
 
 - The engine never sets a job's state and never counts retries. It turns what runners and forges
-  report into events, and the jobs store applies [`jobs.Decide`](../jobs/AGENTS.md). This keeps
-  one place for every move of a job (`retry_test.go`).
-- The engine fills each `jobs.RunEnded` and `jobs.StewardRequeue` with the pipeline's retry
-  policies (`retry.go`). `Decide` then has all that it needs to decide a retry
+  report into events, and the jobs store applies [`jobs.Decide`](../jobs/AGENTS.md)
   (`retry_test.go`).
+- The engine fills each `jobs.RunEnded` and `jobs.StewardRequeue` with the pipeline's retry
+  policies (`retry.go`, `retry_test.go`).
 - `advance` is the one path that queues a run. It queues none before `Job.RetryAt`, so a job that
   waits to retry stays waiting (`retry_test.go`, `durable_test.go`).
 - A run keeps the factory, the settings and the project overlay that it was queued with.
@@ -90,8 +89,7 @@ events.
 ### Refusals and budgets
 
 - The engine refuses a run that cannot go out as it was queued, and the refusal fails its job.
-  This stops a run that would run on something other than what it was queued with. The engine
-  refuses a run in these cases:
+  It refuses a run in these cases:
   - its pipeline or its merge gate run is gone
   - it has no run timeout left
   - no forge token would outlast a step
@@ -99,8 +97,7 @@ events.
     request.
 - The engine refuses a job as over budget when the job's runs have spent its budget. It also
   refuses a job when the ended runs of the UTC day have spent the daily budget of its project or
-  automation (`dailyOverBudget`, `Options.DailyBudgets`). An error that reads them refuses the run,
-  so a budget never lets a run through by mistake.
+  automation (`dailyOverBudget`, `Options.DailyBudgets`). An error that reads them refuses the run.
 - A job's budget is its pipeline's budget (`jobBudget`). A unit that its automation set at
   creation, or that a person set on Run again, takes the place of the pipeline's unit.
 - `Assign` sends what is left of the budget. `Complete` restates a `job` cap that the runner
@@ -115,8 +112,8 @@ events.
   `access_test.go`, [ADR 0024](../../docs/adr/0024-the-forge-decides-who-may-have-jidoka-write.md)).
 - `Assign` refuses a run whose branch moved after the approval of the gate that starts it. An
   approval therefore covers only what the person saw (`TestAnApprovalCoversOnlyTheHeadItWasGivenFor`).
-- No answer from the forge starts and merges nothing. It never ends a run that is going, because
-  only a permanent refusal ends a run that is going (`access_test.go`).
+- No answer from the forge starts nothing and merges nothing. It never ends a run that already
+  started (`access_test.go`).
 
 ### The queue and the runners
 
@@ -126,7 +123,7 @@ events.
 - `queueRun` times a run out through `jobstore.TimeOutQueue`, so a runner that claimed the run
   first keeps it (`TestADurableQueueTimesOutOnceAcrossARestart`).
 - `runNeeds` is what a run needs of a runner, read against the factory that the run was queued
-  with. `Assign`, the Runners page's `Blocked` and `Wait` all read it, so they never disagree.
+  with. `Assign`, the Runners page's `Blocked` and `Wait` all read it.
   `Wait` names nothing exactly when a free runner that asks would take the run (`wait_test.go`).
 - `Assign` reads each project's cap at every claim, and `jobstore.ClaimRun` holds a run back while
   its project has no free place. A merge gate run belongs to a job that holds its place, so a

@@ -99,7 +99,7 @@ skew of the clocks. Only the load harness measures the objective, because its fa
 clients share one clock.
 
 A deployment that serves metrics reports `jidoka_run_event_batch_seconds` instead. It measures from
-when the process takes a batch of events from its runner's stream to when the process has stored it.
+when the process takes a batch of events from its runner's stream to when the process stored it.
 That is the one hop whose two ends are on one clock. It leaves out the time that a batch waits on
 the network and in the stream before the process reads it.
 

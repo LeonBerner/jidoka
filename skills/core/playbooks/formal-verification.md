@@ -17,10 +17,10 @@ the cases that it skips.
 
 ## A new check
 
-1. Choose a property: a promise that the code makes, where a break hurts users and tests rarely
-   reach the case that breaks it. Write the property in one sentence and the harm in another.
-2. Check the real code with a bounded search that calls the real function, over every input or
-   sequence of calls up to a bound. Write a separate model, such as TLA+, only for concurrency
+1. Choose a property: a promise that the code makes. Pick one where a break hurts users and tests
+   rarely reach the case that breaks it. Write the property in one sentence and the harm in another.
+2. Check the real code with a bounded search over every input or sequence of calls up to a bound.
+   The search calls the real function. Write a separate model, such as TLA+, only for concurrency
    that you cannot check in the code directly.
 3. If you write a model, name in each part of it the code that the part stands for. Keep a short
    list of where the model departs from the code.
@@ -63,7 +63,7 @@ the cases that it skips.
 - the property and its harm
 - the tool and why
 - the bounds
-- the premises that you showed are reached
+- the premises that you showed the check reaches
 - the broken version that it caught, and its commit
 - the command
 - what it does not cover.

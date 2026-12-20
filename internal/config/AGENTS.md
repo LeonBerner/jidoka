@@ -13,12 +13,12 @@ runners.
 
 ### Keys and paths
 
-- **Unknown keys fail.** A key that the types do not define is an error that names it, so an old key
-  fails at startup and is never ignored. There are no aliases for renamed keys ([ADR
-  0002](../../docs/adr/0002-no-backward-compatibility.md)). Held by `TestLoadConfigNamesOldKeys` and
+- **Unknown keys fail.** A key that the types do not define is an error that names it. So an old
+  key fails at startup, and Jidoka never ignores it. There are no aliases for renamed keys
+  ([ADR 0002](../../docs/adr/0002-no-backward-compatibility.md)). Held by `TestLoadConfigNamesOldKeys` and
   `TestLoadRunnerNamesOldKeys`.
 - **Relative paths.** A relative path resolves from the config file's directory, not the working
-  directory, so a file means the same thing wherever a person starts Jidoka.
+  directory.
 - **The example loads.** `examples/config.yaml` must load, so change it with the types. Held by
   `TestExampleConfigurationLoads`.
 
@@ -57,8 +57,7 @@ runners.
   else. It needs `auth.proxy.match`, which has no default. A value of the header must take the
   form that the match says, in ASCII only (`ProxyMatch.Parse`).
 - **No logins as IDs.** Config refuses `github-id` with a header that the common proxies put a
-  login in (`loginHeaders`). A person can rename a login to another member's user ID, and then
-  sign in as that member.
+  login in (`loginHeaders`). A person can rename a login to another member's user ID.
 - **The proxy secret.** The proxy's secret, `JIDOKA_PROXY_SECRET`, comes only from the
   environment. `ProxySignIn.Check` refuses a short secret or an empty `server.trusted_proxies`.
   It does so when the control plane starts, not when the CLI loads the file. Held by
@@ -77,8 +76,8 @@ runners.
   `kubernetes.warm_repository` together, so neither is a setting with no effect. Held by
   `TestLoadRunnerRejectsInvalidConfiguration`.
 - **Isolation is not a key.** A runner's isolation follows from how `runner.yaml` runs steps
-  (`Runner.Isolation`), never from a key of its own. This means that a runner cannot claim more
-  isolation than it gives. Held by `TestARunnersIsolationFollowsFromWhereItRunsSteps`.
+  (`Runner.Isolation`), never from a key of its own. So a runner cannot claim more isolation than
+  it gives. Held by `TestARunnersIsolationFollowsFromWhereItRunsSteps`.
 
 ## Tests
 

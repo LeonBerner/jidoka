@@ -40,7 +40,7 @@ Run the pass with an [automation](automations.md) on the repository that holds `
 | Input | What it sets | Default |
 | --- | --- | --- |
 | `threshold` | How many jobs a lesson's evidence must come from before the pass proposes it | `3` |
-| `min_merged_jobs` | How many merged jobs from the last 90 days the passes must have read before any lesson qualifies | `10` |
+| `min_merged_jobs` | How many merged jobs from the last 90 days the passes must read before any lesson qualifies | `10` |
 
 ## Steps of the pipeline
 
@@ -72,7 +72,7 @@ Then the control plane reads each job merged in the last 90 days that no pass re
 most 50 jobs a pass, oldest first. It keeps each job's **corrections**:
 
 - a review comment, a comment on the pull request, or a reply in the job's log. A commit or a run
-  must have followed it before the merge.
+  must follow it before the merge.
 - each commit that a person pushed onto the job's branch
 
 Only team members who may start jobs make corrections, matched by their GitHub login. Bots and
@@ -95,7 +95,7 @@ A lesson qualifies when all of these are true:
 - The factory does not state it yet.
 
 People can keep correcting a lesson that the factory states already. The pass then proposes sharper
-words for it. No lesson qualifies until the passes have read 10 merged jobs from the last 90 days
+words for it. No lesson qualifies until the passes read 10 merged jobs from the last 90 days
 (`min_merged_jobs`). A pass proposes at most 5 lessons, those with the most jobs first. The pass
 also proposes removing rules that no correction touched.
 

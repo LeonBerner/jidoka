@@ -88,11 +88,11 @@ start a new turn. The merge gate run after it, or a failed run's retry, counts o
 number.
 
 Harm if broken: a job whose runners keep dying runs without end and holds runner slots. Or the job
-fails before it has used its retries.
+fails before it used its retries.
 
 ### Two runners never hold the same run
 
-A runner holds a run while the run is running and the control plane handed the run to it
+A runner holds a run while the run is `running` and the control plane handed the run to it
 (`runs.runner`). Four invariants hold this property.
 
 `OneRunnerPerRun` says that the control plane hands a run to one runner at most, ever. A claim
@@ -101,7 +101,7 @@ again.
 
 `OnlyTheHolderIsHeard` says that the control plane renews a lease or records a completion only for
 the runner that holds the run. `Server.ownedRun` checks the runner, and `LockRunning` checks that
-the run is running. A runner's run can end as lost because the runner crashed, or because the
+the run is `running`. A runner's run can end as lost because the runner crashed, or because the
 network cut it off and it kept running. Either way, that runner gets cancel for its heartbeats and
 an error for its completion.
 
@@ -109,7 +109,7 @@ an error for its completion.
 run stays interrupted with its lease run out. A heartbeat that renews the lease after the sweep
 listed the run wins (`ExpireRun`'s `AND lease_expires_at <= now`).
 
-`OneLiveRunPerJob` says that the retry is a new run, queued only once the lost run has ended. At
+`OneLiveRunPerJob` says that the retry is a new run, queued only once the lost run ended. At
 most one queued or running run is its job's turn. `ExpireLease` ends the run in the transaction
 that tells its job, and `AwaitsRun` counts running runs too. A run that someone cancelled can still
 run beside a later one, but its end never moves the job (`Run.CancelRequested`).
@@ -150,15 +150,15 @@ about a run that no longer runs.
 
 ### Reports and turns
 
-- **A report carries only its outcome.** It says that the run settled or was cancelled. A run
-  settles when it succeeds, fails, times out or waits at a gate. After a run settles, the job
-  either works on or its turn settles, and the model tries both. The job works on to the merge
-  gate run, a failed run's retry, or input that waited.
+- **A report carries only its outcome.** It says that the run settled, or that someone cancelled it.
+  A run settles when it succeeds, fails, times out or waits at a gate. After a run settles, the job
+  either works on or its turn settles, and the model tries both. The job works on to the merge gate
+  run, a failed run's retry, or input that waited.
 - **The model does not tell the ends of a turn apart.** Done, in review, waiting at a gate and
   failed at a step each end the turn and let a person start the next.
 - **A person's turn comes only when no run is queued or running.** `NewTurn` stands for four
   actions: a rerun, a reply to a job in review, a gate approval and a PR Steward requeue. The model
-  leaves out a reply to a working job. That reply restarts the count at the run that is going, as
+  leaves out a reply to a working job. That reply restarts the count at the active run, as
   `NewTurn` restarts it at the next.
 - **A cancel comes only while the job works.** A cancel in review or at a gate ends a turn with no
   run, as a settled turn does.
@@ -181,8 +181,8 @@ about a run that no longer runs.
 - **The ownership check reads `runs.runner` inside the transaction.** `Server.ownedRun` reads it
   before. The claim writes it once, so both read the same value.
 - **One retry policy for every run.** A reload can change `retry.runner_lost` between runs, and the
-  end of each run reads the factory that the run was queued with. The property then holds for the
-  policy that each end reads.
+  end of each run reads the factory that the workflow queued the run with. The property then holds
+  for the policy that each end reads.
 
 ### What the model leaves out
 

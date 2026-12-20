@@ -305,7 +305,7 @@ printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api
 run's output.
 
 1. Open the stream with an empty request.
-2. Wait for the first message, which is empty and says that the stream is watching.
+2. Wait for the first message, which is empty and says that the stream watches for changes.
 3. Read the jobs that you show. You then miss no change.
 4. When a message names a job, read that job again.
 
@@ -356,7 +356,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
 ```
 
 Both fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`. `ApproveGate` also
-fails so when the gate's step has left the pipeline.
+fails so when the gate's step is no longer in the pipeline.
 
 ## Merge a held pull request
 
@@ -389,7 +389,7 @@ as after a merge on the forge. The call fails with `failed_precondition` in thes
 
 ## Cancel a job
 
-`jidoka.v1.JobService/CancelJob` stops a job that has not ended, or a job that holds a pull
+`jidoka.v1.JobService/CancelJob` stops an active job, or a job that holds a pull
 request for review. The pull request stays open. The call fails with `failed_precondition` for a
 job that ended.
 
@@ -432,9 +432,9 @@ job that ended.
 `jidoka.v1.JobService/ReplyJob` adds a note from the caller to a job's log, and the job's next
 run reads it. A reply never stops a run.
 
-- A job with no run going runs again at once, on the same branch.
+- A job with no active run runs again at once, on the same branch.
 - A job that is `JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or `JOB_STATE_WAITING` keeps the note for
-  its next run. When the run that is going ends, the job runs again instead of ending.
+  its next run. When the active run ends, the job runs again instead of ending.
 - Several notes sent during one run lead to one more run.
 
 The call fails with `invalid_argument` for an empty message or one over 4096 bytes. It fails with
@@ -523,7 +523,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
 | `inputs` | Optional. String values for the [pipeline's inputs](pipelines.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input: name the repository in `repository` |
 | `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |
-| `effort`, `advisor` | Optional. Run them at this [effort, or with this advisor](agents.md#effort-and-advisor), in place of the pipeline's. One that an agent's harness does not take is `invalid_argument` |
+| `effort`, `advisor` | Optional. Run them at this [effort, or with this advisor](agents-and-skills.md#effort-and-advisor), in place of the pipeline's. One that an agent's harness does not take is `invalid_argument` |
 | `runsOn` | Optional. Runner labels, such as `["macos", "arm64"]`, that a runner must advertise to take the job's runs. They add to the pipeline's `runs_on` |
 | `title` | Optional. The job's title. Without one, the first line of the prompt, or the issue's title |
 | `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one. A job on an issue opens a pull request that ends with `Closes #<issue>`. The forge then links the issue, and closes it when the pull request merges into the default branch |
@@ -537,7 +537,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `states` | Only jobs in these states |
 | `sort` | `JOB_SORT_UPDATED` puts the job that changed last first |
 | `limit`, `offset` | A page of the list. `limit` is at most 200 |
-| `view` | `JOB_LIST_VIEW_BOARD` answers with every job that has not ended, and the most recent ended ones, as the web app's Jobs list does |
+| `view` | `JOB_LIST_VIEW_BOARD` answers with every active job, and the most recent ended ones, as the web app's Jobs list does |
 
 ## Job states
 
@@ -546,7 +546,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `JOB_STATE_QUEUED` | Waiting for a runner |
 | `JOB_STATE_RUNNING` | A runner holds it |
 | `JOB_STATE_WAITING` | Paused at a human [approval gate](pipelines.md#pause-a-job-for-approval). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
-| `JOB_STATE_PR_READY` | It opened a pull request that has not merged. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person has to |
+| `JOB_STATE_PR_READY` | It opened a pull request that is not merged yet. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person must |
 | `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed. `pullRequest.mergedBy` says who merged it, as [Who merged a pull request](#who-merged-a-pull-request) says |
 | `JOB_STATE_FAILED` | It could not finish |
 | `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
@@ -569,8 +569,8 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 ### Pull request state
 
 Jidoka checks each open pull request on the job's branch every minute, so `pullRequest.state`
-changes within about a minute of a merge or a close. Jidoka stops checking once the pull request
-has merged or closed.
+changes within about a minute of a merge or a close. Jidoka stops checking after the pull request
+merges or closes.
 
 ### Who merged a pull request
 
@@ -593,7 +593,7 @@ and again. They are Connect server streams:
 - A Connect client library frames and reads the messages for you.
 - A stream can end at any time, such as when a proxy closes it. Open it again to carry on.
 
-A stream that has sent nothing for 30 seconds sends a heartbeat, `{"heartbeat": true}`, so that a
+A stream that sent nothing for 30 seconds sends a heartbeat, `{"heartbeat": true}`, so that a
 proxy does not close it as idle. A heartbeat names no change.
 
 ### What WatchJob sends

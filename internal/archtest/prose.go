@@ -7,22 +7,34 @@ import (
 	"strings"
 )
 
-// The limits of docs/writing.md. A sentence has at most maxWords words. A
-// paragraph or a list item has at most maxSentences sentences, and a numbered
-// step at most maxStepSentences: its instruction, and what happens next.
+// The limits of docs/writing.md. A sentence has at most maxWords words, and a
+// sentence of a numbered step at most maxStepWords, as ASD-STE100 asks of a
+// procedure. A paragraph or a list item has at most maxSentences sentences,
+// and a numbered step at most maxStepSentences: its instruction, and what
+// happens next.
 const (
 	maxWords         = 25
+	maxStepWords     = 20
 	maxSentences     = 6
 	maxStepSentences = 3
 )
 
 // filler are the words and phrases the writing guide forbids: hype, and the
 // words a language model reaches for when it has nothing exact to say.
-var filler = regexp.MustCompile(`(?i)\b(delve[sd]?|leverag(e|es|ed|ing)|robust(ly|ness)?|seamless(ly)?|utili[sz](e|es|ed|ing|ation)|meticulous(ly)?|intricate|tapestry|testament|pivotal|crucial(ly)?|additionally|furthermore|moreover|effortless(ly)?|in order to|it is worth noting|note that|this (section|document)|the following)\b`)
+var filler = regexp.MustCompile(`(?i)\b(delve[sd]?|leverag(e|es|ed|ing)|robust(ly|ness)?|seamless(ly)?|utili[sz](e|es|ed|ing|ation)|meticulous(ly)?|intricate|tapestry|testament|pivotal|crucial(ly)?|additionally|furthermore|moreover|however|effortless(ly)?|in order to|it is worth noting|note that|this (section|document)|the following)\b|\b(e\.g|i\.e|etc)\.`)
 
-// joiner matches a sentence that starts with "So" or "But" to join it to the
-// one before.
-var joiner = regexp.MustCompile(`^(\*\*[^*]*\*\*\s*)?(So|But)\b`)
+// The verb forms that ASD-STE100 leaves out: the progressive ("is running")
+// and the perfect ("has failed"). An "-ing" word after "is" can be an
+// adjective or a noun, so notVerb lists the ones that are.
+var (
+	progressive = regexp.MustCompile(`(?i)\b(am|is|are|was|were|be|been)\s+(not\s+)?(\w+ing)\b`)
+	perfect     = regexp.MustCompile(`(?i)\b(has|have|had)\s+(not\s+)?(been|\w+ed|made|done|run|sent|set|seen|taken|written|left|built|found|gone|got|given|kept|held|begun|known|shown|become|come|said|told|lost|met|paid|read|won)\b`)
+	notVerb     = map[string]bool{"missing": true, "pending": true, "existing": true, "outstanding": true, "nothing": true, "something": true, "anything": true, "everything": true, "thing": true, "string": true, "during": true}
+)
+
+// instructionFile matches the names that coding agents load as instructions.
+// Some file systems ignore case, so a doc must not take one in another case.
+var instructionFile = regexp.MustCompile(`(?i)^(agents|claude)\.md$`)
 
 // contraction matches a contraction. A possessive such as "the job's" is not
 // one.
@@ -69,6 +81,9 @@ func checkProse(files map[string][]byte) []string {
 		if !writtenProse(file) {
 			continue
 		}
+		if name := path.Base(file); instructionFile.MatchString(name) && name != "AGENTS.md" && name != "CLAUDE.md" {
+			add(file, 0, "is named like an agent's instruction file: agents load it as instructions where case does not count. Rename it")
+		}
 		doc := string(files[file])
 		for _, s := range proseLines(doc) {
 			if strings.Contains(s.text, ";") {
@@ -80,6 +95,14 @@ func checkProse(files map[string][]byte) []string {
 			if word := filler.FindString(s.text); word != "" {
 				add(file, s.line, "says %q (%s): say the exact thing, or nothing", word, abbreviate(s.text))
 			}
+			for _, m := range progressive.FindAllStringSubmatch(quoted.ReplaceAllString(s.text, ""), -1) {
+				if !notVerb[strings.ToLower(m[3])] {
+					add(file, s.line, "has the verb form %q (%s): use the simple present or past", m[0], abbreviate(s.text))
+				}
+			}
+			if m := perfect.FindString(quoted.ReplaceAllString(s.text, "")); m != "" {
+				add(file, s.line, "has the verb form %q (%s): use the simple past or present", m, abbreviate(s.text))
+			}
 			if word := contraction.FindString(quoted.ReplaceAllString(s.text, "")); word != "" {
 				add(file, s.line, "has the contraction %q (%s): write the words out", word, abbreviate(s.text))
 			}
@@ -89,8 +112,8 @@ func checkProse(files map[string][]byte) []string {
 				if n := len(strings.Fields(s.text)); n > maxWords {
 					add(file, s.line, "has a sentence of %d words, over %d (%s): split it", n, maxWords, abbreviate(s.text))
 				}
-				if m := joiner.FindStringSubmatch(s.text); m != nil {
-					add(file, s.line, "starts a sentence with %q (%s): join it to the sentence before, or say why in words", m[2], abbreviate(s.text))
+				if n := len(strings.Fields(s.text)); p.step && n > maxStepWords && n <= maxWords {
+					add(file, s.line, "has a sentence of %d words in a step, over %d (%s): split it", n, maxStepWords, abbreviate(s.text))
 				}
 			}
 			switch n := len(p.sentences); {

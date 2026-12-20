@@ -17,7 +17,7 @@ measurement tells you what is slow.
 7. Make sure that the project's tests pass, and that the output on the workload is the same as
    before.
 8. Say why the number moved. If the gain is larger than the work that you removed, you measured
-   something else, such as a warm cache or a smaller input.
+   something else. A warm cache or a smaller input can cause that.
 
 **Report:** the workload, the baseline and the final number, with how you measured them. Then
 say what limited the number, the change, and what you tried that did not help.
@@ -27,6 +27,6 @@ say what limited the number, the change, and what you tried that did not help.
 - Stop doing work whose result nothing uses.
 - Do it once, and reuse the result.
 - Do less of it.
-- Do it later, or only when it is needed.
+- Do it later, or only when something needs it.
 - Do it in parallel.
 - Make each unit of it cheaper.

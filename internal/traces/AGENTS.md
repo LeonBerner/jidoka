@@ -18,8 +18,8 @@ The traces module turns a job into one OpenTelemetry trace, built from facts tha
   reads the stores and hands it plain facts (`JobFacts`, `RunFacts` with the runner's
   `StageResult`s). Held by [`internal/archtest`](../archtest/imports_test.go).
 - **Derived span IDs.** A span ID is derived, never random. It is the first 8 bytes of SHA-256 over
-  the trace ID and the span's path. This means that a repeated export gives the same IDs ([ADR
-  0011](../../docs/adr/0011-job-traces-from-the-outbox.md)).
+  the trace ID and the span's path. So a repeated export gives the same IDs
+  ([ADR 0011](../../docs/adr/0011-job-traces-from-the-outbox.md)).
 - **Span paths.** The path is `job`, `run/<run id>`, `run/<run id>/step/<position>`, then
   `/agent/<n>` and `/tool/<n>`. The engine names a step's span with `StepSpan` before the step
   runs, so a builder and the engine never compute a path twice. Held by
@@ -47,8 +47,8 @@ The traces module turns a job into one OpenTelemetry trace, built from facts tha
   matches `^[A-Za-z0-9_.:/-]{1,128}$`. Otherwise the attribute and the span's name say `other`.
   Held by `TestAToolNameThatIsNotANameIsReportedAsOther`.
 - **Times stay inside the run.** When a run has both its start and its end, the builders clamp the
-  times of every child span into them. This means that no span is outside its run or wraps when it
-  is encoded. Held by `TestSpansStayInsideTheRun`.
+  times of every child span into them. So no span is outside its run or wraps when the exporter
+  encodes it. Held by `TestSpansStayInsideTheRun`.
 
 ### The exporter
 

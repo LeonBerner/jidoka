@@ -54,12 +54,12 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
 - **Recovery.** `Config.Recover` runs before the first ask for a run. Its report goes the way of
   every other completion. A run that the control plane refuses for good counts as reported
   (`TestALostRunCountsAsReportedOnlyWhenTheControlPlaneAnswered`).
-- **No fallback after a stream.** Once a stream has worked, the SDK never falls back to the long
+- **No fallback after a stream.** Once a stream worked, the SDK never falls back to the long
   poll. It redials, and each waiting slot sends `ready` again.
 - **One wait for all slots.** A runner's slots share one wait before they try an unreachable
   control plane again (`reconnect` in `client.go`). The runner then tries once per step, not
   once per slot. Only an ask for a run waits for it.
-- **Close both sides.** To cancel a stream's context does not end an open bidi stream. Close
+- **Close both sides.** If you cancel a stream's context, an open bidi stream does not end. Close
   both its sides (`CloseRequest`, `CloseResponse`).
 
 ## Tests

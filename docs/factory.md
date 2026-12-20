@@ -93,7 +93,7 @@ it. [Configuration](configuration.md) describes every setting.
 | --- | --- |
 | Steps, inputs, gates, triggers, retries, and what a step gets | [Pipelines](pipelines.md) |
 | Pipelines to copy | [Pipeline recipes](recipes.md) |
-| Agents, harnesses, skills and project overlays | [Agents](agents.md) |
+| Agents, harnesses, skills and project overlays | [Agents](agents-and-skills.md) |
 | Jobs that start on a schedule or by hand | [Automations](automations.md) |
 | The merge gate, merge policies, the push guard, repository checks and formal checks | [Merging](merging.md) |
 | Failed checks and review comments on an open pull request | [PR Steward](pr-steward.md) |

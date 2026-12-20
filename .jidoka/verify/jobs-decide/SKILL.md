@@ -31,7 +31,7 @@ Each property names the harm that a change does if it breaks the property.
 A job takes an event only in a state that the table in the test allows. It moves only to a state
 that the table allows. An event that `Decide` must refuse returns an `*IllegalError` and leaves
 the job and its effects untouched. A gate approval with no checkpoint and a rerun while a run is
-going are two examples.
+active are two examples.
 
 Every move reaches a well-formed job:
 
@@ -50,7 +50,8 @@ waiting job has no gate to approve.
 A run that stops at a gate keeps its own checkpoint. Once a person approves the gate, the job
 resumes from the step after the gate, from that checkpoint. The job keeps the step and the
 checkpoint when a runner starts and when a reply arrives. It keeps them through each retry after a
-lost runner or a failed run. It keeps them until a run settles the turn. No step on the way drops a checkpoint.
+lost runner or a failed run. It keeps them until a run settles the turn. No step on the way drops
+a checkpoint.
 
 A usage limit can stop a run that saved a checkpoint. Then the job moves to the step that hit the
 limit, from that run's checkpoint, which holds the work since the gate.
@@ -62,16 +63,16 @@ workspace.
 
 A rerun happens in three ways:
 
-- A person runs the job again, or replies to a job with no run going.
+- A person runs the job again, or replies to a job with no active run.
 - PR Steward runs the job again.
 - A run that ends while a reply waits runs the job again.
 
 A rerun leaves nothing of the turn before it live. No merge waits on checks, and no merge gate
 verdict or merge gate run is left. No gate is open. No retry of the turn before, a usage limit's
-included, is counted or waits on its backoff.
+included, counts or waits on its backoff.
 
 PR Steward's run waits only on PR Steward's own backoff. A person's rerun starts afresh, unless it
-names a step and a checkpoint. `Decide` refuses a rerun while a run is going, and the first
+names a step and a checkpoint. `Decide` refuses a rerun while a run is active, and the first
 property checks that.
 
 Harm if broken: the new run's pull request merges on the old run's verdict. Or the new turn gets
@@ -79,9 +80,9 @@ fewer retries than its pipeline allows, or two turns of one job run at once.
 
 ### A reply reaches a run
 
-A reply to a job whose run is going never stops the run or moves the job. The reply waits
-(`Job.Replied`) for the job's next run. While a reply waits, a run that ends leaves the job going
-on to a run that reads the log. That run is a retry, a gate with the reply still waiting, or a run
+A reply to a job with an active run never stops the run or moves the job. The reply waits
+(`Job.Replied`) for the job's next run. While a reply waits, a run that ends sends the job on to a
+run that reads the log. That run is a retry, a gate with the reply still waiting, or a run
 from the first step.
 
 Every run but the merge gate run reads the log. Only a runner that takes a run that reads the log

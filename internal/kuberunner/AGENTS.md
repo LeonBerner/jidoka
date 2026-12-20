@@ -46,8 +46,8 @@ The Kubernetes runner runs each run in its own gVisor Kubernetes Job, behind an 
   container gets the password that picks the run's token. The connector sends it once the
   container starts. The container removes it from the exchange volume once it reads it, and ends
   before the setup's container starts. Held by `TestABuildClonesWithTheTokenAndSetsUpWithoutIt`.
-- **The setup gets nothing.** The setup's container gets a password that picks nothing, because
-  the setup runs the repository's own commands. Held by `TestTheSetupsContainerGetsNoCredential`.
+- **The setup gets nothing.** The setup's container gets a password that picks nothing. Held by
+  `TestTheSetupsContainerGetsNoCredential`.
 - **A run never fails for its warm workspace.** A run starts cold when the build fails, when a
   node cannot pull the image, or when the copy fails. Held by
   `TestARunWhoseWarmImageCannotBePulledStartsCold` and `TestACopyThatFailsLeavesTheRunCold`.
@@ -70,10 +70,10 @@ The Kubernetes runner runs each run in its own gVisor Kubernetes Job, behind an 
   resolve to public addresses. A new forge adds its hosts to `forgeHosts`. Held by
   `TestProxyDeniesUnapprovedAndInternalDestinations`.
 - **What ends a run.** A failed Kubernetes call does not end a run. Only a Pod that is gone or
-  stopped ends it, because a call can fail for a moment while the Pod still works.
+  stopped ends it, because a failed Kubernetes call says nothing about the agent.
 
 ## Tests
 
-- `go test ./internal/kuberunner` (contract). `kubectl` is faked and the registry is in memory,
-  so no cluster is needed. The shared runner suite is in
+- `go test ./internal/kuberunner` (contract). The tests fake `kubectl` and keep the registry in
+  memory, so they need no cluster. The shared runner suite is in
   [internal/agentrunner](../agentrunner/AGENTS.md).

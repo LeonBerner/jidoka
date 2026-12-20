@@ -10,7 +10,7 @@ You own the design. Settle the shape before you write the logic.
    [End each step in a check](../references/principles/end-each-step-in-a-check.md).
 4. Do first the step that unblocks the others.
 5. Build each step with the smallest change that does it. For each behavior that a user can see,
-   add a test, and watch it fail before you write the code that makes it pass.
+   add a test. Watch it fail before you write the code that makes it pass.
 6. Commit each step when its check is green.
 7. Use the feature the way its user would: run the command, call the endpoint or open the page.
    See [Prove it works](../references/principles/prove-it-works.md).

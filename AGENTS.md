@@ -9,8 +9,9 @@ Read only what your change needs:
   that says what it owns, its invariants and how to test it. Read the one for the folder you
   change. [ARCHITECTURE.md](ARCHITECTURE.md) lists the modules in one place.
 - **Words.** Use the words in [GLOSSARY.md](GLOSSARY.md).
-- **Writing.** Write docs, comments, commits and pull requests by [docs/writing.md](docs/writing.md):
-  short sentences with one idea each, the active voice, and no semicolons, dashes or filler.
+- **Writing.** Write all text by [docs/writing.md](docs/writing.md), ASD-STE100 at about 80%:
+  docs, comments, help text, commits and pull requests. Use short sentences with one idea each,
+  simple tenses and the active voice.
 - **Boundaries.** Before you add a package, move code between packages or add an import across
   them, read the [architecture decisions](docs/adr/README.md).
 - **Compatibility.** Jidoka has no users yet, so rename and delete freely, with no aliases,

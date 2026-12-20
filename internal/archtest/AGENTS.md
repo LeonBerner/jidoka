@@ -22,9 +22,10 @@ The repository's guardrails, as tests.
   `sync_commit`, because CI's shallow clone has no older commit to look up.
 - The writing rule in `prose.go`: the parts of [docs/writing.md](../../docs/writing.md) that a
   program can check. Prose in a Markdown file that a person writes has no semicolon, dash,
-  contraction or `filler` word. No sentence starts with "So" or "But" (`joiner`). No sentence is
-  longer than `maxWords`, no paragraph longer than `maxSentences` and no numbered step longer
-  than `maxStepSentences`.
+  contraction, `filler` word, `progressive` or `perfect` verb form. No sentence is longer than
+  `maxWords`, or `maxStepWords` in a numbered step. No paragraph is longer than `maxSentences`,
+  and no numbered step longer than `maxStepSentences`. No doc has the name of an agent's
+  instruction file in another case (`instructionFile`).
 
 ## Invariants
 

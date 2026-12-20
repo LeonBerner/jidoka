@@ -45,8 +45,8 @@ To replay jobs that you choose, name them:
 
 ## Run held-out tests
 
-1. Add a last step to the candidate's pipeline, so that it runs in the merge gate run, after the
-   merge step:
+1. Add a last step to the candidate's pipeline, after the merge step. It runs in the merge gate
+   run:
 
    ```yaml
      - name: holdout
@@ -62,8 +62,8 @@ The `core` router skill must earn its place. One command in the Jidoka repositor
 variants of a factory, starts an eval of each over the same jobs, and compares them.
 
 1. Choose the jobs to replay.
-   Name the jobs. With no job named, each variant would choose the jobs that its own changes
-   touch, and the evals would not replay the same work.
+   With no job named, each variant would choose the jobs that its own changes touch. Then the
+   evals would not replay the same work.
 2. Run the command where `jidoka eval start` reaches your control plane:
 
    ```sh
@@ -154,7 +154,7 @@ The command builds three variants of the factory in a temporary directory:
 | Variant | What it is |
 | --- | --- |
 | `router` | The factory as it is. |
-| `implement` | `agents/implement.md` with the prompt from before the router ([`scripts/implement-without-router.md`](../scripts/implement-without-router.md)) under the factory's own front matter. The skills stay. |
+| `implement` | `agents/implement.md` with the prompt from before the router ([`scripts/implement-without-router.txt`](../scripts/implement-without-router.txt)) under the factory's own front matter. The skills stay. |
 | `baseline` | That prompt, and no `skills/` folder at all. |
 
 It starts an eval of each with `jidoka eval start --trials`, then runs `jidoka eval compare --wait`
@@ -302,7 +302,7 @@ Steps that push, open the pull request or merge keep the token.
 
 ### How the report counts
 
-The totals count only the eval jobs that have ended. The candidate's side counts each of them. The
+The totals count only the eval jobs that ended. The candidate's side counts each of them. The
 live side counts each job that they replay once, whatever its number of trials. Each count is a
 fraction of its own side's jobs.
 
@@ -313,7 +313,7 @@ fraction of its own side's jobs.
   out a later run of the job that it replays.
 - A job that ran before Jidoka measured changes shows `-` for its diff.
 
-Once the control plane has answered, `--wait` keeps asking. A look that the control plane does not
+After the control plane answers once, `--wait` keeps asking. A look that the control plane does not
 answer within 30s, or that cannot reach it, says so on stderr and asks again 10s later. A wait of
 hours outlasts a restart.
 
@@ -352,9 +352,9 @@ A replayed job whose pull request did not merge, or changed no test file, has no
 and nothing runs. The step exits 0 whatever the tests do, so it never changes how the eval job
 ends. It fails only when it cannot fetch the pull request or write `holdout.json`.
 
-A job has held-out tests when any of its eval jobs ran them. Then every one of its eval jobs that
-ended counts. An eval job that never got to run them did not pass them, such as one that failed
-before its merge gate run. A candidate that does less work never looks better for it.
+When any of a job's eval jobs ran held-out tests, every one of its eval jobs that ended counts.
+An eval job that never got to run them did not pass them, such as one that failed before its merge
+gate run. A candidate that does less work never looks better for it.
 
 ### Candidates on the server
 
@@ -366,7 +366,7 @@ not reloaded. `ListEvals` lists the newest 20 evals with their totals.
 
 - A job that ran before Jidoka measured changes cannot be replayed, because Jidoka does not know
   the commit that it started from.
-- With `candidate_on_disk`, the control plane refuses when the directory has not changed since it
+- With `candidate_on_disk`, the control plane refuses when the directory did not change after it
   loaded it. It also refuses on a control plane that runs as
   [separate processes](adr/0016-control-plane-roles.md), which apply factory changes only when they
   restart.

@@ -1,7 +1,6 @@
 # internal/fakegh
 
-A fake `gh` command for tests. It lets the GitHub adapter and the end-to-end tests run without
-GitHub.
+The fakegh module is a fake `gh` command for tests.
 
 ## Owns
 

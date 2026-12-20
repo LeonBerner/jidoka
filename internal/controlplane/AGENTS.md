@@ -25,7 +25,7 @@ agents and runners all reach Jidoka through it.
 - Never edit the generated Go or `web/src/gen` by hand. CI fails when they differ from what the
   script writes.
 - MCP has no actions of its own. A method with `(jidoka.v1.mcp_tool) = true` is a tool that runs
-  that procedure, so MCP and the API cannot drift apart.
+  that procedure.
 - `docs/mcp.md` lists every tool (`TestMCPDocListsEveryTool`). Each example in `docs/run-api.md`
   parses into its message (`TestRunAPIDocExamples`).
 
@@ -33,7 +33,9 @@ agents and runners all reach Jidoka through it.
 
 - Every method sets `(jidoka.v1.forge_permission)`. A method that needs `WRITE` refuses a caller
   whom the forge does not let write to the repository. The forge decides, so Jidoka never gives
-  more than the repository does (`TestAWriteNeedsWriteAccessOnTheForge`).
+  more than the repository does
+  ([ADR 0024](../../docs/adr/0024-the-forge-decides-who-may-have-jidoka-write.md),
+  `TestAWriteNeedsWriteAccessOnTheForge`).
 - A refused write answers `PERMISSION_DENIED`, or `UNAVAILABLE` when the forge gives no answer.
   The audit log gets `forge.write.refused`.
 - A method that acts on an existing job or automation goes through `writableJob` or
@@ -62,9 +64,8 @@ agents and runners all reach Jidoka through it.
 ### Errors and caching
 
 - On the API, MCP, the runner protocol and GitHub sign-in, the control plane answers a failure on
-  its own side with `internal error`. The cause goes to the log, so an answer never leaks
-  internals (`hideInternalErrors`, `Server.internal`,
-  `TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered`).
+  its own side with `internal error`. The cause goes to the log (`hideInternalErrors`,
+  `Server.internal`, `TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered`).
 - Every answer under `/api/`, `/mcp` and `/auth/` carries `Cache-Control: no-store`, so no cache
   keeps private data (`TestAPIAnswersAreNeverStored`).
 
@@ -75,7 +76,7 @@ agents and runners all reach Jidoka through it.
 - A comment counts when its author is a member who can start jobs, and whom the forge lets write to
   the repository. The control plane finds the member by the ID of their linked account.
 - A comment from a bot that `review_bots` names also counts.
-- Any failure is an error and never a guess, so a comment never counts by mistake.
+- Any failure is an error and never a guess.
 
 ### Roles, replicas and the leader
 
@@ -107,7 +108,7 @@ agents and runners all reach Jidoka through it.
   seq that it sent.
 - `WatchJob` subscribes before it reads, so a reconnect has no gap and no duplicate. `publish`
   never blocks.
-- A watch sends a heartbeat when it has sent nothing for `watchKeepalive`. A proxy that closes an
+- A watch sends a heartbeat when it sends nothing for `watchKeepalive`. A proxy that closes an
   idle response therefore keeps it open
   (`TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves`).
 - A server-streaming procedure lives past `httpReadTimeout` and `httpWriteTimeout`
@@ -126,8 +127,7 @@ agents and runners all reach Jidoka through it.
 - Only a runner token reaches the handler (`requireRunner`). It acts only on the runs of that
   runner (`ownedRun`).
 - The handler answers at most `maxAnswering` of a runner's messages at once, and reads no more
-  meanwhile. A runner cannot make it use memory without a limit
-  (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`).
+  meanwhile (`TestAStreamAnswersABoundedNumberOfMessagesAtOnce`).
 - A stream hands out runs and Cancels (`runHandout`) apart from reading its runner's messages. The
   search for a run after every change to a job therefore never holds back a runner's events or
   completion (`TestAStreamAnswersItsRunnerWhileItLooksForARun`).
@@ -166,7 +166,7 @@ agents and runners all reach Jidoka through it.
 - `MergePullRequest` refuses an eval job, a pull request that still waits for checks, and a pull
   request with commits pushed since the judged head.
 - `MergePullRequest` signals `orchestrator.Merged`. The job's workflow ends the job when it sees
-  the merge, so the engine stays the one place that moves the job.
+  the merge.
 
 ### Telemetry and metrics
 

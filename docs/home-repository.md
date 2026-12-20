@@ -23,7 +23,7 @@ repository.
 
    [Home settings](#home-settings) has the rules for `home`.
 2. Install the [GitHub App](github-app.md) on every one of the repositories, the home included.
-   Without the app, the runner's `GH_TOKEN` has to reach them all, and Jidoka cannot narrow it
+   Without the app, the runner's `GH_TOKEN` must reach them all, and Jidoka cannot narrow it
    ([Credentials](credentials.md#the-home-repositorys-token)). On [Forgejo](forgejo.md), the bot
    must reach them.
 3. Run `jidoka reload`. It prints a warning for each public project whose home is not public.
@@ -54,12 +54,12 @@ A change across repositories starts as one job in the home that plans it. The
    also choose the pipeline on **New job**.
 4. When the job waits at its gate, open the job page. It shows `plan.md`, and each job that the plan
    would start: its repository, title, pipeline and whole prompt.
-5. Read the prompts. They are what each agent will be told, and an issue's text could have talked
-   the plan into something that you did not ask for.
+5. Read the prompts. Each is the text that an agent gets. An issue's text could steer the plan
+   into something that you did not ask for.
 6. Approve to start the linked jobs, or deny to start nothing.
 
 The plan's job page then shows the work as one: each linked job, its pull request and its checks,
-and how many have merged.
+and how many merged.
 
 If the request is unclear, the plan starts nothing. It writes its questions to `result.md` and lists
 no jobs, so the gate shows none. Approve, and the job ends with the questions as its result. Reply
@@ -141,10 +141,10 @@ projects that are missing and goes on, and fails only when it could clone none.
 | Pointers to each project, and what each one does | The home's `AGENTS.md` | The planning agent reads it first to find its way |
 | What is true of one repository: how to build and test it, its layout, its own decisions | That repository's `AGENTS.md` and docs | Its agents and its people read them there, with or without Jidoka |
 | Jidoka's own pipelines, agents and prompts | The [factory](factory.md) | They decide how Jidoka runs, not what the code should be |
-| Jidoka guidance for one project only | A [project overlay](agents.md#add-a-project-overlay), `factory/projects/<repo>/` | It reaches that project's jobs and no others |
+| Jidoka guidance for one project only | A [project overlay](agents-and-skills.md#add-a-project-overlay), `factory/projects/<repo>/` | It reaches that project's jobs and no others |
 
 A skill in the factory wins over a skill of the same name in the home. The shipped agents depend on
-the factory's skills ([Skills](agents.md#add-a-skill)). Do not copy the home's skills or docs
+the factory's skills ([Skills](agents-and-skills.md#add-a-skill)). Do not copy the home's skills or docs
 into the projects. The copies would drift, and the agents read the home already.
 
 ## How it works
@@ -157,11 +157,11 @@ holds one commit, without history: the tip of the default branch when the run st
 shows the commit that each run read.
 
 - If Jidoka cannot clone the home, the checkout step fails and names the repository.
-- A checkout script that does not call `jidoka checkout` has to clone `$JIDOKA_HOME_REPO` itself.
+- A checkout script that does not call `jidoka checkout` must clone `$JIDOKA_HOME_REPO` itself.
 - Steps read the clone and cannot push to it. With a [GitHub App](github-app.md), its token can only
   read code, in that repository alone. [Credentials](credentials.md#the-home-repositorys-token) says
   what holds without an app.
-- Under a local runner's [sandbox](sandbox.md), steps cannot change the clone once a step has made
+- Under a local runner's [sandbox](sandbox.md), steps cannot change the clone after a step makes
   it. Elsewhere a step can change its own copy, which ends with the run.
 
 ### What an agent is told of the home
@@ -174,17 +174,17 @@ prompt:
   `CLAUDE.md` first. The paths in them are for people's machines. Where they and the project's own
   instructions disagree, the project's instructions win, because they are closer to the code.
 - **That the whole clone is there to read.** Before the agent decides something that the home may
-  have settled, it looks for a doc on the subject. Examples are a name, a pattern or the form of an
-  API. A doc that is wrong or out of date goes in `assumptions.md`, because a project's job cannot
-  change the home.
+  already settle, it looks for a doc on the subject. Examples are a name, a pattern or the form of
+  an API. A doc that is wrong or out of date goes in `assumptions.md`, because a project's job
+  cannot change the home.
 - **The home's docs.** This is the path of each Markdown file in the home. It leaves out the skills,
   the instructions at the root, hidden folders and `node_modules`. Past 50 docs, it lists the top
   folders instead, each with how many docs it holds. The agent gets paths and never the text, so a
   large wiki costs little.
-- **Its skills**, in the [skills index](agents.md#add-a-skill).
+- **Its skills**, in the [skills index](agents-and-skills.md#add-a-skill).
 
 A project with no home gets none of this. Jidoka reads the home at the tip of its default branch, so
-its text has been through review there, as a project overlay has. Nothing in a job's prompt or an
+its text went through review there, as a project overlay does. Nothing in a job's prompt or an
 issue chooses which home Jidoka reads.
 
 ### The projects of a home repository
@@ -234,7 +234,7 @@ The job in [Start work in the home](#start-work-in-the-home) goes through these 
 - **`jobs.json`** has one entry for each repository that must change, with a prompt that stands on
   its own. The agent that gets the prompt sees only its own repository and the home. When the change
   makes one of the home's own docs wrong, one entry is for the home itself. When a project can use a
-  change only once another has merged, its entry waits under that one's `on_merge`.
+  change only after another merges, its entry waits under that one's `on_merge`.
 - **`plan.md`** is a short account of the jobs, the repositories that need no change, and the ones
   that the agent could not read.
 - **It waits at a gate**, and starts the linked jobs once a person approves. A
@@ -323,8 +323,8 @@ An agent can quote what it read. Where that quote ends up decides who sees it.
 - **Runs that get no home and no projects.** A [merge gate run](merging.md#merge-gate)
   gets no home repository, reads no projects and gets no siblings.
 - **Eval jobs.** An [eval job](evals.md) gets the home commit that its replayed job first had, and
-  none when that job had none. It reads no projects and gets no siblings. The projects have moved on
-  since the job that it replays, and their branches and later commits could show the change that it
+  none when that job had none. It reads no projects and gets no siblings. The projects changed
+  after the job that it replays, and their branches and later commits could show the change that it
   replays.
 - **A checkpoint does not hold the project clones.** A run that resumes, such as after a gate, starts
   without them unless a step clones them again.

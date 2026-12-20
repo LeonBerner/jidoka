@@ -28,8 +28,8 @@ gateway of Docker's network, so everyone shares one sign-in limit.
 
 1. Publish Jidoka's port only on `127.0.0.1`, where only the host reaches it.
 2. Leave `JIDOKA_TRUSTED_PROXIES` unset. The proxy connects from the gateway of Docker's network,
-   and so does everything else on the host, as [Trust only your proxy](#trust-only-your-proxy)
-   describes.
+   and so does everything else on the host.
+   [Trust only your proxy](#trust-only-your-proxy) says why.
 3. Start the container. On a private network that only your devices join, with token sign-in,
    the command is:
 
@@ -78,7 +78,7 @@ docker run -d --name proxy --network jidoka-front --ip 172.30.0.2 <your proxy an
 Trust `172.30.0.2` alone, not the network. Jidoka's own address, `172.30.0.3`, is one that its
 steps connect from. Docker gives each container that asks for no address a free one from the
 network's `--ip-range`. No other container can then take the proxy's fixed address, whichever
-container starts first and however often they restart.
+container starts first and how often they restart.
 
 ### With Jidoka in the network of the software in front
 
@@ -97,10 +97,10 @@ for any VPN, tunnel or proxy. Each check fails when one of the
 [requirements](#requirements-for-the-thing-in-front) does not hold.
 
 1. Open `public_url`. The page loads with no certificate warning, so HTTPS works.
-2. For every address that the machine or container has on that network, open
+2. Find every address that the machine or container has on that network. For each, open
    `http://<address>:7331/healthz` with a short timeout, such as
-   `curl -m 5 http://100.101.102.103:7331/healthz`. Each one fails to connect. An answer means
-   that people can reach Jidoka around the proxy.
+   `curl -m 5 http://100.101.102.103:7331/healthz`. Each one must fail to connect, because an
+   answer means that people can reach Jidoka around the proxy.
 3. With token sign-in only, turn the private network off on the phone, and open `public_url` over
    mobile data. It does not load.
 4. With token sign-in only, read the network's access rules. Only your own devices can reach the
@@ -166,9 +166,9 @@ with `match: email` there.
    [Proxy sign-in settings](#proxy-sign-in-settings).
 2. If the proxy runs on another machine, list its address in `server.trusted_proxies`. Then a
    secret that leaks is not enough on its own.
-3. If the proxy runs on Jidoka's own machine, leave `server.trusted_proxies` empty. Trusting
-   loopback would let every local process, agent steps included, name any address in
-   `X-Forwarded-For`, and the secret does not prevent that.
+3. If the proxy runs on Jidoka's own machine, leave `server.trusted_proxies` empty. If Jidoka
+   trusts loopback, every local process can name any address in `X-Forwarded-For`. Agent steps
+   can too, and the secret does not prevent that.
 4. Restart the control plane.
 5. Make the proxy set the header to the person that it signed in, on every request. The header
    must replace any copy that the browser sent. This includes the paths that the proxy lets
@@ -268,7 +268,7 @@ Anything that meets these five requirements works.
 
 ## Known traps
 
-These are the ways that the checks have failed in practice. Nobody tests the examples here, and
+These are the ways that the checks failed in practice. Nobody tests the examples here, and
 vendors change their defaults, so trust the checks.
 
 | Trap | Breaks | Seen with |

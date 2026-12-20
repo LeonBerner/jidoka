@@ -32,7 +32,7 @@ What shipped:
 
 The epic set four defaults before the work started. This record says what the epic decided and
 shipped for each. Two differ from the defaults: there are nine principles, not eight, and the
-verify step has not moved into `default` yet.
+verify step is not in `default` yet.
 
 [ADR 0014](0014-pipelines-stay-a-straight-list.md) keeps pipelines a straight list of steps. The
 router is a skill that an agent reads inside a step, so it adds no control flow to a pipeline.
@@ -45,7 +45,7 @@ The epic proposed about eight. `skills/core/references/principles/` holds nine:
 
 - The five the epic named: `smallest-change`, `fix-root-causes`, `prove-it-works`,
   `model-the-domain` and `end-each-step-in-a-check`.
-- `show-the-check-fails`, because the epic's risk table says a check that has never failed
+- `show-the-check-fails`, because the epic's risk table says a check that never failed
   proves nothing.
 - `back-every-claim` and `decide-and-record`, because a headless agent has nobody to ask and its
   report is all a reviewer sees.
@@ -69,14 +69,14 @@ A factory runs it by naming it in a job or by setting `default_pipeline: formal-
 `jidoka merge` reads `verify.json` only when the run wrote one, so `default` holds no merge for a
 formal check. In a repository with no formal checks, `formal-verify` merges as `default` does.
 
-The epic moves the step into `default` after S4 (#206), and that condition is met:
+The epic moves the step into `default` after S4 (#206), and that condition holds:
 
 - Four checks of Jidoka's own code pass in CI.
 - Each check fails on every mutant in its `mutants/` folder.
 - `jidoka verify` drifted, passed and failed on probe changes as intended (#243).
 
-The step has not moved yet. The move is a change of its own. It adds `verify` to `default`, and
-updates `docs/factory.md` and the tests that list the shipped pipelines. Until that change
+The step is not in `default` yet. The move is a change of its own. It adds `verify` to `default`,
+and updates `docs/factory.md` and the tests that list the shipped pipelines. Until that change
 lands, a factory opts in.
 
 The move does not close the limits listed under [Consequences](#consequences). They hold for
@@ -108,11 +108,11 @@ prints no coverage or an action never ran, so a model that cannot reach a state 
 Each TLA+ check's `SKILL.md` lists where its model departs from the code. The Formal checks CI
 job runs `just verify-mutants`, and the `check` job needs it.
 
-Two checks found bugs in the code. The merge rule check found that PR Steward could queue a fix
-run on a commit a person pushed. The cause was that the watch named the head the merge gate run
-reported, instead of the head it was given. #242 fixed it. The outbox model found that a worker
-could send a row after its claim ran out (#248). #249 fixed it, and the model now checks `OneHolder`
-and `NoLateTrackerRow`.
+Two checks found bugs in the code. The merge rule check found that PR Steward could queue a fix run
+on a commit a person pushed. The cause was that the watch named the head the merge gate run
+reported, instead of the head that the control plane gave it. #242 fixed it. The outbox model found
+that a worker could send a row after its claim ran out (#248). #249 fixed it, and the model now
+checks `OneHolder` and `NoLateTrackerRow`.
 
 ### 4. One router with two modes, and the merge gate and publish stay outside it
 

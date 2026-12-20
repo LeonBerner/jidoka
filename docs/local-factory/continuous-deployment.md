@@ -111,7 +111,7 @@ overlay can roll the app back, so use the digests in the release record for late
 
 - Snapshots use `Retain`. Manage them yourself for cost and retention.
 - A failure after the app stops leaves the app stopped. `deploy.py` does not start an older binary
-  against state that may have changed. Inspect the error, the Deployment, the temporary Pod and
+  against state that may differ now. Inspect the error, the Deployment, the temporary Pod and
   the snapshot.
 - To repair a release, never start a second control plane, and never discard work that is not
   published.

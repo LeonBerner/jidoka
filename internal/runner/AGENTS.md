@@ -29,8 +29,8 @@ process and keeps the run's event log. Every runner kind uses it.
 ### Git and control files
 
 - `workspaceGit` is the only way that runner code runs git. It turns off hooks, filters,
-  drivers, helpers, signing and transports that run commands. It never looks inside submodules.
-  The reason is that a step can write anything into `.git` (`TestOnlyWorkspaceGitRunsGit`).
+  drivers, helpers, signing and transports that run commands. It never looks inside submodules,
+  because a step can write anything into `.git` (`TestOnlyWorkspaceGitRunsGit`).
 - `workspaceGit` sends the forge token only when it fetches the base of a checkpoint, and only for
   the job's repository (`withForge`, `TestResumeFetchesAnOrphanedBaseWithTheForgeToken`).
 - `HardenedGitEnvironment` gives `jidoka push` the same overrides that `workspaceGit` uses, before
@@ -40,8 +40,8 @@ process and keeps the run's event log. Every runner kind uses it.
   `readControlBytes`, which opens only a regular file within a size limit. Write and remove
   control files through `writeControlFile` and `removeControlFile`, which follow no link that a
   step left (`TestARestoredControlFileReplacesALinkAStepLeft`).
-- `usage.json` has its own bound, `maxUsageFile` (1 MiB). The reason is that an
-  agent's 512 tool calls outgrow the 64 KiB of a control file (`TestAStepWithManyToolCallsKeepsItsUsage`).
+- `usage.json` has its own bound, `maxUsageFile` (1 MiB), because an agent's 512 tool calls
+  outgrow the 64 KiB of a control file (`TestAStepWithManyToolCallsKeepsItsUsage`).
 - Remove what a run wrote with `RemoveAll`, never `os.RemoveAll`. A step can leave directories
   that no one can write, as the module cache of Go does
   (`TestARunLeavesNothingItMadeReadOnly` in `internal/agentrunner`).
@@ -52,7 +52,7 @@ process and keeps the run's event log. Every runner kind uses it.
   judged and the last marks on its findings (`reviewLog` in `reviews.go`). The run looks after
   every step, because a later step overwrites `review.json` and moves the head. It masks each
   text before it cuts it (`reviews_test.go`).
-- However a run ends, it reports the `route.json` that its agent left, or why the file is not
+- Whatever way a run ends, it reports the `route.json` that its agent left, or why the file is not
   valid. It also reports the `holdout.json` that `jidoka holdout` left. It reads both through
   `readControlBytes` (`TestARunReportsItsHeldOutTestsHoweverItEnds`).
 - A run reports the committed change since the commit that the job started from. A step gets
@@ -60,8 +60,8 @@ process and keeps the run's event log. Every runner kind uses it.
   (`change_test.go`).
 - No secret leaves a run in its output or its report. Each stream of a step goes through a
   `runnerv1.Masker`. `maskResult` masks the error, the summary, the gate details and the route. It
-  also masks the findings of the push guard, and the command and output of the held-out tests. It masks them
-  with every value that a step got or that the proxy sent for it
+  also masks the findings of the push guard, and the command and output of the held-out tests. It
+  masks them with every value that a step got or that the proxy sent for it
   (`TestRunOutputAndTheReportHideSecrets`, `TestARouteThatIsNotValidSaysWhyAndHidesSecrets`,
   `TestHeldOutTestOutputHidesSecrets`).
 - Only a run with `RunRequest.FailedCheck` reads `check-cause.json`. It reads the file after each
@@ -82,8 +82,8 @@ process and keeps the run's event log. Every runner kind uses it.
 
 ### Budgets
 
-- A step gets `JIDOKA_BUDGET`: the smaller of its own budget and what the budget of the request
-  has left after the steps before it. A step never gets a budget from the runner.
+- A step gets `JIDOKA_BUDGET`: the smaller of its own budget and what is left of the budget of
+  the request after the steps before it. A step never gets a budget from the runner.
 - The runner, not the agent, decides that a step went over. After the step, the runner adds the
   usage of the step. When either cap is passed, it fails the run there with `OverBudget` and a
   checkpoint, even when the step succeeded (`budget_test.go`).
@@ -138,8 +138,8 @@ process and keeps the run's event log. Every runner kind uses it.
 
 ### Steps as processes
 
-- With `Workspace.User` set, every step runs as that user. The git commands that `workspaceGit` runs
-  and the `ps` scan for the detached processes of a step run as that user too.
+- With `Workspace.User` set, every step runs as that user. The git commands that `workspaceGit`
+  runs and the `ps` scan for the detached processes of a step run as that user too.
 - With `Workspace.User` set, the user owns what the runner writes for steps. That is the run's
   directory, the restored control files and the temporary index of a checkpoint
   (`local_step_user_linux_test.go` in `internal/agentrunner`).

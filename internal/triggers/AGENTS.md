@@ -11,8 +11,8 @@ Cron schedules for automations.
 ## Invariants
 
 - **Five fields.** A schedule is exactly five fields in an IANA timezone. `ParseCron` refuses a
-  newline, an environment assignment or `CRON_TZ`. The timezone then comes only from the
-  timezone that the automation names (`TestParseCronRejectsNonFiveFieldAndUnsafeForms`).
+  newline, an environment assignment or `CRON_TZ`
+  (`TestParseCronRejectsNonFiveFieldAndUnsafeForms`).
 - **Daylight saving.** `Next` steps through UTC minutes and matches them in the schedule's
   timezone. A time that a DST gap skips then never fires, and a repeated hour fires twice
   (`TestCronDSTGapDoesNotFireAndRepeatFiresTwice`).

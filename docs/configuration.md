@@ -46,8 +46,8 @@ operator token.
 ### Reload from the web app
 
 1. Open Pipelines, Agents, Automations or Evals.
-   While the factory directory differs from the factory that the control plane runs, these pages
-   and a changed pipeline's page name the changed files.
+   If the factory directory differs from the factory that the control plane runs, these pages
+   name the changed files. A changed pipeline's page names them too.
 2. Select **View diff** to see the changes.
 3. To try the changes on past jobs first, select **Run eval**.
    It starts an eval of the changes on the server, as [evals](evals.md) describe. Only an admin
@@ -489,7 +489,7 @@ before the run starts and after it ends.
 
 Runs that are queued or running keep the factory and run settings that they were queued with.
 They keep them across a control plane restart and on another replica. Runs queued after the reload
-use the new configuration and factory. A job that is working but has no run yet when the reload
+use the new configuration and factory. A job that is `working` but has no run yet when the reload
 lands counts as queued after it, so it takes the new factory. Forges are the exception: they are
 credentials, so every run uses the live ones.
 

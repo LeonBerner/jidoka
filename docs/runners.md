@@ -194,8 +194,8 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
    jidoka kubernetes install --config runner.yaml
    ```
 
-3. Create the one Secret. It holds `GH_TOKEN`, unless the control plane uses a
-   [GitHub App](github-app.md), and a key for each name in `credentials` and `env`.
+3. Create the one Secret. It holds a key for each name in `credentials` and `env`. It also holds
+   `GH_TOKEN`, unless the control plane uses a [GitHub App](github-app.md).
 
    ```sh
    kubectl -n jidoka-runners create secret generic jidoka-agent \
@@ -230,8 +230,8 @@ control plane image.
 ### Change the credentials of a Kubernetes runner
 
 1. Change `credentials` in `runner.yaml`.
-2. Wait until no run is going. The proxy forgets its runs and makes a new certificate when it
-   restarts, and an install can restart it. The runs that are going then fail and say why.
+2. Wait until no run is active. The proxy forgets its runs and makes a new certificate when it
+   restarts, and an install can restart it. The active runs then fail and say why.
 3. Run `jidoka kubernetes install` again. Until you do, the runner starts no run.
 
 A new value in the Secret needs neither step. Kubernetes updates the proxy's copy within a minute
@@ -363,7 +363,7 @@ type and default. The keys that choose and shape a runner are:
 | `slots` | How many jobs the runner runs at once |
 | `data_directory` | Where the runner keeps its runs. Give each local runner its own |
 | `labels` | The [labels](#target-hosts-with-labels) that the runner advertises |
-| `acp` | The [`acp` agent](agents.md#run-any-agent-that-speaks-acp) programs that the runner offers |
+| `acp` | The [`acp` agent](agents-and-skills.md#run-any-agent-that-speaks-acp) programs that the runner offers |
 | `docker.image` | The image of each run's container |
 | `docker.runtime` | The OCI runtime. Empty means `runc`, and `runsc` means gVisor |
 | `docker.network` | The Docker network of each run's container. Empty means Docker's default bridge |
@@ -395,15 +395,15 @@ Every Docker run starts a fresh container with these settings:
 
 ### Runners page
 
-The Runners page has a card for every runner that has asked for work. A card shows:
+The Runners page has a card for every runner that asked for work. A card shows:
 
 - where the runner runs
 - its harnesses
 - its kind, isolation and labels on one line, as `runner.yaml` spells them
 - a box for each slot, with the job that the slot holds, or idle
 
-The page also says how many runs wait for a free slot, and how long the oldest has waited. A
-runner that has made no contact for 90 seconds shows as not responding. The kind shows the
+The page also says how many runs wait for a free slot, and how long the oldest waited. A
+runner that made no contact for 90 seconds shows as not responding. The kind shows the
 sandbox or the runtime:
 
 | Runner | Kind on the Runners page |
@@ -433,7 +433,7 @@ Antigravity waits for a runner that has it, and does not fail on one that does n
 not check an agent that has its own `command`. A `jidoka agent <name>` call in a shell comment
 does not count. After you install a harness, restart the runner so that it counts.
 
-An [`acp` agent](agents.md#run-any-agent-that-speaks-acp) names its program. A runner offers only the
+An [`acp` agent](agents-and-skills.md#run-any-agent-that-speaks-acp) names its program. A runner offers only the
 programs that `acp:` lists, by the name that it finds on `PATH`:
 
 ```yaml
@@ -450,7 +450,7 @@ A Docker runner probes its image at startup for `agy`, `claude`, `codex`, `pi` a
 that `acp:` lists. It then reports the image's harnesses on the Runners page, and takes only the
 jobs that its image can run. If `docker.harnesses` lists the harnesses, the runner does not probe
 the image. That list names each `acp` program as `acp:<program>`, such as `acp:opencode`.
-For this reason, `acp:` and `docker.harnesses` together are an error.
+So `acp:` and `docker.harnesses` together are an error.
 
 A Kubernetes runner takes any job whose `runs_on` labels it advertises, because its image decides
 which harnesses exist. It does not take `acp:`.
@@ -459,7 +459,7 @@ which harnesses exist. It does not take `acp:`.
 
 A runner's first contact with its token sets the most that it may claim: its labels and its
 isolation. Later it can claim fewer labels or a weaker isolation. It can never claim a label or a
-stronger isolation that its first contact did not. This means that a stolen runner token cannot take
+stronger isolation that its first contact did not. So a stolen runner token cannot take
 runs that are meant for other runners. The control plane refuses such a runner, and its log says
 why.
 
@@ -501,9 +501,9 @@ refresh inside a run costs.
 ### The data directory
 
 When a local runner starts, it takes every run that it finds in its `data_directory` as a run that
-was [lost](#when-a-runner-is-lost). For this reason, it locks the directory while it runs, and a
+was [lost](#when-a-runner-is-lost). So it locks the directory while it runs, and a
 second runner on the same directory refuses to start. `jidoka runner check` can run beside a runner,
-but a runner does not start while a check is running.
+but a runner does not start while a check runs.
 
 ### Background work of an agent
 
@@ -516,7 +516,7 @@ that work.
   with a line such as `Stopped: background subagent "Implement the retry" did not finish`.
 - **Command or monitor**: a background command or monitor left over the same way only gets a line
   in the log (`cut off: background command "…"`). Claude Code holds the run open until it ends,
-  then gives the agent another turn, so the agent has seen how it ended.
+  then gives the agent another turn, so the agent sees how it ended.
 - **Through `claude-agent-acp`**: a background command that still runs when the turn ends stops
   with the adapter. The log names it the same way, and the step does not fail.
 - **Wake-up**: an agent cannot schedule a wake-up (`ScheduleWakeup` or `CronCreate`). A pending
@@ -542,7 +542,7 @@ reaches. That is the internet, the host's local network and, on a cloud VM, the 
 
 The runner serves a proxy that steps reach HTTPS hosts through, and that fills in their
 [credentials](credentials.md#keep-keys-out-of-steps). On Linux the proxy listens on the gateway of
-the container's network. For this reason, the runner must run on the machine that Docker runs on,
+the container's network. So the runner must run on the machine that Docker runs on,
 outside a container. The host's firewall must let the network reach the proxy.
 
 On macOS, containers reach the proxy through `host.docker.internal`. The proxy refuses internal
@@ -596,13 +596,13 @@ The lease then decides when the job runs again.
 
 - **Login mode**: Docker runners do not support `login: true`, and Kubernetes runners have no
   `login` option.
-- **Kubernetes Secret**: Kubernetes cannot grant a read of a Secret's name alone. This means that
+- **Kubernetes Secret**: Kubernetes cannot grant a read of a Secret's name alone. So
   the runner's role can `get` the Secret, and a Job that the runner creates could mount it anyway.
   Treat the runner's service account as able to read the Secret.
 - **Kubernetes DNS**: the egress proxy is not the only way out. The `agent-isolation` NetworkPolicy
   also lets a step query the cluster's DNS: `kube-dns`, and a node-local cache at `169.254.20.10`.
   The DNS looks up any name on the internet for the step. A step can carry data out in the names it
-  looks up. For this reason, DNS is a path out of the cluster for whatever a run can read.
+  looks up. So DNS is a path out of the cluster for whatever a run can read.
 - **Closing the DNS path**: steps need DNS only to find the proxy. To close the path, let the
   cluster's resolver answer the agent namespace only for the cluster's own names. You can also
   watch the queries from that namespace.

@@ -1,6 +1,6 @@
 # internal/forgeauth
 
-A step's forge credentials. A step gets one token for the job's repository, and one token for
+The forgeauth module gives a step its forge credentials. A step gets one token for the job's repository, and one token for
 each other repository that it can read. The run's agents get a token that only reads the job's
 repository.
 
@@ -16,13 +16,13 @@ repository.
 ## Invariants
 
 - **Token only in the environment.** No credential goes into git configuration files, command
-  arguments or remote URLs, because those leak into logs and files. The helper reads the token
-  from `JIDOKA_FORGE_TOKEN`. On a local or Docker runner the token is a placeholder, and the
-  [egress proxy](../egress/AGENTS.md) fills it in.
+  arguments or remote URLs. The helper reads the token from `JIDOKA_FORGE_TOKEN`. On a local or
+  Docker runner the token is a placeholder, and the [egress proxy](../egress/AGENTS.md) fills it
+  in.
 - **Scoped helper.** The helper answers only for https on the host and path of the job's
   repository and of each `Readable`. Each repository gets its own token
   (`TestTheHelperGivesEachRepositoryItsOwnToken`). The helper first resets every broader helper
-  and extra header from the user's git config, so no other credential reaches the forge.
+  and extra header from the user's git config, so no broader helper answers instead.
   `TestCredentialHelperShellSnippetScoping` and
   `TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials` check this with real git.
 - **Safe input.** `StepEnvironment` writes the host and path into a shell snippet. Only a

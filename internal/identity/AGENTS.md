@@ -19,8 +19,8 @@ sessions, invites, API tokens and GitHub sign-in.
 
 ### Tokens
 
-- **Hashes only.** Identity stores a token only as its SHA-256 hash, so a copy of the database
-  gives no token. It returns the plaintext once. Held by `TestTokensAuthenticateByHashOnly`.
+- **Hashes only.** Identity stores a token only as its SHA-256 hash. It returns the plaintext
+  once. Held by `TestTokensAuthenticateByHashOnly`.
 - **Expiry.** A token with `expires_at` stops working at that time, and its sessions stop with
   it. `PruneExpiredAuth` deletes it. Held by `TestAnExpiringTokenStopsWorkingAndIsPruned`.
 - **Revoke in one transaction.** Revoking or regenerating a token revokes its sessions and
@@ -37,7 +37,7 @@ sessions, invites, API tokens and GitHub sign-in.
   belongs to no one. `ActsFor` is the user that a caller acts for, and a token that the caller
   makes gets the same owner.
 - **Disabling revokes.** Disabling a user revokes the tokens that they own in the same
-  transaction, so a disabled user keeps no access. Held by
+  transaction. Held by
   `TestDisablingAUserRevokesTheTokensTheyOwn`.
 - **Demotion revokes.** Changing a user's role revokes each owned token that the new role could
   not hold (`mayHold`). For anyone but an admin, such a token is a runner token, or an operator
@@ -64,7 +64,7 @@ sessions, invites, API tokens and GitHub sign-in.
   linking and unlinking refuse it (`ErrSignInAccount`). Held by
   `TestTheGitHubAccountComesOnlyFromSigningIn`.
 - **One admin stays.** A change to a user's role or status keeps at least one active admin
-  (`ErrLastAdmin`), so nobody can lock the team out. Held by
+  (`ErrLastAdmin`). Held by
   `TestConcurrentUpdateUserLastAdminPreserved`.
 - **Only sign-in adds users.** Only a GitHub sign-in adds a user. `UserByAccount` and
   `UserByEmail` find a user for the proxy in front. An email that two active users hold names
@@ -83,8 +83,8 @@ sessions, invites, API tokens and GitHub sign-in.
   token bucket in `sign_in_limits`. The bucket is in the database, so the limit holds across
   every replica ([ADR 0018](../../docs/adr/0018-a-stateless-api-tier.md)). Held by
   `TestTheSignInLimitHoldsAcrossProcesses`.
-- **IPv6 buckets.** An IPv6 address shares a bucket with its /64, because one host often holds a
-  whole /64. An IPv6 address that carries an IPv4 address, written as IPv6 or by NAT64, counts as
+- **IPv6 buckets.** An IPv6 address shares a bucket with its /64, because one subscriber usually
+  holds a whole /64. An IPv6 address that carries an IPv4 address, written as IPv6 or by NAT64, counts as
   that IPv4 address. Held by `TestTheSignInLimitCountsAnIPv6AddressByIts64`.
 
 ## Tests

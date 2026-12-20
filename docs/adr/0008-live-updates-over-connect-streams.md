@@ -21,13 +21,13 @@ checks serve them. Jidoka did not need plain SSE: Connect streams over HTTP/1.1 
 HTTP/2, and Connect-Web reads them in the browser with `fetch`.
 
 - **`WatchJob(job_id, since_seq)`** sends the job's events after `since_seq`, in order and
-  each once, then every new one. It also names a run each time the run is queued, starts,
-  ends or sends output. A client that reconnects with the `seq` of the last message it read
+  each once, then every new one. It also names a run each time the run enters the queue,
+  starts, ends or sends output. A client that reconnects with the `seq` of the last message it read
   misses no event and sees none twice. The per-job `seq` makes this exact. ADR 0007 numbers a
   job's events under the job's row lock, so they commit in `seq` order.
 - **`WatchJobs`** sends the ID of each job that changes. The jobs share no ordered sequence,
   and a global sequence on PostgreSQL commits out of order, so `WatchJobs` has no cursor.
-  Its first message says the stream is watching. A client reads its jobs again after that
+  Its first message says that the stream now watches. A client reads its jobs again after that
   message and misses no change. The UI uses a change only to refresh queries, so a repeated
   change costs a request and never shows wrong data.
 
@@ -60,7 +60,7 @@ automations and setup still poll, because a job change does not tell them anythi
   catches up when it reconnects. A control plane split into several processes (Phase D
   of #67) needs a fan-out between them, such as PostgreSQL `LISTEN`/`NOTIFY`.
 - A parent's page shows a child's steps from the child's runs. Those steps move when the
-  child's run is queued, starts or ends, not with each line of the child's output.
+  child's run enters the queue, starts or ends, not with each line of the child's output.
 - MCP does not expose the streams yet. An MCP "follow" tool can read `WatchJob` later.
 - The web app now calls a Connect client from an effect in one place, the live module that
   opens the streams. Everything else still reads through `useQuery`, as ADR 0006 says.

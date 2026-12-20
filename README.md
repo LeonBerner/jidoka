@@ -168,7 +168,7 @@ directory in git.
 - **Other harnesses.** The starter agents use `claude`. To run `codex`, `pi` or `agy`, or to mix
   harnesses across steps, set `harness` in `factory/agents/*.md`, and put that CLI on `PATH`. When
   `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client Protocol. See
-  [Agents](docs/agents.md).
+  [Agents](docs/agents-and-skills.md).
 - **Workflow changes.** The `workflow` scope lets jobs push changes to `.github/workflows/`.
   Jidoka holds each of those changes until a person [allows it](docs/merging.md#push-guard).
 

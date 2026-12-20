@@ -25,13 +25,13 @@ has the port that modules record through, and the adapter that serves the figure
 
 - **Modules use the port.** A module records through `Meter` and never imports the adapter or a
   metrics library. Only `internal/controlplane`, which opens `telemetry.metrics_listen`, picks the
-  adapter. This means that OTLP push can be a second adapter. Held by
+  adapter. OTLP push can be a second adapter. Held by
   [`internal/archtest`](../archtest/imports_test.go).
 - **No database in a scrape.** A `GaugeFunc` or a `CounterFunc` reads memory, never a database,
   because a scrape must not load anything.
 - **Gauges are set whole.** A caller sets a gauge whole. `Set` replaces every value, and `Clear`
-  stops reporting the gauge. This means that a process that stops knowing a figure reports nothing,
-  not a stale value. An example is a leader that lost its lease.
+  stops reporting the gauge. So a process that stops knowing a figure reports nothing, not a stale
+  value. An example is a leader that lost its lease.
 
 ### Labels
 
@@ -62,7 +62,7 @@ has the port that modules record through, and the adapter that serves the figure
   Go program reads them. The resident memory and open files come from `/proc`, so only Linux
   reports them. Held by `TestTheRuntimeIsReportedUnderTheGoClientsNames`.
 - **Every name is listed.** `Registry.Names` lists every metric, and lists the runtime's metrics by
-  each name that it can write. This lets a check hold the docs and the examples in
+  each name that it can write. So a check can hold the docs and the examples in
   `deploy/monitoring` to what Jidoka exports. Held by
   `TestTheExampleDashboardAndAlertsNameOnlyMetricsJidokaExports` in `internal/controlplane`.
 

@@ -374,7 +374,7 @@ Use [Hairline](https://www.npmjs.com/package/@lucasmarkes/hairline) figures in t
 empty states (a list with nothing in it yet) and sign-in. Never put a figure in these places:
 
 - in a list that shows data
-- on a list that a filter or a view has narrowed to nothing (it is not empty, so it says how to
+- on a list that a filter or a view narrowed to nothing (it is not empty, so it says how to
   widen it instead)
 - on a screen that already has a figure
 - in a panel, as decoration
@@ -431,7 +431,7 @@ Open `#/gallery` in the running app to see every component in every variant. Not
 | Component | What it is |
 | --- | --- |
 | Avatar | The picture of a person beside their name. It is square on `--radius-element`, like every control. When the person has no picture, it shows their initials on the neutral ground. A screen reader does not see it, because the name beside it says who. |
-| Banner | A notice about the whole screen, on the tint of a state, with a title and then what to do. It says that the line has stopped and a person must act, as when runs are queued and no runner is online. |
+| Banner | A notice about the whole screen, on the tint of a state, with a title and then what to do. It says that the line stopped and a person must act, as when runs are queued and no runner is online. |
 | ConfirmInline | It takes the focus to its way back when it opens, and Escape cancels it. |
 | CopyButton | It says "Copied" in a polite live region as well as its label. |
 | DescriptionList | The `inline` layout sets each term over its value in a wrapping row, as in the facts under the title of a job. The `rows` layout rules each fact off from the next, with a term beside its value (over it on a phone). A Settings page of facts uses `rows`, each fact with its hint. |
@@ -470,7 +470,7 @@ These rules apply to the text of the web app. Text in the web app can use contra
 
 ## Information architecture
 
-Jidoka promises two things: you can see what is running, and you can see what is waiting on a
+Jidoka promises two things: you can see what runs, and you can see what waits on a
 person. Both are one click or one keystroke from any page.
 
 ### Navigation
@@ -481,7 +481,7 @@ The primary nav has three groups and Settings apart:
 | --- | --- | --- |
 | Work, with no heading | Home, Jobs | What waits on you, then every job. You come here to act. |
 | Factory | Pipelines, Agents, Automations, Evals | How the work runs, what starts it, and how you try a change to it on past jobs before you reload it. You change these, you do not watch them. |
-| Operate | Runners, Insights | What runs the jobs, and how the line has run over days and weeks. |
+| Operate | Runners, Insights | What runs the jobs, and how the line ran over days and weeks. |
 | Settings | Settings, at the foot | Five pages, four of them for admins only. People visit it and do not watch it, so it leaves the main list. |
 
 `navigation` in `src/routes.ts` is the one list. The sidebar, the phone bar, the command palette and
@@ -518,7 +518,7 @@ steps that are pages link.
 
 Home is the landing page. `#/`, and any address that the app does not know, opens it. Home is where
 both promises meet: what waits on you, and what is on the line now. Insights, which was the
-Dashboard, says how the line has run over weeks, which no one needs first. A new install opens on
+Dashboard, says how the line ran over weeks, which no one needs first. A new install opens on
 Home too, and its Needs you lists what setup lacks.
 
 ### Home
@@ -554,11 +554,11 @@ Needs you lists these items, in this order:
   check found and what to do. It links to the page that holds more about it (`checkLink` in
   `src/settings.ts`), and to the guide that fixes it.
 - **Gates.** Every job paused at a gate, if the role of the person can decide gates (admin, member,
-  operator, but not viewer). The one that has waited longest is on top. Each has its question, an
+  operator, but not viewer). The one that waited longest is on top. Each has its question, an
   optional reason, and Approve and Deny. These send the same request as the job page.
 - **Held pull requests.** Every pull request held for a person to merge, for the same roles. That is
   a job whose pull request is ready and does not wait for its checks. Each has the risk and reason
-  of the merge gate, and a link to the pull request. The one that has waited longest is on top.
+  of the merge gate, and a link to the pull request. The one that waited longest is on top.
 - **Merge.** A held pull request that the merge gate judged also has Merge, which opens the merge
   dialog of the job page.
 - **Failures.** Every job that the person started that failed in the last 7 days, newest first, with
@@ -582,7 +582,7 @@ The count is in the attention colours beside the word Home, and the name of the 
 
 ### Insights
 
-Insights (`src/insights/`) says how the line has run over 7, 30 or 90 days, for every project or for
+Insights (`src/insights/`) says how the line ran over 7, 30 or 90 days, for every project or for
 one. It opens on 30. `insightsView` in `src/insights/insights.ts` works out every number from
 `GetStats`, and the components only draw them.
 
@@ -614,7 +614,7 @@ bar of the phone. It lists these, in this order:
 - every Settings page that the role can see
 
 Typing also searches the 100 most recently changed jobs by title, ID or repository. A job ID that
-the palette has not loaded, such as `j_1a2b`, still offers to open that job.
+the palette did not load, such as `j_1a2b`, still offers to open that job.
 
 The palette only goes places, and it never decides a gate. A keystroke that lands on the wrong row
 must not approve anything. A person approves or denies a gate on the job page or on Home, where its
@@ -669,7 +669,7 @@ Approve. Each job shows its repository, title, inputs and its whole prompt in a 
 
 A held pull request that the merge gate judged has Merge, the primary button of the panel. It opens
 a dialog that says why the pull request waits, in Jidoka's words, beside the verdict of the merge
-gate. Its Merge pull request button stays off until the person has read that reason. When the forge
+gate. Its Merge pull request button stays off until the person reads that reason. When the forge
 refuses a merge, the dialog stays open with the reason of the forge.
 
 A queued job has Why it waits there instead. It has one row for each thing that holds the job back:
@@ -681,7 +681,7 @@ A queued job has Why it waits there instead. It has one row for each thing that 
 - the backoff of a retry
 - the usage limit of a harness
 
-A row has the attention lamp when a person has to fix it, and the queued lamp when it clears by
+A row has the attention lamp when a person must fix it, and the queued lamp when it clears by
 itself. Then come See runners, and the time when the job fails if no runner takes it. The Jobs
 preview shows the same reasons, smaller.
 
@@ -699,7 +699,7 @@ works, from the last 30 days of `GetStats`. `pipelineRows` and `agentRows` in
 | Automations | What an automation runs, when, its last job and Run. |
 | Evals | It opens on the eval that runs, or else on the newest (`src/evals/`). |
 
-The Evals page shows the state of the eval and how many of its jobs it has replayed. Then a table
+The Evals page shows the state of the eval and how many of its jobs it replayed. Then a table
 puts the live factory beside the candidate. It shows the jobs that succeeded and the jobs that the
 merge gate would allow, each out of the replays that ended. It also shows the median run time and
 the spend per job. The table shows the change in neutral ink, because a better or worse figure is
@@ -844,7 +844,7 @@ already has a namespace that the app uses, the name of Tailwind wins.
 ### The idea
 
 Jidoka is the Toyota rule that a machine stops itself when something goes wrong, and a person comes
-to look. The andon is the lamp that tells the floor which line has stopped.
+to look. The andon is the lamp that tells the floor which line stopped.
 
 In Jidoka, therefore, only state has colour. Surfaces, text, borders, buttons, links and the current
 nav item are ink on a light ground, or light ink on a dark one. A colour on screen always means that

@@ -82,7 +82,7 @@ the app is installed on.
        private_key_file: .jidoka/github-app.pem
    ```
 
-   The app must be installed on every repository in `repositories`, home repositories included.
+   Install the app on every repository in `repositories`, home repositories included.
 2. Restart the control plane. It reads the key at startup, and stops with an error if it cannot
    use the key. On a VM:
 
@@ -179,9 +179,9 @@ has a [home repository](home-repository.md) gets the home token too. A run in a 
 one projects token for each owner of the projects that it may read.
 
 A run's agents get only the agents' token. GitHub refuses a push, a comment or a merge from an
-agent, however the agent makes it. Only Jidoka's own commands in `run:` steps, such as `jidoka push`
-and `jidoka pr open`, hold the token that writes. An agent that a prompt injection steers cannot
-write at all, short of reading that token from the script that started it.
+agent, whichever way the agent makes it. Only Jidoka's own commands in `run:` steps, such as
+`jidoka push` and `jidoka pr open`, hold the token that writes. An agent that a prompt injection
+steers cannot write at all, short of reading that token from the script that started it.
 [Which token an agent gets](credentials.md#which-token-an-agent-gets) has the detail.
 
 The control plane makes its own GitHub calls with tokens from the same app, with the same

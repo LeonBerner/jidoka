@@ -85,7 +85,7 @@ no public address.
 
 - The first poll starts from now, so a tracker that you turn on starts no job for issues handed over
   before.
-- Jidoka stores how far it has read, so a restart neither misses nor repeats an issue or a reply.
+- Jidoka stores how far it read, so a restart neither misses nor repeats an issue or a reply.
 - Past `max_jobs_per_hour`, a new issue or reply waits for a later poll.
 - When a poll fails, or the tracker limits its rate, the wait doubles each time, up to five minutes.
   It goes back to the poll interval once a poll succeeds.
@@ -98,6 +98,6 @@ no public address.
 - **Edits after the label.** On GitHub, an edit after the label went on, by someone who may not
   write, stops the job from starting. Forgejo does not say when an issue's text changed. There, a
   label starts a job only on an issue whose author may write to the repository. Start any other job
-  from the web app, with the text that you have read.
+  from the web app, with the text that you read.
 - **A comment can post twice.** GitHub and Forgejo comments take no ID. A control plane crash between
   posting a comment and recording it can post that comment twice.

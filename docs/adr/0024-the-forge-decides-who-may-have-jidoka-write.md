@@ -22,8 +22,8 @@ someone lost access on the forge.
 
 ## Decision
 
-- **Every job acts for someone** (`jobs.ActsFor`). That is a team member, an app whose labels are
-  allowed, a tracker whose users have no forge account, or the operator. It is an ID, never a
+- **Every job acts for someone** (`jobs.ActsFor`). That is a team member, an app whose labels the
+  config allows, a tracker whose users have no forge account, or the operator. It is an ID, never a
   login. A rerun or a reply changes it to whoever asked. A comment on the pull request that has
   the job run again does the same, and a linked job takes its parent's.
 - **One check, `access.Checker` in `internal/jobs/access`, answers for every path.** It fails
@@ -41,11 +41,11 @@ someone lost access on the forge.
   - one who cannot
   - one with no linked account
   - one about whom the forge does not answer.
-- **A label covers what its sender read.** An issue whose text may have changed since starts
-  nothing, unless its author can write too.
+- **A label covers what its sender read.** An issue starts nothing if its text possibly changed
+  after the label went on, unless its author can write too.
 - **Jidoka keeps the starter apart from who a job acts for.** The job's first event records the
   starter, for two uses. The job's commits and pull request name them. A merge from the web app
-  leaves out their own approval where reviews are required. Someone who replies later must not
+  leaves out their own approval where the forge requires reviews. Someone who replies later must not
   become the one whose approval does not count.
 - **The check does not ask about admins and the operator.** They can change the config and the
   factory, which reach every repository anyway.

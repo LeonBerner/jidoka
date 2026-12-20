@@ -128,8 +128,8 @@ pass's input among its files, as `prompts/lessons-input.json`.
 #### Route
 
 `route` is what the run's agent left in `$JIDOKA_DIR/route.json`. The runner reads it once the
-run's steps end, however the run ended. It holds the playbook and each principle by name and
-title, the reason and the checks. When the file is not valid, `invalid` alone says why. A run
+run's steps end, whatever way the run ended. It holds the playbook and each principle by name
+and title, the reason and the checks. When the file is not valid, `invalid` alone says why. A run
 that left no file sends no `route`.
 
 The control plane refuses a completion whose route names no playbook and gives no reason, or does
@@ -149,10 +149,10 @@ for a run that it sent to fix a check.
 #### Reviews
 
 `reviews` are the reviews that the run's steps left in `$JIDOKA_DIR/review.json`, oldest first,
-however the run ended. Each has the step, the commit it judged, the verdict, the summary and the
-findings. The runner looks after each step. When `first-review.json` or `review.json` later holds
-the same review with other `addressed` or `reason` marks, the runner reports those marks. It masks
-secrets in every text before it cuts the text.
+whatever way the run ended. Each has the step, the commit it judged, the verdict, the summary and
+the findings. The runner looks after each step. When `first-review.json` or `review.json` later
+holds the same review with other `addressed` or `reason` marks, the runner reports those marks. It
+masks secrets in every text before it cuts the text.
 
 The control plane refuses a completion with more than 16 reviews, or more than 64 KiB of them. It
 also refuses a review with no step, an unknown verdict, or a head that is not a full commit SHA.
@@ -161,8 +161,8 @@ No merge depends on them.
 
 #### Held-out tests
 
-`holdout` is what `jidoka holdout` left in `$JIDOKA_DIR/holdout.json`. The runner reads it once
-the run's steps end, however the run ended. It holds the pull request that the held-out files came
+`holdout` is what `jidoka holdout` left in `$JIDOKA_DIR/holdout.json`. The runner reads it once the
+run's steps end, whatever way the run ended. It holds the pull request that the held-out files came
 from, the files, the command, its exit code, and whether it passed. It also holds the end of the
 command's output, at most 16 KiB.
 
@@ -185,7 +185,7 @@ the `source` of that time: `event`, `message`, `probe` or `step`.
 
 The runner reads it from the `usage_limit` in the step's `usage.json`, which `jidoka agent`
 writes. Without that, it reads the RFC 3339 time in `$JIDOKA_DIR/retry-at`. A step that exited
-otherwise, or left no time or a time that has passed, sends no `usage_limit`.
+otherwise, or left no time or a time in the past, sends no `usage_limit`.
 
 The `harness` and `kind`, when set, are words of at most 64 bytes. The control plane refuses a
 completion with any other. It waits for the limit to reset, and then resumes the job at the
@@ -263,7 +263,7 @@ field has none.
 | `started_by` | `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL`, `JIDOKA_STARTED_FROM` | The person who started the job: their `login` on the repository's forge, the forge's no-reply `email` for the account, and `from`, how they started it. Absent when no person did, when they have no linked account there, and for an eval job |
 | `warm` | | Asks the runner to start the run from a [warm workspace](#warm-workspaces) |
 | `prices` | `JIDOKA_PRICES` | The factory's [price table](budgets.md#prices), as JSON: each model's `input`, `cached_input` and `output` price, in US dollars per million tokens. `jidoka agent` uses it to price an agent whose harness reports no cost |
-| `budget` | `JIDOKA_BUDGET` | What the job's [budget](budgets.md) has left, in `tokens`, `usd` or both. Absent when nothing caps the job. See [Budgets in a run](#budgets-in-a-run) |
+| `budget` | `JIDOKA_BUDGET` | What is left of the job's [budget](budgets.md), in `tokens`, `usd` or both. Absent when nothing caps the job. See [Budgets in a run](#budgets-in-a-run) |
 | `steps` | | The steps, as [Steps](#steps) says |
 | `read` | | The other repositories that the run can read, as [Repositories to read](#repositories-to-read) says |
 | `unreadable` | `JIDOKA_UNREADABLE_REPOS` | The projects left out of `read`, because whoever the job acts for cannot read them, or the control plane got no token for them |
@@ -347,7 +347,7 @@ branch at `$JIDOKA_DIR/branches/<repository>/<branch>`, as it does the clones of
 | --- | --- | --- |
 | `run_id` | string | The run that the answered message was for |
 | `of` | string | `events` or `completion` |
-| `cursor` | int | For `events`, the sequence of the last event that the control plane has stored for the run |
+| `cursor` | int | For `events`, the sequence of the last event that the control plane stored for the run |
 | `error` | string | Empty when the control plane recorded the message |
 | `retry` | bool | When `error` is set, sending the same message again may succeed |
 
@@ -360,7 +360,7 @@ A stream goes through these steps:
    gets no `welcome` within 10 seconds treats the stream as failed.
 3. The runner sends one `ready` for each free slot.
 4. The control plane answers each `ready` with at most one `run`. It sends the `run` as soon as a
-   run that the runner can take is queued, so a runner never polls.
+   run that the runner can take is queued. A runner never polls.
 5. While a run executes, the runner sends `heartbeat` for it every 30 seconds and `events` about
    once a second. Only one `events` message per run is unanswered at a time.
 6. When the run ends, the runner sends its last `events`, then `completion`. It sends `ready`
@@ -380,7 +380,7 @@ Each run has a 10-minute lease, and a `heartbeat` renews it. When a lease expire
 plane treats the runner as lost, and the job's retry policy decides what happens next.
 
 A runner that starts again after a crash may know the runs that it lost. It can report each at
-once, before its first `ready`: the `events` that it had not sent, then a `completion` whose
+once, before its first `ready`: the `events` that it did not send, then a `completion` whose
 `state` is `cancelled`.
 
 When nobody cancelled the run, the control plane treats that as a lost
@@ -403,7 +403,7 @@ stops the run, then still sends `events` and `completion`.
   error and stops sending it.
 - When the stream breaks before an `ack` arrives, the runner sends the message again on the next
   stream. The control plane records each event once, by its sequence. A second `completion` for a
-  run that has ended gets an `ack` with an `error` and `retry` false.
+  run that already ended gets an `ack` with an `error` and `retry` false.
 
 ## The fallback
 
@@ -470,8 +470,8 @@ repository.
 | The control plane has no GitHub App | `not_found` |
 | The run does not exist | `not_found` |
 | The run is another runner's | `permission_denied` |
-| Whoever the job acts for can no longer write to the repository, or read the home repository. The run has ended | `permission_denied` |
-| The run is not running | `failed_precondition` |
+| Whoever the job acts for can no longer write to the repository, or read the home repository. The run already ended | `permission_denied` |
+| The run is not `running` | `failed_precondition` |
 | The forge did not answer | `unavailable` |
 
 `not_found` lets the step start with the credentials that the run has. After

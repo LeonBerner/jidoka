@@ -24,8 +24,8 @@ are replies, plan for the newest on top of what the request asked.
    glossary and decisions.
 3. Search every cloned project for what the request names: the field,
    endpoint, type, event or screen. Do not stop at the projects that the
-   request mentions, because the one that nobody mentioned is the one that a
-   plan misses.
+   request mentions. The project that nobody mentioned is the one that a plan
+   misses.
 4. Search every cloned project for what uses those things, such as the
    clients of each.
 5. Read each project's own `AGENTS.md` or `README.md` before you decide what
@@ -84,8 +84,8 @@ two others, so give an entry one parent.
 
 When you cannot tell what to change, or where, write `[]` to `jobs.json` and
 start no work. Write the questions that a person must answer to `result.md`,
-each with the choices that you found. The person can reply, and the job runs again with
-their answer at the end of the prompt.
+each with the choices that you found. The person can reply, and the job runs
+again with their answer at the end of the prompt.
 
 ## Write plan.md
 

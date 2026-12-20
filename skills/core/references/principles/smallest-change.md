@@ -7,8 +7,8 @@ First, read the code that your change touches. Then, before you write new code, 
 order, and act on the first that holds:
 
 1. If the task does not need the code, leave it out, and record that you did.
-2. If the repository already has it, such as a helper, a component or a pattern, use it the way
-   the code around it does.
+2. If the repository already has it, use it the way the code around it does. It can be a helper,
+   a component or a pattern.
 3. If the standard library or the platform does it, use that.
 4. If a dependency that the project already has does it, use the dependency. Never add a
    dependency for a few lines.

@@ -38,9 +38,9 @@ runs Claude Code through its adapter, and any other agent that speaks ACP.
 
 ### The ACP client
 
-- The ACP client allows each permission request once. It allows always only when the agent
-  offers nothing else, and it never rejects a request. The reason is that an always rule goes
-  into the settings of the workspace, where a commit could pick it up.
+- The ACP client allows each permission request once, because an always rule goes into the
+  settings of the workspace. A commit could pick it up there. It allows always only when the
+  agent offers nothing else, and it never rejects a request.
 - The client picks no mode, never calls `authenticate`, and refuses `fs/*` and `terminal/*`.
 - The client accepts what any agent can leave out: no model option, no usage, no cost, and only
   some permission options (`acp_test.go`, one scenario each).
@@ -84,7 +84,7 @@ The usage limit comes from these sources:
 
 ### Budgets and cost
 
-- Each formatter calls its `Meter` with the running usage of the agent, as the stream reports it.
+- Each formatter calls its `Meter` with the usage of the agent so far, as the stream reports it.
   The formatter of Claude Code counts each message ID once.
 - Under `JIDOKA_BUDGET`, `Run` cancels the agent once the spend of the step passes the budget. It
   then prints `Stopped: over budget (…)` and exits nonzero.

@@ -23,7 +23,7 @@ factory. The pass proposes it in a pull request that a person reviews.
 
 ### Imports
 
-- **No I/O.** `internal/lessons` does no I/O, so its rules test as pure functions. It imports
+- **No I/O.** `internal/lessons` does no I/O. It imports
   only the forge's neutral types and the runner protocol's secret masking. The store imports only
   the database and `internal/lessons`. Held by `internal/archtest`.
 
@@ -31,16 +31,16 @@ factory. The pass proposes it in a pull request that a person reviews.
 
 - **What counts.** A comment or a reply counts only when a commit or a run followed it before the
   merge. A person's own commit counts as it is. Held by `TestOnlyPeopleWhoMayStartJobsCount`.
-- **Who counts.** Bots, Jidoka's own account and people who cannot start jobs count for nothing,
-  so nobody outside the team can teach the factory. Held by
+- **Who counts.** Bots, Jidoka's own account and people who cannot start jobs count for nothing.
+  Held by
   `TestOnlyPeopleWhoMayStartJobsCount`.
-- **Quotes.** `Corrections` masks and caps every quote, so no secret or long text reaches a
-  pull request.
+- **Quotes.** `Corrections` masks and caps every quote. With the cap, one long comment cannot
+  crowd out the rest.
 - **Stable IDs.** An evidence ID is a hash of the job, the kind and the source (a comment's link, a
-  commit's SHA). This means that a second read of a job adds nothing, and evidence that a lesson
-  holds stays in it. Held by `TestEvidenceReadTwiceCountsOnceAndStaysInItsLesson`.
+  commit's SHA). So a second read of a job adds nothing, and evidence that a lesson holds stays in
+  it. Held by `TestEvidenceReadTwiceCountsOnceAndStaysInItsLesson`.
 - **Read marks.** The store marks a job read with its evidence in one transaction, by the time that
-  the job merged. As a result, a crash rereads the job, and a job that merges again is read again.
+  the job merged. So a crash rereads the job, and a job that merges again is read again.
 
 ### Plans
 
@@ -51,8 +51,8 @@ factory. The pass proposes it in a pull request that a person reviews.
 - **Statements.** A statement is one line of at most 300 characters. Held by
   `TestPlanBelievesAGroupOnlyAsFarAsTheInputBearsItOut`.
 - **Same input, same plan.** The same input and groups always make the same plan, and a new lesson's
-  ID comes from its evidence. This lets the control plane plan a pass's report again and get what
-  the pass proposed.
+  ID comes from its evidence. So the control plane can plan a pass's report again and get what the
+  pass proposed.
 
 Thresholds for a proposal:
 
@@ -73,8 +73,8 @@ Thresholds for a proposal:
   `factory/`. A project's lesson goes under its overlay, `factory/projects/<repo>/`. Held by
   `TestALessonFromOneProjectIsThatProjectsAndFromTwoIsShared`.
 - **Quoted evidence only.** `Body` puts every quote in a fenced block longer than any run of
-  backticks in it. It escapes the statements, which are the one text that an agent wrote. As a
-  result, a comment that carries instructions shows only as quoted evidence. Held by
+  backticks in it. It escapes the statements, which are the one text that an agent wrote. So a
+  comment that carries instructions shows only as quoted evidence. Held by
   `TestACommentCarryingInstructionsIsOnlyQuotedEvidence`.
 
 ## Tests

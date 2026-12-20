@@ -85,7 +85,7 @@ container. A step then has more of your machine's kernel to attack. In return, e
 the container gets a wall around it. [Why the sandbox is off](#why-the-sandbox-is-off) gives the
 measurements.
 
-1. If the volume has run without the sandbox, remove the runner's token. The next start makes a
+1. If the volume ran without the sandbox, remove the runner's token. The next start makes a
    new one:
 
    ```sh
@@ -139,7 +139,7 @@ runner's `runner.yaml` from the container's environment, so there is no `runner.
 | `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps hold a placeholder for it, scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
 | `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | The runner, each one that is set | The agents' credentials. Steps hold a placeholder. The runner [fills in the value](credentials.md#keep-keys-out-of-steps) only for `api.anthropic.com`, or for `api.openai.com` and `chatgpt.com`. To send one to another host, such as a gateway, name it in `JIDOKA_RUNNER_ENV` too. Steps then get the value |
 | `JIDOKA_RUNNER_ENV` | Steps, which can read them | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each one must be set. If one is not set, the container stops at start and names it |
-| `JIDOKA_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol that the runner offers, separated by commas, such as `opencode,gemini`. This image has none, so build an image on it that installs them. See [Any agent that speaks ACP](agents.md#run-any-agent-that-speaks-acp) |
+| `JIDOKA_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol that the runner offers, separated by commas, such as `opencode,gemini`. This image has none, so build an image on it that installs them. See [Any agent that speaks ACP](agents-and-skills.md#run-any-agent-that-speaks-acp) |
 | `JIDOKA_SLOTS` | The runner | How many runs at once. The default is 2. See [Slots](#slots) |
 | `JIDOKA_SANDBOX` | The runner | `true` also runs each step under bubblewrap. It needs three more Docker options. See [Turn on the sandbox](#turn-on-the-sandbox) |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |

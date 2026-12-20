@@ -17,7 +17,7 @@ mode on its own, so one project's auto-merge says nothing about the next one's.
 3. Read the project's agreement in the Merge gate panel on Insights, or beside its switch on
    Settings → Projects. [Agreement](#agreement) says how Jidoka counts it.
 4. Look first at the pull requests where the gate was too loose. With auto-merge on, Jidoka would
-   have merged them.
+   merge them.
 5. Add those edge cases to `.jidoka/merge-policy.md` on `main`.
 6. When the gate matches your judgment, turn on the project's auto-merge. An admin turns on the
    Auto-merge switch on Settings → Projects. For a project that `config.yaml` lists, set
@@ -101,8 +101,8 @@ reaches the forge.
 
 2. Install the tools that the checks need on every runner. Declare what runs there and leave the
    rest to CI, which still runs on the pull request.
-3. Commit the file to the base branch. The push guard holds this change and the tripwire sends it
-   to a person, because the file decides what later changes must pass.
+3. Commit the file to the base branch. The push guard holds this change, and the tripwire sends it
+   to a person. The file decides what later changes must pass.
 
 ## Add a formal check
 
@@ -212,7 +212,7 @@ Anything else leaves the pull request open for a person. A `medium` or `high` ri
 with the gate's judgment on it as a comment.
 
 Where the base branch requires reviews, the starter's own approval does not count when a person
-merges from the web app. Someone else has to approve too.
+merges from the web app. Someone else must approve too.
 
 ## Outcome labels
 
@@ -455,7 +455,7 @@ and that token must be able to merge.
 path](#tripwire-paths), it rewrites `merge-gate.json` to `human_review` at `high` risk, whatever the
 judge returned.
 
-The step's checks run in a workspace that the job's agents could change. For this reason the control
+The step's checks run in a workspace that the job's agents could change. So the control
 plane runs the same checks again on the forge's own diff of the pull request. It does this just
 before it merges the pull request or updates its branch. A finding, or a diff that the forge cannot
 send whole, leaves the pull request open for a person.
@@ -463,7 +463,7 @@ send whole, leaves the pull request open for a person.
 ### Push guard
 
 A pushed branch acts before anyone reviews it. CI runs its workflows, and a secret in it stays in
-the forge's history. For this reason `jidoka push` first reads what the branch changes beyond
+the forge's history. So `jidoka push` first reads what the branch changes beyond
 `$JIDOKA_BASE_REF`, in plain code. It holds the push when the change:
 
 - touches a protected path, including a file moved out of a protected folder

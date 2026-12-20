@@ -32,10 +32,10 @@ The e2e module holds end-to-end tests of the whole run path, and nothing else.
   hands it to them in `JIDOKA_E2E_BIN`.
 - **Waits follow the deadline.** A wait runs until just before the test binary's deadline
   (`waitDeadline`), not for a fixed time. It fails at once when a job ends in another final state
-  (`waitForState`, `eventually`). A slow machine passes and a wrong state fails fast.
+  (`waitForState`, `eventually`). So a slow machine passes, and a wrong state fails fast.
 - **A migrated copy.** A system on SQLite starts on a copy of a database that a control plane has
-  run on once (`installed` in `plane_test.go`). This lets it skip the migrations, which take most of
-  a second under the race detector. The crash tests start `jidoka start` on a new database, as a
+  run on once (`installed` in `plane_test.go`). So it skips the migrations, which take most of a
+  second under the race detector. The crash tests start `jidoka start` on a new database, as a
   fresh install does.
 
 ### API replicas
@@ -56,7 +56,7 @@ The e2e module holds end-to-end tests of the whole run path, and nothing else.
   gate and another waits for its checks. Both jobs share the one kill, so the suite pays the wait
   below once.
 - **Lease after the crash.** The test then ends the killed process's leader lease in the database,
-  as the end of its 45 s would. This lets the restarted process lead at once. The wait for checks
+  as the end of its 45 s would. So the restarted process leads at once. The wait for checks
   lasts the default PR interval, a minute, so the test takes about that.
 - **`usage_limit_test.go`.** It waits out a usage limit as a job does, a minute past its reset, so
   it takes about that.

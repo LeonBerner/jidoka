@@ -56,7 +56,7 @@ the next claim sends the row again.
 exactly when that event committed, and a transaction that rolled back leaves no row
 (`RowIffCommitted`).
 
-Harm if broken: a trigger, a webhook or a tracker update is lost without a trace.
+Harm if broken: Jidoka loses a trigger, a webhook or a tracker update without a trace.
 
 ### Each job's tracker rows go out in order
 
@@ -78,9 +78,9 @@ tracker then moves the issue back to In Progress.
 A worker holds a row from `ClaimDeliveries` on (`OneHolder`). It holds the row until it marks,
 retries or drops the row, leaves the row to the next claim, or stops.
 
-`ClaimOutbox` takes a row only after its `next_attempt_at` has passed. It repeats that condition on
-the update, so it never takes a row whose claim stands (`OneClaimStands`). A claim stands until its
-`deliveryHold` runs out.
+`ClaimOutbox` takes a row only once its `next_attempt_at` is in the past. It repeats that condition
+on the update, so it never takes a row whose claim stands (`OneClaimStands`). A claim stands until
+its `deliveryHold` runs out.
 
 `deliverRows` sends a row only while the claim has more than `deliveryTimeout` left, plus
 `recordMargin` for the write after the send. It leaves the rest of the page to the next claim.

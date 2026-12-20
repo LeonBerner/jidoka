@@ -128,8 +128,8 @@ GitHub, and `host/owner/name` on any other forge.
      codeberg.org/acme/api/prompts/release.md    a prompt only acme/api has
    ```
 
-2. Run `jidoka reload`. A run keeps the overlay it was queued with, so the change applies to the
-   runs queued after the reload.
+2. Run `jidoka reload`. A run keeps the overlay that it had when it joined the queue. So the
+   change applies to the runs that join the queue after the reload.
 
 [How an overlay applies](#how-an-overlay-applies) says what each file does.
 
@@ -215,7 +215,7 @@ adds its own instructions.
 The web app shows which agent runs each step, with its harness, model, effort and advisor. It
 shows them on the New job form, on the job page and on Home for the jobs on the line. Jidoka
 reads them from the `agent:` of the step, or from `jidoka agent <name>` in its command or in a
-script from `scripts/` that it runs. After a step has run, the web app shows what actually ran,
+script from `scripts/` that it runs. After a step runs, the web app shows what actually ran,
 which `jidoka agent` records.
 
 ### Claude Code through ACP

@@ -31,15 +31,15 @@ behind.
   `LockRunning`), so two transactions never deadlock.
 - **Lease expiry.** `Expire` ends no run whose runner renewed the lease since `Expired` listed
   it.
-- **Queue timeout.** `TimeOut` cancels a run only while it is queued and its timeout has passed.
+- **Queue timeout.** `TimeOut` cancels a run only while it is queued and past its timeout.
 - **A timeout or a claim.** The jobs store calls `Expire` and `TimeOut` in a transaction that holds
-  the job's row, as a claim does. This means that of a timeout and a claim, only the first commits.
+  the job's row, as a claim does. So of a timeout and a claim, only the first commits.
 - **Fixed at queue time.** A run gets its `queue_timeout_at` and its `head_sha` once, when it is
   queued, and neither ever changes. Only a merge gate run has a `head_sha`.
 - **Stages.** `run_stages` keeps one row for each step of the run's pipeline, at the step's
   position. The job's trace builds its spans from them ([ADR
-  0011](../../docs/adr/0011-job-traces-from-the-outbox.md)). This means that a step's position is
-  also the number in its span's ID.
+  0011](../../docs/adr/0011-job-traces-from-the-outbox.md)). So a step's position is also the
+  number in its span's ID.
 - **Run-level reports.** The change, the route, the reviews and the held-out tests that a run
   reported belong to the run, not to a step. Each is NULL when the run reported none.
 - **Changes by job.** `ChangesByJob` gives each job the base of its oldest measured run, where its
@@ -62,4 +62,5 @@ behind.
 ## Tests
 
 - `go test ./internal/runs` (unit)
-- `go test ./internal/runs/store` (contract, on SQLite, or on PostgreSQL with `TEST_POSTGRES_URL` set)
+- `go test ./internal/runs/store` (contract, on SQLite, or on PostgreSQL with
+  `TEST_POSTGRES_URL` set)

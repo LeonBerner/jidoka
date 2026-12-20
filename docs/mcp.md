@@ -69,9 +69,9 @@ projects.
 | `list_automations` | `read` | List automations with their schedule, next due time and latest job |
 | `create_job` | `run` | Start a job on a `repository` with a `prompt` or an `issue_number`. A repeated `key` returns the same job |
 | `run_automation` | `run` | Start a job from an automation by `name`, and change any of its fields for this job |
-| `cancel_job` | `run` | Cancel a job that has not ended. Its pull request stays open |
+| `cancel_job` | `run` | Cancel an active job. Its pull request stays open |
 | `rerun_job` | `run` | Run a job that ended again, from its first step or from `from_step`. `allow_held_push` lets through the push that the [push guard](merging.md#push-guard) held at that step |
-| `reply_job` | `run` | Add a note for a job's next run. A job with no run going runs again at once. A run that is going goes on, and the job runs again when it ends |
+| `reply_job` | `run` | Add a note for a job's next run. A job with no active run runs again at once. An active run goes on, and the job runs again when it ends |
 | `approve_gate` | `run` | Approve a job that waits at an approval gate, so that it resumes from the next step |
 | `deny_gate` | `run` | Deny a job that waits at an approval gate. This cancels the job |
 | `merge_pull_request` | `run` | Merge a job's pull request that the merge gate held for a person, at the head it judged, with Jidoka's token. The `hold` of `get_job` says why it waits. The forge's rules still apply |

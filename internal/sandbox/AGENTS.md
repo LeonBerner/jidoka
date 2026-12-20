@@ -24,8 +24,8 @@ writes only its own run. The sandbox is Seatbelt on macOS and bubblewrap on Linu
 - **Denials win.** Seatbelt applies the last rule that matches, so the deny rules come last.
   bwrap mounts the writes, then the pins, then the read-only paths, then the denials. It remounts
   its root read-only last. Held by `TestBubblewrapMountsWritesThenPinsThenReadOnlyPathsThenDenials`.
-- **No new mount points.** bwrap hides a denied path only if it exists and a mount covers it. This
-  means that bwrap never makes a mount point in a directory of the host.
+- **No new mount points.** bwrap hides a denied path only if it exists and a mount covers it. So
+  bwrap never makes a mount point in a directory of the host.
 - **Pins.** `Policy.Protecting` adds read-only paths during a run and pins the directories above
   them, so a step cannot move one away. Held by
   `TestSandboxedStepsCannotChangeTheHomeOnceItIsCloned` in `agentrunner`.
@@ -39,8 +39,8 @@ writes only its own run. The sandbox is Seatbelt on macOS and bubblewrap on Linu
 - **Container engines.** The sandbox denies the sockets and state of container engines even under
   `Read` or `Write`. A step that reached one could start a container outside the sandbox.
 - **Logins.** Neither backend has login rules, and `Options` has no login input. A sandboxed runner
-  in login mode seeds the run's private home from outside the sandbox (`internal/runner`). This
-  means that steps still read nothing in the real home, the keychain files included.
+  in login mode seeds the run's private home from outside the sandbox (`internal/runner`). So
+  steps still read nothing in the real home, the keychain files included.
 - **Sockets under Seatbelt.** A step can reach hosts over IP. Under Seatbelt it reaches no Unix
   socket outside its run except the DNS responder. Held by
   `TestStepsReachIPHostsButNoUnixSocketOutsideTheirRun`.

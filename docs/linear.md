@@ -119,8 +119,8 @@ and secret keeps taking the token from the first. Give each control plane its ow
 1. If you added or changed `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET`, restart the control plane,
    so that it reads them. Otherwise run `jidoka reload`.
 2. Open **Settings → Integrations → Linear** in the web app. It must say **On**, and list your teams.
-3. In Linear, make a small test issue in a connected team, such as "Add a sentence to the README
-   saying hello".
+3. In Linear, make a small test issue in a connected team. Give it a title such as "Add a sentence
+   to the README saying hello".
 4. Delegate or assign the issue to Jidoka. Within a minute, the issue moves to **In Progress**, and
    Jidoka comments that it works on it.
 5. Open the web app's Jobs page. The job shows there.
@@ -138,8 +138,8 @@ If nothing happens, read the control plane's log:
 cannot renew it. When the token expires, polling stops until you set a new one. If both are set, the
 client ID and secret win.
 
-1. Set `LINEAR_API_TOKEN` where the control plane runs, to an access token or to a personal API key
-   that starts with `lin_api_`.
+1. Set `LINEAR_API_TOKEN` where the control plane runs. Its value is an access token, or a personal
+   API key that starts with `lin_api_`.
 2. Restart the control plane.
 
 ## Settings

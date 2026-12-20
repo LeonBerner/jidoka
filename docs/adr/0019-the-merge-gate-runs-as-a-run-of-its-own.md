@@ -13,7 +13,7 @@ pull request to the control plane through a pipe that only it gets.
 
 The control plane already trusts little of what a run says about merging. It takes the merge
 rules from the factory's own `jidoka merge` step. It holds a hand-off that names no head. It runs
-the tripwire on the diff the forge sends, and it merges only the head it was given.
+the tripwire on the diff the forge sends, and it merges only the head that it gave the run.
 
 The merge gate must judge the agent's work from outside that work, and within one run it cannot.
 The run that the merge step ends still writes what the merge step hands over. Every earlier
@@ -48,7 +48,7 @@ needs one.
 ## Decision
 
 The merge gate steps of a pipeline run as a run of their own. This run starts after the runs
-before it have opened a pull request.
+before it opened a pull request.
 
 - **The pipeline says where the run starts.** `merge_gate_run: <step>` names the first step of
   the merge gate run. Every other run of the job carries out the steps before it. The merge gate
@@ -83,13 +83,13 @@ How it meets the rest of Jidoka:
 | | Behaviour |
 | --- | --- |
 | Runner kinds | Every kind runs it, because it is an ordinary run with an ordinary request. Each kind already starts every run in a fresh workspace and control directory. The local sandbox lets a step write only inside its own run, so nothing an earlier run left behind can write the merge gate run's files. A Docker or Kubernetes runner gives each run its own container or pod, and nothing of an earlier run survives it. A local runner without the sandbox gives fresh directories, but no boundary between processes of the same user. |
-| Gates | A `gate:` step before the merge gate run pauses and resumes as before, and the resumed run is not the merge gate run. None is allowed in it. |
+| Gates | A `gate:` step before the merge gate run pauses and resumes as before, and the resumed run is not the merge gate run. The factory allows none in it. |
 | Checkpoints and resume | "Retry from a step" resumes the runs before the merge gate run only. A failed merge gate run retries as its pipeline's `retry:` block says, as a merge gate run at the same head. After that, "Run again" starts the job from its first step. |
 | Input | The merge gate run does not read a reply that comes while it waits or runs. When it ends, the job runs from its first step with the reply, and that run's pull request gets a merge gate run of its own. |
 | PR Steward, Run again | Each runs the job from its first step, so the pull request it leaves gets a merge gate run. |
 | `on_merge:` | Unchanged. It fires once when the pull request merges: through the merge gate run's hand-off, by a person, or before a run ends. The control plane sees a merge made while the job waits for its merge gate run when that run ends. |
-| Evals | An eval job gets a merge gate run too. It is never merged. |
-| A reload | The merge gate run uses the factory current when it is queued. If that pipeline has no merge gate run, the control plane refuses the run and the job fails saying so. |
+| Evals | An eval job gets a merge gate run too. Jidoka never merges it. |
+| A reload | The merge gate run uses the factory that is current when the run enters the queue. If that pipeline has no merge gate run, the control plane refuses the run, and the job fails with a message that says so. |
 
 ## Consequences
 

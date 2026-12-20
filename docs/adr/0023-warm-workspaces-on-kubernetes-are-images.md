@@ -27,7 +27,7 @@ runner process shares no disk with them. The warm workspace must therefore meet 
 - **`go-containerregistry` speaks to the registry.** It signs in from the Docker configuration,
   shares layers within a registry, and streams a layer. Its in-memory registry serves the tests.
 - **The registry decides how long to keep an image.** The runner deletes none, because another
-  runner, or a Pod that has not pulled yet, can need it.
+  runner, or a Pod that still has to pull it, can need it.
 
 ## Alternatives
 

@@ -19,8 +19,7 @@ The Docker runner runs each run in its own hardened, ephemeral Docker container.
   Held by `TestBuildRunArgsHardenedDefaults` and `TestProbeHarnessesUsesHardenedContainer`.
 - **No secrets in argv.** The container gets placeholders for the forge token and `credentials`,
   and `JIDOKA_EGRESS`, its run's use of the egress proxy. These and the values of `env` reach it
-  as a bare `-e NAME` from the process environment. They are never in argv or `request.json`,
-  which other processes can read.
+  as a bare `-e NAME` from the process environment. They are never in argv or `request.json`.
 - **The exchange directory.** Reads from the exchange directory reject links and FIFOs and have a
   size limit, because a step can write there. Held by `TestExchangeReadsRejectSymlinksAndFIFOs`.
 
@@ -55,5 +54,5 @@ The Docker runner runs each run in its own hardened, ephemeral Docker container.
 
 ## Tests
 
-- `go test ./internal/dockerrunner` (contract). `docker` is faked, so no Docker is needed. The
+- `go test ./internal/dockerrunner` (contract). The tests fake `docker`, so they need no Docker. The
   shared runner suite is in [internal/agentrunner](../agentrunner/AGENTS.md).

@@ -96,7 +96,7 @@ For each failure, while the job has retries left, the control plane does these t
 
 - clears the old check watch
 - records a timeline entry that names the failed check or the conflict
-- queues a fix run on the same branch, which starts once `retry.checks_failed.backoff` has passed
+- queues a fix run on the same branch, which starts after `retry.checks_failed.backoff` passes
 
 The database keeps the count across restarts of the control plane. When the retries are used up,
 Jidoka marks the job `failed` after a failed check, or leaves the pull request open after a
@@ -218,6 +218,6 @@ review step of your own needs only to write `review.json`.
 - PR Steward never runs if a person pushed commits to the branch after the last run's head commit.
 - It never runs on a pull request that was already merged or closed.
 - Jidoka reads comments between runs. A command written while the job works takes effect when its
-  run ends. To stop a run that is going, use the web app.
+  run ends. To stop an active run, use the web app.
 - Jidoka reads a comment as it stands at that moment. The comment counts as its author's even when
   someone else edited it. Forges let people with write access edit the comments of others.

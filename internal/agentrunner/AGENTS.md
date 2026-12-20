@@ -50,8 +50,8 @@ run.
 - `login` with the sandbox never gives a step the real home. `Local` hands the runner package a
   `HomeSeed`, and the runner package fills the run's own `home/` from it
   (`local_login_test.go`, `local_login_sandbox_test.go`).
-- `login` without the sandbox gives the step the real `HOME`, `USER` and `LOGNAME`, and seeds
-  nothing. The reason is that an unsandboxed step can read the whole home anyway
+- `login` without the sandbox gives the step the real `HOME`, `USER` and `LOGNAME`. It seeds
+  nothing, because an unsandboxed step can read the whole home anyway
   (`TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing`).
 
 ### Step users
@@ -59,15 +59,15 @@ run.
 - `step_users` gives each run that goes at the same time an OS user of its own. The user belongs
   to the runner alone.
 - `NewLocal` refuses fewer users than slots, an unknown user, root, and two users with one UID.
-  It also refuses a runner that is not root. The reason is that only from root does the kernel
-  clear every capability that a step would inherit.
+  It also refuses a runner that is not root, because only from root does the kernel clear every
+  capability that a step would inherit.
 - Without the sandbox, a run gets `TMPDIR` in its own `tmp/`, because every step user can read
   `/tmp`.
 - `killProcessesOf` kills every process of the user of the run before its first step. It does
   so again before the runner removes the directory of the run. If that user still has a
   process, the run fails and does not start beside it (`local_step_user_linux_test.go`).
-- `step_users` is a mode of the local runner, not a kind. It therefore has its own tests, not a
-  place in the conformance suites.
+- `step_users` is a mode of the local runner, not a kind. So it has its own tests, not a place in
+  the conformance suites.
 
 ### Lost runs
 
@@ -75,8 +75,8 @@ run.
   does this before it asks for a run (`local_recover_test.go`).
 - The runner stops the processes of every lost run before it reports any run, because a reported
   job can run again at once.
-- The runner removes `runs/<id>` last. It keeps `runs/<id>` when a process can still be running or
-  the report failed, so that the next start finds the run.
+- The runner removes `runs/<id>` last. It keeps `runs/<id>` when a process may still run or the
+  report failed, so that the next start finds the run.
 - `Local.Execute` makes `runs/<id>` before `work/<id>`, so a `work/<id>` without a `runs/<id>` is
   a stray.
 - A local runner holds `<data_directory>/runner.lock` while it runs, because it takes every run

@@ -9,8 +9,9 @@ audit and use to rebuild the job tables.
 
 1. Set `telemetry.otlp_endpoint` in `config.yaml` to the base URL of an OTLP/HTTP collector.
    The collector can be Jaeger, Tempo, Honeycomb or an OpenTelemetry Collector.
-2. If the collector needs credentials, such as a Honeycomb API key, set them in the standard
-   `OTEL_EXPORTER_OTLP_HEADERS` variable of the control plane process (`x-honeycomb-team=...`).
+2. If the collector needs credentials, such as a Honeycomb API key, put them in the standard
+   `OTEL_EXPORTER_OTLP_HEADERS` variable (`x-honeycomb-team=...`). Set it for the control plane
+   process.
    Never put them in `config.yaml`.
 3. Restart the control plane.
    Every job created from then on is one trace. **Settings → Integrations** in the web app says
@@ -143,7 +144,7 @@ The leader reports the gauges. The process that does the work records the rest.
 | --- | --- | --- | --- |
 | `jidoka_runs_queued` | gauge | | Runs waiting for a runner. The leader reports it |
 | `jidoka_runs_running` | gauge | | Runs a runner holds. The leader reports it |
-| `jidoka_oldest_queued_run_age_seconds` | gauge | | How long the oldest queued run has waited, `0` when none waits. The leader reports it |
+| `jidoka_oldest_queued_run_age_seconds` | gauge | | How long the oldest queued run waited, `0` when none waits. The leader reports it |
 | `jidoka_runners_online` | gauge | `isolation`: `none`, `process`, `container`, `gvisor`, `microvm` | Runners that made contact in the last 90 seconds. The leader reports it |
 | `jidoka_runner_slots` | gauge | | Runs the online runners can hold at once. The leader reports it |
 | `jidoka_runner_slots_used` | gauge | | Runs the online runners hold. The leader reports it |
@@ -182,7 +183,7 @@ The leader reports the gauges. The process that sends counts the attempts.
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
 | `jidoka_outbox_undelivered` | gauge | `kind`: `trigger`, `message`, `webhook`, `tracker`, `trace` | Rows not yet delivered or dropped, those waiting to be retried included. The leader reports it |
-| `jidoka_outbox_oldest_due_seconds` | gauge | `kind` | How long the row that has waited longest for a worker has been due, `0` when none is due. A row a worker holds, or one waiting for its retry, is not due. The leader reports it |
+| `jidoka_outbox_oldest_due_seconds` | gauge | `kind` | How long ago the row that waited longest for a worker became due, `0` when none is due. A row a worker holds, or one waiting for its retry, is not due. The leader reports it |
 | `jidoka_outbox_attempts_total` | counter | `kind`, `outcome` (`delivered`, `failed` when tried again later, `dropped` when undeliverable) | Attempts to deliver a row |
 
 ### The services that Jidoka calls

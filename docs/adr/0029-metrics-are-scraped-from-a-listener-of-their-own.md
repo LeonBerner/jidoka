@@ -6,9 +6,9 @@
 
 ## Context
 
-Jidoka sends each job as one trace, after the fact ([ADR 0011](0011-job-traces-from-the-outbox.md)),
-and emits no metrics. Insights shows product figures, only in the web app. Nobody can tell from
-outside whether work is flowing. Nobody outside sees these figures:
+Jidoka sends each job as one trace, after the fact
+([ADR 0011](0011-job-traces-from-the-outbox.md)), and emits no metrics. Insights shows product
+figures, only in the web app. Nobody can tell from outside whether work flows. Nobody outside sees these figures:
 
 - how many runs wait, and for how long
 - how full the runners are
@@ -21,8 +21,8 @@ its own counters, and only the leader can speak for the whole database.
 
 ## Decision
 
-- **Metrics are scraped, and traces stay pushed.** The control plane is a long-running server, so
-  a scraper gets a liveness signal for free, and an operator can check the endpoint with
+- **Scrapers pull metrics, and Jidoka still pushes traces.** The control plane is a long-running
+  server, so a scraper gets a liveness signal for free, and an operator can check the endpoint with
   `curl`. The control plane serves the Prometheus text format, which Prometheus and most other
   collectors and agents read. Traces are discrete events that the outbox retries, so ADR 0011
   stands.
@@ -34,7 +34,7 @@ its own counters, and only the leader can speak for the whole database.
   Docker image and on a local runner. The listener takes an optional bearer token,
   `JIDOKA_METRICS_TOKEN`, from the environment and never from `config.yaml`. The control plane
   warns at start when the listener is on without one.
-- **Every process is scraped directly**, not through a load balancer, because counters and
+- **A scraper reads every process directly**, not through a load balancer, because counters and
   histograms live in each process. A process records what it did itself. The process that
   commits a claim observes `jidoka_run_claim_seconds`. The process that ends a lost run counts
   `jidoka_runs_lost_total`.
@@ -92,14 +92,13 @@ above and adds these:
   use the names that the Prometheus Go client gives them, so the four modules still buy nothing.
   They belong to the adapter, not to a module, so they are the one exception to the `jidoka_`
   prefix.
-- **Services are measured at their ports.** The control plane wraps each `forge.Forge`,
+- **Jidoka measures services at their ports.** The control plane wraps each `forge.Forge`,
   `tracker.Tracker` and span exporter where it builds them, so the wrappers measure a new
   adapter under the same names. A wrapper that embeds nothing stops compiling when a port grows a
-
   method. A forge carries the name of its kind, and never of its host, which config.yaml sets.
 - **No remaining rate limit.** `gh` prints no response headers unless each call asks for them. A
   GitHub App has one budget for each installation, and Forgejo sends none. Instead, the wrappers
   count the calls that a service refused for its limit as `rate_limited`.
-- **Event delivery is measured where one clock holds both ends**: from the moment a process takes
-  a batch of events to its commit. The other hops of the objective cross machines, so only the
+- **Jidoka measures event delivery where one clock holds both ends**: from the moment a process
+  takes a batch of events to its commit. The other hops of the objective cross machines, so only the
   load harness measures the objective.

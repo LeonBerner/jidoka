@@ -8,7 +8,7 @@ Think of a Jenkins job in which each step is an agent that works headless. "Tria
 file in your repository. It runs Codex on your VM every weekday at 9. Anyone can click **Run** to
 start it now with a different prompt.
 
-## What we are building
+## What we build
 
 - **Saved jobs.** A saved job is a file in git with a prompt, a repository, an agent, a host and
   an optional schedule. The web app lists them, each with a **Run** button and its last result.
@@ -68,7 +68,7 @@ start it now with a different prompt.
   MCP and triggers can all supply them.
 - `extends`, with steps placed by `before:` or `after:`.
 - Workspace checkpoints (`run_checkpoints`). A failed run can resume from a chosen step. A job
-  pauses at a human approval gate and resumes cleanly, without holding a runner slot.
+  pauses at a human approval gate and resumes cleanly, and holds no runner slot while it waits.
 - Human approval gates: `gate:` steps with a `message`, an optional `timeout`, and `details` in
   `$JIDOKA_DIR`. People decide gates from the web app, the run API or MCP. Jidoka sends a webhook
   alert for a gate, and comments about it on the Linear issue.
@@ -78,17 +78,16 @@ start it now with a different prompt.
   Kubernetes runners.
 - Agent files. Each step names an agent in `factory/agents/`, which picks its harness (Claude Code,
   Codex, Pi or Antigravity), its model and its prompt.
-- A step that prints nothing for its `idle_timeout` is stopped.
-- Retries. Each pipeline's `retry:`
-  block says how often, and after how long a backoff, its jobs run again. A lost runner retries
-  three times in all unless the block says otherwise. A failed or timed-out run never retries
-  unless it says so. A pull request whose checks failed goes to PR Steward. The job's workflow
-  waits out the backoff.
+- Jidoka stops a step that prints nothing for its `idle_timeout`.
+- Retries. Each pipeline's `retry:` block says how often, and after how long a backoff, its jobs run
+  again. A lost runner retries three times in all unless the block says otherwise. A failed or
+  timed-out run never retries unless it says so. A pull request whose checks failed goes to PR
+  Steward. The job's workflow waits out the backoff.
 
 ### Runners
 
-- Local, Docker and Kubernetes runners. The Docker runner has hardened defaults, and gVisor with
-  one line, `runtime: runsc`.
+- Local, Docker and Kubernetes runners. The Docker runner ships with hardened defaults, and runs
+  gVisor with one line, `runtime: runsc`.
 - Runner labels and `runs_on:` routing. Jobs, and triggered downstream pipelines such as deploys,
   run only on runners that advertise the labels that they require.
 - Harness matching. Runners report which harnesses they have, and a job goes only to a runner that

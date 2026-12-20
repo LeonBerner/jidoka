@@ -6,11 +6,11 @@ have no display, so you look through screenshots that a headless browser takes.
 
 1. Before your first edit, list each screen that the change touches, with the URL path that opens
    it. Say which screens are new.
-2. For each screen, name the state that it needs to show the change, such as some data, an open
-   dialog or a narrow window.
+2. For each screen, name the state that it needs to show the change. The state can be some data,
+   an open dialog or a narrow window.
 3. Check out the base commit apart from your work, such as in a second worktree. The base commit
-   is where the change starts, not where you start, because a branch can already hold earlier work
-   on the change.
+   is where the change starts, not where you start. A branch can already hold earlier work on the
+   change.
 4. At the base commit, take the "before" screenshots of each screen that is not new, as
    [Take the screenshots](#take-the-screenshots) says. If the app cannot start there, say so, and
    go on with the "after" screenshots alone.
@@ -43,8 +43,8 @@ Say which screens are new. For a screen that is not new and has no "before", say
 3. Take the screenshots with Playwright, through the repository's Playwright setup when it has
    one. If Chromium's own sandbox cannot start inside the sandbox that you run in, launch Chromium
    with `--no-sandbox`.
-4. Take each screen in a light and a dark color scheme (`colorScheme`), at a fixed viewport, with
-   reduced motion and animations off.
+4. Take each screen in a light and a dark color scheme (`colorScheme`), at a fixed viewport. Use
+   reduced motion, and turn animations off.
 5. Stop the app before you start it at another commit.
 
 In a full-page screenshot, a fixed or sticky part such as a sidebar stops at the viewport's

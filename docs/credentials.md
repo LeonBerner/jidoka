@@ -31,8 +31,8 @@ name keys of one Secret, as [What steps can use](runners.md#add-a-kubernetes-run
 
 2. Give the runner each value. Export the variable for the runner, or write the value to the file
    that `file` names.
-3. If you send a tool to a gateway with a setting such as `ANTHROPIC_BASE_URL`, list the gateway's
-   host in `hosts` in place of the vendor's. Pass the setting itself in `env`.
+3. If a setting such as `ANTHROPIC_BASE_URL` sends a tool to a gateway, put the gateway's host in
+   `hosts`. It replaces the vendor's host. Pass the setting itself in `env`.
 4. Restart the runner. A runner whose variable is not set, or whose file it cannot read, does not
    start.
 
@@ -125,7 +125,7 @@ each provider.
 ## Which tools work behind the proxy
 
 Each tool ran with only a placeholder behind a test proxy that answered as the vendor's API. The
-table therefore shows what each tool sends and accepts. Nobody has made a run with a real key for
+table therefore shows what each tool sends and accepts. Nobody made a run with a real key for
 this page.
 
 | Tool | Versions | Works | Header with the key |
@@ -285,7 +285,7 @@ The `agy` row comes from its documentation, because no login run here used `agy`
 
 ### Tools that need the key in `env`
 
-Two kinds of tool do not work with a placeholder, so their key has to go in `env`:
+Two kinds of tool do not work with a placeholder, so their key must go in `env`:
 
 - a tool that checks the key's format before it sends it, or that signs requests with the key
 - a tool that ignores `HTTPS_PROXY`, or that does not trust the certificates in `SSL_CERT_FILE`,
@@ -334,5 +334,5 @@ rotates has these costs:
   (inference). Use the provider's API key variable in `credentials` instead.
 - **Claude Code and `agy`.** The runner copies nothing for them, so nothing refreshes.
 
-Nobody has run a Codex or Pi refresh on a logged-in Mac for this page. How often a refresh happens
+Nobody ran a Codex or Pi refresh on a logged-in Mac for this page. How often a refresh happens
 in practice is not measured.

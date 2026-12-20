@@ -18,9 +18,9 @@ and the store writes what `Decide` returned.
 
 - `Decide` is the only place where a job's state changes. The store records what `Decide`
   returned. It also records what `OutOfTurn` returns for the end of a run that its job does not
-  take. The store never decides, so every move has one source (`TestDecideMatchesTheGoldenTable`).
-- An event that a job cannot take in its state is an `*IllegalError`, not a silent no-op. A
-  caller then sees a mistake instead of losing it (`decide_test.go`).
+  take. The store never decides (`TestDecideMatchesTheGoldenTable`).
+- An event that a job cannot take in its state is an `*IllegalError`, not a silent no-op
+  (`decide_test.go`).
 - `testdata/decide.golden` lists every state and event, so a change to it is a change in behavior.
   Rewrite it with `go test ./internal/jobs -update`, then read the diff
   (`TestDecideMatchesTheGoldenTable`).
@@ -41,8 +41,7 @@ and the store writes what `Decide` returned.
 - A retry resumes where the run that ended did, from the same checkpoint
   (`TestARetryStartsWhereTheFailedRunStarted`).
 - A person's turn (`Reply`, `GateApproved`, `RunAgain`) counts lost runners, failed runs and usage
-  limits from zero. A PR Steward requeue does the same. A person or PR Steward has acted, so the
-  job gets its full retries again (`retry_test.go`).
+  limits from zero. A PR Steward requeue does the same (`retry_test.go`).
 
 ### Usage limits
 
@@ -61,9 +60,8 @@ and the store writes what `Decide` returned.
 ### Budgets
 
 - A run that carries `OverBudget` fails its job at once with the `OverBudget` failure. This
-  happens whatever the retry policies say, and counts no retry. A retry would spend more of a
-  budget that is gone (`TestARunOverBudgetIsNeverRetried`, the formal check's "a run over budget
-  never retries").
+  happens whatever the retry policies say, and counts no retry (`TestARunOverBudgetIsNeverRetried`,
+  the formal check's "a run over budget never retries").
 - `Job.OverBudget` holds what the run went over while the job is failed. It goes away at the job's
   next turn (`TestARunOverBudgetIsNeverRetried`).
 - `Job.Spent` adds the spend of each `RunEnded`, across retries and PR Steward's runs. A reply or a
@@ -72,22 +70,23 @@ and the store writes what `Decide` returned.
 
 ### Replies, comments and fixes
 
-- A reply never stops a run. A job with no run going runs again at once (`reply_test.go`).
-- If a run is going, the reply sets `Job.Replied`, which only `Decide` sets and clears. A run that
-  ends while it is set runs the job again from its first step (`replyRuns`).
+- A reply never stops a run. A job with no run in progress runs again at once (`reply_test.go`).
+- If the job has a run in progress, the reply sets `Job.Replied`, which only `Decide` sets and
+  clears. A run that ends while it is set runs the job again from its first step (`replyRuns`).
 - That run does not end the job, send it to review or leave it to the merge gate run. The replies
   sent during one run therefore lead to one more run, which reads them (`reply_test.go`).
 - `PRComments` acts on the comments of a pull request, and moves `Job.PRReadThrough` past them, in
   one event. No other event moves it, so a crash never acts on a comment twice (`decide_test.go`).
 - A person's fix or retry is their turn, as `Reply` and `RunAgain` are. A review bot's fix is a
   `ReviewRequested` retry (`decide_test.go`).
-- Once the job has used up a review bot's retries, the bot's findings go in the log. Then the merge
+- After the job uses up a review bot's retries, the bot's findings go in the log. Then the merge
   no longer waits on checks, and the pull request stays for a person (`decide_test.go`).
 - `Job.FixingCheck` is the failed check that a `StewardRequeue` sent the job's turn to fix. It
   lasts only while that turn does. A person's turn, a review bot's turn, and any state but working
   or waiting drop it (`diagnosis_test.go`).
 - A `RunEnded.Diagnosis` moves the job only when it ends that turn's run, and that run succeeded
-  with its pull request open. It moves the job back to review with no merge gate run (`diagnosis_test.go`).
+  with its pull request open. It moves the job back to review with no merge gate run
+  (`diagnosis_test.go`).
 - After a diagnosis, the job watches the pull request again only with the diagnosis's watch. A
   diagnosis cannot follow any other run (`diagnosis_test.go`, the formal check's "a diagnosis
   follows only a fix run").
@@ -147,7 +146,7 @@ and the store writes what `Decide` returned.
   until it leaves working and waiting. Its retries, its resume after a gate and its merge gate run
   therefore belong to the place that it took (`place_test.go`).
 - A job that waits more than an hour for a usage limit gives its place up. Its next claim takes one
-  again, so a long wait does not hold a place that another job could use (`place_test.go`).
+  again (`place_test.go`).
 - `ClaimRun` counts the places after it locks the job, under `LockPlaces`. Claims at once therefore
   never take more than the cap (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`).
 - `WaitsForPlace` makes the same test for the job page (`places_test.go`).
@@ -208,7 +207,7 @@ and the store writes what `Decide` returned.
   start, because creation is not an event that `Decide` takes
   (`TestATrackerJobOwesItsIssueTheStartWhenItIsCreated`).
 - A payload holds nothing that depends on live config. Jidoka reads that config when it sends the
-  row, so a config change reaches rows that already wait.
+  row.
 - A linked job's merge owes a `work` row, by its job's key. The engine sends that row by looking
   at whether the work is done. Then it owes the planner's issue one `message` row, with a key of
   its own (`OweComment`).
@@ -225,7 +224,8 @@ and the store writes what `Decide` returned.
 
 - `ApplyRetention` ages out each kind of data on its own clock
   ([ADR 0012](../../docs/adr/0012-retention-by-kind-of-data.md)).
-- `ApplyRetention` touches nothing of a job that is working, waiting, in review or at a gate. It
+- `ApplyRetention` touches nothing of a job in the state `working`, `waiting` or `pr_ready`, or of
+  a job at a gate. It
   also touches nothing of a job that has a queued or running run
   (`TestRetentionPrunesBlobsAndKeepsActiveJobs`).
 - `ApplyRetention` never deletes an event, and never empties the newest snapshot of a job. A

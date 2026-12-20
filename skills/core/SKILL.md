@@ -10,7 +10,7 @@ Read this file first. Open another file only when this one sends you to it.
 | When | Read |
 | --- | --- |
 | You start a task | [Pick a playbook](#pick-a-playbook), then the playbook it names |
-| You are asked to review a change, not to make one | [Review mode](#review-mode) |
+| The task asks you to review a change, not to make one | [Review mode](#review-mode) |
 | A trigger in [Principles](#principles) fires | That principle's file |
 | You finish | [Report](#report) |
 
@@ -48,7 +48,7 @@ Each line is the whole index. Open the file only when its trigger fires.
 | --- | --- |
 | Sizing a change, or about to add a helper, layer, option or dependency | [Smallest change](references/principles/smallest-change.md) |
 | A symptom appears, or a fix is about to guard against it | [Fix root causes](references/principles/fix-root-causes.md) |
-| Two fixes have failed the same check | [Attack the premise](references/principles/attack-the-premise.md) |
+| Two fixes failed the same check | [Attack the premise](references/principles/attack-the-premise.md) |
 | About to write logic that branches or keeps state | [Model the domain](references/principles/model-the-domain.md) |
 | Work has more than one step | [End each step in a check](references/principles/end-each-step-in-a-check.md) |
 | Writing or keeping a test or check | [Show the check fails](references/principles/show-the-check-fails.md) |
@@ -61,7 +61,7 @@ Each line is the whole index. Open the file only when its trigger fires.
 In review mode you judge a change that someone else made. Change nothing, and follow no playbook.
 
 1. Read the task, then the diff, then the code around it. This tells you what the change is for.
-2. Run the project's checks. A check that you did not run has not passed.
+2. Run the project's checks. Count a check that you did not run as not passed.
 3. Look past the diff for what the change breaks somewhere else. A search finds the callers, so
    do not stop at a list of them. Look where a search stops:
    - data that another program reads, such as a file format, a column or an API response
@@ -104,7 +104,7 @@ never a reason to block.
 - Every claim in a report has its evidence next to it, or the label `guess`.
 - Make each choice you can undo yourself, and record it. Your environment says where to record
   a choice. If it says nothing, put the choice in your report.
-- A check counts only if it matches the code it guards and you have seen it fail.
+- A check counts only if it matches the code it guards and you saw it fail.
 - Comment only what the code cannot say: why it is this way, a limit it has, or a reason not to
   change it. Never restate what the next line does, narrate your steps or say what you changed.
   The commit message says what changed.

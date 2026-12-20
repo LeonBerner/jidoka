@@ -8,7 +8,7 @@ the lines that change what the agent does.
 2. Read the skills around it. If one covers the job, extend it and do not add another.
 3. Write the steps that tell the agent what to do, in the order that it does them. Link to a file
    and do not repeat it.
-4. Give a reason only where the rule is confusing without one. Show the failure that the rule
+4. Give a reason only where the rule is unclear without one. Show the failure that the rule
    prevents when the agent would otherwise miss it.
 5. Turn each rule that can be a check into one, such as a test, a lint or a script. Keep at most
    one line in the skill that points at the check.

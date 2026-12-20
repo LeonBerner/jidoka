@@ -52,8 +52,8 @@ adapters.
 
 ### Checks
 
-- `CheckOutput` is raw. It is not masked, it is not cut to the size of a prompt, and the code of
-  the change can have written it. Only `ship.QuoteCheckOutput` puts it in a prompt.
+- `CheckOutput` is raw. It is not masked, it is not cut to the size of a prompt, and it can come
+  from the code of the change. Only `ship.QuoteCheckOutput` puts it in a prompt.
 - A forge that has no check output answers `ErrNoCheckOutput`. Any other error comes with the part
   that the adapter read (contract case `CheckOutputReadsTheLogOfAFailedCheck`,
   `TestCheckOutputKeepsTheAnnotationsWhenTheLogIsGone`).

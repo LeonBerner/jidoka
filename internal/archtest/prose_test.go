@@ -15,18 +15,23 @@ func TestCheckProseReportsEachRule(t *testing.T) {
 	long := strings.Repeat("word ", maxWords) + "word."
 	files := map[string][]byte{
 		"docs/guide.md": []byte("# Guide\n\nRun it; then stop.\nIt stops — always.\nWe leverage it.\nIt's done, as \"Can't\" says.\n\n" + long + "\n\n" +
-			strings.Repeat("A sentence. ", maxSentences+1) + "\n\n1. Run it. It runs. It ends. It stops.\n\nIt fails. So retry it.\n"),
+			strings.Repeat("A sentence. ", maxSentences+1) + "\n\n1. Run it. It runs. It ends. It stops.\n\n1. " + strings.Repeat("go ", maxStepWords) + "now.\n\nSet it, e.g. here.\n\nIt is running. It has failed. It is missing.\n"),
+		"docs/agents.md": []byte("# Agents\n"),
 	}
 	problems := checkProse(files)
 	want := []string{
+		"docs/agents.md:0 is named like an agent's instruction file",
 		"docs/guide.md:3 has a semicolon",
 		"docs/guide.md:4 has a dash",
 		"docs/guide.md:5 says \"leverage\"",
 		"docs/guide.md:6 has the contraction \"It's\"",
+		"docs/guide.md:16 says \"e.g.\"",
+		"docs/guide.md:18 has the verb form \"is running\"",
+		"docs/guide.md:18 has the verb form \"has failed\"",
 		"docs/guide.md:8 has a sentence of 26 words",
 		"docs/guide.md:10 has a paragraph of 7 sentences",
 		"docs/guide.md:12 has a step of 4 sentences",
-		"docs/guide.md:14 starts a sentence with \"So\"",
+		"docs/guide.md:14 has a sentence of 21 words in a step",
 	}
 	if len(problems) != len(want) {
 		t.Fatalf("got %d problems, want %d:\n%s", len(problems), len(want), strings.Join(problems, "\n"))

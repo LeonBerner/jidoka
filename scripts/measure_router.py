@@ -35,7 +35,7 @@ import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-NO_ROUTER_PROMPT = HERE / "implement-without-router.md"
+NO_ROUTER_PROMPT = HERE / "implement-without-router.txt"
 IMPLEMENT = pathlib.Path("agents/implement.md")
 CORE = pathlib.Path("skills/core")
 PRINCIPLES = CORE / "references/principles"

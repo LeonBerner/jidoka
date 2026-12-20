@@ -3,13 +3,13 @@ harness: claude
 ---
 Your step is to address the review. Read review.json in the control directory.
 
-1. Fix each finding that is marked unambiguous. Add tests where the behaviour
+1. Fix each finding that the review marks unambiguous. Add tests where the behaviour
    changes, and run the repository's own checks.
 2. Commit the fixes.
 3. Add "addressed": true to each finding that you fixed, and write review.json
    back. Change nothing else in it.
 4. For each finding that you leave, give a "reason" instead: one or two
-   sentences on why, with the file and line that show it.
+   sentences on why. The reason names the file and line that show it.
 
 Never mark a finding addressed when you did not fix it. Never push, open a
 pull request or merge.

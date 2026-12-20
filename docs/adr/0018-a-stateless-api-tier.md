@@ -28,7 +28,7 @@ each process can get for itself.
 
 - Identity keeps the sign-in limit in the `sign_in_limits` table. The limit is still a token
   bucket per address: 10 attempts at once, then one more every 3 seconds. The bucket is one
-  time, `paid_off_at`: the time when the address has earned back every attempt. One `UPDATE`
+  time, `paid_off_at`: the time when the address earns back every attempt. One `UPDATE`
   takes an attempt and records whether it was within the limit, so two replicas never both
   spend the last attempt. A full bucket is the same as no row, and the auth prune deletes it.
 - The GitHub lookup cache stays in each process. Every answer in it is at most 30 seconds old
@@ -42,7 +42,7 @@ each process can get for itself.
 
 ## Consequences
 
-- An address gets the same 10 attempts however many replicas serve it.
+- An address gets the same 10 attempts no matter how many replicas serve it.
 - Each attempt to sign in costs two statements: one creates the bucket if it is missing, and
   one takes the attempt. sqlc cannot bind a named argument in an `ON CONFLICT` clause on
   SQLite, so the two cannot be one `INSERT`.

@@ -37,7 +37,7 @@ then how it works. To run a first job, start with the [quick start](../README.md
 | [Factory](factory.md) | Check, reload and upgrade the factory, and find each of its topics |
 | [Pipelines](pipelines.md) | Write pipelines: steps, retries, inputs, gates and triggers |
 | [Pipeline recipes](recipes.md) | Copy a pipeline for a review by a second model, deploys, inputs or observe mode |
-| [Agents and skills](agents.md) | Write agents, give them skills, and choose a harness, a model and an effort |
+| [Agents and skills](agents-and-skills.md) | Write agents, give them skills, and choose a harness, a model and an effort |
 | [Automations](automations.md) | Start jobs on a schedule |
 | [Merging](merging.md) | Choose a merge policy, and see the checks that a change passes before it merges |
 | [PR Steward](pr-steward.md) | Let Jidoka fix failed checks, conflicts and review comments on its pull requests |

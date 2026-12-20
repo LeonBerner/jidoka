@@ -70,7 +70,7 @@ ignores a hand-off from PR Steward's fix run. It also ignores a hand-off from th
 the pull request. That holds in every pipeline, even one whose merge step has no merge gate run.
 Only the merge gate run carries the merge step (`runPart`).
 
-Jidoka holds a hand-off that names a head other than the one that the run was given. It also holds
+Jidoka holds a hand-off that names a head other than the one that Jidoka gave the run. It also holds
 a hand-off that names no head.
 
 PR Steward can send a fix run for a failed check, and the run's agent can say that the check is
@@ -115,12 +115,12 @@ The hand-offs start 18 distinct watches, and the search runs each watch to a fix
 
 Between two looks, the search tries each change that a forge can show:
 
-- one or three minutes passing
-- a check registering, passing or failing
+- one or three minutes that pass
+- a check that registers, passes or fails
 - each merge state
 - a person's push with or without its checks, or with a conflict, at any time, and so also while
   a branch update lands
-- a branch update's head showing as a merge of the old head and the base, with the same edits at
+- a branch update's head that shows as a merge of the old head and the base, with the same edits at
   other lines
 - while an update lands, a person's merge of the old head and the base, with edits of their own
 
@@ -130,7 +130,7 @@ Within a look, the search tries every answer to each call that the look makes:
 - a merge, or a refusal followed by each merge state or a person's push
 - a branch update, a conflict, a conflict after a person's push, or another refusal
 
-The search compares states with each wait reduced to how long it has run. It caps that time at
+The search compares states with each wait reduced to the time since it started. It caps that time at
 `StartGrace`, the longest that any wait lasts. Branch updates stop at three, as `LookOnce` stops
 them. A person pushes twice at most, because a watch that names a head leaves the pull request
 open after one push. The search takes about 34,700 looks in under a tenth of a second.
@@ -161,7 +161,7 @@ The search leaves out these cases:
 - a custom base branch, which changes only messages
 
 The search also leaves out what a failed check printed (`CheckOutput`). The engine reads it only
-for the run's prompt, after the look has offered the fix run. A failure to read it changes nothing
+for the run's prompt, after the look offered the fix run. A failure to read it changes nothing
 else.
 
 The search checks the third property only on watches that name a head. The control plane names

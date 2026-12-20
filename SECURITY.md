@@ -49,8 +49,8 @@ their own linked account may read
   go by this.
 - **API tokens.** A team member's API token reads what that member may.
 - **No account.** Someone with no linked account, or whose account is gone, sees no repository.
-- **Delay.** Jidoka keeps the forge's answer for an hour. For this reason, when someone loses or
-  gets access on the forge, the change can take that long to count.
+- **Delay.** Jidoka keeps the forge's answer for an hour. When someone loses or gets access on the
+  forge, the change can take that long to count.
 - **Forge down.** While the forge is down, Jidoka keeps the last answer for up to two hours. After
   that, or when there is no answer, Jidoka hides the repository.
 - **Exceptions.** An admin of Jidoka, and a token made on the host with `jidoka token`, read every
@@ -82,7 +82,7 @@ Jidoka asks at these times:
 - when someone starts, reruns or replies to a job, or decides a gate
 - when someone merges a held pull request, or saves or runs an automation
 - at each scheduled start, and at each linked job
-- as each run starts, before each step of a local runner, and at each heartbeat of a running run
+- as each run starts, before each step of a local runner, and at each heartbeat of an active run
 - before Jidoka merges
 
 A team member's API token counts as that member. A run stops when its person loses write access.
@@ -90,8 +90,8 @@ A team member's API token counts as that member. A run stops when its person los
 The answers work in these ways:
 
 - **No account.** Jidoka refuses when the person has no linked account.
-- **No answer.** Jidoka refuses when the forge gives no answer. Jidoka does not stop a run that is
-  already going for lack of an answer, but a local runner starts no further step without one.
+- **No answer.** Jidoka refuses when the forge gives no answer. Jidoka does not stop an active run
+  for lack of an answer, but a local runner starts no further step without one.
 - **Delay.** Jidoka keeps a forge's answer for a short time, so a change can take that long to
   count.
 - **Exceptions.** Jidoka does not ask about an admin of Jidoka, a token made on the host with
@@ -116,9 +116,8 @@ The same rule covers what a run reads in a home repository and its projects.
   step that runs it runs it with what the run already has.
 - **Other jobs.** An ordinary job, a merge gate run and an eval job read no project but their
   home.
-- **Public and private.** A pull request of a public project can quote a private project of the same
-  home. For this reason, start and reload warn about each such pair, as they do about a private
-  home.
+- **Public and private.** A pull request of a public project can quote a private project of the
+  same home. So start and reload warn about each such pair, as they do about a private home.
 
 ### Plans that start linked jobs
 
@@ -132,8 +131,8 @@ a file that a step wrote. Jidoka limits them in these ways:
 - It asks about each repository as each job starts.
 - An entry can list jobs that start when its own job's pull request opens or merges. Jidoka checks
   those jobs with the rest, and `max` counts them.
-- Jidoka checks each of those jobs against the home repository again when it starts. This means that
-  a project removed from the home since the plan gets none.
+- Jidoka checks each of those jobs against the home repository again when it starts. So a project
+  removed from the home since the plan gets none.
 
 Jidoka does not ask about a job that acts for the operator, for a tracker such as Linear, or for
 an app in `allowed_apps`. For such a job, the projects of the home repository are the only limit
@@ -188,8 +187,7 @@ the member that a header names. See
 - **Other requests.** Jidoka removes the header from every other request. It adds no member from
   the header, and it refuses a person who is not a member.
 - **What the secret proves.** The secret proves only that a request came through the proxy, not who
-  set the header. For this reason, the proxy must replace a header that the browser sent, on every
-  path.
+  set the header. So the proxy must replace a header that the browser sent, on every path.
 - **Emails.** An email is only as sure as the proxy's sign-in, and an address can go to someone
   else later.
 
@@ -209,11 +207,11 @@ Tokens belong to people. A token belongs to the person that Jidoka showed its se
 ### What a step holds
 
 On a local, Docker or Kubernetes runner, steps hold placeholders. Outsiders can write issue text,
-comments and repository files, and that text can steer the agent in a step. For this reason, the
-runner keeps the forge token and every key in its `credentials` to itself. A step sees a random
-placeholder in each variable (`JIDOKA_FORGE_TOKEN`, `GH_TOKEN`, `ANTHROPIC_API_KEY`). The runner's
-egress proxy puts the value in a request only when the request goes to a host that the credential is
-bound to. The placeholders work for one run, as
+comments and repository files, and that text can steer the agent in a step. So the runner keeps
+the forge token and every key in its `credentials` to itself. A step sees a random placeholder in
+each variable (`JIDOKA_FORGE_TOKEN`, `GH_TOKEN`, `ANTHROPIC_API_KEY`). The runner's egress proxy
+puts the value in a request only when the request goes to a host that the credential is bound to.
+The placeholders work for one run, as
 [Keep keys out of steps](docs/credentials.md#keep-keys-out-of-steps) says.
 
 | Runner | The forge token | Model keys and other secrets |
@@ -239,10 +237,10 @@ Limit what each credential allows:
 
 #### An agent's token
 
-An agent's token only reads, where the forge can make such a token. An agent gets a second token for
-the job's repository, and that token only reads. This holds for an `agent:` step, and for an agent
-that a script starts with `jidoka agent`. This means that the forge refuses a push, a comment or a
-merge that the agent makes itself. Only `run:` steps, such as the one that runs `jidoka push` and
+An agent's token only reads, where the forge can make such a token. An agent gets a second token
+for the job's repository, and that token only reads. This holds for an `agent:` step, and for an
+agent that a script starts with `jidoka agent`. So the forge refuses a push, a comment or a merge
+that the agent makes itself. Only `run:` steps, such as the one that runs `jidoka push` and
 `jidoka pr open`, hold the token that writes.
 
 | Setup | The token that only reads |
@@ -290,15 +288,15 @@ a step asks for it
 With a GitHub App, one token for each owner reads the code of those projects and does nothing
 else. Without one, and on Forgejo, the same holds as for a home repository's token.
 
-A merged pull request in the home repository cannot add a repository to that list. Only the operator
-and admins say which projects name a home repository. Text in a project reaches the agents of its
-home repository's jobs. This means that whoever can merge into a project can steer a job in its home
+A merged pull request in the home repository cannot add a repository to that list. Only the
+operator and admins say which projects name a home repository. Text in a project reaches the agents
+of its home repository's jobs. So whoever can merge into a project can steer a job in its home
 repository. Such a job still writes only to the home repository.
 
 #### Masked output
 
-Output is masked, not sealed. Run output, a run's result and error, gate details and tracker
-comments show `***` in place of these values:
+Jidoka masks output, but it does not seal it. Run output, a run's result and error, gate details
+and tracker comments show `***` in place of these values:
 
 - the forge token
 - the values in `credentials` and a local runner's `env`
@@ -335,7 +333,7 @@ checks above and the forge's branch protection hold, whatever the agents say.
 #### Merges from Jidoka
 
 A person who merges from Jidoka gets no way around the base branch's rules. Jidoka's account makes
-the merge. For this reason, GitHub must first say that the pull request can merge, that no required
+the merge. So GitHub must first say that the pull request can merge, that no required
 review is missing, and that every required check passed. Jidoka asks for the last two on their own.
 GitHub does not document whether its merge state leaves out rules that the asking app can bypass.
 Forgejo checks its own rules when it merges.
@@ -359,7 +357,7 @@ approved.
 
 ### The control plane on a network
 
-The control plane may face the internet. These three deployments are supported:
+The control plane may face the internet. Jidoka supports these three deployments:
 
 - The [VM deploy](docs/vm-deployment.md) keeps it on `127.0.0.1`, and you reach it over SSH.
 - [One container](docs/docker.md) publishes it on the host's `127.0.0.1` only.
@@ -374,7 +372,7 @@ public `server.public_url`, the control plane refuses to start unless both of th
   you intend token sign-in alone.
 
 A control plane that listens beyond `127.0.0.1` without `server.public_url` cannot check the Host of
-a request. For this reason, it refuses to start unless `auth.allow_token_only_public: true` says
+a request. So it refuses to start unless `auth.allow_token_only_public: true` says
 that you intend token sign-in at any address. Set `server.public_url` to the address people use
 instead.
 
@@ -393,20 +391,20 @@ A public control plane is as exposed as any sign-in page, so run the latest rele
 #### Linear
 
 Jidoka reads [Linear](docs/linear.md) by polling. Jidoka calls Linear, and Linear never calls
-Jidoka, so nothing about Linear needs a public route. The Linear app's client secret and its token stay in the control
-plane's environment and memory. The agent never gets them, or any other way to write to Linear.
-Only the Linear users in `linear.allowed_users` can start a job, and the issue's text becomes its
-prompt.
+Jidoka, so nothing about Linear needs a public route. The Linear app's client secret and its token
+stay in the control plane's environment and memory. The agent never gets them, or any other way to
+write to Linear. Only the Linear users in `linear.allowed_users` can start a job, and the issue's
+text becomes its prompt.
 
 ### Runners
 
 #### Runner tokens
 
 A runner token takes runs, and each run carries its forge token. A stolen runner token can take the
-runs that its runner would have taken, and read their credentials. A runner names its own
+runs that its runner would take, and read their credentials. A runner names its own
 [labels](docs/runners.md#target-hosts-with-labels) and
 [isolation](docs/sandbox.md#isolation-levels), and the control plane takes both on trust. What a
-runner token claims on its first contact is the most that it can ever claim. This means that a
+runner token claims on its first contact is the most that it can ever claim. So a
 stolen token cannot take runs meant for runners with other labels or stronger isolation.
 
 Give each runner its own token, and keep it on the machine that the runner runs on. Revoke it when
@@ -415,7 +413,7 @@ the machine goes.
 #### Labels and isolation
 
 `runs_on` chooses runners, and it is not a boundary of its own. A pipeline's `runs_on` labels always
-apply. A job or an automation can add labels, but never drop the pipeline's. This means that a
+apply. A job or an automation can add labels, but never drop the pipeline's. So a
 pipeline with `runs_on: [deploy]` runs only on runners whose token first claimed `deploy`. It keeps
 deploy credentials off other runners as long as only those machines hold such a token. A pipeline's
 `isolation:` is a floor that no job can lower.
@@ -425,12 +423,12 @@ Each kind of runner keeps a run from its host differently:
 | Runner | Isolation | What stands between a step and the host | What it does not stop |
 | --- | --- | --- | --- |
 | Local | `none` | Nothing. A step reads and writes anything the runner's OS user can | Concurrent runs read each other's files and environments. The network is open |
-| Local with `step_users` (Linux) | `none` | Each run going at once runs its steps as an OS user of its own, without the runner's token, data or logins, and cannot reach the other runs. The runner kills that user's processes before and after each run | Every process's command line, and files a tool leaves in `/tmp` rather than `TMPDIR`. The network is open |
+| Local with `step_users` (Linux) | `none` | Each concurrent run runs its steps as an OS user of its own, without the runner's token, data or logins, and cannot reach the other runs. The runner kills that user's processes before and after each run | Every process's command line, and files a tool leaves in `/tmp` rather than `TMPDIR`. The network is open |
 | Local with the sandbox | `process` | Seatbelt on macOS, bubblewrap on Linux, around each step. See [The local sandbox](#the-local-sandbox) | The gaps listed there. A kernel exploit |
-| [One container](docs/docker.md) | `none`, or `process` with its sandbox | The container, and each run going at once runs its steps as a `jidoka-step-N` user of its own, which cannot read `/data`, the runner's token, the control plane's environment or another run | Steps share one container while they run. The network is open |
+| [One container](docs/docker.md) | `none`, or `process` with its sandbox | The container, and each concurrent run runs its steps as a `jidoka-step-N` user of its own, which cannot read `/data`, the runner's token, the control plane's environment or another run | Steps share one container while they run. The network is open |
 | Docker | `container` | A hardened container for each run, on the host's kernel | A kernel exploit. The network is open, a cloud metadata address included, unless you set `docker.network` ([Network](docs/runners.md#network)) |
 | Docker with `runtime: runsc` | `gvisor` | The same container under gVisor | The network is open, a cloud metadata address included, unless you set `docker.network` |
-| Kubernetes | `gvisor` | A gVisor Job for each run, behind an egress proxy | Data leaving through an allowed host or the cluster's DNS |
+| Kubernetes | `gvisor` | A gVisor Job for each run, behind an egress proxy | Data that leaves through an allowed host or the cluster's DNS |
 
 For repositories that you do not trust, use the Docker runner with `runtime: runsc` or the
 Kubernetes runner. Set the pipeline's `isolation:` so that its jobs never run on less.
@@ -455,8 +453,8 @@ A project's setup runs at its default branch, without secrets. A runner that kee
 runs a repository's [`.jidoka/setup.yaml`](docs/warm-workspaces.md). It keeps what the setup leaves
 for the project's later runs.
 
-- The control plane reads the setup only at the tip of the default branch. This means that neither a
-  pull request nor a job's branch can change the setup that a run starts from.
+- The control plane reads the setup only at the tip of the default branch. So neither a pull
+  request nor a job's branch can change the setup that a run starts from.
 - The setup runs with no forge token, and with nothing of `runner.yaml`'s `env` and
   `credentials`.
 - Each run starts from its own copy, and two projects never share a warm workspace.
@@ -465,9 +463,9 @@ for the project's later runs.
 - A dependency that the setup installs is in every later run of the project until the key changes,
   so protect the default branch.
 
-A Kubernetes runner clones in a container of its own, pushes the result as an image, and starts runs
-from that image. This means that whoever can push to `kubernetes.warm_repository` also chooses what
-runs start from. Its setup goes through the cluster's egress proxy with a password of its own, and
+A Kubernetes runner clones in a container of its own, pushes the result as an image, and starts
+runs from that image. So whoever can push to `kubernetes.warm_repository` also chooses what runs
+start from. Its setup goes through the cluster's egress proxy with a password of its own, and
 that password picks no credential. The clone's password is gone before the setup starts.
 
 #### The local sandbox
@@ -502,7 +500,8 @@ The sandbox has these gaps:
 - **Sockets on Linux.** A step can reach a Unix socket at any path that it can see, the paths in
   `sandbox.read` included. It shares the host's network, so it can also reach an abstract Unix
   socket, which has no path, such as an X server's.
-- **Denied paths on Linux.** A denied path is hidden only if it exists when the step starts.
+- **Denied paths on Linux.** The sandbox hides a denied path only if it exists when the step
+  starts.
 - **Keychain on macOS.** The sandbox does not close off the keychain. The profile allows the macOS
   security services that TLS needs, and a step's keychain queries reach them. Do not rely on the
   sandbox to hide keychain items from a step.
@@ -534,8 +533,8 @@ gets placeholders.
 - **Filling in.** The proxy fills in the values only for a request with that run's password. It
   forgets the run once its Job is gone.
 - **Ports.** Steps reach the proxy's port for runs, never the port that it takes registrations on.
-- **Restarts.** A proxy that restarts forgets its runs and its certificate, so the runs that are
-  going fail.
+- **Restarts.** A proxy that restarts forgets its runs and its certificate, so the active runs
+  fail.
 - **Hosts.** The egress proxy blocks every host that is not on its list. It does not stop data that
   leaves through an allowed service, such as a push to another repository on `github.com`. It also
   does not stop data in the names that a step looks up in the cluster's DNS.
@@ -549,7 +548,7 @@ checks that signature against the public key built into the binary, before it do
 archive. Then it checks the archive's SHA-256 against `checksums.txt`. It refuses a release older
 than the running one, unless you pass `--allow-downgrade`.
 
-These things are not checked:
+Jidoka does not check these things:
 
 - **Old releases.** v0.2.0 and earlier came out before signing. Their `checksums.txt` has no
   signature, and their `jidoka update` does not check one, so check your first update from them by

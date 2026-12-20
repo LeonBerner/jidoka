@@ -36,9 +36,8 @@ A project that a person adds in the web app keeps four settings in its row:
 
 ### Ownership
 
-- **The tables are private.** No other module reads or writes these tables, so their rules live
-  in one place. The factory asks which snapshots are in use only through its one `SnapshotUser`,
-  the jobs store. The jobs store answers for queued and running runs and for eval jobs. Held by
+- **The tables are private.** No other module reads or writes these tables. The factory asks
+  which snapshots are in use only through its one `SnapshotUser`, the jobs store. The jobs store answers for queued and running runs and for eval jobs. Held by
   [`internal/archtest`](../archtest/imports_test.go).
 - **One snapshot user.** `NewStore` takes exactly one `SnapshotUser`. Wiring that leaves eval
   jobs out does not compile.
@@ -53,8 +52,8 @@ A project that a person adds in the web app keeps four settings in its row:
   parse, it reports every pipeline's. Then it reports every skill's, overlay's and automation's
   problems, and every `Validate` problem. Held by `TestFromSourcesReportsEveryFilesProblem` and
   `TestValidateReportsEveryProblem`.
-- **Sources load like files.** `FromSources` validates exactly as `Load` does, so the web app and
-  the CLI accept the same factory. Held by `TestFromSourcesValidatesLikeLoad`.
+- **Sources load like files.** `FromSources` validates exactly as `Load` does. Held by
+  `TestFromSourcesValidatesLikeLoad`.
 - **Cycles after `extends`.** The factory checks trigger and `on_merge` cycles after it expands
   `extends`. Every name in a trigger's `pipelines` is an edge of that check. The check leaves the
   required inputs of those pipelines to the control plane, because the entries of the trigger's
@@ -67,7 +66,8 @@ A project that a person adds in the web app keeps four settings in its row:
 ### Pipelines
 
 - **Merge policy from the pipeline.** A pipeline's merge policy comes from its own last
-  `jidoka merge` step, never from a run (`MergePolicy`). A run cannot choose a weaker policy.
+  `jidoka merge` step, never from a run (`MergePolicy`). A run's agents can reach every file
+  that the run writes, so the policy cannot come from there.
 - **The merge gate run.** A pipeline that merges has a merge gate run, named by
   `merge_gate_run:`, and its merge step is in that run
   ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). A step named
@@ -83,7 +83,7 @@ A project that a person adds in the web app keeps four settings in its row:
   Held by `load_errors_test.go`.
 - **Push guard.** The factory keeps a pipeline's `push_guard:` block (`push_guard.go`) the same
   way, and `PushGuard.Policy` fills in `ship.DefaultPushGuard`. No field turns off the search
-  for secrets, because a pushed secret cannot be taken back.
+  for secrets.
 - **Budget inheritance.** `budget:` on a pipeline inherits through `extends` unit by unit. A step
   that overrides the base's step inherits it the same way. An automation file takes `budget:` and
   `daily_budget:` the same way. Held by `budget_test.go`.
@@ -126,8 +126,9 @@ A project that a person adds in the web app keeps four settings in its row:
   `TestPruneDeletesSnapshotsNothingNeedsAnymore` and
   `TestAPruneKeepsTheSnapshotAnEvalJobKeepsUntilTheJobIsGone`.
 - **`used_at` and the grace.** A queue moves `used_at` on only when it is older than a quarter
-  of `SnapshotGrace`. This keeps most queues from writing the row. A prune adds that quarter to
-  the grace, so it never deletes a snapshot that a queue used without a write.
+  of `SnapshotGrace`. So most queues only read the row, and the queues of one factory do not wait
+  for each other to write it. A prune adds that quarter to the grace, so the grace still runs from
+  the last queue.
 
 ## Tests
 

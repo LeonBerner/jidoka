@@ -190,7 +190,7 @@ are installed.
    install -o root -g root -m 0755 ./jidoka /usr/local/bin/jidoka
    ```
 
-3. When no job is running, restart both services, and check that `/healthz` reports the new
+3. When no job is `running`, restart both services, and check that `/healthz` reports the new
    version:
 
    ```sh
@@ -205,8 +205,8 @@ are installed.
    ```
 
 5. If the runner's token shows the role `any`, give the runner a token with the runner role. The
-   commands write it to the runner's token file, restart the runner and revoke the old token by
-   its name, here `local`:
+   commands write it to the runner's token file and restart the runner. Then they revoke the old
+   token by its name, here `local`:
 
    ```sh
    su - jidoka -c 'jidoka token create local-runner --runner' | \

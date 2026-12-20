@@ -21,16 +21,15 @@ The updater module is `jidoka update`. It replaces the running binary with a rel
   `checksums.txt` before `Update` writes anything. A mismatch leaves the executable untouched.
   Held by `TestUpdateChecksumFailureLeavesExecutableUntouched`.
 - **No silent downgrades.** `Update` refuses a release older than the running version unless
-  `AllowDowngrade` is set (`jidoka update --allow-downgrade`). This means that nobody can pass off
-  an old signed release as the latest. A running version that is not semver, such as a local
+  the caller sets `AllowDowngrade` (`jidoka update --allow-downgrade`). So nobody can pass off an
+  old signed release as the latest. A running version that is not semver, such as a local
   build, can update to anything. Held by `TestUpdateRefusesADowngradeUnlessAllowed`.
 - **Size limits.** Every download has a size limit.
 
 ### The swap
 
 - **Atomic and link-safe.** `Update` writes the new binary to a temporary file beside the symlink's
-  target, then renames it over the target. This means that the swap is atomic, and the
-  installation's links stay. Held by `TestReplaceExecutablePreservesSymlinks`.
+  target, then renames it over the target. So the swap is atomic, and the installation's links stay. Held by `TestReplaceExecutablePreservesSymlinks`.
 
 ### Release files
 
