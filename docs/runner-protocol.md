@@ -99,6 +99,12 @@ however it ended: the playbook and each principle by name and title, the reason 
 or, in `invalid` alone, why the file is not valid. A run that left none sends no `route`. The
 control plane refuses a completion whose route names no playbook and gives no reason, does both,
 or is larger than 64 KiB.
+`check_cause` is the cause that ended a run with `failed_check`: `cause` (`fails_on_base`, `flaky`
+or `unknown`), a one-sentence `evidence` and the `paths` the failure is in, with secrets masked
+and a path that names one dropped. The control plane refuses a completion whose cause is not one
+of the four, has no evidence or more than 500 characters of it, or names more than 20 paths or one
+that is not a clean path inside the repository. It acts on the cause only for a run it sent to
+fix a check.
 `reviews` are the reviews the run's steps left in `$JIDOKA_DIR/review.json`, oldest first, however
 the run ended: the step, the commit it judged, the verdict, the summary and the findings. The runner
 looks after each step, and when `first-review.json` or `review.json` later holds the same review with
@@ -163,7 +169,12 @@ runner. A runner never takes a run whose ID is not one. `head_sha` is set only o
 the pull request head the run judges. The runner gives it to steps as `JIDOKA_HEAD_SHA`,
 refuses a value that is not a full SHA, and saves no checkpoint for the run. `replay_pr` is set
 only on an eval job's merge gate run: the number of the pull request that merged the work of the
-job the eval job replays. The runner gives it to steps as `JIDOKA_REPLAY_PR`. `push_guard` is the
+job the eval job replays. The runner gives it to steps as `JIDOKA_REPLAY_PR`. `failed_check` is
+set only on a run PR Steward sent to fix a failed check, and names the check. The runner gives it
+to steps as `JIDOKA_FAILED_CHECK`, and after each step it reads `$JIDOKA_DIR/check-cause.json`. A
+valid cause other than `regression` ends the run there, with the later steps `skipped`, a
+`no_change` report and the cause in `check_cause`. A file that is not valid is named once in the
+run's log, and the run goes on. `push_guard` is the
 pipeline's push guard, with its defaults filled in. The runner gives it to every step as JSON in
 `JIDOKA_PUSH_GUARD`, over any value of its own, and the names of the secrets it passes to steps in
 `JIDOKA_SECRET_NAMES`. `push_allowed_by` is who allowed the push that was held, and goes only to

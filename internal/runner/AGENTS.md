@@ -36,6 +36,10 @@ uses it.
 - A run reports each review its steps left once, with the head it judged and the last marks on its
   findings (`reviewLog` in `reviews.go`). It looks after every step, because a later step overwrites
   `review.json` and moves the head, and it masks each text before it cuts it (`reviews_test.go`).
+- Only a run with `RunRequest.FailedCheck` reads `check-cause.json`, after each step, through
+  `ship.ParseCheckCause`. A valid cause other than `regression` ends the run after that step with
+  nothing pushed; a file that is not valid is named once in the log and changes nothing
+  (`check_cause_test.go`).
 - `usage.json` has its own bound, `maxUsageFile` (1 MiB), because an agent's 512 tool calls
   outgrow the 64 KiB of a control file (`TestAStepWithManyToolCallsKeepsItsUsage`).
 - A step gets `JIDOKA_BUDGET`, the smaller of its own budget and what the request's budget left

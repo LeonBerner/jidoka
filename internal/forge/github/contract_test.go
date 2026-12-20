@@ -94,6 +94,19 @@ func (h *host) FailCheck(_ int, log string) forge.Check {
 	return forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/99"}
 }
 
+func (h *host) Reran() []string {
+	var links []string
+	for _, write := range h.github.Writes() {
+		var job string
+		if _, err := fmt.Sscanf(write, "POST repos/owner/repo/actions/jobs/%s", &job); err == nil {
+			if id, found := strings.CutSuffix(job, "/rerun"); found {
+				links = append(links, "https://github.com/owner/repo/actions/runs/5/job/"+id)
+			}
+		}
+	}
+	return links
+}
+
 func (h *host) AddAccount(login string) string {
 	h.accounts++
 	id := 583230 + h.accounts

@@ -324,6 +324,7 @@ case "$method $endpoint" in
 "GET repos/"*"/check-runs/"*"/annotations?"*)
   id=$(printf %%s "$endpoint" | sed -n 's/.*check-runs\/\([0-9]*\)\/.*/\1/p')
   page "annotations-$id";;
+"POST repos/"*"/actions/jobs/"*"/rerun") ;;
 "GET repos/"*"/actions/jobs/"*"/logs")
   id=$(printf %%s "$endpoint" | sed -n 's/.*jobs\/\([0-9]*\)\/.*/\1/p')
   if [ ! -f "$dir/job-log-$id" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi

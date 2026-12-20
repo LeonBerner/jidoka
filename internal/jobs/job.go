@@ -98,6 +98,16 @@ type Reviews struct {
 	First *time.Time
 }
 
+// FixingCheck is a failed check of a job's pull request that a PR Steward
+// run was sent to fix.
+type FixingCheck struct {
+	Check string `json:"check"`
+	Link  string `json:"link,omitempty"`
+	// Watch is what the job kept about its pull request when the check
+	// failed, which a check run again goes back to.
+	Watch string `json:"watch"`
+}
+
 // PushHeld is a push that the push guard held, so nothing reached the forge.
 type PushHeld struct {
 	Step string `json:"step"`
@@ -201,6 +211,9 @@ type Job struct {
 	// OverBudget is the cap the job's last run went past, while the job is
 	// failed by it. Nil otherwise.
 	OverBudget *runnerv1.OverBudget `json:"-"`
+	// FixingCheck is the failed check PR Steward sent the job's current turn
+	// to fix, while that turn lasts. Nil otherwise.
+	FixingCheck *FixingCheck `json:"-"`
 	// PushAllowedBy is who let that push through, for the run that resumes from
 	// the step that held it and each retry of that run. Empty otherwise.
 	PushAllowedBy string `json:"-"`

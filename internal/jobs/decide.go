@@ -24,6 +24,10 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		return job, nil, err
 	}
 	next.HoldsPlace = holdsPlace(job, next, event, now)
+	// The check a PR Steward run fixes matters only while its turn lasts.
+	if next.State != Working && next.State != Waiting {
+		next.FixingCheck = nil
+	}
 	next = agreement(job, next, event, now)
 	// A reply waits for a run only while the job's turn lasts. A job a person
 	// cancels, or that cannot run, drops it.
@@ -288,7 +292,9 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if !retried || event.Busy {
 			return illegal(ErrNoChange)
 		}
-		return next.fixes(now), []Effect{Prompt{Body: event.Prompt}}, nil
+		next = next.fixes(now)
+		next.FixingCheck = event.Check
+		return next, []Effect{Prompt{Body: event.Prompt}}, nil
 
 	case PRComments:
 		if !watchesPR(job) || !job.in(event.Listed) || event.Bot && (job.State != PRReady || event.Act != PRFix) {
@@ -441,6 +447,11 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		status = runs.Failed
 		c = change{state: Failed, message: fmt.Sprintf("Gate %q has no timeout and cannot pause an automated job.", step)}
 		effects = append(effects, FailRun{Step: step})
+	case diagnosed(job, e):
+		c = change{state: PRReady, shipping: e.Diagnosis.Watch, message: e.Diagnosis.Message, prNumber: e.PR.Number}
+		if e.Report != nil {
+			c.report = e.Report.Outcome + ": " + e.Report.Summary
+		}
 	default:
 		c = outcome(job, e, now)
 		// The same change would be held again, so a person decides at once.
@@ -464,7 +475,8 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		}
 	}
 	// A pull request that the pipeline's merge gate run judges waits for it.
-	judged := c.state == PRReady && e.MergeGateHead != ""
+	// One a diagnosis sent back to its watch has had its verdict.
+	judged := c.state == PRReady && e.MergeGateHead != "" && !diagnosed(job, e)
 	if judged {
 		c.state = Working
 	}
@@ -492,6 +504,14 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 		}
 	}
 	return next, effects
+}
+
+// diagnosed reports a run PR Steward sent to fix a failed check, that ended
+// on its agent's cause with the pull request still open, so the job goes back
+// to its pull request as the diagnosis says, with nothing pushed.
+func diagnosed(job Job, e RunEnded) bool {
+	return e.Diagnosis != nil && job.FixingCheck != nil && e.Status == runs.Succeeded && e.Refused == "" &&
+		e.OverBudget == nil && e.PR != nil && !e.PR.Closed && !e.PR.Merged
 }
 
 // failed is the kind of failure a run that ended with status, taking its job to
@@ -633,6 +653,7 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 
 func runAgain(job Job, e RunAgain, now time.Time) Job {
 	next := job.newTurn().mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
+	next.FixingCheck = nil
 	if e.AllowHeldPush {
 		next.PushAllowedBy = e.By
 	}
@@ -763,6 +784,7 @@ func prSeen(job Job, e PRSeen, now time.Time) (Job, []Effect) {
 func (j Job) fixes(now time.Time) Job {
 	j = j.mergeGate(nil).resume("", "")
 	j.State = Working
+	j.FixingCheck = nil
 	j.PRState, j.PRStateAt, j.Shipping = "", nil, ""
 	j.UpdatedAt = now
 	return j

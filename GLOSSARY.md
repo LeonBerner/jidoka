@@ -371,3 +371,13 @@ _Avoid_: stale check, out of sync
 The part of Jidoka that queues a fix run when a job's pull request fails its checks, conflicts
 with its base branch, or gets a review that asks for changes.
 _Avoid_: retry bot, fixer
+
+**Check cause**:
+Why a failed check failed, as the agent of PR Steward's fix run says in `check-cause.json` before it
+changes code: `regression`, `fails_on_base`, `flaky` or `unknown`, with a sentence of evidence.
+_Avoid_: diagnosis file, verdict
+
+**Rerun of a check**:
+Jidoka asking the forge to run a flaky or cancelled check again at the same head commit, with no
+push. Not a rerun of a job, which starts a run.
+_Avoid_: retry, retrigger

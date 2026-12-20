@@ -47,7 +47,7 @@ func TestAFixRunStartsWithWhatItsCheckPrinted(t *testing.T) {
 				t.Fatalf("job = %+v", got)
 			}
 			prompt := assignRun(t, e).Prompt
-			const block = "```\nAll of the log of the step \"Run tests\":\n--- FAIL: TestAdd\n```\n\nFollow these steps"
+			const block = "```\nAll of the log of the step \"Run tests\":\n--- FAIL: TestAdd\n```\n\nBefore you change any code"
 			if strings.Contains(prompt, block) != test.quoted || strings.Contains(prompt, "What the check printed") != test.quoted || !strings.Contains(prompt, "reproducing the failure locally") {
 				t.Errorf("prompt = %s", prompt)
 			}

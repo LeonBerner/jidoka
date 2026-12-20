@@ -81,6 +81,7 @@
   "unreadable": [
     "acme/secret"
   ],
+  "failed_check": "ci / test",
   "resume_from_step": "review",
   "checkpoint": {
     "failed_step": "review",

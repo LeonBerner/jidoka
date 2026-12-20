@@ -43,6 +43,11 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
   written it. Only `ship.QuoteCheckOutput` puts it in a prompt. A forge that has nothing answers
   `ErrNoCheckOutput`, and any other error comes with the part that was read (contract case
   `CheckOutputReadsTheLogOfAFailedCheck`, `TestCheckOutputKeepsTheAnnotationsWhenTheLogIsGone`).
+- `RerunCheck` runs a check again at the same head and changes no code. A forge, or a check, it
+  cannot run again answers `ErrCannotRerun` (contract case
+  `RerunCheckRunsAFailedCheckAgainOrSaysItCannot`). GitHub runs only its own Actions jobs again,
+  with a token made for that call alone with `githubapp.RerunPermissions`, which no run's token has.
+  Forgejo cannot.
 - A GitHub Actions log does not say which step a line is from, so `stepLines` goes by the step's times
   (`TestCheckOutputOfAnActionsJobIsItsFailedSteps`). `gh` prints a log with colors only with
   `--allow-escape-sequences`, which older versions do not know.

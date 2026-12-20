@@ -451,6 +451,7 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		BaseBranch:     claim.Job.BaseBranch,
 		BaseSHA:        claim.Job.BaseSHA,
 		HeadSHA:        claim.Run.Head,
+		FailedCheck:    failedCheck(claim.Job, claim.Run.Head),
 		ReplayPR:       replayPR,
 		StartedBy:      e.startedBy(ctx, claim.Job),
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(autoMerge)},
@@ -507,6 +508,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	if err := runnerv1.ValidateReviews(completion.Reviews); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
+	}
+	if completion.CheckCause != nil {
+		if err := completion.CheckCause.Validate(); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
+		}
 	}
 	if completion.Holdout != nil {
 		if err := completion.Holdout.Validate(); err != nil {
@@ -660,7 +666,12 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			ended.PRLink = e.forges().PRURL(loadedJob.Repo, pr.Number)
 		}
 	}
-	if runStatus == runs.Succeeded && loadedRun.Head == "" && pr != nil && !pr.Closed && !pr.Merged {
+	if completion.CheckCause != nil && runStatus == runs.Succeeded && loadedRun.Head == "" && pr != nil && !pr.Closed && !pr.Merged {
+		// The run ended on its agent's cause and pushed nothing, so the head
+		// the merge gate judged is still the head.
+		ended.Diagnosis = diagnose(loadedJob, *completion.CheckCause, e.forges().PRURL(loadedJob.Repo, pr.Number))
+	}
+	if runStatus == runs.Succeeded && loadedRun.Head == "" && pr != nil && !pr.Closed && !pr.Merged && ended.Diagnosis == nil {
 		if ended.MergeGateHead, err = e.mergeGateHead(ctx, runFac, loadedJob, pr.Number); err != nil {
 			return err
 		}

@@ -54,6 +54,17 @@ func (c *Client) CheckOutput(ctx context.Context, repository string, number int,
 	return output, err
 }
 
+// RerunJob runs the GitHub Actions job a check's link names again, at the
+// same commit. A check that is no Actions job of repository is
+// forge.ErrCannotRerun.
+func (c *Client) RerunJob(ctx context.Context, repository, link string) error {
+	job := actionsJobLink.FindStringSubmatch(link)
+	if job == nil || !strings.EqualFold(job[1], repository) {
+		return forge.ErrCannotRerun
+	}
+	return c.REST(ctx, repository, "run job again", http.MethodPost, fmt.Sprintf("repos/%s/actions/jobs/%s/rerun", repository, job[2]), nil, nil)
+}
+
 // maskTokens masks GitHub tokens of any length, which runnerv1's masker, made
 // for every kind of text, does not.
 func maskTokens(text string) string {

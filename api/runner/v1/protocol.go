@@ -55,6 +55,10 @@ type Completion struct {
 	// Route is the route.json the run's agent left, however the run ended.
 	// It is nil when the run left none.
 	Route *Route `json:"route,omitempty"`
+	// CheckCause is why the failed check the run was sent to fix failed, as
+	// its agent said in CheckCauseFile, when that ended the run. It is nil
+	// for any other end.
+	CheckCause *CheckCause `json:"check_cause,omitempty"`
 	// Reviews are the reviews the run's steps left in review.json, oldest
 	// first, however the run ended, with what was done about each.
 	Reviews []Review `json:"reviews,omitempty"`

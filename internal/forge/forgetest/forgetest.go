@@ -61,7 +61,10 @@ type Forge struct {
 	PermissionFunc func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
 	// CheckOutputFunc answers CheckOutput, which has no output without it.
 	CheckOutputFunc func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error)
-	BlobsFunc       func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
+	// RerunCheckFunc answers RerunCheck, which cannot run a check again
+	// without it.
+	RerunCheckFunc func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) error
+	BlobsFunc      func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
 	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
 	Steps forge.Endpoint
 
@@ -237,6 +240,13 @@ func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int,
 		return f.CheckOutputFunc(ctx, repo, number, check)
 	}
 	return forge.CheckOutput{}, forge.ErrNoCheckOutput
+}
+
+func (f *Forge) RerunCheck(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) error {
+	if f.RerunCheckFunc != nil {
+		return f.RerunCheckFunc(ctx, repo, number, check)
+	}
+	return forge.ErrCannotRerun
 }
 
 func (f *Forge) UnmetRules(_ context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {

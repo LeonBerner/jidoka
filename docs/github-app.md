@@ -44,6 +44,14 @@ The control plane's own GitHub calls, such as finding a job's pull request and p
 comments, use tokens from the same app with the same permissions. It reuses each one until
 ten minutes before it expires.
 
+### Running a check again
+
+Give the app **Actions: Read and write** to let [PR Steward](factory.md#why-a-check-failed) run a
+flaky or cancelled GitHub Actions job again. That permission also lets a token cancel runs and
+start workflows, so no run's token ever has it. Only the control plane asks for it, in a token
+of its own for each rerun with nothing else in it. An app without it works as before: GitHub
+refuses that token, and the pull request stays open for a person with the reason.
+
 ## Set it up
 
 This takes about ten minutes. Sign in to GitHub as the account that owns the

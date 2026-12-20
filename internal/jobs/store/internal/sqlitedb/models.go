@@ -94,6 +94,7 @@ type Job struct {
 	Budget              string
 	OverBudget          string
 	LaterJobs           string
+	FixingCheck         string
 }
 
 type JobEntry struct {

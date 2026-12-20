@@ -93,6 +93,13 @@ var ReadPermissions = map[string]string{
 	"actions":       "read",
 }
 
+// RerunPermissions are what the token the control plane runs a failed check
+// again with may do: run, and so also cancel, the repository's GitHub Actions
+// jobs. No run's token has them, and the app may lack them, so a token is made
+// for each rerun and Jidoka leaves the pull request for a person when GitHub
+// refuses it.
+var RerunPermissions = map[string]string{"actions": "write"}
+
 // ReadCode are what the token of a repository a run may only read may do.
 // Installing the app gives every token metadata: read besides.
 var ReadCode = map[string]string{"contents": "read"}
@@ -195,6 +202,13 @@ func (a *App) CachedToken(ctx context.Context, repository string) (string, error
 	a.cached[repository] = minted
 	a.mu.Unlock()
 	return minted.value, nil
+}
+
+// RerunToken is a new token with RerunPermissions alone, for one call that
+// runs a check of repository again.
+func (a *App) RerunToken(ctx context.Context, repository string) (string, error) {
+	minted, err := a.mint(ctx, RerunPermissions, repository)
+	return minted.value, err
 }
 
 // ReadToken is a new token that reads the code of each of repositories, which

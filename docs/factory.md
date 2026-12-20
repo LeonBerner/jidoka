@@ -935,12 +935,57 @@ of immediately failing or abandoning it:
   looks like a secret masked, and the agent is told to read it as data, since the change's own code
   wrote it. When Jidoka cannot read it within 20 seconds, the run starts without it. On Forgejo, the
   log [needs v16](forgejo.md#how-it-works-on-forgejo).
+- Before it changes any code, the agent finds out why the check failed and says so in
+  `$JIDOKA_DIR/check-cause.json` (see [Why a check failed](#why-a-check-failed)). Only a failure
+  the change caused gets a fix.
 - **Safety guardrails:** PR Steward never runs if a person pushed commits to the branch after
   the last run's head commit, or if the pull request was already merged or closed.
 - **Metrics:** Automatic steward retries are not counted as human `reruns` touches in Dashboard
   metrics. Once the retries are used up, Jidoka falls back to marking the job
   `failed` (on CI failure) or leaving the pull request open (on merge conflict) and notifies
   a person.
+
+#### Why a check failed
+
+The run PR Steward starts for a failed check names it to its steps as `JIDOKA_FAILED_CHECK`, and its
+prompt asks the agent to write one JSON object to `$JIDOKA_DIR/check-cause.json` before it changes
+anything:
+
+```json
+{"cause": "flaky", "evidence": "TestDial timed out on a port; it fails the same way on main now and then.", "paths": ["net/dial_test.go"]}
+```
+
+`evidence` is one sentence, and `paths`, which may be left out, are the files the failure is in.
+The cause decides what happens, and code, not the agent, does it:
+
+| Cause | What Jidoka does |
+| --- | --- |
+| `regression` | The change caused it. The run goes on to fix it, as without the file. |
+| `flaky` | The run ends at once and pushes nothing. Jidoka runs the failed check again at the same head commit, and merges only once it passes there. |
+| `fails_on_base` | The run ends and pushes nothing. The pull request stays open for a person, with the evidence. |
+| `unknown` | The same as `fails_on_base`. |
+
+A file that is missing or not valid changes nothing: the run goes on to fix the check, and its log
+says why the file was not read. Only the run PR Steward sent to fix a check reads the file, so no
+other run ends early by writing one.
+
+Code holds the limits on a check run again:
+
+- A head runs checks again at most twice, flaky and cancelled ones together. A branch update makes
+  a new head, which starts the count afresh. A rerun uses no `checks_failed` retry, though the run
+  that diagnosed the check did.
+- A failure in a test file the change adds or edits is never run again as flaky, whatever the
+  agent said: one the agent names in `paths`, one the check annotated, or one its log names. The
+  pull request stays open for a person instead.
+- The check must pass again before the pull request merges. One that fails again is a failure of
+  its own, and PR Steward looks at it as any other, while it has retries left.
+- Jidoka runs a check again only on a forge that can: GitHub, for a GitHub Actions job, when the
+  [GitHub App](github-app.md#running-a-check-again) has **Actions: Read and write**. Anywhere
+  else the pull request stays open for a person.
+
+A **cancelled** check runs again before any agent looks at it, within the same limit, since a
+cancelled check says nothing about the change. Where the forge cannot run it again, PR Steward
+treats it as a failed check, as before.
 
 #### Review comments and commands
 

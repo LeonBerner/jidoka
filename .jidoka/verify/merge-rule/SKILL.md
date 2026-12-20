@@ -48,7 +48,10 @@ actors to model. A search that calls the real functions cannot drift from them.
   (`Job.Shipping`) only for the merge gate run's hand-off. It ignores a hand-off from PR Steward's
   fix run, and from the run that opened the pull request in every pipeline, even one whose merge
   step has no merge gate run. Only the merge gate run carries the merge step (`runPart`). A
-  hand-off that names another head than the run was given, or none, is held. The reviews a run
+  hand-off that names another head than the run was given, or none, is held. A fix run that PR
+  Steward sent for a failed check, whose agent said the check is flaky, pushed nothing, so its job
+  goes back to the watch that hand-off started, at the same head, with the check to run again; it
+  hands nothing over itself. The reviews a run
   reports (`Completion.Reviews`) are kept for later runs to read and play no part in a hand-off.
   Harm if broken: a
   run whose agents could change the files the merge step reads decides what merges.
@@ -85,6 +88,11 @@ kind, three pipelines, four hand-offs and three forge heads for the second prope
 merge step saw, the head at the look, a failed check or a conflict and auto-merge at the
 look for the third; and five merge steps, three hand-offs and auto-merge at the hand-off
 and at the look for the first.
+
+The search's forge cannot run a check again, so a cancelled check fails as any other, and no watch
+starts with a flaky check to run again. A check run again leaves the merge to the same looks: it
+counts as running until the forge shows its new run, which must pass at the watch's head
+(`rerun_test.go`, and `diagnosis_test.go` through `Complete` and `lookAt`).
 
 The search leaves out transient forge errors, which return the watch for the next look, a pull
 request a person merges or closes, which ends the watch, and a custom base branch, which changes

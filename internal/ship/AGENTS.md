@@ -17,6 +17,8 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
   a step.
 - What a failed check printed, as a fix run's prompt quotes it (`QuoteCheckOutput` in
   `check_output.go`).
+- Why a failed check failed (`ParseCheckCause` in `check_cause.go`), and running a flaky or
+  cancelled check again (`RerunFlaky` and the rules in `rerun.go`), which `LookOnce` applies.
 - Formal checks: `ParseFormalCheck`, which reads the front matter of
   `.jidoka/verify/<name>/SKILL.md`, `Verify`, which runs the checks a change touches and writes
   `verify.json`, and its strict reader. `jidoka verify` runs this code inside a step.
@@ -93,6 +95,13 @@ formal checks, the tripwire, and the rules for when a pull request may merge.
 - A body with `$JIDOKA_PART_OF` never closes that issue: no closing keyword stays before it
   (`TestAPullRequestThatIsPartOfAnIssueNeverClosesIt`).
 - `LookOnce` never waits. A running check returns `Waiting` and the engine looks again.
+- A check runs again (`rerun.go`) only at the watch's head, with no push, at most `MaxReruns` times
+  for a head, flaky and cancelled together, and must then pass like any other before a merge. A
+  failure in a test file the change adds or edits is never run again as flaky, whatever the agent
+  said: one it named, one the check annotated or one its log names. A forge that cannot run it
+  again leaves a flaky check for a person and a cancelled one failed (`rerun_test.go`).
+- `ParseCheckCause` reads `check-cause.json` strictly: one object, known fields, a known cause and one
+  sentence of evidence.
 
 ## Tests
 

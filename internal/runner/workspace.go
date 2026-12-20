@@ -303,6 +303,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if request.ReplayPR > 0 {
 		environment = append(environment, "JIDOKA_REPLAY_PR="+strconv.Itoa(request.ReplayPR))
 	}
+	if request.FailedCheck != "" {
+		environment = append(environment, runnerv1.FailedCheckEnv+"="+request.FailedCheck)
+	}
 	if request.Issue != "" {
 		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
 	}
@@ -495,6 +498,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	spend := runSpend{budget: request.Budget}
 	var handedOver *runnerv1.Ship
 	reviews := reviewLog{workspace: workspace}
+	var causes causeReader
 	deadline := time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
 	for index, step := range request.Steps {
 		if resumeIdx >= 0 && index < resumeIdx && index != checkoutIdx {
@@ -698,6 +702,13 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			restored = true
 			reviews.restored()
 		}
+		if request.FailedCheck != "" {
+			if cause := causes.after(workspace.Control, log); cause != nil {
+				output.CheckCause = cause
+				output.Report = &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: causeSummary(request.FailedCheck, *cause)}
+				break
+			}
+		}
 	}
 	if output.State == StateSucceeded && output.Report == nil {
 		output.Report, err = finalReport(workspace.Control)
@@ -739,7 +750,7 @@ func (w Workspace) secretValues() []string {
 
 // maskResult masks secrets in what a run reports to people: its error, each
 // step's error, its summary, its gate details, a lessons pass's groups, what
-// its agent wrote in its route, its held-out tests' command and output and why
+// its agent wrote in its route and its check cause, its held-out tests' command and output and why
 // its push was held, and drops a usage limit that names a secret. Its reviews
 // come masked from reviewLog.report, which cuts them too.
 func maskResult(result *RunResult, secrets []string) {
@@ -766,6 +777,11 @@ func maskResult(result *RunResult, secrets []string) {
 	}
 	if result.Report != nil {
 		result.Report.Summary = runnerv1.MaskSecrets(result.Report.Summary, secrets...)
+	}
+	if cause := result.CheckCause; cause != nil {
+		cause.Evidence = runnerv1.MaskSecrets(cause.Evidence, secrets...)
+		// A mask is no path, so a path that names a secret is dropped.
+		cause.Paths = slices.DeleteFunc(cause.Paths, func(file string) bool { return runnerv1.MaskSecrets(file, secrets...) != file })
 	}
 	if limit := result.UsageLimit; limit != nil && (runnerv1.MaskSecrets(limit.Harness, secrets...) != limit.Harness || runnerv1.MaskSecrets(limit.Kind, secrets...) != limit.Kind) {
 		// A mask is no word a usage limit may hold, so a limit that names a

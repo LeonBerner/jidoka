@@ -61,6 +61,11 @@ type Watch struct {
 	// UnknownSince is when LookOnce first waited on the forge reporting
 	// MergeUnknown after checks had passed.
 	UnknownSince time.Time `json:"unknown_since,omitzero"`
+	// Rerun is a check to run again at Head, or the one run again until its
+	// new result shows.
+	Rerun *Rerun `json:"rerun,omitempty"`
+	// Reruns counts the checks run again at Head.
+	Reruns int `json:"reruns,omitempty"`
 }
 
 // ErrNoHead holds a handed-over pull request that names no head commit, so
@@ -185,6 +190,9 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	if pr.MergeState == forge.MergeConflicting {
 		return mergeConflict(pr, baseConflictMessage(watch.BaseBranch)), nil
 	}
+	if watch.Rerun != nil && watch.Rerun.At.IsZero() {
+		return askRerun(ctx, pull, pr, watch, now)
+	}
 	checks, err := pull.Checks(ctx)
 	if err != nil {
 		return waiting(watch), err
@@ -193,11 +201,30 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	pending := 0
 	for i, check := range checks {
 		names[i] = check.Name
+		if watch.Rerun != nil && check.Name == watch.Rerun.Check {
+			if !rerunNotStarted(watch.Rerun, check) {
+				// The forge shows the new run, so the next failure is its own.
+				watch.Rerun = nil
+			} else if now.Sub(watch.Rerun.At) < StartGrace {
+				pending++
+				continue
+			} else {
+				return leaveOpen(pr, fmt.Sprintf("check %q did not start again", check.Name)), nil
+			}
+		}
+		if check.State == forge.CheckCancelled {
+			if look, ran, err := rerunCancelled(ctx, pull, watch, check, now); ran || err != nil {
+				return look, err
+			}
+		}
 		switch check.State {
 		case forge.CheckFail, forge.CheckCancelled:
 			failed := &CheckFailedError{Check: check.Name, Link: check.Link}
 			return Look{
 				Outcome: CheckFailed,
+				// The watch as it stood, for a check run again later to
+				// go back to.
+				Watch:   watch,
 				Message: fmt.Sprintf("Left open: %s. %s", failed.Error(), pr.URL),
 				Log:     failed.Error(),
 				Steward: &Steward{

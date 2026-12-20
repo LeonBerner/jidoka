@@ -18,7 +18,10 @@ import (
 // uses an installation token for its repository, runs get their own tokens
 // and commit as the app's bot account.
 type Forge struct {
-	client      *ghclient.Client
+	client *ghclient.Client
+	// rerunner runs checks again. With an app, it asks for a token that may,
+	// which no other call holds.
+	rerunner    *ghclient.Client
 	app         *githubapp.App
 	permissions *forge.Permissions
 }
@@ -29,9 +32,11 @@ var _ forge.Forge = (*Forge)(nil)
 // process's GH_TOKEN and runs use the runner's own.
 func New(app *githubapp.App) *Forge {
 	f := &Forge{client: ghclient.New(), app: app}
+	f.rerunner = f.client
 	f.permissions = &forge.Permissions{Ask: f.askPermission, Public: f.public, Exists: f.exists, Fresh: permissionFresh}
 	if app != nil {
 		f.client.WithToken(app.CachedToken)
+		f.rerunner = ghclient.New().WithToken(app.RerunToken)
 	}
 	return f
 }
@@ -86,6 +91,16 @@ func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]f
 func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error) {
 	output, err := f.client.CheckOutput(ctx, repo.Path(), number, check.Name, check.Link)
 	return output, classify(err)
+}
+
+// RerunCheck runs a GitHub Actions job again. GitHub has no call that runs
+// another app's check or a commit status again.
+func (f *Forge) RerunCheck(ctx context.Context, repo forge.RepoRef, _ int, check forge.Check) error {
+	err := f.rerunner.RerunJob(ctx, repo.Path(), check.Link)
+	if errors.Is(err, forge.ErrCannotRerun) {
+		return err
+	}
+	return refusal(err)
 }
 
 // UnmetRules reads the review decision and the required checks. GitHub does not
@@ -473,7 +488,7 @@ func classify(err error) error {
 	}
 }
 
-// refusal classifies a failed merge or branch update. A refusal reads as
+// refusal classifies a failed merge, branch update or rerun. A refusal reads as
 // GitHub's own message, which the person sees in why their pull request
 // stays open.
 func refusal(err error) error {

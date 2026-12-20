@@ -18,7 +18,7 @@ sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
 
 `TestDecideHoldsOnEveryBoundedSequence` in `internal/jobs/search_test.go` searches every
 sequence of events a job can take, breadth first from a new job, and calls the real
-`jobs.Decide` at each step. It checks eight properties on every step. Because it calls the code
+`jobs.Decide` at each step. It checks nine properties on every step. Because it calls the code
 it checks, a change to `Decide` that breaks a property fails here.
 
 ## Properties
@@ -78,13 +78,20 @@ it checks, a change to `Decide` that breaks a property fails here.
   waits, and then it waits no more. The end of a run, PR Steward, a review bot and a merge Jidoka
   made never add one. Harm if broken: the agreement a person reads before turning auto-merge on
   counts Jidoka agreeing with itself.
+- **A diagnosis follows only a fix run.** Only PR Steward's requeue for a failed check gives a job
+  a check to fix (`Job.FixingCheck`), and the job keeps it only while it works or waits at a gate.
+  A run's diagnosis moves the job only when the run succeeded in that turn with no reply waiting:
+  back to review with no merge gate run, watching the pull request only with the diagnosis's watch,
+  which runs the check again at the head the merge gate judged. Any other run's diagnosis counts for
+  nothing. Harm if broken: an agent's word that a check is flaky sends a pull request nobody judged
+  back to a watch that may merge it, or a run nobody sent to fix a check skips its merge gate run.
 
 ## Bounds
 
-The search starts from a new job, an automation's and an eval job, and tries 56 events at every
+The search starts from a new job, an automation's and an eval job, and tries 59 events at every
 step: each way a run can end, each person's action, and each look at the pull request and its
-checks, with stale and busy variants. It runs to a fixed point, about 109,000 states and 6,023,000
-steps in about twenty seconds. Every run spends nothing, so what a job has spent stays zero and the
+checks, with stale and busy variants. It runs to a fixed point, about 121,000 states and 7,038,000
+steps in about thirty-five seconds. Every run spends nothing, so what a job has spent stays zero and the
 states stay few; a person raising the budget is left to `decide_test.go` for the same reason.
 States are compared with their times reduced to set or not set, because `Decide` reads the clock
 only to time out a gate and to measure the wait for a usage limit, and each of those events picks
@@ -97,5 +104,5 @@ constrains, such as a retry of a run that resumes from an approved gate, or a ru
 while a reply waits and would end the job.
 
 What the search does not cover: the store applying the effects, events that arrive at once (the
-store takes the job's row for each, so they never do), and inputs outside the 56 events, such as
+store takes the job's row for each, so they never do), and inputs outside the 59 events, such as
 other gate timeouts or retry policies.

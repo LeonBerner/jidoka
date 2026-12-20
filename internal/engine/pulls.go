@@ -46,6 +46,22 @@ func (g *guardedPull) Checks(ctx context.Context) ([]forge.Check, error) {
 	return g.inner.Checks(ctx)
 }
 
+func (g *guardedPull) CheckOutput(ctx context.Context, check forge.Check) (forge.CheckOutput, error) {
+	if g.stopped {
+		return forge.CheckOutput{}, errShippingStopped
+	}
+	return g.inner.CheckOutput(ctx, check)
+}
+
+// RerunCheck changes no code, but it starts CI with Jidoka's token, so it asks
+// as a merge does.
+func (g *guardedPull) RerunCheck(ctx context.Context, check forge.Check) error {
+	if err := g.checkMayWrite(ctx); err != nil {
+		return err
+	}
+	return g.inner.RerunCheck(ctx, check)
+}
+
 func (g *guardedPull) UnmetRules(ctx context.Context, starter forge.Account) ([]string, error) {
 	if g.stopped {
 		return nil, errShippingStopped
@@ -282,6 +298,10 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		}
 		return err
 	}
+	if autoMergeTurnedOff {
+		// The watch keeps its own hold, so auto-merge turned on again merges.
+		look.Watch.Hold = watch.Hold
+	}
 	if look.Steward != nil {
 		policy := e.retryPolicies(e.currentFactory(), job.Agent)[jobs.ChecksFailed]
 		maxRetries := policy.Retries
@@ -292,6 +312,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 			_, requeued, err := e.Store.StewardRequeue(ctx, job, jobstore.StewardRequeueRequest{
 				Retry:  policy,
 				Prompt: prompt,
+				Check:  fixingCheck(look),
 			})
 			if err != nil {
 				return err
@@ -328,9 +349,6 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		// A person merged or closed it, which the next look records.
 		return nil
 	case ship.Waiting:
-		if autoMergeTurnedOff {
-			look.Watch.Hold = watch.Hold
-		}
 		body, err := json.Marshal(look.Watch)
 		if err != nil {
 			return err
@@ -362,6 +380,18 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		shipped.Failed = true
 	}
 	return e.setShipping(ctx, job, shipped)
+}
+
+// fixingCheck is the failed check a PR Steward run goes to fix, with the
+// watch the look kept, for a check run again to go back to. A merge conflict
+// has none.
+func fixingCheck(look ship.Look) *jobs.FixingCheck {
+	if look.Steward == nil || look.Steward.Reason != ship.StewardCheckFailed {
+		return nil
+	}
+	// A Watch is strings, times and numbers, so it always encodes.
+	watch, _ := json.Marshal(look.Watch)
+	return &jobs.FixingCheck{Check: look.Steward.Check, Link: look.Steward.Link, Watch: string(watch)}
 }
 
 // checkOutputTimeout bounds how long a fix run waits for what its check printed.
@@ -541,6 +571,7 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 		if printed != "" {
 			b.WriteString(printed + "\n\n")
 		}
+		b.WriteString(causeSteps(s.Check, baseRef))
 		b.WriteString("Follow these steps on this pull request branch to bring it back to green:\n")
 		b.WriteString(mergeStep)
 		b.WriteString("2. Resolve any merge conflicts cleanly without dropping either branch's intent.\n")
@@ -562,5 +593,23 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 		fmt.Fprintf(&b, "Pull request #%d (%s) needs attention: %s.\n\n", number, prURL, s.Detail)
 		fmt.Fprintf(&b, "Fetch `origin`, merge `%s`, fix the issue, run the repository's checks locally, and commit your fixes on this branch.", baseRef)
 	}
+	return b.String()
+}
+
+// causeSteps asks a fix run's agent why the check failed before it changes
+// any code, in runnerv1.CheckCauseFile, which the runner and the control plane
+// act on.
+func causeSteps(check, baseRef string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Before you change any code, find out why check %q failed, and write `$JIDOKA_DIR/%s` with one JSON object: "+
+		"`{\"cause\": \"…\", \"evidence\": \"…\", \"paths\": [\"…\"]}`. `evidence` is one sentence that shows the cause, "+
+		"and `paths` lists the files the failure is in, relative to the repository's root, when you can tell. The cause is one of:\n", check, runnerv1.CheckCauseFile)
+	b.WriteString("- `regression`: this pull request's change caused the failure. Go on with the steps below.\n")
+	fmt.Fprintf(&b, "- `fails_on_base`: the check fails the same way on `%s`, without this change. Show it there before you say so.\n", baseRef)
+	b.WriteString("- `flaky`: the check fails now and then whatever the change, such as a timeout or a race in a test this change does not touch. " +
+		"A failure in a test file this pull request adds or edits is never flaky.\n")
+	b.WriteString("- `unknown`: you cannot tell which of these it is.\n")
+	b.WriteString("For any cause but `regression`, write the file and stop: change and commit nothing. Jidoka runs a flaky check again itself, at the same commit, " +
+		"and leaves the pull request for a person otherwise. A check run again must still pass before the pull request merges.\n\n")
 	return b.String()
 }
