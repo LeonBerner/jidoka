@@ -68,6 +68,9 @@ func planeRoles(t *testing.T) []controlplane.Role {
 // database handle and stores of its own, as a process of its own has.
 type process struct {
 	role controlplane.Role
+	// interval is how often it checks schedules, trackers and pull requests,
+	// and gives live jobs a workflow. Zero keeps the production defaults.
+	interval time.Duration
 	// address is where it listens. A restart listens there again.
 	address string
 	db      *database.DB
@@ -103,8 +106,10 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 		if err != nil {
 			t.Fatal(err)
 		}
-		server.SetPollInterval(20 * time.Millisecond)
-		server.SetPRInterval(20 * time.Millisecond)
+		if p.interval > 0 {
+			server.SetPollInterval(p.interval)
+			server.SetPRInterval(p.interval)
+		}
 		serving, stop := context.WithCancel(ctx)
 		listening := make(chan net.Addr, 1)
 		done := make(chan error, 1)
@@ -169,15 +174,20 @@ func loadBalance(t *testing.T, backends []string) string {
 	return listener.Addr().String()
 }
 
-// servePlane starts a process for each role, and a load balancer in front of
-// the API processes when there is more than one process. It returns the
+// testInterval is how often the processes of a scenario check schedules,
+// trackers and pull requests, so a scenario does not wait a minute between looks.
+const testInterval = 20 * time.Millisecond
+
+// servePlane starts a process for each role, checking every interval or, when
+// interval is zero, as often as production does, and a load balancer in front
+// of the API processes when there is more than one process. It returns the
 // processes, and the address that people and runners reach the control plane at.
-func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
+func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, interval time.Duration, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
 	t.Helper()
 	seedDatabase(t, jidokaConfig.Server.Database)
 	processes := make([]*process, len(roles))
 	for i, role := range roles {
-		processes[i] = &process{role: role, address: "127.0.0.1:0"}
+		processes[i] = &process{role: role, interval: interval, address: "127.0.0.1:0"}
 		processes[i].start(t, ctx, jidokaConfig, loaded, log)
 	}
 	if len(processes) == 1 {

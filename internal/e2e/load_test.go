@@ -197,7 +197,9 @@ func TestLoad(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	planeLog, runnerLog := &lockedBuffer{}, &lockedBuffer{}
-	processes, address := servePlane(t, ctx, roles, jidokaConfig, loaded, planeLog)
+	// The plane checks as often as production does: at the scenarios' 20 ms, the
+	// supervisor's scan of every live job takes CPU from the plane being measured.
+	processes, address := servePlane(t, ctx, roles, 0, jidokaConfig, loaded, planeLog)
 	leader := processes[0]
 
 	claims := make(chan claimed, scenario.Runs)

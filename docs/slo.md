@@ -42,6 +42,10 @@ round-robin HTTP/2 load balancer. Runners and clients reach the plane only throu
 - **Fake runners.** 50 runners built on the [runner SDK](runner-protocol.md), sharing one slot for
   each run. Each run writes a marker event after 3 seconds and ends with no change after the hold,
   a minute by default. No step runs, so the harness measures the control plane alone.
+- **Production intervals.** The plane checks schedules, trackers and pull requests, and gives
+  live jobs a workflow, once a minute, as production does. The other e2e tests check every 20 ms,
+  so they do not wait a minute between looks; under load that pace would spend the plane's CPU on
+  scans of every live job and push up the latencies it measures.
 - **Fake forge.** `internal/fakegh` stands in for GitHub.
 - **Load.** 1,000 jobs started at once by 32 clients. Every tenth job gets a client that watches
   it through the balancer until its run ends, and times its marker.
