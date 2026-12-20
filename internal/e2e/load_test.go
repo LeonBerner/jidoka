@@ -162,7 +162,20 @@ type loadReport struct {
 	RunnerStreams    int           `json:"runner_streams"`
 	ElapsedMillis    int64         `json:"elapsed_ms"`
 	JobsPerDay       float64       `json:"jobs_per_day"`
-	Missed           []string      `json:"missed"`
+	// Pools are the database pools of the plane's processes, the scheduler's
+	// first, as each stood when the last job was done.
+	Pools  []poolReport `json:"pools"`
+	Missed []string     `json:"missed"`
+}
+
+// poolReport is what one process's database pool waited for. A wait is a
+// query that found every connection in use.
+type poolReport struct {
+	Role          string  `json:"role"`
+	MaxOpen       int     `json:"max_open"`
+	Waits         int64   `json:"waits"`
+	WaitMillis    float64 `json:"wait_ms"`
+	MaxIdleClosed int64   `json:"max_idle_closed"`
 }
 
 type latencyReport struct {
@@ -336,6 +349,7 @@ func TestLoad(t *testing.T) {
 		QueuedOverMillis: queuedOver.Milliseconds(),
 		PeakRunning:      peak.Load(),
 		RunnerStreams:    strings.Count(runnerLog.String(), "connected to the control plane"),
+		Pools:            poolReports(processes),
 		ElapsedMillis:    elapsed.Milliseconds(),
 		JobsPerDay:       float64(scenario.Runs) / elapsed.Seconds() * 86400,
 		Missed:           []string{},
@@ -370,6 +384,9 @@ func TestLoad(t *testing.T) {
 	t.Logf("delivery (Append -> ListRunEvents on a watching client): %s", delivery)
 	t.Logf("peak running %d, %d jobs done in %s, %.0f jobs a day", report.PeakRunning, scenario.Runs, elapsed.Round(time.Millisecond), report.JobsPerDay)
 	t.Logf("%d runner streams for %d runners", report.RunnerStreams, scenario.Runners)
+	for _, pool := range report.Pools {
+		t.Logf("%s pool of %d: %d waits for %.0f ms, %d connections closed for want of an idle slot", pool.Role, pool.MaxOpen, pool.Waits, pool.WaitMillis, pool.MaxIdleClosed)
+	}
 	if path := os.Getenv(loadReportEnv); path != "" {
 		body, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -445,4 +462,16 @@ func waitForDoneJobs(t *testing.T, leader *process, want int) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+func poolReports(processes []*process) []poolReport {
+	reports := make([]poolReport, len(processes))
+	for i, p := range processes {
+		stats := p.db.Pool().Stats()
+		reports[i] = poolReport{
+			Role: p.role.String(), MaxOpen: stats.MaxOpenConnections, Waits: stats.WaitCount,
+			WaitMillis: float64(stats.WaitDuration.Microseconds()) / 1000, MaxIdleClosed: stats.MaxIdleClosed,
+		}
+	}
+	return reports
 }
