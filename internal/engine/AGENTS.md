@@ -79,7 +79,9 @@ pull request they open, and what runners and forges report.
   when a free runner that asks takes the run (`wait_test.go`).
 - `AssignMany` claims as many runs as a runner asks for in one transaction and builds their run
   requests `requestBuilders` at a time. It returns every run it claimed and could hand over, even
-  with an error, so the runs claimed with a refused one still reach the runner
+  with an error, so the runs claimed with a refused one still reach the runner. It gives each run as
+  soon as its request is built, and a stream claims at most `maxClaimed` at once, so no run waits
+  for a long batch
   (`assign_test.go`). `Assign` is `AssignMany` for one run.
 - `Assign` reads each project's cap at every claim, and `jobstore.ClaimRuns` holds a run back
   while its project has no free place. A merge gate run belongs to a job that holds its place,

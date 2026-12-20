@@ -16,11 +16,9 @@ import (
 // Assign gives the runner the oldest queued run it can take, as its hello
 // describes it. It returns nil when there is no work.
 func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
-	assigned, err := e.AssignMany(ctx, runnerName, hello, 1)
-	if len(assigned) == 0 {
-		return nil, err
-	}
-	return assigned[0], err
+	var assigned *runnerv1.RunRequest
+	_, err := e.AssignMany(ctx, runnerName, hello, 1, func(request *runnerv1.RunRequest) { assigned = request })
+	return assigned, err
 }
 
 // requestBuilders is how many of one claim's run requests are built at once.
@@ -37,15 +35,17 @@ type resolved struct {
 
 // AssignMany gives the runner up to most of the oldest queued runs it can
 // take, as its hello describes it, claimed in one transaction. It returns none
-// when there is no work, and may return fewer than most while more are queued.
-// It returns every run it claimed and could hand over even when it also
-// returns an error, so a claimed run is never left to its lease.
+// when there is no work, and may give fewer than most while more are queued.
+// It gives each run to give as soon as its request is built, one call at a
+// time, and returns how many it gave. It gives every run it claimed and could
+// hand over even when it also returns an error, so a claimed run is never left
+// to its lease.
 //
 // Every runner only claims jobs whose effective runs_on labels it advertises
 // (an empty runs_on matches any runner), and whose pipeline needs no more
 // isolation than it gives. A probed runner, one that said which harnesses it
 // has, also gets only jobs whose pipeline's agents it can run.
-func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runnerv1.Hello, most int) ([]*runnerv1.RunRequest, error) {
+func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runnerv1.Hello, most int, give func(*runnerv1.RunRequest)) (int, error) {
 	// Many queued runs share a snapshot, so each is resolved once per call.
 	memo := map[string]resolved{}
 	resolve := func(run runstore.Run) resolved {
@@ -67,36 +67,39 @@ func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runner
 	}
 	caps, err := e.projectCaps(ctx)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	claims, err := e.Store.ClaimRuns(ctx, runnerName, hello.Harnesses, e.now().Add(LeaseDuration), accept, caps, most)
 	if err != nil || len(claims) == 0 {
-		return nil, err
+		return 0, err
 	}
 	configs := make([]resolved, len(claims))
 	for i, claim := range claims {
 		e.measured.claimed(claim.Run, e.now())
 		configs[i] = resolve(claim.Run)
 	}
-	requests := make([]*runnerv1.RunRequest, len(claims))
 	failures := make([]error, len(claims))
 	builders := make(chan struct{}, requestBuilders)
 	var built sync.WaitGroup
+	var giving sync.Mutex
+	given := 0
 	for i := range claims {
 		builders <- struct{}{}
 		built.Go(func() {
 			defer func() { <-builders }()
-			requests[i], failures[i] = e.runRequest(ctx, claims[i], configs[i], hello)
+			request, err := e.runRequest(ctx, claims[i], configs[i], hello)
+			failures[i] = err
+			if request == nil {
+				return
+			}
+			giving.Lock()
+			defer giving.Unlock()
+			give(request)
+			given++
 		})
 	}
 	built.Wait()
-	var assigned []*runnerv1.RunRequest
-	for _, request := range requests {
-		if request != nil {
-			assigned = append(assigned, request)
-		}
-	}
-	return assigned, errors.Join(failures...)
+	return given, errors.Join(failures...)
 }
 
 // runRequest is what the runner needs to carry out claim's run, or nil when
