@@ -69,7 +69,7 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 	// Runs are handed out apart from the runner's messages. Each change to any
 	// job is a reason to look for a run, so under a burst of them the looks
 	// follow one another without a break, and the runner's events would wait.
-	runs := &runHandout{server: s, session: session, out: out, token: caller.token, readies: make(chan struct{}, 1), quit: make(chan struct{})}
+	runs := &runHandout{server: s, session: session, out: out, token: caller.token, kind: runnerKind(session.hello), readies: make(chan struct{}, 1), quit: make(chan struct{})}
 	handedOut := make(chan error, 1)
 	go func() { handedOut <- runs.serve(ctx, w) }()
 	// The handler must outlive every send on its stream. Closing quit lets a
@@ -133,6 +133,8 @@ type runHandout struct {
 	session *runnerSession
 	out     *runnerStream
 	token   string
+	// kind is the session's runnerKind.
+	kind string
 	// waiting is how many Readies have no run yet. readies holds a signal once
 	// there is a new one.
 	waiting atomic.Int64
@@ -169,8 +171,12 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 			if len(jobIDs) == 0 {
 				continue
 			}
-			if err := h.assign(ctx); err != nil {
-				return err
+			// A Ready and the backstop always look: a run can also become one the
+			// runner may take with no change, as a retry's backoff ends.
+			if !s.looks.foundNoneSince(h.kind, s.feed.heardSoFar()) {
+				if err := h.assign(ctx); err != nil {
+					return err
+				}
 			}
 			for _, runID := range h.session.stopped(ctx, jobIDs) {
 				if err := h.out.send(runnerv1.ControlMessage{Cancel: &runnerv1.Cancel{RunID: runID}}); err != nil {
@@ -202,12 +208,14 @@ func (h *runHandout) assign(ctx context.Context) error {
 			return nil
 		default:
 		}
+		heard := h.server.feed.heardSoFar()
 		run, err := h.session.assign(ctx)
 		if err != nil {
 			fmt.Fprintf(h.server.log, "jidoka: could not give runner %s a run: %v\n", h.session.name, err)
 			return nil
 		}
 		if run == nil {
+			h.server.looks.foundNone(h.kind, heard)
 			return nil
 		}
 		if err := h.out.send(runnerv1.ControlMessage{Run: run}); err != nil {
