@@ -11,11 +11,20 @@ import (
 // hours a run can wait for a free slot.
 var claimBuckets = []float64{0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 300, 900, 3600, 4 * 3600}
 
-// measured is what the engine records as it works: the claims it commits and
-// the runs whose lease ran out. Each process records only what it did itself.
+// Outcomes of an outbox attempt, the outcome label of jidoka_outbox_attempts_total.
+const (
+	attemptDelivered = "delivered"
+	attemptFailed    = "failed"
+	attemptDropped   = "dropped"
+)
+
+// measured is what the engine records as it works: the claims it commits, the
+// runs whose lease ran out and each attempt to deliver an outbox row. Each
+// process records only what it did itself.
 type measured struct {
-	claim metrics.Histogram
-	lost  metrics.Counter
+	claim    metrics.Histogram
+	lost     metrics.Counter
+	attempts metrics.Counter
 }
 
 func measure(meter metrics.Meter) measured {
@@ -27,6 +36,9 @@ func measure(meter metrics.Meter) measured {
 			"Seconds from a run's queued_at to the commit of a runner's claim of it, waiting for a free slot included.", claimBuckets),
 		lost: meter.Counter("jidoka_runs_lost_total",
 			"Runs this process ended as lost, because their runner stopped renewing the lease."),
+		attempts: meter.Counter("jidoka_outbox_attempts_total",
+			"Attempts this process made to deliver an outbox row, by its kind and whether it was delivered, failed and will be tried again, or dropped as undeliverable.",
+			"kind", "outcome"),
 	}
 }
 

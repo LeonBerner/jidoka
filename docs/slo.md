@@ -21,6 +21,16 @@ the run.
 The runner SDK sends a run's events once a second by default, so event delivery includes up to a
 second of waiting on the runner before the control plane sees an event at all.
 
+The control plane cannot measure event delivery itself. The objective starts on the runner, by the
+runner's clock, and ends when a client reads the event from whichever replica it watches, after
+the changes channel has woken that replica and its stream has waited up to 250 ms to batch
+changes. Those hops cross machines and clocks, so a difference between two of their times would
+include the clocks' skew. Only the load harness, whose fake runners and clients share one clock,
+measures the objective. A deployment that serves metrics reports
+`jidoka_run_event_batch_seconds` instead: from the process taking a batch of events from its
+runner's stream to having stored it, the one hop whose two ends are on one clock. It leaves out
+the time a batch waits on the network and in the stream before the process reads it.
+
 ## The load harness
 
 `TestLoad` in [`internal/e2e/load_test.go`](../internal/e2e/load_test.go) runs one scheduler and

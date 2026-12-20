@@ -124,7 +124,8 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	if srv.githubIssues == nil {
 		t.Fatal("expected githubIssues poller to be enabled")
 	}
-	if tracker, ok := srv.githubIssues.Tracker.(*labeltracker.Tracker); !ok || tracker.Name() != "github" || tracker.Scope() != "" {
+	measured, _ := srv.githubIssues.Tracker.(measuredTracker)
+	if tracker, ok := measured.next.(*labeltracker.Tracker); !ok || tracker.Name() != "github" || tracker.Scope() != "" {
 		t.Fatalf("expected GitHub's issues, got %+v", srv.githubIssues.Tracker)
 	}
 }

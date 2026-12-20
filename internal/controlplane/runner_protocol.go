@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,13 +37,18 @@ var errNotYours = errors.New("belongs to another runner")
 
 // Only a runner's bearer token reaches the runner protocol.
 func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
-	options := []connect.HandlerOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxRunnerMessageBytes), s.hideInternalErrors()}
+	options := []connect.HandlerOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxRunnerMessageBytes), s.hideInternalErrors(), callCodes()}
 	mount := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.requireRunner(handler)))
 	}
-	mount(runnerv1.ConnectProcedure, s.outliveTimeouts(connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, s.connectRunner, options...)))
-	mount(runnerv1.ExchangeProcedure, connect.NewUnaryHandler(runnerv1.ExchangeProcedure, s.exchange, options...))
-	mount(runnerv1.RefreshTokenProcedure, connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, s.refreshToken, options...))
+	// A unary call is timed from before the runner's token is checked, as an
+	// API call is; a stream is counted only once the token lets it open.
+	timedCall := func(procedure string, handler http.Handler) {
+		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.timed(strings.TrimPrefix(procedure, "/"), s.requireRunner(handler))))
+	}
+	mount(runnerv1.ConnectProcedure, s.outliveTimeouts(s.counted(streamRunner, connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, s.connectRunner, options...))))
+	timedCall(runnerv1.ExchangeProcedure, connect.NewUnaryHandler(runnerv1.ExchangeProcedure, s.exchange, options...))
+	timedCall(runnerv1.RefreshTokenProcedure, connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, s.refreshToken, options...))
 }
 
 type runnerKey struct{}
@@ -69,6 +75,7 @@ func (s *Server) requireRunner(next http.Handler) http.Handler {
 			err = s.internal(r.URL.Path, err)
 		}
 		if err != nil {
+			refusedWith(r.Context(), status)
 			writeConnectError(w, status, err)
 			return
 		}
@@ -229,6 +236,14 @@ func (r *runnerSession) heartbeat(ctx context.Context, runID string) *runnerv1.C
 // ingest stores a run's events and acknowledges them with the last one stored.
 func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *runnerv1.Ack {
 	ack := &runnerv1.Ack{RunID: events.RunID, Of: runnerv1.AckEvents}
+	start := time.Now()
+	defer func() {
+		outcome := ingestStored
+		if ack.Error != "" {
+			outcome = ingestRefused
+		}
+		r.server.served.ingest.Observe(time.Since(start).Seconds(), outcome)
+	}()
 	size := 0
 	for _, event := range events.Events {
 		size += len(event)

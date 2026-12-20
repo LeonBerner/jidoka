@@ -121,3 +121,94 @@ func TestTheHandlerServesOnlyMetrics(t *testing.T) {
 		t.Errorf("POST /metrics: %d, want 405", recorder.Code)
 	}
 }
+
+func TestLabelledCountersAndHistogramsWriteASeriesForEachSetOfValues(t *testing.T) {
+	registry := New()
+	attempts := registry.Counter("jidoka_outbox_attempts_total", "Attempts.", "kind", "outcome")
+	calls := registry.Histogram("jidoka_forge_call_seconds", "Calls.", []float64{0.1, 1}, "service", "outcome")
+	waits := 3.0
+	registry.CounterFunc("jidoka_db_connection_waits_total", "Waits.", func() float64 { return waits })
+	registry.GaugeFunc("jidoka_db_connections_open", "Open.", func() float64 { return 2 })
+	var out strings.Builder
+	_, _ = registry.WriteTo(&out)
+	if strings.Contains(out.String(), "jidoka_outbox_attempts_total") || strings.Contains(out.String(), "jidoka_forge_call_seconds") {
+		t.Errorf("a labelled metric with no series is written:\n%s", out.String())
+	}
+	attempts.Inc("trace", "failed")
+	attempts.Inc("message", "delivered")
+	attempts.Inc("trace", "failed")
+	calls.Observe(0.05, "github", "ok")
+	calls.Observe(2, "github", "transient")
+	waits = 4
+	out.Reset()
+	_, _ = registry.WriteTo(&out)
+	want := `# HELP jidoka_db_connection_waits_total Waits.
+# TYPE jidoka_db_connection_waits_total counter
+jidoka_db_connection_waits_total 4
+# HELP jidoka_db_connections_open Open.
+# TYPE jidoka_db_connections_open gauge
+jidoka_db_connections_open 2
+# HELP jidoka_forge_call_seconds Calls.
+# TYPE jidoka_forge_call_seconds histogram
+jidoka_forge_call_seconds_bucket{service="github",outcome="ok",le="0.1"} 1
+jidoka_forge_call_seconds_bucket{service="github",outcome="ok",le="1"} 1
+jidoka_forge_call_seconds_bucket{service="github",outcome="ok",le="+Inf"} 1
+jidoka_forge_call_seconds_sum{service="github",outcome="ok"} 0.05
+jidoka_forge_call_seconds_count{service="github",outcome="ok"} 1
+jidoka_forge_call_seconds_bucket{service="github",outcome="transient",le="0.1"} 0
+jidoka_forge_call_seconds_bucket{service="github",outcome="transient",le="1"} 0
+jidoka_forge_call_seconds_bucket{service="github",outcome="transient",le="+Inf"} 1
+jidoka_forge_call_seconds_sum{service="github",outcome="transient"} 2
+jidoka_forge_call_seconds_count{service="github",outcome="transient"} 1
+# HELP jidoka_outbox_attempts_total Attempts.
+# TYPE jidoka_outbox_attempts_total counter
+jidoka_outbox_attempts_total{kind="message",outcome="delivered"} 1
+jidoka_outbox_attempts_total{kind="trace",outcome="failed"} 2
+`
+	if out.String() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
+
+func TestAValueForEachLabelOrAPanic(t *testing.T) {
+	registry := New()
+	counter := registry.Counter("jidoka_outbox_attempts_total", "help", "kind", "outcome")
+	histogram := registry.Histogram("jidoka_forge_call_seconds", "help", []float64{1}, "service")
+	for name, record := range map[string]func(){
+		"a counter given one value for two labels": func() { counter.Inc("trace") },
+		"a counter given none":                     func() { counter.Inc() },
+		"a histogram given two values for one":     func() { histogram.Observe(1, "github", "extra") },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s did not panic", name)
+				}
+			}()
+			record()
+		}()
+	}
+}
+
+func TestTheRuntimeIsReportedUnderTheGoClientsNames(t *testing.T) {
+	registry := New()
+	registry.CollectRuntime()
+	var out strings.Builder
+	_, _ = registry.WriteTo(&out)
+	for _, want := range []string{
+		"# TYPE go_goroutines gauge\ngo_goroutines ",
+		"go_info{version=\"go",
+		"go_memstats_heap_alloc_bytes ",
+		"go_threads ",
+		"# TYPE process_cpu_seconds_total counter\nprocess_cpu_seconds_total ",
+		"process_start_time_seconds ",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in:\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	if _, _ = New().WriteTo(&out); out.Len() != 0 {
+		t.Errorf("a registry that does not collect the runtime reports it:\n%s", out.String())
+	}
+}

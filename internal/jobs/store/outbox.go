@@ -27,6 +27,9 @@ const (
 	DeliverTrace = "trace"
 )
 
+// DeliveryKinds is every kind of outbox row.
+var DeliveryKinds = []string{DeliverTrigger, DeliverMessage, DeliverWebhook, DeliverTracker, DeliverTrace}
+
 // TraceMessage says which spans of a job's trace to send (ADR 0011). The facts the spans are
 // built from are read when the row is sent, except the ones that change later: the state the job
 // moved to, and when.
@@ -237,4 +240,30 @@ func toDeliveries(rows []sqlitedb.Outbox) []Delivery {
 		}
 	}
 	return deliveries
+}
+
+// Backlog is the outbox rows of a kind not yet delivered.
+type Backlog struct {
+	Kind        string
+	Undelivered int
+	// OldestDue is when the row of the kind that has waited longest for a worker became due:
+	// its next attempt, or its creation if it has had none. It is nil when no row is due.
+	OldestDue *time.Time
+}
+
+// OutboxBacklog reads the backlog of each kind that has an undelivered row, by kind. A row a
+// worker holds is not due until its claim runs out, and one that failed not until its retry.
+func (s *Store) OutboxBacklog(ctx context.Context, now time.Time) ([]Backlog, error) {
+	rows, err := s.pool.GetOutboxBacklog(ctx, database.Stamp(now))
+	if err != nil {
+		return nil, err
+	}
+	backlog := make([]Backlog, len(rows))
+	for i, row := range rows {
+		backlog[i] = Backlog{Kind: row.Kind, Undelivered: int(row.Undelivered)}
+		if row.OldestDue != "" {
+			backlog[i].OldestDue = database.ParseTime(some(row.OldestDue))
+		}
+	}
+	return backlog, nil
 }

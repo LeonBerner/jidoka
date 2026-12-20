@@ -45,22 +45,28 @@ func (r *Registry) add(name string, made family) {
 	r.families[name] = made
 }
 
-func (r *Registry) Counter(name, help string) metrics.Counter {
-	metrics.MustCheck(name, true, nil)
-	made := &counter{header: header(name, help, "counter"), name: name}
+func (r *Registry) Counter(name, help string, labels ...string) metrics.Counter {
+	metrics.MustCheck(name, true, labels)
+	made := &counter{header: header(name, help, "counter"), name: name, labels: slices.Clone(labels), series: map[string]*counted{}}
+	if len(labels) == 0 {
+		made.series[""] = &counted{}
+	}
 	r.add(name, made)
 	return made
 }
 
-func (r *Registry) Histogram(name, help string, buckets []float64) metrics.Histogram {
-	metrics.MustCheck(name, false, nil)
+func (r *Registry) Histogram(name, help string, buckets []float64, labels ...string) metrics.Histogram {
+	metrics.MustCheck(name, false, labels)
 	bounds := slices.Clone(buckets)
 	slices.Sort(bounds)
 	bounds = slices.Compact(bounds)
 	if len(bounds) == 0 || math.IsInf(bounds[len(bounds)-1], 1) || math.IsNaN(bounds[0]) {
 		panic(fmt.Sprintf("metric %q: a histogram needs finite buckets", name))
 	}
-	made := &histogram{header: header(name, help, "histogram"), name: name, bounds: bounds, counts: make([]uint64, len(bounds))}
+	made := &histogram{header: header(name, help, "histogram"), name: name, labels: slices.Clone(labels), bounds: bounds, series: map[string]*observed{}}
+	if len(labels) == 0 {
+		made.series[""] = &observed{counts: make([]uint64, len(bounds))}
+	}
 	r.add(name, made)
 	return made
 }
@@ -70,6 +76,29 @@ func (r *Registry) Gauge(name, help string, labels ...string) metrics.Gauge {
 	made := &gauge{header: header(name, help, "gauge"), name: name, labels: slices.Clone(labels)}
 	r.add(name, made)
 	return made
+}
+
+func (r *Registry) GaugeFunc(name, help string, read func() float64) {
+	metrics.MustCheck(name, false, nil)
+	r.add(name, &reading{header: header(name, help, "gauge"), name: name, read: read})
+}
+
+func (r *Registry) CounterFunc(name, help string, read func() float64) {
+	metrics.MustCheck(name, true, nil)
+	r.add(name, &reading{header: header(name, help, "counter"), name: name, read: read})
+}
+
+// Names lists every metric made in the registry, with a value or not, sorted.
+// The runtime's figures are listed as go_ and process_.
+func (r *Registry) Names() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	names := make([]string, 0, len(r.families))
+	for name := range r.families {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }
 
 // WriteTo writes every metric that has a value, in the text format.
@@ -154,63 +183,132 @@ func labelSet(names, values []string) string {
 	return "{" + strings.Join(pairs, ",") + "}"
 }
 
+// key is one series' label values as a map key.
+func key(name string, labels, values []string) string {
+	if len(values) != len(labels) {
+		panic(fmt.Sprintf("metric %q: %d label values for labels %v", name, len(values), labels))
+	}
+	return strings.Join(values, "\xff")
+}
+
+// sortedKeys orders the series by their label values, so a scrape reads the
+// same order each time.
+func sortedKeys[V any](series map[string]V) []string {
+	keys := make([]string, 0, len(series))
+	for k := range series {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func values(k string, labels []string) []string {
+	if len(labels) == 0 {
+		return nil
+	}
+	return strings.Split(k, "\xff")
+}
+
+type counted struct{ count uint64 }
+
 type counter struct {
 	header string
 	name   string
+	labels []string
 	mu     sync.Mutex
-	count  uint64
+	series map[string]*counted
 }
 
-func (c *counter) Inc() {
+func (c *counter) Inc(labels ...string) {
+	k := key(c.name, c.labels, labels)
 	c.mu.Lock()
-	c.count++
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	one, ok := c.series[k]
+	if !ok {
+		one = &counted{}
+		c.series[k] = one
+	}
+	one.count++
 }
 
 func (c *counter) write(w *bytes.Buffer) {
 	c.mu.Lock()
-	count := c.count
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	if len(c.series) == 0 {
+		return
+	}
 	w.WriteString(c.header)
-	fmt.Fprintf(w, "%s %d\n", c.name, count)
+	for _, k := range sortedKeys(c.series) {
+		fmt.Fprintf(w, "%s%s %d\n", c.name, labelSet(c.labels, values(k, c.labels)), c.series[k].count)
+	}
 }
 
-type histogram struct {
-	header string
-	name   string
-	bounds []float64
-	mu     sync.Mutex
+type observed struct {
 	counts []uint64
 	count  uint64
 	sum    float64
 }
 
-func (h *histogram) Observe(value float64) {
+type histogram struct {
+	header string
+	name   string
+	labels []string
+	bounds []float64
+	mu     sync.Mutex
+	series map[string]*observed
+}
+
+func (h *histogram) Observe(value float64, labels ...string) {
+	k := key(h.name, h.labels, labels)
 	if math.IsNaN(value) {
 		return
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if i, _ := slices.BinarySearch(h.bounds, value); i < len(h.bounds) {
-		h.counts[i]++
+	one, ok := h.series[k]
+	if !ok {
+		one = &observed{counts: make([]uint64, len(h.bounds))}
+		h.series[k] = one
 	}
-	h.count++
-	h.sum += value
+	if i, _ := slices.BinarySearch(h.bounds, value); i < len(h.bounds) {
+		one.counts[i]++
+	}
+	one.count++
+	one.sum += value
 }
 
 func (h *histogram) write(w *bytes.Buffer) {
 	h.mu.Lock()
-	counts, count, sum := slices.Clone(h.counts), h.count, h.sum
-	h.mu.Unlock()
-	w.WriteString(h.header)
-	var cumulative uint64
-	for i, bound := range h.bounds {
-		cumulative += counts[i]
-		fmt.Fprintf(w, "%s_bucket{le=\"%s\"} %d\n", h.name, number(bound), cumulative)
+	defer h.mu.Unlock()
+	if len(h.series) == 0 {
+		return
 	}
-	fmt.Fprintf(w, "%s_bucket{le=\"+Inf\"} %d\n", h.name, count)
-	fmt.Fprintf(w, "%s_sum %s\n", h.name, number(sum))
-	fmt.Fprintf(w, "%s_count %d\n", h.name, count)
+	w.WriteString(h.header)
+	for _, k := range sortedKeys(h.series) {
+		one := h.series[k]
+		names := append(slices.Clone(h.labels), "le")
+		labelValues := values(k, h.labels)
+		var cumulative uint64
+		for i, bound := range h.bounds {
+			cumulative += one.counts[i]
+			fmt.Fprintf(w, "%s_bucket%s %d\n", h.name, labelSet(names, append(slices.Clone(labelValues), number(bound))), cumulative)
+		}
+		fmt.Fprintf(w, "%s_bucket%s %d\n", h.name, labelSet(names, append(slices.Clone(labelValues), "+Inf")), one.count)
+		fmt.Fprintf(w, "%s_sum%s %s\n", h.name, labelSet(h.labels, labelValues), number(one.sum))
+		fmt.Fprintf(w, "%s_count%s %d\n", h.name, labelSet(h.labels, labelValues), one.count)
+	}
+}
+
+// reading is a gauge or a counter whose value its read gives at each scrape.
+type reading struct {
+	header string
+	name   string
+	read   func() float64
+}
+
+func (r *reading) write(w *bytes.Buffer) {
+	w.WriteString(r.header)
+	fmt.Fprintf(w, "%s %s\n", r.name, number(r.read()))
 }
 
 type gauge struct {

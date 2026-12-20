@@ -176,8 +176,10 @@ pull request they open, and what runners and forges report.
   supervisor starts the job's next one.
 - The engine records what this process did through `Options.Metrics`, a `metrics.Meter`, never a
   metrics library: `Assign` observes `jidoka_run_claim_seconds` once the claim commits, from the
-  run's `queued_at`, and `expireLeases` counts `jidoka_runs_lost_total` for each run it ends
-  (`metrics_test.go`). Figures about the whole database are the control plane leader's.
+  run's `queued_at`, `expireLeases` counts `jidoka_runs_lost_total` for each run it ends, and
+  `deliverRows` counts each attempt at an outbox row in `jidoka_outbox_attempts_total`, by its kind
+  and whether it was delivered, failed or dropped (`metrics_test.go`). Figures about the whole
+  database, the outbox's backlog among them, are the control plane leader's.
 
 ## Tests
 

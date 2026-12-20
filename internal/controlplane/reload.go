@@ -81,7 +81,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	}
 
 	candidateIntake := &sources.Intake{Store: s.store, FactoryStore: s.factoryStore, Repositories: effectiveConfig.Repositories()}
-	nextForges := newForges(nextApp, effectiveConfig.Forges)
+	nextForges := s.calls.measureForges(newForges(nextApp, effectiveConfig.Forges))
 	nextLinear, err := linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, s.store, s.log)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
@@ -103,6 +103,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	for _, poller := range nextForgejoIssues {
 		poller.Intake = s.intake
 	}
+	s.calls.measurePollers(append([]*sources.Poller{nextLinear, nextGitHubIssues}, nextForgejoIssues...))
 
 	changed := diffReload(prev.config, prev.appKeyHash, prev.factory, effectiveConfig, nextAppKeyHash, nextFactory)
 	linearChanged := linearPollerChanged(prev.config, prev.linear != nil, effectiveConfig, nextLinear != nil)

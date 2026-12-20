@@ -75,6 +75,8 @@ func newHolderID() string {
 // runBackgroundWorkers returns once ctx is cancelled and every worker
 // goroutine has returned.
 func (s *Server) runBackgroundWorkers(ctx context.Context) {
+	s.served.leading(true)
+	defer s.served.leading(false)
 	if s.bgWorkers != nil {
 		s.bgWorkers(ctx)
 		return

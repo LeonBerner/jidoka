@@ -25,7 +25,7 @@ func storesOn(t *testing.T, db *database.DB) Stores {
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
 	runners := fleet.New(db, runs)
-	return Stores{Workflows: workflowsPath(t), Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store)}
+	return Stores{Workflows: workflowsPath(t), Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store), Database: db}
 }
 
 // workflows is a SQLite file DBOS has made its tables in. Under the race detector, making them

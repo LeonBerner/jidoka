@@ -119,8 +119,12 @@ type Server struct {
 	sendTimeout time.Duration
 	// metrics is what telemetry.metrics_listen serves, nil when it is empty.
 	metrics *prometheus.Registry
-	// gauges are the leader's figures about the queue and the fleet.
+	// gauges are the leader's figures about the queue, the fleet and the outbox.
 	gauges queueGauges
+	// served is what this process records of its own work, and calls times
+	// what it asks of forges, trackers and collectors.
+	served *served
+	calls  calls
 	// gaugeInterval is how often the leader reads them. Tests shorten it.
 	gaugeInterval time.Duration
 	// metricsListening hears the metrics listener's address. Tests set it.
@@ -246,6 +250,9 @@ type Stores struct {
 	Fleet    *fleet.Store
 	Factory  *factory.Store
 	Lessons  *lessonstore.Store
+	// Database is the database the stores share, whose pool the metrics
+	// report. A test may leave it nil.
+	Database *database.DB
 }
 
 // mayStartJobs reports whether the team member with a GitHub login may
@@ -284,7 +291,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	forges := newForges(app, jidokaConfig.Forges)
+	registry, meter := newMeter(jidokaConfig.Telemetry)
+	measured := newCalls(meter)
+	forges := measured.measureForges(newForges(app, jidokaConfig.Forges))
 	intake := &sources.Intake{
 		Forges:          forges,
 		Store:           store,
@@ -298,7 +307,10 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	registry, meter := newMeter(jidokaConfig.Telemetry)
+	spans = measured.measureExporter(spans)
+	if stores.Database != nil {
+		measurePool(meter, stores.Database.Pool())
+	}
 	// The engine tells the trackers that are on when it delivers, caps each project's
 	// running jobs at each claim, and asks whether a project auto-merges before each merge, so
 	// it reads all three through the server, which reload changes.
@@ -367,6 +379,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
+	measured.measurePollers(append([]*sources.Poller{linear, ghIssues}, forgejoIssues...))
 	durable, err := engine.NewDurable(jobEngine, stores.Workflows)
 	if err != nil {
 		return nil, err
@@ -415,6 +428,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		githubSem:            make(chan struct{}, maxConcurrentGitHubLookups),
 		metrics:              registry,
 		gauges:               newQueueGauges(meter),
+		served:               newServed(meter),
+		calls:                measured,
 	}
 	if app != nil {
 		server.app = app

@@ -690,6 +690,39 @@ func (q *Queries) GetLatestSourceJob(ctx context.Context, source string) (Job, e
 	return i, err
 }
 
+const getOutboxBacklog = `-- name: GetOutboxBacklog :many
+SELECT kind, CAST(COUNT(*) AS BIGINT) AS undelivered,
+    CAST(COALESCE(MIN(CASE WHEN next_attempt_at <= $1 THEN next_attempt_at END), '') AS TEXT) AS oldest_due
+FROM outbox WHERE delivered_at IS NULL GROUP BY kind ORDER BY kind
+`
+
+type GetOutboxBacklogRow = sqlitedb.GetOutboxBacklogRow
+
+// The rows of each kind not yet delivered, and the earliest time one of them became due by now,
+// empty when none is due. It reads only idx_outbox_due.
+func (q *Queries) GetOutboxBacklog(ctx context.Context, now string) ([]GetOutboxBacklogRow, error) {
+	rows, err := q.db.QueryContext(ctx, getOutboxBacklog, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetOutboxBacklogRow
+	for rows.Next() {
+		var i GetOutboxBacklogRow
+		if err := rows.Scan(&i.Kind, &i.Undelivered, &i.OldestDue); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getRequestKey = `-- name: GetRequestKey :one
 SELECT source_key FROM job_entries WHERE job_id = $1 AND kind = $2 AND source_key IS NOT NULL ORDER BY id LIMIT 1
 `

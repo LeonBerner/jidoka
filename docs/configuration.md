@@ -704,22 +704,83 @@ scrape_configs:
       - targets: ["127.0.0.1:9464"]
 ```
 
-| Metric | Type | Reported by | Meaning |
-| --- | --- | --- | --- |
-| `jidoka_runs_queued` | gauge | the leader | Runs waiting for a runner |
-| `jidoka_runs_running` | gauge | the leader | Runs a runner holds |
-| `jidoka_oldest_queued_run_age_seconds` | gauge | the leader | How long the oldest queued run has waited, `0` when none waits |
-| `jidoka_runners_online` | gauge | the leader | Runners that made contact in the last 90 seconds, by `isolation` (`none`, `process`, `container`, `gvisor`, `microvm`) |
-| `jidoka_runner_slots` | gauge | the leader | Runs the online runners can hold at once |
-| `jidoka_runner_slots_used` | gauge | the leader | Runs the online runners hold |
-| `jidoka_run_claim_seconds` | histogram | the process that commits the claim | Seconds from a run's `queued_at` to a runner's claim of it |
-| `jidoka_runs_lost_total` | counter | the process that records the loss | Runs ended as lost because their runner stopped renewing the lease |
+Each table lists a metric's type, its labels and what it means. A label never holds a job ID,
+run ID, branch, repository, host, user, error text or text a model wrote: every value comes from a
+list Jidoka's code fixes.
 
-Only the process that holds the leader lease reports the gauges, so replicas do not count the
-database twice. It reads them every 15 seconds, so a scrape never touches the database, and it
-stops reporting them when it loses the lease. Sum them across processes, or take `max`: only one
-process has them at a time. A label never holds a job ID, run ID, branch, user, error text or text
-a model wrote.
+**The queue and the runners.** The leader reports the gauges; the process that does the work
+records the rest.
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `jidoka_runs_queued` | gauge | | Runs waiting for a runner. The leader reports it |
+| `jidoka_runs_running` | gauge | | Runs a runner holds. The leader reports it |
+| `jidoka_oldest_queued_run_age_seconds` | gauge | | How long the oldest queued run has waited, `0` when none waits. The leader reports it |
+| `jidoka_runners_online` | gauge | `isolation`: `none`, `process`, `container`, `gvisor`, `microvm` | Runners that made contact in the last 90 seconds. The leader reports it |
+| `jidoka_runner_slots` | gauge | | Runs the online runners can hold at once. The leader reports it |
+| `jidoka_runner_slots_used` | gauge | | Runs the online runners hold. The leader reports it |
+| `jidoka_run_claim_seconds` | histogram | | Seconds from a run's `queued_at` to a runner's claim of it, recorded by the process that commits the claim |
+| `jidoka_runs_lost_total` | counter | | Runs ended as lost because their runner stopped renewing the lease, counted by the process that ends them |
+
+**The API and the streams.** Each process reports its own.
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `jidoka_api_request_seconds` | histogram | `method`: a procedure, such as `jidoka.v1.JobService/ListJobs`; `code`: its Connect code, such as `ok`, `not_found` or `unauthenticated` | Seconds this process took to answer a unary call of the API or the runner protocol, a refused one included. `unknown` is a call Connect refused before its handler ran, such as one whose body does not parse. `jidoka.runner.v1.RunnerProtocol/Exchange` waits up to 25 seconds for a run, so leave it out of a latency alert |
+| `jidoka_streams_open` | gauge | `kind`: `watch` (`WatchJobs`, `WatchJob`), `runner` | Streams this process holds open. A stream is counted, never timed |
+| `jidoka_run_event_batch_seconds` | histogram | `outcome`: `stored`, `refused` | Seconds from this process taking a batch of a run's events from its runner's stream to having stored it |
+| `jidoka_leader` | gauge | | `1` while this process holds the `control-plane` lease and runs the leader's work, `0` otherwise |
+
+**The outbox.** The leader reports the gauges; the process that sends counts the attempts.
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `jidoka_outbox_undelivered` | gauge | `kind`: `trigger`, `message`, `webhook`, `tracker`, `trace` | Rows not yet delivered or dropped, those waiting to be retried included. The leader reports it |
+| `jidoka_outbox_oldest_due_seconds` | gauge | `kind` | How long the row that has waited longest for a worker has been due, `0` when none is due. A row a worker holds, or one waiting for its retry, is not due. The leader reports it |
+| `jidoka_outbox_attempts_total` | counter | `kind`; `outcome`: `delivered`, `failed` (tried again later), `dropped` (undeliverable) | Attempts to deliver a row |
+
+**The services Jidoka calls.** Each process times the calls it makes. A new forge or tracker is
+measured under the same names.
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `jidoka_forge_call_seconds` | histogram | `service`: the forge's kind, `github` or `forgejo`; `operation`: the call, such as `find_pr`, `merge` or `comment`; `outcome` | Seconds a call to a forge took |
+| `jidoka_tracker_call_seconds` | histogram | `service`: the tracker, `linear`, `github` or `forgejo`; `operation`, such as `assignments` or `finish`; `outcome` | Seconds a call to an issue tracker took |
+| `jidoka_collector_call_seconds` | histogram | `service`: `otlp`; `operation`: `export`; `outcome` | Seconds a post of spans to the OTLP collector took |
+
+`outcome` is `ok`, `canceled`, `not_found`, `rate_limited`, `transient`, `permanent`,
+`conflict`, or `error` for a failure the adapter did not classify. A rise in `rate_limited` is the
+service asking Jidoka to slow down. Jidoka does not report how much of a rate limit is left: `gh`
+prints no response headers unless asked for them, each GitHub App installation has a budget of its
+own, and Forgejo sends no rate limit headers.
+
+**The database and the process.** Each process reports its own.
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `jidoka_db_connections_open` | gauge | | Connections to the database this process has open |
+| `jidoka_db_connections_in_use` | gauge | | Of them, the ones in use |
+| `jidoka_db_connections_idle` | gauge | | Of them, the idle ones |
+| `jidoka_db_connections_max` | gauge | | The most connections this process may open, `0` for no limit. It is `1` on SQLite |
+| `jidoka_db_connection_waits_total` | counter | | Times this process waited for a free connection |
+| `jidoka_db_connection_wait_seconds_total` | counter | | Seconds this process waited for a free connection, in all |
+| `go_goroutines`, `go_threads`, `go_info`, `go_memstats_heap_alloc_bytes`, `go_memstats_next_gc_bytes`, `go_memstats_sys_bytes` | gauge | `go_info` has `version` | The Go runtime, under the names the Prometheus Go client gives them |
+| `process_cpu_seconds_total` | counter | | CPU time this process has spent |
+| `process_start_time_seconds`, `process_max_fds` | gauge | | When the process started, and how many files it may open |
+| `process_resident_memory_bytes`, `process_open_fds` | gauge | | Resident memory and open files. Only Linux reports them |
+
+The pool figures leave out the connections DBOS opens for the job workflows, which keep a pool
+of their own.
+
+When work is slow, these say whose fault it is: a high `jidoka_api_request_seconds` with
+`jidoka_db_connection_waits_total` rising is the database, a high or failing
+`jidoka_forge_call_seconds` or `jidoka_tracker_call_seconds` is the service, and a growing
+`jidoka_outbox_oldest_due_seconds` with neither is the leader not keeping up.
+
+Only the process that holds the leader lease reports the figures about the whole database, the
+queue, the runners and the outbox's backlog, so replicas do not count the database twice. It reads
+them every 15 seconds, so a scrape never touches the database, and it stops reporting them when it
+loses the lease. Sum them across processes, or take `max`: only one process has them at a time.
 
 `jidoka_run_claim_seconds` counts the time a run waits for a free slot. The claim latency
 objective in [docs/slo.md](slo.md) ends when the runner's executor receives the run, and the load

@@ -35,7 +35,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount := func(path string, handler http.Handler) {
 		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(role, handler)))
 	}
-	hide := s.hideInternalErrors()
+	hide := connect.WithHandlerOptions(s.hideInternalErrors(), callCodes())
 	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), hide)
 	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
 	mount(jidokav1connect.NewJobServiceHandler(jobAPI{s}, limit))
@@ -64,8 +64,17 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 			return
 		}
 		if method.IsStreamingServer() {
-			next = s.outliveTimeouts(next)
+			s.outliveTimeouts(s.authorized(method, s.counted(streamWatch, next))).ServeHTTP(w, r)
+			return
 		}
+		s.timed(procedure(method), s.authorized(method, next)).ServeHTTP(w, r)
+	})
+}
+
+// authorized lets through a call whose caller has the access the method's
+// (jidoka.v1.access) option says.
+func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		needed := methodAccess(method)
 		if needed == jidokav1.Access_ACCESS_PUBLIC {
 			next.ServeHTTP(w, r)
@@ -73,6 +82,7 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 		}
 		scope, ok := accessScope(needed)
 		if !ok {
+			refusedWith(r.Context(), http.StatusInternalServerError)
 			writeConnectError(w, http.StatusInternalServerError, s.internal(r.URL.Path, fmt.Errorf("%s has no access in the API contract", r.URL.Path)))
 			return
 		}
@@ -88,6 +98,7 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 		}
 		p, status, err := check()
 		if err != nil {
+			refusedWith(r.Context(), status)
 			writeConnectError(w, status, err)
 			return
 		}

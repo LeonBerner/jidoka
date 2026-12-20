@@ -6,11 +6,13 @@ through, and the adapter that serves them
 
 ## Owns
 
-- `internal/metrics`: the port. `Meter` makes a `Counter`, a `Histogram` or a `Gauge`;
-  `Discard` records nothing; `Check` holds the rules every metric's name and labels follow, and
-  `allowed` is every label a metric may carry.
+- `internal/metrics`: the port. `Meter` makes a `Counter`, a `Histogram` or a `Gauge`, each with
+  labels, and a `GaugeFunc` or `CounterFunc` that a scrape reads; `Discard` records nothing;
+  `Check` holds the rules every metric's name and labels follow, and `allowed` is every label a
+  metric may carry.
 - `internal/metrics/prometheus`: the adapter. `Registry` is a `Meter` that writes the Prometheus
   text format itself, and `Handler` serves it at `GET /metrics` behind an optional bearer token.
+  `CollectRuntime` adds the Go runtime's and the process's figures (`runtime.go`).
 
 ## Invariants
 
@@ -22,8 +24,16 @@ through, and the adapter that serves them
   metric with any other label panics when it is made
   (`TestAMetricTakesOnlyTheLabelsJidokaAllows`, `TestTheRegistryRefusesALabelJidokaDoesNotAllow`).
   Add a label to `allowed` only with a comment that says where its values come from.
+- A label's values come from Jidoka's code, never from a request: a caller passes a constant, a
+  name the API contract holds, or a kind the code lists. A counter or histogram takes one value
+  for each of its labels, and any other number panics
+  (`TestAValueForEachLabelOrAPanic`).
 - A name starts with `jidoka_`, and a counter's, and only a counter's, ends in `_total`. A name is
-  made once in a process.
+  made once in a process. The one exception is the adapter's own `go_` and `process_` figures,
+  which keep the names the Prometheus Go client gives them, so a dashboard for any Go program reads
+  them (`TestTheRuntimeIsReportedUnderTheGoClientsNames`). The resident memory and open files come
+  from `/proc`, so only Linux reports them.
+- A `GaugeFunc` or `CounterFunc` reads memory, never a database: a scrape must not load anything.
 - A gauge is set whole: `Set` replaces every value, and `Clear` stops reporting it, so a process
   that stops knowing a figure, such as a leader that lost its lease, reports nothing rather than
   a stale value.
