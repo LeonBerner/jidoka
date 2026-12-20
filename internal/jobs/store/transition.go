@@ -123,6 +123,7 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 	if err := appendEvent(ctx, tx, job.ID, logged.Actor, logged.Body, now); err != nil {
 		return err
 	}
+	s.moved(tx, job, next, now)
 	return writeOutbox(ctx, tx, job.ID, owed, now)
 }
 

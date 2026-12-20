@@ -705,8 +705,12 @@ scrape_configs:
 ```
 
 Each table lists a metric's type, its labels and what it means. A label never holds a job ID,
-run ID, branch, repository, host, user, error text or text a model wrote: every value comes from a
-list Jidoka's code fixes.
+run ID, branch, host, user, error text or text a model wrote. Most values come from a list
+Jidoka's code fixes. A pipeline's or a step's name comes from the factory files, and a harness, a
+model or a repository from a runner's report or a job, so each process takes the first 100
+pipelines, 200 step names, 20 harnesses, 50 models and 200 repositories it sees, and reports any
+after those, or a name that is longer than 64 characters or holds a space, as `other`. Only a
+counter carries `repository`: a histogram's buckets for each repository would be too many series.
 
 **The queue and the runners.** The leader reports the gauges; the process that does the work
 records the rest.
@@ -721,6 +725,21 @@ records the rest.
 | `jidoka_runner_slots_used` | gauge | | Runs the online runners hold. The leader reports it |
 | `jidoka_run_claim_seconds` | histogram | | Seconds from a run's `queued_at` to a runner's claim of it, recorded by the process that commits the claim |
 | `jidoka_runs_lost_total` | counter | | Runs ended as lost because their runner stopped renewing the lease, counted by the process that ends them |
+
+**The work.** The process that commits a fact records it, once its transaction commits, so a
+runner's second report of a run, which the store refuses, counts nothing. A crash between the
+commit and the count loses that one observation: Insights and the database hold the exact figures,
+and these are for charts and alerts.
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `jidoka_runs_ended_total` | counter | `pipeline`; `repository`; `outcome`: `succeeded`, `failed`, `timed_out`, `waiting` (at a gate), `cancelled`, `interrupted` (the runner was lost) | Runs a runner held that ended. A queued run that never started is not counted |
+| `jidoka_run_duration_seconds` | histogram | `pipeline`; `outcome` | Seconds from a runner's claim of a run to the commit of its end |
+| `jidoka_step_duration_seconds` | histogram | `pipeline`; `step`; `outcome`: `succeeded`, `failed`, `timed_out`, `cancelled`, `waiting`, or `other` | Seconds a step that ran took, as its runner reported when the run ended. A step that never ran is left out. `_count` with `outcome="failed"` counts failed steps |
+| `jidoka_run_retries_total` | counter | `pipeline`; `reason`: `runner_lost`, `run_failed`, `usage_limit` | Times a job ran again, or waited to, by its pipeline's retry policy after a run ended |
+| `jidoka_steward_runs_total` | counter | `pipeline`; `reason`: `failed_check`, `conflict`, `review` (a review bot asked for changes) | Times PR Steward sent a job to work on its pull request again |
+| `jidoka_gate_wait_seconds` | histogram | `pipeline`; `outcome`: `approved`, `denied`, `timed_out`, `cancelled`, `other` | Seconds a job waited at a gate, observed when the wait ends |
+| `jidoka_tokens_total` | counter | `harness`; `model`, `default` when the agent left it to its harness; `kind`: `input` (cached input included), `output` | Tokens the agents of the runs that ended used, as their runners reported |
 
 **The API and the streams.** Each process reports its own.
 
@@ -787,6 +806,13 @@ objective in [docs/slo.md](slo.md) ends when the runner's executor receives the 
 harness always has a free slot, so in a busy deployment the metric is higher than the objective
 measures. When runs wait for runners, `jidoka_oldest_queued_run_age_seconds` and
 `jidoka_runner_slots_used` against `jidoka_runner_slots` say why.
+
+[`deploy/monitoring`](../deploy/monitoring) has an example Grafana dashboard
+(`grafana-dashboard.json`: the queue and the runners, the work, the control plane, and the services
+it calls) and example Prometheus alert rules (`alerts.yaml`: a process down, no leader, the oldest
+queued run too old, runs lost, the outbox not draining, and claim latency over its objective).
+They are examples to adapt: nothing in Jidoka depends on Grafana or Prometheus. A test fails when
+either names a metric Jidoka does not export.
 
 On Kubernetes, the `deploy/kubernetes/control-plane-metrics` component opens the port and admits
 pods labelled `jidoka.dev/metrics-scraper: "true"`, in a namespace labelled the same. Set

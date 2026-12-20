@@ -47,3 +47,34 @@ func TestDiscardChecksWhatItIsGiven(t *testing.T) {
 	}()
 	Discard.Gauge("jidoka_runs_queued", "help", "job_id")
 }
+
+func TestOnlyACounterCarriesTheRepository(t *testing.T) {
+	if err := Check("jidoka_runs_ended_total", true, []string{"repository"}); err != nil {
+		t.Error(err)
+	}
+	if err := Check("jidoka_run_duration_seconds", false, []string{"repository"}); err == nil {
+		t.Error("a histogram carried the repository")
+	}
+}
+
+func TestValuesBeyondTheBoundBecomeOther(t *testing.T) {
+	bound := NewBound(2)
+	for _, want := range []struct{ value, got string }{
+		{"build", "build"},
+		{"review", "review"},
+		{"build", "build"},
+		{"deploy", Other},
+		{"review", "review"},
+		{"", Other},
+		{strings.Repeat("a", 65), Other},
+		{"two words", Other},
+		{"line\nbreak", Other},
+	} {
+		if got := bound.Of(want.value); got != want.got {
+			t.Errorf("Of(%q) = %q, want %q", want.value, got, want.got)
+		}
+	}
+	if got := NewBound(5).Of(Other); got != Other {
+		t.Errorf("Of(other) = %q", got)
+	}
+}

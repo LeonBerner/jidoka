@@ -136,7 +136,9 @@ type Options struct {
 	// Clock tells the time the outbox worker claims and retries rows by. Without one,
 	// the time of day does.
 	Clock func() time.Time
-	// Metrics records the claims, the lost runs and the outbox's attempts. Without it, nothing is recorded.
+	// Metrics records the claims, the lost runs and the outbox's attempts, and
+	// the work Store commits, which New has Store tell it. Without it, nothing
+	// is recorded.
 	Metrics metrics.Meter
 	Log     io.Writer
 }
@@ -173,6 +175,9 @@ func New(options Options) *Engine {
 	now := options.Clock
 	if now == nil {
 		now = time.Now
+	}
+	if options.Metrics != nil && options.Metrics != metrics.Discard && options.Store != nil {
+		options.Store.Observe(measureWork(options.Metrics))
 	}
 	return &Engine{Options: options, now: now, measured: measure(options.Metrics), recheck: LeaseDuration, wake: make(chan struct{}, 1), warmTimeout: warmReadTimeout}
 }

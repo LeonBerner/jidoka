@@ -42,6 +42,9 @@ its own counters, and only the leader may speak for the whole database.
   the adapter. OTLP push can be a second adapter.
 - **Bounded labels.** `metrics.Check` allows only the labels in one list, each with few values
   fixed by Jidoka's code. Never a job ID, run ID, branch, user, error text or text a model wrote.
+  A value an operator or a runner names, a pipeline, a step, a harness, a model or a repository,
+  goes through a `metrics.Bound`, which reports any past its first few as `other`, and only a
+  counter carries a repository, since a histogram's buckets for each would be too many series.
 - **The adapter writes the text format itself.** It needs counters, gauges set whole and
   histograms with fixed buckets, a few hundred lines. Measured on `linux/amd64`, stripped, the
   Prometheus Go client would add 412 KB (1.3%) to the binary, so size does not decide it; the four

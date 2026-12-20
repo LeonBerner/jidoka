@@ -9,7 +9,8 @@ through, and the adapter that serves them
 - `internal/metrics`: the port. `Meter` makes a `Counter`, a `Histogram` or a `Gauge`, each with
   labels, and a `GaugeFunc` or `CounterFunc` that a scrape reads; `Discard` records nothing;
   `Check` holds the rules every metric's name and labels follow, and `allowed` is every label a
-  metric may carry.
+  metric may carry. `Bound` caps the values of a label that a factory file or a runner's report
+  names (`bound.go`).
 - `internal/metrics/prometheus`: the adapter. `Registry` is a `Meter` that writes the Prometheus
   text format itself, and `Handler` serves it at `GET /metrics` behind an optional bearer token.
   `CollectRuntime` adds the Go runtime's and the process's figures (`runtime.go`).
@@ -25,9 +26,16 @@ through, and the adapter that serves them
   (`TestAMetricTakesOnlyTheLabelsJidokaAllows`, `TestTheRegistryRefusesALabelJidokaDoesNotAllow`).
   Add a label to `allowed` only with a comment that says where its values come from.
 - A label's values come from Jidoka's code, never from a request: a caller passes a constant, a
-  name the API contract holds, or a kind the code lists. A counter or histogram takes one value
+  name the API contract holds, or a kind the code lists. A pipeline's or step's name, a harness, a
+  model or a repository goes through a `Bound`, which takes the first values it sees up to its
+  limit and gives `Other` for the rest, and for any value that is long or holds a space
+  (`TestValuesBeyondTheBoundBecomeOther`). Only a counter carries `repository`
+  (`TestOnlyACounterCarriesTheRepository`). A counter or histogram takes one value
   for each of its labels, and any other number panics
   (`TestAValueForEachLabelOrAPanic`).
+- `Registry.Names` lists every metric, the runtime's by each name it may write, so a check can
+  hold the docs and the examples in `deploy/monitoring` to what Jidoka exports
+  (`TestTheExampleDashboardAndAlertsNameOnlyMetricsJidokaExports` in `internal/controlplane`).
 - A name starts with `jidoka_`, and a counter's, and only a counter's, ends in `_total`. A name is
   made once in a process. The one exception is the adapter's own `go_` and `process_` figures,
   which keep the names the Prometheus Go client gives them, so a dashboard for any Go program reads

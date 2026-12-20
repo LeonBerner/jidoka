@@ -353,6 +353,9 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		if err = s.runs.Finish(ctx, tx.Tx, finished, now); err != nil {
 			return err
 		}
+		if err = s.runEnded(ctx, tx, job, completion.RunID, completion.Stages); err != nil {
+			return err
+		}
 		tx.changed(jobID, completion.RunID)
 		if !isTurn {
 			return s.record(ctx, tx, job, job.Job, jobs.OutOfTurn(job.Job, completion.RunID), linked{run: completion.RunID}, now)
@@ -398,6 +401,9 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 		}
 		now := s.now()
 		if err = s.runs.Expire(ctx, tx.Tx, runID, lost.State, now); err != nil {
+			return err
+		}
+		if err = s.runEnded(ctx, tx, job, runID, nil); err != nil {
 			return err
 		}
 		tx.changed(jobID, runID)

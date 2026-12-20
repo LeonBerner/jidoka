@@ -7,12 +7,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"go.yaml.in/yaml/v3"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -252,4 +254,58 @@ func TestTheConfigurationDocListsEveryMetric(t *testing.T) {
 			t.Errorf("docs/configuration.md does not list %s", name)
 		}
 	}
+}
+
+// exampleMetric is a metric's name as a PromQL expression writes it.
+var exampleMetric = regexp.MustCompile(`\b(?:jidoka|go|process)_[a-z0-9_]*[a-z0-9]\b`)
+
+func TestTheExampleDashboardAndAlertsNameOnlyMetricsJidokaExports(t *testing.T) {
+	f := metricsFixture(t)
+	exported := f.server.metrics.Names()
+	dashboard, err := os.ReadFile("../../deploy/monitoring/grafana-dashboard.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(dashboard) {
+		t.Error("the dashboard is not JSON")
+	}
+	alerts, err := os.ReadFile("../../deploy/monitoring/alerts.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rules struct {
+		Groups []struct {
+			Rules []struct {
+				Alert, Expr string
+			}
+		}
+	}
+	if err := yaml.Unmarshal(alerts, &rules); err != nil || len(rules.Groups) == 0 || len(rules.Groups[0].Rules) < 5 {
+		t.Errorf("the alert rules do not parse as rules: %v", err)
+	}
+	for file, text := range map[string][]byte{"grafana-dashboard.json": dashboard, "alerts.yaml": alerts} {
+		named := exampleMetric.FindAllString(string(text), -1)
+		if len(named) < 5 {
+			t.Errorf("%s names only %v", file, named)
+		}
+		for _, name := range named {
+			if !exports(exported, name) {
+				t.Errorf("%s names %s, which Jidoka does not export", file, name)
+			}
+		}
+	}
+}
+
+// exports says name is a metric of exported, or a series a histogram of it
+// writes.
+func exports(exported []string, name string) bool {
+	if slices.Contains(exported, name) {
+		return true
+	}
+	for _, suffix := range []string{"_bucket", "_sum", "_count"} {
+		if base, ok := strings.CutSuffix(name, suffix); ok && slices.Contains(exported, base) {
+			return true
+		}
+	}
+	return false
 }

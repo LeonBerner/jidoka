@@ -197,6 +197,12 @@ pull request they open, and what runners and forges report.
   `deliverRows` counts each attempt at an outbox row in `jidoka_outbox_attempts_total`, by its kind
   and whether it was delivered, failed or dropped (`metrics_test.go`). Figures about the whole
   database, the outbox's backlog among them, are the control plane leader's.
+- With `Options.Metrics`, `New` makes the jobs store's `Observer` the engine's `workMetrics`
+  (`work_metrics.go`), which records the work every process commits: runs that ended, their steps,
+  their agents' tokens, retries, PR Steward's runs and waits at gates. A pipeline's or step's
+  name, a harness, a model and a repository go through a `metrics.Bound`, and only
+  `jidoka_runs_ended_total` carries the repository. A runner's second report of a run counts
+  nothing (`TestARunThatFailsAStepAndIsRetriedIsCountedOnceForEachReport`).
 
 ## Tests
 

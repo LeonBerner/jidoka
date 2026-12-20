@@ -3,6 +3,7 @@ package prometheus
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -207,8 +208,31 @@ func TestTheRuntimeIsReportedUnderTheGoClientsNames(t *testing.T) {
 			t.Errorf("no %q in:\n%s", want, out.String())
 		}
 	}
+	for _, line := range strings.Split(out.String(), "\n") {
+		if name, ok := strings.CutPrefix(line, "# TYPE "); ok {
+			name, _, _ = strings.Cut(name, " ")
+			if !slices.Contains(registry.Names(), name) {
+				t.Errorf("Names leaves out %s, which a scrape writes", name)
+			}
+		}
+	}
 	out.Reset()
 	if _, _ = New().WriteTo(&out); out.Len() != 0 {
 		t.Errorf("a registry that does not collect the runtime reports it:\n%s", out.String())
+	}
+}
+
+func TestACounterAddsWhatItIsGiven(t *testing.T) {
+	registry := New()
+	tokens := registry.Counter("jidoka_tokens_total", "Tokens.", "kind")
+	tokens.Add(1200, "input")
+	tokens.Add(300, "input")
+	tokens.Inc("output")
+	var out strings.Builder
+	_, _ = registry.WriteTo(&out)
+	for _, want := range []string{"jidoka_tokens_total{kind=\"input\"} 1500\n", "jidoka_tokens_total{kind=\"output\"} 1\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in:\n%s", want, out.String())
+		}
 	}
 }
