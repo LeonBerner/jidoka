@@ -49,9 +49,6 @@ func (c Credential) Value() (string, error) {
 // checkCredentials reads no value: NewLocal and NewDocker do, when the runner
 // starts, and a Kubernetes runner never does.
 func (r *Runner) checkCredentials() error {
-	if len(r.Credentials) > 0 && r.E2B != nil {
-		return errors.New("credentials: an E2B runner cannot keep credentials from its steps; use env")
-	}
 	seen := map[string]bool{}
 	for index := range r.Credentials {
 		credential := &r.Credentials[index]

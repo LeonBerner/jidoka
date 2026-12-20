@@ -58,7 +58,6 @@ func NormalizeLabels(labels []string) ([]string, error) {
 type Runner struct {
 	Kubernetes *Kubernetes `yaml:"kubernetes"`
 	Docker     *Docker     `yaml:"docker"`
-	E2B        *E2B        `yaml:"e2b"`
 	// Env names the variables passed from the runner's own environment to
 	// every step, such as ANTHROPIC_API_KEY or LINEAR_API_KEY.
 	Env []string `yaml:"env"`
@@ -77,7 +76,7 @@ type Runner struct {
 	Sandbox Sandbox `yaml:"sandbox"`
 	Login   Login   `yaml:"login"`
 	// WarmWorkspaces keeps each project's warm workspace, in the data
-	// directory, as an image for a cluster or as an E2B snapshot, so its runs
+	// directory or as an image for a cluster, so its runs
 	// start from a copy. It is off by default for the storage it takes.
 	WarmWorkspaces bool `yaml:"warm_workspaces"`
 	// StepUsers are the OS users a local runner starts steps as, one for each
@@ -164,8 +163,6 @@ func (r Runner) Kind() string {
 	switch {
 	case r.Kubernetes != nil:
 		return "kubernetes"
-	case r.E2B != nil:
-		return "e2b"
 	case r.Docker != nil && r.Docker.Runtime != "":
 		return fmt.Sprintf("docker (%s)", r.Docker.Runtime)
 	case r.Docker != nil:
@@ -178,13 +175,11 @@ func (r Runner) Kind() string {
 
 // Isolation is how strongly this runner keeps a run from its host, which
 // decides the pipelines it may take. A Kubernetes runner's Job always runs
-// under gVisor, and an E2B sandbox is a Firecracker microVM.
+// under gVisor.
 func (r Runner) Isolation() runnerv1.Isolation {
 	switch {
 	case r.Kubernetes != nil:
 		return runnerv1.IsolationGVisor
-	case r.E2B != nil:
-		return runnerv1.IsolationMicroVM
 	case r.Docker != nil && r.Docker.Runtime == "runsc":
 		return runnerv1.IsolationGVisor
 	case r.Docker != nil:
@@ -196,7 +191,7 @@ func (r Runner) Isolation() runnerv1.Isolation {
 }
 
 // Local reports whether this runner runs steps as processes on this machine.
-func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil && r.E2B == nil }
+func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil }
 
 // Harnesses lists what this runner runs: a pipeline's steps.
 func (r Runner) Harnesses() []string { return []string{"steps"} }
@@ -256,14 +251,8 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if err != nil {
 		return Runner{}, fmt.Errorf("labels: %w", err)
 	}
-	elsewhere := 0
-	for _, configured := range []bool{runner.Docker != nil, runner.Kubernetes != nil, runner.E2B != nil} {
-		if configured {
-			elsewhere++
-		}
-	}
-	if elsewhere > 1 {
-		return Runner{}, errors.New("configure only one of docker, kubernetes and e2b")
+	if runner.Docker != nil && runner.Kubernetes != nil {
+		return Runner{}, errors.New("configure only one of docker and kubernetes")
 	}
 	for _, program := range runner.ACP {
 		if err := harness.ValidateRunnerHarness(harness.ACPHarness(program)); err != nil {
@@ -272,7 +261,7 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	}
 	if len(runner.ACP) > 0 {
 		switch {
-		case runner.Kubernetes != nil, runner.E2B != nil:
+		case runner.Kubernetes != nil:
 			return Runner{}, fmt.Errorf("acp: a runner on %s cannot see what its steps run on, so it takes any run; remove acp", runner.Kind())
 		case runner.Docker != nil && len(runner.Docker.Harnesses) > 0:
 			return Runner{}, errors.New("acp: a Docker runner with docker.harnesses offers only those and does not look in its image; name each program there as acp:<program>, or remove docker.harnesses")
@@ -283,9 +272,6 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	}
 	if runner.Login.Enabled && runner.Docker != nil {
 		return Runner{}, errors.New("login: Docker runners do not support login")
-	}
-	if runner.Login.Enabled && runner.E2B != nil {
-		return Runner{}, errors.New("login: E2B runners do not support login")
 	}
 	if len(runner.StepUsers) > 0 {
 		switch {
@@ -299,9 +285,6 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	}
 	if runner.Kubernetes != nil && runner.WarmWorkspaces != (runner.Kubernetes.WarmRepository != "") {
 		return Runner{}, errors.New("warm_workspaces: a Kubernetes runner keeps warm workspaces as images; set both warm_workspaces: true and kubernetes.warm_repository, or neither")
-	}
-	if runner.E2B != nil && slices.Contains(runner.Env, E2BAPIKeyEnv) {
-		return Runner{}, fmt.Errorf("env: %s stays with the runner and never reaches a step; remove it from env", E2BAPIKeyEnv)
 	}
 	if slices.Contains(runner.EffectiveEnv(), ProxySecretEnv) {
 		return Runner{}, fmt.Errorf("%s proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", ProxySecretEnv)
@@ -320,12 +303,6 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.Docker != nil {
 		runner.Docker.applyDefaults()
 		if err := runner.Docker.Validate(); err != nil {
-			return Runner{}, err
-		}
-	}
-	if runner.E2B != nil {
-		*runner.E2B = runner.E2B.WithDefaults()
-		if err := runner.E2B.Validate(); err != nil {
 			return Runner{}, err
 		}
 	}
@@ -358,8 +335,6 @@ func (r *Runner) applySandboxDefaults() error {
 		return errors.New("sandbox: Kubernetes runners isolate steps in pods; remove the sandbox block")
 	case r.Docker != nil:
 		return errors.New("sandbox: Docker runners isolate steps in containers; remove the sandbox block")
-	case r.E2B != nil:
-		return errors.New("sandbox: E2B runners isolate steps in microVMs; remove the sandbox block")
 	case sandboxes[goos] == "":
 		return fmt.Errorf("sandbox: the sandbox needs macOS or Linux, and this host runs %s", goos)
 	}

@@ -146,7 +146,6 @@ work for one run. See [Keep keys out of steps](docs/credentials.md#keep-keys-out
 | Docker | Kept from steps | The same |
 | Local with neither | A placeholder, but a step runs as the runner's own user, so it can read the runner's files and process. The runner warns at start | The same |
 | Kubernetes | Kept from steps | Kept, when in `credentials`. A step can read what is in `env` |
-| E2B | Steps can read it | Steps can read them |
 
 **A step can still use what it cannot read.** While its run lasts, a step can spend on the model key
 and do whatever its forge token allows, whatever the factory and Jidoka's merge rules say. What it
@@ -197,7 +196,7 @@ repository.
 **Output is masked, not sealed.** Run output, a run's result and error, gate details and
 tracker comments show `***` in place of the forge token, the values in `credentials` and a local runner's `env`,
 and tokens of a known shape: GitHub, Anthropic and OpenAI keys, Jidoka tokens, AWS key IDs and
-private key blocks. A Docker, Kubernetes or E2B runner masks the forge token and those shapes,
+private key blocks. A Docker or Kubernetes runner masks the forge token and those shapes,
 but cannot tell which of its container's variables hold secrets. Masking hides an accident, not
 a step that wants a secret out: it can encode the value, commit it, or send it over the network.
 
@@ -296,10 +295,9 @@ Each kind of runner keeps a run from its host differently:
 | Docker | `container` | A hardened container for each run, on the host's kernel | A kernel exploit. The network is open, a cloud metadata address included, unless you set `docker.network` ([Network](docs/runners.md#network)) |
 | Docker with `runtime: runsc` | `gvisor` | The same container under gVisor | The network is open, a cloud metadata address included, unless you set `docker.network` |
 | Kubernetes | `gvisor` | A gVisor Job for each run, behind an egress proxy | Data leaving through an allowed host or the cluster's DNS |
-| E2B | `microvm` | A Firecracker microVM for each run, which E2B hosts | See [E2B runners](#e2b-runners) |
 
-For repositories you do not trust, use the Docker runner with `runtime: runsc`, the Kubernetes
-runner or the E2B runner, and set the pipeline's `isolation:` so its jobs never run on less.
+For repositories you do not trust, use the Docker runner with `runtime: runsc` or the Kubernetes
+runner, and set the pipeline's `isolation:` so its jobs never run on less.
 
 **The egress proxy is not a firewall by itself.** It listens on `127.0.0.1` for a local runner and on
 the Docker network's gateway for a Docker runner, and serves only a run that has its password. On a
@@ -318,9 +316,7 @@ of the default branch, so neither a pull request nor a job's branch can change t
 run starts from. The setup runs with no forge token and nothing of `runner.yaml`'s `env` and
 `credentials`. Each run starts from its own copy, and two projects never share a warm workspace.
 Whoever can push to the default branch chooses what the setup runs, as they choose the code each
-run builds. An E2B runner clones in the sandbox the setup then runs in. The process that holds
-the clone's token ends before the setup starts, no file holds the token, and the snapshot the
-runner keeps leaves out the sandbox's memory. A Kubernetes runner clones in a container of its
+run builds. A Kubernetes runner clones in a container of its
 own, pushes the result as an image and starts runs from it, so whoever can push to
 `kubernetes.warm_repository` also chooses what they start from. Its setup goes through the
 cluster's egress proxy with a password of its own, which picks no credential, and the clone's
@@ -384,19 +380,6 @@ its runs and its certificate, so the runs that are going fail. The egress proxy 
 stop data leaving through an allowed service, such as a push to another repository on
 `github.com`, or in the names a step looks up in the cluster's DNS. See
 [Kubernetes runner](docs/runners.md#kubernetes-runner).
-
-#### E2B runners
-
-Each run is its own E2B sandbox, a Firecracker microVM that E2B hosts, which the runner kills
-when the run ends. The E2B API key stays with the runner: it goes only to E2B's API, never into
-a sandbox, and `runner.yaml` refuses it in `env`. The run's token and `env` values reach only
-that run's sandbox, as its process's environment, and `request.json` holds no token. A sandbox
-reaches the whole internet unless `allowed_hosts` is set. Even then, E2B matches a host name
-only for HTTP on port 80 and TLS on port 443, allows all traffic to its DNS server `8.8.8.8`,
-and does not cover QUIC. Allowing a host on a shared CDN can allow other destinations on it.
-This is weaker than the Kubernetes egress proxy. See
-[What allowed_hosts can restrict](docs/runners.md#what-allowed_hosts-can-restrict). E2B, as the
-host, can see what a run does.
 
 ### Releases
 

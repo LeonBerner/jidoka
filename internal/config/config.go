@@ -270,9 +270,6 @@ const (
 	// ReadTokenEnv holds a runner's own token that only reads, for the agents
 	// of a run that uses its GH_TOKEN, which Jidoka cannot narrow.
 	ReadTokenEnv = "JIDOKA_READ_TOKEN"
-	// E2BAPIKeyEnv holds the key an E2B runner creates sandboxes with. It
-	// stays with the runner.
-	E2BAPIKeyEnv = "E2B_API_KEY"
 )
 
 const (

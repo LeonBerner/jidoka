@@ -60,7 +60,7 @@ lost access on the forge.
 - Forgejo does not say when an issue's text changed, so a label there starts a job only on an issue
   whose author may write.
 - While the forge is down, members start nothing and Jidoka merges nothing.
-- Docker, E2B and Kubernetes runners ask for no token between steps, so their runs stop at the next
+- Docker and Kubernetes runners ask for no token between steps, so their runs stop at the next
   heartbeat after a refusal, not before the next step.
 - No job checks out someone else's pull request head. A job source that does must also check the
   head's author or the fork's owner with `Checker.MayWrite`.

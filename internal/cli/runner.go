@@ -166,8 +166,6 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 		return runnerConfig, executor, err
 	case runnerConfig.Docker != nil:
 		executor, err = agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
-	case runnerConfig.E2B != nil:
-		executor, err = agentrunner.NewE2B(runnerConfig)
 	default:
 		executor, err = agentrunner.NewLocal(runnerConfig, options.stderr)
 	}

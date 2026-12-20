@@ -94,17 +94,9 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "env: [BAD=NAME]\n", "invalid environment variable"},
 		{runnerBase + "login: true\nkubernetes:\n  secret: s\n", "do not support login"},
 		{runnerBase + "login: true\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "do not support login"},
-		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "configure only one of docker, kubernetes and e2b"},
-		{runnerBase + "e2b:\n  template: jidoka-runner\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "configure only one of docker, kubernetes and e2b"},
-		{runnerBase + "login: true\ne2b:\n  template: jidoka-runner\n", "E2B runners do not support login"},
-		{runnerBase + "env: [ANTHROPIC_API_KEY, E2B_API_KEY]\ne2b:\n  template: jidoka-runner\n", "E2B_API_KEY stays with the runner"},
+		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "configure only one of docker and kubernetes"},
 		{runnerBase + "env: [ANTHROPIC_API_KEY, JIDOKA_PROXY_SECRET]\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy"},
 		{runnerBase + "env: [ANTHROPIC_API_KEY]\ndocker:\n  image: img:latest\n  env: [JIDOKA_PROXY_SECRET]\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy"},
-		{runnerBase + "e2b: {}\n", "e2b: template is required"},
-		{runnerBase + "e2b:\n  template: --evil\n", "invalid template"},
-		{runnerBase + "e2b:\n  template: jidoka-runner\n  api_url: http://api.e2b.app\n", "api_url"},
-		{runnerBase + "e2b:\n  template: jidoka-runner\n  sandbox_url: ftp://127.0.0.1\n", "sandbox_url"},
-		{runnerBase + "e2b:\n  template: jidoka-runner\n  allowed_hosts: [\"github.com/owner\"]\n", "allowed_hosts entry"},
 		{runnerBase + "docker: {}\n", "image is required"},
 		{runnerBase + "docker:\n  image: --evil\n", "invalid image"},
 		{runnerBase + "docker:\n  image: img:latest\n  runtime: --bad\n", "invalid runtime"},
@@ -119,7 +111,6 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "credentials:\n  - {name: GH_TOKEN, hosts: [github.com]}\n", "the forge token already stays with the runner"},
 		{runnerBase + "credentials:\n  - {name: A_KEY, hosts: [api.example.com], file: a.key}\nkubernetes:\n  secret: s\n", "remove file"},
 		{runnerBase + "credentials:\n  - {name: A_KEY, hosts: [\"api.example.com:8443\"]}\nkubernetes:\n  secret: s\n", "only port 443"},
-		{runnerBase + "credentials:\n  - {name: A_KEY, hosts: [api.example.com]}\ne2b:\n  template: t\n", "an E2B runner cannot keep credentials"},
 		{runnerBase + "docker:\n  image: img:latest\n  memory: 4tb\n", "invalid memory limit"},
 		{runnerBase + "docker:\n  image: img:latest\n  cpus: -1\n", "cpus must be positive"},
 		{runnerBase + "docker:\n  image: img:latest\n  pids_limit: -5\n", "pids_limit must be positive"},
@@ -132,7 +123,6 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "acp: [\"opencode acp\"]\n", `acp: the program in "acp:opencode acp" must be a plain name`},
 		{runnerBase + "acp: [-opencode]\n", "must be a plain name"},
 		{runnerBase + "acp: [opencode]\nkubernetes:\n  secret: s\n", "acp: a runner on kubernetes cannot see what its steps run on"},
-		{runnerBase + "acp: [opencode]\ne2b:\n  template: jidoka-runner\n", "acp: a runner on e2b cannot see what its steps run on"},
 		{runnerBase + "acp: [opencode]\ndocker:\n  image: img:latest\n  harnesses: [claude]\n", "acp: a Docker runner with docker.harnesses offers only those"},
 		{runnerBase + "warm_workspaces: true\nkubernetes:\n  secret: s\n", "set both warm_workspaces: true and kubernetes.warm_repository, or neither"},
 		{runnerBase + "kubernetes:\n  secret: s\n  warm_repository: registry.example/warm\n", "set both warm_workspaces: true and kubernetes.warm_repository, or neither"},
@@ -195,32 +185,6 @@ func TestLoadRunnerReadsTheACPProgramsItOffers(t *testing.T) {
 		if err != nil || strings.Join(runner.ACP, ",") != "opencode,gemini,cursor-agent,agent_2.1" {
 			t.Fatalf("%q: acp = %v, err = %v", body, runner.ACP, err)
 		}
-	}
-}
-
-func TestLoadRunnerE2BDefaultsAndOptions(t *testing.T) {
-	runner, _, err := loadRunnerBody(t, runnerBase+"env: [ANTHROPIC_API_KEY]\ne2b:\n  template: jidoka-runner\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runner.Kind() != "e2b" || runner.Local() {
-		t.Fatalf("kind = %q, local = %v; want e2b, false", runner.Kind(), runner.Local())
-	}
-	if e2b := runner.E2B; e2b.Template != "jidoka-runner" || e2b.APIURL != "https://api.e2b.app" || e2b.SandboxURL != "https://sandbox.e2b.app" || e2b.AllowedHosts != nil {
-		t.Fatalf("e2b = %+v", runner.E2B)
-	}
-
-	local, _, err := loadRunnerBody(t, runnerBase+`e2b:
-  template: team/jidoka-runner:v2
-  api_url: http://127.0.0.1:8080/
-  sandbox_url: https://sandbox.example.test
-  allowed_hosts: [github.com, "*.githubusercontent.com", api.anthropic.com]
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if local.E2B.APIURL != "http://127.0.0.1:8080" || local.E2B.SandboxURL != "https://sandbox.example.test" || !slices.Equal(local.E2B.AllowedHosts, []string{"github.com", "*.githubusercontent.com", "api.anthropic.com"}) {
-		t.Fatalf("e2b = %+v", local.E2B)
 	}
 }
 
@@ -314,7 +278,6 @@ func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
 			{"docker:\n  image: img:latest\n  runtime: runc\n", runnerv1.IsolationContainer},
 			{"docker:\n  image: img:latest\n  runtime: runsc\n", runnerv1.IsolationGVisor},
 			{"kubernetes:\n  secret: agent-credentials\n", runnerv1.IsolationGVisor},
-			{"e2b:\n  template: jidoka-runner\n", runnerv1.IsolationMicroVM},
 		} {
 			runner, _, err := loadRunnerBody(t, runnerBase+test.body)
 			if err != nil {
@@ -361,7 +324,6 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 		{"darwin", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
 		{"darwin", runnerBase + sandbox + "kubernetes:\n  secret: s\n", "sandbox: Kubernetes runners"},
 		{"linux", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
-		{"linux", runnerBase + sandbox + "e2b:\n  template: jidoka-runner\n", "sandbox: E2B runners"},
 		{"freebsd", runnerBase + sandbox, "sandbox: the sandbox needs macOS or Linux, and this host runs freebsd"},
 		{"darwin", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
 		{"linux", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},

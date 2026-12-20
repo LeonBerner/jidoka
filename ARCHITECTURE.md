@@ -48,15 +48,12 @@ flowchart LR
     Local[Local runner] -->|runner protocol stream| Queue
     Docker[Docker / gVisor runner] -->|runner protocol stream| Queue
     Kube[Kubernetes runner] -->|runner protocol stream| Queue
-    E2B[E2B runner] -->|runner protocol stream| Queue
     Local --> Steps[Pipeline steps in an empty workspace]
     Docker --> Container[Hardened container / runsc per run]
     Kube --> Job[gVisor Job per run]
-    E2B --> MicroVM[E2B microVM per run]
     Steps --> Forge[Forge: branch, PR, comments]
     Container --> Forge
     Job --> Forge
-    MicroVM --> Forge
 ```
 
 ## A job's life
@@ -158,11 +155,10 @@ internal/githubapp     short-lived tokens for one repository each, to work in it
 internal/forgeauth     a step's forge variables and credential helper, with one token for each repository the run may reach
 internal/factory       loads pipelines, agents, prompts, scripts, skills, project overlays, automations and manifests; owns the saved automations, the projects added in the web app and the factory snapshots
 internal/controlplane  HTTP routes, GitHub OAuth, 3-role RBAC, leader leases, MCP endpoint, live reload and embedded UI
-internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker, Kubernetes and E2B executors
+internal/agentrunner   the runner daemon on api/runner/sdk, and the local, Docker and Kubernetes executors
 internal/dockerrunner  hardened Docker / gVisor container execution and live event streaming
 internal/egress        the proxy that keeps credentials out of steps and fills them in for the hosts each is bound to, and the Kubernetes install's egress proxy
 internal/kuberunner    gVisor Jobs, live event streaming and in-Job sandbox
-internal/e2brunner     an E2B sandbox per run over E2B's HTTP API, live event streaming and the in-sandbox run
 internal/runner        workspaces, steps, process supervision and the event log
 internal/sandbox       the Seatbelt and bubblewrap sandboxes a local runner can confine its steps with
 internal/harness       agent files, Claude Code, Codex, Pi and agy commands and stream formatters, and the ACP client
@@ -171,6 +167,5 @@ internal/updater       self-update from GitHub releases
 internal/archtest      the dependency rule, checked against the import graph, and the rules that keep the code cheap to read: vocabulary, file size, module guides, test tiers and portable skills
 internal/fakegh        a fake gh command for tests
 internal/fakeforgejo   a fake Forgejo REST API for tests, optionally backed by a local Git remote
-internal/fakee2b       a fake E2B control API and envd for tests, which runs each sandbox's process on this machine
 internal/splittest     runs a package's tests in several processes of its test binary, for tests that change the environment
 ```

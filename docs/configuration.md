@@ -284,8 +284,8 @@ that push, open the pull request or merge keep the token. These ways to later hi
   opens the pull request with it, and the review and revise agents in `review.sh` and `revise.sh`.
 - Another process of the same OS user may hold the token in its environment, or the placeholder
   that a local or Docker runner's proxy turns into it. A step can read that where the system
-  allows it, as Linux does through `/proc/<pid>/environ`: the process that runs a Docker,
-  Kubernetes or E2B run's steps, or a step of another run on the same runner.
+  allows it, as Linux does through `/proc/<pid>/environ`: the process that runs a Docker
+  or Kubernetes run's steps, or a step of another run on the same runner.
 - A local runner without the [sandbox](runners.md#sandboxing-local-runs) lets a step read the
   user's own home, with its `gh` login and SSH keys, and `login.copy` can copy them into a
   sandboxed run's home.
@@ -530,21 +530,20 @@ See [Runners](runners.md) for each type.
 | `token_file` | A file holding this runner's token |
 | `data_directory` | Workspaces and activity, removed after each run. Each local runner needs one of its own, and refuses to start on one another runner uses |
 | `slots` | How many runs at once |
-| `credentials` | Keys the runner keeps from its steps, each with a `name`, the `hosts` that may receive it and an optional `file`. Steps see a placeholder. Not for E2B runners. On Kubernetes each names a key of the Secret and has no `file`. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
+| `credentials` | Keys the runner keeps from its steps, each with a `name`, the `hosts` that may receive it and an optional `file`. Steps see a placeholder. On Kubernetes each names a key of the Secret and has no `file`. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
 | `env` | Variables passed from the runner's environment to every step, which can read them. On Kubernetes each names a key of the Secret. See [Runners](runners.md#what-steps-can-use) |
-| `acp` | The programs that speak the Agent Client Protocol this runner offers, such as `[opencode, gemini]`, each a plain name it finds on `PATH` or, for a Docker runner, in its image. Defaults to none. Rejected with `kubernetes`, `e2b` or `docker.harnesses`. See [Which jobs a runner takes](runners.md#which-jobs-a-runner-takes) |
+| `acp` | The programs that speak the Agent Client Protocol this runner offers, such as `[opencode, gemini]`, each a plain name it finds on `PATH` or, for a Docker runner, in its image. Defaults to none. Rejected with `kubernetes` or `docker.harnesses`. See [Which jobs a runner takes](runners.md#which-jobs-a-runner-takes) |
 | `login` | `true` lets steps use the logins on this machine. Local runners only. Without `sandbox.enabled`, steps get the real `HOME`, `USER` and `LOGNAME`. With it, steps keep a private home and the runner copies the Codex and Pi login files into it, and never copies anything back. See [Login mode](credentials.md#login-mode) |
 | `login.copy` | A block form, `login: {copy: [.claude/skills]}`, that also copies these paths below the user's home into a sandboxed run's private home. Defaults to none. Contents only, never a symbolic link. An error without `sandbox.enabled` |
-| `sandbox.enabled` | Run every step of a local runner in a sandbox: Seatbelt on macOS, bubblewrap on Linux. Defaults to `false`. macOS and Linux only. Rejected with `docker`, `kubernetes` or `e2b`. See [Sandboxing local runs](runners.md#sandboxing-local-runs) |
+| `sandbox.enabled` | Run every step of a local runner in a sandbox: Seatbelt on macOS, bubblewrap on Linux. Defaults to `false`. macOS and Linux only. Rejected with `docker` or `kubernetes`. See [Sandboxing local runs](runners.md#sandboxing-local-runs) |
 | `sandbox.read` | Extra paths sandboxed steps may read. Defaults to none. Accepts `~` and paths relative to `runner.yaml` |
 | `sandbox.write` | Extra paths sandboxed steps may read and write. Defaults to none. Every run shares them |
-| `step_users` | The OS users a local runner starts steps as, such as `[jidoka-step-1, jidoka-step-2]`. Each run that goes at the same time gets one of them, and its steps and the git the runner runs on its workspace run as that user. Needs at least as many users as `slots`, each with a UID of its own. The runner kills every process of a run's user before the run starts and after it ends. Defaults to none, which runs steps as the runner's own user. Linux only, and the runner must run as root. Rejected with `login`, `docker`, `kubernetes` or `e2b`. See [Running steps as another user](runners.md#running-steps-as-another-user) |
-| `warm_workspaces` | `true` keeps each project's [warm workspace](runners.md#warm-workspaces) so the project's runs start from a copy of what its setup left: in `data_directory/warm/`, as an image for a Kubernetes runner, or as a snapshot on E2B. Defaults to `false`, for the storage it takes. A Kubernetes runner needs `kubernetes.warm_repository` with it |
+| `step_users` | The OS users a local runner starts steps as, such as `[jidoka-step-1, jidoka-step-2]`. Each run that goes at the same time gets one of them, and its steps and the git the runner runs on its workspace run as that user. Needs at least as many users as `slots`, each with a UID of its own. The runner kills every process of a run's user before the run starts and after it ends. Defaults to none, which runs steps as the runner's own user. Linux only, and the runner must run as root. Rejected with `login`, `docker` or `kubernetes`. See [Running steps as another user](runners.md#running-steps-as-another-user) |
+| `warm_workspaces` | `true` keeps each project's [warm workspace](runners.md#warm-workspaces) so the project's runs start from a copy of what its setup left: in `data_directory/warm/`, or as an image for a Kubernetes runner. Defaults to `false`, for the storage it takes. A Kubernetes runner needs `kubernetes.warm_repository` with it |
 | `docker.*` | Makes this a hardened Docker container runner (with optional `runtime: runsc` for gVisor). `docker.allowed_hosts` limits what steps reach through the runner's proxy. See [Network](runners.md#network) |
 | `kubernetes.*` | Makes this a Kubernetes runner |
 | `kubernetes.warm_repository` | The image repository for [warm workspaces](runners.md#warm-workspaces-on-kubernetes), such as `registry.example.com/jidoka-warm`, without a tag. Set it and `warm_workspaces: true` together |
 | `kubernetes.volume_size` | The most each of a run's volumes holds, such as its workspace or its home: a number and `Gi` or `Mi`. Defaults to `2Gi`. Each container asks its node for twice this and 4 GiB of ephemeral storage |
-| `e2b.*` | Makes this an E2B runner, which runs each run in its own E2B sandbox: `template` (required), `allowed_hosts`, and `api_url` and `sandbox_url` for another E2B. Needs `E2B_API_KEY` in the runner's environment, never in `env`. See [E2B runner](runners.md#e2b-runner) |
 
 ## Tokens, invites and users
 

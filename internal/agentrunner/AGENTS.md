@@ -1,6 +1,6 @@
 # internal/agentrunner
 
-The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
+The runner daemon, and the local, Docker and Kubernetes ways it runs a run.
 
 ## Owns
 
@@ -8,7 +8,7 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   probes its harnesses, sweeps what a crashed daemon left, and then runs on the runner SDK,
   [`api/runner/sdk`](../../api/runner/sdk), which speaks the
   [runner protocol](../../docs/runner-protocol.md); the `Executor` interface and its `Local`,
-  `Docker`, `Kubernetes` and `E2B` implementations, each of which writes a run's events to its spool
+  `Docker` and `Kubernetes` implementations, each of which writes a run's events to its spool
   at `<data_directory>/runs/<id>/events.jsonl`; the recovery of the runs a local runner lost
   (`local_recover.go`); and `jidoka runner check`.
 
@@ -17,7 +17,7 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
 - Every runner kind passes the same two suites. `TestConformance` in `conformance_test.go` runs
   each executor's steps, and `TestProtocolConformance` runs each kind's daemon against the
   runner conformance suite, [`api/runner/conformance`](../../api/runner/conformance). Add a
-  behavior to one of them, not to one kind. Only `docker`, `kubectl` and the E2B API are
+  behavior to one of them, not to one kind. Only `docker` and `kubectl` are
   fake; the real sandbox code runs.
 - This module talks to the control plane only through `api/runner/sdk`. It may import runner-side
   modules, the SDK and the shared kernel, never the control plane
@@ -60,18 +60,18 @@ The runner daemon, and the local, Docker, Kubernetes and E2B ways it runs a run.
   too when it is free.
 - A completion carries everything the run reported, with the tokens and cost of its stages
   added up (`TestACompletionCarriesEverythingTheRunReported`).
-- With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore`, a Kubernetes runner
-  `kuberunner.WarmImages` and an E2B runner `e2brunner.WarmSnapshots`, and the hello says so
+- With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore`, and a Kubernetes runner
+  `kuberunner.WarmImages`, and the hello says so
   (`TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces`). A setup runs in the run's own
   isolation with none of its secrets: a local one in the run's seat, its sandbox and user, with
   only `environmentAllowlist`, and a Docker one in a container of the run's image with no forge
-  token and nothing of `env`. The others are in
-  [internal/kuberunner](../kuberunner/AGENTS.md) and [internal/e2brunner](../e2brunner/AGENTS.md). Two runs of a new key build it once (`TestConformance`).
+  token and nothing of `env`. A Kubernetes one is in
+  [internal/kuberunner](../kuberunner/AGENTS.md). Two runs of a new key build it once (`TestConformance`).
   `jidoka runner check` reports the store's size.
 
 ## Tests
 
-- `go test ./internal/agentrunner` (contract). Docker, Kubernetes and E2B are faked, and
+- `go test ./internal/agentrunner` (contract). Docker and Kubernetes are faked, and
   `TestMain` sets up git, the fixture credentials and the fake `kubectl` and `docker`, so it
   needs no environment of its own. `TestProtocolConformance` takes under a minute.
 - The sandbox tests (`local_sandbox_test.go`, `local_login_sandbox_test.go`) fail on macOS

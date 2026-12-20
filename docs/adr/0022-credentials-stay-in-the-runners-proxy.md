@@ -63,4 +63,4 @@ was tried.
   run's token. (Amended by
   [ADR 0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md), which does.)
 - Steps on E2B still hold every credential. The sandbox runs outside the runner's network, so it has
-  no way to the runner's proxy.
+  no way to the runner's proxy. (The E2B runner has since been removed.)
