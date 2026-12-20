@@ -173,7 +173,6 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 		t.Fatalf("expected 1 approval comment after first run, got %+v", gh.PR.Comments)
 	}
 
-	// Simulate an unrelated comment and a PR Steward rebase pushing a new commit.
 	gh.PR.Comments = append(gh.PR.Comments, forge.PRComment{Body: "CI check passed."})
 	gh.PR.HeadSHA = "e976d43567890"
 	gh.Calls = nil

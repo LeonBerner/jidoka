@@ -20,8 +20,7 @@ const (
 	// defaultMaxReadClones is how many repositories jidoka checkout --read --all
 	// clones before it refuses, so a very large home does not fill a runner's disk.
 	defaultMaxReadClones = 50
-	// readClonesAtOnce is how many of them it clones at a time.
-	readClonesAtOnce = 4
+	readClonesAtOnce     = 4
 )
 
 // readRepos are the projects a run in their home repository may read, and those

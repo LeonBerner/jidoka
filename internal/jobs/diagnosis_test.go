@@ -55,8 +55,6 @@ func TestADiagnosisThatLeavesThePullRequestNeedsAPerson(t *testing.T) {
 	}
 }
 
-// Without a check it was sent to fix, a run's diagnosis counts for nothing: the
-// run ends as any other does.
 func TestADiagnosisCountsOnlyForARunSentToFixACheck(t *testing.T) {
 	job := fixingJob(t)
 	job.FixingCheck = nil

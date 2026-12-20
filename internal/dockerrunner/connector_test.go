@@ -115,7 +115,6 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		}
 	}
 
-	// Secret values must never appear in argv.
 	for _, forbidden := range []string{
 		"--runtime",
 		"--network",
@@ -713,7 +712,6 @@ func TestExecuteCancellationBeforeContainerCreationRemovesOrphan(t *testing.T) {
 					defer mu.Unlock()
 					rmCalls++
 					if !containerCreated {
-						// Container is created right after the first rm -f misses it.
 						containerCreated = true
 						containerRunning = true
 						return nil, errors.New("Error response from daemon: No such container: " + ContainerName(fixtureRun))

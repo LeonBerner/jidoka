@@ -67,8 +67,6 @@ extract_latest_stable() {
   fi
 }
 
-# verify_provenance checks that the release workflow on the repository's main
-# branch built the archive, when the GitHub CLI is installed and signed in.
 verify_provenance() {
   if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then
     printf 'Skipping the build provenance check: sign in to the GitHub CLI (gh) to run it.\n'

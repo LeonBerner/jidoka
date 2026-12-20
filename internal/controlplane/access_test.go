@@ -107,7 +107,6 @@ func (f *fixture) failedJob(t *testing.T) string {
 	return f.endRun(t, runnerv1.Completion{State: string(runs.Failed), FailedStep: "work", Error: "it broke"})
 }
 
-// waitingJob is a job that waits at a gate.
 func (f *fixture) waitingJob(t *testing.T) string {
 	t.Helper()
 	return f.endRun(t, runnerv1.Completion{
@@ -271,7 +270,6 @@ func (f *fixture) checkHiddenWrite(t *testing.T, procedure string, cookie *http.
 	}
 }
 
-// decodeField is one string field of a JSON answer.
 func decodeField(t *testing.T, body []byte, field string) string {
 	t.Helper()
 	var fields map[string]any

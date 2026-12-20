@@ -19,7 +19,6 @@ import (
 )
 
 const (
-	// RepositoryChecksPath is where a repository declares its checks.
 	RepositoryChecksPath = ".jidoka/checks.yaml"
 	// ChecksFile is what RunChecks found, in the control directory.
 	ChecksFile = "checks.json"
@@ -130,8 +129,7 @@ type ChecksOptions struct {
 	Run CheckCommand
 	// Base is the base branch's ref. The checks come from it, never from the
 	// change, so a change cannot turn off the checks that run on it.
-	Base string
-	// Control is the control directory.
+	Base    string
 	Control string
 	// Secrets are the values checks.json never shows. The runner masks the
 	// step's log, but not a control file.

@@ -482,7 +482,6 @@ func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
 // endpoint and JSON body.
 func (g *GitHub) Writes() []string { return lines(g.read("writes")) }
 
-// SetIssuePR makes an issue number belong to a PR.
 func (g *GitHub) SetIssuePR(number int) {
 	g.t.Helper()
 	g.write("issue-"+strconv.Itoa(number), map[string]any{"title": "A PR", "body": "PR text", "pull_request": map[string]string{"url": "x"}})
@@ -644,7 +643,6 @@ func (g *GitHub) SetCheckRun(id int64, fields map[string]any, annotations ...map
 	}
 }
 
-// SetJob sets a GitHub Actions job's steps and log.
 func (g *GitHub) SetJob(id int64, log string, steps ...map[string]any) {
 	g.t.Helper()
 	g.write("job-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "steps": steps})

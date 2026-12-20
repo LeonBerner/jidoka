@@ -55,7 +55,6 @@ func commentText(file string, src []byte) (string, bool) {
 	return strings.Join(lines, "\n"), true
 }
 
-// goComments puts the comments of a Go file into lines.
 func goComments(src []byte, lines []string) {
 	fset := token.NewFileSet()
 	f := fset.AddFile("", fset.Base(), len(src))

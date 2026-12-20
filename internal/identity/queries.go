@@ -21,7 +21,6 @@ type (
 	conn = sqlitedb.DBTX
 )
 
-// bind returns the constructor of the generated queries for engine.
 func bind(engine database.Engine) func(conn) queries {
 	if engine == database.Postgres {
 		return func(c conn) queries { return postgresdb.New(c) }

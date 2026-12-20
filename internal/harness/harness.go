@@ -420,7 +420,6 @@ type Formatter func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, 
 // total, not what was added.
 type Meter func(Usage)
 
-// metered tells meter, when set, the running total usage.
 func metered(meter Meter, usage *Usage) {
 	if meter != nil && usage != nil {
 		meter(*usage)

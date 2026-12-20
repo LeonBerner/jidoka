@@ -101,8 +101,6 @@ func playACPAgent(turn, logPath string) int {
 		}
 		return permission.Result.Outcome.OptionID
 	}
-	// readFile asks the client for a file and returns the error code of its
-	// answer.
 	readFile := func() int {
 		send(`{"jsonrpc":"2.0","id":1,"method":"fs/read_text_file","params":{"sessionId":"s1","path":"/etc/hosts"}}`)
 		var refusal struct{ Error struct{ Code int } }
@@ -431,8 +429,6 @@ func TestAgentFailsATurnThatStopsShort(t *testing.T) {
 	}
 }
 
-// A stopped step asks the agent to cancel its turn, and the agent that ends
-// it is not killed.
 func TestAStoppedStepCancelsTheAgentsTurn(t *testing.T) {
 	started := time.Now()
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "hang")
@@ -524,8 +520,6 @@ func TestAgentAllowsAlwaysOnlyWhenItIsAllThatIsOffered(t *testing.T) {
 	}
 }
 
-// An agent that needs the client's files is refused them, and the error of
-// the turn that fails names what it asked for.
 func TestAFailedTurnNamesWhatTheAgentAskedFor(t *testing.T) {
 	agent, program := acpAgent(t, "acp", "")
 	result, err := acpRun(t, agent, "needs_fs")

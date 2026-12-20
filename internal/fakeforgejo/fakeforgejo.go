@@ -85,8 +85,7 @@ type Repo struct {
 	// Statuses are the commit statuses by commit SHA. The key "" holds the
 	// statuses of every commit with none of its own.
 	Statuses map[string][]Status
-	// Runs are the repository's Forgejo Actions runs.
-	Runs []Run
+	Runs     []Run
 	// DeletedBranches are the branches deleted through the API, oldest
 	// first. A repository with no Remote has every other branch.
 	DeletedBranches []string
@@ -624,7 +623,6 @@ func (s *Server) editIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 
 // As in Forgejo's timeline, a "label" entry's body is "1" when the label went on
 // and empty when it came off.
-// came off.
 func (s *Server) timeline(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	number, _ := strconv.Atoi(r.PathValue("index"))
 	issue, ok := repo.Issues[number]

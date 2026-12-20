@@ -88,7 +88,6 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	t.Setenv("JIDOKA_BASE_BRANCH", "develop")
 	t.Setenv("JIDOKA_BASE_REF", "origin/develop")
 
-	// The saved change.patch holds the change against origin/develop only.
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"push"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 {
 		t.Fatalf("expected push to fail, stdout=%s stderr=%s", stdout.String(), stderr.String())

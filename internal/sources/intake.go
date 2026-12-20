@@ -35,8 +35,7 @@ type AssignRequest struct {
 	Title  string
 	Inputs map[string]string
 	harness.Override
-	RunsOn []string
-	// ActsFor is who the job acts for.
+	RunsOn  []string
 	ActsFor jobs.ActsFor
 }
 

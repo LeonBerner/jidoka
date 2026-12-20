@@ -25,8 +25,6 @@ function useAutomations() {
   return { automations: list.data?.automations ?? [], loaded: list.data !== undefined, loadError: errorText(list.error), now: list.dataUpdatedAt, retry, retrying };
 }
 
-// createOpen opens the editor on a new automation, for the page's New
-// automation button.
 type AutomationsViewProps = {
   runners?: Runner[];
   role?: UserRole;

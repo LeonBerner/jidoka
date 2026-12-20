@@ -73,7 +73,6 @@ type Watch struct {
 // the control plane never merges whatever head the branch has by then.
 var ErrNoHead = errors.New("the merge step named no head commit")
 
-// autoMerge is the project's, as the control plane reads it.
 func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 	hold := Blocker(autoMerge, request)
 	if hold == "" && request.Head == "" {
@@ -84,10 +83,8 @@ func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 
 const (
 	// Waiting means look again later, with Look.Watch.
-	Waiting = "waiting"
-	// Merged means this look merged the pull request.
-	Merged = "merged"
-	// LeftOpen means the pull request stays open for a person.
+	Waiting  = "waiting"
+	Merged   = "merged"
 	LeftOpen = "left_open"
 	// CheckFailed means a check failed, which fails the job.
 	CheckFailed = "check_failed"
@@ -123,8 +120,7 @@ type Look struct {
 	// Message tells the person what happened, or is empty when the run's own
 	// result already said it.
 	Message string
-	// Log says what the look did, for the control plane's log.
-	Log string
+	Log     string
 	// Steward is set when the failing check or merge conflict can be retried
 	// automatically by PR Steward. It is nil for outcomes that require a
 	// person, such as unreviewed commits pushed after the review, missing
@@ -463,8 +459,6 @@ func (err *CheckFailedError) Error() string {
 	return fmt.Sprintf("check %q failed", err.Check)
 }
 
-// missingChecksError names checks seen before a branch update that never
-// started on the updated branch.
 type missingChecksError struct{ Checks []string }
 
 func (err *missingChecksError) Error() string {

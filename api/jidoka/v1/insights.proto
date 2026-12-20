@@ -131,7 +131,6 @@ message JobTotals {
   int32 waiting = 3;
   // done is the jobs that finished, with their pull request open or merged.
   int32 done = 4;
-  // failed is the jobs that failed.
   int32 failed = 5;
   // cancelled is the jobs a person cancelled.
   int32 cancelled = 6;
@@ -142,18 +141,14 @@ message JobTotals {
 message RunTotals {
   // total is every run that ended.
   int32 total = 1;
-  // succeeded is the runs that succeeded.
   int32 succeeded = 2;
-  // failed is the runs that failed.
   int32 failed = 3;
-  // cancelled is the runs that were cancelled.
   int32 cancelled = 4;
 }
 
 // DurationSpread is the median and 90th percentile of a duration. Both are unset
 // when nothing was measured.
 message DurationSpread {
-  // median is the middle value.
   google.protobuf.Duration median = 1;
   // p90 is the value 90 percent of the measurements are under.
   google.protobuf.Duration p90 = 2;
@@ -173,9 +168,7 @@ message StatsDay {
   int32 failed = 4;
   // cancelled is the runs that ended cancelled.
   int32 cancelled = 5;
-  // opened is the pull requests opened.
   int32 opened = 6;
-  // merged is the pull requests merged.
   int32 merged = 7;
   // cost_usd is the reported spend for runs that ended this day, in US dollars.
   double cost_usd = 8;
@@ -199,9 +192,7 @@ message StatsDay {
 
 // PullRequestTotals counts the pull requests opened and merged in the range.
 message PullRequestTotals {
-  // opened is the pull requests opened.
   int32 opened = 1;
-  // merged is the pull requests merged.
   int32 merged = 2;
   // merge_rate is the share of the pull requests opened in the range that have
   // merged, from 0 to 1. It is unset when none was opened.
@@ -349,11 +340,8 @@ message ModelStats {
   int32 runs = 4;
   // steps is the steps it ran.
   int32 steps = 5;
-  // passed is the steps that passed.
   int32 passed = 6;
-  // failed is the steps that failed.
   int32 failed = 7;
-  // cancelled is the steps that were cancelled.
   int32 cancelled = 8;
   // pass_rate is passed over passed plus failed, from 0 to 1. It is unset when
   // no step ended.

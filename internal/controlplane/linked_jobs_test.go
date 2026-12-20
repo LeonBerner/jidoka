@@ -40,9 +40,6 @@ func (f *fixture) endAs(t *testing.T, jobID string, end jobstest.RunEnd) {
 	}
 }
 
-// A job's page lists every job of its work, each after the job that started
-// it. Each has its repository, pull request and checks. The page also lists the
-// jobs still to start, with what they wait for.
 func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
 	f := newFixture(t)
 	fake := forgetest.New()
@@ -125,8 +122,6 @@ func TestWhyALaterJobWillNotStart(t *testing.T) {
 	}
 }
 
-// A linked job in a repository the caller may not read is left out, with the
-// jobs it started.
 func TestALinkedJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 	f := newFixture(t)
 	dev, open, _ := f.twoRepos(t)

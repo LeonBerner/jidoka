@@ -28,7 +28,6 @@ const (
 // a claim for a later review to check: the steps that wrote it could write
 // anything.
 type Review struct {
-	// Step is the step that left it.
 	Step string `json:"step"`
 	// Head is the commit it judged, or empty when the runner could not tell.
 	Head     string          `json:"head,omitempty"`

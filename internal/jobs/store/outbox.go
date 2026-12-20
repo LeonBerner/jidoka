@@ -27,7 +27,6 @@ const (
 	DeliverTrace = "trace"
 )
 
-// DeliveryKinds is every kind of outbox row.
 var DeliveryKinds = []string{DeliverTrigger, DeliverMessage, DeliverWebhook, DeliverTracker, DeliverTrace}
 
 // TraceMessage says which spans of a job's trace to send (ADR 0011). The facts the spans are

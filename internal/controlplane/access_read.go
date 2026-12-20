@@ -12,7 +12,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// readable is which of repos the caller may read.
 func (s *Server) readable(ctx context.Context, repos []string) (jobs.Repos, error) {
 	reader, err := s.actsFor(ctx)
 	if err != nil {

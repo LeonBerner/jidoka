@@ -214,7 +214,6 @@ func paragraphs(doc string) []paragraph {
 	return out
 }
 
-// sentences returns every sentence of a Markdown document's prose.
 func sentences(doc string) []sentence {
 	var out []sentence
 	for _, p := range paragraphs(doc) {

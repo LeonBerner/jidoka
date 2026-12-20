@@ -409,7 +409,6 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 		t.Fatalf("repositories = %v, err = %v", repositories, err)
 	}
 
-	// A second reload without restarting still reports the same restart-needed settings.
 	status, res, errMsg = rf.postReload(t, rf.token)
 	if status != http.StatusOK || len(res.Changed) != 0 || !slices.Equal(res.RestartNeeded, wantRestart) {
 		t.Fatalf("second reload = %d %+v err=%q", status, res, errMsg)

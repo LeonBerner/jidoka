@@ -23,7 +23,6 @@ targets=(
   cd "$release_dir"
   shasum -a 256 -c checksums.txt
 )
-# The key jidoka update checks the signature with.
 openssl pkeyutl -verify -pubin -rawin \
   -inkey "$(dirname "$0")/../internal/updater/release-key.pem" \
   -in "$release_dir/checksums.txt" -sigfile "$release_dir/checksums.txt.sig"

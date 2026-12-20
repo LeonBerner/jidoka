@@ -26,11 +26,11 @@ const (
 )
 
 type JobFacts struct {
-	ID string
-	// Origin is where the job came from, such as web or linear.
+	ID       string
 	Repo     string
 	Pipeline string
-	Origin   string
+	// Origin is where the job came from, such as web or linear.
+	Origin string
 	// State is the state the job moved to, which ends the span at Ended.
 	State   string
 	Created time.Time

@@ -34,8 +34,7 @@ const (
 	// new one.
 	maxReadAge = 2 * time.Hour
 	// readRetry is how long Reads waits before it asks a failing forge again.
-	readRetry = time.Minute
-	// readTimeout is how long Reads waits for one answer.
+	readRetry   = time.Minute
 	readTimeout = 10 * time.Second
 )
 

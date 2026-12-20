@@ -408,8 +408,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatal("plan-across-repos opens or merges a pull request of its own")
 	}
 
-	// Verify standalone recipes also load cleanly on their own without needing
-	// unrelated gallery pipelines.
 	for _, tc := range []struct {
 		pipeline string
 		agents   []string

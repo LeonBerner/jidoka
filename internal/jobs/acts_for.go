@@ -19,7 +19,6 @@ const (
 	actsForTracker = "tracker:"
 )
 
-// ActsForUser is the team member with that ID.
 func ActsForUser(id string) ActsFor { return ActsFor(actsForUser + id) }
 
 // ActsForApp is the app whose bot account on host has that ID.
@@ -29,12 +28,10 @@ func ActsForApp(host, id string) ActsFor { return ActsFor(actsForApp + host + "/
 // as linear. Its users have no account on the forge.
 func ActsForTracker(name string) ActsFor { return ActsFor(actsForTracker + name) }
 
-// User is the ID of the team member a is, if a is one.
 func (a ActsFor) User() (string, bool) {
 	return cut(a, actsForUser)
 }
 
-// App is the host and account ID of the app a is, if a is one.
 func (a ActsFor) App() (host, id string, ok bool) {
 	rest, _ := cut(a, actsForApp)
 	host, id, _ = strings.Cut(rest, "/")
@@ -44,12 +41,10 @@ func (a ActsFor) App() (host, id string, ok bool) {
 	return host, id, true
 }
 
-// Tracker is the name of the tracker a is, if a is one.
 func (a ActsFor) Tracker() (string, bool) {
 	return cut(a, actsForTracker)
 }
 
-// cut is what follows prefix, and empty when a is of another kind.
 func cut(a ActsFor, prefix string) (string, bool) {
 	rest, ok := strings.CutPrefix(string(a), prefix)
 	if !ok || rest == "" {

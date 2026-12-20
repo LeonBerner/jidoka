@@ -51,7 +51,6 @@ func (a Agent) watchBudget(ctx context.Context, usagePath string) (context.Conte
 	return ctx, watch
 }
 
-// meter is the Meter the agent's formatter calls with its running total.
 func (w *budgetWatch) meter(usage Usage) {
 	if w.budget.IsZero() {
 		return

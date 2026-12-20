@@ -138,7 +138,6 @@ function AutoMerge({ project, busy, saving, onSave }: { project: Project; busy: 
   </label>;
 }
 
-// The days a project's agreement covers.
 const agreementDays = 30;
 
 // Agreement is what an admin weighs before turning auto-merge on.

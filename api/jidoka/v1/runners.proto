@@ -29,7 +29,6 @@ service RunnerService {
   }
 }
 
-// ListRunnersRequest has no fields.
 message ListRunnersRequest {}
 
 // ListRunnersResponse is the fleet as of now.
@@ -96,13 +95,11 @@ enum Isolation {
 // RunnerJob is one run that a runner holds, with the step it is on and the last
 // action that step's agent named.
 message RunnerJob {
-  // run_id identifies the run.
   string run_id = 1;
   // job_id identifies the job the run belongs to.
   string job_id = 2;
   // title is the job's title.
   string title = 3;
-  // started_at is when the run started.
   google.protobuf.Timestamp started_at = 4;
   // step is the step the run is on. It is empty before the first step starts.
   string step = 5;

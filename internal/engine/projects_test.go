@@ -141,7 +141,6 @@ func TestAProjectJidokaGetsNoTokenForIsLeftOutAlone(t *testing.T) {
 	}
 }
 
-// Without a GitHub App, the runner's own GH_TOKEN reads the projects.
 func TestAForgeWithNoStepTokensLeavesTheProjectsToTheRunnersToken(t *testing.T) {
 	e := newEngine(t)
 	fake, _ := asHome(e)

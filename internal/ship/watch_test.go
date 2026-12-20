@@ -475,7 +475,6 @@ func TestLookWaitsForDependentAggregatorCheckWhileUpstreamChecksRunPastStartGrac
 	}
 	watch := Watch{Since: start, Seen: []string{"Linux checks", "macOS checks", "check"}, Head: "sha2", Updates: 1}
 
-	// Past StartGrace (3m and 4m), Linux checks is still pending: keep waiting and advance Since.
 	t1 := start.Add(3 * time.Minute)
 	got := look(t, github, watch, t1)
 	if got.Outcome != Waiting || !got.Watch.Since.Equal(t1) || len(github.merged) != 0 {
@@ -487,7 +486,6 @@ func TestLookWaitsForDependentAggregatorCheckWhileUpstreamChecksRunPastStartGrac
 		t.Fatalf("look at 4m = %+v, want Waiting with Since=%v", got, t2)
 	}
 
-	// At 5m, "check" is still absent, within StartGrace of t2.
 	t3 := start.Add(5 * time.Minute)
 	got = look(t, github, got.Watch, t3)
 	if got.Outcome != Waiting || len(github.merged) != 0 {
@@ -512,19 +510,16 @@ func TestLookStillFailsIfMissingCheckNeverStartsAfterUpstreamChecksFinish(t *tes
 	}
 	watch := Watch{Since: start, Seen: []string{"Linux checks", "check"}, Head: "sha2", Updates: 1}
 
-	// Still pending at 4m: refreshes Since to 4m.
 	t1 := start.Add(4 * time.Minute)
 	got := look(t, github, watch, t1)
 	if got.Outcome != Waiting || !got.Watch.Since.Equal(t1) {
 		t.Fatalf("look at 4m = %+v", got)
 	}
-	// Finished at 5m, missing "check", within StartGrace of 4m: keeps waiting.
 	t2 := start.Add(5 * time.Minute)
 	got = look(t, github, got.Watch, t2)
 	if got.Outcome != Waiting {
 		t.Fatalf("look at 5m = %+v, want Waiting", got)
 	}
-	// At 4m + StartGrace, "check" still never appeared: leaves PR open.
 	t3 := t1.Add(StartGrace)
 	got = look(t, github, got.Watch, t3)
 	if got.Outcome != LeftOpen || !strings.Contains(got.Message, `the checks "check" did not start on the updated branch`) || len(github.merged) != 0 {
@@ -811,8 +806,6 @@ func TestLookWaitsOnUnknownMergeStateThenMerges(t *testing.T) {
 	if first.Outcome != Waiting || len(github.merged) != 0 || !first.Watch.UnknownSince.Equal(t1) {
 		t.Fatalf("first look = %+v, merged %v", first, github.merged)
 	}
-	// Verify UnknownSince persists across JSON serialization (as stored by the engine)
-	// and is omitted when zero.
 	raw, err := json.Marshal(first.Watch)
 	if err != nil {
 		t.Fatal(err)

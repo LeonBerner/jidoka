@@ -87,7 +87,6 @@ func measuredEngine(t *testing.T) (*Engine, *recorded) {
 	return e, meter
 }
 
-// observeWork has the engine record the work its store commits.
 func observeWork(e *Engine) *recorded {
 	meter := &recorded{counts: map[string]int{}, observed: map[string][]float64{}}
 	e.Store.Observe(measureWork(meter))

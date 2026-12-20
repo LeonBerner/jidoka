@@ -36,7 +36,6 @@ type Host interface {
 	Reran() []string
 	AddAccount(login string) string
 	RenameAccount(id, login string)
-	// SetPermission sets what the account with an ID may do on Repo.
 	SetPermission(id string, permission forge.Permission)
 	RefuseBranchDeletion(refusal string)
 	// FailLookups makes every lookup fail from now on, as a forge's gateway does.

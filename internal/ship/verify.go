@@ -54,8 +54,7 @@ type VerifyOptions struct {
 	Shell Shell
 	// Base is the base branch's ref. The checks come from it, never from the
 	// change, so a change cannot remove a check meant to run on it.
-	Base string
-	// Control is the control directory.
+	Base    string
 	Control string
 	Log     io.Writer
 }

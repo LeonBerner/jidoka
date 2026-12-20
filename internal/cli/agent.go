@@ -193,7 +193,6 @@ func skillsIndex(control string, warn io.Writer) (string, error) {
 			return "", fmt.Errorf("%s: %w", path, err)
 		}
 		skills = append(skills, listedSkill{Skill: skill, Path: path})
-		// A skill is named after its folder.
 		names = append(names, filepath.Base(filepath.Dir(path)))
 	}
 	skills = append(skills, homeSkills(names, warn)...)

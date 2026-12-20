@@ -18,7 +18,6 @@ import (
 // paused there. The gate shows them, so a person approves the jobs that will
 // start, not a summary an agent wrote beside them.
 type GateTrigger struct {
-	// Step is the trigger step, and From the file it reads.
 	Step, From string
 	// Jobs are the file's entries, each with the ones under it.
 	Jobs []runnerv1.LinkedJob

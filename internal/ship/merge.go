@@ -20,7 +20,6 @@ var ErrHeadMoved = errors.New("the pull request's head is not the commit the mer
 var ErrNoHandoff = errors.New("jidoka merge can hand a pull request over only as a step's whole command")
 
 type MergeOptions struct {
-	// Control is the control directory.
 	Control string
 	// Handoff is where the step hands the pull request to the runner, which
 	// passes it to the control plane: the descriptor runnerv1.HandoffFDEnv

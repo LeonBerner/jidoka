@@ -20,14 +20,13 @@ import (
 // ExportedEvent is one event of a job's log as an export writes it. Body and Job are the JSON
 // the store holds, so a log that is exported, imported and exported again is the same bytes.
 type ExportedEvent struct {
-	JobID   string `json:"job_id"`
-	Seq     int64  `json:"seq"`
-	Type    string `json:"type"`
-	Version int    `json:"version"`
-	Actor   string `json:"actor"`
-	// At is the event's time as the store stamped it.
-	At   string          `json:"at"`
-	Body json.RawMessage `json:"body"`
+	JobID   string          `json:"job_id"`
+	Seq     int64           `json:"seq"`
+	Type    string          `json:"type"`
+	Version int             `json:"version"`
+	Actor   string          `json:"actor"`
+	At      string          `json:"at"`
+	Body    json.RawMessage `json:"body"`
 	// Job is the snapshot of the job the event left. It is absent when the event has none.
 	Job json.RawMessage `json:"job,omitempty"`
 }

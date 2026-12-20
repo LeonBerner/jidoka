@@ -32,7 +32,6 @@ func (s *linkedSetup) finish(t *testing.T, job jobstore.Job, status runs.State, 
 	}
 }
 
-// merge merges the job's pull request on the forge, and lets the engine see it.
 func (s *linkedSetup) merge(t *testing.T, job jobstore.Job, sha string) {
 	t.Helper()
 	s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: 7, Merged: true, MergeSHA: sha, ChangedAt: s.clock.UTC()})

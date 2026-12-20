@@ -62,7 +62,6 @@ func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable 
 	address := listener.Addr().String()
 	_ = listener.Close()
 	c := &crashable{configPath: found.writeConfig(t, chosen, address)}
-	// The test reads the jobs from the database the control plane writes.
 	db, err := database.Open(filepath.Join(found.root, "jobs.db"))
 	if err != nil {
 		t.Fatal(err)

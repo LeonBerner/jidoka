@@ -39,9 +39,8 @@ type HoldoutOptions struct {
 	// PullRequest is the replayed job's merged pull request, JIDOKA_REPLAY_PR,
 	// or 0 when it has none.
 	PullRequest int
-	// Control is the control directory.
-	Control string
-	Log     io.Writer
+	Control     string
+	Log         io.Writer
 }
 
 // Holdout runs the replayed job's tests on the eval job's work. The held-out

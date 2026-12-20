@@ -71,7 +71,6 @@ func (s *Store) OnChange(hook func(job, run string)) { s.onChange = hook }
 // traced. Set it before the store is used, because it does not synchronise.
 func (s *Store) SetTracing(on bool) { s.tracing = on }
 
-// change is one job, and the run of it that changed, if any.
 type change struct{ job, run string }
 
 // transaction is one database transaction. The job statements run on it

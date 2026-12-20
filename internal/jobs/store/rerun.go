@@ -9,7 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// Again is how a person runs a job again.
 type Again struct {
 	// FromStep is the step to resume from, in the workspace the job's latest
 	// failed run saved there. Empty runs the whole pipeline again.

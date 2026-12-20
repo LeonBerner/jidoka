@@ -772,7 +772,6 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 					t.Fatalf("command error = %v, want runner.ErrOutputLimit", err)
 				}
 
-				// Reset call log and verify eventTailer stops after one overflow.
 				if err := os.WriteFile(callLog, nil, 0o600); err != nil {
 					t.Fatal(err)
 				}

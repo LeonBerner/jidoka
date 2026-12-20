@@ -399,7 +399,6 @@ func TestPostgresURLAndRedaction(t *testing.T) {
 	if strings.Contains(redactedMalformed, "p@ss") || strings.Contains(redactedMalformed, "word") || strings.Contains(redactedMalformed, "leak") {
 		t.Fatalf("RedactDatabaseURL malformed leaked secret: %q", redactedMalformed)
 	}
-	// Query-param password redaction, including malformed query encodings.
 	queryPass := "postgres://user@db.example.com/jidoka?password=topsecret&sslmode=require"
 	if got := RedactDatabaseURL(queryPass); strings.Contains(got, "topsecret") {
 		t.Fatalf("RedactDatabaseURL query password leaked: %q", got)

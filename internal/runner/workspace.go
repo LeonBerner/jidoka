@@ -704,7 +704,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				output.PushHeld = heldPush(workspace.Control)
 				output.UsageLimit = usageLimit(workspace.Control, result.ExitCode, limit, time.Now())
 			}
-			// Keep an explanation the failing step left in result.md.
 			if result.State == StateFailed || result.State == StateTimedOut {
 				if summary, readErr := readControlFile(workspace.Control, "result.md"); readErr == nil && summary != "" && summary != beforeResult {
 					output.Report = &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary, FailedStep: step.Name}

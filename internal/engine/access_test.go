@@ -262,7 +262,6 @@ func TestAnApprovalCoversOnlyTheHeadItWasGivenFor(t *testing.T) {
 	}
 }
 
-// A gate is not approved while the forge cannot say what the approval covers.
 func TestAGateIsNotApprovedForAHeadNobodyCanRead(t *testing.T) {
 	e, job := waitingForApproval(t)
 	fakeForge(e).BlobsFunc = func(context.Context, forge.RepoRef, string, []string) (string, map[string]string, error) {

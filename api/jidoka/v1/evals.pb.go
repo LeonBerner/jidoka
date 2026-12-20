@@ -282,8 +282,7 @@ type EvalPair struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// original_job_id is the past job.
 	OriginalJobId string `protobuf:"bytes,1,opt,name=original_job_id,json=originalJobId,proto3" json:"original_job_id,omitempty"`
-	// eval_job_id is the eval job.
-	EvalJobId string `protobuf:"bytes,2,opt,name=eval_job_id,json=evalJobId,proto3" json:"eval_job_id,omitempty"`
+	EvalJobId     string `protobuf:"bytes,2,opt,name=eval_job_id,json=evalJobId,proto3" json:"eval_job_id,omitempty"`
 	// trial is which of the job's replays in the eval the eval job is, from 1.
 	Trial         int32 `protobuf:"varint,3,opt,name=trial,proto3" json:"trial,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -594,8 +593,7 @@ func (x *CompareEvalsResponse) GetVerdicts() []*EvalVerdict {
 // EvalSummary is one eval in a comparison, over the jobs compared.
 type EvalSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name names the eval.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// trials adds up each trial that has an eval job, by trial number.
 	Trials []*EvalTrial `protobuf:"bytes,2,rep,name=trials,proto3" json:"trials,omitempty"`
 	// spend_per_job is the mean cost of the eval jobs that ended and reported
@@ -1191,8 +1189,7 @@ func (x *EvalComparison) GetTrial() int32 {
 // count only its first turn, as EvalTotals does.
 type EvalOutcome struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id names the job.
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// state is where the job is now. It is JOB_STATE_UNSPECIFIED when the job
 	// was deleted.
 	State JobState `protobuf:"varint,2,opt,name=state,proto3,enum=jidoka.v1.JobState" json:"state,omitempty"`

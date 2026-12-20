@@ -390,7 +390,6 @@ func eachAnswer(t *testing.T, p pull, watch Watch, now time.Time, visit func(*fa
 	walk(nil)
 }
 
-// autoMerge is the project's, as the control plane reads it.
 type handOff struct {
 	autoMerge bool
 	request   runnerv1.Ship

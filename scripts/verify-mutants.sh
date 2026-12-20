@@ -38,7 +38,6 @@ cleanup() {
 trap cleanup EXIT
 git worktree add --quiet --detach "$work/tree" "$snapshot"
 
-# run runs a check's command in the worktree, with its output in $work/out.
 run() {
   (cd "$work/tree" && bash -c "$1") >"$work/out" 2>&1
 }

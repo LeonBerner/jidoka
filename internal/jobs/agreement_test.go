@@ -34,9 +34,8 @@ func TestWhatAPersonDoesWithAPullRequestSettlesItsVerdict(t *testing.T) {
 	later := now.Add(time.Minute)
 	agreed, tooLoose, tooStrict := Agreement{Agreed: 1}, Agreement{TooLoose: 1}, Agreement{TooStrict: 1}
 	for _, test := range []struct {
-		name  string
-		event func(Job) Event
-		// allowed and held are what each verdict counts as.
+		name          string
+		event         func(Job) Event
 		allowed, held Agreement
 		waits         bool
 	}{

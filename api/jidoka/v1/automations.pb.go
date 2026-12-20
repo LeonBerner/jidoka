@@ -25,8 +25,7 @@ const (
 // Automation is one automation as the Automations page shows it.
 type Automation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name identifies the automation.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// spec is what the automation does and when.
 	Spec *AutomationSpec `protobuf:"bytes,2,opt,name=spec,proto3" json:"spec,omitempty"`
 	// next_due is when the schedule starts the automation next. It is unset for an
@@ -309,8 +308,7 @@ func (x *AutomationSpec) GetDailyBudget() *Budget {
 // LastJob is the job an automation started last and what it reported.
 type LastJob struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	Job   *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	// outcome is the last thing Jidoka said on the job, such as its summary. It
 	// is empty when it said nothing.
 	Outcome       string `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
@@ -362,7 +360,6 @@ func (x *LastJob) GetOutcome() string {
 	return ""
 }
 
-// ListAutomationsRequest has no fields.
 type ListAutomationsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -503,9 +500,8 @@ func (x *CreateAutomationRequest) GetSpec() *AutomationSpec {
 
 // CreateAutomationResponse is the automation that was saved.
 type CreateAutomationResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// automation is the saved automation.
-	Automation    *Automation `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -550,8 +546,7 @@ func (x *CreateAutomationResponse) GetAutomation() *Automation {
 // UpdateAutomationRequest names a saved automation and what it says from now.
 type UpdateAutomationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the automation's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// spec replaces everything the automation said.
 	Spec          *AutomationSpec `protobuf:"bytes,2,opt,name=spec,proto3" json:"spec,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -604,9 +599,8 @@ func (x *UpdateAutomationRequest) GetSpec() *AutomationSpec {
 
 // UpdateAutomationResponse is the automation as it is now.
 type UpdateAutomationResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// automation is the updated automation.
-	Automation    *Automation `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Automation    *Automation            `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -650,9 +644,8 @@ func (x *UpdateAutomationResponse) GetAutomation() *Automation {
 
 // DeleteAutomationRequest names the saved automation to remove.
 type DeleteAutomationRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the automation's name.
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -734,9 +727,8 @@ func (*DeleteAutomationResponse) Descriptor() ([]byte, []int) {
 // HostLabels is a list of host labels, so a request can tell an empty list from
 // no list.
 type HostLabels struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// labels names the host labels.
-	Labels        []string `protobuf:"bytes,1,rep,name=labels,proto3" json:"labels,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Labels        []string               `protobuf:"bytes,1,rep,name=labels,proto3" json:"labels,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -831,8 +823,7 @@ func (x *PipelineInputValues) GetValues() map[string]string {
 // empty value means the pipeline chooses.
 type RunAutomationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the automation's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// prompt replaces the automation's prompt. It must not be empty.
 	Prompt *string `protobuf:"bytes,2,opt,name=prompt,proto3,oneof" json:"prompt,omitempty"`
 	// repository replaces the automation's repository. It must be connected.

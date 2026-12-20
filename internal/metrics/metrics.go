@@ -35,7 +35,6 @@ type Meter interface {
 // in the order it names them. Any other number of values panics.
 type Counter interface {
 	Inc(labels ...string)
-	// Add adds n, such as the tokens of one agent.
 	Add(n uint64, labels ...string)
 }
 

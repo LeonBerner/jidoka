@@ -49,7 +49,6 @@ export function runnerNeeds(harnesses: readonly string[] = [], labels: readonly 
 // AgentChoice is what an agent runs on. Most agents leave the effort and advisor out.
 export type AgentChoice = Pick<AgentRef, "harness" | "model"> & Partial<Pick<AgentRef, "effort" | "advisor">>;
 
-// agentOptions are the options an agent sets beyond its model.
 export function agentOptions({ effort, advisor }: Partial<Pick<AgentRef, "effort" | "advisor">>): string[] {
   return [effort, advisor && `advisor ${advisor}`].filter(option => !!option) as string[];
 }
@@ -63,7 +62,6 @@ export function agentTitle(agent: AgentChoice & Pick<AgentRef, "name">): string 
   return [`Agent ${agent.name}`, `on ${harnessLabel(agent.harness)}`, `model ${agent.model || "the harness default"}`, agent.effort && `effort ${agent.effort}`, agent.advisor && `advisor ${agent.advisor}`].filter(Boolean).join(", ");
 }
 
-// agentKey tells one way to run an agent from another.
 export function agentKey(agent: AgentChoice & Pick<AgentRef, "name">): string {
   return [agent.name, agent.harness, agent.model, agent.effort, agent.advisor].join("\u0000");
 }

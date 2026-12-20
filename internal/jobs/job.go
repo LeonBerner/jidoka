@@ -189,7 +189,6 @@ type Job struct {
 	// it waits for nothing, or for a backoff.
 	UsageLimit *Limit `json:"-"`
 
-	// Gate is the gate the job waits at, or how its last gate was resolved.
 	Gate *Gate `json:"gate,omitempty"`
 	// RemainingTimeoutMillis is the run timeout left across a gate pause.
 	// Nil means the whole timeout applies.
@@ -258,7 +257,6 @@ func (j Job) judge(head string) Job {
 	return j
 }
 
-// leaveGate clears the gate the job waited at and keeps how its last gate was resolved.
 func (j Job) leaveGate() Job {
 	if j.Gate == nil {
 		return j

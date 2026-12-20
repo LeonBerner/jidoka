@@ -2,7 +2,6 @@ package forge
 
 import "errors"
 
-// ErrNoCheckOutput means the forge has nothing that the check printed.
 var ErrNoCheckOutput = errors.New("the forge has no output for this check")
 
 // ErrCannotRerun means the forge cannot run the check again: it has no way

@@ -94,8 +94,6 @@ func (e *Engine) refusedForBudget(ctx context.Context, runID string, job jobstor
 	return false, nil
 }
 
-// refuseOverBudget ends a claimed run before it starts, failing its job as
-// over budget.
 func (e *Engine) refuseOverBudget(ctx context.Context, runID string, over *runnerv1.OverBudget) error {
 	ended := jobs.RunEnded{Refused: "Over budget.", OverBudget: over}
 	job, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, ended, nil, nil)

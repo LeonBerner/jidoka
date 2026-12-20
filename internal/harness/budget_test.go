@@ -141,7 +141,6 @@ func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 	}
 }
 
-// The budget is the step's, so what an earlier agent in the step spent counts.
 func TestAnEarlierAgentInTheStepCountsAgainstTheBudget(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), UsageFile)
 	writeUsage(usagePath, Usage{Tokens: 900})

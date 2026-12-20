@@ -544,8 +544,6 @@ export const RemoveProjectResponseSchema: GenMessage<RemoveProjectResponse> = /*
   messageDesc(file_jidoka_v1_setup, 16);
 
 /**
- * ListRepositoriesRequest has no fields.
- *
  * @generated from message jidoka.v1.ListRepositoriesRequest
  */
 export type ListRepositoriesRequest = Message<"jidoka.v1.ListRepositoriesRequest"> & {
@@ -830,8 +828,6 @@ export const RepositoryAccessSchema: GenMessage<RepositoryAccess> = /*@__PURE__*
   messageDesc(file_jidoka_v1_setup, 23);
 
 /**
- * GetLinearSettingsRequest has no fields.
- *
  * @generated from message jidoka.v1.GetLinearSettingsRequest
  */
 export type GetLinearSettingsRequest = Message<"jidoka.v1.GetLinearSettingsRequest"> & {

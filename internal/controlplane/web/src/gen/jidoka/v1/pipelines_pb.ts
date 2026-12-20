@@ -18,8 +18,6 @@ export const file_jidoka_v1_pipelines: GenFile = /*@__PURE__*/
   fileDesc("ChlqaWRva2EvdjEvcGlwZWxpbmVzLnByb3RvEglqaWRva2EudjEiFgoUTGlzdFBpcGVsaW5lc1JlcXVlc3QijAEKFUxpc3RQaXBlbGluZXNSZXNwb25zZRImCglwaXBlbGluZXMYASADKAsyEy5qaWRva2EudjEuUGlwZWxpbmUSGAoQZGVmYXVsdF9waXBlbGluZRgCIAEoCRIxCg9mYWN0b3J5X3VwZGF0ZXMYAyADKAsyGC5qaWRva2EudjEuRmFjdG9yeVVwZGF0ZSK+AgoIUGlwZWxpbmUSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIPCgdleHRlbmRzGAMgASgJEg8KB2hhcm5lc3MYBCABKAkSDQoFbW9kZWwYBSABKAkSDgoGZWZmb3J0GAsgASgJEg8KB2Fkdmlzb3IYDCABKAkSDwoHcnVuc19vbhgGIAMoCRIqCgd0aW1lb3V0GAcgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEigKBmlucHV0cxgIIAMoCzIYLmppZG9rYS52MS5QaXBlbGluZUlucHV0EiwKCG9uX21lcmdlGAkgAygLMhouamlkb2thLnYxLlBpcGVsaW5lVHJpZ2dlchIoCgVzdGVwcxgKIAMoCzIZLmppZG9rYS52MS5TdGVwRGVmaW5pdGlvbiJgCg1QaXBlbGluZUlucHV0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSGgoNZGVmYXVsdF92YWx1ZRgDIAEoCUgAiAEBQhAKDl9kZWZhdWx0X3ZhbHVlIrgBCg9QaXBlbGluZVRyaWdnZXISEAoIcGlwZWxpbmUYASABKAkSNgoGaW5wdXRzGAIgAygLMiYuamlkb2thLnYxLlBpcGVsaW5lVHJpZ2dlci5JbnB1dHNFbnRyeRIMCgRmcm9tGAMgASgJEhEKCXBpcGVsaW5lcxgEIAMoCRILCgNtYXgYBSABKAUaLQoLSW5wdXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKlAgoOU3RlcERlZmluaXRpb24SDAoEbmFtZRgBIAEoCRILCgNydW4YAiABKAkSIQoEZ2F0ZRgDIAEoCzITLmppZG9rYS52MS5TdGVwR2F0ZRIrCgd0cmlnZ2VyGAQgASgLMhouamlkb2thLnYxLlBpcGVsaW5lVHJpZ2dlchImCgdzY3JpcHRzGAUgAygLMhUuamlkb2thLnYxLlN0ZXBTY3JpcHQSKgoHdGltZW91dBgGIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIvCgxpZGxlX3RpbWVvdXQYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SIwoGYWdlbnRzGAggAygLMhMuamlkb2thLnYxLkFnZW50UmVmIlgKCFN0ZXBHYXRlEg8KB21lc3NhZ2UYASABKAkSKgoHdGltZW91dBgCIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIPCgdkZXRhaWxzGAMgASgJIisKClN0ZXBTY3JpcHQSDAoEcGF0aBgBIAEoCRIPCgdjb250ZW50GAIgASgJIksKDUZhY3RvcnlVcGRhdGUSDAoEcGF0aBgBIAEoCRIsCgZzdGF0dXMYAiABKA4yHC5qaWRva2EudjEuRmFjdG9yeUZpbGVTdGF0dXMiDwoNUmVsb2FkUmVxdWVzdCJkCg5SZWxvYWRSZXNwb25zZRIPCgdjaGFuZ2VkGAEgAygJEhYKDnJlc3RhcnRfbmVlZGVkGAIgAygJEhcKD2ZhY3Rvcnlfd2FybmluZxgDIAEoCRIQCgh3YXJuaW5ncxgEIAMoCSIaChhHZXRGYWN0b3J5Q2hhbmdlc1JlcXVlc3QimQEKGUdldEZhY3RvcnlDaGFuZ2VzUmVzcG9uc2USKwoFZmlsZXMYASADKAsyHC5qaWRva2EudjEuRmFjdG9yeUZpbGVDaGFuZ2USDwoHcHJvYmxlbRgCIAEoCRIRCglwaXBlbGluZXMYAyADKAkSEQoJY2FuZGlkYXRlGAQgASgJEhgKEHJlc3RhcnRfdG9fYXBwbHkYBSABKAgicgoRRmFjdG9yeUZpbGVDaGFuZ2USDAoEcGF0aBgBIAEoCRIuCgRraW5kGAIgASgOMiAuamlkb2thLnYxLkZhY3RvcnlGaWxlQ2hhbmdlS2luZBIMCgRkaWZmGAMgASgJEhEKCXRvb19sYXJnZRgEIAEoCCrgAQoRRmFjdG9yeUZpbGVTdGF0dXMSIwofRkFDVE9SWV9GSUxFX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0ZBQ1RPUllfRklMRV9TVEFUVVNfQ1VSUkVOVBABEiIKHkZBQ1RPUllfRklMRV9TVEFUVVNfQ1VTVE9NSVpFRBACEiAKHEZBQ1RPUllfRklMRV9TVEFUVVNfT1VUREFURUQQAxIeChpGQUNUT1JZX0ZJTEVfU1RBVFVTX0VESVRFRBAEEh8KG0ZBQ1RPUllfRklMRV9TVEFUVVNfTUlTU0lORxAFKrEBChVGYWN0b3J5RmlsZUNoYW5nZUtpbmQSKAokRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX1VOU1BFQ0lGSUVEEAASIgoeRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX0FEREVEEAESJAogRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX1JFTU9WRUQQAhIkCiBGQUNUT1JZX0ZJTEVfQ0hBTkdFX0tJTkRfQ0hBTkdFRBADMqgCCg9QaXBlbGluZVNlcnZpY2USXwoNTGlzdFBpcGVsaW5lcxIfLmppZG9rYS52MS5MaXN0UGlwZWxpbmVzUmVxdWVzdBogLmppZG9rYS52MS5MaXN0UGlwZWxpbmVzUmVzcG9uc2UiC5ACAYi1GAKYtRgBEkcKBlJlbG9hZBIYLmppZG9rYS52MS5SZWxvYWRSZXF1ZXN0Ghkuamlkb2thLnYxLlJlbG9hZFJlc3BvbnNlIgiItRgEmLUYARJrChFHZXRGYWN0b3J5Q2hhbmdlcxIjLmppZG9rYS52MS5HZXRGYWN0b3J5Q2hhbmdlc1JlcXVlc3QaJC5qaWRva2EudjEuR2V0RmFjdG9yeUNoYW5nZXNSZXNwb25zZSILkAIBiLUYApi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_duration, file_jidoka_v1_access, file_jidoka_v1_runners]);
 
 /**
- * ListPipelinesRequest has no fields.
- *
  * @generated from message jidoka.v1.ListPipelinesRequest
  */
 export type ListPipelinesRequest = Message<"jidoka.v1.ListPipelinesRequest"> & {
@@ -183,8 +181,6 @@ export const PipelineSchema: GenMessage<Pipeline> = /*@__PURE__*/
  */
 export type PipelineInput = Message<"jidoka.v1.PipelineInput"> & {
   /**
-   * name is the input's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -274,8 +270,6 @@ export const PipelineTriggerSchema: GenMessage<PipelineTrigger> = /*@__PURE__*/
  */
 export type StepDefinition = Message<"jidoka.v1.StepDefinition"> & {
   /**
-   * name is the step's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -393,8 +387,6 @@ export type StepScript = Message<"jidoka.v1.StepScript"> & {
   path: string;
 
   /**
-   * content is the file's text.
-   *
    * @generated from field: string content = 2;
    */
   content: string;
@@ -436,8 +428,6 @@ export const FactoryUpdateSchema: GenMessage<FactoryUpdate> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_pipelines, 8);
 
 /**
- * ReloadRequest has no fields.
- *
  * @generated from message jidoka.v1.ReloadRequest
  */
 export type ReloadRequest = Message<"jidoka.v1.ReloadRequest"> & {
@@ -497,8 +487,6 @@ export const ReloadResponseSchema: GenMessage<ReloadResponse> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_pipelines, 10);
 
 /**
- * GetFactoryChangesRequest has no fields.
- *
  * @generated from message jidoka.v1.GetFactoryChangesRequest
  */
 export type GetFactoryChangesRequest = Message<"jidoka.v1.GetFactoryChangesRequest"> & {

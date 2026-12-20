@@ -32,8 +32,8 @@ type Assignment struct {
 	// Repo names the repository directly (owner/name) for trackers that live
 	// inside a repository, such as GitHub Issues.
 	Repo string
-	// Labels are the issue's labels. A pipeline:<name> label put on by someone
-	// who may start jobs overrides the source's configured default pipeline.
+	// A pipeline:<name> label put on by someone who may start jobs overrides
+	// the source's configured default pipeline.
 	Labels []Label
 	// Actor is who made the assignment. An assignment by nobody known is ignored.
 	Actor User
@@ -81,9 +81,8 @@ type Reply struct {
 	// Key is the issue's assignment key, such as linear:<issue id>.
 	Key string
 	// ID is the tracker's ID for the comment. One comment is added once.
-	ID    string
-	Issue string
-	// Author is who wrote the comment.
+	ID        string
+	Issue     string
 	Author    User
 	Body      string
 	CreatedAt time.Time

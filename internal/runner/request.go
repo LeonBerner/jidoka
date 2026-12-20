@@ -108,7 +108,6 @@ func EndedState(ctx context.Context) State {
 
 var ErrNoForgeToken = errors.New("no forge token: give the control plane a GitHub App (github.app), or set GH_TOKEN on the runner")
 
-// Tokens are what a run's steps reach its forges with.
 type Tokens struct {
 	// Forge is the token for the run's repository, as RunToken finds it.
 	Forge string

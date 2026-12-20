@@ -122,10 +122,9 @@ var (
 	// ErrNoStepToken means the forge mints no tokens, so a run uses the
 	// runner's own credentials.
 	ErrNoStepToken = errors.New("the forge mints no step tokens")
-	// ErrNoIdentity means the forge has no bot account of its own.
-	ErrNoIdentity = errors.New("the forge has no bot identity")
-	ErrNoForge    = errors.New("no forge is configured for this host")
-	ErrNoFile     = errors.New("the commit has no such file")
+	ErrNoIdentity  = errors.New("the forge has no bot identity")
+	ErrNoForge     = errors.New("no forge is configured for this host")
+	ErrNoFile      = errors.New("the commit has no such file")
 )
 
 type Forges map[string]Forge
@@ -249,7 +248,6 @@ type Issue struct {
 	IsPR  bool
 }
 
-// TokenScope is what a step token may do.
 type TokenScope string
 
 const (

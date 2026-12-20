@@ -7,7 +7,6 @@ import { ProjectSource, type Project } from "@/gen/jidoka/v1/setup_pb";
 import { budgetFields, readOptionalBudget, type BudgetInit } from "../budget";
 import { budgetAmount } from "../job/over-budget";
 
-// dailyBudgetLine says what a daily budget lets a day's runs spend.
 export function dailyBudgetLine(budget?: Budget): string {
   const units = [
     budget?.tokens !== undefined && budgetAmount("tokens", Number(budget.tokens)),

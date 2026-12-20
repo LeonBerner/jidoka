@@ -103,7 +103,6 @@ func (e *Engine) hidesIssueOf(ctx context.Context, project, home string) (bool, 
 	return false, ""
 }
 
-// private says not everyone can read repo, as its forge says.
 func (e *Engine) private(ctx context.Context, repo string) (bool, error) {
 	ctx, done := context.WithTimeout(ctx, homeReadTimeout)
 	defer done()
@@ -122,7 +121,6 @@ func (e *Engine) private(ctx context.Context, repo string) (bool, error) {
 	return found.Private, nil
 }
 
-// withLinks sets how a run's pull request names its issue and its parent job.
 func (e *Engine) withLinks(ctx context.Context, request *runnerv1.RunRequest, job jobstore.Job, pipeline factory.Pipeline) error {
 	issue, partOf, err := e.issueLinks(ctx, job, pipeline)
 	if err != nil {
@@ -152,7 +150,6 @@ func (e *Engine) workJobs(ctx context.Context, planner jobstore.Job) ([]jobstore
 	return work, nil
 }
 
-// maxWorkJobs bounds the jobs of one piece of work that Jidoka reads.
 const maxWorkJobs = 500
 
 // sendWork runs after a linked job's pull request merged. It looks whether the
@@ -246,7 +243,6 @@ func (e *Engine) workDone(ctx context.Context, repo string, work []jobstore.Job)
 	return fmt.Sprintf("All %d %s of this work have merged:\n\n%s\n\nJidoka leaves this issue open: close it when nothing is missing.\n", merged, noun, strings.Join(lines, "\n")), nil
 }
 
-// oneLine is text on one line, for a list item.
 func oneLine(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }

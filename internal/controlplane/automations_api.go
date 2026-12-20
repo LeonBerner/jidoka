@@ -282,7 +282,6 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	}, nil
 }
 
-// overrideOf reads the override a request or an automation sets.
 func overrideOf(message interface {
 	GetHarness() string
 	GetModel() string

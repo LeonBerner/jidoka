@@ -113,7 +113,6 @@ message StartEvalResponse {
 message EvalPair {
   // original_job_id is the past job.
   string original_job_id = 1;
-  // eval_job_id is the eval job.
   string eval_job_id = 2;
   // trial is which of the job's replays in the eval the eval job is, from 1.
   int32 trial = 3;
@@ -156,7 +155,6 @@ message CompareEvalsResponse {
 
 // EvalSummary is one eval in a comparison, over the jobs compared.
 message EvalSummary {
-  // name names the eval.
   string name = 1;
   // trials adds up each trial that has an eval job, by trial number.
   repeated EvalTrial trials = 2;
@@ -289,7 +287,6 @@ message EvalComparison {
 // EvalOutcome is what one job did. Its tokens, cost, merge gate and run time
 // count only its first turn, as EvalTotals does.
 message EvalOutcome {
-  // job_id names the job.
   string job_id = 1;
   // state is where the job is now. It is JOB_STATE_UNSPECIFIED when the job
   // was deleted.

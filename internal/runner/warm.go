@@ -116,8 +116,7 @@ type WarmStart struct {
 	Key     string
 	// Branch and Commit are what its clone was built at, when it has one.
 	Branch, Commit string
-	// Took is how long a build for this run took.
-	Took time.Duration
+	Took           time.Duration
 	// Reason says why a cold run started empty.
 	Reason string
 }

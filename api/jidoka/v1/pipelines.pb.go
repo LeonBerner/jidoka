@@ -149,7 +149,6 @@ func (FactoryFileChangeKind) EnumDescriptor() ([]byte, []int) {
 	return file_jidoka_v1_pipelines_proto_rawDescGZIP(), []int{1}
 }
 
-// ListPipelinesRequest has no fields.
 type ListPipelinesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -409,8 +408,7 @@ func (x *Pipeline) GetSteps() []*StepDefinition {
 // PipelineInput is one input a pipeline asks a job for.
 type PipelineInput struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the input's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// description says what to put in it.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// default_value is the value a job gets when it gives none. It is unset for an
@@ -562,8 +560,7 @@ func (x *PipelineTrigger) GetMax() int32 {
 // scripts it names.
 type StepDefinition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the step's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// run is the shell command the step runs, without its trailing newline. It is
 	// empty for a gate or a trigger.
 	Run string `protobuf:"bytes,2,opt,name=run,proto3" json:"run,omitempty"`
@@ -743,8 +740,7 @@ func (x *StepGate) GetDetails() string {
 type StepScript struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// path is the file's path, relative to the factory directory.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// content is the file's text.
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	Content       string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -849,7 +845,6 @@ func (x *FactoryUpdate) GetStatus() FactoryFileStatus {
 	return FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED
 }
 
-// ReloadRequest has no fields.
 type ReloadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -963,7 +958,6 @@ func (x *ReloadResponse) GetWarnings() []string {
 	return nil
 }
 
-// GetFactoryChangesRequest has no fields.
 type GetFactoryChangesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

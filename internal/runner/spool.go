@@ -21,8 +21,7 @@ type Spool struct {
 	lineLimit int
 	fileLimit int64
 	written   int64
-	// last is the sequence of the last event kept.
-	last int64
+	last      int64
 	// partial is a line that the stream did not end yet.
 	partial []byte
 	// skip drops the bytes up to the next newline: a new stream can start in

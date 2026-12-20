@@ -165,10 +165,8 @@ type Engine struct {
 	recheck time.Duration
 	// jobChanged, when set, hears of each job the engine changed outside the
 	// job's workflow, so the durable orchestrator wakes the workflow.
-	jobChanged func(jobID string)
-	comments   commentReads
-	// warm remembers each repository's setup, and warmTimeout bounds reading
-	// it for a run.
+	jobChanged  func(jobID string)
+	comments    commentReads
 	warm        warmReads
 	warmTimeout time.Duration
 }

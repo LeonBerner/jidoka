@@ -21,7 +21,6 @@ import (
 // ErrNoPerson is what People returns for someone who is not a team member.
 var ErrNoPerson = errors.New("no such team member")
 
-// Person is a team member, as far as this package needs to know them.
 type Person struct {
 	ID   string
 	Name string
@@ -34,9 +33,7 @@ type Person struct {
 	Accounts map[string]forge.Account
 }
 
-// People finds team members.
 type People interface {
-	// Person is the member with that ID.
 	Person(ctx context.Context, id string) (Person, error)
 	// Holder is the member linked to the account with that ID on host.
 	Holder(ctx context.Context, host, accountID string) (Person, error)
@@ -63,7 +60,6 @@ type Request struct {
 	Quiet bool
 }
 
-// Refusal is a request that was not let through, and why.
 type Refusal struct {
 	Request
 	// Who is whom the refusal is about, as the audit log names them.
@@ -106,7 +102,6 @@ func Permanent(err error) bool {
 // repeatQuiet is how long a repeated refusal is kept out of the audit log.
 const repeatQuiet = time.Hour
 
-// Checker answers requests.
 type Checker struct {
 	People People
 	// Forges are the forges as they are configured now.

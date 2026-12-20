@@ -14,8 +14,6 @@ export const file_jidoka_v1_agents: GenFile = /*@__PURE__*/
   fileDesc("ChZqaWRva2EvdjEvYWdlbnRzLnByb3RvEglqaWRva2EudjEiEwoRTGlzdEFnZW50c1JlcXVlc3QiNgoSTGlzdEFnZW50c1Jlc3BvbnNlEiAKBmFnZW50cxgBIAMoCzIQLmppZG9rYS52MS5BZ2VudCKaAQoFQWdlbnQSDAoEbmFtZRgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgHIAEoCRIPCgdhZHZpc29yGAggASgJEg8KB2NvbW1hbmQYBCABKAkSDgoGcHJvbXB0GAUgASgJEiEKBHVzZXMYBiADKAsyEy5qaWRva2EudjEuQWdlbnRVc2UiawoIQWdlbnRVc2USEAoIcGlwZWxpbmUYASABKAkSDAoEc3RlcBgCIAEoCRIPCgdoYXJuZXNzGAMgASgJEg0KBW1vZGVsGAQgASgJEg4KBmVmZm9ydBgFIAEoCRIPCgdhZHZpc29yGAYgASgJMmYKDEFnZW50U2VydmljZRJWCgpMaXN0QWdlbnRzEhwuamlkb2thLnYxLkxpc3RBZ2VudHNSZXF1ZXN0Gh0uamlkb2thLnYxLkxpc3RBZ2VudHNSZXNwb25zZSILkAIBiLUYApi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_jidoka_v1_access]);
 
 /**
- * ListAgentsRequest has no fields.
- *
  * @generated from message jidoka.v1.ListAgentsRequest
  */
 export type ListAgentsRequest = Message<"jidoka.v1.ListAgentsRequest"> & {
@@ -138,8 +136,6 @@ export type AgentUse = Message<"jidoka.v1.AgentUse"> & {
   pipeline: string;
 
   /**
-   * step is the step's name.
-   *
    * @generated from field: string step = 2;
    */
   step: string;

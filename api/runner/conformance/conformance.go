@@ -59,10 +59,8 @@ type check struct {
 	*testing.T
 	plane     *plane
 	heartbeat time.Duration
-	// secret is Options.SecretVariable.
-	secret string
-	// triggers is Options.TriggerSteps.
-	triggers bool
+	secret    string
+	triggers  bool
 	// start launches the runner, after the case sets up its plane.
 	start func()
 }

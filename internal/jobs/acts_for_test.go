@@ -63,8 +63,6 @@ func TestAJobActsForWhoeverLastRanIt(t *testing.T) {
 	}
 }
 
-// The run an approval starts needs the branch to be where it was. A retry of
-// that run, and any other run, does not.
 func TestOnlyTheRunAnApprovalStartsNeedsTheApprovedHead(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	approved, _, err := Decide(Job{State: Waiting, Gate: &Gate{Step: "approve"}}, GateApproved{By: "ann", NextStep: "push", CheckpointRun: "r", Head: "abc"}, now)

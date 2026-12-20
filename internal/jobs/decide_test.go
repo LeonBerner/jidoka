@@ -443,7 +443,6 @@ func btoi(b bool) int {
 	return 0
 }
 
-// The job span's row follows its children's.
 func TestTheRunSubtreeIsSentBeforeTheJobSpan(t *testing.T) {
 	_, effects, err := Decide(Job{State: Working, TraceID: traceID, UpdatedAt: t0}, RunEnded{Run: "run_9", Status: runs.Failed}, now)
 	if err != nil {

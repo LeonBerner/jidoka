@@ -121,8 +121,6 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 	return plane, nil
 }
 
-// isLoopbackHost reports whether host names this machine: localhost or a
-// loopback address.
 func isLoopbackHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true

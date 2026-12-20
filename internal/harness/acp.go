@@ -32,7 +32,6 @@ type acpAdapter struct {
 	program string
 	args    []string
 	title   string
-	// harness is the agent's harness, which a usage limit names.
 	harness string
 	// signIn is the program a person signs in to on the runner, as Jidoka
 	// never signs an agent in.

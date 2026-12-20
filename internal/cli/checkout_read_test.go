@@ -188,7 +188,6 @@ func TestCheckoutTakesRepositoriesOnlyWithRead(t *testing.T) {
 	}
 }
 
-// An agent in a repository that is nobody's home hears nothing of projects.
 func TestAnAgentOutsideAHomeIsToldOfNoProjects(t *testing.T) {
 	t.Setenv(runnerv1.ReadReposEnv, "")
 	t.Setenv(runnerv1.UnreadableReposEnv, "")

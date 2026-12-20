@@ -105,7 +105,6 @@ func (c calls) measureTracker(t tracker.Tracker) tracker.Tracker {
 	return measuredTracker{next: t, calls: c.tracker, service: t.Name()}
 }
 
-// measurePollers has each poller's tracker measured.
 func (c calls) measurePollers(pollers []*sources.Poller) {
 	for _, poller := range pollers {
 		if poller != nil && poller.Tracker != nil {

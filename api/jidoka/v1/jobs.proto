@@ -185,7 +185,6 @@ enum RunState {
   RUN_STATE_UNSPECIFIED = 0;
   // RUN_STATE_QUEUED means no runner took the run yet.
   RUN_STATE_QUEUED = 1;
-  // RUN_STATE_RUNNING means a runner runs it.
   RUN_STATE_RUNNING = 2;
   // RUN_STATE_WAITING means it stopped at an approval gate.
   RUN_STATE_WAITING = 3;
@@ -208,11 +207,8 @@ enum StepState {
   STEP_STATE_UNSPECIFIED = 0;
   // STEP_STATE_PENDING means the step did not start and the run is not over.
   STEP_STATE_PENDING = 1;
-  // STEP_STATE_RUNNING means the step runs now.
   STEP_STATE_RUNNING = 2;
-  // STEP_STATE_SUCCEEDED means the step passed.
   STEP_STATE_SUCCEEDED = 3;
-  // STEP_STATE_FAILED means the step failed.
   STEP_STATE_FAILED = 4;
   // STEP_STATE_SKIPPED means the step did not run, or an earlier run already
   // did it.
@@ -291,11 +287,8 @@ enum MergeRisk {
   // MERGE_RISK_UNSPECIFIED means the merge gate did not run, or said something
   // this version does not know.
   MERGE_RISK_UNSPECIFIED = 0;
-  // MERGE_RISK_LOW means a low risk.
   MERGE_RISK_LOW = 1;
-  // MERGE_RISK_MEDIUM means a medium risk.
   MERGE_RISK_MEDIUM = 2;
-  // MERGE_RISK_HIGH means a high risk.
   MERGE_RISK_HIGH = 3;
 }
 
@@ -403,7 +396,6 @@ message ListJobsRequest {
   string source = 2;
   // states keeps the jobs in any of these states.
   repeated JobState states = 3;
-  // sort orders the jobs.
   JobSort sort = 4;
   // view says how to shape the answer.
   JobListView view = 5;
@@ -455,7 +447,6 @@ message JobCounts {
   // done is the jobs that ended well, or have a pull request that is not merged
   // yet.
   int32 done = 4;
-  // failed is the jobs that failed.
   int32 failed = 5;
   // needs_person is the jobs paused at a gate or holding a pull request for a
   // person.
@@ -466,7 +457,6 @@ message JobCounts {
 
 // GetJobRequest names the job.
 message GetJobRequest {
-  // job_id identifies the job.
   string job_id = 1;
 }
 
@@ -475,7 +465,6 @@ message GetJobResponse {
   reserved 6, 7, 10;
   reserved "waiting_for_harnesses", "waiting_for_labels", "waiting_for_isolation";
 
-  // job is the job.
   Job job = 1;
   // history is what happened on the job, oldest first.
   repeated HistoryEntry history = 2;
@@ -630,18 +619,15 @@ message Job {
   reserved 20;
   reserved "waiting_for_project_cap";
 
-  // id identifies the job.
   string id = 1;
   // title is a short name for the work.
   string title = 2;
-  // state is where the job is.
   JobState state = 3;
   // repository is the repository the job works on, as "owner/name".
   string repository = 4;
   // base_branch is the branch the pull request is based on. It is empty for the
   // repository's default branch.
   string base_branch = 5;
-  // pipeline is the pipeline the job runs.
   string pipeline = 6;
   // harness is the harness the job asked for in place of its pipeline's. It is
   // empty when the pipeline's agents choose.
@@ -668,9 +654,7 @@ message Job {
   string source_url = 12;
   // created_by is the name of the person or token that started the job.
   string created_by = 13;
-  // created_at is when the job was created.
   google.protobuf.Timestamp created_at = 14;
-  // updated_at is when the job last changed.
   google.protobuf.Timestamp updated_at = 15;
   // gate is the approval gate the job waits at, or the last one it passed. It
   // is unset when the job never reached a gate.
@@ -783,7 +767,6 @@ message PullRequest {
 
 // MergeGate is the merge gate's judgment of a job's pull request.
 message MergeGate {
-  // decision is what the merge gate decided.
   MergeDecision decision = 1;
   // risk is how risky it judged the pull request.
   MergeRisk risk = 2;
@@ -795,13 +778,10 @@ message MergeGate {
 message HistoryEntry {
   // id orders the entries of a job.
   int64 id = 1;
-  // kind is where the entry came from.
   HistoryKind kind = 2;
   // author is who or what wrote it.
   string author = 3;
-  // body is its text.
   string body = 4;
-  // created_at is when it was written.
   google.protobuf.Timestamp created_at = 5;
   // consumed_by_run is the run that read it as input. It is empty when no run
   // did.
@@ -811,9 +791,7 @@ message HistoryEntry {
 // Run is one go at a job's pipeline on a runner. A rerun, and the carrying on
 // after an approved gate, are runs of their own.
 message Run {
-  // id identifies the run.
   string id = 1;
-  // state is where the run is.
   RunState state = 2;
   // harness is the agent harness the run used.
   string harness = 3;
@@ -872,7 +850,6 @@ message Run {
 message RunRoute {
   // playbook names the playbook, as its file in skills/core/playbooks does.
   string playbook = 1;
-  // playbook_title is the playbook's title.
   string playbook_title = 2;
   // reason says why the playbook fit the job.
   string reason = 3;
@@ -890,7 +867,6 @@ message RoutePrinciple {
   // name names the principle, as its file in skills/core/references/principles
   // does.
   string name = 1;
-  // title is the principle's title.
   string title = 2;
 }
 
@@ -908,9 +884,7 @@ message RunReport {
 message StepResult {
   // name is the step's name in the pipeline.
   string name = 1;
-  // kind is what the step does.
   StepKind kind = 2;
-  // state is where the step is.
   StepState state = 3;
   // resumed is true when the step was skipped because an earlier run already
   // did it, and this run carried on from after it.
@@ -924,7 +898,6 @@ message StepResult {
   // cost_unknown is true when an agent in the step reported no cost, so
   // cost_usd is only part of what the step spent.
   bool cost_unknown = 7;
-  // duration is how long the step took.
   google.protobuf.Duration duration = 8;
   // error says why the step failed. It is empty when it did not.
   string error = 9;
@@ -954,7 +927,6 @@ message ToolRepeat {
 
 // PipelineStep is a step of a job's pipeline, before any run does it.
 message PipelineStep {
-  // name is the step's name.
   string name = 1;
   // agents are the agents the step runs, from the factory as it is now.
   repeated AgentRef agents = 2;
@@ -982,16 +954,12 @@ message JobFigures {
 
 // ChildJob is a job another job started, with where its pipeline is.
 message ChildJob {
-  // id identifies the child job.
   string id = 1;
-  // pipeline is the pipeline the child runs.
   string pipeline = 2;
-  // state is where the child is.
   JobState state = 3;
   // waits_for_checks is true while the child's pull request waits for its
   // checks, and Jidoka merges it when they pass.
   bool waits_for_checks = 4;
-  // title is the child's title.
   string title = 5;
   // runner is the name of the runner that took the child's latest run. It is
   // empty before one did.
@@ -1029,7 +997,6 @@ message ChildJob {
 message ChecksSummary {
   // passed counts the checks that passed or were skipped.
   int32 passed = 1;
-  // failed counts the checks that failed.
   int32 failed = 2;
   // pending counts the checks still running or queued.
   int32 pending = 3;
@@ -1088,9 +1055,7 @@ message PlannedJob {
 
 // ChildStep is where one step of a child job's pipeline is.
 message ChildStep {
-  // name is the step's name.
   string name = 1;
-  // state is where the step is.
   StepState state = 2;
   // duration is how long the step took. It is unset when no time was recorded.
   google.protobuf.Duration duration = 3;
@@ -1100,19 +1065,16 @@ message ChildStep {
 
 // CancelJobRequest names the job to cancel.
 message CancelJobRequest {
-  // job_id identifies the job.
   string job_id = 1;
 }
 
 // CancelJobResponse is the job after it was cancelled.
 message CancelJobResponse {
-  // job is the job.
   Job job = 1;
 }
 
 // RerunJobRequest names the job to run again.
 message RerunJobRequest {
-  // job_id identifies the job.
   string job_id = 1;
   // from_step is the step to carry on from, in a workspace saved at that step.
   // It is empty to run the whole pipeline again. The latest run must have a
@@ -1131,13 +1093,11 @@ message RerunJobRequest {
 
 // RerunJobResponse is the job as it starts again.
 message RerunJobResponse {
-  // job is the job.
   Job job = 1;
 }
 
 // ReplyJobRequest is a note for a job's next run.
 message ReplyJobRequest {
-  // job_id identifies the job.
   string job_id = 1;
   // message is the note, which the next run reads in the job's log. It is
   // required, and at most 4096 bytes.
@@ -1146,13 +1106,11 @@ message ReplyJobRequest {
 
 // ReplyJobResponse is the job after the reply.
 message ReplyJobResponse {
-  // job is the job.
   Job job = 1;
 }
 
 // ApproveGateRequest names the job whose gate to approve.
 message ApproveGateRequest {
-  // job_id identifies the job.
   string job_id = 1;
   // reason says why. It is optional, shown beside the decision, and cut to 1024
   // bytes.
@@ -1161,13 +1119,11 @@ message ApproveGateRequest {
 
 // ApproveGateResponse is the job as it carries on.
 message ApproveGateResponse {
-  // job is the job.
   Job job = 1;
 }
 
 // DenyGateRequest names the job whose gate to deny.
 message DenyGateRequest {
-  // job_id identifies the job.
   string job_id = 1;
   // reason says why. It is optional, shown beside the decision, and cut to 1024
   // bytes.
@@ -1176,30 +1132,25 @@ message DenyGateRequest {
 
 // DenyGateResponse is the job after it ended.
 message DenyGateResponse {
-  // job is the job.
   Job job = 1;
 }
 
 // MergePullRequestRequest names the job whose pull request to merge.
 message MergePullRequestRequest {
-  // job_id identifies the job.
   string job_id = 1;
 }
 
 // MergePullRequestResponse is the job once its pull request merged. It ends
 // when Jidoka sees the merge, a moment later.
 message MergePullRequestResponse {
-  // job is the job.
   Job job = 1;
 }
 
 // DeleteJobRequest names the job to delete.
 message DeleteJobRequest {
-  // job_id identifies the job.
   string job_id = 1;
 }
 
-// DeleteJobResponse has no fields.
 message DeleteJobResponse {}
 
 // WatchJobsRequest asks for every change to any job.
@@ -1218,7 +1169,6 @@ message WatchJobsResponse {
 
 // WatchJobRequest asks for one job's changes.
 message WatchJobRequest {
-  // job_id is the job to watch.
   string job_id = 1;
   // since_seq is the seq of the last event the client has. The stream sends
   // every event after it. Left out, the stream sends only events written after

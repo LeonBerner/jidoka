@@ -28,7 +28,6 @@ func (f *fixture) setProjectHome(t *testing.T, repository, home string) (*jidoka
 	return response.Msg.Setup, nil
 }
 
-// homesIn is the home repository of each project in setup that has one.
 func homesIn(setup *jidokav1.Setup) map[string]string {
 	homes := map[string]string{}
 	for _, project := range setup.Projects {

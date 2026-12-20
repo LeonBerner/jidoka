@@ -116,8 +116,6 @@ export type EvalPair = Message<"jidoka.v1.EvalPair"> & {
   originalJobId: string;
 
   /**
-   * eval_job_id is the eval job.
-   *
    * @generated from field: string eval_job_id = 2;
    */
   evalJobId: string;
@@ -266,8 +264,6 @@ export const CompareEvalsResponseSchema: GenMessage<CompareEvalsResponse> = /*@_
  */
 export type EvalSummary = Message<"jidoka.v1.EvalSummary"> & {
   /**
-   * name names the eval.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -629,8 +625,6 @@ export const EvalComparisonSchema: GenMessage<EvalComparison> = /*@__PURE__*/
  */
 export type EvalOutcome = Message<"jidoka.v1.EvalOutcome"> & {
   /**
-   * job_id names the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;

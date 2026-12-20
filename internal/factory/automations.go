@@ -78,7 +78,6 @@ type storedAutomation struct {
 	runsOn, vars, budget, dailyBudget string
 }
 
-// stored checks a and returns the columns the database keeps for it.
 func (a SavedAutomation) stored() (storedAutomation, error) {
 	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
 		return storedAutomation{}, err

@@ -327,8 +327,6 @@ export type JobTotals = Message<"jidoka.v1.JobTotals"> & {
   done: number;
 
   /**
-   * failed is the jobs that failed.
-   *
    * @generated from field: int32 failed = 5;
    */
   failed: number;
@@ -363,22 +361,16 @@ export type RunTotals = Message<"jidoka.v1.RunTotals"> & {
   total: number;
 
   /**
-   * succeeded is the runs that succeeded.
-   *
    * @generated from field: int32 succeeded = 2;
    */
   succeeded: number;
 
   /**
-   * failed is the runs that failed.
-   *
    * @generated from field: int32 failed = 3;
    */
   failed: number;
 
   /**
-   * cancelled is the runs that were cancelled.
-   *
    * @generated from field: int32 cancelled = 4;
    */
   cancelled: number;
@@ -399,8 +391,6 @@ export const RunTotalsSchema: GenMessage<RunTotals> = /*@__PURE__*/
  */
 export type DurationSpread = Message<"jidoka.v1.DurationSpread"> & {
   /**
-   * median is the middle value.
-   *
    * @generated from field: google.protobuf.Duration median = 1;
    */
   median?: Duration | undefined;
@@ -464,15 +454,11 @@ export type StatsDay = Message<"jidoka.v1.StatsDay"> & {
   cancelled: number;
 
   /**
-   * opened is the pull requests opened.
-   *
    * @generated from field: int32 opened = 6;
    */
   opened: number;
 
   /**
-   * merged is the pull requests merged.
-   *
    * @generated from field: int32 merged = 7;
    */
   merged: number;
@@ -545,15 +531,11 @@ export const StatsDaySchema: GenMessage<StatsDay> = /*@__PURE__*/
  */
 export type PullRequestTotals = Message<"jidoka.v1.PullRequestTotals"> & {
   /**
-   * opened is the pull requests opened.
-   *
    * @generated from field: int32 opened = 1;
    */
   opened: number;
 
   /**
-   * merged is the pull requests merged.
-   *
    * @generated from field: int32 merged = 2;
    */
   merged: number;
@@ -1025,22 +1007,16 @@ export type ModelStats = Message<"jidoka.v1.ModelStats"> & {
   steps: number;
 
   /**
-   * passed is the steps that passed.
-   *
    * @generated from field: int32 passed = 6;
    */
   passed: number;
 
   /**
-   * failed is the steps that failed.
-   *
    * @generated from field: int32 failed = 7;
    */
   failed: number;
 
   /**
-   * cancelled is the steps that were cancelled.
-   *
    * @generated from field: int32 cancelled = 8;
    */
   cancelled: number;

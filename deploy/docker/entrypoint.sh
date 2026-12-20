@@ -47,8 +47,6 @@ step_variables() {
 	done
 }
 
-# step_users sets users to one step user for each slot JIDOKA_SLOTS asks for,
-# jidoka-step-1 to jidoka-step-N.
 step_users() {
 	local slots=${JIDOKA_SLOTS:-2} number
 	[[ $slots =~ ^[1-9][0-9]*$ ]] || fail "JIDOKA_SLOTS must be a whole number above 0, not $slots"
@@ -72,9 +70,7 @@ acp_programs() {
 	done
 }
 
-# create_step_users creates each step user that does not exist yet.
-# jidoka-step-N gets UID and GID 2000+N, a group of its own, no home and no
-# login shell. A restarted container keeps the users it created before.
+# A restarted container keeps the users it created before.
 create_step_users() {
 	local index id
 	for index in "${!users[@]}"; do
@@ -127,8 +123,7 @@ runner_command() {
 	as_runner=(env -u JIDOKA_PROXY_SECRET HOME=/root "$jidoka")
 }
 
-# prepare_data gives /data to the control plane and, on the first start, runs
-# init there. A start that finds no runner token, the last file init writes,
+# A start that finds no runner token, the last file init writes,
 # runs it again, and init keeps the files that exist.
 prepare_data() {
 	chown jidoka:jidoka "$data"

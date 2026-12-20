@@ -67,7 +67,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 	return fleetView{Runners: runners, Jobs: jobs, Hidden: hidden, Queue: queue}, nil
 }
 
-// lacking is what the closest online runner lacks of each queued run.
+// blocked is what the closest online runner lacks of each queued run.
 func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	byMissing := map[string]*runstore.HarnessWait{}
 	for _, missing := range lacking {

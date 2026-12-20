@@ -278,8 +278,6 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 	}
 }
 
-// A sandboxed step that times out gets SIGTERM first, and the grace to save
-// its usage, as an unsandboxed one does.
 func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	request := sandboxedRequest("")

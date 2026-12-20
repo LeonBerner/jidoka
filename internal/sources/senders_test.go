@@ -241,7 +241,6 @@ func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 	}
 }
 
-// accessFunc answers the engine's questions about access.
 type accessFunc func(access.Request) error
 
 func (f accessFunc) Check(_ context.Context, request access.Request) error { return f(request) }

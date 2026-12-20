@@ -18,7 +18,6 @@ type Observer interface {
 	// RunEnded is a run a runner held that ended, as the store finished it. It
 	// has the steps its runner reported, and none for a run whose lease ran out.
 	RunEnded(job Job, run runstore.Run, stages []runnerv1.StageResult)
-	// Moved is a job's move from job to next, at now.
 	Moved(job Job, next jobs.Job, now time.Time)
 }
 

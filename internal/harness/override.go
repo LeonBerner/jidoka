@@ -37,7 +37,6 @@ func MergeOverride(base, over Override) Override {
 	return base
 }
 
-// TrimOverride drops the spaces around each field.
 func TrimOverride(over Override) Override {
 	return Override{
 		Harness: strings.TrimSpace(over.Harness),
@@ -65,8 +64,6 @@ func ValidateOverride(over Override) error {
 	return validateForm(over)
 }
 
-// validateOptions checks a model, effort and advisor against the harness that
-// is to run them.
 func validateOptions(choice Override) error {
 	if err := validateForm(choice); err != nil {
 		return err

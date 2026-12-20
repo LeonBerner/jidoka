@@ -90,7 +90,6 @@ func (Isolation) EnumDescriptor() ([]byte, []int) {
 	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{0}
 }
 
-// ListRunnersRequest has no fields.
 type ListRunnersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -323,13 +322,11 @@ func (x *Runner) GetHiddenJobs() int32 {
 // action that step's agent named.
 type RunnerJob struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// run_id identifies the run.
-	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// job_id identifies the job the run belongs to.
 	JobId string `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// title is the job's title.
-	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	// started_at is when the run started.
+	Title     string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	// step is the step the run is on. It is empty before the first step starts.
 	Step string `protobuf:"bytes,5,opt,name=step,proto3" json:"step,omitempty"`

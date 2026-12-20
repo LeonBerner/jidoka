@@ -97,7 +97,6 @@ type Cancel struct {
 	RunID string `json:"run_id"`
 }
 
-// AckOf names what an Ack answers.
 type AckOf string
 
 const (

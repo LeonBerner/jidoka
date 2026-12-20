@@ -160,7 +160,6 @@ func (s *Store) UserByAccount(ctx context.Context, host, id string) (User, error
 	return s.UserByID(ctx, holder)
 }
 
-// UserByID returns the member with that ID in Jidoka.
 func (s *Store) UserByID(ctx context.Context, id string) (User, error) {
 	row, err := s.pool.GetUser(ctx, id)
 	if err != nil {

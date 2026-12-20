@@ -70,7 +70,6 @@ func agentToken(ctx context.Context, host forge.Forge, repo forge.RepoRef) (stri
 	return token, err
 }
 
-// ErrNoGitHubApp means the control plane has no GitHub App to make tokens with.
 var ErrNoGitHubApp = errors.New("the control plane has no GitHub App, so runs use the runner's GH_TOKEN")
 
 // RunToken makes new tokens for an active run, so a run can last longer than

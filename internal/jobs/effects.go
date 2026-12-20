@@ -11,7 +11,6 @@ import (
 // in the same transaction.
 type Effect interface{ String() string }
 
-// Decide returns an Append first for every event it takes.
 type Append struct {
 	Actor string
 	Body  eventsv1.Body

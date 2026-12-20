@@ -25,8 +25,6 @@ export const file_jidoka_v1_runs: GenFile = /*@__PURE__*/
  */
 export type ListRunEventsRequest = Message<"jidoka.v1.ListRunEventsRequest"> & {
   /**
-   * run_id identifies the run.
-   *
    * @generated from field: string run_id = 1;
    */
   runId: string;
@@ -143,8 +141,6 @@ export const RunEventSchema: GenMessage<RunEvent> = /*@__PURE__*/
  */
 export type GetRunOutputRequest = Message<"jidoka.v1.GetRunOutputRequest"> & {
   /**
-   * run_id identifies the run.
-   *
    * @generated from field: string run_id = 1;
    */
   runId: string;
@@ -188,8 +184,6 @@ export const GetRunOutputRequestSchema: GenMessage<GetRunOutputRequest> = /*@__P
  */
 export type GetRunOutputResponse = Message<"jidoka.v1.GetRunOutputResponse"> & {
   /**
-   * run_state is the state of the run now.
-   *
    * @generated from field: jidoka.v1.RunState run_state = 1;
    */
   runState: RunState;
@@ -246,15 +240,11 @@ export const GetRunOutputResponseSchema: GenMessage<GetRunOutputResponse> = /*@_
  */
 export type StepOutput = Message<"jidoka.v1.StepOutput"> & {
   /**
-   * name is the step's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
-   * output is the text it printed.
-   *
    * @generated from field: string output = 2;
    */
   output: string;
@@ -274,8 +264,6 @@ export const StepOutputSchema: GenMessage<StepOutput> = /*@__PURE__*/
  */
 export type GetRunPatchRequest = Message<"jidoka.v1.GetRunPatchRequest"> & {
   /**
-   * run_id identifies the run.
-   *
    * @generated from field: string run_id = 1;
    */
   runId: string;

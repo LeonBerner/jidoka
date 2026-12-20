@@ -16,8 +16,6 @@ export const file_jidoka_v1_runners: GenFile = /*@__PURE__*/
   fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCJdChNMaXN0UnVubmVyc1Jlc3BvbnNlEiIKB3J1bm5lcnMYASADKAsyES5qaWRva2EudjEuUnVubmVyEiIKBXF1ZXVlGAIgASgLMhMuamlkb2thLnYxLlJ1blF1ZXVlIvoBCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2ISJwoJaXNvbGF0aW9uGAkgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbhITCgtoaWRkZW5fam9icxgKIAEoBSK1AgoJUnVubmVySm9iEg4KBnJ1bl9pZBgBIAEoCRIOCgZqb2JfaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSLgoKc3RhcnRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEc3RlcBgFIAEoCRIzCg9zdGVwX3N0YXJ0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFjdGlvbhgHIAEoCRIQCghwaXBlbGluZRgIIAEoCRIPCgdoYXJuZXNzGAkgASgJEg0KBW1vZGVsGAogASgJEg4KBmVmZm9ydBgMIAEoCRIPCgdhZHZpc29yGA0gASgJEiMKBmFnZW50cxgLIAMoCzITLmppZG9rYS52MS5BZ2VudFJlZiJZCghBZ2VudFJlZhIMCgRuYW1lGAEgASgJEg8KB2hhcm5lc3MYAiABKAkSDQoFbW9kZWwYAyABKAkSDgoGZWZmb3J0GAQgASgJEg8KB2Fkdmlzb3IYBSABKAkiegoIUnVuUXVldWUSDwoHd2FpdGluZxgBIAEoBRI0ChBvbGRlc3RfcXVldWVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgdibG9ja2VkGAMgAygLMhYuamlkb2thLnYxLkJsb2NrZWRSdW5zImoKC0Jsb2NrZWRSdW5zEhEKCWhhcm5lc3NlcxgBIAMoCRIOCgZsYWJlbHMYAiADKAkSDwoHd2FpdGluZxgDIAEoBRInCglpc29sYXRpb24YBCABKA4yFC5qaWRva2EudjEuSXNvbGF0aW9uIiMKE1JlbW92ZVJ1bm5lclJlcXVlc3QSDAoEbmFtZRgBIAEoCSIWChRSZW1vdmVSdW5uZXJSZXNwb25zZSqXAQoJSXNvbGF0aW9uEhkKFUlTT0xBVElPTl9VTlNQRUNJRklFRBAAEhIKDklTT0xBVElPTl9OT05FEAESFQoRSVNPTEFUSU9OX1BST0NFU1MQAhIXChNJU09MQVRJT05fQ09OVEFJTkVSEAMSFAoQSVNPTEFUSU9OX0dWSVNPUhAEEhUKEUlTT0xBVElPTl9NSUNST1ZNEAUyxQEKDVJ1bm5lclNlcnZpY2USWQoLTGlzdFJ1bm5lcnMSHS5qaWRva2EudjEuTGlzdFJ1bm5lcnNSZXF1ZXN0Gh4uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVzcG9uc2UiC5ACAYi1GAKYtRgDElkKDFJlbW92ZVJ1bm5lchIeLmppZG9rYS52MS5SZW1vdmVSdW5uZXJSZXF1ZXN0Gh8uamlkb2thLnYxLlJlbW92ZVJ1bm5lclJlc3BvbnNlIgiItRgEmLUYAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
- * ListRunnersRequest has no fields.
- *
  * @generated from message jidoka.v1.ListRunnersRequest
  */
 export type ListRunnersRequest = Message<"jidoka.v1.ListRunnersRequest"> & {
@@ -160,8 +158,6 @@ export const RunnerSchema: GenMessage<Runner> = /*@__PURE__*/
  */
 export type RunnerJob = Message<"jidoka.v1.RunnerJob"> & {
   /**
-   * run_id identifies the run.
-   *
    * @generated from field: string run_id = 1;
    */
   runId: string;
@@ -181,8 +177,6 @@ export type RunnerJob = Message<"jidoka.v1.RunnerJob"> & {
   title: string;
 
   /**
-   * started_at is when the run started.
-   *
    * @generated from field: google.protobuf.Timestamp started_at = 4;
    */
   startedAt?: Timestamp | undefined;

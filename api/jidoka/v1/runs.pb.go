@@ -25,8 +25,7 @@ const (
 // ListRunEventsRequest names the run and where to read from.
 type ListRunEventsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// run_id identifies the run.
-	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// after_cursor is the next_cursor of the previous page. It is 0 to read from
 	// the start.
 	AfterCursor   int64 `protobuf:"varint,2,opt,name=after_cursor,json=afterCursor,proto3" json:"after_cursor,omitempty"`
@@ -232,8 +231,7 @@ func (x *RunEvent) GetData() []byte {
 // GetRunOutputRequest names the run and which part of its output to read.
 type GetRunOutputRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// run_id identifies the run.
-	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// step keeps the output of the step with this name. It is empty for every
 	// step.
 	Step string `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
@@ -307,9 +305,8 @@ func (x *GetRunOutputRequest) GetMaxBytes() int32 {
 
 // GetRunOutputResponse is a page of a run's output.
 type GetRunOutputResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// run_state is the state of the run now.
-	RunState RunState `protobuf:"varint,1,opt,name=run_state,json=runState,proto3,enum=jidoka.v1.RunState" json:"run_state,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	RunState RunState               `protobuf:"varint,1,opt,name=run_state,json=runState,proto3,enum=jidoka.v1.RunState" json:"run_state,omitempty"`
 	// output is the text the run printed in this page, in order.
 	Output string `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
 	// steps is the same text split by the step that printed it.
@@ -400,11 +397,9 @@ func (x *GetRunOutputResponse) GetTruncated() bool {
 
 // StepOutput is the text one step printed.
 type StepOutput struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the step's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// output is the text it printed.
-	Output        string `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Output        string                 `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -455,9 +450,8 @@ func (x *StepOutput) GetOutput() string {
 
 // GetRunPatchRequest names the run.
 type GetRunPatchRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// run_id identifies the run.
-	RunId         string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

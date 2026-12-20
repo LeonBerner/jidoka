@@ -69,8 +69,6 @@ func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, paren
 	return pending, nil, nil
 }
 
-// linkedPlan checks the entries of a trigger step's file against the step and
-// the parent's home.
 type linkedPlan struct {
 	fac      *factory.Factory
 	parent   jobstore.Job

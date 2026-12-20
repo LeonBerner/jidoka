@@ -201,8 +201,6 @@ export type ListJobsRequest = Message<"jidoka.v1.ListJobsRequest"> & {
   states: JobState[];
 
   /**
-   * sort orders the jobs.
-   *
    * @generated from field: jidoka.v1.JobSort sort = 4;
    */
   sort: JobSort;
@@ -363,8 +361,6 @@ export type JobCounts = Message<"jidoka.v1.JobCounts"> & {
   done: number;
 
   /**
-   * failed is the jobs that failed.
-   *
    * @generated from field: int32 failed = 5;
    */
   failed: number;
@@ -399,8 +395,6 @@ export const JobCountsSchema: GenMessage<JobCounts> = /*@__PURE__*/
  */
 export type GetJobRequest = Message<"jidoka.v1.GetJobRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -420,8 +414,6 @@ export const GetJobRequestSchema: GenMessage<GetJobRequest> = /*@__PURE__*/
  */
 export type GetJobResponse = Message<"jidoka.v1.GetJobResponse"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -867,8 +859,6 @@ export const DeliverySchema: GenMessage<Delivery> = /*@__PURE__*/
  */
 export type Job = Message<"jidoka.v1.Job"> & {
   /**
-   * id identifies the job.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -881,8 +871,6 @@ export type Job = Message<"jidoka.v1.Job"> & {
   title: string;
 
   /**
-   * state is where the job is.
-   *
    * @generated from field: jidoka.v1.JobState state = 3;
    */
   state: JobState;
@@ -903,8 +891,6 @@ export type Job = Message<"jidoka.v1.Job"> & {
   baseBranch: string;
 
   /**
-   * pipeline is the pipeline the job runs.
-   *
    * @generated from field: string pipeline = 6;
    */
   pipeline: string;
@@ -980,15 +966,11 @@ export type Job = Message<"jidoka.v1.Job"> & {
   createdBy: string;
 
   /**
-   * created_at is when the job was created.
-   *
    * @generated from field: google.protobuf.Timestamp created_at = 14;
    */
   createdAt?: Timestamp | undefined;
 
   /**
-   * updated_at is when the job last changed.
-   *
    * @generated from field: google.protobuf.Timestamp updated_at = 15;
    */
   updatedAt?: Timestamp | undefined;
@@ -1325,8 +1307,6 @@ export const PullRequestSchema: GenMessage<PullRequest> = /*@__PURE__*/
  */
 export type MergeGate = Message<"jidoka.v1.MergeGate"> & {
   /**
-   * decision is what the merge gate decided.
-   *
    * @generated from field: jidoka.v1.MergeDecision decision = 1;
    */
   decision: MergeDecision;
@@ -1367,8 +1347,6 @@ export type HistoryEntry = Message<"jidoka.v1.HistoryEntry"> & {
   id: bigint;
 
   /**
-   * kind is where the entry came from.
-   *
    * @generated from field: jidoka.v1.HistoryKind kind = 2;
    */
   kind: HistoryKind;
@@ -1381,15 +1359,11 @@ export type HistoryEntry = Message<"jidoka.v1.HistoryEntry"> & {
   author: string;
 
   /**
-   * body is its text.
-   *
    * @generated from field: string body = 4;
    */
   body: string;
 
   /**
-   * created_at is when it was written.
-   *
    * @generated from field: google.protobuf.Timestamp created_at = 5;
    */
   createdAt?: Timestamp | undefined;
@@ -1418,15 +1392,11 @@ export const HistoryEntrySchema: GenMessage<HistoryEntry> = /*@__PURE__*/
  */
 export type Run = Message<"jidoka.v1.Run"> & {
   /**
-   * id identifies the run.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * state is where the run is.
-   *
    * @generated from field: jidoka.v1.RunState state = 2;
    */
   state: RunState;
@@ -1589,8 +1559,6 @@ export type RunRoute = Message<"jidoka.v1.RunRoute"> & {
   playbook: string;
 
   /**
-   * playbook_title is the playbook's title.
-   *
    * @generated from field: string playbook_title = 2;
    */
   playbookTitle: string;
@@ -1647,8 +1615,6 @@ export type RoutePrinciple = Message<"jidoka.v1.RoutePrinciple"> & {
   name: string;
 
   /**
-   * title is the principle's title.
-   *
    * @generated from field: string title = 2;
    */
   title: string;
@@ -1710,15 +1676,11 @@ export type StepResult = Message<"jidoka.v1.StepResult"> & {
   name: string;
 
   /**
-   * kind is what the step does.
-   *
    * @generated from field: jidoka.v1.StepKind kind = 2;
    */
   kind: StepKind;
 
   /**
-   * state is where the step is.
-   *
    * @generated from field: jidoka.v1.StepState state = 3;
    */
   state: StepState;
@@ -1756,8 +1718,6 @@ export type StepResult = Message<"jidoka.v1.StepResult"> & {
   costUnknown: boolean;
 
   /**
-   * duration is how long the step took.
-   *
    * @generated from field: google.protobuf.Duration duration = 8;
    */
   duration?: Duration | undefined;
@@ -1846,8 +1806,6 @@ export const ToolRepeatSchema: GenMessage<ToolRepeat> = /*@__PURE__*/
  */
 export type PipelineStep = Message<"jidoka.v1.PipelineStep"> & {
   /**
-   * name is the step's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -1934,22 +1892,16 @@ export const JobFiguresSchema: GenMessage<JobFigures> = /*@__PURE__*/
  */
 export type ChildJob = Message<"jidoka.v1.ChildJob"> & {
   /**
-   * id identifies the child job.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
 
   /**
-   * pipeline is the pipeline the child runs.
-   *
    * @generated from field: string pipeline = 2;
    */
   pipeline: string;
 
   /**
-   * state is where the child is.
-   *
    * @generated from field: jidoka.v1.JobState state = 3;
    */
   state: JobState;
@@ -1963,8 +1915,6 @@ export type ChildJob = Message<"jidoka.v1.ChildJob"> & {
   waitsForChecks: boolean;
 
   /**
-   * title is the child's title.
-   *
    * @generated from field: string title = 5;
    */
   title: string;
@@ -2076,8 +2026,6 @@ export type ChecksSummary = Message<"jidoka.v1.ChecksSummary"> & {
   passed: number;
 
   /**
-   * failed counts the checks that failed.
-   *
    * @generated from field: int32 failed = 2;
    */
   failed: number;
@@ -2265,15 +2213,11 @@ export const PlannedJobSchema: GenMessage<PlannedJob> = /*@__PURE__*/
  */
 export type ChildStep = Message<"jidoka.v1.ChildStep"> & {
   /**
-   * name is the step's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
-   * state is where the step is.
-   *
    * @generated from field: jidoka.v1.StepState state = 2;
    */
   state: StepState;
@@ -2307,8 +2251,6 @@ export const ChildStepSchema: GenMessage<ChildStep> = /*@__PURE__*/
  */
 export type CancelJobRequest = Message<"jidoka.v1.CancelJobRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2328,8 +2270,6 @@ export const CancelJobRequestSchema: GenMessage<CancelJobRequest> = /*@__PURE__*
  */
 export type CancelJobResponse = Message<"jidoka.v1.CancelJobResponse"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -2349,8 +2289,6 @@ export const CancelJobResponseSchema: GenMessage<CancelJobResponse> = /*@__PURE_
  */
 export type RerunJobRequest = Message<"jidoka.v1.RerunJobRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2398,8 +2336,6 @@ export const RerunJobRequestSchema: GenMessage<RerunJobRequest> = /*@__PURE__*/
  */
 export type RerunJobResponse = Message<"jidoka.v1.RerunJobResponse"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -2419,8 +2355,6 @@ export const RerunJobResponseSchema: GenMessage<RerunJobResponse> = /*@__PURE__*
  */
 export type ReplyJobRequest = Message<"jidoka.v1.ReplyJobRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2448,8 +2382,6 @@ export const ReplyJobRequestSchema: GenMessage<ReplyJobRequest> = /*@__PURE__*/
  */
 export type ReplyJobResponse = Message<"jidoka.v1.ReplyJobResponse"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -2469,8 +2401,6 @@ export const ReplyJobResponseSchema: GenMessage<ReplyJobResponse> = /*@__PURE__*
  */
 export type ApproveGateRequest = Message<"jidoka.v1.ApproveGateRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2498,8 +2428,6 @@ export const ApproveGateRequestSchema: GenMessage<ApproveGateRequest> = /*@__PUR
  */
 export type ApproveGateResponse = Message<"jidoka.v1.ApproveGateResponse"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -2519,8 +2447,6 @@ export const ApproveGateResponseSchema: GenMessage<ApproveGateResponse> = /*@__P
  */
 export type DenyGateRequest = Message<"jidoka.v1.DenyGateRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2548,8 +2474,6 @@ export const DenyGateRequestSchema: GenMessage<DenyGateRequest> = /*@__PURE__*/
  */
 export type DenyGateResponse = Message<"jidoka.v1.DenyGateResponse"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -2569,8 +2493,6 @@ export const DenyGateResponseSchema: GenMessage<DenyGateResponse> = /*@__PURE__*
  */
 export type MergePullRequestRequest = Message<"jidoka.v1.MergePullRequestRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2591,8 +2513,6 @@ export const MergePullRequestRequestSchema: GenMessage<MergePullRequestRequest> 
  */
 export type MergePullRequestResponse = Message<"jidoka.v1.MergePullRequestResponse"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -2612,8 +2532,6 @@ export const MergePullRequestResponseSchema: GenMessage<MergePullRequestResponse
  */
 export type DeleteJobRequest = Message<"jidoka.v1.DeleteJobRequest"> & {
   /**
-   * job_id identifies the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2627,8 +2545,6 @@ export const DeleteJobRequestSchema: GenMessage<DeleteJobRequest> = /*@__PURE__*
   messageDesc(file_jidoka_v1_jobs, 51);
 
 /**
- * DeleteJobResponse has no fields.
- *
  * @generated from message jidoka.v1.DeleteJobResponse
  */
 export type DeleteJobResponse = Message<"jidoka.v1.DeleteJobResponse"> & {
@@ -2694,8 +2610,6 @@ export const WatchJobsResponseSchema: GenMessage<WatchJobsResponse> = /*@__PURE_
  */
 export type WatchJobRequest = Message<"jidoka.v1.WatchJobRequest"> & {
   /**
-   * job_id is the job to watch.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -2914,8 +2828,6 @@ export enum RunState {
   QUEUED = 1,
 
   /**
-   * RUN_STATE_RUNNING means a runner runs it.
-   *
    * @generated from enum value: RUN_STATE_RUNNING = 2;
    */
   RUNNING = 2,
@@ -2991,22 +2903,16 @@ export enum StepState {
   PENDING = 1,
 
   /**
-   * STEP_STATE_RUNNING means the step runs now.
-   *
    * @generated from enum value: STEP_STATE_RUNNING = 2;
    */
   RUNNING = 2,
 
   /**
-   * STEP_STATE_SUCCEEDED means the step passed.
-   *
    * @generated from enum value: STEP_STATE_SUCCEEDED = 3;
    */
   SUCCEEDED = 3,
 
   /**
-   * STEP_STATE_FAILED means the step failed.
-   *
    * @generated from enum value: STEP_STATE_FAILED = 4;
    */
   FAILED = 4,
@@ -3254,22 +3160,16 @@ export enum MergeRisk {
   UNSPECIFIED = 0,
 
   /**
-   * MERGE_RISK_LOW means a low risk.
-   *
    * @generated from enum value: MERGE_RISK_LOW = 1;
    */
   LOW = 1,
 
   /**
-   * MERGE_RISK_MEDIUM means a medium risk.
-   *
    * @generated from enum value: MERGE_RISK_MEDIUM = 2;
    */
   MEDIUM = 2,
 
   /**
-   * MERGE_RISK_HIGH means a high risk.
-   *
    * @generated from enum value: MERGE_RISK_HIGH = 3;
    */
   HIGH = 3,

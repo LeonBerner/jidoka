@@ -350,7 +350,6 @@ func decode(batch []json.RawMessage) ([]runnerv1.RunEvent, error) {
 	return events, nil
 }
 
-// states are the ends a completion may report.
 var states = []string{"succeeded", "failed", "cancelled", "timed_out", "waiting"}
 
 var warmOutcomes = []runnerv1.WarmOutcome{runnerv1.WarmHit, runnerv1.WarmBuilt, runnerv1.WarmCold}

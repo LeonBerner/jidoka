@@ -29,7 +29,6 @@ const (
 // so the newest change to a label may be among those left unread.
 var ErrLongTimeline = errors.New("the timeline is longer than Jidoka reads")
 
-// ErrNoTextHistory means a host does not say when an issue's text last changed.
 var ErrNoTextHistory = errors.New("the host does not say when an issue's text changed")
 
 // Status is where an issue stands on a host whose issues have a status, as
@@ -95,7 +94,6 @@ type Issue struct {
 	// PR is set for a pull request, which a host may list among its issues.
 	PR     bool
 	Labels []Label
-	// Author is who opened the issue.
 	Author tracker.User
 	// Assignees are logins.
 	Assignees []string

@@ -186,7 +186,6 @@ func squash(ctx context.Context, git Git, base string) (string, error) {
 	return fork + ".." + commit, nil
 }
 
-// gitOutput trims what git printed.
 func gitOutput(ctx context.Context, git Git, args ...string) (string, error) {
 	var stdout strings.Builder
 	stderr, err := git(ctx, &stdout, args...)

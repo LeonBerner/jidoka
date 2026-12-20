@@ -108,7 +108,6 @@ enum UserRole {
   USER_ROLE_VIEWER = 3;
 }
 
-// GetAuthStatusRequest has no fields.
 message GetAuthStatusRequest {}
 
 // GetAuthStatusResponse is how the caller stands with the control plane.
@@ -142,13 +141,10 @@ message SignInResponse {
   string token_name = 1;
 }
 
-// SignOutRequest has no fields.
 message SignOutRequest {}
 
-// SignOutResponse has no fields.
 message SignOutResponse {}
 
-// GetMeRequest has no fields.
 message GetMeRequest {}
 
 // GetMeResponse is the caller.
@@ -196,7 +192,6 @@ message ForgeAccount {
   string login = 3;
 }
 
-// ListMySessionsRequest has no fields.
 message ListMySessionsRequest {}
 
 // ListMySessionsResponse is the caller's open sessions.

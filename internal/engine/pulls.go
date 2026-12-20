@@ -394,7 +394,6 @@ func fixingCheck(look ship.Look) *jobs.FixingCheck {
 	return &jobs.FixingCheck{Check: look.Steward.Check, Link: look.Steward.Link, Watch: string(watch)}
 }
 
-// checkOutputTimeout bounds how long a fix run waits for what its check printed.
 const checkOutputTimeout = 20 * time.Second
 
 // checkOutput quotes what the failed check printed, or is empty. A fix run goes

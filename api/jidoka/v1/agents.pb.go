@@ -21,7 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ListAgentsRequest has no fields.
 type ListAgentsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -223,8 +222,7 @@ type AgentUse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// pipeline is the pipeline that has the step.
 	Pipeline string `protobuf:"bytes,1,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
-	// step is the step's name.
-	Step string `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
+	Step     string `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
 	// harness is the harness the step runs the agent on.
 	Harness string `protobuf:"bytes,3,opt,name=harness,proto3" json:"harness,omitempty"`
 	// model is the model the step runs. It is empty when the harness's default

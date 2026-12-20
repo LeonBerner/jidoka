@@ -32,5 +32,4 @@ export function budgetFields(budget?: Budget): BudgetFields {
   return { tokens: budget?.tokens === undefined ? "" : String(budget.tokens), usd: budget?.usd === undefined ? "" : String(budget.usd) };
 }
 
-// noBudget is a form's budget with both fields empty.
 export const noBudget: BudgetFields = { tokens: "", usd: "" };

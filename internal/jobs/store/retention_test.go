@@ -362,7 +362,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	now = base.Add(28 * 24 * time.Hour)
 	_, recentFailedRun := populateRunBlobs(t, "recent-failed", runs.Failed, jobs.Failed, true, nil)
 
-	// Day 31.
 	now = base.Add(31 * 24 * time.Hour)
 	res, err := store.ApplyRetention(ctx, Retention{})
 	if err != nil {
@@ -447,7 +446,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		}
 	}
 
-	// Dashboard metrics remain intact over the pruned period.
 	since := now.AddDate(0, 0, -60)
 	created, err := store.MovedSince(ctx, since, jobs.EveryRepo())
 	if err != nil {

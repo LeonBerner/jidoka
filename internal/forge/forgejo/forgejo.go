@@ -572,7 +572,6 @@ func (f *Forge) Credit(ctx context.Context, _ forge.RepoRef, account forge.Accou
 	return credit, nil
 }
 
-// hostname is host without its port.
 func hostname(host string) string {
 	name, _, _ := strings.Cut(host, ":")
 	return name

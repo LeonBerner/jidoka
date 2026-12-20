@@ -216,7 +216,6 @@ func (s *linkedSetup) shown(t *testing.T, linked []runnerv1.LinkedJob) string {
 	return string(body)
 }
 
-// message is the job's last message.
 func (s *linkedSetup) message(t *testing.T, jobID string) string {
 	t.Helper()
 	entries, err := s.store.Entries(t.Context(), jobID)

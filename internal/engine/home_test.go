@@ -134,7 +134,6 @@ func TestARunWhoseHomeCannotBeReadDoesNotStart(t *testing.T) {
 	}
 }
 
-// Without a GitHub App, the runner's own GH_TOKEN reads the home.
 func TestAForgeWithNoStepTokensLeavesTheHomeToTheRunnersToken(t *testing.T) {
 	e := newEngine(t)
 	withHome(e).StepTokenFunc = nil

@@ -286,7 +286,6 @@ message RemoveProjectResponse {
   Setup setup = 1;
 }
 
-// ListRepositoriesRequest has no fields.
 message ListRepositoriesRequest {}
 
 // ListRepositoriesResponse is the repositories a job can work on.
@@ -375,7 +374,6 @@ message RepositoryAccess {
   string problem = 6;
 }
 
-// GetLinearSettingsRequest has no fields.
 message GetLinearSettingsRequest {}
 
 // GetLinearSettingsResponse is the Linear page. The client secret and the access

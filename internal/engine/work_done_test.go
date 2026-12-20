@@ -119,7 +119,6 @@ func TestAPublicIssueDoesNotNameAPrivateProjectsPullRequest(t *testing.T) {
 	}
 }
 
-// Work with a job that failed is not done, so the issue hears nothing.
 func TestWorkWithAFailedJobDoesNotComment(t *testing.T) {
 	s := newLinkedSetup(t)
 	s.issue = 12

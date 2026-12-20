@@ -24,7 +24,6 @@ type Bound struct {
 	taken map[string]bool
 }
 
-// NewBound makes a Bound that takes limit values.
 func NewBound(limit int) *Bound {
 	return &Bound{limit: limit, taken: map[string]bool{}}
 }

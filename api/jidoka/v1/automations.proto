@@ -66,7 +66,6 @@ service AutomationService {
 
 // Automation is one automation as the Automations page shows it.
 message Automation {
-  // name identifies the automation.
   string name = 1;
   // spec is what the automation does and when.
   AutomationSpec spec = 2;
@@ -137,14 +136,12 @@ message AutomationSpec {
 
 // LastJob is the job an automation started last and what it reported.
 message LastJob {
-  // job is the job.
   Job job = 1;
   // outcome is the last thing Jidoka said on the job, such as its summary. It
   // is empty when it said nothing.
   string outcome = 2;
 }
 
-// ListAutomationsRequest has no fields.
 message ListAutomationsRequest {}
 
 // ListAutomationsResponse is every automation, by name.
@@ -164,13 +161,11 @@ message CreateAutomationRequest {
 
 // CreateAutomationResponse is the automation that was saved.
 message CreateAutomationResponse {
-  // automation is the saved automation.
   Automation automation = 1;
 }
 
 // UpdateAutomationRequest names a saved automation and what it says from now.
 message UpdateAutomationRequest {
-  // name is the automation's name.
   string name = 1;
   // spec replaces everything the automation said.
   AutomationSpec spec = 2;
@@ -178,13 +173,11 @@ message UpdateAutomationRequest {
 
 // UpdateAutomationResponse is the automation as it is now.
 message UpdateAutomationResponse {
-  // automation is the updated automation.
   Automation automation = 1;
 }
 
 // DeleteAutomationRequest names the saved automation to remove.
 message DeleteAutomationRequest {
-  // name is the automation's name.
   string name = 1;
 }
 
@@ -194,7 +187,6 @@ message DeleteAutomationResponse {}
 // HostLabels is a list of host labels, so a request can tell an empty list from
 // no list.
 message HostLabels {
-  // labels names the host labels.
   repeated string labels = 1;
 }
 
@@ -210,7 +202,6 @@ message PipelineInputValues {
 // automation says. A field set to an empty string clears the value, where an
 // empty value means the pipeline chooses.
 message RunAutomationRequest {
-  // name is the automation's name.
   string name = 1;
   // prompt replaces the automation's prompt. It must not be empty.
   optional string prompt = 2;

@@ -229,7 +229,6 @@ type Sibling struct {
 // run with none gets an empty value.
 const SiblingsEnv = "JIDOKA_SIBLINGS"
 
-// jobID is the form of a job's ID: j_ and 16 hex digits.
 var jobID = regexp.MustCompile(`^j_[0-9a-f]{16}$`)
 
 // ValidateSibling checks a sibling's job and its branch, which git gets as an
@@ -334,7 +333,6 @@ const (
 	StartedFromEnv    = "JIDOKA_STARTED_FROM"
 )
 
-// fileName is one part of a factory file's path. It never starts with a dot.
 const fileName = `[A-Za-z0-9][A-Za-z0-9_.-]*`
 
 // FilePath is the form of a factory file a run carries. It is a file in

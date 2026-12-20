@@ -73,7 +73,6 @@ func (s *Server) actsFor(ctx context.Context) (jobs.ActsFor, error) {
 	return jobs.ActsForUser(user), nil
 }
 
-// team is the identity store as access.People.
 type team struct{ people *identity.Store }
 
 func (t team) Person(ctx context.Context, id string) (access.Person, error) {

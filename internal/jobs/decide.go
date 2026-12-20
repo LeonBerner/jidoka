@@ -549,7 +549,6 @@ func retryRun(job Job, c change, failure Failure, policy RetryPolicy, now time.T
 	return next, effects, true
 }
 
-// outcome is what a run's status, report and pull request make of its job.
 func outcome(job Job, e RunEnded, now time.Time) change {
 	var c change
 	switch status, report := e.Status, e.Report; {

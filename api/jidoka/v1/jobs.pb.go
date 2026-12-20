@@ -106,8 +106,7 @@ const (
 	// RUN_STATE_UNSPECIFIED is the zero value. The control plane never sends it.
 	RunState_RUN_STATE_UNSPECIFIED RunState = 0
 	// RUN_STATE_QUEUED means no runner took the run yet.
-	RunState_RUN_STATE_QUEUED RunState = 1
-	// RUN_STATE_RUNNING means a runner runs it.
+	RunState_RUN_STATE_QUEUED  RunState = 1
 	RunState_RUN_STATE_RUNNING RunState = 2
 	// RUN_STATE_WAITING means it stopped at an approval gate.
 	RunState_RUN_STATE_WAITING RunState = 3
@@ -184,13 +183,10 @@ const (
 	// with a run from before states were recorded.
 	StepState_STEP_STATE_UNSPECIFIED StepState = 0
 	// STEP_STATE_PENDING means the step did not start and the run is not over.
-	StepState_STEP_STATE_PENDING StepState = 1
-	// STEP_STATE_RUNNING means the step runs now.
-	StepState_STEP_STATE_RUNNING StepState = 2
-	// STEP_STATE_SUCCEEDED means the step passed.
+	StepState_STEP_STATE_PENDING   StepState = 1
+	StepState_STEP_STATE_RUNNING   StepState = 2
 	StepState_STEP_STATE_SUCCEEDED StepState = 3
-	// STEP_STATE_FAILED means the step failed.
-	StepState_STEP_STATE_FAILED StepState = 4
+	StepState_STEP_STATE_FAILED    StepState = 4
 	// STEP_STATE_SKIPPED means the step did not run, or an earlier run already
 	// did it.
 	StepState_STEP_STATE_SKIPPED StepState = 5
@@ -509,12 +505,9 @@ const (
 	// MERGE_RISK_UNSPECIFIED means the merge gate did not run, or said something
 	// this version does not know.
 	MergeRisk_MERGE_RISK_UNSPECIFIED MergeRisk = 0
-	// MERGE_RISK_LOW means a low risk.
-	MergeRisk_MERGE_RISK_LOW MergeRisk = 1
-	// MERGE_RISK_MEDIUM means a medium risk.
-	MergeRisk_MERGE_RISK_MEDIUM MergeRisk = 2
-	// MERGE_RISK_HIGH means a high risk.
-	MergeRisk_MERGE_RISK_HIGH MergeRisk = 3
+	MergeRisk_MERGE_RISK_LOW         MergeRisk = 1
+	MergeRisk_MERGE_RISK_MEDIUM      MergeRisk = 2
+	MergeRisk_MERGE_RISK_HIGH        MergeRisk = 3
 )
 
 // Enum value maps for MergeRisk.
@@ -1002,8 +995,7 @@ type ListJobsRequest struct {
 	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
 	// states keeps the jobs in any of these states.
 	States []JobState `protobuf:"varint,3,rep,packed,name=states,proto3,enum=jidoka.v1.JobState" json:"states,omitempty"`
-	// sort orders the jobs.
-	Sort JobSort `protobuf:"varint,4,opt,name=sort,proto3,enum=jidoka.v1.JobSort" json:"sort,omitempty"`
+	Sort   JobSort    `protobuf:"varint,4,opt,name=sort,proto3,enum=jidoka.v1.JobSort" json:"sort,omitempty"`
 	// view says how to shape the answer.
 	View JobListView `protobuf:"varint,5,opt,name=view,proto3,enum=jidoka.v1.JobListView" json:"view,omitempty"`
 	// limit is the page size of the list view. It is from 1 to 200, and 200 when
@@ -1238,8 +1230,7 @@ type JobCounts struct {
 	Waiting int32 `protobuf:"varint,3,opt,name=waiting,proto3" json:"waiting,omitempty"`
 	// done is the jobs that ended well, or have a pull request that is not merged
 	// yet.
-	Done int32 `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
-	// failed is the jobs that failed.
+	Done   int32 `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
 	Failed int32 `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
 	// needs_person is the jobs paused at a gate or holding a pull request for a
 	// person.
@@ -1331,9 +1322,8 @@ func (x *JobCounts) GetCancelled() int32 {
 
 // GetJobRequest names the job.
 type GetJobRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId         string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1378,8 +1368,7 @@ func (x *GetJobRequest) GetJobId() string {
 // GetJobResponse is one job with everything the job page shows.
 type GetJobResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	Job   *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	// history is what happened on the job, oldest first.
 	History []*HistoryEntry `protobuf:"bytes,2,rep,name=history,proto3" json:"history,omitempty"`
 	// runs are the job's runs, oldest first.
@@ -2202,19 +2191,16 @@ func (x *Delivery) GetGivenUp() bool {
 // Job is one job, as a list and the job page show it.
 type Job struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// id identifies the job.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// title is a short name for the work.
-	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// state is where the job is.
+	Title string   `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	State JobState `protobuf:"varint,3,opt,name=state,proto3,enum=jidoka.v1.JobState" json:"state,omitempty"`
 	// repository is the repository the job works on, as "owner/name".
 	Repository string `protobuf:"bytes,4,opt,name=repository,proto3" json:"repository,omitempty"`
 	// base_branch is the branch the pull request is based on. It is empty for the
 	// repository's default branch.
 	BaseBranch string `protobuf:"bytes,5,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"`
-	// pipeline is the pipeline the job runs.
-	Pipeline string `protobuf:"bytes,6,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
+	Pipeline   string `protobuf:"bytes,6,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
 	// harness is the harness the job asked for in place of its pipeline's. It is
 	// empty when the pipeline's agents choose.
 	Harness string `protobuf:"bytes,7,opt,name=harness,proto3" json:"harness,omitempty"`
@@ -2239,10 +2225,8 @@ type Job struct {
 	// when there is none.
 	SourceUrl string `protobuf:"bytes,12,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
 	// created_by is the name of the person or token that started the job.
-	CreatedBy string `protobuf:"bytes,13,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	// created_at is when the job was created.
+	CreatedBy string                 `protobuf:"bytes,13,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// updated_at is when the job last changed.
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// gate is the approval gate the job waits at, or the last one it passed. It
 	// is unset when the job never reached a gate.
@@ -2895,9 +2879,8 @@ func (x *PullRequest) GetMergedBy() string {
 
 // MergeGate is the merge gate's judgment of a job's pull request.
 type MergeGate struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// decision is what the merge gate decided.
-	Decision MergeDecision `protobuf:"varint,1,opt,name=decision,proto3,enum=jidoka.v1.MergeDecision" json:"decision,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Decision MergeDecision          `protobuf:"varint,1,opt,name=decision,proto3,enum=jidoka.v1.MergeDecision" json:"decision,omitempty"`
 	// risk is how risky it judged the pull request.
 	Risk MergeRisk `protobuf:"varint,2,opt,name=risk,proto3,enum=jidoka.v1.MergeRisk" json:"risk,omitempty"`
 	// reason is why, in its own words.
@@ -2961,14 +2944,11 @@ func (x *MergeGate) GetReason() string {
 type HistoryEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// id orders the entries of a job.
-	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	// kind is where the entry came from.
+	Id   int64       `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Kind HistoryKind `protobuf:"varint,2,opt,name=kind,proto3,enum=jidoka.v1.HistoryKind" json:"kind,omitempty"`
 	// author is who or what wrote it.
-	Author string `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
-	// body is its text.
-	Body string `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
-	// created_at is when it was written.
+	Author    string                 `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
+	Body      string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// consumed_by_run is the run that read it as input. It is empty when no run
 	// did.
@@ -3053,10 +3033,8 @@ func (x *HistoryEntry) GetConsumedByRun() string {
 // after an approved gate, are runs of their own.
 type Run struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// id identifies the run.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// state is where the run is.
-	State RunState `protobuf:"varint,2,opt,name=state,proto3,enum=jidoka.v1.RunState" json:"state,omitempty"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	State RunState               `protobuf:"varint,2,opt,name=state,proto3,enum=jidoka.v1.RunState" json:"state,omitempty"`
 	// harness is the agent harness the run used.
 	Harness string `protobuf:"bytes,3,opt,name=harness,proto3" json:"harness,omitempty"`
 	// runner is the name of the runner that took the run. It is empty while the
@@ -3279,8 +3257,7 @@ func (x *Run) GetHomeSha() string {
 type RunRoute struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// playbook names the playbook, as its file in skills/core/playbooks does.
-	Playbook string `protobuf:"bytes,1,opt,name=playbook,proto3" json:"playbook,omitempty"`
-	// playbook_title is the playbook's title.
+	Playbook      string `protobuf:"bytes,1,opt,name=playbook,proto3" json:"playbook,omitempty"`
 	PlaybookTitle string `protobuf:"bytes,2,opt,name=playbook_title,json=playbookTitle,proto3" json:"playbook_title,omitempty"`
 	// reason says why the playbook fit the job.
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -3372,8 +3349,7 @@ type RoutePrinciple struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name names the principle, as its file in skills/core/references/principles
 	// does.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// title is the principle's title.
+	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3491,10 +3467,8 @@ func (x *RunReport) GetFailedStep() string {
 type StepResult struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name is the step's name in the pipeline.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// kind is what the step does.
-	Kind StepKind `protobuf:"varint,2,opt,name=kind,proto3,enum=jidoka.v1.StepKind" json:"kind,omitempty"`
-	// state is where the step is.
+	Name  string    `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Kind  StepKind  `protobuf:"varint,2,opt,name=kind,proto3,enum=jidoka.v1.StepKind" json:"kind,omitempty"`
 	State StepState `protobuf:"varint,3,opt,name=state,proto3,enum=jidoka.v1.StepState" json:"state,omitempty"`
 	// resumed is true when the step was skipped because an earlier run already
 	// did it, and this run carried on from after it.
@@ -3507,9 +3481,8 @@ type StepResult struct {
 	CostUsd *float64 `protobuf:"fixed64,6,opt,name=cost_usd,json=costUsd,proto3,oneof" json:"cost_usd,omitempty"`
 	// cost_unknown is true when an agent in the step reported no cost, so
 	// cost_usd is only part of what the step spent.
-	CostUnknown bool `protobuf:"varint,7,opt,name=cost_unknown,json=costUnknown,proto3" json:"cost_unknown,omitempty"`
-	// duration is how long the step took.
-	Duration *durationpb.Duration `protobuf:"bytes,8,opt,name=duration,proto3" json:"duration,omitempty"`
+	CostUnknown bool                 `protobuf:"varint,7,opt,name=cost_unknown,json=costUnknown,proto3" json:"cost_unknown,omitempty"`
+	Duration    *durationpb.Duration `protobuf:"bytes,8,opt,name=duration,proto3" json:"duration,omitempty"`
 	// error says why the step failed. It is empty when it did not.
 	Error string `protobuf:"bytes,9,opt,name=error,proto3" json:"error,omitempty"`
 	// agents are the agents the step ran, in order.
@@ -3709,8 +3682,7 @@ func (x *ToolRepeat) GetFailed() bool {
 // PipelineStep is a step of a job's pipeline, before any run does it.
 type PipelineStep struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the step's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// agents are the agents the step runs, from the factory as it is now.
 	Agents        []*AgentRef `protobuf:"bytes,2,rep,name=agents,proto3" json:"agents,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3858,18 +3830,14 @@ func (x *JobFigures) GetMerged() bool {
 
 // ChildJob is a job another job started, with where its pipeline is.
 type ChildJob struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// id identifies the child job.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// pipeline is the pipeline the child runs.
-	Pipeline string `protobuf:"bytes,2,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
-	// state is where the child is.
-	State JobState `protobuf:"varint,3,opt,name=state,proto3,enum=jidoka.v1.JobState" json:"state,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Pipeline string                 `protobuf:"bytes,2,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
+	State    JobState               `protobuf:"varint,3,opt,name=state,proto3,enum=jidoka.v1.JobState" json:"state,omitempty"`
 	// waits_for_checks is true while the child's pull request waits for its
 	// checks, and Jidoka merges it when they pass.
-	WaitsForChecks bool `protobuf:"varint,4,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"`
-	// title is the child's title.
-	Title string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	WaitsForChecks bool   `protobuf:"varint,4,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"`
+	Title          string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
 	// runner is the name of the runner that took the child's latest run. It is
 	// empty before one did.
 	Runner string `protobuf:"bytes,6,opt,name=runner,proto3" json:"runner,omitempty"`
@@ -4051,7 +4019,6 @@ type ChecksSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// passed counts the checks that passed or were skipped.
 	Passed int32 `protobuf:"varint,1,opt,name=passed,proto3" json:"passed,omitempty"`
-	// failed counts the checks that failed.
 	Failed int32 `protobuf:"varint,2,opt,name=failed,proto3" json:"failed,omitempty"`
 	// pending counts the checks still running or queued.
 	Pending       int32 `protobuf:"varint,3,opt,name=pending,proto3" json:"pending,omitempty"`
@@ -4375,10 +4342,8 @@ func (x *PlannedJob) GetOnMerge() []*PlannedJob {
 // ChildStep is where one step of a child job's pipeline is.
 type ChildStep struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the step's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// state is where the step is.
-	State StepState `protobuf:"varint,2,opt,name=state,proto3,enum=jidoka.v1.StepState" json:"state,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	State StepState              `protobuf:"varint,2,opt,name=state,proto3,enum=jidoka.v1.StepState" json:"state,omitempty"`
 	// duration is how long the step took. It is unset when no time was recorded.
 	Duration *durationpb.Duration `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
 	// error says why the step failed. It is empty when it did not.
@@ -4447,9 +4412,8 @@ func (x *ChildStep) GetError() string {
 
 // CancelJobRequest names the job to cancel.
 type CancelJobRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId         string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4493,9 +4457,8 @@ func (x *CancelJobRequest) GetJobId() string {
 
 // CancelJobResponse is the job after it was cancelled.
 type CancelJobResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job           *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4540,8 +4503,7 @@ func (x *CancelJobResponse) GetJob() *Job {
 // RerunJobRequest names the job to run again.
 type RerunJobRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// from_step is the step to carry on from, in a workspace saved at that step.
 	// It is empty to run the whole pipeline again. The latest run must have a
 	// checkpoint, and the step must come after checkout and not after the step
@@ -4619,9 +4581,8 @@ func (x *RerunJobRequest) GetBudget() *Budget {
 
 // RerunJobResponse is the job as it starts again.
 type RerunJobResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job           *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4666,8 +4627,7 @@ func (x *RerunJobResponse) GetJob() *Job {
 // ReplyJobRequest is a note for a job's next run.
 type ReplyJobRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// message is the note, which the next run reads in the job's log. It is
 	// required, and at most 4096 bytes.
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
@@ -4721,9 +4681,8 @@ func (x *ReplyJobRequest) GetMessage() string {
 
 // ReplyJobResponse is the job after the reply.
 type ReplyJobResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job           *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4768,8 +4727,7 @@ func (x *ReplyJobResponse) GetJob() *Job {
 // ApproveGateRequest names the job whose gate to approve.
 type ApproveGateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// reason says why. It is optional, shown beside the decision, and cut to 1024
 	// bytes.
 	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -4823,9 +4781,8 @@ func (x *ApproveGateRequest) GetReason() string {
 
 // ApproveGateResponse is the job as it carries on.
 type ApproveGateResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job           *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4870,8 +4827,7 @@ func (x *ApproveGateResponse) GetJob() *Job {
 // DenyGateRequest names the job whose gate to deny.
 type DenyGateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// reason says why. It is optional, shown beside the decision, and cut to 1024
 	// bytes.
 	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -4925,9 +4881,8 @@ func (x *DenyGateRequest) GetReason() string {
 
 // DenyGateResponse is the job after it ended.
 type DenyGateResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job           *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4971,9 +4926,8 @@ func (x *DenyGateResponse) GetJob() *Job {
 
 // MergePullRequestRequest names the job whose pull request to merge.
 type MergePullRequestRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId         string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5018,9 +4972,8 @@ func (x *MergePullRequestRequest) GetJobId() string {
 // MergePullRequestResponse is the job once its pull request merged. It ends
 // when Jidoka sees the merge, a moment later.
 type MergePullRequestResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job.
-	Job           *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *Job                   `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5064,9 +5017,8 @@ func (x *MergePullRequestResponse) GetJob() *Job {
 
 // DeleteJobRequest names the job to delete.
 type DeleteJobRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id identifies the job.
-	JobId         string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5108,7 +5060,6 @@ func (x *DeleteJobRequest) GetJobId() string {
 	return ""
 }
 
-// DeleteJobResponse has no fields.
 type DeleteJobResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -5243,8 +5194,7 @@ func (x *WatchJobsResponse) GetHeartbeat() bool {
 // WatchJobRequest asks for one job's changes.
 type WatchJobRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id is the job to watch.
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// since_seq is the seq of the last event the client has. The stream sends
 	// every event after it. Left out, the stream sends only events written after
 	// it starts to watch. 0 sends the whole log.

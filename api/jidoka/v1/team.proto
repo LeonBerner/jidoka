@@ -80,7 +80,6 @@ service TeamService {
   }
 }
 
-// ListMembersRequest has no fields.
 message ListMembersRequest {}
 
 // ListMembersResponse is the team.
@@ -94,7 +93,6 @@ message ListMembersResponse {
 
 // Member is a person who signed in with GitHub.
 message Member {
-  // id identifies the member.
   string id = 1;
   // role is what the member may do.
   UserRole role = 2;
@@ -126,7 +124,6 @@ message Member {
 // UpdateMemberRequest names the member and the change. Set role, disabled, or
 // both.
 message UpdateMemberRequest {
-  // id is the member's id.
   string id = 1;
   // role is the role to give the member. It is unset to keep their role.
   optional UserRole role = 2;
@@ -141,7 +138,6 @@ message UpdateMemberResponse {
   Member member = 1;
 }
 
-// ListInvitesRequest has no fields.
 message ListInvitesRequest {}
 
 // ListInvitesResponse is the pending invites.
@@ -166,7 +162,6 @@ message Invite {
   string created_by = 5;
   // expires_at is when the link stops working.
   google.protobuf.Timestamp expires_at = 6;
-  // created_at is when the invite was made.
   google.protobuf.Timestamp created_at = 7;
 }
 
@@ -191,7 +186,6 @@ message CreateInviteResponse {
 
 // RegenerateInviteRequest names the invite to give a new link.
 message RegenerateInviteRequest {
-  // id is the invite's id.
   string id = 1;
 }
 
@@ -205,16 +199,13 @@ message RegenerateInviteResponse {
 
 // RevokeInviteRequest names the invite to withdraw.
 message RevokeInviteRequest {
-  // id is the invite's id.
   string id = 1;
 }
 
-// RevokeInviteResponse has no fields.
 message RevokeInviteResponse {}
 
 // LinkForgeAccountRequest names the member, the forge and the login.
 message LinkForgeAccountRequest {
-  // member_id is the member's id.
   string member_id = 1;
   // host is the forge's host, one of ListMembers' linkable_hosts.
   string host = 2;
@@ -230,7 +221,6 @@ message LinkForgeAccountResponse {
 
 // UnlinkForgeAccountRequest names the member and the forge.
 message UnlinkForgeAccountRequest {
-  // member_id is the member's id.
   string member_id = 1;
   // host is the forge's host.
   string host = 2;

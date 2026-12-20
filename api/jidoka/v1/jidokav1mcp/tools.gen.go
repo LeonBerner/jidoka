@@ -117,7 +117,6 @@ var Tools = []Tool{
 			"type": "string"
 		},
 		"sort": {
-			"description": "sort orders the jobs.",
 			"enum": [
 				"JOB_SORT_UNSPECIFIED",
 				"JOB_SORT_CREATED",
@@ -168,7 +167,6 @@ var Tools = []Tool{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -184,7 +182,6 @@ var Tools = []Tool{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -223,7 +220,6 @@ var Tools = []Tool{
 			"type": "string"
 		},
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -239,7 +235,6 @@ var Tools = []Tool{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		},
 		"message": {
@@ -259,7 +254,6 @@ var Tools = []Tool{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		},
 		"reason": {
@@ -279,7 +273,6 @@ var Tools = []Tool{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		},
 		"reason": {
@@ -299,7 +292,6 @@ var Tools = []Tool{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -360,7 +352,6 @@ var Tools = []Tool{
 			"type": "string"
 		},
 		"name": {
-			"description": "name is the automation's name.",
 			"type": "string"
 		},
 		"pipeline": {
@@ -380,7 +371,6 @@ var Tools = []Tool{
 			"description": "runs_on replaces the automation's own host labels, which add to the pipeline's. An empty list leaves only the pipeline's.",
 			"properties": {
 				"labels": {
-					"description": "labels names the host labels.",
 					"items": {
 						"type": "string"
 					},
@@ -430,7 +420,6 @@ var Tools = []Tool{
 			"type": "integer"
 		},
 		"run_id": {
-			"description": "run_id identifies the run.",
 			"type": "string"
 		},
 		"step": {

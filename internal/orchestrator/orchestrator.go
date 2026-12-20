@@ -21,7 +21,6 @@ type Orchestrator interface {
 	// whoever the job acts for write to its repository.
 	Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error)
 	Signal(ctx context.Context, jobID string, signal Signal) (jobstore.Job, error)
-	// Cancel ends a job and stops its run.
 	Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error)
 }
 

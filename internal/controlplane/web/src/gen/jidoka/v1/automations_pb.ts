@@ -25,8 +25,6 @@ export const file_jidoka_v1_automations: GenFile = /*@__PURE__*/
  */
 export type Automation = Message<"jidoka.v1.Automation"> & {
   /**
-   * name identifies the automation.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -221,8 +219,6 @@ export const AutomationSpecSchema: GenMessage<AutomationSpec> = /*@__PURE__*/
  */
 export type LastJob = Message<"jidoka.v1.LastJob"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -244,8 +240,6 @@ export const LastJobSchema: GenMessage<LastJob> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_automations, 2);
 
 /**
- * ListAutomationsRequest has no fields.
- *
  * @generated from message jidoka.v1.ListAutomationsRequest
  */
 export type ListAutomationsRequest = Message<"jidoka.v1.ListAutomationsRequest"> & {
@@ -315,8 +309,6 @@ export const CreateAutomationRequestSchema: GenMessage<CreateAutomationRequest> 
  */
 export type CreateAutomationResponse = Message<"jidoka.v1.CreateAutomationResponse"> & {
   /**
-   * automation is the saved automation.
-   *
    * @generated from field: jidoka.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
@@ -336,8 +328,6 @@ export const CreateAutomationResponseSchema: GenMessage<CreateAutomationResponse
  */
 export type UpdateAutomationRequest = Message<"jidoka.v1.UpdateAutomationRequest"> & {
   /**
-   * name is the automation's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -364,8 +354,6 @@ export const UpdateAutomationRequestSchema: GenMessage<UpdateAutomationRequest> 
  */
 export type UpdateAutomationResponse = Message<"jidoka.v1.UpdateAutomationResponse"> & {
   /**
-   * automation is the updated automation.
-   *
    * @generated from field: jidoka.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
@@ -385,8 +373,6 @@ export const UpdateAutomationResponseSchema: GenMessage<UpdateAutomationResponse
  */
 export type DeleteAutomationRequest = Message<"jidoka.v1.DeleteAutomationRequest"> & {
   /**
-   * name is the automation's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -422,8 +408,6 @@ export const DeleteAutomationResponseSchema: GenMessage<DeleteAutomationResponse
  */
 export type HostLabels = Message<"jidoka.v1.HostLabels"> & {
   /**
-   * labels names the host labels.
-   *
    * @generated from field: repeated string labels = 1;
    */
   labels: string[];
@@ -468,8 +452,6 @@ export const PipelineInputValuesSchema: GenMessage<PipelineInputValues> = /*@__P
  */
 export type RunAutomationRequest = Message<"jidoka.v1.RunAutomationRequest"> & {
   /**
-   * name is the automation's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;

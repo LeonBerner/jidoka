@@ -14,7 +14,6 @@ import (
 
 const homeCommit = "0123456789abcdef0123456789abcdef01234567"
 
-// writeFiles writes each body to its path under root.
 func writeFiles(t *testing.T, root string, files map[string]string) {
 	t.Helper()
 	for path, body := range files {

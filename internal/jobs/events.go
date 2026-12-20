@@ -18,8 +18,7 @@ type RunStarted struct {
 
 // RunEnded is the end of a run that was its job's turn.
 type RunEnded struct {
-	Run string
-	// Status is the run's state as runs.Decide recorded it.
+	Run    string
 	Status runs.State
 	// Report is what the run reported, or nil when it reported nothing valid.
 	Report *runnerv1.Report
@@ -27,8 +26,7 @@ type RunEnded struct {
 	Reason string
 	// Refused, when set, says why the control plane would not start the run.
 	Refused string
-	// PR is the job branch's pull request, if it has one.
-	PR *PR
+	PR      *PR
 	// PRLink is the pull request's address, posted the first time the job has
 	// one. It is empty when the job has no issue to post it on.
 	PRLink string
