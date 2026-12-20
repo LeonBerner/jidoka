@@ -31,9 +31,13 @@ type Meter interface {
 	CounterFunc(name, help string, read func() float64)
 }
 
-// Counter counts. Inc takes a value for each of the counter's labels, in the
-// order it names them; any other number of values panics.
-type Counter interface{ Inc(labels ...string) }
+// Counter counts. Inc and Add take a value for each of the counter's labels,
+// in the order it names them; any other number of values panics.
+type Counter interface {
+	Inc(labels ...string)
+	// Add adds n, such as the tokens of one agent.
+	Add(n uint64, labels ...string)
+}
 
 // Histogram observes. Observe takes a value for each of its labels, as
 // Counter.Inc does.
@@ -57,8 +61,8 @@ type Value struct {
 }
 
 // allowed is every label a metric may carry. Each takes a few values that
-// Jidoka's code fixes, never a job ID, run ID, branch, user, repository, URL,
-// error text or text a model wrote, so a metric's series stay few.
+// Jidoka's code fixes, or that a Bound caps, never a job ID, run ID, branch,
+// user, URL, error text or text a model wrote, so a metric's series stay few.
 var allowed = []string{
 	// isolation is a runner's isolation level, as runnerv1.Isolation names it.
 	"isolation",
@@ -68,8 +72,8 @@ var allowed = []string{
 	"method",
 	// code is a Connect code, such as ok or not_found.
 	"code",
-	// kind is a kind the code names: an outbox row's (jobstore.Deliver*) or a
-	// stream's (watch or runner).
+	// kind is a kind the code names: an outbox row's (jobstore.Deliver*), a
+	// stream's (watch or runner) or a token's (input or output).
 	"kind",
 	// outcome is how a call or an attempt ended, from a list its metric fixes.
 	"outcome",
@@ -79,7 +83,25 @@ var allowed = []string{
 	// operation is the method of a port the call made, such as find_pr,
 	// named in the code that wraps the port. Never a path.
 	"operation",
+	// reason is why something happened, from a list its metric fixes, such
+	// as why a run was retried.
+	"reason",
+	// pipeline and step are a pipeline's and a step's names, from the
+	// factory files. A Bound caps them, as an operator writes them.
+	"pipeline",
+	"step",
+	// harness and model are what ran an agent, as a runner reports them. A
+	// Bound caps them.
+	"harness",
+	"model",
+	// repository is a job's repository, as owner/name or host/owner/name. A
+	// Bound caps it, and only a counter carries it: a histogram's buckets
+	// for each repository would be too many series.
+	"repository",
 }
+
+// counterOnly are the labels only a counter may carry.
+var counterOnly = []string{"repository"}
 
 var namePattern = regexp.MustCompile(`^jidoka_[a-z][a-z0-9_]*[a-z0-9]$`)
 
@@ -99,6 +121,9 @@ func Check(name string, counter bool, labels []string) error {
 		}
 		if slices.Contains(labels[:i], label) {
 			return fmt.Errorf("metric %q: label %q twice", name, label)
+		}
+		if !counter && slices.Contains(counterOnly, label) {
+			return fmt.Errorf("metric %q: only a counter may carry label %q", name, label)
 		}
 	}
 	return nil
@@ -132,6 +157,7 @@ func (discard) CounterFunc(name, help string, read func() float64) { MustCheck(n
 type nothing struct{}
 
 func (nothing) Inc(...string)              {}
+func (nothing) Add(uint64, ...string)      {}
 func (nothing) Observe(float64, ...string) {}
 func (nothing) Set(...Value)               {}
 func (nothing) Clear()                     {}

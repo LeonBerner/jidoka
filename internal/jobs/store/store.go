@@ -44,6 +44,7 @@ type Store struct {
 	now      func() time.Time
 	onChange func(job, run string)
 	tracing  bool
+	observer Observer
 }
 
 func New(db *database.DB, runs *runstore.Store) *Store {
@@ -75,29 +76,42 @@ type change struct{ job, run string }
 
 // transaction is one database transaction. The job statements run on it
 // through the embedded queries, and the runs store takes Tx, the transaction
-// itself. changes collects what OnChange reports once the transaction commits.
+// itself. changes collects what OnChange reports once the transaction commits,
+// and committed what else runs then.
 type transaction struct {
 	queries
-	Tx      *sql.Tx
-	changes *[]change
+	Tx        *sql.Tx
+	changes   *[]change
+	committed *[]func()
 }
 
 func (t transaction) changed(job, run string) { *t.changes = append(*t.changes, change{job, run}) }
 
 func (s *Store) inTx(ctx context.Context, work func(transaction) error) error {
 	var changes []change
-	err := s.db.InTx(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx, &changes}) })
-	if err == nil && s.onChange != nil {
+	var committed []func()
+	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
+		changes, committed = nil, nil
+		return work(transaction{s.bind(tx), tx, &changes, &committed})
+	})
+	if err != nil {
+		return err
+	}
+	if s.onChange != nil {
 		for _, c := range changes {
 			s.onChange(c.job, c.run)
 		}
 	}
-	return err
+	for _, do := range committed {
+		do()
+	}
+	return nil
 }
 
 func (s *Store) inTxReadOnly(ctx context.Context, work func(transaction) error) error {
 	var changes []change
-	return s.db.InTxReadOnly(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx, &changes}) })
+	var committed []func()
+	return s.db.InTxReadOnly(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx, &changes, &committed}) })
 }
 
 func randomHex(bytes int) (string, error) {

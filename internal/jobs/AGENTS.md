@@ -62,6 +62,11 @@ A job's lifecycle, and the store that records it.
   filters by it in SQL, so pages and totals are of what they may read. `Checker.Readable` makes one and
   fails closed as `Check` does, but a repository it leaves out is no refusal and not in the audit log
   (`read_test.go`, [ADR 0027](../../docs/adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
+- `Store.Observe` tells a `jobstore.Observer` what the store committed: each run a runner held that
+  ended, with its steps (`CompleteRun`, `ExpireLease`), and each job's move, which `record` sees.
+  It calls only after the transaction commits, so a report the store refuses tells it nothing, and
+  a crash between the commit and the call loses that one call (`observe.go`). The engine's
+  observer turns them into metrics, so the store imports no metrics port.
 - `Store.StartedBy` reads the starter from the job's first event, which nothing changes. `Job.ActsFor`
   moves to whoever replies or runs the job again, so never take it for the starter.
 - A gate's approval keeps the head it covered (`Gate.Head`), and `ApprovedHead` gives it to the engine

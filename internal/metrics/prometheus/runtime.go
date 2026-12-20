@@ -21,6 +21,13 @@ func (r *Registry) CollectRuntime() {
 	r.add("process_", process{})
 }
 
+// runtimeNames are every figure CollectRuntime may write. The process's
+// resident memory and open files come only on Linux.
+var runtimeNames = []string{
+	"go_goroutines", "go_info", "go_memstats_heap_alloc_bytes", "go_memstats_next_gc_bytes", "go_memstats_sys_bytes", "go_threads",
+	"process_cpu_seconds_total", "process_max_fds", "process_open_fds", "process_resident_memory_bytes", "process_start_time_seconds",
+}
+
 // goSamples are read from runtime/metrics, which stops no goroutine.
 var goSamples = []struct{ name, help, key string }{
 	{"go_goroutines", "Number of goroutines that currently exist.", "/sched/goroutines:goroutines"},

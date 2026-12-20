@@ -89,12 +89,16 @@ func (r *Registry) CounterFunc(name, help string, read func() float64) {
 }
 
 // Names lists every metric made in the registry, with a value or not, sorted.
-// The runtime's figures are listed as go_ and process_.
+// The runtime's figures are listed by each name they may be written under.
 func (r *Registry) Names() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	names := make([]string, 0, len(r.families))
 	for name := range r.families {
+		if name == "go_" || name == "process_" {
+			names = append(names, runtimePrefixed(name)...)
+			continue
+		}
 		names = append(names, name)
 	}
 	slices.Sort(names)
@@ -219,7 +223,9 @@ type counter struct {
 	series map[string]*counted
 }
 
-func (c *counter) Inc(labels ...string) {
+func (c *counter) Inc(labels ...string) { c.Add(1, labels...) }
+
+func (c *counter) Add(n uint64, labels ...string) {
 	k := key(c.name, c.labels, labels)
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -228,7 +234,7 @@ func (c *counter) Inc(labels ...string) {
 		one = &counted{}
 		c.series[k] = one
 	}
-	one.count++
+	one.count += n
 }
 
 func (c *counter) write(w *bytes.Buffer) {
@@ -345,4 +351,14 @@ func (g *gauge) write(w *bytes.Buffer) {
 	for _, value := range values {
 		fmt.Fprintf(w, "%s%s %s\n", g.name, labelSet(g.labels, value.Labels), number(value.Value))
 	}
+}
+
+func runtimePrefixed(prefix string) []string {
+	var names []string
+	for _, name := range runtimeNames {
+		if strings.HasPrefix(name, prefix) {
+			names = append(names, name)
+		}
+	}
+	return names
 }

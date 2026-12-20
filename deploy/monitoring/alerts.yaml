@@ -1,0 +1,68 @@
+# Example Prometheus alert rules for Jidoka's control plane. They are an
+# example to adapt, not a part of Jidoka: nothing in Jidoka reads them.
+# docs/configuration.md#metrics lists the metrics they read.
+#
+# The rules assume the scrape job is named jidoka, as in the example scrape
+# configuration in docs/configuration.md. Change job="jidoka" if yours differs.
+groups:
+  - name: jidoka
+    rules:
+      - alert: JidokaControlPlaneDown
+        expr: up{job="jidoka"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "A Jidoka control-plane process has not answered a scrape for 5 minutes"
+          description: "{{ $labels.instance }} is down, or its metrics listener is unreachable."
+
+      - alert: JidokaNoLeader
+        # Every process reports jidoka_leader, and one holds the lease at a time.
+        expr: max(jidoka_leader) < 1
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "No Jidoka control-plane process has held the leader lease for 5 minutes"
+          description: "No process runs the job workflows, the outbox or the lease sweep, so no job moves."
+
+      - alert: JidokaOldestQueuedRunTooOld
+        # Only the leader reports the gauge, so max finds it wherever it runs.
+        expr: max(jidoka_oldest_queued_run_age_seconds) > 900
+        for: 5m
+        labels:
+          severity: warn
+        annotations:
+          summary: "A run has waited for a runner for more than 15 minutes"
+          description: "Compare jidoka_runner_slots_used with jidoka_runner_slots, and jidoka_runners_online by isolation, to see whether runners are busy or missing."
+
+      - alert: JidokaRunsLost
+        expr: sum(increase(jidoka_runs_lost_total[30m])) > 0
+        labels:
+          severity: warn
+        annotations:
+          summary: "Runs were lost in the last 30 minutes"
+          description: "{{ $value }} runs ended because their runner stopped renewing the lease. Look for runners that crashed or lost their network."
+
+      - alert: JidokaOutboxNotDraining
+        expr: max by (kind) (jidoka_outbox_oldest_due_seconds) > 600
+        for: 10m
+        labels:
+          severity: warn
+        annotations:
+          summary: "Outbox rows of kind {{ $labels.kind }} have waited more than 10 minutes"
+          description: "Look at jidoka_outbox_attempts_total by outcome and at the call metrics of the service the kind sends to."
+
+      - alert: JidokaClaimLatencyOverObjective
+        # The objective in docs/slo.md is a p95 of 2 seconds. This metric also
+        # counts the wait for a free slot, so it fires when runners are full as
+        # well as when the control plane is slow.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(jidoka_run_claim_seconds_bucket[15m]))) > 2
+          and sum(rate(jidoka_run_claim_seconds_count[15m])) > 0
+        for: 15m
+        labels:
+          severity: warn
+        annotations:
+          summary: "The p95 claim latency has been over 2 seconds for 15 minutes"
+          description: "If jidoka_runner_slots_used is at jidoka_runner_slots, runs wait for a free slot: add runners. Otherwise look at jidoka_api_request_seconds and the database."

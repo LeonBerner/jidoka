@@ -16,7 +16,9 @@ misses one.
 A deployment that serves [metrics](configuration.md#metrics) reports `jidoka_run_claim_seconds`,
 from `queued_at` to the committed claim. It is not the claim latency objective: it counts the wait
 for a free slot, which the load harness never has, and it ends before the runner's executor gets
-the run.
+the run. The example alert rules in
+[`deploy/monitoring/alerts.yaml`](../deploy/monitoring/alerts.yaml) alert on its p95 over 2 s, so
+they fire when runners are full as well as when the control plane is slow.
 
 The runner SDK sends a run's events once a second by default, so event delivery includes up to a
 second of waiting on the runner before the control plane sees an event at all.
