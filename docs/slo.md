@@ -42,6 +42,10 @@ round-robin HTTP/2 load balancer. Runners and clients reach the plane only throu
 - **Fake runners.** 50 runners built on the [runner SDK](runner-protocol.md), sharing one slot for
   each run. Each run writes a marker event after 3 seconds and ends with no change after the hold,
   a minute by default. No step runs, so the harness measures the control plane alone.
+- **Production intervals.** The plane checks schedules, trackers and pull requests, and gives
+  live jobs a workflow, once a minute, as production does. The other e2e tests check every 20 ms,
+  so they do not wait a minute between looks; under load that pace would spend the plane's CPU on
+  scans of every live job and push up the latencies it measures.
 - **Fake forge.** `internal/fakegh` stands in for GitHub.
 - **Load.** 1,000 jobs started at once by 32 clients. Every tenth job gets a client that watches
   it through the balancer until its run ends, and times its marker.
@@ -62,6 +66,10 @@ JIDOKA_LOAD=1 TEST_POSTGRES_URL=postgres://... go test -run '^TestLoad$' -v -tim
 | `JIDOKA_LOAD_HOLD` | `1m` | How long each run lasts |
 | `JIDOKA_E2E_API_REPLICAS` | `3` | API replicas behind the balancer |
 | `JIDOKA_LOAD_REPORT` | none | A file for the JSON report, with the plane's and runners' logs beside it |
+
+Beside the objectives, the report gives each run's start, from its job's `created_at` to the
+runner's executor receiving it, and how long the plane took to queue every run. The claim objective
+starts at `queued_at`, so time the plane takes to queue a run shows only in the start.
 
 The [Load workflow](../.github/workflows/load.yml) runs it every day at 04:17 UTC on a GitHub-hosted
 runner with PostgreSQL 16. It puts the report in the run's summary and uploads it with the logs as
