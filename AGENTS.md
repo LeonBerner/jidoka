@@ -19,8 +19,8 @@ Read only what your change needs:
   and commit the output. [docs/development.md](docs/development.md#change-the-api) says how.
 - **Tests.** [docs/development.md](docs/development.md#tests) describes the test tiers.
   `just test-unit` takes seconds, and `just check` runs most of what CI does. CI adds the
-  PostgreSQL and browser checks, the formal checks with their mutants, the systemd and Docker
-  deployment tests, `govulncheck` and the step-user tests as root.
+  PostgreSQL and browser checks, and the formal checks with their mutants. It also runs the
+  systemd and Docker deployment tests, `govulncheck` and the step-user tests as root.
 - **The web app.** Frontend work in `internal/controlplane/web` builds against
   [docs/design-system.md](docs/design-system.md).
 
