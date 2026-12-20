@@ -80,11 +80,13 @@ The control plane's HTTP server, and the web app it embeds.
   change to a job never holds back a runner's events or completion
   (`TestAStreamAnswersItsRunnerWhileItLooksForARun`). `Serve` speaks h2c, because a bidi
   stream needs HTTP/2.
-- A stream that a change wakes skips its look for a run when a look by a runner of the same kind
-  (`runnerKind`: labels, harnesses, isolation, probed) found none and began after this process
-  heard the change (`emptyLooks`). A burst of queued runs then costs one look a run, not one a
-  waiting runner. A Ready and the backstop always look, since a run can become one a runner may
-  take with no change (`TestRunnersOfOneKindEachGetARunQueuedAfterAnEmptyLook`).
+- At most `maxLookers` streams of runners of one kind (`runnerKind`: labels, harnesses, isolation,
+  probed) look for a run at once because a change woke them (`lookers`). A burst of queued runs then
+  costs a few looks a run, not one a waiting runner. A stream kept from looking is noted, and a
+  looker whose runner has no free slot left nudges one, so a run left in the queue is not left for
+  the backstop (`TestOnlyMaxLookersOfOneKindLookAtOnce`,
+  `TestEveryWaitingRunnerGetsARunThoughOnlySomeLookAtOnce`). A Ready and the backstop always look,
+  since a run can become one a runner may take with no change, as a retry's backoff ends.
 - A job's page lists the jobs it started and the jobs they started, leaving out one the caller may
   not read with the jobs it started (`linkedJobs`, `TestALinkedJobThePersonMayNotReadIsLeftOut`).
   It asks the forge how each open pull request's checks stand, for at most `checksReadTimeout`, and

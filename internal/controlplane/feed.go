@@ -22,10 +22,8 @@ type change struct {
 type feed struct {
 	mu       sync.Mutex
 	watchers map[*watcher]struct{}
-	// heard counts the changes to jobs, not to a run's output, published so far.
-	heard  uint64
-	closed chan struct{}
-	once   sync.Once
+	closed   chan struct{}
+	once     sync.Once
 }
 
 func newFeed() *feed {
@@ -37,22 +35,11 @@ func newFeed() *feed {
 func (f *feed) publish(c change) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !c.output {
-		f.heard++
-	}
 	for w := range f.watchers {
 		if w.job == "" || w.job == c.job {
 			w.add(c)
 		}
 	}
-}
-
-// heardSoFar is how many changes to jobs this process has heard. A watcher
-// that a change woke reads it after it takes its changes, so the count covers them.
-func (f *feed) heardSoFar() uint64 {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.heard
 }
 
 // watch subscribes to the changes of one job, or of every job when job is "".

@@ -81,9 +81,9 @@ type Server struct {
 	// access says whether the forge lets a person have Jidoka write.
 	access *access.Checker
 	feed   *feed
-	// looks keeps runner streams that a change woke from looking for a run when
-	// one of the same kind just found none (empty_looks.go).
-	looks emptyLooks
+	// lookers bounds the runner streams that look for a run at once because a
+	// change woke them (lookers.go).
+	lookers lookers
 	// changes and outgoing share changes with the other processes (changes.go).
 	changes  *database.Channel
 	outgoing *watcher
