@@ -63,11 +63,12 @@ class BuildTest(unittest.TestCase):
 
     def test_a_sentence_that_links_to_the_principle_goes_and_the_text_around_it_stays(self):
         bug_fix = tree(self.out / "prune-fix-root-causes")["skills/core/playbooks/bug-fix.md"]
-        self.assertIn("Read the real state as the code runs; do not guess it. If earlier fixes for this bug\n   failed, see", bug_fix)
+        self.assertIn("Read the real state as the code\n   runs, and do not guess it.\n5. Write a test", bug_fix)
         premise = tree(self.out / "prune-attack-the-premise")["skills/core/playbooks/bug-fix.md"]
-        self.assertIn("See\n   [Fix root causes](../references/principles/fix-root-causes.md).\n3. **Write the failing check.**", premise)
+        self.assertIn("3. List the explanations that fit.\n4. Rule", premise)
+        self.assertIn("do not guess it. See [Fix root causes](../references/principles/fix-root-causes.md).\n5.", premise)
         feature = tree(self.out / "prune-model-the-domain")["skills/core/playbooks/feature.md"]
-        self.assertIn("the feature needs before any\n   logic.\n3. **Cut it into steps.**", feature)
+        self.assertIn("the feature needs, before any logic.\n3. Cut the work into steps.", feature)
 
     def test_the_same_factory_builds_the_same_variants(self):
         again = pathlib.Path(tempfile.mkdtemp())
