@@ -6,6 +6,7 @@ package runnerv1
 import (
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -142,6 +143,11 @@ type RunRequest struct {
 	// control plane got no token for them. Steps get them as UnreadableReposEnv,
 	// so an agent can say what it could not see.
 	Unreadable []string `json:"unreadable,omitempty"`
+	// Siblings are the other linked jobs of the work a job in a home repository
+	// planned, in the repositories the run may read, for a linked job of that
+	// work alone. Steps get them as SiblingsEnv, and jidoka checkout --read
+	// --branch clones the Branch of one.
+	Siblings []Sibling `json:"siblings,omitempty"`
 	// FailedCheck names the failed check that PR Steward sent this run to fix,
 	// or is empty. The run's agent may say in CheckCauseFile why the check
 	// failed, and a cause other than CauseRegression ends the run after that
@@ -197,6 +203,52 @@ type ReadRepository struct {
 // checkpoint picks it up.
 func ReadDirectory(control, repository string) string {
 	return filepath.Join(control, "repositories", filepath.FromSlash(repository))
+}
+
+// Sibling is another linked job of the same work as the run's job: one that
+// the job in the home repository started, or one that such a job started in
+// turn.
+type Sibling struct {
+	JobID      string `json:"job_id"`
+	Repository string `json:"repository"`
+	Title      string `json:"title"`
+	// State is the job's state, such as running, waiting or done.
+	State string `json:"state"`
+	// PullRequest is the number of the job's pull request, and
+	// PullRequestState open, merged or closed. Both are empty before it has one.
+	PullRequest      int    `json:"pull_request,omitempty"`
+	PullRequestState string `json:"pull_request_state,omitempty"`
+	// Branch is the job's branch while its pull request is open, the work that
+	// is not merged yet. Empty before then, and after it merged or closed.
+	Branch string `json:"branch,omitempty"`
+}
+
+// SiblingsEnv tells a step of the run's siblings, as a JSON list of Sibling. A
+// run with none gets an empty value.
+const SiblingsEnv = "JIDOKA_SIBLINGS"
+
+// jobID is the form of a job's ID: j_ and 16 hex digits.
+var jobID = regexp.MustCompile(`^j_[0-9a-f]{16}$`)
+
+// ValidateSibling checks a sibling's job and its branch, which git gets as an
+// argument: the job's own branch, jidoka/ and its ID, or none.
+func ValidateSibling(sibling Sibling) error {
+	if sibling.Repository == "" || !jobID.MatchString(sibling.JobID) {
+		return fmt.Errorf("sibling %q needs a job ID and a repository", sibling.JobID)
+	}
+	if sibling.Branch == "" {
+		return nil
+	}
+	if sibling.Branch != "jidoka/"+sibling.JobID {
+		return fmt.Errorf("sibling %s has branch %q, not its own", sibling.JobID, sibling.Branch)
+	}
+	return ValidateBaseBranch(sibling.Branch)
+}
+
+// BranchDirectory is where a run keeps its clone of a sibling's branch, beside
+// the clones of ReadDirectory.
+func BranchDirectory(control, repository, branch string) string {
+	return filepath.Join(control, "branches", filepath.FromSlash(repository), filepath.FromSlash(branch))
 }
 
 // ValidateReadCommit checks the commit of a ReadRepository, which git gets as an

@@ -83,6 +83,17 @@
     "unreadable": [
       "acme/secret"
     ],
+    "siblings": [
+      {
+        "job_id": "j_00112233445566aa",
+        "repository": "acme/payments",
+        "title": "Add currency to GET /prices",
+        "state": "waiting",
+        "pull_request": 9,
+        "pull_request_state": "open",
+        "branch": "jidoka/j_00112233445566aa"
+      }
+    ],
     "failed_check": "ci / test",
     "resume_from_step": "review",
     "checkpoint": {

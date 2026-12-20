@@ -170,6 +170,11 @@ for them. With a GitHub App, one token is made for all the projects of one owner
 `contents: read` on those repositories and nothing else. `git` still gets it only for those
 repositories.
 
+A [linked job of work planned in a home repository](factory.md#the-other-linked-jobs-of-the-same-work)
+gets the same tokens for the home's other projects, and reads the open branches of the work's other
+linked jobs with them. It can push to none of them. An ordinary job in a project, a merge gate run and
+an eval job get no token for any project.
+
 ## Which credential to use
 
 | Credential | Team runner | Own machine, own work | Notes |

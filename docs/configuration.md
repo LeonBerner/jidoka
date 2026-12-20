@@ -164,7 +164,9 @@ read its `AGENTS.md` first, the paths of its docs, and its skills.
 - **A public project can leak a private home repository.** An agent may quote what it read in a pull
   request that everyone can see. The control plane logs a warning about each such pair when it
   starts, and `jidoka reload` prints it. Give a public project a home repository only if everything
-  in it may become public.
+  in it may become public. The same goes for the home's other projects: a
+  [linked job](factory.md#the-other-linked-jobs-of-the-same-work) in a public project reads them, so
+  there is a warning about each private one too.
 - **Readers of a project can see what its runs quote from the home repository** on the job page, even
   when they may not read the home repository itself.
 

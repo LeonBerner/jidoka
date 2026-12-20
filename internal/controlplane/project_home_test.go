@@ -172,8 +172,9 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 	}
 }
 
-// An agent may quote a private home repository in a public project's pull
-// request, so start and reload say which pairs allow it.
+// An agent may quote a private home repository, or a private project of the
+// same home, in a public project's pull request, so start and reload say which
+// pairs allow it.
 func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/open", "owner/closed", "owner/private-home", "owner/lost"}, map[string]config.Project{
@@ -186,12 +187,18 @@ func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
 	access("owner/closed", true)
 	access("owner/private-home", true)
 	warnings := f.server.homeWarnings(t.Context())
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "owner/open is public") || !strings.Contains(warnings[0], "owner/private-home is private") {
-		t.Fatalf("warnings = %q, want one about owner/open", warnings)
+	if len(warnings) != 2 || !strings.Contains(warnings[0], "owner/open is public") || !strings.Contains(warnings[0], "owner/private-home is private") || !strings.Contains(warnings[1], "owner/closed, another project") {
+		t.Fatalf("warnings = %q, want two about owner/open", warnings)
 	}
+	// A linked job in owner/open may read owner/closed, another project of the home.
 	access("owner/private-home", false)
+	warnings = f.server.homeWarnings(t.Context())
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "owner/open is public and owner/closed") {
+		t.Fatalf("warnings = %q, want one about owner/closed", warnings)
+	}
+	access("owner/closed", false)
 	if warnings := f.server.homeWarnings(t.Context()); len(warnings) != 0 {
-		t.Fatalf("warnings about a public home = %q", warnings)
+		t.Fatalf("warnings about public repositories = %q", warnings)
 	}
 	for repository, want := range map[string]string{"Owner/Open": "owner/private-home", "owner/lost": ""} {
 		if home, err := f.server.projectHome(t.Context(), repository); err != nil || home != want {

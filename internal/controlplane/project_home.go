@@ -88,8 +88,10 @@ func (s *Server) homeProjects(ctx context.Context, repository string) ([]string,
 // homeWarningTimeout bounds asking the forges which repositories are private.
 const homeWarningTimeout = 20 * time.Second
 
-// homeWarnings says which public projects have a private home repository, since
-// an agent that reads one may quote it in a pull request everyone can read. A
+// homeWarnings says which public projects have a private home repository, or a
+// private project in the same home, since an agent that reads one may quote it
+// in a pull request everyone can read: a job in a project reads its home, and a
+// linked job of work planned in the home reads the home's other projects. A
 // forge that gives no answer leaves a warning too, so silence means the pairs
 // are fine.
 func (s *Server) homeWarnings(ctx context.Context) []string {
@@ -103,22 +105,47 @@ func (s *Server) homeWarnings(ctx context.Context) []string {
 		return []string{"Jidoka could not look up the projects' home repositories: " + err.Error()}
 	}
 	homes, _ := projectHomes(s.state().config, added)
+	type answer struct {
+		private bool
+		err     error
+	}
+	asked := map[string]answer{}
+	private := func(repository string) (bool, error) {
+		found, ok := asked[repository]
+		if !ok {
+			access, err := s.repoAccess(ctx, repository, false)
+			found = answer{access.Private, err}
+			asked[repository] = found
+		}
+		return found.private, found.err
+	}
 	var warnings []string
 	for _, project := range slices.Sorted(maps.Keys(homes)) {
 		home := homes[project]
-		source, err := s.repoAccess(ctx, home, false)
-		if err == nil && !source.Private {
+		closed, err := private(project)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("Jidoka could not tell whether %s is public: %v", project, err))
 			continue
 		}
-		var target forge.Access
-		if err == nil {
-			target, err = s.repoAccess(ctx, project, false)
+		if closed {
+			continue
 		}
-		switch {
+		switch closed, err := private(home); {
 		case err != nil:
 			warnings = append(warnings, fmt.Sprintf("Jidoka could not tell whether %s is public and its home repository %s private: %v", project, home, err))
-		case !target.Private:
+		case closed:
 			warnings = append(warnings, fmt.Sprintf("the project %s is public and its home repository %s is private, so an agent may quote %s in a pull request everyone can read", project, home, home))
+		}
+		for _, other := range homeUsers(homes, home) {
+			if strings.EqualFold(other, project) {
+				continue
+			}
+			switch closed, err := private(other); {
+			case err != nil:
+				warnings = append(warnings, fmt.Sprintf("Jidoka could not tell whether %s, another project of the home repository of the public project %s, is private: %v", other, project, err))
+			case closed:
+				warnings = append(warnings, fmt.Sprintf("the project %s is public and %s, another project of its home repository %s, is private, so a linked job in %s may quote %s in a pull request everyone can read", project, other, home, project, other))
+			}
 		}
 	}
 	return warnings

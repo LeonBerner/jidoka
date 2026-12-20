@@ -11,6 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // asHome makes owner/repo the home repository of two projects of acme and one
@@ -152,13 +153,14 @@ func TestAForgeWithNoStepTokensLeavesTheProjectsToTheRunnersToken(t *testing.T) 
 	}
 }
 
-// A job in an ordinary project reads its home and not the home's other projects.
-func TestAJobInAProjectDoesNotReadItsSiblings(t *testing.T) {
+// An ordinary job in a project reads its home and neither the home's other
+// projects nor any sibling: only a linked job of work planned in the home does.
+func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 	e := newEngine(t)
 	asHome(e)
-	newJob(t, e, jobstore.NewJob{Repo: "owner/elsewhere"})
-	if run := assignRun(t, e); run.Read != nil || run.Unreadable != nil {
-		t.Fatalf("read = %+v, unreadable = %v", run.Read, run.Unreadable)
+	newJob(t, e, jobstore.NewJob{Repo: "acme/storefront"})
+	if run := assignRun(t, e); run.Read != nil || run.Unreadable != nil || run.Siblings != nil {
+		t.Fatalf("read = %+v, unreadable = %v, siblings = %+v", run.Read, run.Unreadable, run.Siblings)
 	}
 }
 
@@ -190,5 +192,58 @@ func TestAnEvalJobAndAMergeGateRunReadNoProjects(t *testing.T) {
 	opened(t, e, run)
 	if gate := assignRun(t, e); gate.HeadSHA != "sha1" || gate.Read != nil {
 		t.Fatalf("the merge gate run at %q reads %+v", gate.HeadSHA, gate.Read)
+	}
+}
+
+// Only a linked job of work a job in a home planned reads the home's other
+// projects and knows its siblings. A merge gate run, an eval job, an ordinary job
+// and a linked job of work planned outside a home get none of it.
+func TestOnlyALinkedJobOfWorkInAHomeReadsItsSiblings(t *testing.T) {
+	e := newEngine(t)
+	asHome(e)
+	ctx := t.Context()
+	planner := newJob(t, e, jobstore.NewJob{Title: "Plan"})
+	child := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, Title: "Show the currency"})
+	sibling := newJob(t, e, jobstore.NewJob{Repo: "acme/payments", ParentJobID: planner.ID, Title: "Return the currency"})
+	later := newJob(t, e, jobstore.NewJob{Repo: "tools/cli", ParentJobID: sibling.ID, Title: "Print the currency"})
+	run := runstore.Run{ID: "run_0123456789abcdef01234567"}
+
+	reach, err := e.projectsForRun(ctx, child, run)
+	if err != nil || reach.planner == nil || reach.planner.ID != planner.ID || !slices.Equal(readNames(reach.read), []string{"acme/payments", "tools/cli"}) {
+		t.Fatalf("reach = %+v, %v; want the home's other projects and the planner", reach, err)
+	}
+	siblings, err := e.siblingsForRun(ctx, child, reach.planner, reach.read)
+	if err != nil || len(siblings) != 2 || siblings[0].JobID != sibling.ID || siblings[1].JobID != later.ID {
+		t.Fatalf("siblings = %+v, %v; want the payments job and the job it started", siblings, err)
+	}
+	if siblings[0].Repository != "acme/payments" || siblings[0].Title != "Return the currency" || siblings[0].Branch != "" {
+		t.Fatalf("sibling = %+v; want no branch before a pull request", siblings[0])
+	}
+
+	// A sibling in a repository the run may not read is left out.
+	if siblings, err := e.siblingsForRun(ctx, child, reach.planner, reach.read[:1]); err != nil || len(siblings) != 1 || siblings[0].JobID != sibling.ID {
+		t.Fatalf("siblings = %+v, %v; want only the one in acme/payments", siblings, err)
+	}
+
+	gate := run
+	gate.Head = strings.Repeat("a", 40)
+	eval := child
+	eval.Eval = true
+	ordinary := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", Title: "Alone"})
+	outside := newJob(t, e, jobstore.NewJob{Repo: "owner/elsewhere", Title: "Plan elsewhere"})
+	elsewhere := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", ParentJobID: outside.ID, Title: "Linked elsewhere"})
+	for name, each := range map[string]struct {
+		job jobstore.Job
+		run runstore.Run
+	}{
+		"a merge gate run": {child, gate},
+		"an eval job":      {eval, run},
+		"an ordinary job":  {ordinary, run},
+		"a linked job of work planned outside a home": {elsewhere, run},
+	} {
+		reach, err := e.projectsForRun(ctx, each.job, each.run)
+		if err != nil || reach.read != nil || reach.unreadable != nil || reach.planner != nil {
+			t.Errorf("%s reads %+v, %v; want nothing", name, reach, err)
+		}
 	}
 }

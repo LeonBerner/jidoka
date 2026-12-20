@@ -60,7 +60,10 @@ uses it.
   clone of one belongs at `runnerv1.ReadDirectory`, and `RunSteps` has the local sandbox keep it from
   changing after the step that made it. Only the home repository must come with a commit. Steps
   are told of every other entry in `JIDOKA_READ_REPOS`, and of the request's `Unreadable` in
-  `JIDOKA_UNREADABLE_REPOS` (`TestStepsAreToldOfTheProjectsTheyMayRead`).
+  `JIDOKA_UNREADABLE_REPOS` (`TestStepsAreToldOfTheProjectsTheyMayRead`). The request's `Siblings`
+  reach every step as JSON in `JIDOKA_SIBLINGS`, empty when there are none, a sibling that fails
+  `runnerv1.ValidateSibling` stops the run, and the sandbox protects each clone of a sibling's branch
+  at `runnerv1.BranchDirectory` as it does the others (`TestStepsAreToldOfTheSiblings`).
 - A new forge token goes to the proxy, never into a step's environment, so a step's placeholder
   stays the same for the whole run (`TestEachStepStartsWithAFreshForgeToken`).
 - An agent gets the token that only reads: the request's `AgentToken`, or, for a run on the

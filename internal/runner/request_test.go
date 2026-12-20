@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -98,5 +99,34 @@ func TestStepsAreToldOfTheProjectsTheyMayRead(t *testing.T) {
 	}
 	if _, told, err := readEnvironment(runnerv1.RunRequest{}, nil, "/control"); err != nil || len(told) != 0 {
 		t.Fatalf("a run that reads nothing is told %q, %v", told, err)
+	}
+}
+
+// Steps are told of the run's siblings as JSON, and of none with an empty value
+// over any of the runner's own, since jidoka checkout --read --branch trusts it.
+// A sibling whose branch is not its own job's, which git would get as an
+// argument, stops the run.
+func TestStepsAreToldOfTheSiblings(t *testing.T) {
+	sibling := runnerv1.Sibling{JobID: "j_00112233445566aa", Repository: "acme/payments", Title: "Return it", State: "waiting", PullRequest: 9, PullRequestState: "open", Branch: "jidoka/j_00112233445566aa"}
+	told, err := siblingsEnvironment([]runnerv1.Sibling{sibling})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back []runnerv1.Sibling
+	if err := json.Unmarshal([]byte(told), &back); err != nil || !slices.Equal(back, []runnerv1.Sibling{sibling}) {
+		t.Fatalf("steps are told %q, %v", told, err)
+	}
+	if told, err := siblingsEnvironment(nil); err != nil || told != "" {
+		t.Fatalf("a run with no siblings is told %q, %v", told, err)
+	}
+	for name, bad := range map[string]runnerv1.Sibling{
+		"another job's branch":         {JobID: "j_00112233445566aa", Repository: "acme/payments", Branch: "jidoka/j_99999999999999ff"},
+		"an option for a branch":       {JobID: "--upload-pack=x", Repository: "acme/payments", Branch: "jidoka/--upload-pack=x"},
+		"a name that is no repository": {JobID: "j_00112233445566aa", Repository: "acme/payments; rm -rf /"},
+		"no job":                       {Repository: "acme/payments"},
+	} {
+		if _, err := siblingsEnvironment([]runnerv1.Sibling{bad}); err == nil {
+			t.Errorf("%s was let through", name)
+		}
 	}
 }
