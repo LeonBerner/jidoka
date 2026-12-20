@@ -4,8 +4,8 @@ Expect: a diagnosis follows only a fix run: a run no PR Steward turn sent to fix
 diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 --- a/internal/jobs/decide.go
 +++ b/internal/jobs/decide.go
-@@ -510,7 +510,7 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
- // on its agent's cause with the pull request still open, so the job goes back
+@@ -511,7 +511,7 @@
+ // on its agent's cause with the pull request still open. Then the job goes back
  // to its pull request as the diagnosis says, with nothing pushed.
  func diagnosed(job Job, e RunEnded) bool {
 -	return e.Diagnosis != nil && job.FixingCheck != nil && e.Status == runs.Succeeded && e.Refused == "" &&
