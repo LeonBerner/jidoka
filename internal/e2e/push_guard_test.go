@@ -14,9 +14,9 @@ import (
 )
 
 // A change to a CI workflow would run with the repository's secrets as soon as
-// it is pushed, so the push is held and the forge never sees the branch. A
-// person who looked at it runs the job again from publish and allows it, and
-// the merge gate run's tripwire still leaves the pull request to a person.
+// it is pushed. So the push is held, and the forge never sees the branch. A
+// person who looked at it runs the job again from publish and allows it. The
+// merge gate run's tripwire still leaves the pull request to a person.
 func TestAWorkflowChangeIsHeldUntilAPersonAllowsThePush(t *testing.T) {
 	s := startWith(t, options{claude: func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + `cat > /dev/null

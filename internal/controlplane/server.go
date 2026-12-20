@@ -130,7 +130,7 @@ type Server struct {
 	// metricsListening hears the metrics listener's address. Tests set it.
 	metricsListening func(net.Addr)
 	// ignoredForward is the senders not in server.trusted_proxies whose
-	// X-Forwarded-For origin has logged that it ignored.
+	// X-Forwarded-For origin logged that it ignored.
 	ignoredForward ignoredSenders
 }
 
@@ -311,9 +311,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if stores.Database != nil {
 		measurePool(meter, stores.Database.Pool())
 	}
-	// The engine tells the trackers that are on when it delivers, caps each project's
-	// running jobs at each claim, and asks whether a project auto-merges before each merge, so
-	// it reads all three through the server, which reload changes.
+	// The engine tells the trackers that are on when it delivers. It caps each project's
+	// running jobs at each claim, and asks whether a project auto-merges before each merge.
+	// So it reads all three through the server, which reload changes.
 	var server *Server
 	checker := newAccess(stores.Identity, func() *Server { return server })
 	jobEngine := engine.New(engine.Options{
@@ -672,7 +672,7 @@ func forgeIssuesPipeline(jidokaConfig config.Config, issues config.ForgeIssues) 
 }
 
 // The GitHub App's tokens last an hour. A local runner asks for a new one
-// before each step, so no step may be allowed longer than that; the run as a
+// before each step, so no step may be allowed longer than that. The run as a
 // whole may be. A Kubernetes run keeps the token it started with, and its
 // connector refuses a run longer than one token. A pipeline may run on any
 // forge, so with other forges configured a long step is only refused when a
@@ -773,8 +773,8 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 }
 
 // answersACaller reports whether a path answers with something about whoever
-// asked, so that no browser or proxy may keep it: the API, MCP and GitHub
-// sign-in. Only the web app's own files can be cached.
+// asked: the API, MCP and GitHub sign-in. This is so that no browser or proxy
+// may keep such an answer. Only the web app's own files can be cached.
 func answersACaller(path string) bool {
 	return strings.HasPrefix(path, "/api/") || path == "/mcp" || strings.HasPrefix(path, "/auth/")
 }

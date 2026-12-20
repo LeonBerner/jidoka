@@ -13,8 +13,8 @@ import (
 var started = time.Now()
 
 // CollectRuntime adds the Go runtime's and the process's figures under the
-// names the Prometheus Go client gives them, go_ and process_, which
-// dashboards for any Go program read. They are the adapter's, not a module's,
+// names that the Prometheus Go client gives them, go_ and process_. Dashboards
+// for any Go program read those names. They are the adapter's, not a module's,
 // so they are the one exception to the jidoka_ prefix.
 func (r *Registry) CollectRuntime() {
 	r.add("go_", goRuntime{})

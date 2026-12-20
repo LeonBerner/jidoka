@@ -13,7 +13,7 @@ import (
 )
 
 // bubblewrap enforces a Policy on Linux with bwrap. A step runs in namespaces
-// of its own, on an empty root that holds only what the policy mounts, so a
+// of its own, on an empty root that holds only what the policy mounts. So a
 // path it may not read is absent rather than refused.
 var bubblewrap = backend{
 	launcher: bubblewrapLauncher,
@@ -87,7 +87,7 @@ func bubblewrapCommand(launcher string, p Policy, command []string) []string {
 }
 
 // bubblewrapLauncher finds bwrap on this process's PATH and runs a trivial
-// sandbox with it as user, so a runner that cannot sandbox its steps fails at
+// sandbox with it as user. So a runner that cannot sandbox its steps fails at
 // start. Root can make namespaces where another user cannot, so the probe
 // runs as the user steps run as.
 func bubblewrapLauncher(user *syscall.Credential) (string, error) {

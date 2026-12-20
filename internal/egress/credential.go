@@ -79,7 +79,7 @@ var errForeignPlaceholder = errors.New("this request carries the placeholder of 
 
 // fill replaces the placeholders in header, in a Basic pair too, and in the
 // query parameters that carry keys. It leaves the path, other parameters and
-// the body alone: a host can store and show those, such as a comment on a
+// the body alone. A host can store and show those, such as a comment on a
 // forge, and the value would leave with them.
 func fill(header http.Header, address *url.URL, secrets []secret) error {
 	replace := func(text string) string {

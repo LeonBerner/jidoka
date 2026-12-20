@@ -128,7 +128,7 @@ func TestCheckoutBranchesFromTheJobsBaseCommit(t *testing.T) {
 }
 
 // jidoka checkout ends an eval job's clone at its base commit, with its base
-// branch there, so the script fetches no later tip of that branch. The fake
+// branch there. So the script fetches no later tip of that branch. The fake
 // git fails every fetch.
 func TestAnEvalJobFetchesNoBaseBranch(t *testing.T) {
 	sha := strings.Repeat("a", 40)

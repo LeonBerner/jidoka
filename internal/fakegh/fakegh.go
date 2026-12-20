@@ -465,10 +465,10 @@ func (g *GitHub) SetIssueFields(number int, fields map[string]any) {
 	g.write("issue-"+strconv.Itoa(number), fields)
 }
 
-// SetPage sets one page of a REST list: "issues" for a repository's issues,
-// "timeline-<number>" for an issue's timeline, and "comments" for the
-// comments on a repository's issues. Page 0 sets every page, for a list
-// longer than any reader reads.
+// SetPage sets one page of a REST list. The lists are these:
+// "issues" for a repository's issues, "timeline-<number>" for an issue's
+// timeline, and "comments" for the comments on a repository's issues. Page 0
+// sets every page, for a list longer than any reader reads.
 func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
 	g.t.Helper()
 	name := list + "-page-" + strconv.Itoa(page)
@@ -652,8 +652,8 @@ func (g *GitHub) SetJob(id int64, log string, steps ...map[string]any) {
 }
 
 // SetApprovals sets the IDs of the people with write access whose approvals of
-// every pull request stand, and how many the branch protection rule and the
-// rulesets of the base branch want.
+// every pull request stand. It also sets how many approvals the branch
+// protection rule and the rulesets of the base branch want.
 func (g *GitHub) SetApprovals(protection, rulesets int, by ...int64) {
 	g.t.Helper()
 	reviews := []map[string]any{}

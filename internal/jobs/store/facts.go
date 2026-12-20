@@ -87,7 +87,8 @@ func (s *Store) Repos(ctx context.Context) ([]string, error) {
 }
 
 // MovedSince returns the facts of the jobs that were created, changed, opened a
-// pull request or merged at or after since, in the order they were made.
+// pull request or merged at or after since. It returns them in the order they
+// were made.
 func (s *Store) MovedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]Facts, error) {
 	rows, err := s.pool.ListJobsMovedSince(ctx, sqlitedb.ListJobsMovedSinceParams{Since: database.Stamp(since), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
@@ -165,10 +166,10 @@ func (s *Store) FeedbackRounds(ctx context.Context, ids []string) (map[string]in
 	return rounds, nil
 }
 
-// FirstTurn is what a job's log says of its first turn: from its creation until
-// it first leaves working and waiting, as when it is done, has a pull request
-// ready, fails or is cancelled. A later turn, such as PR Steward fixing a check
-// or a person replying, is not in it.
+// FirstTurn is what a job's log says of its first turn. The first turn lasts
+// from its creation until it first leaves working and waiting. That happens when
+// it is done, has a pull request ready, fails or is cancelled. A later turn,
+// such as PR Steward fixing a check or a person replying, is not in it.
 type FirstTurn struct {
 	// Runs are the runs that started in it, oldest first.
 	Runs []string

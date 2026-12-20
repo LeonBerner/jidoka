@@ -22,7 +22,8 @@ type printingStep struct {
 }
 
 // interleaved is a step that prints size bytes of numbered lines in chunks of
-// about 4 KiB, on stdout and stderr in turn, as a runner reads them off its pipes.
+// about 4 KiB. It prints them on stdout and stderr in turn, as a runner reads
+// them off its pipes.
 func interleaved(name, line string, size int) printingStep {
 	var all strings.Builder
 	for i := 0; all.Len() < size; i++ {
@@ -142,9 +143,7 @@ func lifecycle(events []runnerv1.RunEvent) []runnerv1.RunEvent {
 func TestCompactingARunKeepsTheEndOfEachStepsOutput(t *testing.T) {
 	f := open(t)
 	f.now = time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	// plan prints 100 KiB in 25 events on stdout and stderr in turn, build 30 KiB
-	// of mostly three-byte runes in one event, so the cut can fall inside a rune,
-	// check 6 KiB in two events and lint one short event.
+	// build prints mostly three-byte runes, so the cut can fall inside a rune.
 	plan := interleaved("plan", "planning the change, line", 100<<10)
 	build := printingStep{name: "build", chunks: []string{strings.Repeat("日本語のビルド\n", 1400)}}
 	check := interleaved("check", "checking", 6<<10)

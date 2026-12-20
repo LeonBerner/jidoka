@@ -19,8 +19,6 @@ func spend(tokens int, usd string) string {
 
 func tokensBudget(tokens int64) *runnerv1.Budget { return &runnerv1.Budget{Tokens: &tokens} }
 
-// A step that spends past its own budget fails the run there, even though its
-// command succeeded, and the run keeps a checkpoint to carry on from.
 func TestAStepPastItsBudgetFailsTheRunWithACheckpoint(t *testing.T) {
 	bare := initBareRemote(t)
 	request := stepsRequest(
@@ -68,8 +66,8 @@ func TestARunWithinItsBudgetIsUntouched(t *testing.T) {
 	}
 }
 
-// A step is told the smaller of its own budget and what the run has left, and
-// a step with neither is told nothing, whatever the runner's environment says.
+// A step with neither budget is told nothing, whatever the runner's
+// environment says.
 func TestJidokaBudgetIsTheSmallerOfTheTwoCaps(t *testing.T) {
 	const record = `echo "$JIDOKA_BUDGET" >> "$JIDOKA_DIR/../seen"; `
 	request := stepsRequest(

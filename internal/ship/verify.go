@@ -154,8 +154,8 @@ func verifyCheck(ctx context.Context, options VerifyOptions, name, base, from, h
 }
 
 // driftOf says how check drifted from the code it covers, or "" when it did
-// not: code it covers is not what it was at the check's sync_commit, and the
-// change did not update the check.
+// not. A check drifted when code it covers is not what it was at the check's
+// sync_commit, and the change did not update the check.
 func driftOf(ctx context.Context, git Git, check FormalCheck, from, head string) (string, error) {
 	updated, err := gitOutput(ctx, git, "diff", "--name-only", from, head, "--", ":(top)"+VerifyDir+"/"+check.Name+"/")
 	if err != nil {

@@ -26,8 +26,8 @@ func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The job comes from a GitHub issue, so it owes the issue two comments, the tracker
-	// its start and its failure, and the webhook its failure.
+	// The job comes from a GitHub issue, so it owes the issue two comments. It owes the
+	// tracker its start and its failure, and the webhook its failure.
 	byKind := map[string][]jobstore.Delivery{}
 	for _, row := range rows {
 		byKind[row.Kind] = append(byKind[row.Kind], row)

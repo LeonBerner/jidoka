@@ -24,8 +24,8 @@ import (
 // StartEval request, which carries a whole factory, gets twice that.
 const maxEvalRequestBytes = 8 << 20
 
-// role is the part of the control plane the process runs: only one that runs
-// all of it tries its own factory directory, as only it can reload one.
+// role is the part of the control plane the process runs. Only a process that
+// runs all of it tries its own factory directory, as only it can reload one.
 type evalAPI struct {
 	server *Server
 	role   Role

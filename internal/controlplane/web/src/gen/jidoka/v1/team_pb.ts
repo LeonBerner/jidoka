@@ -583,7 +583,7 @@ export const UnlinkForgeAccountResponseSchema: GenMessage<UnlinkForgeAccountResp
  */
 export const TeamService: GenService<{
   /**
-   * ListMembers returns every person who has signed in. The answer is never
+   * ListMembers returns every person who signed in. The answer is never
    * cached.
    *
    * @generated from rpc jidoka.v1.TeamService.ListMembers
@@ -607,7 +607,7 @@ export const TeamService: GenService<{
     output: typeof UpdateMemberResponseSchema;
   },
   /**
-   * ListInvites returns the invites no one has accepted or revoked yet. The
+   * ListInvites returns the invites that no one accepted or revoked yet. The
    * answer is never cached.
    *
    * @generated from rpc jidoka.v1.TeamService.ListInvites

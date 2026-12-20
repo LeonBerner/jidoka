@@ -57,9 +57,7 @@ func TestALinkedJobReadsTheBranchOfASiblingWhosePullRequestIsOpen(t *testing.T) 
 	}
 }
 
-// The list is read as a run starts, not when it was queued: the API's pull
-// request merged while the storefront waited for a runner, so its branch is no
-// longer offered.
+// The list is read as a run starts, not when it was queued.
 func TestASiblingThatMergedWhileTheRunWaitedHasNoBranch(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded, runnerv1.LinkedJob{

@@ -60,7 +60,7 @@ func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = command.Process.Kill(); _ = command.Wait() }()
-	// It says this only once it has read HIDDEN_KEY.
+	// It says this only after it reads HIDDEN_KEY.
 	lines := bufio.NewScanner(stderr)
 	for !strings.Contains(lines.Text(), "runner connecting") {
 		if !lines.Scan() {

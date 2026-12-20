@@ -8,8 +8,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// deadlineGrace is how long before the test binary's deadline a wait gives up,
-// so the test fails with its own message rather than the binary's panic.
+// deadlineGrace is how long before the test binary's deadline a wait gives up.
+// So the test fails with its own message rather than the binary's panic.
 const deadlineGrace = 10 * time.Second
 
 // waitDeadline is when a wait gives up: just before the test binary must end,
@@ -23,8 +23,8 @@ func waitDeadline(t *testing.T) time.Time {
 	return time.Now().Add(10 * time.Minute)
 }
 
-// stateReached says whether a job in state has reached want. It returns an
-// error when the job has ended in another final state, since it will not
+// stateReached says whether a job in state reached want. It returns an
+// error when the job ended in another final state, since it will not
 // move again without a person.
 func stateReached(state, want jobs.State) (bool, error) {
 	if state == want {

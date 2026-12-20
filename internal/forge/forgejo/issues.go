@@ -123,8 +123,9 @@ func (h issues) NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]tim
 	return h.names.SeeLabels(ctx, TrackerName+":"+h.host, names, time.Now())
 }
 
-// TextChangedAt has no answer: Forgejo's API says when an issue was last
-// updated, which a label or a comment changes too, and not when its text was.
+// TextChangedAt has no answer. Forgejo's API says when an issue was last
+// updated, which a label or a comment changes too. It does not say when the
+// issue's text was.
 func (issues) TextChangedAt(context.Context, forge.RepoRef, int) (time.Time, error) {
 	return time.Time{}, labeltracker.ErrNoTextHistory
 }

@@ -20,7 +20,7 @@ func Title(plan PassPlan) string {
 
 // Body is the pull request's body for a pass's plan. Go writes all of it from
 // the plan. Every quote, the text people wrote, sits in a fenced block longer
-// than any run of backticks in it, so no quote can close its fence and reach
+// than any run of backticks in it. So no quote can close its fence and reach
 // the body as markdown. A statement, the one text an agent wrote, is one line
 // with markdown's and HTML's special characters escaped.
 func Body(plan PassPlan) string {

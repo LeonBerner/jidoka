@@ -32,10 +32,14 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "merge",
 		Short: "Have the control plane merge the job's pull request once its checks pass, inside a step",
-		Long: "Hand the open pull request on $JIDOKA_BRANCH to the control plane, with the verdict in review.json and optional merge-gate.json, and end " +
-			"at once, so the runner does not wait on CI. The control plane merges it when its project's auto-merge is on, the " +
-			"review accepted the change, the merge gate approved it (when present), and every check passed. result.md says " +
-			"whether it will merge or stays open, and why.",
+		Long: "Hand the open pull request on $JIDOKA_BRANCH to the control plane, with the verdict in review.json and the " +
+			"optional merge-gate.json. Then end at once, so the runner does not wait on CI. The control plane merges the pull " +
+			"request when all of these are true:\n" +
+			"  - its project's auto-merge is on\n" +
+			"  - the review accepted the change\n" +
+			"  - the merge gate approved it, when there is one\n" +
+			"  - every check passed\n" +
+			"result.md says whether it will merge or stays open, and why.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			control, err := controlDirectory("merge")
@@ -78,19 +82,23 @@ func handoff() io.Writer {
 }
 
 // newPushCommand checks the change and pushes the job's branch. A push that is
-// held or that the forge rejects fails the step with the reason, so a job whose
+// held or that the forge rejects fails the step with the reason. So a job whose
 // work never reached the forge fails.
 func newPushCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "push",
 		Short: "Check the change and push the job's branch to origin, inside a step",
-		Long: "Name $JIDOKA_STARTED_BY as co-author on the job's commits that are not on origin yet, check what the branch changes beyond $JIDOKA_BASE_REF (or origin/HEAD) against the pipeline's push guard, then push HEAD " +
-			"to origin and track it. A change that touches a protected path, is over a limit, adds what looks like a secret or " +
-			"does not pass the pipeline's scanner is held: nothing is pushed, the step fails with the findings, and a person can " +
-			"run the job again from the step and allow the push. When the push fails, the step fails and says what GitHub answered. " +
-			"Either way the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) are saved as " + runnerv1.PatchFile + " in the control directory, " +
-			"which the job page links to, for git am. A branch with merge commits is saved as one commit of " +
-			"everything it changed, so a merge's conflict resolution is kept.",
+		Long: "Push the job's branch in these steps:\n" +
+			"  1. Name $JIDOKA_STARTED_BY as co-author on the job's commits that are not on origin yet.\n" +
+			"  2. Check what the branch changes beyond $JIDOKA_BASE_REF (or origin/HEAD) against the pipeline's push guard.\n" +
+			"  3. Push HEAD to origin and track it.\n\n" +
+			"The push guard holds a change that touches a protected path, is over a limit, adds what looks like a secret or " +
+			"does not pass the pipeline's scanner. Then the command pushes nothing, and the step fails with the findings. A " +
+			"person can run the job again from the step and allow the push. When the push fails, the step fails and says what " +
+			"GitHub answered.\n\n" +
+			"Either way the command saves the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) as " + runnerv1.PatchFile +
+			" in the control directory, for git am. The job page links to this file. The command saves a branch with merge " +
+			"commits as one commit of everything it changed, so it keeps a merge's conflict resolution.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			control, err := controlDirectory("push")
@@ -246,9 +254,9 @@ func newCheckCommand(options *commandOptions) *cobra.Command {
 	var base string
 	command := &cobra.Command{
 		Use:   "check",
-		Short: "Run the checks the repository declares and write checks.json, inside a step",
-		Long: "Read " + ship.RepositoryChecksPath + " from the base branch, never from the change, run every check it lists from " +
-			"the repository's root without the step's forge token, even after one fails, and write " + ship.ChecksFile +
+		Short: "Run the checks that the repository declares and write checks.json, inside a step",
+		Long: "Read " + ship.RepositoryChecksPath + " from the base branch, never from the change. Run every check that it " +
+			"lists from the repository's root without the step's forge token, even after one fails. Then write " + ship.ChecksFile +
 			" with each check's result, exit code and the end of its output. The step fails when a check failed, and its last " +
 			"line names the ones that did. It also fails, and writes no " + ship.ChecksFile + ", when it cannot read the checks. " +
 			"Without the file on the base branch there is nothing to run, and the step passes.",
@@ -323,10 +331,10 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 	var base string
 	command := &cobra.Command{
 		Use:   "verify",
-		Short: "Run the formal checks the change touches and write verify.json, inside a step",
-		Long: "Read the formal checks in " + ship.VerifyDir + "/ from the base branch, never from the change, run each one " +
-			"whose covers the change touches, and write " + ship.VerifyFile + " with a pass, fail or drift result for each. " +
-			"A check drifts when code it covers changed after its sync_commit and the change does not update the check. " +
+		Short: "Run the formal checks that the change touches and write verify.json, inside a step",
+		Long: "Read the formal checks in " + ship.VerifyDir + "/ from the base branch, never from the change. Run each one " +
+			"whose covers the change touches. Then write " + ship.VerifyFile + " with a pass, fail or drift result for each. " +
+			"A check drifts when code that it covers changed after its sync_commit and the change does not update the check. " +
 			"jidoka merge holds the pull request unless every check passed. Each command runs from the repository's root " +
 			"without the step's forge token. The step fails only when it cannot look at the repository.",
 		Args: cobra.NoArgs,
@@ -426,9 +434,10 @@ func workspaceHead(ctx context.Context) string {
 	return strings.TrimSpace(head.String())
 }
 
-// hardenedGit runs git with the step's token that writes and no program the
-// repository's settings name, which an agent may have written, such as a
-// pre-push hook. It reads the names of the settings once, which runs nothing.
+// hardenedGit runs git with the step's token that writes. It runs no program
+// that the repository's settings name, such as a pre-push hook, because an
+// agent may write those settings. It reads the names of the settings once,
+// which runs nothing.
 func hardenedGit(ctx context.Context) ship.Git {
 	var names bytes.Buffer
 	_, _ = runGit(ctx, &names, "config", "--null", "--name-only", "--list")

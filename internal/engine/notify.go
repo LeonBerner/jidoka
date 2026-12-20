@@ -20,7 +20,7 @@ const defaultNotifyTimeout = 10 * time.Second
 
 // Notification is the JSON message posted to notify.webhook when a job needs a
 // person. Only job metadata (and the static gate message from the pipeline) is
-// included; question text, prompts, gate details and agent output are never
+// included. Question text, prompts, gate details and agent output are never
 // sent.
 type Notification struct {
 	Text      string `json:"text"`
@@ -34,8 +34,8 @@ type Notification struct {
 
 // BuildNotification turns what a job's webhook row holds into the JSON payload sent to
 // a webhook. Without publicURL, the link is omitted from both the url field and text.
-// Text is Slack markup, so what it quotes is escaped there; the other fields stay as the
-// job has them.
+// Text is Slack markup, so what it quotes is escaped there. The other fields stay as
+// the job has them.
 func BuildNotification(notice jobstore.Notice, publicURL string) Notification {
 	jobURL := ""
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {

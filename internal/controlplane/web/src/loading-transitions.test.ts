@@ -32,7 +32,7 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   expect(document.querySelectorAll('[data-slot="skeleton"]').length > 5).toBeTruthy();
   expect(document.querySelector("#token")).toBe(null);
 
-  // Once the session is known but not yet who it is, the shell skeleton stays: a person who is signed in
+  // Once the session is known but not yet who it is, the shell skeleton stays. A person who is signed in
   // never sees the sign-in screen flash by.
   await act(async () => authStatus.resolve(c.authStatus()));
   await eventually(() => expect(api.calls(IdentityService.method.getMe), "who it is is asked for").toHaveLength(1));

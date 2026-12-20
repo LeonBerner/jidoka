@@ -130,8 +130,8 @@ var publicAnswers = map[string]connect.Code{
 	"jidoka.v1.IdentityService.PrepareInvite": connect.CodeNotFound,
 }
 
-// Each method is called with an empty request, so a caller that is let in
-// meets the method's own validation, and one that is not meets the refusal
+// The test calls each method with an empty request. So a caller that is let
+// in meets the method's own validation, and one that is not meets the refusal
 // first.
 func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
@@ -261,7 +261,7 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 	}
 }
 
-// A signed-in browser's POST must come from this site: a cookie alone does not
+// A signed-in browser's POST must come from this site. A cookie alone does not
 // authorize a call from another origin, as it does not on any other route. That
 // holds for every method that changes something, not only the runner ones.
 func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {

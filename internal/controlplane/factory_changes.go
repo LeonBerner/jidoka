@@ -11,7 +11,7 @@ import (
 )
 
 // maxFactoryDiffBytes caps the diffs GetFactoryChanges answers with. The
-// factory's files add up to a few MiB, and a person reads a diff, so a file
+// factory's files add up to a few MiB, and a person reads a diff. So a file
 // whose diff would pass the cap is named without it.
 const maxFactoryDiffBytes = 1 << 20
 

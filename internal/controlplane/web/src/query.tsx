@@ -1,28 +1,29 @@
 // How the app holds what the control plane says: one QueryClient for every
-// screen, so a read is cached under its call and a write refreshes every read
-// it may have changed.
+// screen. The client caches a read under its call. A write refreshes every read
+// that it can change.
 import { type DescMessage, type DescMethodUnary, type DescService, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import { createConnectQueryKey, TransportProvider, useMutation, useTransport, type UseMutationOptions } from "@connectrpc/connect-query";
 import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 import { describeError, SignedOutError, transport } from "./client";
 
-// A read that was answered a moment ago is shown at once and asked again in the
-// background whenever a screen opens, because the control plane changes under
-// us: runs finish, runners come and go. So nothing is fresh (staleTime 0). Jobs
-// are kept current by the streams in live.ts, and the fleet, the automations,
-// the setup and a queued job on screen through refetchInterval on their own
-// query.
-// Unused answers are kept for five minutes, long enough to go Jobs, a job and
-// back, or between Settings pages, and short enough that a screen opened after
-// a long absence starts from a skeleton and not from yesterday. A failed read
-// is not retried: the screen says so with a Retry button, and a polled one asks
-// again on its next turn.
+// A read that was answered a moment ago shows at once. The app asks it again in
+// the background whenever a screen opens, because the control plane changes
+// under us: runs finish, runners come and go. So nothing is fresh (staleTime 0).
+// The streams in live.ts keep jobs current. The fleet, the automations, the
+// setup and a queued job on screen stay current through refetchInterval on their
+// own query.
+//
+// The cache keeps unused answers for five minutes. That is long enough to go
+// Jobs, a job and back, or between Settings pages. It is short enough that a
+// screen opened after a long absence starts from a skeleton and not from
+// yesterday. A failed read is not retried: the screen says so with a Retry
+// button, and a polled one asks again on its next turn.
 const gcTime = 5 * 60_000;
 
-// answersSignedOut is the meta of a mutation that is refused for lack of a
-// sign-in by design, such as signing in with a token that is no good: the
-// refusal is its answer, not a sign-out.
+// answersSignedOut is the meta of a mutation that the control plane refuses by
+// design for lack of a sign-in. An example is a sign-in with a token that is no
+// good. The refusal is its answer, not a sign-out.
 export const answersSignedOut = { answersSignedOut: true };
 
 // What each cache was told to do on a sign-out, for a screen that signs out by itself.
@@ -30,8 +31,8 @@ const signOuts = new WeakMap<QueryClient, () => void>();
 
 // createQueryClient makes the cache for one run of the app. onSignedOut is told,
 // once per failed call, that the control plane no longer knows the caller. A
-// sign-out is never a message for a screen to show, so it is routed here, and no
-// screen has to know which of its calls may raise it.
+// sign-out is never a message for a screen to show, so the client routes it here.
+// No screen has to know which of its calls may raise it.
 export function createQueryClient(onSignedOut: () => void): QueryClient {
   const routeSignedOut = (failure: unknown) => {
     if (failure instanceof SignedOutError) onSignedOut();
@@ -45,17 +46,16 @@ export function createQueryClient(onSignedOut: () => void): QueryClient {
   return client;
 }
 
-// useEndSession is what a screen calls when it signs the person out itself:
-// revoking the session this browser holds, or the token it signed in with. It
-// does what a refused call does.
+// useEndSession is what a screen calls when it signs the person out itself. It
+// revokes the session that this browser holds, or the token it signed in with.
+// It does what a refused call does.
 export function useEndSession() {
   const client = useQueryClient();
   return useCallback(() => signOuts.get(client)?.(), [client]);
 }
 
-// refetchOnWindowFocus makes every screen that is open ask again when the
-// person comes back to the window, as well as to the tab, which is all the
-// library listens for.
+// refetchOnWindowFocus makes every open screen ask again when the person comes
+// back to the window. The library listens only for a return to the tab.
 export function refetchOnWindowFocus() {
   focusManager.setEventListener(onFocus => {
     const listener = () => onFocus();
@@ -74,19 +74,23 @@ export function DataProvider({ client, children }: { client: QueryClient; childr
   </TransportProvider>;
 }
 
-// errorText is what to tell a person about a failed call, or "" when nothing
-// failed or the failure was a sign-out, which createQueryClient has routed to
-// the sign-in screen already.
+// errorText is what to tell a person about a failed call. It is "" when nothing
+// failed, or when the failure was a sign-out. createQueryClient already routed a
+// sign-out to the sign-in screen.
 export function errorText(failure: unknown): string {
   if (!failure || failure instanceof SignedOutError) return "";
   return describeError(failure);
 }
 
 // pollEvery is a refetchInterval: ask again every millis. A query that was
-// refused for lack of a sign-in stops. Only what no stream announces is polled:
-// the fleet, the automations, the setup, and why a queued job on screen waits,
-// which turns on the runners (job/use-job.ts). Every other read of a job is
-// made when live.ts hears that it changed.
+// refused for lack of a sign-in stops. The app polls only what no stream
+// announces:
+//   - the fleet
+//   - the automations
+//   - the setup
+//   - why a queued job on screen waits, which turns on the runners (job/use-job.ts)
+//
+// The app makes every other read of a job when live.ts hears that it changed.
 export function pollEvery(millis: number) {
   return ({ state }: { state: { error: unknown } }): number | false => state.error instanceof SignedOutError ? false : millis;
 }
@@ -104,11 +108,11 @@ export function keyOf(reads: Reads) {
 
 export type WriteOptions<I extends DescMessage, O extends DescMessage> = UseMutationOptions<I, O> & { invalidates?: Reads[] };
 
-// useWrite runs a method that changes something. When it succeeds, every read
-// it may have changed is asked again, and the write is pending until the reads
-// on screen have answered, so a screen never shows the old state next to a
-// finished action. Where a write's answer is the new state itself, put it in the
-// cache with useSeed and pass `invalidates: []`.
+// useWrite runs a method that changes something. When it succeeds, it asks
+// again every read that it can change. The write is pending until the reads on
+// screen answer, so a screen never shows the old state next to a finished
+// action. Where a write's answer is the new state itself, put it in the cache
+// with useSeed and pass `invalidates: []`.
 export function useWrite<I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, { invalidates = [method.parent], onSuccess, ...options }: WriteOptions<I, O> = {}) {
   const client = useQueryClient();
   return useMutation(method, {
@@ -133,10 +137,10 @@ export function useSeed() {
   };
 }
 
-// useRevalidating says an answer is being refreshed because a screen just opened
-// it, as a Refreshing mark should show, and not because a poll asked again, which
-// should change nothing on screen. identity names what the screen shows, so a
-// change of it, such as a new filter, starts over.
+// useRevalidating says that the app refreshes an answer because a screen just
+// opened it, so a Refreshing mark should show. A refresh because a poll asked
+// again should change nothing on screen. identity names what the screen shows,
+// so a change of it, such as a new filter, starts over.
 export function useRevalidating(fetching: boolean, identity = ""): boolean {
   const [settled, setSettled] = useState<string | null>(null);
   if (!fetching && settled !== identity) setSettled(identity);

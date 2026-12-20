@@ -174,8 +174,8 @@ func invalidArgument(format string, args ...any) error {
 	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
 }
 
-// connectedRepo is the spelling the connected repository has, which the
-// request may have written in other letter case. It fails with
+// connectedRepo is the spelling the connected repository has. The request can
+// write it in other letter case. It fails with
 // INVALID_ARGUMENT for a repository that is not connected.
 func (s *Server) connectedRepo(ctx context.Context, repo string) (string, error) {
 	connected, err := s.intake.Connected(ctx)
@@ -413,7 +413,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			CreatedBy: logins[status.CreatedBy],
 			Paused:    status.Paused,
 		}
-		// The automation may have moved here from a repository they may not read.
+		// The automation may be one that moved here from a repository they may not read.
 		if last := status.LastJob; last != nil && readable.Has(last.Job.Repo) {
 			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), members)
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}

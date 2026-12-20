@@ -11,8 +11,8 @@ const MaxEventLineBytes = 1 << 20
 
 // Spool appends the events a run's sandbox writes to the run's events.jsonl,
 // which the runner SDK sends to the control plane. It keeps a line only when
-// it is a whole line of JSON whose sequence follows the last one kept, because
-// the control plane refuses a gap for good and the SDK stops at a line that is
+// it is a whole line of JSON whose sequence follows the last one kept. The
+// control plane refuses a gap for good, and the SDK stops at a line that is
 // not JSON. A step can write into its event log, so every connector writes
 // through a Spool. A line the stream lost leaves the spool behind, and CatchUp
 // fills it from the whole event log.
@@ -23,7 +23,7 @@ type Spool struct {
 	written   int64
 	// last is the sequence of the last event kept.
 	last int64
-	// partial is a line the stream has not ended yet.
+	// partial is a line that the stream did not end yet.
 	partial []byte
 	// skip drops the bytes up to the next newline: a new stream can start in
 	// the middle of a line.

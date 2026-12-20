@@ -11,9 +11,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// A worker that dies after it sent a message and before it recorded the delivery leaves
-// the row claimed. These tests end the pass's context from inside the send: the target
-// took the message, and the record that would follow fails, as when the process is gone.
+// A worker that dies after it sent a message and before it recorded the delivery leaves the
+// row claimed. These tests end the pass's context from inside the send. So the target took
+// the message, and the record that would follow fails, as when the process is gone.
 
 func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 	e := newEngine(t)

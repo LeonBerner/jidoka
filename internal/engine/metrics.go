@@ -18,9 +18,9 @@ const (
 	attemptDropped   = "dropped"
 )
 
-// measured is what the engine records as it works: the claims it commits, the
-// runs whose lease ran out and each attempt to deliver an outbox row. Each
-// process records only what it did itself.
+// measured is what the engine records as it works. That is the claims it
+// commits, the runs whose lease ran out and each attempt to deliver an outbox
+// row. Each process records only what it did itself.
 type measured struct {
 	claim    metrics.Histogram
 	lost     metrics.Counter

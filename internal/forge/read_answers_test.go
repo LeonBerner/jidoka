@@ -100,7 +100,7 @@ func TestReadsForgetsItsAnswerWhenTheForgeRefusesForGood(t *testing.T) {
 	}
 }
 
-// A write asks anew within seconds of a no, and what it finds counts for reading
+// A write asks anew within seconds of a no. What it finds counts for reading
 // too, or someone could start a job they then cannot see.
 func TestReadsGoesByWhatAWriteJustFound(t *testing.T) {
 	f, p := newReadForge()

@@ -19,13 +19,14 @@ import (
 
 // workspaceGit runs git on the host against a run's workspace. Steps can write
 // anything into the workspace's .git, so a setting there must never make the
-// runner start a program: every command turns off hooks, fsmonitor, filters,
+// runner start a program. Every command turns off hooks, fsmonitor, filters,
 // diff and merge drivers, credential helpers, pagers, signing and transports
-// that run commands. It is the only way runner code runs git; see
-// TestOnlyWorkspaceGitRunsGit. With a sandbox, git runs inside it as the
-// steps do, so whatever these settings miss stays confined. Git runs as the
-// steps' user too, so it trusts the repository a step made and owns what it
-// writes there.
+// that run commands. It is the only way runner code runs git. See
+// TestOnlyWorkspaceGitRunsGit.
+//
+// With a sandbox, git runs inside it as the steps do, so whatever these
+// settings miss stays confined. Git runs as the steps' user too, so it trusts
+// the repository a step made and owns what it writes there.
 type workspaceGit struct {
 	dir string
 	env []string
@@ -65,8 +66,9 @@ var staticGitOverrides = [][2]string{
 }
 
 // openWorkspaceGit prepares git for the workspace's directory. It reads the
-// names of the repository's settings, which runs nothing, to turn off the
-// drivers, hooks and helpers the repository defines under names of its own.
+// names of the repository's settings, which runs nothing. With them it turns
+// off the drivers, hooks and helpers the repository defines under names of
+// its own.
 func openWorkspaceGit(ctx context.Context, workspace Workspace) workspaceGit {
 	git := workspaceGit{dir: workspace.Directory, env: workspaceGitEnv(checkpointGitEnv(workspace.Environment)), config: staticGitOverrides, sandbox: workspace.Sandbox, user: workspace.User}
 	names, err := git.output(ctx, "config", "--null", "--name-only", "--list")
@@ -121,7 +123,7 @@ func namedGitOverrides(names []string) [][2]string {
 }
 
 // workspaceGitEnv is base with no system or global config, no prompt, and
-// the runner's own PATH: the step's PATH starts with $JIDOKA_DIR/scripts,
+// the runner's own PATH. The step's PATH starts with $JIDOKA_DIR/scripts,
 // which a step can write.
 func workspaceGitEnv(base []string) []string {
 	env := slices.DeleteFunc(slices.Clone(base), func(entry string) bool {
@@ -147,13 +149,14 @@ func workspaceGitEnv(base []string) []string {
 }
 
 // HardenedGitEnvironment is environment for a git in a step that must run no
-// program the repository names, such as jidoka push, which holds the token
-// that writes while an agent may have written the repository's .git: hooks,
-// fsmonitor, filters, drivers, helpers, pagers, signing and transports that run
-// commands are off, as for the runner's own git. names are the names of the
-// repository's settings, which git config --name-only --list gives without
-// running anything. The step's own command-line config, such as the forge's
-// credential helper, comes after the overrides, so it still applies.
+// program the repository names. jidoka push is such a step: it holds the
+// token that writes, and an agent may write the repository's .git before it
+// runs. Hooks, fsmonitor, filters, drivers, helpers, pagers, signing and
+// transports that run commands are off, as for the runner's own git. names
+// are the names of the repository's settings, which git config --name-only
+// --list gives without running anything. The step's own command-line config,
+// such as the forge's credential helper, comes after the overrides, so it
+// still applies.
 func HardenedGitEnvironment(environment []string, names []string) []string {
 	var own [][2]string
 	values := map[string]string{}
@@ -203,8 +206,8 @@ func (g workspaceGit) withEnv(extra ...string) workspaceGit {
 }
 
 // withForge returns git with the forge's credential helper for repo after
-// every override, so it sends the step's forge token over https to repo's own
-// host and path and nowhere else. The helper is Jidoka's, never one the
+// every override. So git sends the step's forge token over https to repo's
+// own host and path and nowhere else. The helper is Jidoka's, never one the
 // repository names, and it reads the token from JIDOKA_FORGE_TOKEN. Git runs
 // a credential helper only when it talks to a remote.
 func (g workspaceGit) withForge(repo forge.RepoRef) workspaceGit {

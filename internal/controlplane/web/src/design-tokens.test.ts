@@ -5,8 +5,8 @@ import { appStyles, scanned } from "./test-files";
 
 // The design system's tokens live in docs/design-system/tokens.css. These
 // tests hold every colour pair the system promises to WCAG AA, in both themes.
-// Hairlines, the hover ground and the status tints are translucent, so each is
-// laid over what it sits on, the way a browser blends it, before it is measured.
+// Hairlines, the hover ground and the status tints are translucent. So the tests
+// lay each over what it sits on, the way a browser blends it, before they measure it.
 
 const docs = readFileSync(join(import.meta.dirname, "../../../../docs/design-system/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const states = ["stopped", "attention", "running", "queued", "done", "cancelled"];

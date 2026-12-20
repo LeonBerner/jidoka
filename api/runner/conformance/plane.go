@@ -30,8 +30,8 @@ const patience = 60 * time.Second
 const exchangeStream = 0
 
 // plane is the control plane of one case. It serves the runner protocol over
-// a stream, or only by Exchange, records every call and message, answers as
-// the case scripts it, and notes each message that breaks the spec.
+// a stream, or only by Exchange, and records every call and message. It
+// answers as the case scripts it, and notes each message that breaks the spec.
 type plane struct {
 	t       *testing.T
 	token   string
@@ -78,8 +78,8 @@ type answered struct {
 }
 
 type runState struct {
-	// stored is the sequence of the last event the plane stored, or claimed
-	// to have stored.
+	// stored is the sequence of the last event that the plane stored, or
+	// claimed that it stored.
 	stored int64
 	// unanswered says an events message waits for its ack.
 	unanswered bool
@@ -205,9 +205,9 @@ func (p *plane) putBack(run runnerv1.RunRequest) {
 	p.queue = append([]runnerv1.RunRequest{run}, p.queue...)
 }
 
-// sayHello records a hello and checks it: "harnesses: steps, and every agent
-// harness the runner found" and "slots: How many runs the runner executes at
-// once". The plane must be locked.
+// sayHello records a hello and checks it against two rules. They are
+// "harnesses: steps, and every agent harness the runner found" and "slots: How
+// many runs the runner executes at once". The plane must be locked.
 func (p *plane) sayHello(hello runnerv1.Hello) {
 	p.hellos = append(p.hellos, hello)
 	if !slices.Contains(hello.Harnesses, runnerv1.StepsHarness) {
@@ -273,8 +273,8 @@ func (p *plane) ready(stream int) {
 	}
 }
 
-// actOn checks a message names a run the runner was given: "A runner can act
-// only on runs that the control plane assigned to that name."
+// actOn checks that a message names a run that the runner got. The spec says:
+// "A runner can act only on runs that the control plane assigned to that name."
 func (p *plane) actOn(runID string) {
 	switch {
 	case p.invalid[runID]:
@@ -293,10 +293,11 @@ func (p *plane) run(runID string) *runState {
 	return state
 }
 
-// checkEvents checks one events message: "events holds at most 128 RunEvent
-// objects and 512 KiB in all", "Sequences increase by one from 1 within a
-// run", "Only one events message per run is unanswered at a time" and "the
-// runner sends its last events, then completion".
+// checkEvents checks one events message against these rules of the spec:
+//   - "events holds at most 128 RunEvent objects and 512 KiB in all"
+//   - "Sequences increase by one from 1 within a run"
+//   - "Only one events message per run is unanswered at a time"
+//   - "the runner sends its last events, then completion"
 func (p *plane) checkEvents(message runnerv1.Events) {
 	state := p.run(message.RunID)
 	if len(message.Events) == 0 {

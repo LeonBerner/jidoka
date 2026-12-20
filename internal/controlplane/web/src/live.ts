@@ -1,8 +1,8 @@
-// How a change to a job reaches the screen: two Connect server streams, and no
-// polling, but for a queued job on screen, whose wait turns on the runners
-// (job/use-job.ts). This is the one place the app opens a stream, and so the one
-// exception to reading only through the cache: a stream is not a read, it only
-// says which reads have gone stale, and the cache asks for them again.
+// How a change to a job reaches the screen: two Connect server streams. There
+// is no polling, but for a queued job on screen, whose wait turns on the runners
+// (job/use-job.ts). This is the one place where the app opens a stream. So it is
+// the one exception to reading only through the cache. A stream is not a read.
+// It only says which reads went stale, and the cache asks for them again.
 //
 //   WatchJobs  mounted once for the signed-in app (useLiveJobs). It names each
 //              job that changes, and the jobs list, the inbox, the stats and
@@ -11,8 +11,9 @@
 //              event log and names each run that changes, so a run's events
 //              are read again from the cursor the cache holds.
 //
-// Both feed one scheduler per cache, which folds the names it hears in a short
-// window into one read of each answer, so two streams naming a job cost one.
+// Both feed one scheduler per cache. In a short window, the scheduler folds the
+// names it hears into one read of each answer. So two streams that name a job
+// cost one.
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import type { QueryClient } from "@tanstack/react-query";
@@ -27,8 +28,8 @@ import { keyOf, useEndSession } from "./query";
 // the control plane batches by, a change shows within half a second.
 const windowMillis = 100;
 
-// A stream that fails is opened again after one second, then two, doubling up to
-// half a minute, and after a message that came through it starts over.
+// keepOpen opens a failed stream again after one second, then two, doubling up
+// to half a minute. After a message came through, it starts over.
 const firstRetryMillis = 1000;
 const lastRetryMillis = 30_000;
 
@@ -86,7 +87,7 @@ class Scheduler {
       for (const reads of [JobService.method.listJobs, InsightsService.method.getStats]) client.invalidateQueries({ queryKey: keyOf(reads) });
       client.invalidateQueries({
         queryKey: keyOf(JobService.method.getJob),
-        // A read still on its way for a job that was not answered yet may have started before the change.
+        // A read still on its way for a job that was not answered yet possibly started before the change.
         predicate: query => everything || (query.state.data === undefined ? query.state.fetchStatus === "fetching" : mentions(query.state.data as GetJobResponse, jobs)),
       });
     }
@@ -110,12 +111,14 @@ function schedulerFor(client: QueryClient, transport: Transport): Scheduler {
 const final = new Set([Code.NotFound, Code.PermissionDenied, Code.InvalidArgument]);
 
 // keepOpen holds a stream open for as long as the tab shows, and returns what
-// closes it. A stream that ends or fails is opened again with a growing pause;
-// a hidden tab closes it, as a browser allows few connections to one host, and
-// showing the tab opens it at once. open is asked for a new stream each time,
-// so it may carry what the last one read. A refusal for lack of a sign-in ends
-// the session, which is not retried. A heartbeat, which the control plane sends
-// on a stream quiet for 30 seconds so a proxy does not close it, says nothing.
+// closes it. keepOpen opens a stream that ends or fails again with a growing
+// pause. A hidden tab closes it, as a browser allows few connections to one
+// host. When the tab shows again, keepOpen opens it at once.
+//
+// open is asked for a new stream each time, so it may carry what the last one
+// read. A refusal for lack of a sign-in ends the session, which is not retried.
+// A heartbeat, which the control plane sends on a stream quiet for 30 seconds so
+// a proxy does not close it, says nothing.
 function keepOpen<T extends { heartbeat: boolean }>(open: (signal: AbortSignal) => AsyncIterable<T>, onMessage: (message: T) => void, onSignedOut: () => void): () => void {
   let live: AbortController | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;

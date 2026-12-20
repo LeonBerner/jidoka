@@ -34,9 +34,9 @@ func TestTheOldNamesStayOutOfTheRepository(t *testing.T) {
 // trackedFiles reads each file git tracks, by slash path from the module root.
 //
 // It also opens the git index. Go caches a passing test keyed on the files the
-// test opened, and a file that is added or removed changes the index but
-// nothing the test opens otherwise, so without it a cached pass would hide a
-// new file with an old name in it.
+// test opened. A file that is added or removed changes the index, but it changes
+// nothing else that the test opens. So without the index, a cached pass would
+// hide a new file with an old name in it.
 func trackedFiles(t *testing.T) map[string][]byte {
 	t.Helper()
 	gitDir := strings.TrimSpace(git(t, "rev-parse", "--absolute-git-dir")) // a file named .git in a worktree

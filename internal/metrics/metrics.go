@@ -10,9 +10,9 @@ import (
 	"strings"
 )
 
-// Meter makes the metrics a module records. A name is made once in a process;
-// making it again is a mistake in the code and panics, as does a name or a
-// label that Check refuses.
+// Meter makes the metrics a module records. A name is made once in a process.
+// To make it again is a mistake in the code and panics. A name or a label that
+// Check refuses also panics.
 type Meter interface {
 	// Counter makes a count that only grows, with a count for each set of
 	// label values. Its name ends in _total.
@@ -32,7 +32,7 @@ type Meter interface {
 }
 
 // Counter counts. Inc and Add take a value for each of the counter's labels,
-// in the order it names them; any other number of values panics.
+// in the order it names them. Any other number of values panics.
 type Counter interface {
 	Inc(labels ...string)
 	// Add adds n, such as the tokens of one agent.
@@ -61,8 +61,9 @@ type Value struct {
 }
 
 // allowed is every label a metric may carry. Each takes a few values that
-// Jidoka's code fixes, or that a Bound caps, never a job ID, run ID, branch,
-// user, URL, error text or text a model wrote, so a metric's series stay few.
+// Jidoka's code fixes, or that a Bound caps. A label never takes a job ID, run
+// ID, branch, user, URL, error text or text a model wrote, so a metric's series
+// stay few.
 var allowed = []string{
 	// isolation is a runner's isolation level, as runnerv1.Isolation names it.
 	"isolation",
@@ -105,8 +106,8 @@ var counterOnly = []string{"repository"}
 
 var namePattern = regexp.MustCompile(`^jidoka_[a-z][a-z0-9_]*[a-z0-9]$`)
 
-// Check says what is wrong with a metric's name or labels: a name must start
-// with jidoka_, a counter's must end in _total, and each label must be one
+// Check says what is wrong with a metric's name or labels. A name must start
+// with jidoka_, and a counter's name must end in _total. Each label must be one
 // that allowed holds, once.
 func Check(name string, counter bool, labels []string) error {
 	if !namePattern.MatchString(name) {

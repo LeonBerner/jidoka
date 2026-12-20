@@ -50,13 +50,13 @@ type ReviewComment struct {
 	Path string
 	// Line is the line a CommentDiff is on: of the file as changed, or of the
 	// file before the change when the line was removed. It is 0 when the
-	// comment is on the whole file or its line has left the diff.
+	// comment is on the whole file or its line left the diff.
 	Line int
 	Body string
 	URL  string
 	At   time.Time
 	// PostedAt is when others could first read it. A comment in a draft review
-	// is written at At and posted with the review, which may be days later, so
+	// is written at At and posted with the review. That may be days later, so
 	// only PostedAt says what is new since an earlier look.
 	PostedAt time.Time
 }

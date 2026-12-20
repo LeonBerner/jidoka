@@ -38,8 +38,8 @@ export type AutomationFlow = ReturnType<typeof useAutomationForm>;
 
 // A request that works leaves the dialog pending and hands its result to done,
 // which closes it. If the dialog went away while the request was out, done
-// never runs, so a run that starts late does not pull the person back from
-// wherever they went. Signing out is the cache's to handle, and shows no error.
+// never runs. So a run that starts late does not pull the person back from
+// wherever they went. A sign-out is the cache's to handle, and shows no error.
 export function useSubmit() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

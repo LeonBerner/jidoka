@@ -12,7 +12,7 @@ import (
 )
 
 // longPoll is the link for a network that cannot hold a stream, such as one
-// behind a proxy that speaks only HTTP/1.1: every message is its own exchange,
+// behind a proxy that speaks only HTTP/1.1. Every message is its own exchange,
 // and a slot that is ready waits in one until a run comes.
 type longPoll struct {
 	client *client

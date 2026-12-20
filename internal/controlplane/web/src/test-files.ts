@@ -8,7 +8,7 @@ export const appStyles = readFileSync(join(import.meta.dirname, "styles.css"), "
 
 // scanned is the sources an import.meta.glob read, as [path, source] pairs, for
 // a test that checks what the code says. A glob that matches nothing is not a
-// pass, so each of expected must match at least one path: a folder as
+// pass, so each of expected must match at least one path. Give a folder as
 // "./jobs/", a file as "./gen.tsx". A folder or file that was renamed or moved
 // fails the test, naming it. Paths are relative to src, as import.meta.glob
 // gives them in a file there.

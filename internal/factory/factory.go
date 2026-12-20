@@ -56,9 +56,10 @@ type Factory struct {
 	// directory, where steps read them, with its project's overlay applied
 	// (FilesFor).
 	Files map[string]string
-	// Overlays are the project overlays in projects/: by repository as
-	// stored, owner/name on github.com and host/owner/name elsewhere, each
-	// project's prompts and skill files, by the path in Files they overlay.
+	// Overlays are the project overlays in projects/, by repository as
+	// stored: owner/name on github.com and host/owner/name elsewhere. Each
+	// holds the project's prompts and skill files, by the path in Files they
+	// overlay.
 	Overlays map[string]map[string]string
 	// Sources are every file the factory was parsed from, by path. They are
 	// all that is needed to rebuild it with FromSources.
@@ -212,8 +213,8 @@ func LoadFor(directory string, jidokaConfig config.Config) (*Factory, error) {
 }
 
 // WithoutDirectory is a factory's problem without the factory's path on this
-// machine, which is not a reader's business: the path inside the factory says
-// which file it is.
+// machine. That path is not a reader's business. The path inside the factory
+// says which file it is.
 func WithoutDirectory(err error, directory string) string {
 	return strings.ReplaceAll(err.Error(), filepath.Clean(directory)+string(filepath.Separator), "")
 }

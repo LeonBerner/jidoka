@@ -14,8 +14,8 @@ import (
 )
 
 // openStoreWithFactory opens the factory beside the jobs on one database, as
-// the control plane does: the factory keeps the snapshots that runs are queued
-// with, and asks the runs store and the jobs store which of them are still used.
+// the control plane does. The factory keeps the snapshots that runs are queued
+// with. It asks the runs store and the jobs store which of them are still used.
 func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	t.Helper()
 	db := databasetest.Open(t)

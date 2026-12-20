@@ -35,8 +35,8 @@ func RoleToScope(role string) string {
 }
 
 // mayHold reports whether a person with role may own a token with tokenRole
-// and scope. Only admins make tokens, so an admin may own any; anyone else
-// only an operator token that can do no more than their role allows.
+// and scope. Only admins make tokens, so an admin may own any. Anyone else may
+// own only an operator token that can do no more than their role allows.
 func mayHold(role, tokenRole, scope string) bool {
 	if role == UserRoleAdmin {
 		return true
@@ -170,10 +170,10 @@ func (s *Store) UserByID(ctx context.Context, id string) (User, error) {
 }
 
 // UserByEmail returns the active member whose email is address, as GitHub
-// verified it when they last signed in with GitHub, or, when no active member
-// holds it, one who is turned off, so the caller can say so. Two active
-// members can hold one address, since GitHub lets an address move between
-// accounts; then it is ErrSeveralUsers.
+// verified it when they last signed in with GitHub. When no active member
+// holds it, UserByEmail returns one who is turned off, so the caller can say
+// so. Two active members can hold one address, since GitHub lets an address
+// move between accounts. Then UserByEmail returns ErrSeveralUsers.
 func (s *Store) UserByEmail(ctx context.Context, address string) (User, error) {
 	address = lowerEmail(address)
 	if address == "" {
@@ -194,7 +194,7 @@ func (s *Store) UserByEmail(ctx context.Context, address string) (User, error) {
 
 // lowerEmail is address without the spaces around it and with its ASCII
 // letters in lower case. Every email is stored this way, so the queries
-// compare emails exactly. It leaves other letters as they are: strings.ToLower
+// compare emails exactly. It leaves other letters as they are. strings.ToLower
 // turns İ (U+0130) into i and the Kelvin sign into k, so one address would
 // stand for another.
 func lowerEmail(address string) string {

@@ -1,10 +1,10 @@
 import type { AndonState } from "@/components/ui/status";
 import { PullRequestState, type ChecksSummary, type ChildJob, type LaterJob } from "@/gen/jidoka/v1/jobs_pb";
 
-// workCount says how many of a piece of work's pull requests merged, out of the
-// linked jobs that made or will make one: each linked job, and each that
-// waits to start and still may. It is null when no linked job has a pull
-// request yet and none waits, as with a deploy a merge started.
+// workCount says how many of a piece of work's pull requests merged. It counts
+// them out of the linked jobs that made or will make one. Those are each linked
+// job, and each that waits to start and still may. It is null when no linked
+// job has a pull request yet and none waits, as with a deploy a merge started.
 export function workCount(children: ChildJob[]): { merged: number; total: number } | null {
   const waiting = children.flatMap(child => child.later).filter(later => !later.willNotStart).length;
   if (!waiting && !children.some(child => child.pullRequest)) return null;
@@ -23,8 +23,8 @@ export function checksLine(checks: ChecksSummary | undefined): { state: AndonSta
   return { state: "done", text: total === 1 ? "1 check passed" : `${total} checks passed` };
 }
 
-// laterLine says what a linked job that has not started waits for: the pull
-// request of the job before it, in that job's repository, or why it never
+// laterLine says what a linked job that did not start waits for. That is the
+// pull request of the job before it, in that job's repository, or why it never
 // starts.
 export function laterLine(later: LaterJob, before: string): { state: AndonState; text: string } {
   if (later.willNotStart) return { state: "cancelled", text: `Will not start. ${later.willNotStart}` };
@@ -32,8 +32,8 @@ export function laterLine(later: LaterJob, before: string): { state: AndonState;
   return { state: "queued", text: `Waits for the pull request in ${before} to ${event}` };
 }
 
-// depthOf is how far a linked job is from the job whose page lists it: 0 for
-// one it started, 1 for one that one started, and so on.
+// depthOf is how far a linked job is from the job whose page lists it. It is 0
+// for one it started, 1 for one that one started, and so on.
 export function depthOf(child: ChildJob, children: ChildJob[], root: string): number {
   const byId = new Map(children.map(each => [each.id, each]));
   let depth = 0;

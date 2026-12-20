@@ -20,8 +20,8 @@ func (s *Store) EvalJobs(ctx context.Context, hashes ...string) ([]Job, error) {
 }
 
 // FinishedJobsOf lists the IDs of up to limit jobs of pipelines that finished
-// their work, done, pr_ready or failed, newest first, after the newest skip of
-// them. It leaves out eval jobs, so these are the jobs an eval may replay.
+// their work: done, pr_ready or failed. It lists them newest first, after the
+// newest skip of them. It leaves out eval jobs, so these are the jobs an eval may replay.
 func (s *Store) FinishedJobsOf(ctx context.Context, pipelines []string, skip, limit int) ([]string, error) {
 	return s.pool.ListFinishedJobsOf(ctx, sqlitedb.ListFinishedJobsOfParams{Pipelines: names(pipelines), Skip: int64(skip), Page: int64(limit)})
 }

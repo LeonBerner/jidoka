@@ -123,7 +123,7 @@ func (e piEvent) result() any {
 	return e.Result
 }
 
-// callID pairs a tool's start with its end. Pi names each call; without an id
+// callID pairs a tool's start with its end. Pi names each call. Without an id
 // the tool's name pairs them.
 func (e piEvent) callID() string {
 	if e.ToolCallID != "" {

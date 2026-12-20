@@ -143,8 +143,8 @@ func TestTheJobsAfterOneThatFailsNeverStart(t *testing.T) {
 	}
 }
 
-// A job under on_pr starts when the pull request above it opens, once,
-// however many runs end with it open, and never if none does.
+// A job under on_pr starts when the pull request above it opens. It starts
+// once, no matter how many runs end with it open, and never if none does.
 func TestAJobUnderOnPRStartsWhenThePullRequestOpens(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded, runnerv1.LinkedJob{
@@ -180,7 +180,7 @@ func TestAJobUnderOnPRStartsWhenThePullRequestOpens(t *testing.T) {
 	}
 }
 
-// A job that starts later is checked against the home again: a project taken
+// A job that starts later is checked against the home again. A project taken
 // out of it since the plan starts nothing, and the jobs beside it still start.
 func TestAJobThatStartsLaterIsCheckedAgainstTheHomeWhenItStarts(t *testing.T) {
 	s := newLinkedSetup(t)

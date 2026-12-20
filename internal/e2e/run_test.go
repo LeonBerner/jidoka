@@ -129,15 +129,11 @@ func newRemote(t *testing.T) string {
 	return remote
 }
 
-// fakeLaterSteps is what the fake claude does after the implement step: the
-// review writes the verdict in the output directory's verdict file, or
-// accepted, the revise step re-reviews when asked to, and publish writes the
-// pull request's title and body, which scripts/publish.sh opens with jidoka pr
-// open on the branch it pushed, through the GitHub forge to the fake gh. The
-// agent reads it with gh itself, as a user's own factory's may, with the token
-// that only reads. The
-// merge step is the real jidoka merge, which hands the pull request to the
-// control plane.
+// fakeLaterSteps is what the fake claude does after the implement step.
+// scripts/publish.sh opens the pull request with jidoka pr open, through the
+// GitHub forge to the fake gh. The agent reads it with gh itself, as a user's
+// own factory's may, with the token that only reads. The merge step is the
+// real jidoka merge, which hands the pull request to the control plane.
 func fakeLaterSteps(output string) string {
 	return `case "$*" in
 *"Your step is to review the change"*)
@@ -228,8 +224,9 @@ func start(t *testing.T) *system {
 	return startWith(t, options{claude: claudeScript})
 }
 
-// outside is what lies outside Jidoka for a control plane and its runner: a
-// fake claude and gh on PATH, a local Git remote, and the factory directory.
+// outside is what lies outside Jidoka for a control plane and its runner. It
+// holds a fake claude and gh on PATH, a local Git remote, and the factory
+// directory.
 type outside struct {
 	root, output, remote string
 	github               *fakegh.GitHub
@@ -326,7 +323,7 @@ func startWith(t *testing.T, chosen options) *system {
 	processes, address := servePlane(t, ctx, roles, testInterval, jidokaConfig, loaded, log)
 	replicas := apiAddresses(processes)
 	// The test reads and writes through the stores of the process that runs
-	// the leader's work, so what it writes wakes that process as a commit does.
+	// the leader's work. So what it writes wakes that process as a commit does.
 	leader := processes[0]
 	token, err := leader.people.CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
@@ -616,8 +613,8 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 	}
 }
 
-// In an opt-in review pipeline, a clean review runs no revise agent, and a
-// review that asks for a revision gets a fresh review after the fixes. Only the
+// In an opt-in review pipeline, a clean review runs no revise agent. A review
+// that asks for a revision gets a fresh review after the fixes. Only the
 // review in the merge gate run, of the pull request's head, decides the merge.
 // The reviser marking its own fixes addressed is not enough.
 func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {

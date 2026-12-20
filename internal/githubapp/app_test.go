@@ -292,7 +292,7 @@ func TestATokenToReadCodeReadsContentsAlone(t *testing.T) {
 }
 
 // The token a run's agents get reads what the run's own token may change, and
-// writes nothing, so GitHub refuses an agent's push, comment or merge.
+// writes nothing. So GitHub refuses an agent's push, comment or merge.
 func TestTheAgentsTokenWritesNothing(t *testing.T) {
 	app, fake := newApp(t)
 	if _, err := app.Token(t.Context(), "owner/repo", ReadPermissions); err != nil {

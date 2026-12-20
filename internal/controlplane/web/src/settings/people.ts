@@ -56,8 +56,8 @@ export function forgeName(host: string): string {
 // A line without a login is a forge an admin may link the member on.
 export type AccountLine = { host: string; login?: string };
 
-// GitHub's account, which a member signs in with, comes first, then by host
-// each account they have and each forge in linkable where they have none.
+// GitHub's account, which a member signs in with, comes first. Then, by host,
+// come each account they have and each forge in linkable where they have none.
 export function accountLines(accounts: Pick<ForgeAccount, "host" | "login">[], linkable: string[]): AccountLine[] {
   const lines: AccountLine[] = accounts.map(({ host, login }) => ({ host, login }));
   for (const host of linkable) if (!accounts.some(account => account.host === host)) lines.push({ host });

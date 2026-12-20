@@ -13,12 +13,12 @@ import (
 const maxReadQuestions = 8
 
 // Readable is which of repos the reader may see what Jidoka keeps of, such as
-// jobs and their output: every repository for the operator and Jidoka's admins,
-// and for a team member those their own account may read on the forge. A
+// jobs and their output. The operator and Jidoka's admins see every repository.
+// A team member sees those their own account may read on the forge. A
 // repository whose forge gives no answer is left out, and Unread hears of it.
 //
-// It asks about a person only when they read something, and the forge remembers
-// its answers, so it costs at most a question an hour for each of them.
+// It asks about a person only when they read something. The forge remembers its
+// answers, so it costs at most a question an hour for each of them.
 func (c *Checker) Readable(ctx context.Context, reader jobs.ActsFor, repos []string) (jobs.Repos, error) {
 	person, every, err := c.reader(ctx, reader)
 	if err != nil {
@@ -58,10 +58,10 @@ func (c *Checker) readBy(ctx context.Context, person Person, repos []string) []s
 }
 
 // ReadFor is which of repos a job that acts for actsFor may read besides its
-// own, in their order: all of them for whoever Check lets write without asking
-// a forge, and for a team member those their own account may read. Nobody
-// known reads none. It asks as Readable does, so an answer may be an hour old,
-// which is how long a token it leads to lasts.
+// own, in their order. Whoever Check lets write without asking a forge reads all
+// of them. A team member reads those their own account may read. Nobody known
+// reads none. It asks as Readable does, so an answer may be an hour old, which
+// is how long a token it leads to lasts.
 func (c *Checker) ReadFor(ctx context.Context, actsFor jobs.ActsFor, repos []string) ([]string, error) {
 	if len(repos) == 0 {
 		return nil, nil

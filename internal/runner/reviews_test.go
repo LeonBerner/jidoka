@@ -29,8 +29,8 @@ func reviewSteps(t *testing.T) runnerv1.RunRequest {
 	return request
 }
 
-// reviewingJidoka stands in for jidoka: its reviewer says what it was told of
-// the review before, and its reviser fixes one finding and declines the other.
+// reviewingJidoka stands in for jidoka. Its reviewer says what it was told of
+// the review before. Its reviser fixes one finding and declines the other.
 func reviewingJidoka(t *testing.T) string {
 	return fakeJidoka(t, `case "$1 $2" in
 "agent review")

@@ -11,7 +11,7 @@ import { formatUSD } from "../stats";
 // A replay is a whole job, so nothing on the page moves faster than this.
 export const evalPollMillis = 10_000;
 
-// A replay that has not ended is queued, working or waiting.
+// A replay that did not end is queued, working or waiting.
 export const isRunning = (shown: Pick<Eval, "jobs" | "ended">): boolean => shown.ended < shown.jobs;
 
 export const replayedLine = (shown: Pick<Eval, "jobs" | "ended">): string => `${shown.ended} of ${shown.jobs} replayed`;
@@ -38,9 +38,9 @@ const runTime = (duration: Duration | undefined) => {
 
 const spend = (dollars: number | undefined) => dollars === undefined ? "None reported" : formatUSD(dollars);
 
-// With trials, the candidate counts each replay and the live factory each job
-// once, so the two sides count as many jobs only when the eval replayed each
-// job once.
+// With trials, the candidate counts each replay, and the live factory counts
+// each job once. So the two sides count as many jobs only when the eval
+// replayed each job once.
 const sameJobs = (shown: Eval) => (shown.live ?? none).jobs === (shown.candidate ?? none).jobs;
 
 // A count moves in jobs when both sides count as many, else in percentage

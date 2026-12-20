@@ -30,8 +30,8 @@ type Endpoint struct {
 	TokenLifetime time.Duration
 }
 
-// StepHosts are the hosts a run's steps reach for the forge on host: the
-// host itself and, for GitHub, the hosts its API and downloads live on.
+// StepHosts are the hosts a run's steps reach for the forge on host. They are
+// the host itself and, for GitHub, the hosts its API and downloads live on.
 func StepHosts(host string) []string {
 	if HostKind(host) == KindGitHub {
 		return []string{GitHubHost, "api.github.com", "codeload.github.com", "uploads.github.com"}
@@ -67,8 +67,8 @@ type Step interface {
 	Assign(ctx context.Context, repo RepoRef, number int, login string) error
 	PRURL(repo RepoRef, number int) string
 	// RawURL is where the browser of someone who can read the repository
-	// gets the file at path in commit, such as a screenshot a pull request
-	// shows.
+	// gets the file at path in commit. Such a file can be a screenshot that a
+	// pull request shows.
 	RawURL(repo RepoRef, commit, path string) string
 }
 

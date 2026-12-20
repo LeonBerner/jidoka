@@ -29,12 +29,11 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// The control plane runs as three processes on one PostgreSQL database: the
-// API, which a runner and a person reach; the scheduler, which runs the job's
-// workflow; and the fan-out, which a client watches the job on. The run the
-// scheduler queues reaches the runner on the API process, and the end of the
-// run the API process records reaches the client on the fan-out in under a
-// second.
+// The control plane runs as three processes on one PostgreSQL database. A
+// runner and a person reach the API. The scheduler runs the job's workflow. A
+// client watches the job on the fan-out. The run that the scheduler queues
+// reaches the runner on the API process. The API process records the end of
+// the run, and the end reaches the client on the fan-out in under a second.
 func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	t.Setenv(config.DatabaseURLEnv, freshPostgresDatabase(t, databasetest.RequirePostgres(t)))
 	release := filepath.Join(t.TempDir(), "release")
@@ -129,7 +128,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 		if !strings.Contains(scheduler.log.String(), "acquired leader lease") || strings.Contains(api.log.String()+fanout.log.String(), "acquired leader lease") {
 			t.Fatal("a process other than the scheduler took the leader lease")
 		}
-		// Every role serves its metrics; only the leader reports the queue, and
+		// Every role serves its metrics. Only the leader reports the queue, and
 		// only the process that committed the claim counts it.
 		for role, address := range scrapes {
 			body := scrapeMetrics(t, address)

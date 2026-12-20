@@ -15,7 +15,7 @@ import { useAutomationForm, useSubmit } from "./use-automation-form";
 
 const formId = "automation-run-form";
 
-// Starting the automation now opens the run that is going instead of queuing a
+// A start of the automation now opens the current run instead of queuing a
 // second.
 function ActiveRun({ job }: { job: Job }) {
   const state = jobState(job);
@@ -30,8 +30,8 @@ type RunAutomationDialogProps = {
   onClose: () => void;
 };
 
-// A changed field applies to this run alone; the saved automation is never
-// modified. Closing is blocked while the run is starting, and a started run
+// A changed field applies to this run alone. The saved automation is never
+// modified. The dialog cannot close while the run starts, and a started run
 // opens in Jobs.
 export function RunAutomationDialog({ automation, onlineHarnesses, onClose }: RunAutomationDialogProps) {
   const flow = useAutomationForm(automation);

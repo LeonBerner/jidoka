@@ -8,15 +8,15 @@ const followSlack = 24;
 
 const well = "flex min-w-0 flex-col gap-1 rounded-container border border-border-subtle bg-background-sunken px-4 py-3";
 
-// StepLog follows new lines while the reader is at its end, so a live step
-// streams and a failed one opens on its last lines; scrolling up stops the
-// following until they scroll back down.
+// StepLog follows new lines while the reader is at its end. So a live step
+// streams, and a failed one opens on its last lines. A scroll up stops the
+// following until the reader scrolls back down.
 export function StepLog({ text, trimmed = false, label }: { text: string; trimmed?: boolean; label: string }) {
   const pane = useRef<HTMLPreElement>(null);
   const lines = useRef<HTMLSpanElement>(null);
   const following = useRef(true);
   // pinnedTop is where the log last pinned itself. Its own scroll event lands
-  // a frame later, after a re-wrap may have grown the log again, so a scroll
+  // a frame later, after a re-wrap possibly grew the log again. So a scroll
   // that ends there is the log's doing and not the reader's.
   const pinnedTop = useRef<number | null>(null);
   const pin = () => {
@@ -27,7 +27,7 @@ export function StepLog({ text, trimmed = false, label }: { text: string; trimme
   };
   useLayoutEffect(pin, [text]);
   // Lines re-wrap when the width changes or the mono face arrives, which grows
-  // the log without new text; a log that follows stays at its end. The pane
+  // the log without new text. A log that follows stays at its end. The pane
   // stops growing at its cap, so the lines inside it are watched as well.
   useEffect(() => {
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(pin) : null;

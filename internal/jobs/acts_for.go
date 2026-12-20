@@ -26,7 +26,7 @@ func ActsForUser(id string) ActsFor { return ActsFor(actsForUser + id) }
 func ActsForApp(host, id string) ActsFor { return ActsFor(actsForApp + host + "/" + id) }
 
 // ActsForTracker is a tracker with a list of its own of who may send work, such
-// as linear, whose users have no account on the forge.
+// as linear. Its users have no account on the forge.
 func ActsForTracker(name string) ActsFor { return ActsFor(actsForTracker + name) }
 
 // User is the ID of the team member a is, if a is one.

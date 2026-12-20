@@ -11,10 +11,10 @@ import (
 // Holdout keeps.
 const MaxHoldoutOutput = 16 << 10
 
-// Holdout is what an eval job's merge gate run found when it ran the tests of
-// the job the eval job replays on the eval job's work: the holdout.json that
-// jidoka holdout wrote. The held-out files are the test files the replayed
-// job's merged pull request changed. With none, nothing ran.
+// Holdout is what an eval job's merge gate run found: the holdout.json that
+// jidoka holdout wrote. The run ran the tests of the job that the eval job
+// replays on the eval job's work. The held-out files are the test files the
+// replayed job's merged pull request changed. With none, nothing ran.
 type Holdout struct {
 	// PullRequest is the pull request the held-out files came from. It is 0
 	// when the replayed job's pull request did not merge.
@@ -35,10 +35,12 @@ type Holdout struct {
 // Ran says the run had held-out files and ran the command with them.
 func (h Holdout) Ran() bool { return len(h.Files) > 0 }
 
-// Validate reports a holdout no run could have written: one that ran with no
-// pull request or no command, one with a result but no files, one that passed
-// with an exit code other than 0 or failed with 0, a file that is empty or
-// spans lines, or one larger than the control file it came from.
+// Validate reports a holdout that no run could write. These are:
+//   - one that ran with no pull request or no command
+//   - one with a result but no files
+//   - one that passed with an exit code other than 0, or failed with 0
+//   - one with a file that is empty or spans lines
+//   - one larger than the control file it came from
 func (h Holdout) Validate() error {
 	if h.PullRequest < 0 {
 		return errors.New("a holdout names a pull request below 0")

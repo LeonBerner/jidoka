@@ -23,18 +23,27 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "agent <name>",
 		Short: "Run one of the factory's agents inside a step",
-		Long: "Run the agent in $JIDOKA_DIR/agents/<name>.md on the job's prompt. Its system prompt is where it is working, " +
-			"then, when the project has a home repository, where its clone is, to read its AGENTS.md first, and the paths of its docs, " +
-			"then, in a home repository, the projects it may read, with the path of each that jidoka checkout --read cloned, " +
-			"then prompts/rules.md if there is one, then each skill in skills/ and in the home repository with its description and the path of its SKILL.md: " +
-			"the factory's wins over the home's of the same name, and a broken one in the home is left out with a warning, " +
-			"then the agent file's prompt. JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR, when set, " +
-			"override the harness, model, effort and advisor from the agent file. A Claude Code agent runs through claude-agent-acp, " +
-			"its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command. Progress prints as readable lines, " +
-			"and the tokens and cost the agent reports are recorded, the tokens priced by JIDOKA_PRICES when its harness reports no cost, with an estimate at four bytes a token of its context: " +
-			"the system prompt, skills/core/SKILL.md, and the CLAUDE.md and AGENTS.md of the workspace and the home repository. An agent whose step goes past JIDOKA_BUDGET is stopped as its harness reports what it spent, and one that a budget only in dollars could not hold, as its harness reports no cost and JIDOKA_PRICES has no price for its model, does not start. It exits with the agent's exit code, " +
-			"or with 75 when the harness's usage limit stopped the agent, so the job waits for it to reset and resumes at this step. " +
-			"When the step has " + forgeauth.AgentTokenEnv + ", the agent gets that token, which only reads, in place of the step's forge token, so the forge refuses a push or a comment however the agent makes one.",
+		Long: "Run the agent in $JIDOKA_DIR/agents/<name>.md on the job's prompt.\n\n" +
+			"The agent's system prompt holds these parts, in this order:\n" +
+			"  - where the agent works\n" +
+			"  - when the project has a home repository: where its clone is, to read its AGENTS.md first, and the paths of its docs\n" +
+			"  - in a home repository: the projects the agent may read, with the path of each that jidoka checkout --read cloned\n" +
+			"  - prompts/rules.md, if there is one\n" +
+			"  - each skill in skills/ and in the home repository, with its description and the path of its SKILL.md\n" +
+			"  - the agent file's prompt\n" +
+			"The factory's skill wins over the home's skill of the same name. The command leaves out a broken skill in the home, with a warning.\n\n" +
+			"JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR, when set, override the harness, model, effort and advisor from the agent file. " +
+			"A Claude Code agent runs through claude-agent-acp, its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command.\n\n" +
+			"Progress prints as readable lines. The command records the tokens and cost that the agent reports. " +
+			"When the harness reports no cost, JIDOKA_PRICES prices the tokens. " +
+			"The command also records an estimate of the agent's context, at four bytes a token. " +
+			"The estimate counts the system prompt, skills/core/SKILL.md, and the CLAUDE.md and AGENTS.md of the workspace and the home repository.\n\n" +
+			"If the step goes past JIDOKA_BUDGET, the command stops the agent when its harness reports what it spent. " +
+			"An agent does not start when a budget only in dollars could not hold it, because its harness reports no cost and JIDOKA_PRICES has no price for its model.\n\n" +
+			"The command exits with the agent's exit code. " +
+			"It exits with 75 when the harness's usage limit stopped the agent, so the job waits for the limit to reset and resumes at this step.\n\n" +
+			"When the step has " + forgeauth.AgentTokenEnv + ", the agent gets that token, which only reads, in place of the step's forge token. " +
+			"So the forge refuses a push or a comment, no matter how the agent makes one.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			control := os.Getenv("JIDOKA_DIR")
@@ -61,8 +70,9 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 	}
 }
 
-// useAgentToken gives this process, and so the agent it starts, the token that
-// only reads in place of the step's forge token, when the step has one. A
+// useAgentToken gives this process the token that only reads, in place of the
+// step's forge token, when the step has one. The agent that this process starts
+// gets that token too. A
 // script that starts an agent holds the token that writes, for jidoka push
 // and jidoka pr open, and its agent does not.
 func useAgentToken() error {
@@ -146,11 +156,8 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 }
 
 // contextTokens estimates, at four bytes a token, what Jidoka puts into an
-// agent's context before its task: system, its instructions, then the files
-// its rules have it read first: the router skill in the control directory, the
-// CLAUDE.md and AGENTS.md at the root of the workspace, and those of the home
-// repository. A file that is missing adds nothing, and one linked to another
-// counts once.
+// agent's context before its task. A file that is missing adds nothing, and one
+// linked to another counts once.
 func contextTokens(system string, files []string) int64 {
 	size := int64(len(system))
 	var counted []os.FileInfo

@@ -25,14 +25,16 @@ type refusedTrigger struct {
 
 // linkedTriggers are the linked jobs a trigger step with from asked for, one
 // for each entry of its file, or why none may start. A step wrote the file, so
-// nothing in it is trusted: each entry, and each one under it, must name the
-// parent's own repository or a project whose home that is, one of the step's
-// pipelines and that pipeline's inputs, and there are at most the step's max of
-// them all. Whether whoever the parent acts for may write to each repository is
-// asked as each job starts, as for every linked job. An entry's place in the
-// file is in its source key, so a second delivery of the completion starts
-// each one once. The entries under an entry go with its job, which starts them
-// when its pull request opens or merges.
+// nothing in it is trusted. Each entry, and each one under it, must name these:
+//   - the parent's own repository, or a project whose home that is
+//   - one of the step's pipelines, and that pipeline's inputs
+//
+// There must be at most the step's max of them all. Whether whoever the parent
+// acts for may write to each repository is asked as each job starts, as for
+// every linked job. An entry's place in the file is in its source key, so a
+// second delivery of the completion starts each one once. The entries under an
+// entry go with its job, which starts them when its pull request opens or
+// merges.
 func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, declared *runnerv1.Trigger, reported runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
 	if reported.Pipeline != "" || len(reported.Vars) > 0 {
 		return nil, &refusedTrigger{step: reported.Step, reason: fmt.Sprintf("step %s reads its jobs from %s, and reported pipeline %q instead", reported.Step, declared.From, reported.Pipeline)}, nil
@@ -143,9 +145,9 @@ func (e *Engine) hasOnMerge(job jobstore.Job) bool {
 	return ok && len(pipeline.OnMerge) > 0
 }
 
-// resolveOnMerge are the linked jobs a job starts when its pull request
-// merged at mergeSHA: those its pipeline's on_merge rules name, then those its
-// plan listed under it.
+// resolveOnMerge are the linked jobs a job starts when its pull request merged
+// at mergeSHA. First come those its pipeline's on_merge rules name, then those
+// its plan listed under it.
 func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent jobstore.Job, mergeSHA string) []jobstore.Trigger {
 	if parent.State == jobs.Cancelled || fac == nil {
 		return nil
@@ -179,12 +181,12 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	return append(pending, e.laterTriggers(ctx, fac, parent, &sha)...)
 }
 
-// laterTriggers are the linked jobs the plan that started job listed under it:
-// those for when its pull request merged at *merged, or, with merged nil,
-// those for when it opened. Days may have passed since the plan, so each
-// repository must still be the plan's home or one of its projects, and each
-// pipeline must still exist. One that is not is left out and logged: the jobs
-// beside it still start.
+// laterTriggers are the linked jobs the plan that started job listed under it.
+// They are those for when its pull request merged at *merged, or, with merged
+// nil, those for when it opened. Days may pass between the plan and now. So
+// each repository must still be the plan's home or one of its projects, and
+// each pipeline must still exist. One that is not is left out and logged: the
+// jobs beside it still start.
 func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job jobstore.Job, merged *string) []jobstore.Trigger {
 	if fac == nil {
 		return nil
@@ -241,8 +243,9 @@ func (e *Engine) homeProjectsOf(ctx context.Context, repo string) ([]string, err
 	return e.Projects(ctx, repo)
 }
 
-// linkedRepo is the repository an entry names, as Jidoka stores it, when it is
-// the parent's own or one of the projects whose home that is.
+// linkedRepo is the repository an entry names, as Jidoka stores it. It applies
+// when the repository is the parent's own or one of the projects whose home
+// that is.
 func linkedRepo(parent string, projects []string, named string) (string, bool) {
 	ref, err := forge.ParseRepo(named)
 	if err != nil {
@@ -257,8 +260,8 @@ func linkedRepo(parent string, projects []string, named string) (string, bool) {
 }
 
 // refuseTriggers turns the end of a run whose linked jobs were refused into a
-// failure at the trigger step: the run's report and gate no longer stand, and
-// it keeps no checkpoint, since one would resume past the step. The job is not
+// failure at the trigger step. The run's report and gate no longer stand. The
+// run keeps no checkpoint, since one would resume past the step. The job is not
 // retried, because the same file would be refused again.
 func refuseTriggers(refused refusedTrigger, completion *runnerv1.Completion) {
 	completion.State = string(runs.Failed)

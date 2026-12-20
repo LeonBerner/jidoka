@@ -10,20 +10,20 @@ import (
 )
 
 // Observer is told what the store committed, once the transaction that wrote
-// it commits, so a report the store refuses, such as a runner's second report
+// it commits. So a report the store refuses, such as a runner's second report
 // of a run, tells it nothing. A crash between the commit and the call loses
 // that one call: the database stays the source of exact figures. Its methods
 // run on the committing goroutine, so they must return quickly.
 type Observer interface {
-	// RunEnded is a run a runner held that ended, as the store finished it,
-	// with the steps its runner reported, none for a run whose lease ran out.
+	// RunEnded is a run a runner held that ended, as the store finished it. It
+	// has the steps its runner reported, and none for a run whose lease ran out.
 	RunEnded(job Job, run runstore.Run, stages []runnerv1.StageResult)
 	// Moved is a job's move from job to next, at now.
 	Moved(job Job, next jobs.Job, now time.Time)
 }
 
 // Observe has the store tell observer what it commits. Set it before the store
-// is used; it does not synchronise. A store with no observer reads nothing to
+// is used, because it does not synchronise. A store with no observer reads nothing to
 // tell one.
 func (s *Store) Observe(observer Observer) { s.observer = observer }
 

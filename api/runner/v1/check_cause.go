@@ -49,7 +49,7 @@ type CheckCause struct {
 	Paths []string `json:"paths,omitempty"`
 }
 
-// Validate reports a cause no runner could have read from a valid file.
+// Validate reports a cause that no runner could read from a valid file.
 func (c CheckCause) Validate() error {
 	switch c.Cause {
 	case CauseRegression, CauseFailsOnBase, CauseFlaky, CauseUnknown:

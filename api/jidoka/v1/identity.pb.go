@@ -189,9 +189,9 @@ type GetAuthStatusResponse struct {
 	// proxy_refusal says why the control plane does not sign in the person the
 	// proxy in front named, such as someone who is not a member. It is empty
 	// when the proxy named nobody, or a member it signed in. While the proxy
-	// names a person, the control plane signs in that person or nobody, so
-	// another way in helps only by changing the members, as accepting an invite
-	// with GitHub does.
+	// names a person, the control plane signs in that person or nobody. So
+	// another way in helps only when it changes the members, as accepting an
+	// invite with GitHub does.
 	ProxyRefusal  string `protobuf:"bytes,3,opt,name=proxy_refusal,json=proxyRefusal,proto3" json:"proxy_refusal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

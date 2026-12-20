@@ -72,8 +72,8 @@ func runWithForgeToken(t *testing.T, request runnerv1.RunRequest, token, caFile 
 }
 
 // pauseThenOrphanBase pauses a run at a gate after a commit on top of the
-// served repository's main, then force-pushes main so the checkpoint's pinned
-// base is on no branch. It returns the checkpoint and its base.
+// served repository's main. Then it force-pushes main, so the checkpoint's
+// pinned base is on no branch. It returns the checkpoint and its base.
 func pauseThenOrphanBase(t *testing.T, bare, repository, token, caFile string) (*runnerv1.Checkpoint, string) {
 	t.Helper()
 	probe := t.TempDir()

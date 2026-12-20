@@ -1,8 +1,8 @@
 // Package lessons turns the corrections people make on merged jobs into
 // lessons for the factory. A lesson keeps every piece of its evidence, and
 // reaches the factory only as a pull request a person reviews. The package is
-// pure: the engine reads the facts and the forge, the lessons store keeps
-// what Plan decides, and the lessons pass's steps write and propose.
+// pure. The engine reads the facts and the forge, and the lessons store keeps
+// what Plan decides. The lessons pass's steps write and propose.
 package lessons
 
 import (
@@ -40,8 +40,8 @@ type Evidence struct {
 	At     time.Time `json:"at"`
 	Kind   Kind      `json:"kind"`
 	// Quote is the correction's text, with secrets masked and its length
-	// capped: a comment's or reply's text, a commit's message, or what the
-	// runs went through.
+	// capped. It is a comment's or reply's text, a commit's message, or what
+	// the runs went through.
 	Quote string `json:"quote"`
 }
 
@@ -54,8 +54,8 @@ const (
 	// it.
 	Proposed State = "proposed"
 	Merged   State = "merged"
-	// Rejected was in a pull request a person closed unmerged. It is proposed
-	// again only once its evidence has doubled.
+	// Rejected was in a pull request a person closed unmerged. A pass proposes
+	// it again only once its evidence doubled.
 	Rejected State = "rejected"
 	// Expired had no new evidence for Config.Quiet.
 	Expired State = "expired"

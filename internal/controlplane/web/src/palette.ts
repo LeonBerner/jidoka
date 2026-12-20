@@ -5,7 +5,7 @@ import { jobHref, navHref, navigation, settingsHref } from "./routes";
 import { openSettingsPages } from "./settings";
 import { shortcutKeys } from "./shortcuts";
 
-// Every command goes somewhere (href); none of them decides a gate.
+// Every command goes somewhere (href). None of them decides a gate.
 
 export type PaletteCommand = {
   id: string;

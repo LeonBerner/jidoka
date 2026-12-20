@@ -108,8 +108,8 @@ func (c *configCache) put(cfg *runConfig) {
 	c.order = append(c.order, cfg.hash)
 }
 
-// currentConfig is the config new runs are queued with. When the factory or a
-// run setting has changed since it was built, it builds the new one and keeps
+// currentConfig is the config new runs are queued with. The factory or a run
+// setting can change after it was built. Then it builds the new one and keeps
 // the old one in the cache, for the runs queued with it.
 func (e *Engine) currentConfig() *runConfig {
 	e.mu.RLock()
@@ -152,7 +152,7 @@ var (
 
 // candidateLost is why an eval job cannot run its candidate, when reading the candidate failed
 // with err for good: it is gone or unreadable. It is "" for an error that a later read may not
-// meet, such as a database that is briefly unreachable, and the job waits for that read.
+// meet, such as a database that is briefly unreachable. Then the job waits for that read.
 func candidateLost(err error) string {
 	if !errors.Is(err, factory.ErrNotFound) && !errors.Is(err, errUnreadableSnapshot) && !errors.Is(err, errNoSnapshot) {
 		return ""

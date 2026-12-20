@@ -15,8 +15,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// Aged picks the finished runs a retention rule reaches: the runs that ended
-// more than Age ago, unless their job is protected or has a queued or running run.
+// Aged picks the finished runs a retention rule reaches. Those are the runs
+// that ended more than Age ago, unless their job is protected or has a queued
+// or running run.
 type Aged struct {
 	Age time.Duration
 	// ProtectedJobs keep all their runs' data, such as the jobs still working
@@ -60,14 +61,16 @@ const CompactedOutputBytes = 16 << 10
 const markerRoom = 128
 
 // CompactOutput compacts the output of up to limit aged runs, inside the
-// caller's transaction tx, and marks each run compacted so no later call reads
+// caller's transaction tx. It marks each run compacted so no later call reads
 // it again. Process output is most of what a run leaves behind, and the end of
 // a step's output is where it says how it ended. So each step's output becomes
-// one process.output event, in the place of the step's first: all of it when it
-// fits in CompactedOutputBytes, and otherwise a line that says how much was
-// dropped and then as much of its end as fits. A step whose output is one such
-// event already is left as it is, so compacting a run again changes nothing.
-// Every other event stays, so a step still shows where it started and ended.
+// one process.output event, in the place of the step's first. The event holds
+// all of the output when it fits in CompactedOutputBytes. Otherwise it holds a
+// line that says how much was dropped, and then as much of its end as fits.
+//
+// A step whose output is one such event already is left as it is, so compacting
+// a run again changes nothing. Every other event stays, so a step still shows
+// where it started and ended.
 //
 // It returns how many runs it took, so the caller can call again while it took
 // limit, and how many of them it changed.
@@ -222,9 +225,9 @@ type ExpiredCheckpoint struct {
 
 // ExpiredCheckpoints lists the checkpoints of runs that ended more than age
 // ago, whose job has no queued or running run, inside the caller's transaction
-// tx. It is only where to look. Whether a job will still resume from one is for
-// the job's owner to say once it holds the job's row, because the list is stale
-// as soon as it is read. Pass the runs that are still free to DeleteCheckpoints.
+// tx. It is only where to look. The job's owner says whether a job will still
+// resume from one, after it holds the job's row. The list is stale as soon as
+// it is read. Pass the runs that are still free to DeleteCheckpoints.
 func (s *Store) ExpiredCheckpoints(ctx context.Context, tx *sql.Tx, age time.Duration) ([]ExpiredCheckpoint, error) {
 	rows, err := s.bind(tx).ListExpiredCheckpoints(ctx, sqlitedb.ListExpiredCheckpointsParams{Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(s.now().Add(-age))})
 	if err != nil {
@@ -238,7 +241,7 @@ func (s *Store) ExpiredCheckpoints(ctx context.Context, tx *sql.Tx, age time.Dur
 }
 
 // The caller of DeleteCheckpoints holds the row of the job of every run it
-// names, as LatestCheckpointTx requires, and has seen that no job will resume
+// names, as LatestCheckpointTx requires. It also saw that no job will resume
 // from them.
 func (s *Store) DeleteCheckpoints(ctx context.Context, tx *sql.Tx, runIDs []string) (int64, error) {
 	list, err := names(runIDs)

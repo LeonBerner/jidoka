@@ -44,8 +44,8 @@ function ProtectionBadge({ repo }: { repo: RepositoryAccess }) {
 function Branch({ repo, app }: { repo: RepositoryAccess; app: boolean }) {
   const problems = branchProblems(repo, { app });
   return <TableRow data-branch={repo.repository}>
-    {/* Every cell keeps its first line in a 24px band, 8px from the top, so a
-        row with no problem keeps the default height and the badge stays level
+    {/* Every cell keeps its first line in a 24px band, 8px from the top. So a
+        row with no problem keeps the default height, and the badge stays level
         with the name when problems stack under it. */}
     <TableRowHead className="py-2 align-top font-normal">
       <div className="flex min-w-0 flex-col gap-1">

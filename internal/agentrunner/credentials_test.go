@@ -191,7 +191,7 @@ func TestStepsUseCredentialsTheyCannotRead(t *testing.T) {
 				}
 			}
 			save(firstKey)
-			// The key changes once it has been used.
+			// The key changes after its first use.
 			hosts.answered = func() { save(secondKey) }
 			executor := build(t, config.Runner{DataDirectory: data, Slots: 1, Credentials: []config.Credential{{Name: "MODEL_KEY", Hosts: []string{hosts.address}, File: keyFile}}})
 			// The fake hosts are on a loopback address, which a container
@@ -277,7 +277,7 @@ func printedBySteps(t *testing.T, data, runID string) map[string]string {
 }
 
 // A run that came with a forge token starts each step with a new one from the
-// control plane, and keeps the one it has when the control plane has none to
+// control plane. It keeps the one it has when the control plane has none to
 // give.
 func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 	hosts := newFakeHosts(t)
@@ -312,8 +312,8 @@ func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 	}
 }
 
-// A step starts only when the control plane says the job may go on, so one it
-// refuses never runs, with or without a token of its own.
+// A step starts only when the control plane says the job may go on. So a step
+// that it refuses never runs, with or without a token of its own.
 func TestAStepTheControlPlaneRefusesDoesNotRun(t *testing.T) {
 	asked := 0
 	refresh := connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, func(context.Context, *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
@@ -395,9 +395,9 @@ func TestARunnerThatCannotReadACredentialDoesNotStart(t *testing.T) {
 	}
 }
 
-// Every runner kind gives a run two tokens the forge tells apart: steps clone the
-// home repository, push to the job's own and cannot push to the home, and
-// neither token shows in what they print.
+// Every runner kind gives a run two tokens the forge tells apart. Steps clone the
+// home repository, push to the job's own and cannot push to the home. Neither
+// token shows in what they print.
 func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 	const token = "forge-token-5d20"
 	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
@@ -448,11 +448,11 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 	}
 }
 
-// Every runner kind lets a run in a home repository read the projects that name
-// it, which are private, with the one token their owner has: steps clone two of
-// them, can push to neither, and get no credential for a third repository of the
-// same owner that does not name the home. The steps are told which they may read
-// and which were left out, and the token shows in nothing they print.
+// Every runner kind lets a run in a home repository read the private projects
+// that name it, with the one token their owner has. Steps clone two of
+// them and can push to neither. They get no credential for a third repository of
+// the same owner that does not name the home. The steps are told which they may
+// read and which were left out, and the token shows in nothing they print.
 func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
 	const token = "forge-token-5d20"
 	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
@@ -509,8 +509,8 @@ for name in storefront payments; do if git push "` + at + `$name.git" HEAD:refs/
 	}
 }
 
-// A linked job reads the branch of a sibling whose pull request is open, with
-// the token that reads the sibling's project, and cannot push to it. Steps are
+// A linked job reads the branch of a sibling whose pull request is open with
+// the token that reads the sibling's project. It cannot push to it. Steps are
 // told of the sibling.
 func TestALinkedJobReadsASiblingsBranchAndCannotPushToIt(t *testing.T) {
 	const branch = "jidoka/j_00112233445566aa"
@@ -578,7 +578,7 @@ func TestTheProxySendsTheFreshTokenForTheHome(t *testing.T) {
 }
 
 // An agent: step gets the token that only reads, so the forge refuses its push
-// however it makes one, and it can still fetch. The steps around it keep the
+// by any means, and it can still fetch. The steps around it keep the
 // token that writes, as jidoka push needs.
 func TestAnAgentReadsTheRepositoryAndCannotPushToIt(t *testing.T) {
 	const token = "forge-token-5d20"

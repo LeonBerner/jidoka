@@ -29,7 +29,7 @@ function Verdict({ job }: { job: Job }) {
 
 // MergeDialog shows why the pull request waits and what the merge gate made of
 // it, so nobody merges past a hold without reading it. Merge stays off until
-// the reason is read. Once the forge has merged it, the dialog closes, and the
+// the reason is read. Once the forge merged it, the dialog closes, and the
 // job ends when Jidoka sees the merge.
 function MergeDialog({ job, onMerged }: { job: Job; onMerged: () => void }) {
   const detail = useJob(job.id);

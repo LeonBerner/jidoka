@@ -15,9 +15,10 @@ import (
 const maxNumstatBytes = 8 << 20
 
 // captureChange measures what the job's branch holds beyond the commit it
-// started from, when the run ends: baseSHA when the job has one, and else the
-// merge base of HEAD and the base branch. It counts committed work only, and
-// returns nil when the workspace has no git repository or git cannot say.
+// started from, when the run ends. That commit is baseSHA when the job has
+// one, and else the merge base of HEAD and the base branch. It counts
+// committed work only, and returns nil when the workspace has no git
+// repository or git cannot say.
 func captureChange(workspace Workspace, baseBranch, baseSHA string) *runnerv1.Change {
 	ctx, cancel := context.WithTimeout(context.Background(), checkpointCommandTimeout)
 	defer cancel()

@@ -38,9 +38,9 @@ type Forge struct {
 	Issues *ForgeIssues `yaml:"issues"`
 }
 
-// ForgeIssues starts jobs from a forge's open issues carrying a trigger
-// label put on by someone the forge lets write to the repository, like
-// github_issues does on GitHub.
+// ForgeIssues starts jobs from a forge's open issues that carry a trigger
+// label, like github_issues does on GitHub. Someone the forge lets write to
+// the repository must put the label on.
 type ForgeIssues struct {
 	// Label is the label whose application hands an issue to Jidoka.
 	// Defaults to "jidoka".
@@ -130,7 +130,7 @@ func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, er
 		if err != nil {
 			return Forge{}, fmt.Errorf(".repositories: %w", err)
 		}
-		// A bare owner/name reads as github.com; on a forge it means the
+		// A bare owner/name reads as github.com. On a forge it means the
 		// forge's own host.
 		if bare := !strings.Contains(text, "://") && strings.Count(strings.Trim(text, "/"), "/") == 1; bare {
 			ref.Host = entry.Host

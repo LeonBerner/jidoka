@@ -19,8 +19,8 @@ const (
 	maxStepSentences = 3
 )
 
-// filler are the words and phrases the writing guide forbids: hype, and the
-// words a language model reaches for when it has nothing exact to say.
+// filler are the words and phrases the writing guide forbids. They are hype,
+// and the words a language model reaches for when it has nothing exact to say.
 var filler = regexp.MustCompile(`(?i)\b(delve[sd]?|leverag(e|es|ed|ing)|robust(ly|ness)?|seamless(ly)?|utili[sz](e|es|ed|ing|ation)|meticulous(ly)?|intricate|tapestry|testament|pivotal|crucial(ly)?|additionally|furthermore|moreover|however|effortless(ly)?|in order to|it is worth noting|note that|this (section|document)|the following)\b|\b(e\.g|i\.e|etc)\.`)
 
 // The verb forms that ASD-STE100 leaves out: the progressive ("is running")

@@ -25,8 +25,8 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// crashable is a system whose control plane is `jidoka start` on SQLite, a
-// process of its own, so a test can kill it with SIGKILL and start it again.
+// crashable is a system whose control plane is `jidoka start` on SQLite, in a
+// process of its own. So a test can kill it with SIGKILL and start it again.
 type crashable struct {
 	*system
 	configPath string
@@ -145,9 +145,9 @@ func (c *crashable) restart(t *testing.T) {
 	c.start(t)
 }
 
-// expireLeases ends the killed process's leader lease, as its 45 s running out would, so the
-// restarted process becomes leader at its first try and the test does not wait the 45 s. A
-// lease that has run out is the only way a new process takes over from one it cannot reach.
+// expireLeases ends the killed process's leader lease, as the end of its 45 s would. So the
+// restarted process becomes leader at its first try, and the test does not wait the 45 s. An
+// expired lease is the only way a new process takes over from one it cannot reach.
 func (c *crashable) expireLeases(t *testing.T) {
 	t.Helper()
 	if _, err := c.db.Pool().ExecContext(t.Context(), "UPDATE leader_leases SET lease_expires_at = ?", database.Stamp(time.Now().Add(-time.Second))); err != nil {
@@ -170,10 +170,10 @@ func (c *crashable) events(t *testing.T, jobID string) map[eventsv1.Type]int {
 
 // A control plane killed while one job waits at a gate and another waits for
 // its pull request's checks starts again with both still waiting. An approval
-// then runs the rest of the gated pipeline once, and the other job merges its
-// pull request once, when its next look finds the checks passed: DBOS kept the
-// wait its workflow planned before the kill. One kill serves both jobs, since
-// the wait for checks lasts the default PR interval, a minute.
+// then runs the rest of the gated pipeline once. The other job merges its
+// pull request once, when its next look finds the checks passed. DBOS kept
+// the wait that its workflow planned before the kill. One kill serves both
+// jobs, since the wait for checks lasts the default PR interval, a minute.
 func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 	output := t.TempDir()
 	c := startProcess(t, options{claude: claudeScript, factory: gatedFactory(output, "")})

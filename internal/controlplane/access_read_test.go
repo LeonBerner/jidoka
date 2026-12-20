@@ -248,8 +248,8 @@ func (f *fixture) twoRepos(t *testing.T) (dev string, open, secret *jidokav1.Job
 	return dev, start("owner/repo"), start("owner/secret")
 }
 
-// Totals and counts are of the jobs a person may read too, in each view, and so is
-// what a token of theirs reads through MCP.
+// Totals and counts are of the jobs a person may read too, in each view. So is what
+// a token of theirs reads through MCP.
 func TestListsCountOnlyTheJobsAPersonMayRead(t *testing.T) {
 	f := newFixture(t)
 	dev, open, secret := f.twoRepos(t)

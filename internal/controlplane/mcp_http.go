@@ -82,8 +82,8 @@ type mcpContent struct {
 type mcpCallKey struct{}
 
 // mcpHandler serves the MCP Streamable HTTP endpoint (JSON-RPC 2.0 over POST
-// /mcp) using Jidoka's bearer tokens. api is the handler of the Connect API: a
-// tool runs the procedure it is generated from through it, so it meets the same
+// /mcp) using Jidoka's bearer tokens. api is the handler of the Connect API. A
+// tool runs the procedure it is generated from through it. So it meets the same
 // access check, handler and audit as a call to /api.
 func (s *Server) mcpHandler(api http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -265,7 +265,7 @@ func callMCPTool(api http.Handler, r *http.Request, tool jidokav1mcp.Tool, argum
 		return mcpToolError(err.Error())
 	}
 
-	// Only what the call needs comes along: who is calling, and from where. No
+	// Only what the call needs comes along: who calls, and from where. No
 	// cookie does, so a call is always the bearer token's.
 	call, err := http.NewRequestWithContext(context.WithValue(r.Context(), mcpCallKey{}, true), http.MethodPost, "/api"+tool.Procedure, bytes.NewReader(body))
 	if err != nil {

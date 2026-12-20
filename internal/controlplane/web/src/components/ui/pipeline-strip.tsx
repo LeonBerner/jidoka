@@ -16,8 +16,10 @@ export function PipelineStrip({ label, className, children, ...props }: Omit<Com
 }
 
 // A node is a button when it opens something and a plain tile when it does not
-// (disabled). edge colours the border for a step that stopped, waits or runs;
-// selected is the step whose dialog is open; dashed is a step that has not run.
+// (disabled). The other props are these:
+//   - edge colours the border for a step that stopped, waits or runs.
+//   - selected is the step whose dialog is open.
+//   - dashed is a step that did not run.
 // The rest of the props go to the list item, such as the step's data-state.
 export function PipelineNode({ glyph, name, nameClassName, meta, metaClassName, footer, label, edge, dashed = false, selected = false, popup, disabled = false, onClick, ...props }: Omit<ComponentProps<"li">, "className" | "onClick" | "children"> & {
   glyph: ReactNode;

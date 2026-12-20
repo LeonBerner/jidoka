@@ -9,7 +9,7 @@ import { formatDueAt, formatNextDue } from "../automations";
 import { errorText, pollEvery } from "../query";
 import { fleetFigures, statsRequest, upNext, weekFigures } from "./home";
 
-// A schedule's next run changes only when it fires, which starts a job, so
+// A schedule's next run changes only when it fires, which starts a job. So
 // the automations are asked again once a minute rather than every second.
 const automationsPollMillis = 60_000;
 

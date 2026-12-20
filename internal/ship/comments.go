@@ -13,7 +13,7 @@ import (
 
 const (
 	// commentQuiet is how old the newest comment that asks for a change must be
-	// before a fix run starts, so comments left one by one go into one run.
+	// before a fix run starts. So comments left one by one go into one run.
 	commentQuiet = 2 * time.Minute
 	// commentSettle is how old a comment must be before it is acted on. A forge
 	// tells times to the second, so by then every comment of that second is read.
@@ -48,9 +48,10 @@ const (
 	ActRetry Act = "retry"
 )
 
-// Command is the command a comment with that body gives: its first line is /jidoka fix, with
-// or without a note, /jidoka stop or /jidoka retry. A quoted line or one in a
-// code fence is not the first line, so it gives none.
+// Command is the command that a comment with that body gives. The command is
+// the first line: /jidoka fix, with or without a note, /jidoka stop or /jidoka
+// retry. A quoted line or one in a code fence is not the first line, so it
+// gives none.
 func Command(body string) (Act, bool) {
 	line, _, _ := strings.Cut(strings.TrimLeft(body, "\r\n"), "\n")
 	words := strings.Fields(line)
@@ -80,8 +81,9 @@ func (c Comment) counts() bool {
 	return c.Writer.By != "" && !forge.Marked(c.Body) && !(c.Writer.Bot && c.Kind == forge.CommentConversation)
 }
 
-// asks reports whether a comment asks for a change by itself: a review that
-// requests changes, or a comment on the diff that is not part of an approval.
+// asks reports whether a comment asks for a change by itself. Such a comment is
+// a review that requests changes, or a comment on the diff that is not part of
+// an approval.
 func (c Comment) asks() bool {
 	switch c.Kind {
 	case forge.CommentReview:
@@ -111,10 +113,10 @@ type Batch struct {
 }
 
 // ReadComments is what the comments posted since a job last acted on any ask
-// for at now. It ends at the first command. Without one, they ask for a fix
-// when one of them asks for a change, and only of a job in review: one that
-// failed or was stopped takes commands alone. Other comments start nothing and
-// go along with the next batch.
+// for at now. It ends at the first command. Without a command, they ask for a
+// fix when one of them asks for a change. They ask it only of a job in review.
+// A job that failed or was stopped takes commands alone. Other comments start
+// nothing and go along with the next batch.
 func ReadComments(comments []Comment, inReview bool, now time.Time) Batch {
 	read := slices.DeleteFunc(slices.Clone(comments), func(c Comment) bool { return !c.counts() })
 	slices.SortStableFunc(read, func(a, b Comment) int {

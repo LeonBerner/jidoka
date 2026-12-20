@@ -54,9 +54,9 @@ func fakeEgress(t *testing.T, state string) {
 		name, value, _ := strings.Cut(entry, "=")
 		held[name] = func() (string, error) { return value, nil }
 	}
-	// The cluster's own proxy reaches only public hosts on port 443, and the
-	// fake forge is neither, so this one takes registrations as it does and
-	// reaches any host.
+	// The cluster's own proxy reaches only public hosts on port 443. The fake
+	// forge is neither, so this one takes registrations as it does and reaches
+	// any host.
 	proxy, err := egress.New(egress.Options{Held: held})
 	if err != nil {
 		t.Fatal(err)

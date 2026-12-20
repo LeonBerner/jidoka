@@ -25,7 +25,7 @@ type RepoRef struct {
 
 // ParseRepo reads owner/name (on github.com), host/owner/name, or an http(s)
 // URL to a repository. A trailing ".git" or "/" is dropped. Owner and name keep
-// their case; the host is lowercased.
+// their case. The host is lowercased.
 func ParseRepo(text string) (RepoRef, error) {
 	raw := text
 	text = strings.TrimSpace(text)

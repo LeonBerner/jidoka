@@ -15,12 +15,12 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// holdoutOrigin makes a remote whose main has calc.txt broken and the test
-// old.test.sh, and pull request 7, which started from main's commit then: it
-// fixes calc.txt, adds calc.test.sh and testdata/want.txt, which check the
-// fix, removes old.test.sh, and then merges main, where another pull request
-// had added other.test.sh, which fails. It returns the remote and the commit
-// the pull request started from.
+// holdoutOrigin makes a remote and pull request 7. The remote's main has
+// calc.txt broken and the test old.test.sh. Pull request 7 started from main's
+// commit then. It fixes calc.txt, adds calc.test.sh and testdata/want.txt,
+// which check the fix, and removes old.test.sh. Then it merges main, where
+// another pull request added other.test.sh, which fails. holdoutOrigin returns
+// the remote and the commit the pull request started from.
 func holdoutOrigin(t *testing.T) (string, string) {
 	t.Helper()
 	origin := filepath.Join(t.TempDir(), "origin.git")

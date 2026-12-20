@@ -81,7 +81,7 @@ func TestOpenPRNeedsABranchAndATitle(t *testing.T) {
 }
 
 // The person who started a job gets its pull request when it opens, and not again
-// later, since they may have taken themselves off it.
+// later, because they may take themselves off it.
 func TestOpenPRAssignsWhoStartedTheJobOnce(t *testing.T) {
 	ana := Starter{Login: "ana", Email: "5+ana@users.noreply.github.com"}
 	host := &forgetest.Step{NextNumber: 7}

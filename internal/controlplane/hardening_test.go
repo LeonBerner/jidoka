@@ -124,7 +124,7 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	if rec := serveWithHost(h2, "/auth/github/callback", "jidoka.alias.example"); rec.Code != http.StatusMisdirectedRequest {
 		t.Fatalf("OAuth callback on an alias = %d, want 421", rec.Code)
 	}
-	// Local loopback access (e.g. jidoka reload on 127.0.0.1:8080) still works on wildcard listeners.
+	// Local loopback access (for example, jidoka reload on 127.0.0.1:8080) still works on wildcard listeners.
 	if rec := serveWithHost(h2, listJobsPath, "127.0.0.1:8080"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("loopback API on wildcard listener = %d, want 401 (reached auth, not 421)", rec.Code)
 	}
@@ -320,7 +320,7 @@ func TestSignInIsLimitedByClientAddress(t *testing.T) {
 	}
 }
 
-// Asking what an invite link is counts against the same limit as signing in, so
+// Asking what an invite link is counts against the same limit as signing in. So
 // a guess at a link's secret is as slow as a guess at a token.
 func TestPrepareInviteIsRateLimitedByAddress(t *testing.T) {
 	f := newFixture(t)

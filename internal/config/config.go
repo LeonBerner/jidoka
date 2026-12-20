@@ -86,7 +86,7 @@ func RedactDatabaseURL(dsn string) string {
 		}
 		return parsed.String()
 	}
-	// String-level fallback when url.Parse fails (e.g. unescaped password characters).
+	// String-level fallback when url.Parse fails, such as on unescaped password characters.
 	schemeIdx := strings.Index(trimmed, "://")
 	if schemeIdx < 0 {
 		return "postgres://<redacted>"
@@ -178,10 +178,10 @@ type GitHub struct {
 	// App, when set, gives each run a short-lived token for its repository
 	// alone, in place of a token on the runner.
 	App *GitHubApp `yaml:"app"`
-	// StewardRetries is how many times PR Steward automatically requeues a job
-	// on the same branch when its pull request fails CI or hits a merge
-	// conflict, for a pipeline whose retry.checks_failed does not say. It
-	// defaults to DefaultStewardRetries; 0 disables PR Steward for those pipelines.
+	// StewardRetries is how many times PR Steward requeues a job on the same
+	// branch when its pull request fails CI or hits a merge conflict. It applies
+	// to a pipeline whose retry.checks_failed does not say. It defaults to
+	// DefaultStewardRetries. 0 disables PR Steward for those pipelines.
 	StewardRetries *int `yaml:"steward_retries"`
 	// ReviewBots are the logins of the review bots whose findings on a job's
 	// pull request may start a fix run. Without any, no bot's do.
@@ -390,8 +390,8 @@ func (a Auth) CheckCredentials() error {
 	return nil
 }
 
-// Notify posts a JSON message to a webhook when a job needs a person: when its
-// pull request waits for a person or the job fails.
+// Notify posts a JSON message to a webhook when a job needs a person. A job
+// needs a person when its pull request waits for a person or the job fails.
 type Notify struct {
 	Webhook string `yaml:"webhook"`
 }

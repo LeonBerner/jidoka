@@ -15,8 +15,9 @@ import (
 
 const maxLogBytes = 1 << 20
 
-// actionsJobLink is the link of a commit status that is a Forgejo Actions job:
-// the run's number in the repository, and the job's place among the run's jobs.
+// actionsJobLink is the link of a commit status that is a Forgejo Actions job.
+// The link holds the run's number in the repository, and the job's place among
+// the run's jobs.
 var actionsJobLink = regexp.MustCompile(`/([^/]+/[^/]+)/actions/runs/([0-9]+)/jobs/([0-9]+)(?:[/?#]|$)`)
 
 // CheckOutput reads a commit status's description and, for a Forgejo Actions

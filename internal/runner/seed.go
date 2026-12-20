@@ -22,7 +22,7 @@ type HomeSeed struct {
 }
 
 // loginFiles are the only files copied without being asked for, relative to
-// the home. A harness that keeps its login elsewhere has none here: Claude
+// the home. A harness that keeps its login elsewhere has none here. Claude
 // Code and agy keep it in the macOS keychain, and take a token from the
 // runner's environment instead (docs/credentials.md).
 var loginFiles = []string{
@@ -38,9 +38,9 @@ const maxSeedBytes = 64 << 20
 
 // seedHome copies the login files and the listed paths into home. A login
 // file that is missing is skipped, since a user has the harnesses they use. A
-// listed path that is missing is an error. Anything that is a symbolic link,
-// or neither a regular file nor a directory, is refused, however deep: the
-// runner copies contents and never follows a link out of the home.
+// listed path that is missing is an error. seedHome refuses a symbolic link,
+// or anything that is neither a regular file nor a directory, at any depth.
+// The runner copies contents and never follows a link out of the home.
 func seedHome(seed HomeSeed, home string) error {
 	from, err := filepath.EvalSymlinks(seed.From)
 	if err != nil {

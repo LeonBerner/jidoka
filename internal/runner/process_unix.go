@@ -81,8 +81,8 @@ func ignorableProcessTreeTerminationError(err error, probeProcessGroup func() er
 	if runtime.GOOS != "darwin" || !errors.Is(err, syscall.EPERM) {
 		return false
 	}
-	// Darwin can briefly return EPERM while an exited group is being reaped.
-	// Only ignore it once a probe confirms the group is gone; an accessible or
+	// Darwin can briefly return EPERM during the reap of an exited group.
+	// Only ignore it once a probe confirms the group is gone. An accessible or
 	// persistently inaccessible group must still report the cleanup failure.
 	for attempt := 0; attempt < 6; attempt++ {
 		probeErr := probeProcessGroup()
@@ -141,8 +141,9 @@ func processTable() ([]processEntry, error) {
 	return table, nil
 }
 
-// processDescendants lists the processes below root. Only processes connected
-// to it by PPID are selected; names and command lines never confer ownership.
+// processDescendants lists the processes below root. It selects only
+// processes connected to it by PPID. Names and command lines never confer
+// ownership.
 func processDescendants(root int) ([]int, error) {
 	table, err := processTable()
 	if err != nil {
@@ -180,11 +181,12 @@ func descendantsIn(table []processEntry, roots ...int) []int {
 }
 
 // killFamilies kills owned, the rest of their process groups and everything
-// below those. ps on macOS hides the environment of system programs such as
-// the shell that runs a step, so the marked processes alone would leave that
+// below those. ps on macOS hides the environment of system programs, such as
+// the shell that runs a step. So the marked processes alone would leave that
 // shell to run the rest of its script. A step leads a group of its own, so
-// its group holds nothing else; the runner's own group is left alone. It
-// returns why a kill failed apart from why the processes could not be listed.
+// its group holds nothing else. killFamilies leaves the runner's own group
+// alone. It returns why a kill failed apart from why the processes could not
+// be listed.
 func killFamilies(owned []int) (killErr, scanErr error) {
 	table, err := processTable()
 	if err != nil {
@@ -220,7 +222,7 @@ const ownerVariable = "JIDOKA_PROCESS_OWNER"
 // ownedProcesses lists the processes other than this one that carry one of
 // markers. A random per-execution marker is inherited by tools even after their
 // parent exits. Do not log ps output: it contains process environments. This is
-// cleanup ownership, not a sandbox; tools can deliberately remove inherited
+// cleanup ownership, not a sandbox. Tools can deliberately remove inherited
 // variables.
 // ps runs as the step's user: a root runner without CAP_SYS_PTRACE cannot read
 // another user's environments, so it would miss every detached process.

@@ -63,9 +63,9 @@ func isPublicNonLoopback(publicURL string) bool {
 	return host != "" && !isLoopbackHost(host)
 }
 
-// privateRanges hold the addresses the internet cannot reach: RFC 1918, the
-// shared space mesh VPNs such as Tailscale use (RFC 6598), unique local,
-// link-local and loopback.
+// privateRanges hold the addresses the internet cannot reach. These are RFC
+// 1918, the shared space that mesh VPNs such as Tailscale use (RFC 6598),
+// unique local, link-local and loopback.
 var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("10.0.0.0/8"),
 	netip.MustParsePrefix("172.16.0.0/12"),
@@ -86,8 +86,8 @@ type Resolver interface {
 }
 
 // PublicTokenSignInWarning warns when token sign-in is all that guards a
-// non-loopback server.public_url and its name resolves to an address outside
-// privateRanges, as it does once a VPN publishes the name or a tunnel serves
+// non-loopback server.public_url, and its name resolves to an address outside
+// privateRanges. That happens once a VPN publishes the name or a tunnel serves
 // it. A lookup that fails or outlasts lookupTimeout says nothing, because a
 // private name often has no public record.
 func PublicTokenSignInWarning(ctx context.Context, cfg config.Config, resolver Resolver) string {
@@ -132,7 +132,7 @@ func loopbackHostOnly(allowedPublicHost string, next http.Handler) http.Handler 
 }
 
 // canonicalHostOnly enforces that browser requests on a public deployment
-// arrive on the canonical server.public_url host so another name for the same
+// arrive on the canonical server.public_url host. So another name for the same
 // address cannot break __Host- OAuth cookies. GET /healthz, loopback hosts
 // (used by local CLI commands such as jidoka reload even on wildcard
 // listeners), and bearer-authenticated API calls are exempt.
@@ -155,9 +155,6 @@ func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// Redirect plain browser navigations (GET/HEAD) on the SPA root or
-		// /auth/github/start to the canonical URL; reject callbacks and API
-		// requests with 421 Misdirected Request.
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 			!isAPI &&
 			r.URL.Path != "/auth/github/callback" {

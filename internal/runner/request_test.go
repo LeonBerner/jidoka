@@ -46,8 +46,9 @@ func TestTheRunnersTokenReadsOnlyGitHubRepositories(t *testing.T) {
 	}
 }
 
-// The agents of a run get the token the control plane made for them, and of a
-// run on the runner's own GH_TOKEN, the runner's JIDOKA_READ_TOKEN. A runner's
+// The agents of a run get the token the control plane made for them. The
+// agents of a run on the runner's own GH_TOKEN get the runner's
+// JIDOKA_READ_TOKEN. A runner's
 // token that only reads never stands beside a token it did not pair with.
 func TestAgentsGetATokenThatOnlyReads(t *testing.T) {
 	both := runnerEnv(map[string]string{"GH_TOKEN": "runner's", "JIDOKA_READ_TOKEN": "runner's read"})
@@ -102,8 +103,9 @@ func TestStepsAreToldOfTheProjectsTheyMayRead(t *testing.T) {
 	}
 }
 
-// Steps are told of the run's siblings as JSON, and of none with an empty value
-// over any of the runner's own, since jidoka checkout --read --branch trusts it.
+// Steps are told of the run's siblings as JSON. They are told of none with an
+// empty value over any of the runner's own, since jidoka checkout --read
+// --branch trusts it.
 // A sibling whose branch is not its own job's, which git would get as an
 // argument, stops the run.
 func TestStepsAreToldOfTheSiblings(t *testing.T) {

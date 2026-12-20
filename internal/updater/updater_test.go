@@ -219,7 +219,7 @@ type testRelease struct {
 
 // serveRelease serves version as the latest release, with archive as its
 // linux/amd64 archive and a checksums.txt that matches it. signer signs
-// checksums.txt; without one there is no checksums.txt.sig.
+// checksums.txt. Without one there is no checksums.txt.sig.
 func serveRelease(t *testing.T, version string, archive []byte, signer ed25519.PrivateKey) testRelease {
 	t.Helper()
 	digest := sha256.Sum256(archive)

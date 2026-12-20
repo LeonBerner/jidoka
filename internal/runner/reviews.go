@@ -21,7 +21,7 @@ type reviewLog struct {
 
 type loggedReview struct {
 	runnerv1.Review
-	// reported is false for a review that came with a checkpoint: the run that
+	// reported is false for a review that came with a checkpoint. The run that
 	// saved it reported it, so this run does so only once its marks change.
 	reported bool
 }
@@ -94,8 +94,6 @@ func (l *reviewLog) report(secrets []string) []runnerv1.Review {
 	return runnerv1.FitReviews(reviews)
 }
 
-// workspaceHead is the commit the workspace has checked out, or empty when
-// git cannot say.
 func workspaceHead(workspace Workspace) string {
 	ctx, cancel := context.WithTimeout(context.Background(), checkpointCommandTimeout)
 	defer cancel()

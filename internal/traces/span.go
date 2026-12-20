@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// ErrPermanent marks a trace row that no later attempt can send, such as one for a job or run
-// that is gone, or spans a collector refuses for good. The engine's outbox drops the row
+// ErrPermanent marks a trace row that no later attempt can send. Examples are a row for a job
+// or run that is gone, and spans that a collector refuses for good. The engine's outbox drops the row
 // instead of retrying it.
 var ErrPermanent = errors.New("permanent trace failure")
 

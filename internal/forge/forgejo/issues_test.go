@@ -25,7 +25,7 @@ const (
 
 // tracking is the fake Forgejo's issues as a tracker, with a real store to
 // remember label names. Times are real, so the fake's clock agrees with the
-// tracker's; people act a little after the test started.
+// tracker's. People act a little after the test started.
 type tracking struct {
 	server  *fakeforgejo.Server
 	app     *fakeforgejo.Repo
@@ -141,8 +141,8 @@ func TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn(t *testing.T) {
 	p.server.AddIssue(p.app, issue)
 	p.server.Label(issue, "alice", "bug", false, p.at(-30))
 	p.server.Label(issue, "alice", "triage", false, p.at(-30))
-	// eve, who may edit labels but not start jobs, swaps names so alice's
-	// labels read as the trigger and a pipeline label, and comments so the
+	// eve may edit labels but not start jobs. She swaps names so alice's
+	// labels read as the trigger and a pipeline label. She comments so the
 	// issue shows as updated.
 	p.server.RenameLabel(p.app, trigger, "retired")
 	p.server.RenameLabel(p.app, "bug", trigger)

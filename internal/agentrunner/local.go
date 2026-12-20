@@ -43,7 +43,7 @@ type Local struct {
 	// seats holds a seat for each step user, when runner.yaml names them. A
 	// run takes one and gives it back when it ends.
 	seats chan seat
-	// users are the OS users a step can have run as: the runner's own, which
+	// users are the OS users a step can run as: the runner's own, which
 	// is nil, and each step user.
 	users []*syscall.Credential
 	// warm keeps the warm workspaces, when runner.yaml asks for them.
@@ -70,8 +70,10 @@ func (s seat) clear() error {
 // NewLocal checks that every variable this runner passes to steps is set, and
 // that it can read every credential it keeps from them.
 // GH_TOKEN is optional: a control plane with a GitHub App sends each run a
-// token of its own. With the sandbox enabled, it refuses to start a runner
-// that cannot sandbox its steps; it never runs them unsandboxed instead.
+// token of its own.
+//
+// With the sandbox enabled, it refuses to start a runner
+// that cannot sandbox its steps. It never runs them unsandboxed instead.
 // With step_users, it refuses to start unless it can start steps as each of
 // them, and each slot has a user of its own. log is where its egress proxy
 // says what it refused. Close stops the proxy.
@@ -148,7 +150,7 @@ func (l *Local) serveCredentials(log io.Writer) error {
 	return err
 }
 
-// No run may be going when Close is called.
+// No run may be open when Close is called.
 func (l *Local) Close() { l.credentials.Close() }
 
 // newSandbox makes the sandbox for steps that run as user, or nil when
@@ -262,7 +264,7 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, crede
 		return options, nil
 	}
 	// Without the sandbox a step runs as this user and can read the whole home
-	// anyway, so it gets the real one, and the identity a tool needs to find
+	// anyway. So it gets the real one, and the identity a tool needs to find
 	// its login.
 	options.Home, options.SharedHome = home, true
 	options.Environment = append(options.Environment, l.environment(loginAllowlist)...)
@@ -289,7 +291,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		return failure(err)
 	}
 	defer l.giveBack(held)
-	// A crashed runner can have left a process of this user behind, or the
+	// A crashed runner can leave a process of this user behind, or the
 	// last run one that outlived its clear.
 	if err := held.clear(); err != nil {
 		return failure(fmt.Errorf("step_users: %w", err))
@@ -358,9 +360,9 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	return result
 }
 
-// setup runs a warm workspace's setup in root as held runs a run's steps: in
-// its sandbox and as its user, with none of the run's secrets, nothing of
-// env and no login. No process of the seat's user outlives it. Its processes
+// setup runs a warm workspace's setup in root as held runs a run's steps. It
+// runs in its sandbox and as its user, with none of the run's secrets,
+// nothing of env and no login. No process of the seat's user outlives it. Its processes
 // are the run's, so owners records them with the run's own.
 func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord, root string, setup runnerv1.RunRequest) runner.RunResult {
 	defer func() { _ = held.clear() }()
@@ -464,9 +466,9 @@ var refreshRetries = []time.Duration{time.Second, 2 * time.Second, 5 * time.Seco
 
 // mayStartStep asks for a step's token, and with it whether the step may start.
 // The control plane refuses for good when whoever the job acts for may no longer
-// write to the repository or the run has ended. Any step may push, so one it gives
-// no answer for does not start either. A control plane with no token to give has
-// let the step start.
+// write to the repository or the run ended. Any step may push, so one it gives
+// no answer for does not start either. A control plane with no token to give
+// lets the step start.
 func mayStartStep(ctx context.Context, waits []time.Duration, ask func(context.Context) error) error {
 	for attempt := 0; ; attempt++ {
 		err := ask(ctx)

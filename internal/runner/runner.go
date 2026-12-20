@@ -43,7 +43,7 @@ type Command struct {
 	Name    string
 	Args    []string
 	Timeout time.Duration
-	// IdleTimeout stops the process once it has printed nothing for this
+	// IdleTimeout stops the process once it printed nothing for this
 	// long. Zero means no idle limit.
 	IdleTimeout time.Duration
 }
@@ -140,8 +140,8 @@ type processWait struct {
 	err   error
 }
 
-// Execute starts one process in a directory, sends it the prompt on stdin,
-// records its output and stops its whole process tree on timeout or cancel.
+// Execute starts one process in a directory and sends it the prompt on stdin.
+// It records its output and stops its whole process tree on timeout or cancel.
 func Execute(ctx context.Context, options Options) (result Result, returnErr error) {
 	if options.Stdout == nil || options.Stderr == nil {
 		return Result{}, errors.New("stdout and stderr are required")
@@ -339,8 +339,8 @@ func supervise(ctx context.Context, process *os.Process, owner processOwner, tim
 	}
 	// stop asks the process group to exit with SIGTERM, gives the whole group
 	// stopGrace, and then stops whatever is left as abort does. A shell can exit
-	// at once while its child is still cleaning up, so the grace lasts until the
-	// group is empty, not only until the shell exits.
+	// at once while its child still cleans up. So the grace lasts until the group
+	// is empty, not only until the shell exits.
 	stop := func() processWait {
 		if signalProcessGroup(process, syscall.SIGTERM) == nil {
 			deadline := time.Now().Add(stopGrace)
@@ -454,7 +454,7 @@ func waitForStreams(done <-chan struct{}, closeStreams func(), grace time.Durati
 
 // awaitAbortedStreams gives the output streams a bounded time to finish after
 // an abort. Closing the source pipes cannot interrupt a destination writer that
-// blocks inside Write and has no write deadline, so the run must not wait for
+// blocks inside Write and has no write deadline. So the run must not wait for
 // such a writer forever.
 func awaitAbortedStreams(done <-chan struct{}) {
 	timer := time.NewTimer(outputDrainGrace)

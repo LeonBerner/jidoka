@@ -247,7 +247,7 @@ printf 'Deployed multi-gate cleanly.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("res2.Checkpoint.BaseSHA = %q, want merge-base %q (not advanced origin/HEAD %q)", res2.Checkpoint.BaseSHA, initialBaseSHA, advancedMainSHA)
 	}
 
-	// Run 3: resume from deploy on another fresh workspace; restoreCheckpoint must reset
+	// Run 3: resume from deploy on another fresh workspace. restoreCheckpoint must reset
 	// to initialBaseSHA and apply both commits without conflicting with advancedMainSHA.
 	req3 := stepsRequest(steps(true, true)...)
 	req3.ResumeFromStep = "deploy"

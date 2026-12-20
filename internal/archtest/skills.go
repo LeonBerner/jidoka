@@ -17,8 +17,8 @@ const skillsRoot = "skills"
 var jidokaOnly = []string{"JIDOKA_", "factory/"}
 
 // checkSkills reports what stops a skill under skills/ from working on its own
-// in any harness: a mention of Jidoka, and what factory.CheckSkills finds,
-// which a factory checks too when it loads.
+// in any harness. It reports a mention of Jidoka and what factory.CheckSkills
+// finds. A factory runs that check too when it loads.
 func checkSkills(files map[string][]byte) []string {
 	var problems []string
 	skills := map[string]string{}

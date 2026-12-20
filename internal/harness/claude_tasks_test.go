@@ -119,9 +119,9 @@ func TestRunFailsAClaudeTurnWhoseBackgroundWorkWasStopped(t *testing.T) {
 }
 
 // A shell command or monitor holds the run open until it ends, and Claude
-// Code hands its end to the agent in another turn. One left over, such as a
-// monitor that never fired after the tests it watched for had ended, is
-// noted and fails nothing, while it ended or still ran when the stream did.
+// Code hands its end to the agent in another turn. One left over is noted and
+// fails nothing, while it ended or still ran when the stream did. An example
+// is a monitor that never fired after the tests it watched for ended.
 func TestRunNotesALeftoverBackgroundCommandWithoutFailing(t *testing.T) {
 	for _, test := range []struct{ name, taskType, kind string }{
 		{"command", "local_bash", "command"},
@@ -162,7 +162,7 @@ func TestFormatLetsTheAgentStopItsOwnBackgroundWork(t *testing.T) {
 }
 
 // runFake runs a fake claude that prints stream and exits 0, as an agent of
-// a step, and returns the exit code and the step's usage file. The log is in
+// a step. It returns the exit code and the step's usage file. The log is in
 // the same directory.
 func runFake(t *testing.T, stream string) (int, string) {
 	t.Helper()

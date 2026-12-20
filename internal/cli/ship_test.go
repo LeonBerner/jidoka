@@ -14,8 +14,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The merge step runs git in a workspace an agent prepared, so nothing it
-// starts may inherit the hand-off and write a pull request of its own.
+// The merge step runs git in a workspace that an agent prepared. So nothing
+// that it starts may inherit the hand-off and write a pull request of its own.
 func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -25,7 +25,7 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	defer writer.Close()
 	// The runner passes the hand-off open across exec, as a dup is and
 	// os.Pipe's descriptors are not. The hand-off owns the dup. It is 100 or
-	// above: a shell saves stdout on the lowest free descriptor from 10 before
+	// above. A shell saves stdout on the lowest free descriptor from 10 before
 	// it redirects a command, and a write to that one would succeed.
 	fd, err := unix.FcntlInt(writer.Fd(), unix.F_DUPFD, 100)
 	if err != nil {
@@ -43,7 +43,7 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	}
 }
 
-// A formal check runs the change's own code, so jidoka verify runs it from the
+// A formal check runs the change's own code. So jidoka verify runs it from the
 // repository's root, wherever the step stands, and without the forge token.
 func TestVerifyRunsEachCheckFromTheRootWithoutTheForgeToken(t *testing.T) {
 	repo := t.TempDir()

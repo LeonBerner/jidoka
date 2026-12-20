@@ -63,9 +63,10 @@ type StatsDay struct {
 }
 
 // Context is an estimate, at four bytes a token, of what Jidoka put into its
-// agents' context: their instructions, the router skill, and the repository's
-// CLAUDE.md and AGENTS.md. Tokens adds up the runs that measured it, and Runs
-// counts them, so Tokens over Runs is the context a run starts with.
+// agents' context. That context is their instructions, the router skill, and
+// the repository's CLAUDE.md and AGENTS.md. Tokens adds up the runs that
+// measured it, and Runs counts them, so Tokens over Runs is the context a run
+// starts with.
 type Context struct {
 	Tokens int64 `json:"tokens"`
 	Runs   int   `json:"runs"`
@@ -82,7 +83,7 @@ type PRCounts struct {
 	Opened int `json:"opened"`
 	Merged int `json:"merged"`
 	// MergeRate is the share of the pull requests opened in the range that
-	// have merged, from 0 to 1. It is nil when none was opened.
+	// merged, from 0 to 1. It is nil when none was opened.
 	MergeRate *float64 `json:"merge_rate"`
 }
 
@@ -100,12 +101,12 @@ type StatsMergeGate struct {
 }
 
 // Agreement is how often the merge gate's verdict matched what a person did
-// with the pull request it judged, over the jobs created in the range.
+// with the pull request it judged. It covers the jobs created in the range.
 type Agreement struct {
 	Agreed int `json:"agreed"`
-	// TooLoose counts the pull requests it would have merged that a person
-	// changed or closed, and TooStrict the ones it held that a person merged
-	// as they were.
+	// TooLoose counts the pull requests that it would merge but a person
+	// changed or closed. TooStrict counts the ones it held that a person
+	// merged as they were.
 	TooLoose  int `json:"too_loose"`
 	TooStrict int `json:"too_strict"`
 }
@@ -116,15 +117,16 @@ func (a *Agreement) add(counted jobs.Agreement) {
 	a.TooStrict += counted.TooStrict
 }
 
-// Cycle is how long the jobs whose pull request merged in the range took,
-// from the job starting to its pull request merging, and where the time went.
+// Cycle is how long the jobs whose pull request merged in the range took, and
+// where the time went. It measures from the start of the job to the merge of
+// its pull request.
 // A job that merged without a review from a person has no review times.
 type Cycle struct {
 	Merged   int `json:"merged"`
 	Reviewed int `json:"reviewed"`
-	// ToMerge is started to merged, ToPR started to pull request opened,
-	// ToReview pull request opened to its first review from a person, and
-	// ReviewToMerge that review to merged.
+	// ToMerge is started to merged. ToPR is started to pull request opened.
+	// ToReview is pull request opened to its first review from a person.
+	// ReviewToMerge is that review to merged.
 	ToMerge       Spread `json:"to_merge"`
 	ToPR          Spread `json:"to_pr"`
 	ToReview      Spread `json:"to_review"`
@@ -132,8 +134,8 @@ type Cycle struct {
 }
 
 // Touches counts the times a person stepped in on the jobs whose pull request
-// merged in the range, up to the merge: replies that ran the job again,
-// reruns, and reviews from people. Fewer is better.
+// merged in the range, up to the merge. It counts replies that ran the job
+// again, reruns, and reviews from people. Fewer is better.
 type Touches struct {
 	Replies int `json:"replies"`
 	Reruns  int `json:"reruns"`
@@ -560,9 +562,9 @@ func (b *builder) countSteward() {
 	}
 }
 
-// Every number comes from times Jidoka stored: when the job was created, when GitHub says its pull
-// request opened and merged, when the first person reviewed it, and when someone replied or ran it
-// again.
+// Every number comes from times Jidoka stored. They are when the job was created, when GitHub says
+// its pull request opened and merged, and when the first person reviewed it. They also include when
+// someone replied or ran it again.
 func (b *builder) countPullRequests() {
 	stats := &b.stats
 	openedMerged := 0
@@ -640,7 +642,7 @@ func (b *builder) countMergeGate() {
 		if job.CreatedAt.Before(b.first) {
 			continue
 		}
-		// A job a person sent back has answered verdicts before it has a new one.
+		// A job that a person sent back holds answered verdicts before it gets a new one.
 		if job.Agreement != (jobs.Agreement{}) {
 			b.stats.MergeGate.add(job.Agreement)
 			b.group(b.repos, job.Repo).add(job.Agreement)
@@ -678,7 +680,7 @@ func (b *builder) countMergeGate() {
 }
 
 // A step that ran no agent, such as a shell checkout or a revise that had nothing to do, records no
-// agents and is left out.
+// agents. countSteps leaves it out.
 func (b *builder) countSteps() {
 	totals := map[string]int{}
 	b.eachRun(func(run runstore.EndedRun, _ jobstore.Facts) {

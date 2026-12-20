@@ -1,7 +1,7 @@
 // describeCron says only what it can say exactly, for the shapes people write
-// most. The server (internal/triggers/cron.go) accepts far more than this, and
-// for any of that the screen shows the expression alone: a wrong sentence is
-// worse than none.
+// most. The server (internal/triggers/cron.go) accepts far more than this. For
+// any of that, the screen shows the expression alone: a wrong sentence is worse
+// than none.
 
 const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const weekdayAliases: Record<string, number> = Object.fromEntries(weekdayNames.flatMap((name, index) => [[name.toLowerCase(), index], [name.slice(0, 3).toLowerCase(), index]]));
@@ -66,8 +66,8 @@ function dayOfMonthPhrase(days: number[], at: string) {
 }
 
 // describeCron returns null when the expression is not one of the shapes below.
-// The month is always `*`, and a day of the month and a day of the week never
-// both appear, since cron reads those as either.
+// The month is always `*`. A day of the month and a day of the week never both
+// appear, since cron reads those as either.
 //   * * * * *            Every minute
 //   */N * * * *          Every N minutes          (N divides 60)
 //   M * * * *            Hourly at :MM

@@ -79,7 +79,7 @@ func (a *readAnswers) entry(key string, now time.Time) *readAnswer {
 		return found
 	}
 	for each, held := range a.known {
-		// One that is locked is being asked for now.
+		// Another call asks the forge about a locked one now.
 		if !held.mu.TryLock() {
 			continue
 		}

@@ -235,7 +235,7 @@ func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Reques
 
 // hold counts the ready of an exchange and waits for a run to answer it, for
 // as long as the exchange asks. goDown and drop end the wait, as a control
-// plane that restarts ends every exchange it holds, and the exchange fails as
+// plane that restarts ends every exchange it holds. The exchange then fails as
 // one out of reach does.
 func (p *fakeControlPlane) hold(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*runnerv1.RunRequest, error) {
 	ctx, drop := context.WithCancel(ctx)

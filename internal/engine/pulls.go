@@ -18,9 +18,9 @@ import (
 
 var errShippingStopped = errors.New("job is no longer shipping")
 
-// guardedPull wraps a forge.Pull so Merge and UpdateBranch re-verify that the
-// job is still waiting to ship on the same generation, for someone who may
-// still write to the repository, before mutating the forge.
+// guardedPull wraps a forge.Pull so Merge and UpdateBranch re-verify the job
+// before they mutate the forge. The job must still wait to ship on the same
+// generation, for someone who may still write to the repository.
 type guardedPull struct {
 	inner   forge.Pull
 	store   *jobstore.Store
@@ -274,9 +274,9 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	}
 	autoMergeTurnedOff := !autoMerge && watchForLook.Hold == ""
 	if autoMergeTurnedOff {
-		// Every look asks again, so turning a project's auto-merge off stops
-		// its in-flight pull requests from merging, while still failing the
-		// job if a check fails.
+		// Every look asks again. So when a person turns a project's auto-merge
+		// off, its in-flight pull requests do not merge. A failed check still
+		// fails the job.
 		watchForLook.Hold = "auto-merge is off"
 	}
 	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job, mayShip: e.mayShip}
@@ -285,8 +285,8 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		return nil
 	}
 	if err != nil {
-		// Persist any normalized watch state (for example, a branch update's
-		// new head) before retrying so a later push cannot be mistaken for
+		// Persist any normalized watch state, such as a branch update's new
+		// head, before the retry. Then a later push cannot be mistaken for
 		// Jidoka's own branch update.
 		if look.Outcome == ship.Waiting {
 			if autoMergeTurnedOff {
@@ -382,9 +382,9 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	return e.setShipping(ctx, job, shipped)
 }
 
-// fixingCheck is the failed check a PR Steward run goes to fix, with the
-// watch the look kept, for a check run again to go back to. A merge conflict
-// has none.
+// fixingCheck is the failed check a PR Steward run goes to fix. It also holds
+// the watch that the look kept, for a check run again to go back to. A merge
+// conflict has none.
 func fixingCheck(look ship.Look) *jobs.FixingCheck {
 	if look.Steward == nil || look.Steward.Reason != ship.StewardCheckFailed {
 		return nil
@@ -469,8 +469,8 @@ func (e *Engine) humanReviews(ctx context.Context, repository string, number int
 
 // peopleCommits counts the commits people added to a pull request after since:
 // those of logins that may start jobs, as for a correction. A commit by anyone
-// else but a bot or Jidoka may be a person's too, so with no other to count it is
-// an error and not a guess.
+// else but a bot or Jidoka may be a person's too. So when no other commit
+// counts, such a commit is an error and not a guess.
 func (e *Engine) peopleCommits(ctx context.Context, repository string, number int, since time.Time) (int, error) {
 	host, repo, err := e.forges().Resolve(repository)
 	if err != nil {
@@ -596,9 +596,9 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 	return b.String()
 }
 
-// causeSteps asks a fix run's agent why the check failed before it changes
-// any code, in runnerv1.CheckCauseFile, which the runner and the control plane
-// act on.
+// causeSteps asks a fix run's agent why the check failed, before it changes any
+// code. The agent answers in runnerv1.CheckCauseFile. The runner and the
+// control plane act on that file.
 func causeSteps(check, baseRef string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Before you change any code, find out why check %q failed, and write `$JIDOKA_DIR/%s` with one JSON object: "+

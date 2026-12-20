@@ -157,9 +157,9 @@ func TestTheProxysHeaderFromAnyoneElseIsIgnored(t *testing.T) {
 	}
 }
 
-// Software that shares the proxy's machine or network, such as a forwarder
-// that hands a peer's connection to 127.0.0.1 or an agent's step on the same
-// host, connects from the proxy's trusted address. Without the proxy's
+// Software that shares the proxy's machine or network connects from the proxy's
+// trusted address. Examples are a forwarder that hands a peer's connection to
+// 127.0.0.1, or an agent's step on the same host. Without the proxy's
 // secret, its header signs in nobody.
 func TestAForgedHeaderFromTheProxysOwnAddressSignsInNobody(t *testing.T) {
 	b := newBehindProxy(t, "X-Forwarded-Email", config.MatchEmail)
@@ -171,10 +171,10 @@ func TestAForgedHeaderFromTheProxysOwnAddressSignsInNobody(t *testing.T) {
 	}
 }
 
-// A person the proxy names is that member or nobody. Someone who is not a
-// member, or is turned off, or whom the header cannot name, is refused and
-// audited, even when the browser holds another member's session, and the
-// sign-in screen says why. Nobody is added from the header.
+// A person the proxy names is that member or nobody. Jidoka refuses and audits
+// someone who is not a member, is turned off, or whom the header cannot name.
+// This holds even when the browser holds another member's session. The sign-in
+// screen says why. Nobody is added from the header.
 func TestAPersonTheProxyNamesIsThatMemberOrNobody(t *testing.T) {
 	b := newBehindProxy(t, "X-Forwarded-Email", config.MatchEmail)
 	ctx := t.Context()
@@ -244,8 +244,8 @@ func TestAPersonTheProxyNamesIsThatMemberOrNobody(t *testing.T) {
 	}
 }
 
-// An address that two members hold names neither of them, until an admin
-// turns off the one who no longer holds it, as the refusal says to.
+// An address that two members hold names neither of them. This lasts until an
+// admin turns off the one who no longer holds it, as the refusal says to.
 func TestAnEmailTwoMembersHoldSignsInNeither(t *testing.T) {
 	b := newBehindProxy(t, "X-Forwarded-Email", config.MatchEmail)
 	invite, _, err := b.people.CreateInvite(t.Context(), identity.UserRoleViewer, identity.GitHubAccount{ID: "202", Login: "bob"}, "", b.alice.ID)
@@ -325,7 +325,7 @@ func TestTheProxysHeadersNeverReachAHandler(t *testing.T) {
 }
 
 // A person the proxy signs in rides on the browser's credentials at the
-// proxy, as a session cookie does, so a write from another site is refused.
+// proxy, as a session cookie does. So a write from another site is refused.
 func TestAWriteFromAnotherSiteIsRefusedThroughTheProxy(t *testing.T) {
 	b := newBehindProxy(t, "X-Forwarded-Email", config.MatchEmail)
 	for _, tc := range []struct {
@@ -365,7 +365,7 @@ func TestProxySignInNeedsASecretToStart(t *testing.T) {
 	}
 }
 
-// With server.trusted_proxies empty, the secret alone proves the proxy, so a
+// With server.trusted_proxies empty, the secret alone proves the proxy. So a
 // proxy on Jidoka's own machine never needs loopback trusted, where every
 // local process could forge X-Forwarded-For. With it set, the sender must be
 // in it as well.

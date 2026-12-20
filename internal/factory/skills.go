@@ -13,7 +13,7 @@ import (
 )
 
 // A Skill is what the front matter of a SKILL.md says: the name a harness
-// installs the skill by, which is its folder's, and when to read it.
+// installs the skill by, and when to read it. The name is its folder's.
 type Skill struct {
 	Name        string
 	Description string
@@ -61,7 +61,7 @@ var (
 // working. Only paths in skills/ count, and each folder there is a skill. A
 // skill needs a SKILL.md that ParseSkill reads, named after its folder. A
 // relative link in a Markdown file must lead to a file, or a folder above
-// one, in skills/: a run carries only that folder, and a harness installs
+// one, in skills/. A run carries only that folder, and a harness installs
 // only it. Each problem names its skill, or its file when it is in none.
 func CheckSkills(files map[string]string) []error {
 	var paths []string

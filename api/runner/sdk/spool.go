@@ -17,8 +17,8 @@ import (
 )
 
 // spool is a run's events.jsonl, which its Executor appends to, and the
-// events.jsonl.ack beside it, which holds the cursor and offset of the last
-// batch the control plane stored.
+// events.jsonl.ack beside it. The .ack file holds the cursor and offset of the
+// last batch that the control plane stored.
 type spool struct {
 	runID string
 	path  string

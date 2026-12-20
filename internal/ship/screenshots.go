@@ -62,9 +62,9 @@ type shownScreen struct {
 
 // ScreenshotsRef is the ref that holds a job's screenshots. It is not the
 // job's branch, so a pull request shows the screenshots without carrying them
-// in its diff, and not a branch at all, so it stays out of branch lists and
-// default clones. It is never deleted: it keeps the commit a pull request's
-// images link to from being collected once the pull request has merged.
+// in its diff. It is not a branch at all, so it stays out of branch lists and
+// default clones. It is never deleted. It keeps the commit that a pull
+// request's images link to from being collected after the pull request merged.
 func ScreenshotsRef(jobID string) string {
 	return "refs/jidoka/screenshots/" + jobID
 }
@@ -82,12 +82,14 @@ type ScreenshotOptions struct {
 }
 
 // AddScreenshots replaces what the job's screenshots ref held, but keeps its
-// "before" of a screen the route lists by the same name without one, so a
+// "before" of a screen that the route lists by the same name without one. So a
 // later run of the job need not take it again. With no route.json, one that is
-// not valid or one that lists no screens, the body stays as it is, and AddRoute
-// says what is wrong with the route. Screenshots never stop a pull request from
-// opening: when they cannot be pushed, the section says why instead, and a
-// "before" that cannot be shown leaves its screen with the "after" alone.
+// not valid or one that lists no screens, the body stays as it is. AddRoute
+// says what is wrong with the route.
+//
+// Screenshots never stop a pull request from opening. When they cannot be
+// pushed, the section says why instead. A "before" that cannot be shown leaves
+// its screen with the "after" alone.
 func AddScreenshots(ctx context.Context, body string, options ScreenshotOptions) string {
 	if options.Control == "" {
 		return body
@@ -136,8 +138,8 @@ func checkScreens(screens []Screen) error {
 
 // pushScreenshots force-pushes one commit with no parent. It builds the commit
 // in a repository of its own, so the workspace's index and worktree stay as
-// they are, and fetches it into the workspace to push it with the workspace's
-// own credentials.
+// they are. Then it fetches the commit into the workspace to push it with the
+// workspace's own credentials.
 func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []Screen) (string, []shownScreen, error) {
 	if options.JobID == "" {
 		return "", nil, errors.New("the step has no job ID to name their ref after")

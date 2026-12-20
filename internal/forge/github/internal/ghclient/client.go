@@ -338,9 +338,9 @@ type Issue struct {
 // GitHub lists PRs as issues.
 func (i Issue) IsPR() bool { return len(i.PullRequest) > 0 && string(i.PullRequest) != "null" }
 
-// REST sends one request about repository: endpoint is below the API root, body
-// goes on stdin as JSON when it is not nil, and the answer is decoded into out
-// when out is not nil.
+// REST sends one request about repository. The endpoint is below the API root,
+// and the body goes on stdin as JSON when it is not nil. REST decodes the
+// answer into out when out is not nil.
 func (c *Client) REST(ctx context.Context, repository, operation, method, endpoint string, body, out any) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -537,9 +537,9 @@ func (c *Client) checks(ctx context.Context, repository string, number int, flag
 
 // MergePR merges a pull request and deletes its branch, only if its head is
 // still head. It uses the first of a merge commit, a squash and a rebase that
-// the repository allows, or a merge commit when the settings cannot be read,
-// so GitHub's answer says what is wrong. It returns the commit SHA landed on
-// the base branch when GitHub reports it.
+// the repository allows. It uses a merge commit when the settings cannot be
+// read, so GitHub's answer says what is wrong. It returns the commit SHA that
+// landed on the base branch when GitHub reports it.
 func (c *Client) MergePR(ctx context.Context, repository string, number int, head string) (string, error) {
 	if err := validRepository(repository); err != nil {
 		return "", err

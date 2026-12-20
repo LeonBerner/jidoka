@@ -58,11 +58,10 @@ func parseSetup(body []byte) (setup, error) {
 	return setup{run: file.Run, key: file.Key}, nil
 }
 
-// warmKey names the warm workspace a setup builds: the hex SHA-256 of the
-// repository, the setup file and each key file's path and blob ID, by path.
-// A key file the commit lacks has an empty blob ID, so adding it changes the
-// key. Each part goes in after its length, so no two inputs hash the same
-// bytes.
+// warmKey names the warm workspace a setup builds. It is the hex SHA-256 of the
+// repository, the setup file and each key file's path and blob ID, by path. A
+// key file the commit lacks has an empty blob ID, so adding it changes the key.
+// Each part goes in after its length, so no two inputs hash the same bytes.
 func warmKey(repo forge.RepoRef, file []byte, key []string, blobs map[string]string) string {
 	hash := sha256.New()
 	write := func(part string) {
@@ -115,10 +114,10 @@ func (r *warmReads) remember(repo forge.RepoRef, commit string, warm *runnerv1.W
 }
 
 // warmFor is the Warm a run of repo starts from on a runner that keeps warm
-// workspaces: its project's setup at the tip of the default branch. It is nil
-// for a repository with no setup, and when the read fails, takes longer than
-// warmTimeout or finds a setup that does not parse, which is logged. A run
-// never waits for a warm workspace, and is never refused for one.
+// workspaces. It is its project's setup at the tip of the default branch. It is
+// nil for a repository with no setup. It is also nil when the read fails, takes
+// longer than warmTimeout or finds a setup that does not parse, which is
+// logged. A run never waits for a warm workspace, and is never refused for one.
 func (e *Engine) warmFor(ctx context.Context, runID, repo string) *runnerv1.Warm {
 	forges := e.forges()
 	if forges == nil {

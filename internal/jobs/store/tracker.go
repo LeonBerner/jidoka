@@ -28,8 +28,8 @@ func (s *Store) SetCursor(ctx context.Context, source, repo string, value time.T
 }
 
 // SeeLabels records the names a tracker scope's labels have now, by label ID,
-// and returns when each took its name. A label the scope has not seen before
-// gets the zero time, as does one whose name has not changed since. A label
+// and returns when each took its name. A label the scope never saw before gets
+// the zero time, as does one whose name did not change since. A label
 // seen under another name before took this one now.
 func (s *Store) SeeLabels(ctx context.Context, scope string, names map[string]string, now time.Time) (map[string]time.Time, error) {
 	namedAt := make(map[string]time.Time, len(names))

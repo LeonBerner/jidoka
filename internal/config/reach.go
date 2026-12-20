@@ -18,9 +18,9 @@ import (
 // server.trusted_proxies, auth.github.enabled and
 // auth.allow_token_only_public. Together they say how people reach the
 // control plane through whatever runs in front of it (a VPN, a tunnel or a
-// reverse proxy) and how they sign in there, so a container can be put
-// behind one without editing config.yaml. docs/remote-access.md describes
-// them.
+// reverse proxy). They also say how people sign in there. As a result, a
+// container can go behind one without a change to config.yaml.
+// docs/remote-access.md describes them.
 const (
 	ListenEnv               = "JIDOKA_LISTEN"
 	PublicURLEnv            = "JIDOKA_PUBLIC_URL"
@@ -50,8 +50,8 @@ var privateRanges = []netip.Prefix{
 }
 
 // nat64Ranges are the ranges NAT64 and SIIT write IPv4 addresses in, in their
-// last 32 bits: the well-known prefix, and the prefix for local use of RFC 8215,
-// in which this reads every /96 the same way.
+// last 32 bits. They are the well-known prefix and the prefix for local use of
+// RFC 8215. In the second, this reads every /96 the same way.
 var nat64Ranges = []netip.Prefix{
 	netip.MustParsePrefix("64:ff9b::/96"),
 	netip.MustParsePrefix("64:ff9b:1::/48"),
@@ -60,8 +60,8 @@ var nat64Ranges = []netip.Prefix{
 var ipv4Mapped = netip.MustParsePrefix("::ffff:0:0/96")
 
 // Unmap returns the IPv4 address that addr carries, when it is an IPv4 address
-// written as IPv6 or one that NAT64 writes in nat64Ranges, and addr without
-// its zone otherwise. Behind NAT64 every IPv4 client appears as an address in
+// written as IPv6 or one that NAT64 writes in nat64Ranges. Otherwise it returns
+// addr without its zone. Behind NAT64 every IPv4 client appears as an address in
 // nat64Ranges, so it is counted as the IPv4 address it carries.
 func Unmap(addr netip.Addr) netip.Addr {
 	addr = addr.Unmap().WithZone("")
@@ -99,8 +99,8 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 
 // parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
 // IPv6, such as ::ffff:10.0.0.0/104 or 64:ff9b::a00:0/104, as IPv4. It refuses
-// a public range wider than a /16 of IPv4 or a /32 of IPv6, which no proxy
-// needs and which would let every client in it name any address.
+// a public range wider than a /16 of IPv4 or a /32 of IPv6. No proxy needs such
+// a range, and it would let every client in it name any address.
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
@@ -234,8 +234,9 @@ const (
 
 // Parse reads a value of auth.proxy.header as what m names a member by. It is
 // false for a value that cannot name one, and for any value with a byte
-// outside ASCII: strings.ToLower folds some other letters into ASCII ones,
-// İ (U+0130) into i and the Kelvin sign into k, so alİce@ would name alice@.
+// outside ASCII. The reason is that strings.ToLower folds some other letters
+// into ASCII ones: İ (U+0130) into i and the Kelvin sign into k. So alİce@
+// would name alice@.
 func (m ProxyMatch) Parse(value string) (string, bool) {
 	for i := range len(value) {
 		if value[i] >= utf8.RuneSelf {
@@ -258,7 +259,7 @@ func (m ProxyMatch) Parse(value string) (string, bool) {
 // ProxySignIn is auth.proxy: members sign in from a header that the proxy in
 // front of Jidoka sets for the person it signed in. The header counts only on
 // a request from an address in server.trusted_proxies that also carries Secret
-// in ProxySecretHeader. It names an existing member; nobody is added from it.
+// in ProxySecretHeader. It names an existing member. Jidoka adds nobody from it.
 type ProxySignIn struct {
 	// Header is the header that names the person, such as X-Forwarded-Email.
 	// Empty turns proxy sign-in off.

@@ -45,7 +45,7 @@ type WarmStore struct {
 	cloner    WarmCloner
 }
 
-// OpenWarmStore opens the warm workspaces of scope under dataDirectory, and
+// OpenWarmStore opens the warm workspaces of scope under dataDirectory. It
 // sweeps what no run can use: the builds and removals a stopped runner left,
 // and every other scope. Its directories let a step user pass through to the
 // build it runs, and a ready warm workspace is the runner's alone.
@@ -128,8 +128,8 @@ func (w WarmStart) Cold(reason string, secrets ...string) WarmStart {
 	return WarmStart{Key: w.Key, Outcome: runnerv1.WarmCold, Reason: runnerv1.MaskSecrets(reason, secrets...)}
 }
 
-// Line is what a run shows of how it started, first in its first step's
-// output, such as "Warm workspace 3f2a91c from main@1a2b3c4 (built in 2m10s)".
+// Line is what a run shows of how it started. It comes first in its first
+// step's output, such as "Warm workspace 3f2a91c from main@1a2b3c4 (built in 2m10s)".
 // It is empty for a run without Warm.
 func (w WarmStart) Line() string {
 	key := w.Key[:min(7, len(w.Key))]
@@ -150,9 +150,9 @@ func (w WarmStart) Line() string {
 }
 
 // Start gives a run whose request has Warm the workspace and home its warm
-// workspace left, in root's workspace/ and home/, which it makes and gives
-// to build.User. It builds
-// the warm workspace with build first when the store has none for the key.
+// workspace left, in root's workspace/ and home/. It makes them and gives
+// them to build.User. It builds the warm workspace with build first when the
+// store has none for the key.
 // It never fails the run: a run whose warm workspace cannot be built or
 // copied starts with both empty, and is cold. A nil store keeps none.
 func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root string, build WarmBuild) WarmStart {
@@ -214,7 +214,7 @@ func (s *WarmStore) copyReady(ctx context.Context, entry string, targets []strin
 		return runnerv1.WarmCold, WarmMeta{}, err.Error()
 	}
 	defer held.Close()
-	// A removal may have moved it aside while this run waited.
+	// A removal can move it aside while this run waits.
 	if !stillNamed(held, entry) {
 		return "", WarmMeta{}, ""
 	}
@@ -263,7 +263,7 @@ func (s *WarmStore) buildOnce(ctx context.Context, request runnerv1.RunRequest, 
 	return outcome, meta, reason
 }
 
-// build makes the warm workspace at entry: it clones the run's repository at
+// build makes the warm workspace at entry. It clones the run's repository at
 // Warm.Commit, runs the setup, checks what it left and renames it into place.
 // It returns why it kept nothing, or "".
 func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, project, entry string, build WarmBuild) string {
@@ -382,7 +382,7 @@ func (s *WarmStore) sweep() {
 	}
 }
 
-// removeWarm removes the warm workspace at path unless a run is copying it.
+// removeWarm removes the warm workspace at path unless a run copies it now.
 // It moves it aside first, so no run ever finds half of it.
 func removeWarm(path string) {
 	held, ok := tryLockDirectory(path, syscall.LOCK_EX)
@@ -401,7 +401,7 @@ func removeWarm(path string) {
 }
 
 // lockDirectory opens directory and flocks it, waiting while ctx lasts. Each
-// open file has a lock of its own, so it excludes the runs of this runner
+// open file has a lock of its own. So it excludes the runs of this runner
 // and of any other runner on the same data directory alike.
 func lockDirectory(ctx context.Context, directory string, how int) (*os.File, error) {
 	for {
@@ -474,8 +474,8 @@ func copyPath(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// CopyEntries copies what from holds into the directory to, as copyTree does,
-// and changes nothing of to itself, which may be a volume another user owns.
+// CopyEntries copies what from holds into the directory to, as copyTree does.
+// It changes nothing of to itself, which may be a volume another user owns.
 func CopyEntries(ctx context.Context, from, to string) error {
 	entries, err := os.ReadDir(from)
 	if err != nil {

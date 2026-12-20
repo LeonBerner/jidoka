@@ -94,7 +94,7 @@ func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
 	}
 }
 
-// A container's runner passes what stands in for the agents' token, and a step
+// A container's runner passes what stands in for the agents' token. A step
 // gets it beside the run's token, for an agent to swap in. The container's own
 // JIDOKA_READ_TOKEN is no agents' token.
 func TestRunInsideGivesStepsTheAgentsTokenItWasPassed(t *testing.T) {

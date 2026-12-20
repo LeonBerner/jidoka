@@ -59,7 +59,7 @@ func loginRunner(t *testing.T, home string, copy ...string) *Local {
 }
 
 // sandboxedLoginRunner is loginRunner with sandbox.enabled set. Seeding is the
-// runner package's work and never depends on Seatbelt, so these tests set the
+// runner package's work and never depends on Seatbelt. So these tests set the
 // flag on a runner whose steps are not confined, and run on every host. The
 // Darwin test runs the real combination.
 func sandboxedLoginRunner(t *testing.T, home string, copy ...string) *Local {
@@ -81,7 +81,7 @@ func look(t *testing.T, local *Local, script string) (runner.RunResult, string) 
 	return result, string(body)
 }
 
-// Without the sandbox a step runs as the user and can read the whole home, so
+// Without the sandbox a step runs as the user and can read the whole home. So
 // a private home protects nothing: the run gets the real one, and nothing is
 // copied anywhere.
 func TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing(t *testing.T) {
@@ -303,7 +303,7 @@ func replaceWithLink(t *testing.T, path, target string) {
 }
 
 // A run logs Codex in with the runner's OPENAI_API_KEY, but only into a
-// private home: without the sandbox the home is the user's own, and a login
+// private home. Without the sandbox the home is the user's own, and a login
 // there would replace their own Codex login.
 func TestUnsandboxedLoginRunLeavesTheUsersCodexLogin(t *testing.T) {
 	home := fakeHome(t)

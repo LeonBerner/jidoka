@@ -11,7 +11,7 @@ const (
 	OutcomeNoChange = "no_change"
 	OutcomeFailed   = "failed"
 	// OutcomeMerged is never reported by a runner. The control plane records
-	// it on a run whose pull request had merged by the time the run ended.
+	// it on a run whose pull request merged before the run ended.
 	OutcomeMerged = "merged"
 )
 

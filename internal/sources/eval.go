@@ -55,8 +55,9 @@ type EvalPair struct {
 }
 
 // StartEval creates request.Trials eval jobs for each job request names, or
-// picks: the same prompt, repository, pipeline, inputs, overrides and merge
-// commit, run from the commit the job started from, with the candidate factory.
+// picks. Each eval job has the same prompt, repository, pipeline, inputs,
+// overrides and merge commit. It runs from the commit the job started from,
+// with the candidate factory.
 // It checks every job before it creates any. Starting the same eval again starts
 // no second eval job for a trial of a job it already replays.
 func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair, error) {
@@ -150,10 +151,10 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 	return pairs, nil
 }
 
-// pickEvalJobs names the count newest jobs of pipelines that finished, done,
-// with a pull request ready or failed, and that an eval can replay: each got as
-// far as a checkout, so Jidoka knows the commit it started from. Eval jobs and
-// cancelled jobs are left out.
+// pickEvalJobs names the count newest jobs of pipelines that an eval can
+// replay. Each job finished done, with a pull request ready, or failed. Each got
+// as far as a checkout, so Jidoka knows the commit it started from. Eval jobs
+// and cancelled jobs are left out.
 func (i *Intake) pickEvalJobs(ctx context.Context, pipelines []string, count int) ([]string, error) {
 	if len(pipelines) == 0 {
 		return nil, fmt.Errorf("%w: the candidate factory changes no pipeline, so no job would run differently", ErrNothingToReplay)
@@ -186,8 +187,8 @@ func (i *Intake) pickEvalJobs(ctx context.Context, pipelines []string, count int
 
 // runsWhereItMay is why the candidate's pipeline of that name could run where
 // the current factory's may not, or nil. An eval tries other steps and prompts
-// on the runners the current pipeline names, so the candidate's pipeline asks
-// for at least the isolation and every runs_on label of the current one.
+// on the runners the current pipeline names. So the candidate's pipeline must
+// ask for at least the isolation and every runs_on label of the current one.
 func (i *Intake) runsWhereItMay(name string, tried factory.Pipeline) error {
 	_, pipelines := i.pipelineConfig()
 	current, ok := factory.Pipeline{}, false

@@ -15,8 +15,8 @@ import (
 
 const LinearTokenEndpoint = "https://api.linear.app/oauth/token"
 
-// linearScope is what the Jidoka app asks for: it reads issues and writes
-// their states and comments, and app:assignable and app:mentionable let people
+// linearScope is what the Jidoka app asks for. The app reads issues and writes
+// their states and comments. app:assignable and app:mentionable let people
 // delegate or assign issues to it. Without those two, Linear refuses to give
 // the app an issue.
 const linearScope = "read,write,app:assignable,app:mentionable"

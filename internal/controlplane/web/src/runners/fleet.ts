@@ -5,11 +5,11 @@ import { timestampMillis } from "@/lib/timestamp";
 import { isolationName, runnerNeeds } from "../agents";
 import { formatDuration } from "../jobs";
 
-// A runner sends a heartbeat every 30 seconds while it is running work.
+// A runner sends a heartbeat every 30 seconds while it runs work.
 const onlineWindowMillis = 90_000;
 
 // A runner with more slots than this shows its idle ones as one box that
-// counts them, so a cluster of 32 slots stays a card and not a column.
+// counts them. So a cluster of 32 slots stays a card and not a column.
 const slotsShownOneByOne = 4;
 
 export type RunnerState = "busy" | "online" | "offline";
@@ -152,7 +152,7 @@ export function removable(runner: Runner, now = Date.now()) {
   return !runnerOnline(runner, now) && !heldBy(runner);
 }
 
-// Waiting runs cannot start while no runner is making contact.
+// Waiting runs cannot start while no runner makes contact.
 export function stalled(runners: Runner[], queue: RunQueue | undefined, now = Date.now()) {
   return Boolean(queue?.waiting) && !runners.some(runner => runnerOnline(runner, now));
 }

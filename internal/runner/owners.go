@@ -78,7 +78,7 @@ func (r *OwnerRecord) markers() (map[string]bool, error) {
 }
 
 // Stop kills the processes the run left and returns once none carries one of
-// its markers. users are the OS users its steps can have run as, where nil is
+// its markers. users are the OS users its steps can run as, where nil is
 // the runner's own. A process that dropped its marker is found only through
 // one that kept it: the marker is cleanup ownership, not a sandbox.
 func (r *OwnerRecord) Stop(users []*syscall.Credential) error {

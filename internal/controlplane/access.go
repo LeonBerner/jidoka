@@ -39,8 +39,8 @@ func newAccess(people *identity.Store, server func() *Server) *access.Checker {
 }
 
 // auditRefusal records a write the forge's permissions did not allow. A person
-// who called the API is the actor, and otherwise whoever Jidoka would have acted
-// for.
+// who called the API is the actor. Otherwise the actor is the one that Jidoka
+// would act for.
 func (s *Server) auditRefusal(ctx context.Context, refusal *access.Refusal) {
 	id, name := string(refusal.ActsFor), refusal.Who
 	if caller, ok := principalFromContext(ctx); ok {
@@ -55,8 +55,9 @@ func (s *Server) auditRefusal(ctx context.Context, refusal *access.Refusal) {
 		slog.String("reason", refusal.Reason), slog.Bool("transient", refusal.Transient))
 }
 
-// actsFor is whom a job acts for when the caller asks for it: the user signed
-// in, the owner of the token used, or the operator for a token made on the host.
+// actsFor is whom a job acts for when the caller asks for it. That is the user
+// signed in, the owner of the token used, or the operator for a token made on
+// the host.
 func (s *Server) actsFor(ctx context.Context) (jobs.ActsFor, error) {
 	caller, ok := principalFromContext(ctx)
 	if !ok || caller.maker() == (identity.Maker{}) {

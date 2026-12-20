@@ -77,7 +77,7 @@ func TestARequestCountsAsTheAddressATrustedProxySaw(t *testing.T) {
 	}
 }
 
-// A trusted sender's X-Forwarded-For is read in place, so a header of 1 MiB
+// A trusted sender's X-Forwarded-For is read in place. So a header of 1 MiB
 // costs no allocation, even when every entry in it is passed over.
 func TestReadingXForwardedForAllocatesNothing(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -150,7 +150,7 @@ func TestTheSignInLimitHoldsWhateverXForwardedForSays(t *testing.T) {
 }
 
 // Attempts that skip the load balancer and name another address in
-// X-Forwarded-For count against their sender, so they cannot lock that
+// X-Forwarded-For count against their sender. So they cannot lock that
 // address out of signing in.
 func TestAttemptsAroundTheLoadBalancerCannotLockAnotherAddressOut(t *testing.T) {
 	handler := newServerBehind(t, io.Discard, "10.0.0.2/32", "34.120.0.10/32").Handler()
@@ -197,7 +197,7 @@ func TestTheAuditLogRecordsWhoSentARequest(t *testing.T) {
 }
 
 // X-Forwarded-For from a sender that is not a proxy is ignored, and the log
-// says so once for each sender, so another sender cannot use up the line that
+// says so once for each sender. So another sender cannot use up the line that
 // would name a proxy missing from the list. It names the first eight.
 func TestTheLogNamesEachSenderWhoseHeaderItIgnored(t *testing.T) {
 	var log bytes.Buffer
@@ -239,7 +239,7 @@ func interfaceAddrs(cidrs ...string) []net.Addr {
 
 // Every process on a machine, agent steps included, can connect from the
 // machine's own addresses and from loopback. Trusting one lets them name any
-// address, as a step in the Docker image did when Docker gave Jidoka the
+// address. A step in the Docker image did so when Docker gave Jidoka the
 // address the docs trusted for the proxy.
 func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
 	// Jidoka's container on the docs' network.
@@ -296,7 +296,7 @@ func TestStartSaysNothingAboutAProxysOwnAddress(t *testing.T) {
 
 // Behind a port Docker publishes, every process on the host connects from the
 // container's gateway, and so does a step that reaches the host. Trusting the
-// gateway warns; trusting a proxy on a network of its own does not.
+// gateway warns. Trusting a proxy on a network of its own does not.
 func TestTrustingTheGatewayWarns(t *testing.T) {
 	// /proc/net/route in a container on Docker's default bridge network.
 	routes := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +

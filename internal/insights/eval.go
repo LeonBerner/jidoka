@@ -19,9 +19,9 @@ const listedEvals = 20
 type Holdout string
 
 const (
-	// HoldoutNone means the job ran no held-out tests: the job it replays
-	// added none, its merge gate run did not get to them, or it is not an
-	// eval job.
+	// HoldoutNone means the job ran no held-out tests. The job it replays
+	// added none, its merge gate run did not get to them, or it is not an eval
+	// job.
 	HoldoutNone   Holdout = ""
 	HoldoutPassed Holdout = "passed"
 	HoldoutFailed Holdout = "failed"
@@ -29,8 +29,9 @@ const (
 
 // EvalJob is what one job did, as an eval compares it. Its tokens, cost, run
 // time, merge gate and held-out tests count only its first turn
-// (jobstore.FirstTurn): an eval job never gets PR Steward or a reply, so a job
-// that ran again after its first turn is compared by what that turn did.
+// (jobstore.FirstTurn). An eval job never gets PR Steward or a reply. So the
+// eval compares a job that ran again after its first turn by what that turn
+// did.
 type EvalJob struct {
 	JobID string `json:"job_id"`
 	// State is where the job is now. It is empty when the job was deleted.
@@ -72,10 +73,9 @@ type EvalTotals struct {
 	HoldoutCounted int `json:"holdout_counted"`
 }
 
-// EvalReport is an eval: who started it and when, how far it got, each side's
-// totals, and each job it replayed beside each of its replays. The rows keep
-// each job's replays together, in the order the jobs were first replayed, and
-// by trial. Hash names it: its candidate factory's snapshot.
+// EvalReport is an eval. The rows keep each job's replays together, in the
+// order the jobs were first replayed, and by trial. Hash names it: its candidate factory's
+// snapshot.
 type EvalReport struct {
 	Hash string `json:"hash"`
 	// StartedAt is when its first eval job was made, and StartedBy who made it.
@@ -85,7 +85,8 @@ type EvalReport struct {
 	// eval runs while it is less than the rows.
 	Ended int `json:"ended"`
 	// Candidate adds up the eval jobs that ended, and Live the jobs they
-	// replayed, each once however many of its trials ended.
+	// replayed. Live counts each job once, whatever the number of its trials
+	// that ended.
 	Live      EvalTotals `json:"live"`
 	Candidate EvalTotals `json:"candidate"`
 	Rows      []EvalRow  `json:"rows"`
@@ -254,8 +255,8 @@ func heldOutJobs(rows []EvalRow) map[string]bool {
 
 // countHoldout counts the eval jobs of rows that ended and replay one of
 // heldOut, and those of them whose held-out tests passed. An eval job that
-// ended without running them, such as one that failed before its merge gate
-// run, did not pass them, so a candidate that does less work on a job never
+// ended without running them did not pass them. An example is one that failed
+// before its merge gate run. So a candidate that does less work on a job never
 // looks better for it.
 func countHoldout(rows []EvalRow, heldOut map[string]bool) (passed, counted int) {
 	for _, row := range rows {

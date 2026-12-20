@@ -36,9 +36,9 @@ func (table names[N, E]) name(value E) (N, bool) {
 	return "", false
 }
 
-// A job the store calls working is queued or running by whether a run is
-// running, so those two are listed by the names the store's list filter uses
-// for them. A state this table does not list is a failure.
+// A job that the store calls working is queued or running, by whether one of
+// its runs is in the `running` state. So this table lists those two by the
+// names that the store's list filter uses for them. A state this table does not list is a failure.
 var jobStates = names[jobs.State, jidokav1.JobState]{
 	{"queued", jidokav1.JobState_JOB_STATE_QUEUED},
 	{"running", jidokav1.JobState_JOB_STATE_RUNNING},
@@ -49,7 +49,6 @@ var jobStates = names[jobs.State, jidokav1.JobState]{
 	{jobs.Cancelled, jidokav1.JobState_JOB_STATE_CANCELLED},
 }
 
-// running says a run of the job is running.
 func jobStateOf(state jobs.State, running bool) jidokav1.JobState {
 	name := state
 	if name == jobs.Working {
@@ -179,8 +178,8 @@ var tokenRoles = names[string, jidokav1.TokenRole]{
 	{identity.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
 }
 
-// The store keeps full as no scope, which is also what a runner token has, so
-// a runner token is told apart by its role, in tokenMessage.
+// The store keeps full as no scope, which is also what a runner token has. So
+// tokenMessage tells a runner token apart by its role.
 var tokenScopes = names[string, jidokav1.TokenScope]{
 	{identity.ScopeRead, jidokav1.TokenScope_TOKEN_SCOPE_READ},
 	{identity.ScopeRun, jidokav1.TokenScope_TOKEN_SCOPE_RUN},

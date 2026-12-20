@@ -20,7 +20,7 @@ export function widerDays(days: number): number | undefined {
 // Tallies subtract, so the days before a range are its wider range less the
 // range.
 type Tally = {
-  // The jobs started in the window that have ended so.
+  // The jobs started in the window that ended so.
   jobsDone: number;
   jobsFailed: number;
   // The runs that ended in the window.
@@ -152,7 +152,7 @@ export function agreementRows(stats: StatsView, settings: { repository: string; 
     .sort((a, b) => a.project.localeCompare(b.project));
 }
 
-// "workspace" is no job has run yet; "filtered" is the range and project
+// "workspace" is that no job ran yet. "filtered" is that the range and project
 // matched nothing.
 export type Empty = "workspace" | "filtered";
 

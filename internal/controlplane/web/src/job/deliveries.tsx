@@ -19,7 +19,7 @@ const kindWords: Record<string, string> = {
 
 const deliveryWhat = (kind: string) => kindWords[kind] ?? kind;
 
-// A delivery that has not been tried yet is normal and brief.
+// A delivery that was not tried yet is normal and brief.
 const isTrouble = (delivery: Delivery) => delivery.givenUp || delivery.attempts > 0;
 
 const attemptsWords = (attempts: number) => attempts === 1 ? "1 attempt" : `${attempts} attempts`;

@@ -64,9 +64,10 @@ func (c *commentReads) forget(jobID string) {
 }
 
 // actOnComments reads what people and review bots wrote on a job's open pull
-// request since the job last acted on any, and does what they ask. It returns
-// true when this look is over: the job moved, or comments ask for something
-// that waits, so the pull request must not merge now. So must an error.
+// request since the job last acted on any. Then it does what they ask. It
+// returns true when this look is over. The look is over when the job moved, or
+// when comments ask for something that waits, so the pull request must not
+// merge now. So must an error.
 func (e *Engine) actOnComments(ctx context.Context, job jobstore.Job, pr forge.PR) (bool, error) {
 	if e.Writer == nil || job.Eval {
 		return false, nil

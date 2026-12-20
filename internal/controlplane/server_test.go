@@ -81,9 +81,6 @@ func testFactory() *factory.Factory {
 	return &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
 }
 
-// curl makes one call to h as curl would: to an absolute url, with the body as
-// JSON, or as it is when it is []byte, a bearer token when token is set, and
-// each cookie that is not nil.
 func curl(t *testing.T, h http.Handler, method, url, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
 	var reader io.Reader

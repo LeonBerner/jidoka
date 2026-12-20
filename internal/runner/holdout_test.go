@@ -13,9 +13,8 @@ func writeHoldout(body string) runnerv1.Step {
 	return runnerv1.Step{Name: "holdout", Run: `printf '%s' '` + body + `' > "$JIDOKA_DIR/holdout.json"`}
 }
 
-// A run reports the held-out tests jidoka holdout ran, however it ends, and
-// nothing for a holdout.json that is not one jidoka holdout could write or
-// that is a link.
+// A run reports nothing for a holdout.json that is a link or that jidoka
+// holdout could not write.
 func TestARunReportsItsHeldOutTestsHoweverItEnds(t *testing.T) {
 	body := `{"pull_request":7,"files":["calc_test.go"],"command":["go","test","./..."],"exit_code":1,"passed":false,"output":"--- FAIL"}`
 	want := &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"go", "test", "./..."}, ExitCode: 1, Output: "--- FAIL"}

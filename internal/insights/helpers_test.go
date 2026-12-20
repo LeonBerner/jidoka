@@ -48,9 +48,10 @@ func createJob(t *testing.T, store fixture, key string) jobstore.Job {
 }
 
 // mergeBy merges the pull request of a job that waits for a person, as who
-// did: Jidoka after the checks passed (the job's run handed it over with a
-// shipping watch), a person from the web app, or the forge
-// alone. Jidoka sees a merge of the other two afterwards, as on the forge.
+// did. who can be Jidoka after the checks passed, when the job's run handed
+// the pull request over with a shipping watch. who can also be a person from
+// the web app, or the forge alone. Jidoka sees a merge of the other two
+// afterwards, as on the forge.
 func mergeBy(t *testing.T, store fixture, job jobstore.Job, who jobs.MergedBy, at time.Time) {
 	t.Helper()
 	ctx := t.Context()

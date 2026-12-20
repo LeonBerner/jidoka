@@ -43,8 +43,8 @@ func AddStarter(body string, starter Starter, jobID string) string {
 	return appendSection(body, line+" · Job "+jobID+"\n")
 }
 
-// creditStarter adds the starter as a co-author to the commits the push would
-// send, which changes nothing in them but their messages and so their IDs. It
+// creditStarter adds the starter as a co-author to the commits that the push
+// would send. That changes nothing in them but their messages and so their IDs. It
 // leaves out merges, commits committer did not make, such as someone else's that
 // the branch took in, and those that name the starter already. A commit the
 // forge has is never changed, so the push stays a fast-forward.

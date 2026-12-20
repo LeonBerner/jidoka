@@ -1,6 +1,6 @@
 // Package jobstore stores jobs and their log, and records what the job and run lifecycles decide.
 // The tables `jobs` and `human_touches` are projections of the job event log (projection.go). A
-// job's runs live in the runs store: the transactions that change a job and its runs together are
+// job's runs live in the runs store. The transactions that change a job and its runs together are
 // here, and take the job's row before the run's.
 package jobstore
 
@@ -60,15 +60,15 @@ func (s *Store) SetClock(now func() time.Time) {
 }
 
 // OnChange calls hook after a transaction commits a change to a job's event
-// log, a run's lifecycle or a job's deletion, with the job's ID and the run's,
-// or "" when no run changed. A transaction that rolls back calls it never.
-// hook runs on the committing goroutine, so it must return quickly. Set it
-// before the store is used; it does not synchronise.
+// log, a run's lifecycle or a job's deletion. It gives the job's ID and the
+// run's, or "" when no run changed. A transaction that rolls back calls it
+// never. hook runs on the committing goroutine, so it must return quickly. Set
+// it before the store is used, because it does not synchronise.
 func (s *Store) OnChange(hook func(job, run string)) { s.onChange = hook }
 
-// SetTracing makes each job the store creates from now on a traced job: it gets a random trace
-// ID, and owes spans to the outbox (ADR 0011). A job made while tracing is off is never traced.
-// Set it before the store is used; it does not synchronise.
+// SetTracing makes each job the store creates from now on a traced job. Such a job gets a random
+// trace ID, and owes spans to the outbox (ADR 0011). A job made while tracing is off is never
+// traced. Set it before the store is used, because it does not synchronise.
 func (s *Store) SetTracing(on bool) { s.tracing = on }
 
 // change is one job, and the run of it that changed, if any.

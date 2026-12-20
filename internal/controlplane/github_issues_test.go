@@ -265,7 +265,7 @@ var requiredInputPipelines = map[string]map[string]*string{
 }
 
 // requiredInputCases are the pipelines github_issues could start, and the
-// required inputs Jidoka refuses each for, or none: an issue gives no inputs,
+// required inputs Jidoka refuses each for, or none. An issue gives no inputs,
 // so the pipeline it starts may need none. The pipeline is
 // github_issues.pipeline, or server.default_pipeline when that is empty.
 var requiredInputCases = []struct {

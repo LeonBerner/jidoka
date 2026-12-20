@@ -146,7 +146,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	pod.Opening = start.Line()
 	result, err := c.runJob(runContext, name, pod, timeout, dataDirectory, image)
 	if errors.Is(err, errWarmImage) {
-		// No container of the Pod has started, so the run has not either.
+		// No container of the Pod started, so the run did not either.
 		start = start.Cold(err.Error())
 		pod.Opening = start.Line()
 		if err = c.deleteJob(name); err == nil {
@@ -179,7 +179,7 @@ func deadline(timeout time.Duration) int64 { return int64((timeout + setupAllowa
 // holds placeholders in place of the run's tokens. It returns the Job's Pod.
 func (c Connector) startJob(ctx context.Context, name string, manifest map[string]any, request podRequest) (string, error) {
 	if err := c.json(ctx, "create", manifest); err != nil {
-		// A lost response can still have created the Job.
+		// The Job can exist even when the response to its create was lost.
 		if _, getErr := c.get(ctx, "job", name); getErr != nil {
 			return "", err
 		}
@@ -466,10 +466,11 @@ func (c Connector) podStopped(ctx context.Context, pod string) error {
 // manifest is the Job of a run. It gives the agent container the keys in env
 // from the Secret. The run's tokens and the credentials in runner.yaml stay in
 // the egress proxy, and the Pod gets placeholders and a password with its
-// request. The init container checks the network before a step can run. With
-// a warm workspace's image, one more init container runs that image and copies
-// the warm workspace into the run's volumes, before the Pod gets its request,
-// and every other container runs the runner image.
+// request. The init container checks the network before a step can run.
+//
+// With a warm workspace's image, one more init container runs that image. It
+// copies the warm workspace into the run's volumes before the Pod gets its
+// request. Every other container runs the runner image.
 func (c Connector) manifest(name string, deadline int64, warm warmImage) map[string]any {
 	first := []any{c.container("prepare", "prepare")}
 	agent := c.container("agent", "run")
@@ -484,7 +485,7 @@ func (c Connector) manifest(name string, deadline int64, warm warmImage) map[str
 	var selector map[string]string
 	if warm.reference != "" {
 		// The copy needs no request, so it goes first: a node that cannot pull
-		// the image shows before the run has begun.
+		// the image shows before the run begins.
 		unpack := c.container("warm", "warm")
 		unpack["image"] = warm.reference
 		first = slices.Insert(first, 0, any(unpack))
@@ -495,9 +496,13 @@ func (c Connector) manifest(name string, deadline int64, warm warmImage) map[str
 }
 
 // buildManifest is the Job that builds a warm workspace. Its containers run one
-// after another: prepare checks the network, clone gets the access that picks
-// the run's forge token in the egress proxy, and setup gets none. clone is left
-// out when there is no repository. No container gets anything of the Secret.
+// after another:
+//   - prepare checks the network.
+//   - clone gets the access that picks the run's forge token in the egress proxy.
+//   - setup gets no access.
+//
+// The Job has no clone when there is no repository. No container gets anything
+// of the Secret.
 func (c Connector) buildManifest(name string, deadline int64, clones bool) map[string]any {
 	first := []any{c.container("prepare", "prepare")}
 	if clones {

@@ -66,8 +66,8 @@ export const AccessSchema: GenEnum<Access> = /*@__PURE__*/
 
 /**
  * ForgePermission is what a method needs its caller to have on the forge, beside
- * Access, for the repository it makes Jidoka act in or tells them about. Every method in the API
- * states one. Jidoka's admins and a token made on the host are not checked.
+ * Access. It applies to the repository that the method makes Jidoka act in or
+ * tells the caller about. Every method in the API states one. Jidoka's admins and a token made on the host are not checked.
  *
  * @generated from enum jidoka.v1.ForgePermission
  */
@@ -81,8 +81,9 @@ export enum ForgePermission {
   UNSPECIFIED = 0,
 
   /**
-   * FORGE_PERMISSION_NOT_NEEDED is for a method that makes Jidoka do nothing on a
-   * forge and tells nothing of a repository, or that only an admin may call.
+   * FORGE_PERMISSION_NOT_NEEDED is for a method that only an admin may call. It
+   * is also for a method that makes Jidoka do nothing on a forge and tells
+   * nothing of a repository.
    *
    * @generated from enum value: FORGE_PERMISSION_NOT_NEEDED = 1;
    */
@@ -102,7 +103,7 @@ export enum ForgePermission {
    * FORGE_PERMISSION_READ needs an account that may read the repository, linked
    * to the caller. What is of another repository is left out of lists, counts
    * and figures, and asking for it by ID or name fails with NOT_FOUND. Asking
-   * for it fails with UNAVAILABLE when the forge has not answered.
+   * for it fails with UNAVAILABLE when the forge does not answer.
    *
    * @generated from enum value: FORGE_PERMISSION_READ = 3;
    */

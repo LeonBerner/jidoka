@@ -56,8 +56,8 @@ type RecordTouch struct {
 // ForgetTouches drops the touches counted against a finished pull request.
 type ForgetTouches struct{}
 
-// Text is what the milestone says: the gate's message, the result of a job that finished
-// without a pull request, or the reason a job failed.
+// Text is what the milestone says. It is the gate's message, the result of a job that
+// finished without a pull request, or the reason a job failed.
 type Tell struct {
 	Milestone Milestone
 	PR        int

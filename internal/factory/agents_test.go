@@ -160,7 +160,7 @@ func TestStepScriptsReturnsReferencedScriptsInOrderWithoutCommentsOrDuplicates(t
 }
 
 // An agent on a harness that does not take an option stops the factory, or
-// the job that asks for it, whichever layer the option comes from.
+// the job that asks for it. This is so whichever layer the option comes from.
 func TestAnOptionItsAgentsHarnessDoesNotTakeIsRefused(t *testing.T) {
 	sources := func(pipeline, automation string) map[string]string {
 		files := map[string]string{

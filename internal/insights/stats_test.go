@@ -157,10 +157,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	store.SetClock(func() time.Time { return at })
 	clock := func(hour, minute int) time.Time { return time.Date(2026, 5, 9, hour, minute, 0, 0, time.UTC) }
 
-	// The merged job: started at 9:00, its pull request opened at 9:30, a
-	// person asked for a change, someone reviewed it at 11:00 and it merged
-	// at 12:00.
-	// Steps that ran an agent record it; shell steps such as checkout and
+	// Steps that ran an agent record it. Shell steps such as checkout and
 	// merge, and a revise with nothing to revise, record none.
 	agent := []runnerv1.Agent{{Name: "coder", Harness: "claude"}}
 	merged := createJob(t, store, "api:merged")
@@ -236,7 +233,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 		t.Fatalf("stats = %+v, err = %v", stats, err)
 	}
 	// When the rerun's new pull request merges, only the new generation's
-	// touches count — the previous PR's reply is not inherited.
+	// touches count. The new generation does not inherit the previous PR's reply.
 	opened2 := clock(15, 10)
 	at = clock(15, 15)
 	runTo(t, store, merged, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 9, PROpenedAt: &opened2})
@@ -346,7 +343,8 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	if stats.CostPerMergedPR == nil || !approx(*stats.CostPerMergedPR, 0.75) {
 		t.Fatalf("7d cost_per_merged_pr = %v, want 0.75", stats.CostPerMergedPR)
 	}
-	// MTD (2026-05): earlyMay ($2.50, 10k) + recent ($1.50, 50k, unknown) + agyOnly (40k, unknown); excludes April!
+	// MTD (2026-05): earlyMay ($2.50, 10k) + recent ($1.50, 50k, unknown) + agyOnly (40k, unknown).
+	// It excludes April!
 	mtd := stats.MonthSpend
 	if mtd.Month != "2026-05" || !mtd.HasCost || !approx(mtd.Cost, 4.00) || mtd.Tokens != 100_000 || mtd.Runs != 3 || mtd.CostUnknown != 2 || mtd.MergedPRs != 3 {
 		t.Fatalf("month_spend = %+v", mtd)
@@ -450,7 +448,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	if len(all.Models) != 2 {
 		t.Fatalf("models = %+v", all.Models)
 	}
-	// Claude ran 4 steps (implement x3, revise x1) across 4 runs; Gemini ran 2 steps across 2 runs.
+	// Claude ran 4 steps (implement x3, revise x1) across 4 runs. Gemini ran 2 steps across 2 runs.
 	gotClaude := all.Models[0]
 	gotGemini := all.Models[1]
 	if gotClaude.Harness != "claude" || gotClaude.Model != "claude-opus-5-5" || gotClaude.Steps != 4 || gotClaude.Runs != 4 || gotClaude.Passed != 3 || gotClaude.Failed != 1 {
@@ -707,7 +705,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	})
 	mergeBy(t, store, autoMerged, jobs.MergedByJidoka, t1Merged)
 
-	// 2. Approved + low risk + merged with a human review (e.g. observe mode) -> approved, not auto_merged.
+	// 2. Approved + low risk + merged with a human review (such as in observe mode) -> approved, not auto_merged.
 	reviewedApproved := createInRepo("api:mg-observed", "owner/app")
 	t2Reviewed := at.Add(25 * time.Minute)
 	t2Merged := at.Add(30 * time.Minute)
@@ -847,8 +845,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 
 const hour = int64(time.Hour / time.Millisecond)
 
-// A merge a person made, from the web app or on the forge, is no merge
-// without a person, however little they reviewed.
 func TestStatsCountOnlyJidokasOwnMergeAsAutoMerged(t *testing.T) {
 	store := openStore(t)
 	at := time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)

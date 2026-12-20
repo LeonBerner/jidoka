@@ -19,7 +19,7 @@ const (
 	defaultOutputBytes = 32 << 10
 	maxOutputBytes     = 128 << 10
 	// maxOutputPages bounds how many pages of events one GetRunOutput call reads
-	// while it looks for output, so a run of silent events cannot hold the call.
+	// while it looks for output. So a run of silent events cannot hold the call.
 	maxOutputPages = 64
 )
 

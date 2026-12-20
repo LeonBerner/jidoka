@@ -14,7 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// Daemon is this machine's runner: it says what it can run, and takes runs
+// Daemon is this machine's runner. It says what it can run, and takes runs
 // from the control plane with the runner SDK, one run per slot.
 type Daemon struct {
 	config   config.Runner

@@ -30,7 +30,7 @@ var (
 )
 
 const (
-	// shownDenials caps the denials a block names; the block's header and
+	// shownDenials caps the denials a block names. The block's header and
 	// footer bring it to at most 20 lines.
 	shownDenials = 17
 	shownTarget  = 200
@@ -53,13 +53,15 @@ func (p Policy) predicate() string {
 
 // watchUnifiedLog records what Seatbelt denies the policy from now until the
 // returned stop is called. The kernel reports Seatbelt denials only to live
-// log streams, never to log show, so a watch streams the log for as long as a
+// log streams, never to log show. So a watch streams the log for as long as a
 // process runs.
 //
-// stop(false) discards what was recorded and returns "". stop(true) returns a
-// short block naming each distinct denial, for the output of a process that
-// failed; "" when there were none; or a hint naming the command to run when
-// the log could not be read.
+// stop(false) discards what was recorded and returns "". stop(true) returns
+// one of these:
+//   - a short block that names each distinct denial, for the output of a
+//     process that failed
+//   - "" when there were none
+//   - a hint that names the command to run when the log could not be read
 func watchUnifiedLog(p Policy) (stop func(explain bool) string) {
 	w := &watch{policy: p, seen: map[denial]string{}, done: make(chan struct{})}
 	w.start()
@@ -158,9 +160,9 @@ func (w *watch) stop(explain bool) string {
 }
 
 // block names each distinct denial. File denials come first, since
-// runner.yaml can allow them; every process the sandbox starts is denied a few
-// harmless sysctl reads and services, which come after, each group in the
-// order it happened.
+// runner.yaml can allow them. The sandbox denies every process it starts a few
+// harmless sysctl reads and services. These come after, and each group is in
+// the order it happened.
 func (w *watch) block() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()

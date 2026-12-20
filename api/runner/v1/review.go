@@ -103,9 +103,9 @@ func validateReviewsSize(reviews []Review) error {
 	return nil
 }
 
-// ValidateReviews reports reviews no runner could have read: too many or too
-// large together, or one with no step, an unknown verdict or a head that is no
-// commit.
+// ValidateReviews reports reviews that no runner could read: too many or too
+// large together. It also reports one with no step, an unknown verdict or a
+// head that is no commit.
 func ValidateReviews(reviews []Review) error {
 	if len(reviews) > MaxReviews {
 		return fmt.Errorf("more than %d reviews", MaxReviews)

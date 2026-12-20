@@ -19,7 +19,7 @@ type Override struct {
 }
 
 // MergeOverride applies over on top of base. Switching to a different harness
-// clears what over does not name itself, so a model, effort or advisor of the
+// clears what over does not name itself. So a model, effort or advisor of the
 // previous harness is not passed to the new one.
 func MergeOverride(base, over Override) Override {
 	if over.Harness != "" && over.Harness != base.Harness {
@@ -90,7 +90,7 @@ func validateOptions(choice Override) error {
 var modelName = regexp.MustCompile(`^[A-Za-z0-9._:/-]+$`)
 
 // validateModel checks that model, the value of key, is empty or a plain model
-// name. A harness passes it as an argument of its own after a flag, so it
+// name. A harness passes it as an argument of its own after a flag. So it
 // never starts with - and never holds spaces or shell characters.
 func validateModel(key, model string) error {
 	if model == "" {

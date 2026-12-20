@@ -412,7 +412,7 @@ func TestGetStats(t *testing.T) {
 	if stats.Days != 7 || len(stats.Daily) != 7 || stats.Jobs.Total != 1 || stats.Jobs.Active != 1 || len(stats.ByRepository) != 1 {
 		t.Fatalf("stats = %v", stats)
 	}
-	// The dashboard reads these even when nothing has merged yet.
+	// The dashboard reads these even when nothing merged yet.
 	if stats.Cycle == nil || stats.Touches == nil || stats.Steward == nil || stats.PullRequests == nil || stats.MergeGate == nil || stats.MonthSpend == nil || stats.RunTime == nil || stats.WaitTime == nil {
 		t.Fatalf("stats lack a section: %v", stats)
 	}
@@ -540,7 +540,7 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 }
 
 // A reply never stops a run. A running job keeps the caller's note for its next
-// run and runs again when its run ends, instead of ending; a job that ended runs
+// run. It runs again when its run ends, instead of ending. A job that ended runs
 // again at once.
 func TestReplyJobWaitsForTheRunThatIsGoing(t *testing.T) {
 	f := newFixture(t)

@@ -6,8 +6,9 @@ import (
 )
 
 // getContents answers an entry at a ref of the repository's Remote, as
-// Forgejo's contents route does: a file's type and blob ID, or a directory's
-// entries as a list. The ref is the default branch when the query names none.
+// Forgejo's contents route does. For a file it gives the type and blob ID. For
+// a directory it gives the entries as a list. The ref is the default branch
+// when the query names none.
 func (s *Server) getContents(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	ref, path := repo.at(r)
 	entry := strings.Fields(repo.git("--literal-pathspecs", "ls-tree", "--end-of-options", ref, "--", path))

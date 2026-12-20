@@ -14,15 +14,15 @@ import (
 )
 
 // GateTrigger is a trigger step that reads its jobs from a file and runs after
-// a gate, with the jobs it would start as the file stood when the run paused
-// there. The gate shows them, so a person approves the jobs that will start,
-// not a summary an agent wrote beside them.
+// a gate. It holds the jobs that it would start, as the file stood when the run
+// paused there. The gate shows them, so a person approves the jobs that will
+// start, not a summary an agent wrote beside them.
 type GateTrigger struct {
 	// Step is the trigger step, and From the file it reads.
 	Step, From string
 	// Jobs are the file's entries, each with the ones under it.
 	Jobs []runnerv1.LinkedJob
-	// Missing says no step had written the file when the run paused, so the
+	// Missing says no step wrote the file before the run paused, so the
 	// gate cannot show what the step will start.
 	Missing bool
 	// Invalid says why the file would start nothing: the step fails on it.
@@ -30,8 +30,8 @@ type GateTrigger struct {
 }
 
 // GateTriggers are the trigger steps with from that come after the gate the
-// checkpoint paused at, up to the next gate, with the jobs each would start.
-// A checkpoint taken anywhere but at a gate has none.
+// checkpoint paused at, up to the next gate. Each holds the jobs that it would
+// start. A checkpoint taken anywhere but at a gate has none.
 func GateTriggers(pipeline factory.Pipeline, checkpoint *runnerv1.Checkpoint) []GateTrigger {
 	if checkpoint == nil {
 		return nil
@@ -62,10 +62,10 @@ func GateTriggers(pipeline factory.Pipeline, checkpoint *runnerv1.Checkpoint) []
 	return found
 }
 
-// changedSinceGate is why a trigger step's jobs may not start, or nil: the
-// run resumed after a gate that showed the step's file, and the step reported
-// other jobs than the gate showed. A step between the gate and the trigger
-// may not change what a person approved.
+// changedSinceGate is why a trigger step's jobs may not start, or nil. The
+// reason is that the run resumed after a gate that showed the step's file, and
+// the step reported other jobs than the gate showed. A step between the gate
+// and the trigger must not change what a person approved.
 func (e *Engine) changedSinceGate(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, reported runnerv1.TriggerRequest) (*refusedTrigger, error) {
 	if run.ResumeFromStep == "" || run.CheckpointRunID == "" {
 		return nil, nil

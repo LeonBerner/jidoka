@@ -308,7 +308,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 }
 
 // A linked job keeps the jobs it starts later, and a rebuild from its log
-// keeps them, so neither a restart nor a rebuild loses one.
+// keeps them. So neither a restart nor a rebuild loses one.
 func TestALinkedJobKeepsTheJobsItStartsLater(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

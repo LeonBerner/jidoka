@@ -40,12 +40,12 @@ const (
 	tarEnd = 1024
 )
 
-// WarmImages keeps a runner's warm workspaces as images in one repository:
-// the runner image with one more layer, which holds the workspace and home a
-// project's setup left. The tag is a hash of the runner image and the key, so
-// a new one of either builds again, and runners that share the repository
-// share what they built. The runner deletes no image: how long to keep one is
-// the registry's to say.
+// WarmImages keeps a runner's warm workspaces as images in one repository.
+// Each image is the runner image with one more layer, which holds the
+// workspace and home a project's setup left. The tag is a hash of the runner
+// image and the key. So a new one of either builds again, and runners that
+// share the repository share what they built. The runner deletes no image:
+// how long to keep one is the registry's to say.
 type WarmImages struct {
 	// Repository is where the images go, such as registry.example/jidoka-warm.
 	Repository string

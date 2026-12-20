@@ -33,8 +33,8 @@ type EvalSummary struct {
 	// Trials holds each trial that has an eval job, by trial number.
 	Trials []EvalTrial `json:"trials"`
 	// SpendPerJob is the mean cost of the eval jobs that ended and reported
-	// one, and CostPerAllowedJob what they cost in all for each the merge gate
-	// would allow. Each is nil when there is nothing to divide.
+	// one. CostPerAllowedJob is what they cost in all for each job that the
+	// merge gate would allow. Each is nil when there is nothing to divide.
 	SpendPerJob       *float64 `json:"spend_per_job,omitempty"`
 	CostPerAllowedJob *float64 `json:"cost_per_allowed_job,omitempty"`
 	// MedianRunTime is nil when no eval job that ended ran.
@@ -156,12 +156,12 @@ func summarize(report EvalReport, ids []string) EvalSummary {
 }
 
 // judge says a is better than b only when a's lowest per-trial rate is above
-// b's highest, and b better than a the other way round. Anything else, an eval
-// with no trial to rate included, is a tie, because the trials of one eval
-// spread that far by chance. The rate is the share of the eval jobs that
-// passed their held-out tests when both evals ran held-out tests for the same
-// jobs, and else the share the merge gate would allow. The rule is fixed here,
-// so every comparison is judged the same way.
+// b's highest. It says b is better than a the other way round. Anything else,
+// an eval with no trial to rate included, is a tie, because the trials of one
+// eval spread that far by chance. The rate is the share of the eval jobs that
+// passed their held-out tests, when both evals ran held-out tests for the same
+// jobs. Else it is the share that the merge gate would allow. The rule is fixed
+// here, so every comparison is judged the same way.
 func judge(a, b EvalSummary) EvalVerdict {
 	verdict := EvalVerdict{A: a.Hash, B: b.Hash, By: JudgedByMergeGate}
 	rate := func(trial EvalTrial) evalRate { return evalRate{Count: trial.MergeGateAllows, Of: trial.Ended} }

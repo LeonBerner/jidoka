@@ -153,8 +153,8 @@ func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
 	}
 }
 
-// A script holds the token that writes, for jidoka push and jidoka pr open, and
-// the agent it starts with jidoka agent gets the one that only reads. Without
+// A script holds the token that writes, for jidoka push and jidoka pr open. The
+// agent that it starts with jidoka agent gets the one that only reads. Without
 // one, the agent keeps the step's token.
 func TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads(t *testing.T) {
 	for _, test := range []struct {

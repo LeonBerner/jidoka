@@ -8,8 +8,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// A run that opens a pull request leaves the job working: its next run is the
-// merge gate run, which judges the head the run left, and the job is ready for
+// A run that opens a pull request leaves the job working. Its next run is the
+// merge gate run, which judges the head the run left. The job is ready for
 // review only once that run hands the pull request over.
 func TestAPullRequestWaitsForItsMergeGateRun(t *testing.T) {
 	job := Job{State: Working, UpdatedAt: t0}
@@ -38,7 +38,7 @@ func TestAPullRequestWaitsForItsMergeGateRun(t *testing.T) {
 
 // A reply that arrives before a pull request is judged is worked on first. The
 // merge gate run reads no reply, so once it ends the job runs from its first
-// step again, and the merge gate run waits for the pull request that run leaves.
+// step again. The merge gate run waits for the pull request that run leaves.
 func TestAReplyBeforeTheMergeGateRunRunsTheJobAgainFirst(t *testing.T) {
 	job := Job{State: Working, MergeGateHead: "abc123", PRNumber: 7, UpdatedAt: t0}
 	job, _ = decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "Also fix the docs."}}}, now)
@@ -57,7 +57,7 @@ func TestAReplyBeforeTheMergeGateRunRunsTheJobAgainFirst(t *testing.T) {
 }
 
 // A merge gate run that fails past its retries fails the job and forgets the
-// head, so running the job again starts from the first step.
+// head. So a new run of the job starts from the first step.
 func TestAFailedMergeGateRunFailsTheJob(t *testing.T) {
 	waiting := Job{State: Working, MergeGateHead: "abc123", PRNumber: 7, UpdatedAt: t0}
 	failed := RunEnded{Run: "run_3", Status: runs.Failed, Reason: "step merge-gate: exit 1", PR: openPR}

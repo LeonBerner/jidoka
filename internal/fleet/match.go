@@ -8,8 +8,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// OnlineWindow is how recently a runner must have made contact to count as
-// online. Runners poll every few seconds and send a heartbeat every 30.
+// OnlineWindow is the longest time since a runner's last contact for it to
+// count as online. Runners poll every few seconds and send a heartbeat every 30.
 const OnlineWindow = 90 * time.Second
 
 func Online(runners []Runner, now time.Time) []Runner {
@@ -22,8 +22,9 @@ func Online(runners []Runner, now time.Time) []Runner {
 	return online
 }
 
-// Needs is what a run asks of a runner: the harnesses its agents run, the host
-// labels of its runs_on, and the least isolation its pipeline names. What a
+// Needs is what a run asks of a runner. It holds the harnesses its agents run,
+// the host labels of its runs_on, and the least isolation its pipeline names.
+// What a
 // runner lacks of them is a Needs too, empty when it lacks nothing.
 type Needs struct {
 	Harnesses []string
@@ -40,7 +41,7 @@ func (n Needs) Count() int {
 }
 
 // A runner that did not report its harnesses, such as a Kubernetes runner, may
-// have any harness, but must still advertise every label and give enough
+// have any harness. It must still advertise every label and give enough
 // isolation.
 func (n Needs) LackedBy(runner Runner) Needs {
 	var lacks Needs
@@ -92,8 +93,9 @@ func joined(items []string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
-// Lacking is what the closest online runner lacks of want: the runner that
-// lacks the fewest things, preferring one that lacks fewer labels on a tie. It
+// Lacking is what the closest online runner lacks of want. The closest runner
+// lacks the fewest things, and on a tie it is the one that lacks fewer labels.
+// It
 // is empty when an online runner has everything, or when no runner is online.
 func Lacking(online []Runner, want Needs) Needs {
 	var fewest Needs

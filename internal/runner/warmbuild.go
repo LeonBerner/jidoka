@@ -20,12 +20,12 @@ import (
 )
 
 // The parts of building a warm workspace: clone, set up, check. A WarmStore
-// puts them together on the runner's machine, and a runner whose sandboxes
-// share no disk with it runs CloneInside and then SetUpInside in one.
+// puts them together on the runner's machine. A runner whose sandboxes share
+// no disk with it runs CloneInside and then SetUpInside in one.
 
-// minWarmSecret is the shortest secret value a build is checked for, the
-// shortest runnerv1 masks: a shorter one is too likely to be an ordinary
-// word in some file.
+// minWarmSecret is the shortest secret value a build is checked for. It is
+// the shortest that runnerv1 masks: a shorter one is too likely to be an
+// ordinary word in some file.
 const minWarmSecret = 8
 
 // WarmMeta is what a warm workspace records of its build, for the runs that
@@ -50,10 +50,11 @@ func (c *WarmCloner) CloneFrom(url, remote string) {
 	c.config = append(c.config, [2]string{"url." + remote + ".insteadOf", url})
 }
 
-// Clone clones the run's repository into workspace with the run's token, or
-// the placeholder that Access has the proxy fill in, as jidoka checkout does, and moves the default branch to Warm.Commit. It
-// returns the branch and commit. origin stays the repository's own URL, so
-// jidoka checkout knows the clone.
+// Clone clones the run's repository into workspace as jidoka checkout does.
+// It uses the run's token, or the placeholder that Access has the proxy fill
+// in. Then it moves the default branch to Warm.Commit. It returns the branch
+// and commit. origin stays the repository's own URL, so jidoka checkout knows
+// the clone.
 func (c WarmCloner) Clone(ctx context.Context, request runnerv1.RunRequest, workspace, token string) (WarmMeta, error) {
 	commit := request.Warm.Commit
 	if commit == "" || runnerv1.ValidateBaseSHA(commit) != nil {
@@ -128,9 +129,9 @@ func (c WarmCloner) CloneInside(ctx context.Context, request runnerv1.RunRequest
 	return meta, nil
 }
 
-// SetUpInside is the second half of a build inside a sandbox: it runs setup,
-// which WarmSetup made, in root/workspace and home, and checks what it left
-// when the workspace holds a clone. It leaves only the workspace and home.
+// SetUpInside is the second half of a build inside a sandbox. It runs setup,
+// which WarmSetup made, in root/workspace and home. It checks what the setup
+// left when the workspace holds a clone. It leaves only the workspace and home.
 // Its process must hold none of the run's secrets, so there is none to look
 // for in what the setup left. The error says why to keep nothing.
 func SetUpInside(ctx context.Context, setup runnerv1.RunRequest, root, home, runtime string, cloned bool) error {

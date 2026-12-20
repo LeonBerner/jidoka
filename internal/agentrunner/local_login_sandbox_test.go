@@ -13,7 +13,7 @@ import (
 
 // TestSandboxedLoginRunSeesOnlyItsSeededHome runs steps in login mode with
 // the sandbox on, against a fake real home. A step's HOME is the run's own,
-// it holds the copied logins, and the real home stays unreadable and
+// and it holds the copied logins. The real home stays unreadable and
 // unwritable, including the files the harnesses keep their settings in.
 func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
 	s := newSandboxedLoginRunner(t, config.Sandbox{}, config.Login{Enabled: true, Copy: []string{".claude/skills"}}, "")
@@ -74,8 +74,8 @@ func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
 }
 
 // TestSandboxedLoginRunGivesALaterRunNothingAStepPlanted checks that a link a
-// step makes in its private home grants nothing in the next run, which is
-// seeded afresh from the real home.
+// step makes in its private home grants nothing in the next run. The next run
+// is seeded afresh from the real home.
 func TestSandboxedLoginRunGivesALaterRunNothingAStepPlanted(t *testing.T) {
 	s := newSandboxedLoginRunner(t, config.Sandbox{}, config.Login{Enabled: true}, "")
 	secret := filepath.Join(s.home, ".ssh", "id_ed25519")

@@ -41,12 +41,14 @@ type Run struct {
 }
 
 // Corrections is the evidence one merged job gives. A comment or reply counts
-// only when a commit or a run followed it before the merge, so a remark that
+// only when a commit or a run followed it before the merge. So a remark that
 // changed nothing counts for nothing. A person's own commit on the branch
-// counts as it is. Bots, Jidoka's own account and people who may not start
-// jobs count for nothing. Replies count without asking mayStart, because only
-// someone who may start jobs can reply to one. The runs' struggle, when they
-// had any, is one more piece of evidence.
+// counts as it is.
+//
+// Bots, Jidoka's own account and people who may not start jobs count for
+// nothing. Replies count without asking mayStart, because only someone who
+// may start jobs can reply to one. The runs' struggle, when they had any, is
+// one more piece of evidence.
 func Corrections(job JobFacts, comments []forge.ReviewComment, commits []forge.Commit, mayStart func(login string) bool) []Evidence {
 	followed := func(at time.Time) bool {
 		changed := func(then time.Time) bool { return then.After(at) && !then.After(job.MergedAt) }

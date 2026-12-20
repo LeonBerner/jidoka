@@ -135,8 +135,8 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 	}
 }
 
-// A job a runner has not taken is QUEUED and one it is running is RUNNING,
-// though the store calls both working.
+// A job that no runner took is QUEUED, and a job that a runner runs is
+// RUNNING, though the store calls both working.
 func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)

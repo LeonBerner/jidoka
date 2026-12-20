@@ -106,9 +106,9 @@ func (s *Store) Keep(ctx context.Context, read Read, evidence []lessons.Evidence
 	})
 }
 
-// Input is what the next pass starts from: the evidence no lesson holds,
-// from since on, and the candidates and rejected lessons with all their
-// evidence.
+// Input is what the next pass starts from. It returns the evidence that no
+// lesson holds, from since on. It also returns the candidates and rejected
+// lessons with all their evidence.
 func (s *Store) Input(ctx context.Context, since time.Time) ([]lessons.Evidence, []lessons.Lesson, error) {
 	rows, err := s.pool.ListFreeEvidence(ctx, database.Stamp(since))
 	if err != nil {

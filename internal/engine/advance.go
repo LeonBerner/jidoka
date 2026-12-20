@@ -14,7 +14,7 @@ type awaited int
 const (
 	// awaitNothing: the job ended, and no pull request of it is open.
 	awaitNothing awaited = iota
-	// awaitRun: the job is working, so its run is queued, or ends.
+	// awaitRun: the job is active, so its run is queued, or ends.
 	awaitRun
 	// awaitPerson: the job waits at a gate for a person, or for its timeout.
 	awaitPerson
@@ -35,9 +35,9 @@ func awaiting(job jobstore.Job) awaited {
 	return awaitNothing
 }
 
-// steps says what a workflow's step does to a job for each thing it waits for,
-// once, and how long the workflow then waits for a wake. After an error, the
-// wait is the one the workflow backs off from.
+// steps says what a workflow's step does once to a job for each thing it waits
+// for. It also says how long the workflow then waits for a wake. After an
+// error, the wait is the one the workflow backs off from.
 var steps = map[awaited]func(*Engine, context.Context, jobstore.Job) (time.Duration, error){
 	awaitRun:    (*Engine).queueRun,
 	awaitPerson: (*Engine).expireGate,
@@ -54,11 +54,11 @@ type Next struct {
 	Failed bool `json:"failed,omitempty"`
 }
 
-// Advance is the step of a job's workflow: it reads the job, does once what
-// the job waits for calls for (queue its run, time out its gate, look at its
-// pull request), and tells the workflow what to do next. A step that moves the
-// job on to wait for something else is followed by the next at once. After an
-// error, Next is the wait the workflow backs off from.
+// Advance is the step of a job's workflow. It reads the job and does once what
+// the job waits for calls for. It queues its run, times out its gate or looks
+// at its pull request. Then it tells the workflow what to do next. A step that
+// moves the job on to wait for something else is followed by the next at once.
+// After an error, Next is the wait the workflow backs off from.
 func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 	job, err := e.Store.Job(ctx, jobID)
 	if errors.Is(err, jobstore.ErrNotFound) {
@@ -86,9 +86,9 @@ func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 	return Next{Wait: wait}, nil
 }
 
-// queueRun queues a run only once the backoff of the retry the job waits for has passed. Until then
-// the wait is that backoff, and a job whose run waits for a runner is looked at again once its
-// queue timeout has passed.
+// queueRun queues a run only after the backoff of the retry that the job waits for ends. Until
+// then the wait is that backoff. The engine looks again at a job whose run waits for a runner
+// after its queue timeout ends.
 func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	awaits, err := e.Store.AwaitsRun(ctx, job.ID)
 	if err == nil && awaits {

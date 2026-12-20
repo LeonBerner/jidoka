@@ -24,7 +24,7 @@ function Waiting({ wait }: { wait: LabelWait }) {
   </p>;
 }
 
-// Runs that cannot start mean the line has stopped and a person must act, so
+// Runs that cannot start mean that the line stopped and a person must act, so
 // the warning leads the screen.
 export function QueueWarnings({ runners, queue, queued, now }: { runners: Runner[]; queue?: RunQueue; queued?: Job[]; now?: number }) {
   const stopped = stalled(runners, queue, now);

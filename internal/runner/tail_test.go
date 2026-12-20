@@ -49,7 +49,7 @@ func appendTo(t *testing.T, path, text string) {
 	}
 }
 
-// The log need not exist yet, and a line is copied only once it has ended.
+// The log need not exist yet.
 func TestTailLinesCopiesEachLineOnceItEnds(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "events.jsonl")
 	var out syncBuffer
@@ -66,8 +66,8 @@ func TestTailLinesCopiesEachLineOnceItEnds(t *testing.T) {
 	}
 }
 
-// A line longer than MaxEventLineBytes that has not ended can hold no event,
-// so the tail stops reading the log rather than read it again each time.
+// An open line longer than MaxEventLineBytes can hold no event. So the tail
+// stops reading the log rather than read it again each time.
 func TestTailLinesGivesUpAtALineThatNeverEnds(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "events.jsonl")
 	appendTo(t, path, strings.Repeat("a", MaxEventLineBytes+1))

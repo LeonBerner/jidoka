@@ -346,8 +346,8 @@ inputs:
 		t.Fatalf("Validate(autoDir) err = %v, want vars must not be empty for environment and region", err)
 	}
 
-	// Child pipeline overriding an empty base default to non-empty while adding a trigger is valid,
-	// and the base pipeline without triggers continues to allow empty values.
+	// A child pipeline that overrides an empty base default to non-empty and adds a trigger is
+	// valid. The base pipeline without triggers still allows empty values.
 	overrideDir := writeFiles(t, map[string]string{
 		"pipelines/deploy.yaml": "description: Deploy.\ninputs:\n  environment:\n    description: Env\nsteps:\n  - name: deploy\n    run: true\n",
 		"pipelines/base.yaml":   "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",

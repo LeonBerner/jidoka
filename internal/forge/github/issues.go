@@ -32,9 +32,9 @@ const (
 )
 
 // NewIssues returns GitHub's issues as a tracker. It reaches GitHub through
-// gh, as the forge does: with app, each call uses an installation token for
-// its repository, and without one gh's own GH_TOKEN. It sets the options'
-// Name, Server and Connect.
+// gh, as the forge does. With app, each call uses an installation token for
+// its repository. Without one, each call uses gh's own GH_TOKEN. It sets the
+// options' Name, Server and Connect.
 func NewIssues(app *githubapp.App, options labeltracker.Options) (*labeltracker.Tracker, error) {
 	options.Name, options.Server = TrackerName, forge.GitHubHost
 	options.Connect = "Add the repository to Jidoka's config, then hand the issue to Jidoka again."

@@ -383,10 +383,10 @@ func TestDaemonSlowCompletionSucceedsPastTheCallTimeout(t *testing.T) {
 }
 
 // waitLeaseStops fails unless the run's heartbeat count holds still for a
-// window several heartbeat intervals long. A heartbeat the daemon sent just
-// before it stopped the lease can reach the control plane a moment later, so
-// the count may still grow once or twice; a lease that is still renewed never
-// holds still.
+// window several heartbeat intervals long. A heartbeat that the daemon sent
+// just before it stopped the lease can reach the control plane a moment later.
+// So the count may still grow once or twice. The count of a lease that the
+// daemon still renews never holds still.
 func waitLeaseStops(t *testing.T, plane *fakeControlPlane, runID string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -553,9 +553,10 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 	})
 }
 
-// A run an earlier process took is reported as any other is, before the first
-// ask for a run: what is left of its spool, then its completion, sent again
-// while the control plane says it may succeed.
+// The runner reports a run that an earlier process took as it reports any
+// other, before the first ask for a run. It sends what is left of its spool,
+// then its completion. It sends them again while the control plane says they
+// may succeed.
 func TestALostRunIsReportedBeforeTheFirstAskForARun(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane()

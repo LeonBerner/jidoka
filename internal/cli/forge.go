@@ -60,24 +60,28 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 		Use:   "checkout [--read <repository>... | --read --all | --read <repository> --branch <branch>]",
 		Short: "Clone the job's repository into the current directory, inside a step",
 		Long: "Clone $JIDOKA_REPO from its forge into the current directory with the step's own forge token. The " +
-			"directory must be empty, unless it holds a clone of $JIDOKA_REPO already, as a run that starts from a warm " +
-			"workspace does: then it fetches from origin and moves the branch it is on to origin's, as a fresh clone " +
-			"leaves it. Switching to the job's branch is up to the step. An eval job, the only job that starts from a " +
-			"fixed commit ($JIDOKA_BASE_SHA), gets a clone that ends at that commit: the branch it is on, origin's, " +
-			"origin/HEAD and $JIDOKA_BASE_BRANCH on origin point at it, the job's own branch on origin stays, and no " +
-			"other branch, tag, reflog or object is left, so its agent cannot find what the job it replays changed.\n\n" +
-			"When the project has a home repository, $JIDOKA_HOME_REPO, it is cloned too, to $JIDOKA_HOME_REPO_DIR, outside " +
-			"the workspace: the one commit $JIDOKA_HOME_REPO_SHA, without its history. Where the forge can narrow a token, the one for it only reads.\n\n" +
-			"A run in a home repository may read the projects that name it, $JIDOKA_READ_REPOS, and plain jidoka checkout clones " +
-			"none of them. With --read and the names of some, it clones those and nothing else, each under $JIDOKA_DIR at the tip " +
-			"of its default branch without history, and prints the path of each. One that is there already is not cloned again. " +
-			"A repository the run may not read is refused, with the names of those it may. With --read --all it clones every one, " +
-			"several at a time: one that fails does not stop the others, the missing ones are printed and jidoka agent tells its " +
-			"agent of them, and the command fails only when none could be cloned, or when there are more than --max.\n\n" +
-			"A linked job of work planned in a home repository reads the home's other projects the same way, and knows the " +
-			"other linked jobs of that work, $JIDOKA_SIBLINGS. With --read <repository> --branch <branch> it clones the branch " +
-			"of one of them whose pull request is open, the work that is not merged yet, under $JIDOKA_DIR without history, and " +
-			"prints its path and then the commit it is at. Any other branch is refused. One that is there already is not cloned again.",
+			"directory must be empty, unless it holds a clone of $JIDOKA_REPO already, as in a run that starts from a warm " +
+			"workspace. Then the command fetches from origin and moves the branch it is on to origin's, as a fresh clone " +
+			"leaves it. The step must switch to the job's branch itself.\n\n" +
+			"An eval job is the only job that starts from a fixed commit ($JIDOKA_BASE_SHA). It gets a clone that ends at " +
+			"that commit. The branch it is on, origin's, origin/HEAD and $JIDOKA_BASE_BRANCH on origin point at that commit. " +
+			"The job's own branch on origin stays. No other branch, tag, reflog or object is left, so its agent cannot find " +
+			"what the job it replays changed.\n\n" +
+			"When the project has a home repository, $JIDOKA_HOME_REPO, the command clones it too, to $JIDOKA_HOME_REPO_DIR, " +
+			"outside the workspace. It clones the one commit $JIDOKA_HOME_REPO_SHA, without its history. Where the forge can " +
+			"narrow a token, the token for the home repository only reads.\n\n" +
+			"A run in a home repository may read the projects that name it, $JIDOKA_READ_REPOS. Plain jidoka checkout clones " +
+			"none of them. With --read and the names of some, the command clones those and nothing else. It clones each under " +
+			"$JIDOKA_DIR at the tip of its default branch without history, and prints the path of each. It does not clone one " +
+			"that is there already again. It refuses a repository that the run may not read, with the names of those it may.\n\n" +
+			"With --read --all the command clones every one, several at a time. One that fails does not stop the others. The " +
+			"command prints the missing ones, and jidoka agent tells its agent of them. The command fails only when it could " +
+			"clone none, or when there are more than --max.\n\n" +
+			"A linked job of work planned in a home repository reads the home's other projects the same way. It knows the " +
+			"other linked jobs of that work, $JIDOKA_SIBLINGS. With --read <repository> --branch <branch> the command clones " +
+			"the branch of one of them whose pull request is open, which holds the work that is not merged yet. It clones the " +
+			"branch under $JIDOKA_DIR without history, and prints its path and then the commit it is at. It refuses any other " +
+			"branch. It does not clone one that is there already again.",
 		Args: func(command *cobra.Command, args []string) error {
 			switch {
 			case !read && (all || len(args) > 0 || command.Flags().Changed("max") || command.Flags().Changed("branch")):
@@ -158,9 +162,10 @@ func checkoutHome(ctx context.Context) error {
 
 // cloneAt leaves commit of repo in directory, without its history and on no
 // branch, or the tip of its default branch when commit is empty. git gets the
-// token for repo from the step's credential helper. The clone is renamed into
-// place whole, so one that is there already, such as when a step checks out
-// again, is complete, and is kept when it is at commit or commit is empty.
+// token for repo from the step's credential helper. cloneAt renames the clone
+// into place whole. So a clone that is there already is complete, such as when
+// a step checks out again. cloneAt keeps it when it is at commit or commit is
+// empty.
 func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) error {
 	if err := runnerv1.ValidateBaseSHA(commit); err != nil {
 		return err
@@ -169,7 +174,7 @@ func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) 
 }
 
 // cloneRef is cloneAt for wanted, a commit, a branch or empty for the tip of the
-// default branch. The caller has checked it. A clone that is there already is
+// default branch. The caller checked it. A clone that is there already is
 // kept unless wanted is a commit it is not at.
 func cloneRef(ctx context.Context, repo forge.RepoRef, wanted, directory string) error {
 	commit := ""
@@ -311,22 +316,22 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	open := &cobra.Command{
 		Use:   "open",
 		Short: "Open or update the pull request for the current branch and print its URL",
-		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or the repository's " +
-			"default branch when it is empty, and print its URL. When the branch already has an open pull request, its " +
-			"title, body and base are updated instead, so running it again never opens a second one. When the agent wrote " +
-			"$JIDOKA_DIR/route.json, the body ends with that route: the playbook it followed, why, the principles that " +
-			"changed a decision and the checks it ran. When the route lists screens, their screenshots in " +
-			"$JIDOKA_DIR/" + ship.ScreenshotsDir + "/ are force-pushed to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
-			" first, and a Screenshots section before the route shows each screen in light and dark, before and after. When $JIDOKA_ISSUE names " +
-			"the job's issue and the body does not close it yet, a line before them links it: Closes #12, or Fixes ENG-123 for " +
-			"a tracker's issue, so the issue closes when the pull request merges. Into a base that is not the default branch, " +
-			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead. When $JIDOKA_PART_OF " +
-			"names the issue the job's work is one part of, the line is Part of acme/home#12, and a closing keyword the body puts " +
-			"before that issue becomes Part of too, so no single part closes it. When $JIDOKA_STARTED_BY " +
-			"names who started the job, a line says so, and a pull request this opens is assigned to them. When " +
-			"$JIDOKA_PARENT_JOB_URL links the job that started a linked job, the body's last line links it. An eval job, the only " +
-			"job that starts from a fixed commit ($JIDOKA_BASE_SHA), gets neither screenshots nor a route, so a review or a " +
-			"merge gate that reads its pull request cannot tell which factory made the change.",
+		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or into the " +
+			"repository's default branch when that is empty. Then print its URL. When the branch already has an open pull " +
+			"request, the command updates its title, body and base instead. So a second run never opens a second one.\n\n" +
+			"When the agent wrote $JIDOKA_DIR/route.json, the body ends with that route: the playbook that the agent followed, " +
+			"why, the principles that changed a decision and the checks it ran. When the route lists screens, the command first " +
+			"force-pushes their screenshots in $JIDOKA_DIR/" + ship.ScreenshotsDir + "/ to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
+			". A Screenshots section before the route then shows each screen in light and dark, before and after.\n\n" +
+			"When $JIDOKA_ISSUE names the job's issue and the body does not close it yet, a line before them links it. The " +
+			"line is Closes #12, or Fixes ENG-123 for a tracker's issue, so the issue closes when the pull request merges. " +
+			"Into a base that is not the default branch, the forge ignores a closing keyword. So an issue on the forge gets " +
+			"Part of #12 instead. When $JIDOKA_PART_OF names the issue that the job's work is one part of, the line is Part of " +
+			"acme/home#12. A closing keyword that the body puts before that issue becomes Part of too, so no single part closes it.\n\n" +
+			"When $JIDOKA_STARTED_BY names who started the job, a line says so, and the command assigns a pull request that it " +
+			"opens to them. When $JIDOKA_PARENT_JOB_URL links the job that started a linked job, the body's last line links it.\n\n" +
+			"An eval job is the only job that starts from a fixed commit ($JIDOKA_BASE_SHA). It gets neither screenshots nor " +
+			"a route, so a review or a merge gate that reads its pull request cannot tell which factory made the change.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("pr open")

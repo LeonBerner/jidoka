@@ -41,8 +41,8 @@ var jobIn = []struct {
 	{"working (retries used up)", Job{
 		State: Working, Retried: Retries{RunnerLost: 2, RunFailed: 2}, RetryAt: at(t0.Add(time.Hour)), HoldsPlace: true, UpdatedAt: t0,
 	}},
-	// A person replied while the job's run ran, and no run has read the reply yet. Its runs
-	// have failed as often as retrying allows, so a run that ends on a failure would end the job.
+	// A person replied while the job's run ran, and no run read the reply yet. Its runs
+	// failed as often as retrying allows, so a run that ends on a failure would end the job.
 	{"working (replied)", Job{State: Working, Replied: true, Retried: Retries{RunnerLost: 2, RunFailed: 2}, HoldsPlace: true, UpdatedAt: t0}},
 	// A reply came in after a run opened a pull request, before its merge gate run ends.
 	{"working (replied, merge gate run next)", Job{
@@ -80,7 +80,7 @@ var jobIn = []struct {
 		UpdatedAt:  t0,
 	}},
 	{"failed (push held)", Job{State: Failed, PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}, UpdatedAt: t0}},
-	// A person allowed the held push, and the run that makes it is going.
+	// A person allowed the held push, and the run that makes it is active.
 	{"working (push allowed)", Job{State: Working, ResumeFromStep: "publish", ResumeCheckpointRun: "run_1", PushAllowedBy: "ana", UpdatedAt: t0}},
 	{"cancelled", Job{State: Cancelled, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	// A traced job owes spans (ADR 0011). The rows above, which have no trace ID, owe none.
@@ -333,8 +333,8 @@ func TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst(t *testing.T) {
 	}
 }
 
-// ADR 0011 sends spans at two moments: a run's subtree when it ends, and the job's own
-// span when the job moves into a state it ended in.
+// ADR 0011 sends spans at two moments. It sends a run's subtree when the run ends. It
+// sends the job's own span when the job moves into a state it ended in.
 func TestOnlyATracedJobOwesSpans(t *testing.T) {
 	for _, in := range jobIn {
 		for _, e := range events {

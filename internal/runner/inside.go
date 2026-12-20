@@ -16,19 +16,19 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
-// MaxRequestBytes bounds the request.json a connector hands into a sandbox: 4 MiB of factory
-// files plus a 4 MiB raw checkpoint (~5.33 MiB base64 in JSON) and headroom, safely below the
-// runner SDK's 32 MiB response cap.
+// MaxRequestBytes bounds the request.json a connector hands into a sandbox. It holds 4 MiB of
+// factory files plus a 4 MiB raw checkpoint (about 5.33 MiB base64 in JSON) and headroom. It
+// stays well below the runner SDK's 32 MiB response cap.
 const MaxRequestBytes = 16 << 20
 
-// MaxResultBytes bounds the result.json a connector reads back from a sandbox, which can carry a
-// saved patch and a failure checkpoint, base64 in JSON, besides the rest.
+// MaxResultBytes bounds the result.json a connector reads back from a sandbox. Besides the rest,
+// the result can carry a saved patch and a failure checkpoint, base64 in JSON.
 const MaxResultBytes = 1<<20 + 3*runnerv1.MaxPatchBytes
 
 var ErrOutputLimit = errors.New("sandbox output limit exceeded")
 
-// LimitedWriter takes the first Remaining bytes written to it and refuses every later write, so
-// a connector reads a bounded amount from the command that reaches its sandbox. Exceeded says it
+// LimitedWriter takes the first Remaining bytes written to it and refuses every later write.
+// So a connector reads a bounded amount from the command that reaches its sandbox. Exceeded says it
 // refused one, even when the command then failed or died of a broken pipe.
 type LimitedWriter struct {
 	Writer    io.Writer
@@ -101,8 +101,9 @@ const AccessEnv = "JIDOKA_EGRESS"
 const WarmEnv = "JIDOKA_WARM"
 
 // ReadTokensEnv carries what stands in for the token of each repository in the
-// request's Read, one to a line in its order, from the runner into its container
-// or sandbox. No step gets it: PrepareWorkspace gives each a variable of its own.
+// request's Read from the runner into its container or sandbox. It holds one
+// to a line, in its order. No step gets it: PrepareWorkspace gives each a
+// variable of its own.
 const ReadTokensEnv = "JIDOKA_READ_TOKENS"
 
 // RunInside runs request inside a container sandbox: its workspace in root, its private home in

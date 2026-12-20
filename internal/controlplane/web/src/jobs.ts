@@ -13,9 +13,9 @@ import {
 } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 
-// The API's JobState says a job opened a pull request; the UI also says whether
-// Jidoka merges it once its checks pass (waiting_for_ci) or a person has to
-// (needs_you).
+// The API's JobState says that a job opened a pull request. The UI also says
+// whether Jidoka merges it once its checks pass (waiting_for_ci), or whether a
+// person has to (needs_you).
 export type JobStateName = "queued" | "running" | "waiting" | "waiting_for_ci" | "needs_you" | "done" | "failed" | "cancelled";
 
 export const stateLabels: Record<JobStateName, string> = {
@@ -52,8 +52,8 @@ export function childState(child: Pick<ChildJob, "state" | "waitsForChecks">): J
 }
 
 // A person may merge a job's pull request from Jidoka when it waits for a person and
-// the merge gate judged it, so there is a commit the merge gate saw to merge. An
-// eval job's pull request is never merged.
+// the merge gate judged it. Then there is a commit that the merge gate saw to merge.
+// An eval job's pull request is never merged.
 export function mergesFromJidoka(job: Pick<Job, "state" | "pullRequest" | "mergeGate" | "source"> | undefined): boolean {
   return jobState(job) === "needs_you" && Boolean(job?.pullRequest?.number) && Boolean(job?.mergeGate?.decision) && job?.source !== "eval";
 }
@@ -88,7 +88,7 @@ export function mergedBy(job: WithPullRequest | undefined): string {
   return by === "jidoka" ? "Jidoka" : by;
 }
 
-// A job still going may open a pull request yet; one that ended never will.
+// A job that still goes may open a pull request yet. One that ended never will.
 export function noPullRequest(state: JobStateName): string {
   return isFinished(state) ? "None" : "None yet";
 }

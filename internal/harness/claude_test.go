@@ -142,7 +142,7 @@ func TestFormatKeepsTheModelClaudeStartedWith(t *testing.T) {
 }
 
 // Claude Code reports its rate limit as it goes. Within the limit it says
-// nothing; near or over it, a short notice, never the raw JSON.
+// nothing. Near or over it, it says a short notice, never the raw JSON.
 func TestFormatTurnsRateLimitEventsIntoNotices(t *testing.T) {
 	var out bytes.Buffer
 	stream := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1795400000,"rateLimitType":"five_hour"},"uuid":"u1","session_id":"s1"}
@@ -166,7 +166,7 @@ func TestFormatTurnsRateLimitEventsIntoNotices(t *testing.T) {
 }
 
 // Agents link files they mention with file:// URLs to the runner's workspace,
-// which no one reading the log can open, so the log shows the path in the
+// which no one reading the log can open. So the log shows the path in the
 // repository instead.
 func TestFormatTurnsWorkspaceFileLinksIntoRepositoryPaths(t *testing.T) {
 	var out bytes.Buffer

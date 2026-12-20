@@ -1,10 +1,12 @@
 #!/bin/bash
 # Starts Jidoka in one container. The control plane runs as jidoka and owns
-# /data. The runner runs as root, reads its token from /data and starts the
+# /data. The runner runs as root and reads its token from /data. It starts the
 # steps of each run as a step user of its own, jidoka-step-1 to jidoka-step-N
-# for N slots, which can read neither. When either process exits, the other is
-# stopped and the container exits, so Docker's restart policy starts both
-# again. docs/docker.md describes the variables.
+# for N slots. A step user can read neither.
+#
+# When either process exits, the script stops the other and the container
+# exits, so Docker's restart policy starts both again. docs/docker.md describes
+# the variables.
 set -euo pipefail
 
 jidoka=/usr/local/bin/jidoka
@@ -26,9 +28,9 @@ fail() {
 	exit 1
 }
 
-# step_variables sets variables to the names in JIDOKA_RUNNER_ENV, which must be
-# set and whose values a step gets, and kept to each agent credential that is
-# set and is not one of them.
+# step_variables sets variables to the names in JIDOKA_RUNNER_ENV. Each of
+# these names must be set, and a step gets its value. It sets kept to each
+# agent credential that is set and is not one of them.
 step_variables() {
 	local name names
 	variables=()
@@ -56,9 +58,9 @@ step_users() {
 	done
 }
 
-# acp_programs sets programs to the names in JIDOKA_RUNNER_ACP: the programs
-# that speak the Agent Client Protocol the runner offers, which an image built
-# on this one installs.
+# acp_programs sets programs to the names in JIDOKA_RUNNER_ACP. These are the
+# programs that speak the Agent Client Protocol the runner offers. An image
+# built on this one installs them.
 acp_programs() {
 	local name names
 	programs=()
@@ -70,7 +72,7 @@ acp_programs() {
 	done
 }
 
-# create_step_users creates each step user that does not exist yet:
+# create_step_users creates each step user that does not exist yet.
 # jidoka-step-N gets UID and GID 2000+N, a group of its own, no home and no
 # login shell. A restarted container keeps the users it created before.
 create_step_users() {

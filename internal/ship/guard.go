@@ -18,8 +18,8 @@ import (
 
 // DefaultPushGuard is what jidoka push checks a change against where the
 // pipeline's push_guard: block says nothing. The byte limit stays below what a
-// checkpoint keeps (runnerv1.MaxPatchBytes), so a change held for its size can
-// still be pushed by the person who allows it.
+// checkpoint keeps (runnerv1.MaxPatchBytes). So the person who allows a change
+// held for its size can still push it.
 //
 // The tripwire's list is its own: it decides who merges, and this one decides
 // what may leave the workspace.
@@ -158,8 +158,9 @@ func (c *byteCount) Write(p []byte) (int, error) {
 var patchOptions = []string{"--find-renames", "--unified=0", "--text", "--src-prefix=a/", "--dst-prefix=b/"}
 
 // secrets looks at the lines the change adds, and then at each commit the push
-// would send: its message, and the lines it adds even when a later commit takes
-// them out again, since the forge keeps those too.
+// would send. In each commit it looks at the message and the lines that the
+// commit adds. It looks at those lines even when a later commit takes them out
+// again, because the forge keeps those too.
 func (g Guard) secrets(ctx context.Context) ([]string, error) {
 	var patch bytes.Buffer
 	if err := g.diff(ctx, &patch, append(slices.Clone(patchOptions), g.change())...); err != nil {

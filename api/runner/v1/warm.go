@@ -3,7 +3,8 @@ package runnerv1
 import "regexp"
 
 // Warm asks a runner to start a run from a copy of its project's warm
-// workspace: the workspace and home its setup left at the default branch. A
+// workspace. That is the workspace and home that its setup left at the
+// default branch. A
 // runner that keeps none for Key builds one first. A run never needs one to
 // succeed: a setup that fails leaves the run to start empty.
 type Warm struct {

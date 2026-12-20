@@ -18,8 +18,9 @@ const (
 	repeatedSuccesses = 10
 )
 
-// RepeatLine is the line under a call that made a repeat, or grew one: "  same
-// failure 3 times: Bash" or "  same result 10 times: Read". The web app's
+// RepeatLine is the line under a call that made a repeat, or grew one. Two
+// examples are "  same failure 3 times: Bash" and "  same result 10 times:
+// Read". The web app's
 // transcript and step log read it (repeatLine in step-log.ts).
 func RepeatLine(repeat runnerv1.ToolRepeat) string {
 	kind := "result"

@@ -96,9 +96,9 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			}
 		}
 		merged.override = harness.MergeOverride(base.override, current.override)
-		// Switching the pipeline harness invalidates inherited step overrides
-		// that name no harness, so a model, effort or advisor of the previous
-		// harness is not passed to the new one.
+		// A switch of the pipeline harness invalidates inherited step overrides
+		// that name no harness. So the new harness gets no model, effort or
+		// advisor of the previous harness.
 		harnessChanged := current.override.Harness != "" && current.override.Harness != base.override.Harness
 		baseStepNames := make(map[string]bool, len(merged.steps))
 		for i, step := range merged.steps {

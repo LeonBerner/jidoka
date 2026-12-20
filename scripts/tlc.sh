@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the TLC model checker on one TLA+ spec, with the .cfg of the same name
-# next to it, and fails when any action of the spec never ran: a property that
+# next to it. It fails when any action of the spec never ran. A property that
 # holds only because no step reaches the states it constrains proves nothing.
 #
 # TLC comes from the pinned tla2tools.jar, downloaded once into the cache and

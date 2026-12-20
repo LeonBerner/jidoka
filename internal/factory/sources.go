@@ -280,7 +280,7 @@ func parse(sources map[string]string) (*Factory, error) {
 			factory.Files[path] = body
 			continue
 		}
-		// checkSources has checked the path.
+		// checkSources checked the path.
 		repo, shared, _ := overlayPath(path)
 		if factory.Overlays[repo] == nil {
 			factory.Overlays[repo] = map[string]string{}

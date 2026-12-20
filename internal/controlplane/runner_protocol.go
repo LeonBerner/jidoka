@@ -42,7 +42,7 @@ func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.requireRunner(handler)))
 	}
 	// A unary call is timed from before the runner's token is checked, as an
-	// API call is; a stream is counted only once the token lets it open.
+	// API call is. A stream is counted only once the token lets it open.
 	timedCall := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.timed(strings.TrimPrefix(procedure, "/"), s.requireRunner(handler))))
 	}
@@ -209,8 +209,8 @@ func (r *runnerSession) answer(ctx context.Context, message runnerv1.RunnerMessa
 }
 
 // heartbeat renews a run's lease. It answers with a Cancel when the runner
-// should stop the run: someone cancelled it, it is no longer running, or it
-// is not this runner's. A failure on this side is only logged, and the next
+// should stop the run. That is when someone cancelled the run, the run no
+// longer runs, or the run is not this runner's. A failure on this side is only logged, and the next
 // heartbeat tries again.
 func (r *runnerSession) heartbeat(ctx context.Context, runID string) *runnerv1.ControlMessage {
 	run, err := r.server.ownedRun(ctx, r.name, runID)
@@ -328,9 +328,9 @@ func checkMessage(message runnerv1.RunnerMessage) error {
 	return nil
 }
 
-// When the runner is ready for a run and none is queued that it can take,
-// exchange waits up to the time the runner asked for and answers as soon as
-// one is.
+// When the runner is ready for a run, and no run that it can take is queued,
+// exchange waits. It waits up to the time the runner asked for, and answers as
+// soon as such a run is queued.
 func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
 	session, err := s.openRunnerSession(ctx, runnerFrom(ctx).name, request.Msg.Hello)
 	if err != nil {

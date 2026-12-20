@@ -11,9 +11,9 @@ import (
 )
 
 // Only names, IDs, states, times, models and counts become attributes. A prompt, a report,
-// agent output, a tool's input or output, a gate's message or details, an error's text, a
-// pipeline input and a secret never do: nothing in JobFacts, RunFacts or the runner's
-// results is copied to a span unless a builder below names it. The gen_ai.* attributes
+// agent output and a tool's input or output never do. Nor do a gate's message or details,
+// an error's text, a pipeline input or a secret. Nothing in JobFacts, RunFacts or the
+// runner's results goes to a span unless a builder below names it. The gen_ai.* attributes
 // follow the OpenTelemetry GenAI semantic conventions, and Jidoka's own are jidoka.*.
 const (
 	attrOperation    = "gen_ai.operation.name"
@@ -108,8 +108,8 @@ const (
 	maxAgentsPerStage = 64
 )
 
-// confine moves a span's times into [from, to], so a time a runner made up neither wraps when
-// it is encoded nor puts a child outside its run.
+// confine moves a span's times into [from, to]. So a time a runner made up neither wraps
+// when it is encoded nor puts a child outside its run.
 func confine(span *Span, from, to time.Time) {
 	span.Start = earlier(later(span.Start, from), to)
 	span.End = earlier(later(span.End, span.Start), to)
@@ -145,7 +145,7 @@ func stepSpans(trace TraceID, run string, position int, stage runnerv1.StageResu
 }
 
 // maxNameBytes bounds any name a runner reports that becomes part of a span, such as a
-// tool's: the runner's evidence is untrusted, so a name can be huge or hold a secret.
+// tool's. The runner's evidence is untrusted, so a name can be huge or hold a secret.
 const maxNameBytes = 128
 
 // clip cuts on a character boundary.

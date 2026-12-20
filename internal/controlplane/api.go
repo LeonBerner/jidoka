@@ -29,8 +29,8 @@ import (
 
 // mountAPI serves a procedure at /api/jidoka.v1.<Service>/<Method>. Every
 // service goes through requireAccess, so a method the contract gives no access
-// is never served, and every request body is capped at maxRequestBytes, except
-// a StartEval's, which carries a whole factory.
+// is never served. Every request body is capped at maxRequestBytes, except a
+// StartEval's, which carries a whole factory.
 func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount := func(path string, handler http.Handler) {
 		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(role, handler)))
@@ -105,7 +105,7 @@ func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Hand
 		ctx := context.WithValue(withPrincipal(r.Context(), p), requestKey{}, r)
 		if method.IsStreamingServer() {
 			// A stream outlives the check that opened it, so it checks again
-			// before each message: a revoked token, a session that ended or a
+			// before each message. A revoked token, a session that ended or a
 			// user disabled since then ends it.
 			ctx = context.WithValue(ctx, recheckKey{}, func() error {
 				_, status, err := check()

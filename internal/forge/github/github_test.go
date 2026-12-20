@@ -271,8 +271,8 @@ func TestReadsSkipsThePermissionOnAPublicRepository(t *testing.T) {
 	}
 }
 
-// The rules a pull request does not meet are read apart from its merge state,
-// and a failure to read either is an error, never "none".
+// The rules a pull request does not meet are read apart from its merge state.
+// A failure to read either is an error, never "none".
 func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 	check := func(name, bucket string) map[string]string { return map[string]string{"name": name, "bucket": bucket} }
 	for _, test := range []struct {

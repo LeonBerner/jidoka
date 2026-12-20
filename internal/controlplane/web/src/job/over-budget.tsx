@@ -103,8 +103,8 @@ export function dailyLine(over: OverBudget): string {
     : "Run it again tomorrow, or once someone raises the automation’s daily budget.";
 }
 
-// A daily budget is raised where it is set, not on the job, so a job it
-// stopped gets a line saying so in place of the button.
+// A daily budget is raised where it is set, not on the job. So a job that it
+// stopped gets a line that says so in place of the button.
 export function RaiseBudgetButton({ job, over, fromStep = "", primary = false }: { job: Job; over: OverBudget; fromStep?: string; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   if (isDaily(over)) return <p className="text-sm text-pretty text-text-secondary" data-daily-budget>{dailyLine(over)}</p>;
@@ -118,8 +118,8 @@ export function RaiseBudgetButton({ job, over, fromStep = "", primary = false }:
   </Dialog>;
 }
 
-// canRun says the person may run jobs; fromStep is the step the job may carry
-// on from, or empty to run it from the start.
+// canRun says that the person may run jobs. fromStep is the step the job may
+// carry on from, or empty to run it from the start.
 export function OverBudgetPanel({ job, over, canRun, fromStep }: { job: Job; over: OverBudget; canRun: boolean; fromStep: string }) {
   return <section data-over-budget aria-labelledby="over-budget" className="min-w-0 rounded-container border border-(--status-attention) bg-background-surface shadow-(--shadow-low)">
     <header className="flex min-h-(--size-row-default) flex-wrap items-center gap-2 border-b border-border-subtle bg-(--status-attention-tint) px-4 py-2">

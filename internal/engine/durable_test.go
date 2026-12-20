@@ -27,9 +27,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// durableDatabase is a fresh database for durable orchestrators: a SQLite file,
-// or a PostgreSQL schema when TEST_POSTGRES_URL is set, with a schema of its
-// own for DBOS's tables.
+// durableDatabase is a fresh database for durable orchestrators. It is a SQLite
+// file, or a PostgreSQL schema when TEST_POSTGRES_URL is set. It has a schema
+// of its own for DBOS's tables.
 type durableDatabase struct {
 	path, schema string
 }
@@ -189,8 +189,9 @@ func reaches(t *testing.T, e *Engine, jobID string, want jobs.State) jobstore.Jo
 	return job
 }
 
-// waitsAtTheGate waits until the job's workflow has looked at the job waiting
-// at its gate and waits for a wake or the gate's deadline, which DBOS keeps.
+// waitsAtTheGate waits until the job's workflow looked at the job that waits at
+// its gate. The workflow then waits for a wake or the gate's deadline, which
+// DBOS keeps.
 func waitsAtTheGate(t *testing.T, d *Durable, jobID string) {
 	t.Helper()
 	within(t, "the job's workflow to wait at the gate", func() bool {
@@ -320,9 +321,9 @@ func TestADurableGateTimesOutOnceAcrossARestart(t *testing.T) {
 	}
 }
 
-// The run keeps its queue timeout and DBOS keeps the workflow's wait for it, so
-// a leader that starts again fails the job when the run was due: once, and not
-// before, and not a whole timeout after the restart.
+// The run keeps its queue timeout and DBOS keeps the workflow's wait for it. So
+// a leader that starts again fails the job when the run was due. It fails it
+// once, not before, and not a whole timeout after the restart.
 func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
@@ -366,8 +367,8 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	}
 }
 
-// waitsForARunner waits until the job's workflow has queued its run and waits
-// for a wake or the run's queue timeout, which DBOS keeps.
+// waitsForARunner waits until the job's workflow queued its run and waits for a
+// wake or the run's queue timeout, which DBOS keeps.
 func waitsForARunner(t *testing.T, d *Durable, jobID string) {
 	t.Helper()
 	within(t, "the job's workflow to wait for a runner", func() bool {
@@ -428,7 +429,7 @@ func TestCancellingADurableJobStopsItsRunAndEndsItsWorkflow(t *testing.T) {
 }
 
 // A gate approved without a wake, as when a process crashed between the two,
-// still moves on: the workflow looks at its job again after recheck.
+// still moves on. The workflow looks at its job again after recheck.
 func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
@@ -462,9 +463,9 @@ func TestADurableLeaderAdoptsAJobMadeWhileItWasDown(t *testing.T) {
 	}
 }
 
-// Every leader runs DBOS as the same executor, so a new leader, in another
-// process, recovers the workflows of the one before it rather than starting
-// new ones (ADR 0013).
+// Every leader runs DBOS as the same executor. So a new leader, in another
+// process, recovers the workflows of the one before it. It does not start new
+// ones (ADR 0013).
 func TestANewLeaderRecoversTheWorkflowsOfTheLast(t *testing.T) {
 	db := newDurableDatabase(t)
 	first := db.engine(t)
@@ -547,8 +548,9 @@ func TestBackoffDoublesEachFailureUpToTheMost(t *testing.T) {
 	}
 }
 
-// A job awaits something exactly when the jobs store lists it as live, so the
-// supervisor gives a workflow only to jobs whose workflow would not end at once.
+// A job awaits something exactly when the jobs store lists it as live. So the
+// supervisor gives a workflow only to jobs whose workflow would not end at
+// once.
 func TestAJobAwaitsWhatItsStateWaitsFor(t *testing.T) {
 	for _, test := range []struct {
 		state    jobs.State

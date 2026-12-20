@@ -36,16 +36,16 @@ type Automation struct {
 	// and deleted here. An automation from a file changes in its file.
 	Editable bool `protobuf:"varint,4,opt,name=editable,proto3" json:"editable,omitempty"`
 	// last_job is the job the automation started last. It is unset until the
-	// automation has run.
+	// automation runs for the first time.
 	LastJob *LastJob `protobuf:"bytes,5,opt,name=last_job,json=lastJob,proto3" json:"last_job,omitempty"`
-	// created_by is the GitHub login of the person an automation saved in Jidoka
-	// acts for: the person who saved it, or the owner of the token they saved it
-	// with. It is empty for an automation from a file and for one saved with a
+	// created_by is the GitHub login of the person that an automation saved in
+	// Jidoka acts for. That person saved it, or owns the token that saved it. It
+	// is empty for an automation from a file and for one saved with a
 	// token made on the host.
 	CreatedBy string `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	// paused is true while the schedule starts no jobs for the automation,
-	// because the person it acts for is disabled or can no longer start jobs. It
-	// starts them again once that person can. A person can still run it by hand.
+	// paused is true while the schedule starts no jobs for the automation. The
+	// schedule pauses because the person it acts for is disabled or can no longer
+	// start jobs. It starts them again once that person can. A person can still run it by hand.
 	Paused        bool `protobuf:"varint,7,opt,name=paused,proto3" json:"paused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -825,10 +825,10 @@ func (x *PipelineInputValues) GetValues() map[string]string {
 	return nil
 }
 
-// RunAutomationRequest names the automation to run. Every other field is set
-// to change that field for this job; a field left unset keeps what the
-// automation says, and one set to an empty string clears it where an empty
-// value means the pipeline chooses.
+// RunAutomationRequest names the automation to run. A caller sets any other
+// field to change that field for this job. A field left unset keeps what the
+// automation says. A field set to an empty string clears the value, where an
+// empty value means the pipeline chooses.
 type RunAutomationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name is the automation's name.
@@ -973,7 +973,7 @@ func (x *RunAutomationRequest) GetInputs() *PipelineInputValues {
 // RunAutomationResponse is the job the automation started or found.
 type RunAutomationResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job is the job the call started, or the automation's job that had not ended.
+	// job is the job the call started, or the automation's job that did not end.
 	Job *Job `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
 	// created is false when job is one that was already running or queued.
 	Created       bool `protobuf:"varint,2,opt,name=created,proto3" json:"created,omitempty"`

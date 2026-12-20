@@ -35,7 +35,7 @@ type MergeOptions struct {
 	// RequireGate requires a valid merge-gate.json before auto-merging. When
 	// false, a missing one is ignored, while a present one is still enforced.
 	RequireGate bool
-	// Head is the commit the workspace has checked out, which the review
+	// Head is the commit that the workspace checked out, which the review
 	// and merge gate judged. A pull request whose head is another commit
 	// stays open. Empty skips the check.
 	Head  string
@@ -105,8 +105,8 @@ func Merge(ctx context.Context, options MergeOptions) error {
 	return writeResult(options.Control, "Merges once its checks pass: "+pr.URL)
 }
 
-// When the pipeline ran jidoka verify, every formal check must have passed at
-// the workspace's head.
+// When the pipeline ran jidoka verify, every formal check must pass at the
+// workspace's head.
 func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 	request := runnerv1.Ship{WithoutReview: options.WithoutReview}
 	if !options.AutoMerge {

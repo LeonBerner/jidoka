@@ -126,8 +126,8 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.
 	})
 }
 
-// origin is where the job came from, such as web or linear, and link is the URL
-// of the original issue or message, if there is one.
+// origin is where the job came from, such as web or linear. link is the URL of
+// the original issue or message, if there is one.
 type start struct {
 	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, by string
 	parentJobID, mergeSHA                                                    string

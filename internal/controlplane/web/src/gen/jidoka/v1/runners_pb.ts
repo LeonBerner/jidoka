@@ -44,7 +44,7 @@ export type ListRunnersResponse = Message<"jidoka.v1.ListRunnersResponse"> & {
   runners: Runner[];
 
   /**
-   * queue is the runs no runner has taken yet.
+   * queue is the runs that no runner took yet.
    *
    * @generated from field: jidoka.v1.RunQueue queue = 2;
    */
@@ -99,7 +99,7 @@ export type Runner = Message<"jidoka.v1.Runner"> & {
   labels: string[];
 
   /**
-   * probed is true when the runner looked up its harnesses, so a list with no
+   * probed is true when the runner looked up its harnesses. Then a list with no
    * agent harness means it has none, not that it did not say.
    *
    * @generated from field: bool probed = 5;
@@ -115,7 +115,7 @@ export type Runner = Message<"jidoka.v1.Runner"> & {
 
   /**
    * last_contact is when the runner last asked for work or sent a heartbeat. A
-   * runner that has not made contact for 90 seconds is offline.
+   * runner that made no contact for 90 seconds is offline.
    *
    * @generated from field: google.protobuf.Timestamp last_contact = 7;
    */
@@ -153,7 +153,7 @@ export const RunnerSchema: GenMessage<Runner> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runners, 2);
 
 /**
- * RunnerJob is one run a runner is doing, with the step it is on and the last
+ * RunnerJob is one run that a runner holds, with the step it is on and the last
  * action that step's agent named.
  *
  * @generated from message jidoka.v1.RunnerJob
@@ -315,7 +315,7 @@ export const AgentRefSchema: GenMessage<AgentRef> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runners, 4);
 
 /**
- * RunQueue is the runs no runner has taken yet.
+ * RunQueue is the runs that no runner took yet.
  *
  * @generated from message jidoka.v1.RunQueue
  */

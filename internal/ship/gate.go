@@ -163,10 +163,10 @@ func isGateApprovalHeading(heading string) bool {
 // shouldCommentGate reports whether Merge should post nextComment on a pull
 // request that already has comments. Once the latest visible merge-gate
 // comment approved the PR with the same approval outcome, further approved runs
-// (such as PR Steward conflict-resolution retries) stop commenting. Changes in
-// outcome (for example, an approval downgraded to human review or a held PR
-// upgraded to approved) still post, while duplicate comments for the same
-// commit and outcome are skipped.
+// (such as PR Steward conflict-resolution retries) stop commenting. A change in
+// outcome still posts, such as an approval downgraded to human review or a held
+// PR upgraded to approved. Merge skips a duplicate comment for the same commit
+// and outcome.
 func shouldCommentGate(comments []forge.PRComment, nextComment, head string) bool {
 	var latestBody, latestHeading string
 	for i := len(comments) - 1; i >= 0; i-- {

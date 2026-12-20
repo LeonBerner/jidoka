@@ -31,7 +31,7 @@ const (
 	JobState_JOB_STATE_UNSPECIFIED JobState = 0
 	// JOB_STATE_QUEUED means the job waits for a runner to take a run.
 	JobState_JOB_STATE_QUEUED JobState = 1
-	// JOB_STATE_RUNNING means a runner is running the job.
+	// JOB_STATE_RUNNING means a runner runs the job.
 	JobState_JOB_STATE_RUNNING JobState = 2
 	// JOB_STATE_WAITING means the job is paused at an approval gate and needs a
 	// person to approve or deny it.
@@ -105,9 +105,9 @@ type RunState int32
 const (
 	// RUN_STATE_UNSPECIFIED is the zero value. The control plane never sends it.
 	RunState_RUN_STATE_UNSPECIFIED RunState = 0
-	// RUN_STATE_QUEUED means no runner has taken the run yet.
+	// RUN_STATE_QUEUED means no runner took the run yet.
 	RunState_RUN_STATE_QUEUED RunState = 1
-	// RUN_STATE_RUNNING means a runner is running it.
+	// RUN_STATE_RUNNING means a runner runs it.
 	RunState_RUN_STATE_RUNNING RunState = 2
 	// RUN_STATE_WAITING means it stopped at an approval gate.
 	RunState_RUN_STATE_WAITING RunState = 3
@@ -183,9 +183,9 @@ const (
 	// STEP_STATE_UNSPECIFIED means the runner recorded no state for the step, as
 	// with a run from before states were recorded.
 	StepState_STEP_STATE_UNSPECIFIED StepState = 0
-	// STEP_STATE_PENDING means the step has not started and the run is not over.
+	// STEP_STATE_PENDING means the step did not start and the run is not over.
 	StepState_STEP_STATE_PENDING StepState = 1
-	// STEP_STATE_RUNNING means the step is running now.
+	// STEP_STATE_RUNNING means the step runs now.
 	StepState_STEP_STATE_RUNNING StepState = 2
 	// STEP_STATE_SUCCEEDED means the step passed.
 	StepState_STEP_STATE_SUCCEEDED StepState = 3
@@ -393,7 +393,7 @@ func (GateDecision) EnumDescriptor() ([]byte, []int) {
 type PullRequestState int32
 
 const (
-	// PULL_REQUEST_STATE_UNSPECIFIED means Jidoka has not read the state yet.
+	// PULL_REQUEST_STATE_UNSPECIFIED means Jidoka did not read the state yet.
 	PullRequestState_PULL_REQUEST_STATE_UNSPECIFIED PullRequestState = 0
 	// PULL_REQUEST_STATE_OPEN means the pull request is open.
 	PullRequestState_PULL_REQUEST_STATE_OPEN PullRequestState = 1
@@ -693,7 +693,7 @@ const (
 	// JOB_LIST_VIEW_LIST is one page of every matching job, as limit and offset
 	// say.
 	JobListView_JOB_LIST_VIEW_LIST JobListView = 1
-	// JOB_LIST_VIEW_BOARD is every job that has not ended, plus the jobs that
+	// JOB_LIST_VIEW_BOARD is every job that did not end, plus the jobs that
 	// ended last, as done_limit says.
 	JobListView_JOB_LIST_VIEW_BOARD JobListView = 2
 )
@@ -743,9 +743,9 @@ func (JobListView) EnumDescriptor() ([]byte, []int) {
 // an issue of the repository or on a prompt.
 type CreateJobRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// key identifies this request. A retry with the same key and the same kind
-	// of work (a prompt, or an issue_number) gets the same job instead of
-	// starting a second one. It is required, and at most 200 bytes.
+	// key identifies this request. A retry can have the same key and the same
+	// kind of work (a prompt, or an issue_number). Such a retry gets the same job
+	// instead of starting a second one. It is required, and at most 200 bytes.
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// repository is the connected repository to work on, as "owner/name".
 	Repository string `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
@@ -1232,7 +1232,7 @@ type JobCounts struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// queued is the jobs that wait for a runner.
 	Queued int32 `protobuf:"varint,1,opt,name=queued,proto3" json:"queued,omitempty"`
-	// running is the jobs a runner is running.
+	// running is the jobs that a runner runs.
 	Running int32 `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
 	// waiting is the jobs paused at an approval gate.
 	Waiting int32 `protobuf:"varint,3,opt,name=waiting,proto3" json:"waiting,omitempty"`
@@ -1390,8 +1390,8 @@ type GetJobResponse struct {
 	// runs. It is empty when the pipeline no longer exists.
 	Steps []*PipelineStep `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
 	// children are the jobs this job started, such as with a trigger step, and
-	// the jobs they started in turn, each after the job that started it. A job
-	// the caller may not read is left out, with the jobs it started.
+	// the jobs they started in turn. Each comes after the job that started it. A
+	// job the caller may not read is left out, with the jobs it started.
 	Children []*ChildJob `protobuf:"bytes,8,rep,name=children,proto3" json:"children,omitempty"`
 	// deliveries are the messages Jidoka sends outside itself for the job that
 	// are not delivered yet or ended with an error, oldest first. Messages that
@@ -1401,8 +1401,9 @@ type GetJobResponse struct {
 	// It is unset unless the job is queued.
 	Wait *QueueWait `protobuf:"bytes,11,opt,name=wait,proto3" json:"wait,omitempty"`
 	// hold says why the job's pull request waits for a person, in Jidoka's
-	// words: what it said last on the job, when the run that handed the pull
-	// request over or a later look at its checks left it open. It is empty
+	// words. It is what Jidoka said last on the job. Jidoka said it when the run
+	// that handed the pull request over, or a later look at its checks, left the
+	// pull request open. It is empty
 	// unless the pull request waits for a person.
 	Hold          string `protobuf:"bytes,12,opt,name=hold,proto3" json:"hold,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1510,7 +1511,7 @@ type QueueWait struct {
 	// candidate_unread, and project_cap when that holds too. It is empty when
 	// nothing holds the job back, and a runner takes it within seconds.
 	Reasons []*WaitReason `protobuf:"bytes,1,rep,name=reasons,proto3" json:"reasons,omitempty"`
-	// fails_at is when the job fails if no runner has taken its run by then, the
+	// fails_at is when the job fails if no runner took its run by then, the
 	// run's queue timeout. It is unset when the run waits without limit, or no
 	// run is queued yet.
 	FailsAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=fails_at,json=failsAt,proto3" json:"fails_at,omitempty"`
@@ -2096,15 +2097,19 @@ func (x *UsageLimit) GetRetryAt() *timestamppb.Timestamp {
 }
 
 // Delivery is a message Jidoka sends outside itself for a job, such as a
-// comment on its issue, and has not delivered. Jidoka tries again until the
-// target accepts it or says it never will.
+// comment on its issue. Jidoka did not deliver it yet. Jidoka tries again until
+// the target accepts it or says it never will.
 type Delivery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// kind says what the message is: "trigger" starts a linked job, "message" is
-	// a comment on the job's issue, "webhook" is the notify.webhook post,
-	// "tracker" updates the issue tracker and "work" looks whether a linked
-	// job's merge finished the work it is part of. A kind this list does not name is
-	// still sent, as its name.
+	// kind says what the message is:
+	//   - "trigger" starts a linked job.
+	//   - "message" is a comment on the job's issue.
+	//   - "webhook" is the notify.webhook post.
+	//   - "tracker" updates the issue tracker.
+	//   - "work" looks whether a linked job's merge finished the work it is part
+	//     of.
+	//
+	// A kind this list does not name is still sent, as its name.
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// attempts counts the failed attempts so far.
 	Attempts int32 `protobuf:"varint,2,opt,name=attempts,proto3" json:"attempts,omitempty"`
@@ -2665,7 +2670,7 @@ type Gate struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// step is the pipeline step that holds the gate.
 	Step string `protobuf:"bytes,1,opt,name=step,proto3" json:"step,omitempty"`
-	// message asks the approver what they are deciding.
+	// message asks the approver what they decide.
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// details is more for the approver to read, such as the change's diff stat.
 	Details string `protobuf:"bytes,3,opt,name=details,proto3" json:"details,omitempty"`
@@ -2683,8 +2688,8 @@ type Gate struct {
 	// reason is what the decider said about the decision.
 	Reason string `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
 	// triggers are the trigger steps after the gate, up to the next one, that
-	// read the jobs they start from a file, with the jobs each would start. It
-	// is empty when the job does not wait at the gate.
+	// read the jobs they start from a file. Each comes with the jobs it would
+	// start. It is empty when the job does not wait at the gate.
 	Triggers      []*GateTrigger `protobuf:"bytes,10,rep,name=triggers,proto3" json:"triggers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2805,12 +2810,12 @@ type PullRequest struct {
 	// waits_for_checks is true while Jidoka holds the pull request until its
 	// checks pass, to merge it. It is false when a person has to merge it.
 	WaitsForChecks bool `protobuf:"varint,5,opt,name=waits_for_checks,json=waitsForChecks,proto3" json:"waits_for_checks,omitempty"`
-	// merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
-	// GitHub login of the team member who merged it from Jidoka, or their email
-	// when they have no login. Jidoka keeps the member's ID and reads their login
-	// when asked, so it follows a renamed account. It is empty while it is not
-	// merged, for a merge on the forge, which Jidoka cannot attribute, and for a
-	// token that acts for no team member.
+	// merged_by is who merged it. It is "jidoka" when Jidoka merged it itself.
+	// Else it is the GitHub login of the team member who merged it from Jidoka,
+	// or their email when they have no login. Jidoka keeps the member's ID and
+	// reads their login when asked, so it follows a renamed account. It is empty
+	// while it is not merged, and for a token that acts for no team member. It is
+	// also empty for a merge on the forge, which Jidoka cannot attribute.
 	MergedBy      string `protobuf:"bytes,6,opt,name=merged_by,json=mergedBy,proto3" json:"merged_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3081,19 +3086,19 @@ type Run struct {
 	// run that started from the first step.
 	ResumeFromStep string `protobuf:"bytes,12,opt,name=resume_from_step,json=resumeFromStep,proto3" json:"resume_from_step,omitempty"`
 	// cancel_requested is true when someone cancelled the run while it was
-	// running, and it has not stopped yet.
+	// running, and it did not stop yet.
 	CancelRequested bool `protobuf:"varint,13,opt,name=cancel_requested,json=cancelRequested,proto3" json:"cancel_requested,omitempty"`
 	// started_at is when a runner started the run. It is unset while queued.
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	// ended_at is when the run ended. It is unset while the run goes.
 	EndedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
-	// head_sha is set only on a merge gate run: the head of the job's pull
-	// request that the runs before it left, which the run checked out and
-	// judged.
+	// head_sha is set only on a merge gate run. It is the head of the job's pull
+	// request that the runs before it left. The run checked out this head and
+	// judged it.
 	HeadSha string `protobuf:"bytes,16,opt,name=head_sha,json=headSha,proto3" json:"head_sha,omitempty"`
 	// route is how the run's agent said it did its work, from the route.json it
 	// left. It belongs to the run, not to one step. It is unset when the run
-	// left none, or has not ended.
+	// left none, or did not end.
 	Route *RunRoute `protobuf:"bytes,17,opt,name=route,proto3" json:"route,omitempty"`
 	// home_repository is the project's home repository, which the run got a
 	// read-only clone of. It is empty when it got none.
@@ -3267,9 +3272,9 @@ func (x *Run) GetHomeSha() string {
 	return ""
 }
 
-// RunRoute is the route.json a run's agent left: the core skill's playbook it
-// followed and why, the principles that changed a decision, and the checks it
-// ran. The screens it changed are in the pull request. A route.json that is
+// RunRoute is the route.json a run's agent left. It names the core skill's
+// playbook that the agent followed and why. It also names the principles that
+// changed a decision, and the checks that the agent ran. The screens it changed are in the pull request. A route.json that is
 // not valid leaves only invalid.
 type RunRoute struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3635,9 +3640,9 @@ func (x *StepResult) GetRepeats() []*ToolRepeat {
 	return nil
 }
 
-// ToolRepeat is a tool call an agent made count times with the same input and
-// got the same result each time, other calls in between aside. It is reported
-// after 3 failures in a row or 10 successes.
+// ToolRepeat is a tool call an agent made count times with the same input. The
+// call got the same result each time, other calls in between aside. It is
+// reported after 3 failures in a row or 10 successes.
 type ToolRepeat struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// tool is the tool's name, as the harness names it.
@@ -3893,7 +3898,7 @@ type ChildJob struct {
 	// unset when the pull request is not open, and when the forge did not say.
 	Checks *ChecksSummary `protobuf:"bytes,15,opt,name=checks,proto3" json:"checks,omitempty"`
 	// later are the jobs the child's plan starts when its pull request opens or
-	// merges, and that have not started.
+	// merges, and that did not start.
 	Later         []*LaterJob `protobuf:"bytes,16,rep,name=later,proto3" json:"later,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4182,7 +4187,7 @@ func (x *LaterJob) GetWillNotStart() string {
 }
 
 // GateTrigger is a trigger step after a gate that reads the jobs it starts from
-// a file, with those jobs as the file stood when the run paused at the gate.
+// a file. It has those jobs as the file stood when the run paused at the gate.
 type GateTrigger struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// step is the trigger step.
@@ -4191,7 +4196,7 @@ type GateTrigger struct {
 	From string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
 	// jobs are the file's entries.
 	Jobs []*PlannedJob `protobuf:"bytes,3,rep,name=jobs,proto3" json:"jobs,omitempty"`
-	// missing is true when no step had written the file when the run paused,
+	// missing is true when no step wrote the file before the run paused,
 	// so the gate cannot show what the step starts.
 	Missing bool `protobuf:"varint,4,opt,name=missing,proto3" json:"missing,omitempty"`
 	// invalid says why the step would fail on the file. It is empty when the
@@ -4267,7 +4272,7 @@ func (x *GateTrigger) GetInvalid() string {
 }
 
 // PlannedJob is one entry of a trigger step's file: a linked job the step asks
-// for, with the ones it starts when its pull request opens or merges.
+// for. It has the jobs that it starts when its pull request opens or merges.
 type PlannedJob struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// repo is the repository the job works on, as the file names it.
@@ -5242,7 +5247,7 @@ type WatchJobRequest struct {
 	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// since_seq is the seq of the last event the client has. The stream sends
 	// every event after it. Left out, the stream sends only events written after
-	// it starts watching; 0 sends the whole log.
+	// it starts to watch. 0 sends the whole log.
 	SinceSeq      *int64 `protobuf:"varint,2,opt,name=since_seq,json=sinceSeq,proto3,oneof" json:"since_seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5296,7 +5301,7 @@ func (x *WatchJobRequest) GetSinceSeq() int64 {
 // has neither, or a heartbeat.
 type WatchJobResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// seq is the seq of the last event the stream has sent, or, in the first
+	// seq is the seq of the last event the stream sent, or, in the first
 	// message, the one it starts after. Reconnect with it as since_seq.
 	Seq int64 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
 	// event is the job's next event, with seq as its seq.

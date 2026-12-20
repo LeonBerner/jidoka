@@ -18,8 +18,8 @@ import (
 // header it sets on each request. No session stands behind it.
 const authMethodProxy = "proxy"
 
-// proxyClaim is who the proxy in front says sent a request: every value of
-// auth.proxy.header, on a request that came from a trusted proxy with its
+// proxyClaim is who the proxy in front says sent a request. It is every value
+// of auth.proxy.header, on a request that came from a trusted proxy with its
 // secret.
 type proxyClaim []string
 
@@ -29,9 +29,10 @@ type proxyClaimKey struct{}
 // request, so no handler reads either. The header counts only on a request
 // that carries the proxy's secret, and from an address in
 // server.trusted_proxies when that lists any.
-// The address alone proves nothing: whatever shares it connects from it too,
-// such as an agent's step on the same machine, or a peer that the software in
-// front forwards to loopback. A header that counts goes on in the request's
+//
+// The address alone proves nothing. Whatever shares it connects from it too.
+// Examples are an agent's step on the same machine, or a peer that the
+// software in front forwards to loopback. A header that counts goes on in the request's
 // context, for authenticateRequest. One from any other sender is dropped and
 // audited, since only someone who went around the proxy sends it.
 func (s *Server) proxyHeaders(next http.Handler) http.Handler {
@@ -63,11 +64,12 @@ func (s *Server) proxyHeaders(next http.Handler) http.Handler {
 }
 
 // senderRefusal says why a request that names a person in auth.proxy.header
-// did not come from the proxy, or "" when it did: with the proxy's secret,
-// once, and from an address in server.trusted_proxies when that lists any.
-// The secret alone proves the proxy, so a proxy on Jidoka's own machine can
-// leave server.trusted_proxies empty, and X-Forwarded-For from loopback, which
-// every local process can send, is never believed.
+// did not come from the proxy, or "" when it did. A request from the proxy
+// carries the proxy's secret, once. It also comes from an address in
+// server.trusted_proxies when that lists any. The secret alone proves the
+// proxy. So a proxy on Jidoka's own machine can leave server.trusted_proxies
+// empty, and Jidoka never believes X-Forwarded-For from loopback, which every
+// local process can send.
 func senderRefusal(cfg config.Config, remoteAddr string, secrets []string) string {
 	if trusted := cfg.Server.TrustedProxies; len(trusted) > 0 {
 		peer, err := netip.ParseAddrPort(remoteAddr)
@@ -90,8 +92,8 @@ func sameSecret(sent, want string) bool {
 
 // proxySignInWarning warns at start when proxy sign-in takes the secret alone
 // while Jidoka listens beyond loopback. That is right for a proxy on this
-// machine, but a proxy on another machine should also be named in
-// server.trusted_proxies, so a leaked secret is not enough from any address
+// machine. A proxy on another machine should also be named in
+// server.trusted_proxies. Then a leaked secret is not enough from any address
 // that reaches the port.
 func proxySignInWarning(cfg config.Config) string {
 	if !cfg.Auth.Proxy.Enabled() || len(cfg.Server.TrustedProxies) > 0 || isLoopbackListen(cfg.Server.Listen) {
@@ -118,9 +120,9 @@ type proxyRefusal struct {
 func (r proxyRefusal) Error() string { return r.text }
 
 // proxyMember is the member the proxy named in claim. A person the proxy names
-// is that member or nobody: one who is not a member, or is turned off, is
-// refused even when the browser also holds a session, which on a shared
-// browser can be someone else's. Each refusal is audited.
+// is that member or nobody. One who is not a member, or is turned off, is
+// refused even when the browser also holds a session. On a shared browser, that
+// session can be someone else's. Each refusal is audited.
 func (s *Server) proxyMember(r *http.Request, claim proxyClaim) (Principal, int, error) {
 	user, refusal, err := s.findProxyMember(r.Context(), s.state().config.Auth, claim)
 	if err != nil {
@@ -178,8 +180,8 @@ func (s *Server) findProxyMember(ctx context.Context, auth config.Auth, claim pr
 }
 
 // notAMember tells a person the proxy signed in as value that no member has
-// it, and how they become one: an invite, accepted with GitHub, which is how
-// Jidoka learns a member's GitHub user ID and email.
+// it. It also tells them how they become one: an invite, accepted with GitHub.
+// That is how Jidoka learns a member's GitHub user ID and email.
 func notAMember(auth config.Auth, value string) string {
 	text := fmt.Sprintf("The proxy in front of Jidoka signed you in as %s, and no member of this Jidoka has that %s.", value, matchNoun[auth.Proxy.Match])
 	if auth.Proxy.Match == config.MatchEmail {

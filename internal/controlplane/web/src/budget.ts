@@ -5,7 +5,7 @@ export type BudgetFields = { tokens: string; usd: string };
 
 export type BudgetInit = { tokens?: bigint; usd?: number };
 
-// toBudget reads a budget's fields, of which one at least is set; a field left
+// toBudget reads a budget's fields, of which one at least is set. A field left
 // empty leaves that unit unset. It says what is wrong with a field it cannot read.
 export function toBudget(tokens: string, usd: string): { budget?: BudgetInit; problem?: string } {
   const budget: BudgetInit = {};

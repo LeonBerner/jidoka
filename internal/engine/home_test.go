@@ -85,8 +85,8 @@ func (r *refusesHome) Check(_ context.Context, request access.Request) error {
 	return nil
 }
 
-// Text from the home can end up in what a job writes, so a job for someone who
-// may not read it does not start, and a run stops when they may no longer.
+// Text from the home can end up in what a job writes. So a job for someone who
+// may not read it does not start. A run stops when they may no longer read it.
 func TestNobodyGetsAHomeTheyMayNotRead(t *testing.T) {
 	refusal := &access.Refusal{Request: access.Request{Action: "go on with a job", Repo: "owner/home", Reads: true}, Reason: "alice has no access to it"}
 	e := newEngine(t)
@@ -175,7 +175,7 @@ func TestAStepsFreshTokensIncludeTheHomes(t *testing.T) {
 }
 
 // An eval job reads the home as the job it replays did, and nothing when that
-// job had none: a later commit could describe the change it is to make. Neither
+// job had none. A later commit could describe the change it is to make. Neither
 // job's merge gate run gets the home.
 func TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone(t *testing.T) {
 	for _, had := range []bool{true, false} {

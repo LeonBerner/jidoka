@@ -36,7 +36,7 @@ type stream struct {
 	// session in its place.
 	dialing chan struct{}
 	live    *session
-	// worked says a session has opened, so the control plane holds streams.
+	// worked says a session opened, so the control plane holds streams.
 	worked atomic.Bool
 }
 
@@ -99,7 +99,7 @@ func (s *stream) open(ctx context.Context) (*session, error) {
 		waiting: map[ackKey]chan runnerv1.Ack{},
 	}
 	// A cancelled context alone does not end a stream whose request is still
-	// open; closing both sides does.
+	// open. Closing both sides does.
 	context.AfterFunc(sessionContext, func() {
 		_ = live.bidi.CloseRequest()
 		_ = live.bidi.CloseResponse()
@@ -136,8 +136,9 @@ func (s *session) greet(hello runnerv1.Hello) (*runnerv1.ControlMessage, error) 
 	return s.bidi.Receive()
 }
 
-// read hands on each message until the stream ends: a run to the slot that
-// waits for it, a Cancel to stop and an Ack to the call that waits for it.
+// read hands on each message until the stream ends. It hands a run to the
+// slot that waits for it, a Cancel to stop and an Ack to the call that waits
+// for it.
 func (s *session) read(stop func(string), ended func(error)) {
 	for {
 		message, err := s.bidi.Receive()

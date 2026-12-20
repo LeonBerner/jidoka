@@ -7,7 +7,7 @@ import (
 )
 
 // DeliverWork looks, after a linked job's pull request merged, whether that was
-// the last part of its work, and then owes the work's issue one comment with
+// the last part of its work. Then it owes the work's issue one comment with
 // every pull request. Its payload is a WorkMerged.
 const DeliverWork = "work"
 
@@ -23,8 +23,9 @@ func workMerged(job Job) outbound {
 }
 
 // ForgeIssue is the issue on a forge that job works on, by its repository and
-// number, or false when it works on none there: an issue number, or a
-// tracker's issue that a forge holds, as a github or forgejo key names it. An
+// number, or false when it works on none there. Such an issue is an issue
+// number, or a tracker's issue that a forge holds, as a github or forgejo key
+// names it. An
 // eval job works on none.
 func (s *Store) ForgeIssue(ctx context.Context, job Job) (string, int, bool, error) {
 	switch {

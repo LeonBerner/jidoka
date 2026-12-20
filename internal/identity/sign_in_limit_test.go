@@ -54,7 +54,7 @@ func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 
 // Two processes on one database share one limit on a client's attempts to sign
 // in, so a tier of replicas does not multiply it. The client earns an attempt
-// back each interval, and pruning forgets a client once it has earned back all.
+// back each interval, and pruning forgets a client once it earns back all.
 func TestTheSignInLimitHoldsAcrossProcesses(t *testing.T) {
 	first := openStore(t)
 	second := New(first.db, &fleet{})

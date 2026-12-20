@@ -13,8 +13,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/metrics"
 )
 
-// requestBuckets reach from a read the database answers at once to a call
-// that waits on a forge, or an Exchange that waits for a run.
+// requestBuckets reach from a read the database answers at once to a slow
+// call. The slow call waits on a forge, or it is an Exchange that waits for a
+// run.
 var requestBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
 
 // ingestBuckets reach from a commit to the seconds a busy database can hold
@@ -107,7 +108,7 @@ func procedure(method protoreflect.MethodDescriptor) string {
 
 type callCodeKey struct{}
 
-// callCode is where a call's Connect code is kept for timed to read: the
+// callCode is where a call's Connect code is kept for timed to read. The
 // interceptor sets it, or the check that refuses the call before Connect.
 type callCode struct {
 	mu   sync.Mutex
@@ -134,8 +135,9 @@ func refusedWith(ctx context.Context, status int) {
 }
 
 // timed records how long a unary call took and the code it ended with. A
-// call Connect refused before its handler ran, such as one whose body does
-// not parse, has no code from the handler and counts as unknown.
+// call that Connect refused before its handler ran has no code from the
+// handler and counts as unknown. An example is a call whose body does not
+// parse.
 func (s *Server) timed(method string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		code := &callCode{}

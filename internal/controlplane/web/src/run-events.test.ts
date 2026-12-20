@@ -1,5 +1,5 @@
-// The control plane here pages events the way the real one does: 128 to a page, and
-// an empty page that answers with the cursor it was asked from.
+// The control plane here pages events the way the real one does. It puts 128 to a
+// page, and ends with an empty page that answers with the cursor it was asked from.
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { useRunsEvents } from "@/job/use-runs-events";

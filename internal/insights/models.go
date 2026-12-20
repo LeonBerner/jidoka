@@ -109,8 +109,8 @@ func uniqueModels(agents []runnerv1.Agent) []modelKey {
 	return unique
 }
 
-// When a single stage ran multiple distinct (harness, model) pairs, its tokens and cost are split
-// evenly across them so totals across models are never double-counted.
+// When a single stage ran multiple distinct (harness, model) pairs, countModels splits its tokens
+// and cost evenly across them. So totals across models are never double-counted.
 func (b *builder) countModels() {
 	overall := map[modelKey]*modelAccum{}
 	byStep := map[modelKey]*modelAccum{}

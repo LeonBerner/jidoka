@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { andon, type AndonState } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 
-// A queued step has not started, so its lamp stays dark: a hairline outline.
+// A queued step did not start, so its lamp stays dark: a hairline outline.
 const lamps: Record<AndonState, string> = {
   stopped: "bg-(--status-stopped)",
   attention: "bg-(--status-attention)",
@@ -12,9 +12,10 @@ const lamps: Record<AndonState, string> = {
   cancelled: "bg-(--status-cancelled)",
 };
 
-// The words beside a lamp take the state's text colour where a person should
-// look, the secondary ink for finished work, and the tertiary ink for work that
-// waits or was stopped on purpose.
+// The words beside a lamp take these colours:
+//   - the state's text colour where a person should look
+//   - the secondary ink for finished work
+//   - the tertiary ink for work that waits or was stopped on purpose
 const labels: Record<AndonState, string> = {
   stopped: "text-(--status-stopped-fg)",
   attention: "text-(--status-attention-fg)",

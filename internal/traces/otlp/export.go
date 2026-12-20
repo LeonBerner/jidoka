@@ -107,8 +107,9 @@ func parseHeaders(text string) (http.Header, error) {
 }
 
 // Export sends spans in one request. A nil error means the collector took them. An error
-// that wraps traces.ErrPermanent says the same spans will never be taken: they cannot be
-// encoded, or the collector refused them with a client error that is not a request to wait.
+// that wraps traces.ErrPermanent says that the collector will never take the same spans.
+// Either they cannot be encoded, or the collector refused them with a client error that is
+// not a request to wait.
 func (e *Exporter) Export(ctx context.Context, spans []traces.Span) error {
 	if len(spans) == 0 {
 		return nil

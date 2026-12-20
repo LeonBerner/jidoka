@@ -1,7 +1,7 @@
 // Package database opens the one database every module shares and migrates it.
-// It owns the leader leases and no table of any module: modules own their
+// It owns the leader leases and no table of any module. Modules own their
 // tables and run their generated queries on a DB's pool or on a transaction
-// it hands out.
+// that it hands out.
 package database
 
 import (
@@ -55,10 +55,10 @@ func openSQLite(path string) (*DB, error) {
 	// The pragmas go in the DSN so that each connection sets them before any
 	// transaction: SQLite ignores foreign_keys inside one.
 	//
-	// _txlock=immediate takes the write lock when a transaction begins. A
-	// deferred transaction that reads and then writes cannot wait for the lock
-	// when another process wrote in between: SQLite returns SQLITE_BUSY at
-	// once, without busy_timeout. Jidoka's CLI commands write to the same file
+	// _txlock=immediate takes the write lock when a transaction begins. If
+	// another process wrote in between, a deferred transaction that reads and
+	// then writes cannot wait for the lock. SQLite returns SQLITE_BUSY at once,
+	// without busy_timeout. Jidoka's CLI commands write to the same file
 	// as a running control plane, so they would fail at random.
 	db, err := sql.Open("sqlite", path+"?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
 	if err != nil {
@@ -76,8 +76,8 @@ func openSQLite(path string) (*DB, error) {
 }
 
 // restrictSQLiteFiles makes the database at path, and the -wal and -shm files
-// beside it, readable and writable only by their owner, since they hold tokens
-// and every job. SQLite gives a -wal or -shm file it makes the database's mode,
+// beside it, readable and writable only by their owner. These files hold
+// tokens and every job. SQLite gives a -wal or -shm file it makes the database's mode,
 // so the database is made before SQLite opens it.
 func restrictSQLiteFiles(path string) error {
 	file, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600)

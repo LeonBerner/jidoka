@@ -22,12 +22,14 @@ func stoppedByLimit(e RunEnded) bool {
 }
 
 // waitOutLimit is the end of a run a usage limit stopped, when the job's
-// UsageLimit policy lets it wait: the job works on, holding no runner, and its
-// next run starts once the limit has reset. It resumes at the step that hit
-// the limit, from the checkpoint the run saved there, with the run timeout
-// that was left. Without a checkpoint it runs the run that ended again, as a
-// retry does. As a retry, it drops no checkpoint. It returns false when the job has waited as often as the policy
-// allows, or the limit resets later than its MaxWait.
+// UsageLimit policy lets it wait. The job works on and holds no runner. Its
+// next run starts once the limit resets. It resumes at the step that hit the
+// limit, from the checkpoint the run saved there, with the run timeout that
+// was left. Without a checkpoint it runs the run that ended again, as a retry
+// does. As a retry, it drops no checkpoint.
+//
+// It returns false when the job already waited as often as the policy allows,
+// or the limit resets later than its MaxWait.
 func waitOutLimit(job Job, e RunEnded, now time.Time) (Job, []Effect, bool) {
 	policy, limit := e.Retry[UsageLimit], *e.UsageLimit
 	if job.Retried[UsageLimit] >= policy.Retries || limit.ResetsAt.Sub(now) > policy.MaxWait {

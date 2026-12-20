@@ -68,7 +68,7 @@ function agentSteps(agent: Pick<Agent, "uses">): AgentSteps[] {
 
 const useKey = (step: string, harness: string, model: string) => `${step}\u0000${harness}\u0000${model}`;
 
-// GetStats counts a step by its name, so two pipelines that run the agent in a
+// GetStats counts a step by its name. So two pipelines that run the agent in a
 // step of the same name are one entry, counted once.
 function agentFigures(agent: Pick<Agent, "uses">, modelSteps: ModelStats[]): AgentFigures {
   const uses = new Set(agent.uses.map(use => useKey(use.step, use.harness, use.model)));
@@ -83,15 +83,16 @@ function agentFigures(agent: Pick<Agent, "uses">, modelSteps: ModelStats[]): Age
 
 type Spend = { costUsd: number; hasCost: boolean; costUnknown: number };
 
-// "$3.34", with a "+" when some runs reported no cost, "Not reported" when none
-// did, and "None yet" when there is nothing to share it out over.
+// costPer gives a cost such as "$3.34", with a "+" when some runs reported no
+// cost. It gives "Not reported" when none did, and "None yet" when there is
+// nothing to share it out over.
 function costPer(spend: Spend | undefined, count: number): string {
   if (!spend || !count) return "None yet";
   if (!spend.hasCost && !spend.costUsd) return "Not reported";
   return `${formatUSD(spend.costUsd / count)}${spend.costUnknown > 0 ? "+" : ""}`;
 }
 
-// An agent step runs one agent directly; a script_agent step runs a shell
+// An agent step runs one agent directly. A script_agent step runs a shell
 // script that invokes agents.
 export type StepKind = "gate" | "trigger" | "agent" | "script_agent" | "shell";
 
@@ -155,8 +156,8 @@ export function factoryFilesLine(files: number): string {
 }
 
 // Any page of the Factory shows the factory directory's changes while a file
-// differs or the directory does not load, and a pipeline's page only while they
-// touch that pipeline.
+// differs or the directory does not load. A pipeline's page shows them only
+// while they touch that pipeline.
 export function showsFactoryChanges(changes: GetFactoryChangesResponse | undefined, pipeline?: string): changes is GetFactoryChangesResponse {
   if (!changes || (!changes.files.length && !changes.problem)) return false;
   return pipeline === undefined || changes.pipelines.includes(pipeline);

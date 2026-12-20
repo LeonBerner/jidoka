@@ -147,10 +147,10 @@ var errLongList = errors.New("the list is longer than Jidoka reads")
 
 // list reads a list page by page until a page comes back empty, and stops
 // early once done says it has what it needs. A short page does not end the
-// list: a Forgejo may hold fewer items to a page than Jidoka asks for (its
-// MAX_RESPONSE_ITEMS), and Forgejo v11 leaves entries out of a timeline page
-// after cutting it. With maxPages positive, a list that goes on past maxPages
-// pages returns errLongList.
+// list, for two reasons. A Forgejo may hold fewer items to a page than Jidoka
+// asks for (its MAX_RESPONSE_ITEMS). Forgejo v11 leaves entries out of a
+// timeline page after it cuts the page. With maxPages positive, a list that
+// goes on past maxPages pages returns errLongList.
 func list[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, done func(T) bool) ([]T, error) {
 	query = cloneQuery(query)
 	query.Set("limit", strconv.Itoa(pageSize))
@@ -328,14 +328,14 @@ func (p pull) fromFork() bool { return p.Head.RepoID != p.Base.RepoID }
 
 // branchPull finds the pull request from branch in the repository itself:
 // the open one, or otherwise the newest. It is nil when there is none.
-// Forgejo after v15 filters by head; an older one sends every pull request,
-// so each is checked here too.
+// Forgejo after v15 filters by head. An older one sends every pull request,
+// so branchPull checks each one too.
 func (c *client) branchPull(ctx context.Context, repo forge.RepoRef, name string) (*pull, error) {
 	mine := func(p pull) bool { return p.Head.Ref == name && !p.fromFork() }
 	for _, state := range []string{"open", "closed"} {
 		query := url.Values{"state": {state}, "head": {name}, "sort": {"recentupdate"}}
 		// Open pull requests are few, so all are read. Closed ones can be
-		// many; the branch's newest was updated recently, so a few pages
+		// many. The branch's newest was updated recently, so a few pages
 		// are enough.
 		maxPages := 0
 		if state == "closed" {

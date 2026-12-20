@@ -11,10 +11,14 @@ import (
 )
 
 // defaultRetry is how a job retries after each kind of failure its pipeline's
-// retry: block leaves out: twice after a lost runner, so it runs three times
-// in all, 10 s and then 20 s apart, never after a failed run, twice for a
-// review bot, and three times for a usage limit that resets within a day. PR
-// Steward's retries after a failed check come from github.steward_retries,
+// retry: block leaves out:
+//   - twice after a lost runner, so it runs three times in all, 10 s and then
+//     20 s apart
+//   - never after a failed run
+//   - twice for a review bot
+//   - three times for a usage limit that resets within a day
+//
+// PR Steward's retries after a failed check come from github.steward_retries,
 // which is live, so they are not here.
 var defaultRetry = jobs.RetryPolicies{
 	jobs.RunnerLost:      {Retries: 2, Backoff: 10 * time.Second},
@@ -23,9 +27,9 @@ var defaultRetry = jobs.RetryPolicies{
 	jobs.UsageLimit:      {Retries: 3, MaxWait: 24 * time.Hour},
 }
 
-// retryPolicies is how a job of pipeline retries in fac: as the pipeline's
-// retry: block says, and otherwise as defaultRetry does, with stewardRetries
-// for checks that fail.
+// retryPolicies is how a job of pipeline retries in fac. It retries as the
+// pipeline's retry: block says, and otherwise as defaultRetry does. It uses
+// stewardRetries for checks that fail.
 func retryPolicies(fac *factory.Factory, pipeline string, stewardRetries int) jobs.RetryPolicies {
 	policies := defaultRetry
 	policies[jobs.ChecksFailed].Retries = stewardRetries

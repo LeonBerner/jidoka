@@ -134,8 +134,8 @@ func TestALocalRunnerOffersTheACPProgramsOnItsPath(t *testing.T) {
 	}
 }
 
-// A step that runs as the runner's own user can read what the runner holds,
-// so a local runner with neither a sandbox nor step users says so.
+// A step that runs as the runner's own user can read what the runner holds.
+// So a local runner with neither a sandbox nor step users says so.
 func TestALocalRunnerWarnsWhenStepsCanReadItsCredentials(t *testing.T) {
 	for name, test := range map[string]struct {
 		change func(*config.Runner)

@@ -46,7 +46,8 @@ func ParseIsolation(name string) (Isolation, error) {
 }
 
 // Covers reports whether this level isolates a run at least as strongly as
-// need, so a runner that gives it may take a run that needs need.
+// need. If it does, a runner that gives this level may take a run that needs
+// need.
 func (have Isolation) Covers(need Isolation) bool { return have >= need }
 
 func (i Isolation) String() string {

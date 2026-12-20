@@ -61,8 +61,9 @@ func warmRequest(commit, setup string) runnerv1.RunRequest {
 	return request
 }
 
-// inPlace runs a setup on this machine as a run of its step in root, with
-// nothing from the environment but PATH, as an unsandboxed local runner does.
+// inPlace runs a setup on this machine as a run of its step in root. As an
+// unsandboxed local runner does, it takes nothing from the environment but
+// PATH.
 func inPlace(ctx context.Context, root string, setup runnerv1.RunRequest) RunResult {
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: setup, Root: root, Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home")})
 	if err != nil {

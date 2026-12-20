@@ -16,9 +16,9 @@ func (c ProjectCaps) Of(repo string) (int, bool) {
 	return limit, ok
 }
 
-// PlaceWait is a project cap a job waits for: the job holds none of its
-// project's places, and the project's jobs hold Held of them, as many as its
-// Cap or more.
+// PlaceWait is a project cap a job waits for. The job holds none of its
+// project's places. The project's jobs hold Held of them, as many as its Cap
+// or more.
 type PlaceWait struct {
 	Repo string
 	Cap  int

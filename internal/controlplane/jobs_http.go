@@ -304,7 +304,7 @@ func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
 }
 
 // While the job's latest run is queued or running, its factory is the one the
-// run was queued with, so a reload does not change the pipeline drawn for it.
+// run was queued with. So a reload does not change the pipeline drawn for it.
 func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) *factory.Factory {
 	if s.engine != nil && job.State == jobs.Working && len(history) > 0 {
 		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {

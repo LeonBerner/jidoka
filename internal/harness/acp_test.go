@@ -62,14 +62,20 @@ type received struct {
 
 // playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
 // the turn "end_turn" runs two commands, one of which fails, and recalls a
-// memory. "max_tokens" stops short, "no_model" offers no model to choose and
-// no effort, "late_effort" offers an effort only once a model is set, "old" is
-// a version that cannot finish a turn with an advisor, "hang" answers the task only once it is cancelled, and a model named
-// "nonsense" is refused. The other turns support ACP in part: "silent"
-// reports no usage, "allow_always" and "rejects" offer only those
-// permissions, "needs_fs" fails without the client's files, and "auth" needs
-// a sign-in. "background" ends its turn with a background command still
-// running, when the client asked to hear of such work.
+// memory. Some turns act in other ways:
+//   - "max_tokens" stops short.
+//   - "no_model" offers no model to choose and no effort.
+//   - "late_effort" offers an effort only once a model is set.
+//   - "old" is a version that cannot finish a turn with an advisor.
+//   - "hang" answers the task only once it is cancelled.
+//
+// A model named "nonsense" is refused. The other turns support ACP in part:
+//   - "silent" reports no usage.
+//   - "allow_always" and "rejects" offer only those permissions.
+//   - "needs_fs" fails without the client's files.
+//   - "auth" needs a sign-in.
+//   - "background" ends its turn with a background command that still runs,
+//     when the client asked to hear of such work.
 func playACPAgent(turn, logPath string) int {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
 	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE"), BackgroundWait: os.Getenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS")}
@@ -224,7 +230,7 @@ func playACPAgent(turn, logPath string) int {
 				answer(`{"stopReason":"end_turn"}`)
 				continue
 			case "background":
-				// A dev server still runs at the end of the turn; a build ended.
+				// A dev server still runs at the end of the turn. A build ended.
 				if got.AsyncTasks {
 					update(`{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Bash","kind":"execute","title":"npm run dev","status":"pending","rawInput":{"command":"npm run dev","run_in_background":true}}`)
 					update(`{"sessionUpdate":"async_task_spawned","asyncTaskId":"b1","name":"Start the dev server","taskType":"shell","description":"Start the dev server","showInTranscript":true,"canStop":true,"toolCallId":"t1"}`)
@@ -333,8 +339,8 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	}
 	cwd, _ := os.Getwd()
 	// The adapter runs the runner's Claude Code with only the runner's own
-	// settings and no ceiling on its wait for background work, the
-	// instructions add to its own, the agent may do what it asks to only
+	// settings and no ceiling on its wait for background work. The
+	// instructions add to its own. The agent may do what it asks to only
 	// once, and it gets no file from Jidoka.
 	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", Disallowed: "ScheduleWakeup,CronCreate", BackgroundWait: "0", AsyncTasks: true}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
@@ -406,8 +412,9 @@ func TestAgentFailsOnAModelItCannotSet(t *testing.T) {
 	}
 }
 
-// A turn that stops short fails the step, shows the end of what the adapter
-// logged, and names what the agent asked for that Jidoka does not offer.
+// A turn that stops short fails the step and shows the end of what the
+// adapter logged. It names what the agent asked for that Jidoka does not
+// offer.
 func TestAgentFailsATurnThatStopsShort(t *testing.T) {
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "max_tokens")
 	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it asked for "fs/read_text_file", which Jidoka does not offer`) {
@@ -463,8 +470,8 @@ func acpAgent(t *testing.T, args, model string) (Agent, string) {
 // instructions come first in the prompt, with no Claude Code options. An
 // agent that reports no usage records the model it ran and an unknown cost,
 // never a cost of nothing, and its log says so. A call shows under the title
-// it runs with, not the one it had while pending, and updates the client does
-// not know show no line.
+// it runs with, not the one it had while pending. Updates the client does not
+// know show no line.
 func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
 	agent, program := acpAgent(t, "acp --stdio", "")
 	result, err := acpRun(t, agent, "silent")
@@ -504,9 +511,9 @@ func TestAnACPAgentWithoutAModelRunsOnlyAFileWithoutOne(t *testing.T) {
 	}
 }
 
-// A headless agent is allowed what it asks for once, always only when it
-// offers nothing else, and never rejected: with only rejects offered, the call
-// is cancelled and the turn goes on.
+// A headless agent is allowed what it asks for once, and always only when it
+// offers nothing else. It is never rejected. With only rejects offered, the
+// call is cancelled and the turn goes on.
 func TestAgentAllowsAlwaysOnlyWhenItIsAllThatIsOffered(t *testing.T) {
 	agent, _ := acpAgent(t, "acp", "")
 	for turn, want := range map[string]string{"allow_always": "allow-always", "rejects": "cancelled"} {
@@ -584,9 +591,9 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 	}
 }
 
-// Claude Code waits on background work as long as the step lets it, and a
-// command still running when the turn ends dies with the adapter: a dev
-// server left running is normal, so the step passes and the log names it.
+// Claude Code waits on background work as long as the step lets it. A command
+// that still runs when the turn ends dies with the adapter. A dev server that
+// still runs then is normal, so the step passes and the log names it.
 func TestACPNamesBackgroundCommandsCutOffAtTheEndOfTheTurn(t *testing.T) {
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "background")
 	if err != nil || result.code != 0 {

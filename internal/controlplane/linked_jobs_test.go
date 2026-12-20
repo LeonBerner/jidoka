@@ -41,8 +41,8 @@ func (f *fixture) endAs(t *testing.T, jobID string, end jobstest.RunEnd) {
 }
 
 // A job's page lists every job of its work, each after the job that started
-// it, with its repository, pull request and checks, and the jobs still to start
-// with what they wait for.
+// it. Each has its repository, pull request and checks. The page also lists the
+// jobs still to start, with what they wait for.
 func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
 	f := newFixture(t)
 	fake := forgetest.New()

@@ -39,7 +39,7 @@ func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
 	}
 }
 
-// An eval job's clone ends at its base commit, so a step that only runs an
+// An eval job's clone ends at its base commit. So a step that only runs an
 // agent gets no forge token to fetch what came after. A step that also
 // pushes keeps it, and so does the agent step of a job with no fixed base.
 func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
@@ -75,9 +75,9 @@ func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
 	}
 }
 
-// An agent: step gets the token that only reads in place of the run's, and a
-// step that also pushes keeps the run's, with the one for its agent beside it,
-// for jidoka agent to swap in. An eval job's agent gets neither.
+// An agent: step gets the token that only reads in place of the run's. A step
+// that also pushes keeps the run's, with the one for its agent beside it, for
+// jidoka agent to swap in. An eval job's agent gets neither.
 func TestAnAgentStepGetsTheTokenThatOnlyReads(t *testing.T) {
 	jidoka := filepath.Join(t.TempDir(), "jidoka")
 	if err := os.WriteFile(jidoka, []byte("#!/bin/sh\nenv > \"$JIDOKA_DIR/$1-$2.env\"\n"), 0o700); err != nil {

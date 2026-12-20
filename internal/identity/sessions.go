@@ -17,7 +17,7 @@ const (
 
 	// SessionIdleTTL starts again each time the session is used.
 	SessionIdleTTL = 7 * 24 * time.Hour
-	// SessionAbsoluteTTL ends a session however much it is used.
+	// SessionAbsoluteTTL ends a session no matter how much the user uses it.
 	SessionAbsoluteTTL    = 30 * 24 * time.Hour
 	sessionPruneRetention = 30 * 24 * time.Hour
 

@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// A panel never holds another panel; a second group inside it is a
+// A panel never holds another panel. A second group inside it is a
 // PanelSection. titleId names the heading when something else points at it.
 export function Panel({ title, titleId, actions, className, children, ...props }: Omit<ComponentProps<"section">, "title"> & { title?: ReactNode; titleId?: string; actions?: ReactNode }) {
   const generated = useId();

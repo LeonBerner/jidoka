@@ -426,9 +426,6 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		t.Fatalf("StepEnvironment error: %v", err)
 	}
 
-	// Poison global Git config with fallback credential helpers for both default
-	// and github.com scopes, plus an Authorization extraHeader, to verify that
-	// StepEnvironment resets all of them.
 	homeDir := t.TempDir()
 	globalConfig := filepath.Join(homeDir, "gitconfig")
 	poisonedConfig := `[credential]

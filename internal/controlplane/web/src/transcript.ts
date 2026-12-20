@@ -1,12 +1,16 @@
 import { actionPrefix, growsRepeat, parseRepeat } from "./step-log";
 
 // TranscriptEntry is one thing an agent step's log says happened. Every
-// harness's formatter (internal/harness) writes the same kinds of line: the
-// harness starting, the agent's words, each tool call as an action line, a
-// call that failed on an indented line under it, and a summary when the agent
-// ends. A call the agent kept making with the same result is a repeat, where
-// it was first found, and its count grows in place. A line the transcript
-// cannot place keeps its words as text.
+// harness's formatter (internal/harness) writes the same kinds of line:
+//   - the start of the harness
+//   - the agent's words
+//   - each tool call as an action line
+//   - a call that failed, on an indented line under it
+//   - a summary when the agent ends
+//
+// A call that the agent made again and again with the same result is a repeat.
+// It shows where it was first found, and its count grows in place. A line that
+// the transcript cannot place keeps its words as text.
 export type TranscriptEntry =
   | { kind: "start"; text: string }
   | { kind: "message"; text: string }
@@ -20,10 +24,10 @@ export type TranscriptEntry =
 // agent starts as its program: "opencode (ACP) started".
 const startLine = /^(?:Claude Code|Codex|Pi|Antigravity|[A-Za-z0-9][\w.-]* \(ACP\)) started(?: with \S+)?$/;
 
-// summaryLine matches how each formatter ends an agent: "Finished after 12
-// turns in 3m4s, $0.42", "Finished in 45s, cost unknown", Codex's "Finished
-// turn 2", or "Stopped (max_turns) after …" and "Stopped: …" when the agent
-// did not finish.
+// summaryLine matches how each formatter ends an agent. A finished agent ends
+// with "Finished after 12 turns in 3m4s, $0.42", "Finished in 45s, cost unknown"
+// or Codex's "Finished turn 2". An agent that did not finish ends with
+// "Stopped (max_turns) after …" or "Stopped: …".
 const summaryLine = /^(?:Finished (?:after \d+ turns?\b|in \d|turn \d+$)|Stopped(?: \(|: ))/;
 
 // failureLine is a tool call that failed: "  failed: <why>" or "  failed with

@@ -36,10 +36,10 @@ func writeCheck(t *testing.T, repo, name, command, syncCommit string, covers ...
 }
 
 // verifyRepo makes a repository whose main branch has engine/outbox.go,
-// engine/state.txt, and the formal check outbox-delivery, which covers claim
-// in the one and all of the other and was in sync at the commit before it. It
-// lets base add to main, then checks out the job branch and lets change shape
-// it. It returns the repository and the check's sync commit.
+// engine/state.txt, and the formal check outbox-delivery. The check covers
+// claim in the one and all of the other. It was in sync at the commit before
+// it. verifyRepo lets base add to main, then checks out the job branch and lets
+// change shape it. It returns the repository and the check's sync commit.
 func verifyRepo(t *testing.T, base, change func(repo string)) (string, string) {
 	t.Helper()
 	repo := t.TempDir()

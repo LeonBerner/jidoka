@@ -64,13 +64,13 @@ type Runner struct {
 	// Credentials are the secrets the runner keeps from its steps. A step gets
 	// a placeholder for each, and the runner's egress proxy puts in the value.
 	Credentials []Credential `yaml:"credentials"`
-	// Labels are optional host tags this runner advertises (e.g. macos, gpu, vpc)
-	// so pipelines and jobs can target specific hosts with runs_on.
+	// Labels are optional host tags this runner advertises, such as macos, gpu
+	// or vpc, so pipelines and jobs can target specific hosts with runs_on.
 	Labels []string `yaml:"labels"`
 	// ACP names the programs that speak the Agent Client Protocol this
 	// runner offers, by the name it finds on PATH. A local runner offers
-	// acp:<program> for each it finds there, and a Docker runner for each its
-	// image has, so it takes the acp agents that run them.
+	// acp:<program> for each it finds there. A Docker runner offers it for each
+	// that its image has. So the runner takes the acp agents that run them.
 	ACP []string `yaml:"acp"`
 	// Sandbox confines every step of a local runner to its own run.
 	Sandbox Sandbox `yaml:"sandbox"`
@@ -80,8 +80,8 @@ type Runner struct {
 	// start from a copy. It is off by default for the storage it takes.
 	WarmWorkspaces bool `yaml:"warm_workspaces"`
 	// StepUsers are the OS users a local runner starts steps as, one for each
-	// run going at once, with the git it runs on a run's workspace. Empty is
-	// the runner's own user for every run.
+	// concurrent run. The runner also runs git on a run's workspace as that
+	// user. Empty is the runner's own user for every run.
 	StepUsers     []string `yaml:"step_users"`
 	ControlPlane  string   `yaml:"control_plane"`
 	TokenFile     string   `yaml:"token_file"`
@@ -91,16 +91,17 @@ type Runner struct {
 }
 
 // Login lets steps use the logins on this machine. Without the sandbox a step
-// gets the user's real home, as it can read it anyway. With the sandbox, which
-// hides the real home, the runner seeds each run's private home with the
+// gets the user's real home, as it can read it anyway. The sandbox hides the
+// real home. With it, the runner seeds each run's private home with the
 // harness logins before the first step, and nothing is copied back. In YAML it
 // is `login: true` or, with the sandbox, a block that lists paths to copy as
 // well: `login: {copy: [.claude/skills]}`.
 type Login struct {
 	Enabled bool
-	// Copy lists paths below the user's home, such as .claude/skills, that
-	// are copied into a sandboxed run's home next to the login files every
-	// harness needs. Nothing else is copied. It is an error without the sandbox.
+	// Copy lists paths below the user's home, such as .claude/skills. The
+	// runner copies them into a sandboxed run's home next to the login files
+	// every harness needs. Nothing else is copied. It is an error without the
+	// sandbox.
 	Copy []string
 }
 
@@ -127,9 +128,9 @@ func (l *Login) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-// Sandbox runs each step of a local runner inside the host's sandbox, Seatbelt
-// on macOS and bubblewrap on Linux, which lets it read the system and write
-// only its own run.
+// Sandbox runs each step of a local runner inside the host's sandbox: Seatbelt
+// on macOS and bubblewrap on Linux. The sandbox lets the step read the system
+// and write only its own run.
 type Sandbox struct {
 	Enabled bool     `yaml:"enabled"`
 	Read    []string `yaml:"read"`

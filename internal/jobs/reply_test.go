@@ -52,7 +52,7 @@ func TestARunThatEndsWhileAReplyWaitsRunsTheJobAgain(t *testing.T) {
 }
 
 // A run that ended while a reply waited and merged its pull request lets go of
-// it, as a reply just after the run would: the next run opens its own.
+// it, as a reply just after the run would. The next run opens its own.
 func TestARunThatMergedWhileAReplyWaitedLetsGoOfItsPullRequest(t *testing.T) {
 	replied := Job{State: Working, Replied: true, UpdatedAt: t0}
 	merged := with(succeeded(runnerv1.OutcomeNoChange, "Merged it."), func(e *RunEnded) {
@@ -104,8 +104,8 @@ func TestAReplyAtAGateWaitsForTheRunAfterIt(t *testing.T) {
 	}
 }
 
-// A reply to a job with no run going runs it again at once, unless a run of it,
-// or of another job of its automation, is still going.
+// A reply to a job with no active run runs it again at once. The exception is
+// when a run of it, or of another job of its automation, is still active.
 func TestAReplyToAJobWithNoRunGoingRunsItAgain(t *testing.T) {
 	for _, job := range []Job{
 		{State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), Shipping: "watch-1", UpdatedAt: t0},

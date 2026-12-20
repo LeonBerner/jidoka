@@ -173,7 +173,7 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 }
 
 // An agent may quote a private home repository, or a private project of the
-// same home, in a public project's pull request, so start and reload say which
+// same home, in a public project's pull request. So start and reload say which
 // pairs allow it.
 func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
 	f := newFixture(t)

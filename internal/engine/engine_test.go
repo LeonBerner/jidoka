@@ -57,8 +57,8 @@ func newEngine(t *testing.T) *Engine {
 	})
 }
 
-// A field that job leaves empty takes alice's request on owner/repo through the API, and a source
-// key the test's other jobs of the same source, repository and title share.
+// A field that job leaves empty takes alice's request on owner/repo through the API. An empty
+// source key takes one that the test's other jobs of the same source, repository and title share.
 func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
 	t.Helper()
 	job.Source = cmp.Or(job.Source, "api")
@@ -75,8 +75,8 @@ func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
 	return created
 }
 
-// advance takes each job's workflow steps until the job waits, as its
-// workflow does: a step that moves the job on is followed by the next at once.
+// advance takes each job's workflow steps until the job waits, as its workflow
+// does. A step that moves the job on is followed by the next at once.
 func advance(t *testing.T, e *Engine, jobIDs ...string) {
 	t.Helper()
 	for _, id := range jobIDs {
@@ -302,8 +302,8 @@ func TestAssignNamesTheRepositorysForge(t *testing.T) {
 	}
 }
 
-// A step that could outlive its expiring token fails the run before it
-// starts; a token that never expires lets the same step run.
+// A step that could outlive its expiring token fails the run before it starts.
+// A token that never expires lets the same step run.
 func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 	for _, test := range []struct {
 		name     string
@@ -336,7 +336,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 }
 
 // With a GitHub App, a run commits as the app's bot account, not as the
-// configured handle, so its commits never show a person as their author.
+// configured handle. So its commits never show a person as their author.
 func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
@@ -779,8 +779,9 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 		t.Fatalf("mac-mini got %+v, err %v, want %s", req, err, iosJob.ID)
 	}
 
-	// A job's own runs_on adds to the pipeline's and never takes a label away,
-	// so whoever starts a job cannot move it off the runners its pipeline names.
+	// A job's own runs_on adds to the pipeline's and never takes a label away.
+	// So whoever starts a job cannot move it off the runners its pipeline
+	// names.
 	gpuJob := newJob(t, e, jobstore.NewJob{
 		Source:    "run",
 		Title:     "GPU job",

@@ -32,7 +32,7 @@ func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.
 }
 
 // record carries out the effects of a move from job to next. With the event jobs.Decide
-// returned, it saves next and appends the event last, whatever the order of the effects, so
+// returned, it saves next and appends the event last, whatever the order of the effects. So
 // its snapshot holds what they wrote. Without one, as jobs.OutOfTurn returns, the job stays
 // as it is. The messages the effects send outside Jidoka are outbox rows, written after the
 // event so that its seq is part of their keys. A message with no event carries its own key.

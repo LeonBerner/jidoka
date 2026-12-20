@@ -12,6 +12,7 @@ func TestCommentTextKeepsProseAndLeavesOutCode(t *testing.T) {
 		{"a.go", "// Run runs it.\n//\n//\tcode := 1\n//   - an item\n//go:generate x\nfunc Run() {} // a trailing one\n",
 			"Run runs it.\n\n\n- an item\n\n- a trailing one\n"},
 		{"a.go", "/* One.\n * Two.\n */\nvar x = \"// not a comment\"\n", "One.\nTwo.\n\n\n"},
+		{"a.ts", "const r = /^https?:\\/\\//i; // why\n", "- why\n"},
 		{"a.ts", "const u = \"https://x\"; // why\n/**\n * Doc.\n */\n", "- why\n\nDoc.\n\n"},
 		{"a.proto", "// Msg is it.\nmessage Msg {\n  string a = 1; // the a\n}\n", "Msg is it.\n\n- the a\n\n"},
 		{"a.sh", "#!/bin/sh\n# Say hi.\necho hi # not counted\n", "\nSay hi.\n\n"},

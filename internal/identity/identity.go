@@ -16,8 +16,8 @@ import (
 
 var ErrNotFound = errors.New("not found")
 
-// Runners is the part of the fleet that identity tells when a token ends: a
-// runner that used it has no way to come back, so it leaves the fleet.
+// Runners is the part of the fleet that identity tells when a token ends. A
+// runner that used the token has no way to come back, so it leaves the fleet.
 type Runners interface {
 	// ForgetRunner removes a runner by name inside identity's transaction tx.
 	// It is no error when there is none.

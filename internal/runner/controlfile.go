@@ -15,8 +15,8 @@ import (
 )
 
 // openControlRoot opens a step's control directory. The runner works in it
-// outside any sandbox, and as root when steps run as another user, while a
-// step's leftover processes may still be changing it. So it opens the
+// outside any sandbox, and as root when steps run as another user. A step's
+// leftover processes may still change it at that time. So it opens the
 // directory without following a link, and checks what it opened rather than
 // what the path named a moment before. Through the returned os.Root no link
 // leads out of the directory.
@@ -128,9 +128,9 @@ func runRoute(control string) *runnerv1.Route {
 	return &route
 }
 
-// runHoldout is the holdout.json jidoka holdout left, read the way every
-// control file is and checked by ship.ParseHoldout, or nil when it left none
-// or none that is valid.
+// runHoldout is the holdout.json jidoka holdout left, or nil when it left none
+// or none that is valid. It is read the way every control file is, and
+// checked by ship.ParseHoldout.
 func runHoldout(control string) *runnerv1.Holdout {
 	body, err := readControlBytes(control, ship.HoldoutFile, runnerv1.MaxControlFileBytes)
 	if err != nil || body == nil {
@@ -144,8 +144,8 @@ func runHoldout(control string) *runnerv1.Holdout {
 }
 
 // heldPush is the push-held.json jidoka push left when it held the step's
-// push, read the way every control file is and checked by ship.ParsePushHeld,
-// or nil when the step left none or none that is valid.
+// push, or nil when the step left none or none that is valid. It is read the
+// way every control file is, and checked by ship.ParsePushHeld.
 func heldPush(control string) *runnerv1.PushHeld {
 	body, err := readControlBytes(control, runnerv1.PushHeldFile, runnerv1.MaxControlFileBytes)
 	if err != nil || body == nil {
@@ -171,8 +171,8 @@ func savedPatch(control string) []byte {
 }
 
 // stepUsage reads what the step's agent reported, which jidoka agent
-// leaves in the control directory: its tokens and cost, and the agent,
-// harness and model that ran, with their times and tool calls. It removes the
+// leaves in the control directory. The report holds its tokens and cost, and
+// the agent, harness and model that ran, with their times and tool calls. It removes the
 // file so the next step starts without it. A missing or unreadable file reports
 // none, and agents that cannot be decoded do not cost the step its tokens and cost.
 // It returns the usage limit an agent of the step reported, if any.

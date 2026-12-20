@@ -53,11 +53,16 @@ const (
 )
 
 // workMetrics is what the engine records about the work as the jobs store
-// commits it: each run that a runner held and that ended, its steps and the
-// tokens its agents used, each retry, each run PR Steward sends to fix a pull
-// request, and each gate a job stops waiting at. It is the store's
-// jobstore.Observer, so it counts what any process commits, a gate a person
-// approves through the API included, and never a report the store refuses.
+// commits it:
+//   - each run that a runner held and that ended
+//   - its steps and the tokens its agents used
+//   - each retry
+//   - each run PR Steward sends to fix a pull request
+//   - each gate a job stops waiting at
+//
+// It is the store's jobstore.Observer, so it counts what any process commits.
+// That includes a gate that a person approves through the API. It never counts
+// a report the store refuses.
 type workMetrics struct {
 	runs      metrics.Histogram
 	ended     metrics.Counter

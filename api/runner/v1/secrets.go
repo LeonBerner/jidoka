@@ -23,8 +23,9 @@ const minSecretLength = 8
 const maxHeld = 4 << 10
 
 // secretShape is a token that looks the same wherever it comes from, so it is
-// masked even when the runner does not know its value: a fixed start, then
-// the characters the rest is made of. name says what it is to a person.
+// masked even when the runner does not know its value. A shape is a fixed
+// start, then the characters the rest is made of. name says what it is to a
+// person.
 type secretShape struct {
 	name, start, rest string
 	// least is the fewest characters of rest that make a whole token.
@@ -72,9 +73,9 @@ func shapePattern(each func(secretShape) string) string {
 	return `\b(?:` + strings.Join(parts, "|") + `)`
 }
 
-// MaskSecrets replaces in text each of values that is 8 characters or
-// longer, every token of a known shape, and every private key block, with
-// SecretMask.
+// MaskSecrets replaces with SecretMask each of values in text that is 8
+// characters or longer. It also replaces every token of a known shape and
+// every private key block.
 func MaskSecrets(text string, values ...string) string {
 	text = privateKeyBlock.ReplaceAllString(text, SecretMask)
 	return string(maskText([]byte(text), secretValues(values)))
@@ -166,7 +167,7 @@ func maskText(text []byte, values [][]byte) []byte {
 }
 
 // Masker masks secrets in a stream as it arrives. It lets out at once all
-// but what could be the start of a secret, which it holds back until the
+// but what could be the start of a secret. It holds that back until the
 // stream shows whether it is one, so a secret written in two parts is whole
 // when it is masked. It drops each private key block whole.
 type Masker struct {

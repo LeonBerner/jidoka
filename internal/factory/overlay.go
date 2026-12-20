@@ -13,11 +13,11 @@ import (
 )
 
 // overlayPath splits the path of a file in projects/ into the repository
-// whose project overlay holds it and the shared path it overlays:
+// whose project overlay holds it and the shared path it overlays.
 // projects/<repo>/prompts/<name>.md overlays prompts/<name>.md, and
 // projects/<repo>/skills/<skill>/<file> a file of skills/<skill>/. <repo> is
 // the repository as Jidoka stores it: owner/name on github.com, and
-// host/owner/name elsewhere, so a first part that is a host, such as
+// host/owner/name elsewhere. So a first part that is a host, such as
 // codeberg.org, makes it three parts long.
 func overlayPath(relative string) (repo, shared string, err error) {
 	parts := strings.Split(strings.TrimPrefix(relative, projectsKind.directory+"/"), "/")
@@ -46,8 +46,8 @@ var errNotOverlaid = fmt.Errorf("is not a project overlay file: a project overla
 
 // FilesFor is the files a run of a job on repo carries: Files, with repo's
 // project overlay applied. A prompt in the overlay is appended to the shared
-// prompt of the same name, after a blank line, and a skill in it takes the
-// place of the shared skill of the same name, folder and all. Whatever else it
+// prompt of the same name, after a blank line. A skill in it takes the place
+// of the shared skill of the same name, folder and all. Whatever else it
 // holds is added. A repository's case does not matter, as it does not on a
 // forge.
 func (f *Factory) FilesFor(repo string) map[string]string {
@@ -92,8 +92,8 @@ func skillFolder(path string) (string, bool) {
 }
 
 // checkOverlays reports two project overlays that name one repository in
-// different case, then each skill that does not work in a project once its
-// overlay is applied. The shared skills already passed CheckSkills.
+// different case. Then it reports each skill that does not work in a project
+// once its overlay is applied. The shared skills already passed CheckSkills.
 func (f *Factory) checkOverlays() error {
 	projects := slices.SortedFunc(maps.Keys(f.Overlays), func(a, b string) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))

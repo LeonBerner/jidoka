@@ -34,7 +34,7 @@ type Job struct {
 	RunsOn []string          `json:"runs_on,omitempty"`
 	Vars   map[string]string `json:"vars,omitempty"`
 	// PRURL links to the pull request. The API sets it from the repository's
-	// forge; the store never keeps it.
+	// forge. The store never keeps it.
 	PRURL        string    `json:"pr_url,omitempty"`
 	CreatedBy    string    `json:"created_by"`
 	HumanCommits *int      `json:"human_commits,omitempty"`
@@ -95,7 +95,7 @@ func decodeVars(raw string) (map[string]string, error) {
 }
 
 // toJob reads a job from the row a statement returned, or from the error it
-// returned instead, which is ErrNotFound when the job is not there.
+// returned instead. That error is ErrNotFound when the job is not there.
 func toJob(row jobRow, err error) (Job, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, ErrNotFound

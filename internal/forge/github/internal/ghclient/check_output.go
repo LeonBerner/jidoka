@@ -222,8 +222,8 @@ func (c *Client) jobLog(ctx context.Context, repository, endpoint string) (strin
 }
 
 // stepLines is the part of a job's log that the step at failed printed, or empty
-// when no line is from its time. The log does not say which step a line is from,
-// and GitHub tells a step's times to the second, so the seconds a step shares
+// when no line is from its time. The log does not say which step a line is from.
+// GitHub tells a step's times to the second. So the seconds a step shares
 // with its neighbors are cut where the runner starts a step or the cleanup. A
 // script can print such a line too, so when in doubt a neighbor's lines stay.
 func stepLines(log string, steps []jobStep, failed int) string {

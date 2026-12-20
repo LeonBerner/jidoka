@@ -11,7 +11,7 @@ import { LinkedMessage } from "./linked-message";
 // The longest note ReplyJob takes.
 export const maxReplyBytes = 4096;
 
-// What becomes of a reply to a job in each state: the run that is going goes on
+// What becomes of a reply to a job in each state. Either the current run goes on
 // and the reply waits for the next, or the job runs again at once.
 export const replyHints: Record<JobStateName, string> = {
   queued: "The queued run reads your reply when it starts",
@@ -29,7 +29,7 @@ const isSubmitShortcut = (event: KeyboardEvent) => event.key === "Enter" && (eve
 const bytesOf = (text: string) => new TextEncoder().encode(text.trim()).length;
 
 // ReplyBox never stops a run. Every screen that shows the job reads it again
-// once the note is sent, so the note shows in the runs column at once; a screen
+// once the note is sent. So the note shows in the runs column at once. A screen
 // reader is told it was sent.
 export function ReplyBox({ jobId, state }: { jobId: string; state: JobStateName }) {
   const [message, setMessage] = useState("");

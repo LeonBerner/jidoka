@@ -52,9 +52,10 @@ type TokenServiceClient interface {
 	// returns a secret.
 	ListTokens(context.Context, *connect.Request[v1.ListTokensRequest]) (*connect.Response[v1.ListTokensResponse], error)
 	// CreateToken makes a token and returns its plaintext once. It fails with
-	// ALREADY_EXISTS when an active token has the name, and with INVALID_ARGUMENT
-	// for a name that is empty or has a "/", for an operator token with no scope,
-	// and for a runner token with one.
+	// ALREADY_EXISTS when an active token has the name. It fails with
+	// INVALID_ARGUMENT for a name that is empty or has a "/". It also fails with
+	// INVALID_ARGUMENT for an operator token with no scope, and for a runner
+	// token with one.
 	CreateToken(context.Context, *connect.Request[v1.CreateTokenRequest]) (*connect.Response[v1.CreateTokenResponse], error)
 	// RegenerateToken replaces a token's secret and returns the new plaintext
 	// once. The old secret stops working at once. When the caller is signed in as
@@ -140,9 +141,10 @@ type TokenServiceHandler interface {
 	// returns a secret.
 	ListTokens(context.Context, *connect.Request[v1.ListTokensRequest]) (*connect.Response[v1.ListTokensResponse], error)
 	// CreateToken makes a token and returns its plaintext once. It fails with
-	// ALREADY_EXISTS when an active token has the name, and with INVALID_ARGUMENT
-	// for a name that is empty or has a "/", for an operator token with no scope,
-	// and for a runner token with one.
+	// ALREADY_EXISTS when an active token has the name. It fails with
+	// INVALID_ARGUMENT for a name that is empty or has a "/". It also fails with
+	// INVALID_ARGUMENT for an operator token with no scope, and for a runner
+	// token with one.
 	CreateToken(context.Context, *connect.Request[v1.CreateTokenRequest]) (*connect.Response[v1.CreateTokenResponse], error)
 	// RegenerateToken replaces a token's secret and returns the new plaintext
 	// once. The old secret stops working at once. When the caller is signed in as

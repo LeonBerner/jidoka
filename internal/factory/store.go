@@ -14,9 +14,9 @@ var (
 	ErrAutomationExists = errors.New("an automation with this name already exists")
 )
 
-// SnapshotUser is the data that refers to factory snapshots, which decides what
-// a prune may delete: queued and running runs, and the eval jobs that keep a
-// snapshot for every run. The jobs store answers for both.
+// SnapshotUser is the data that refers to factory snapshots. This data decides
+// what a prune may delete: queued and running runs, and the eval jobs that keep
+// a snapshot for every run. The jobs store answers for both.
 type SnapshotUser interface {
 	// SnapshotsInUse lists the hashes of the snapshots it uses, inside the
 	// factory's transaction tx.

@@ -32,9 +32,9 @@ func stamp(at time.Time) sql.NullString {
 	return sql.NullString{String: database.Stamp(at), Valid: true}
 }
 
-// names is a list of IDs as the statements that take a list read it: a JSON
-// array, which each engine unpacks with its own function. A list of any length
-// is one argument.
+// names is a list of IDs as the statements that take a list read it. It is a
+// JSON array, which each engine unpacks with its own function. A list of any
+// length is one argument.
 func names(list []string) (string, error) {
 	if list == nil {
 		list = []string{}

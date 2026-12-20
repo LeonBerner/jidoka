@@ -9,7 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/internal/sqlitedb"
 )
 
-// Leases is leader election over the leader_leases table: replicas of the
+// Leases is leader election over the leader_leases table. Replicas of the
 // control plane compete for a named lease, and the holder of an unexpired one
 // is the leader.
 type Leases struct {
@@ -38,8 +38,8 @@ func (l *Leases) AcquireOrRenew(ctx context.Context, name, holderID string, ttl 
 	nowStamp := Stamp(now)
 	expStamp := Stamp(now.Add(ttl))
 	// Each statement changes a row only when no other holder has an unexpired
-	// lease, so two replicas never both win, whichever order their statements
-	// interleave in.
+	// lease. So two replicas never both win, in whatever order their
+	// statements interleave.
 	taken, err := l.queries.TakeLease(ctx, sqlitedb.TakeLeaseParams{
 		HolderID: holderID, LeaseExpiresAt: expStamp, Name: name, Now: nowStamp,
 	})

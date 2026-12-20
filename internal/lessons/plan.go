@@ -19,8 +19,8 @@ type Config struct {
 	Threshold int `json:"threshold"`
 	// PerPass caps the lessons, and the removals, one pass proposes.
 	PerPass int `json:"per_pass"`
-	// MinMergedJobs is how many jobs must have merged in the last QuietDays
-	// before any pass proposes, so a lesson is never drawn from a handful.
+	// MinMergedJobs is how many jobs must merge in the last QuietDays before
+	// any pass proposes, so a lesson is never drawn from a handful.
 	MinMergedJobs int `json:"min_merged_jobs"`
 	// QuietDays is how long a candidate may go without new evidence before
 	// it expires, and how far back a pass reads merged jobs.
@@ -79,14 +79,16 @@ func (p PassPlan) Lesson(id string) (Lesson, bool) {
 
 // Plan decides everything about a pass that needs no judgment, from the
 // input and the agent's groups. It reads a group only as far as the input
-// bears it out: an ID the input does not hold is dropped, evidence goes to
-// one lesson at most, and evidence a lesson already holds stays with it. A
-// lesson is proposed when its evidence comes from Threshold jobs or more, at
-// least one piece is a person's correction, the factory does not state it
-// yet, and, for a rejected lesson, its jobs have doubled since. Once
-// MinMergedJobs have merged, a pass proposes at most PerPass, most jobs first.
-// A candidate with no evidence for QuietDays expires. job is the lessons job
-// whose pull request will carry what it proposes.
+// bears it out. It drops an ID that the input does not hold. Evidence goes to
+// one lesson at most, and evidence that a lesson already holds stays with it.
+//
+// Plan proposes a lesson when its evidence comes from Threshold jobs or more.
+// At least one piece must be a person's correction, and the factory must not
+// state the lesson yet. A rejected lesson must have at least twice the jobs
+// that it had when Plan proposed it. Once MinMergedJobs merged, a pass
+// proposes at most PerPass, most jobs first. A candidate with no evidence for
+// QuietDays expires. job is the lessons job whose pull request will carry what
+// it proposes.
 func Plan(input Input, groups []Group, job string, now time.Time) PassPlan {
 	config := input.Config
 	lessons := map[string]*Lesson{}
@@ -226,9 +228,7 @@ const (
 	Lost Outcome = "lost"
 )
 
-// Settle is the state a proposed lesson moves to once its pull request is
-// done with: merged when it merged, rejected when it closed unmerged, and a
-// candidate again when the job ended without one.
+// Settle is the state a proposed lesson moves to after its pull request ends.
 func Settle(lesson Lesson, outcome Outcome) State {
 	if lesson.State != Proposed {
 		return lesson.State

@@ -22,7 +22,7 @@ const (
 )
 
 // NewShared makes the proxy of a cluster, which serves every run of it. A run
-// uses it once its runner has registered it (ServeRegistrations). held are
+// uses it after its runner registered it (ServeRegistrations). held are
 // the values the proxy reads itself (Options.Held). It sends HTTPS only, and
 // only to public hosts.
 func NewShared(allowed []string, held map[string]func() (string, error), log io.Writer) (*Proxy, error) {
@@ -164,9 +164,10 @@ func (p *Proxy) ServeRegistrations(listener net.Listener) {
 	p.closers = append(p.closers, server.Close)
 }
 
-// SendRegistration sends what a runner asks of a shared proxy, a Registration
-// with PUT or an Unregistration with DELETE, to the proxy's ServeRegistrations
-// at address, a host and port. It returns the answer's body.
+// SendRegistration sends what a runner asks of a shared proxy to the proxy's
+// ServeRegistrations at address, a host and port. The request is a
+// Registration with PUT or an Unregistration with DELETE. It returns the
+// answer's body.
 func SendRegistration(ctx context.Context, address, method string, body []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()

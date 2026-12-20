@@ -37,8 +37,8 @@ func TestAStepWhosePushWasHeldReportsItWithACheckpoint(t *testing.T) {
 	}
 }
 
-// The policy comes from the request, whatever a runner's own environment says,
-// and only the step a person allowed the push at hears that they did.
+// The policy comes from the request, whatever a runner's own environment says.
+// Only the step a person allowed the push at hears that they did.
 func TestStepsGetThePushGuardAndOnlyTheResumedOneThePermission(t *testing.T) {
 	const record = `echo "guard=$JIDOKA_PUSH_GUARD names=$JIDOKA_SECRET_NAMES allowed=$JIDOKA_PUSH_ALLOWED_BY" >> "$JIDOKA_DIR/../seen"`
 	request := stepsRequest(

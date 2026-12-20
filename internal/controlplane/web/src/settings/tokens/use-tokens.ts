@@ -19,9 +19,9 @@ type Made = { secret: string; token?: Token; tokens: Token[] };
 // useTokens runs one change at a time. busy names the change in flight, so only
 // its own control shows the spinner while every other control waits. Each
 // change answers with every token after it, which replaces the cached list.
-// secret is the full token the last create or regenerate returned: the server
-// keeps only its hash, so it is never shown again once dismissed, and it lives
-// here, not in the cache.
+// secret is the full token that the last create or regenerate returned. The
+// server keeps only its hash, so it is never shown again once dismissed. It
+// lives here, not in the cache.
 export function useTokens() {
   const list = useQuery(TokenService.method.listTokens, {}, { select: reply => reply.tokens });
   const { retry, retrying } = useRetry(list.refetch);

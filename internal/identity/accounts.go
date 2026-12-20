@@ -21,7 +21,7 @@ var (
 )
 
 // ForgeAccount is a person's account on one forge. ID is the forge's numeric
-// ID, which never changes; Login only caches the name it had when last seen.
+// ID, which never changes. Login only caches the name it had when last seen.
 type ForgeAccount struct {
 	Host  string `json:"host"`
 	ID    string `json:"id"`

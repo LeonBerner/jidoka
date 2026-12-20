@@ -49,7 +49,7 @@ export function isSidebarShortcut(event: KeyEvent & { target: EventTarget | null
 
 // isPaletteShortcut reports whether a keydown event opens the command palette:
 // ⌘K on a Mac, Ctrl+K elsewhere. Both work everywhere, even in a text field,
-// because a modifier key cannot be typing.
+// because a modifier key cannot type text.
 export function isPaletteShortcut(event: KeyEvent): boolean {
   if (!event || event.defaultPrevented || event.isComposing || event.repeat) return false;
   if (event.altKey || event.shiftKey || event.metaKey === event.ctrlKey) return false;

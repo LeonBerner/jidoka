@@ -1,7 +1,7 @@
 package jobs_test
 
 // The jobs-decide check, .jidoka/verify/jobs-decide/SKILL.md. It searches every sequence of
-// events a job can take, breadth first to a fixed point, calls the real Decide at each step and
+// events a job can take, breadth first to a fixed point. It calls the real Decide at each step and
 // checks the properties below on every step. A property must also reach the states it constrains,
 // so a search that never gets there fails instead of passing for free.
 
@@ -28,8 +28,8 @@ const (
 	cancelled = jobs.Cancelled
 )
 
-// legal is the job state table as a person reads it, written apart from Decide: for each event,
-// the states a job may take it in and the states it may move to from each.
+// legal is the job state table as a person reads it, written apart from Decide. For each event, it
+// gives the states a job may take it in and the states it may move to from each.
 var legal = map[string]map[jobs.State][]jobs.State{
 	"run started":       {working: {working}},
 	"run ended":         {working: {working, waiting, prReady, done, failed}},
@@ -47,7 +47,7 @@ var legal = map[string]map[jobs.State][]jobs.State{
 	// A bot's comment past its rounds and a stop of a job that ended leave the job where it is.
 	"pull request comments": {prReady: {prReady, working, cancelled}, failed: {failed, working}, cancelled: {cancelled, working}},
 	// The forge merged the pull request already, so a job that has it takes the merge in any
-	// state, and only Jidoka seeing it moves the job.
+	// state. Only Jidoka seeing it moves the job.
 	"merged by a person": {working: {working}, waiting: {waiting}, prReady: {prReady}, done: {done}, failed: {failed}, cancelled: {cancelled}},
 }
 
@@ -331,8 +331,9 @@ var properties = []property{
 }
 
 // followsAFixRun checks that only PR Steward's run for a failed check keeps that check, and only
-// while its turn lasts, and that a run's diagnosis moves the job only when it ends that run, back
-// to its pull request with no merge gate run, watching it again only when the diagnosis says to.
+// while its turn lasts. It also checks that a run's diagnosis moves the job only when it ends that
+// run. The diagnosis moves the job back to its pull request with no merge gate run. The job
+// watches the pull request again only when the diagnosis says to.
 func followsAFixRun(s step) string {
 	if s.err != nil {
 		return ""
@@ -407,7 +408,7 @@ type searched struct {
 	taken         map[string]map[jobs.State]bool
 }
 
-// explore runs the search: every move on every job reached, breadth first, so the first
+// explore runs the search: every move on every job reached, breadth first. So the first
 // violation found for a property comes with one of the shortest paths to it.
 func explore() searched {
 	result := searched{violations: map[string]string{}, witnesses: map[string]int{}, taken: map[string]map[jobs.State]bool{}}
@@ -460,8 +461,9 @@ func explore() searched {
 }
 
 // legalStep checks the job state table. A refused event is an *IllegalError that leaves the job
-// as it was and returns no effects. A taken event is one the table allows from the job's state,
-// moves to a state the table allows, is not one the job must refuse, and reaches a well-formed job.
+// as it was and returns no effects. A taken event is one the table allows from the job's state.
+// It moves to a state the table allows, is not one the job must refuse, and reaches a well-formed
+// job.
 func legalStep(s step) string {
 	job, name := s.from.job, s.event.String()
 	if s.err != nil {
@@ -598,9 +600,9 @@ func wellFormed(job jobs.Job) string {
 	return ""
 }
 
-// keepsCheckpoint checks that a run stopped at a gate keeps its checkpoint, that a person's
-// approval resumes the job from the step after the gate with that checkpoint, and that every step
-// that keeps the resumed run to come keeps both and drops no checkpoint.
+// keepsCheckpoint checks that a run stopped at a gate keeps its checkpoint. It checks that a
+// person's approval resumes the job from the step after the gate with that checkpoint. It also
+// checks that every step that keeps the resumed run to come keeps both and drops no checkpoint.
 func keepsCheckpoint(s step) string {
 	if s.err != nil {
 		return ""
@@ -638,7 +640,8 @@ func keepsCheckpoint(s step) string {
 }
 
 // continuesResumption reports a step after which the run a job resumes is still to come, or to
-// come again: a runner taking it, a reply arriving, or a retry after a lost runner or a failed run.
+// come again. Such a step is a runner taking it, a reply that arrives, or a retry after a lost
+// runner or a failed run.
 // A run that fails for good settles the turn, even when a reply then runs the job again.
 func continuesResumption(s step) bool {
 	if s.err != nil || s.next.State != working {
@@ -669,8 +672,8 @@ func resumingAfter(s step) *resumption {
 }
 
 // waitsOutLimit is where a job resumes once a usage limit that stopped its run
-// resets: at the step that hit it, from the checkpoint that run saved there,
-// which holds the work of the run it resumed. It is nil for any other step.
+// resets. It resumes at the step that hit it, from the checkpoint that run saved
+// there, which holds the work of the run it resumed. It is nil for any other step.
 func waitsOutLimit(s step) *resumption {
 	e, ok := s.event.(jobs.RunEnded)
 	if !ok || e.UsageLimit == nil || !e.Checkpoint || s.next.UsageLimit == nil {
@@ -727,9 +730,10 @@ func endsActiveWork(s step) string {
 	return ""
 }
 
-// isRerun reports a step that sends a job back to work from review or from an end: a person
-// running it again or replying to it, PR Steward, or a run that ends while a reply waits that
-// would end the job. A gate approval is no rerun: it resumes the turn the gate paused.
+// isRerun reports a step that sends a job back to work from review or from an end. Such a step
+// is a person who runs it again or replies to it, or PR Steward. It is also a run that would end
+// the job and ends while a reply waits. A gate approval is no rerun: it resumes the turn the gate
+// paused.
 func isRerun(s step) bool {
 	switch e := s.event.(type) {
 	case jobs.RunAgain, jobs.StewardRequeue:
@@ -746,17 +750,17 @@ func isRerun(s step) bool {
 
 func inTurn(job jobs.Job) bool { return job.State == working || job.State == waiting }
 
-// readsReply reports a job that goes on to a run that reads its log: any working job's next
-// run but the merge gate run, or the run a waiting job's approval starts.
+// readsReply reports a job that goes on to a run that reads its log. Such a run is any working
+// job's next run but the merge gate run, or the run a waiting job's approval starts.
 func readsReply(job jobs.Job) bool {
 	return job.State == working && job.MergeGateHead == "" || job.State == waiting
 }
 
-// reachesRun checks that a reply reaches a run that reads it. A reply to a job whose run is
-// going never stops the run or moves the job, and waits for the job's next run. While one waits,
-// a run that ends leaves the job going on to a run that reads it: a retry or a gate with the
-// reply still waiting, or a run from the first step. Only a runner taking a run that reads the
-// log reads it, and only the job's turn ending drops it.
+// reachesRun checks that a reply reaches a run that reads it. A reply to a job with an active
+// run never stops the run or moves the job, and waits for the job's next run. While one waits, a
+// run that ends leaves the job on its way to a run that reads it. That is a retry or a gate with
+// the reply still waiting, or a run from the first step. Only a runner taking a run that reads
+// the log reads it, and only the job's turn ending drops it.
 func reachesRun(s step) string {
 	if s.err != nil {
 		return ""
@@ -795,9 +799,9 @@ func reachesRun(s step) string {
 }
 
 // waitsForAPerson checks that a run whose push was held fails its job at once, with what was
-// held, unless a waiting reply runs the job again, and that only a person allowing a held push
-// lets one through: no other event does, and the run they allowed it for is the only one that
-// has it, with its retries.
+// held. The exception is when a waiting reply runs the job again. It also checks that only a
+// person who allows a held push lets one through. No other event does. The run they allowed it
+// for is the only one that has it, with its retries.
 func waitsForAPerson(s step) string {
 	if s.err != nil {
 		return ""
@@ -816,9 +820,9 @@ func waitsForAPerson(s step) string {
 	return ""
 }
 
-// actsOnce checks that comments move the job's place among them forward to the last one read, that
-// no other event moves it, and that a bot runs the job again only while its rounds last, after
-// which the pull request waits for a person.
+// actsOnce checks that comments move the job's place among them forward to the last one read. It
+// checks that no other event moves it. It also checks that a bot runs the job again only while its
+// rounds last. After them, the pull request waits for a person.
 func actsOnce(s step) string {
 	if s.err != nil {
 		return ""
@@ -847,8 +851,9 @@ func answered(s step) int {
 	return after.Agreed + after.TooLoose + after.TooStrict - before.Agreed - before.TooLoose - before.TooStrict
 }
 
-// countsOnce checks that a verdict of the merge gate is counted at most once, only while it waits,
-// and never by what Jidoka or a bot did, and that a verdict waits only while the job still has it.
+// countsOnce checks that a verdict of the merge gate counts at most once, and only while it waits.
+// What Jidoka or a bot did never counts it. It also checks that a verdict waits only while the job
+// still has it.
 func countsOnce(s step) string {
 	if s.err != nil {
 		return ""
@@ -880,9 +885,9 @@ func pastItsRounds(s step) bool {
 	return ok && s.err == nil && e.Bot && s.next.State == prReady
 }
 
-// neverRetriesOverBudget checks that a run over its budget fails its job at once, saying what it
-// went over, and counts no retry, unless a waiting reply runs the job again. Only the job's next
-// turn clears what it went over.
+// neverRetriesOverBudget checks that a run over its budget fails its job at once and says what it
+// went over. It counts no retry. The exception is when a waiting reply runs the job again. Only the
+// job's next turn clears what it went over.
 func neverRetriesOverBudget(s step) string {
 	if s.err != nil {
 		return ""
@@ -909,8 +914,8 @@ func allowsPush(s step) bool {
 	return ok && s.err == nil && e.AllowHeldPush
 }
 
-// wouldEndUnread reports a run that ends while a reply waits and, with none waiting, would leave
-// the job with no run to read it: ended, in review or waiting for its merge gate run.
+// wouldEndUnread reports a run that ends while a reply waits. With no reply, that run would
+// leave the job with no run to read it: ended, in review or waiting for its merge gate run.
 func wouldEndUnread(s step) bool {
 	if _, ended := s.event.(jobs.RunEnded); !ended || s.err != nil || !s.from.job.Replied {
 		return false
@@ -925,9 +930,9 @@ func rerunsShipping(s step) bool {
 	return s.err == nil && isRerun(s) && s.from.job.Shipping != "" && s.from.job.MergeGateDecision != ""
 }
 
-// shape is a node as the search tells nodes apart: every field of its job, with each time reduced
-// to whether it is set, and the resumption to come. Decide reads the clock only to time a gate
-// out, and the gate's move picks its own time, so two nodes of one shape take the same moves. The
+// shape is a node as the search tells nodes apart. It is every field of its job, with each time
+// reduced to whether it is set, and the resumption to come. Decide reads the clock only to time a
+// gate out. The gate's move picks its own time, so two nodes of one shape take the same moves. The
 // agreement counts are left out: they only grow, and Decide never reads them.
 func shape(n node) string {
 	var b strings.Builder

@@ -1,6 +1,6 @@
 // Package prometheus is the adapter that serves the metrics of the metrics
-// port in the Prometheus text format, which Prometheus and most other
-// collectors and agents scrape. It writes the format itself: the Prometheus Go
+// port in the Prometheus text format. Prometheus and most other collectors and
+// agents scrape that format. It writes the format itself: the Prometheus Go
 // client would add megabytes to the binary for a page of text.
 package prometheus
 

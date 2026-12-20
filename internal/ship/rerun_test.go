@@ -40,8 +40,8 @@ func TestParseCheckCauseReadsOneValidCause(t *testing.T) {
 	}
 }
 
-// A check an agent called flaky runs again at the same head, with no push, and
-// the pull request merges only once the new run passes.
+// A check that an agent called flaky runs again at the same head, with no push.
+// The pull request merges only once the new run passes.
 func TestAFlakyCheckRunsAgainAndMergesOnlyWhenItPasses(t *testing.T) {
 	again := forge.Check{Name: "test", State: forge.CheckPending, Link: "https://github.com/o/r/actions/runs/5/job/2"}
 	passedAgain := forge.Check{Name: "test", State: forge.CheckPass, Link: again.Link}

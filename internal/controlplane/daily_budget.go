@@ -81,8 +81,6 @@ func (a setupAPI) SetProjectDailyBudget(ctx context.Context, request *connect.Re
 	return connect.NewResponse(&jidokav1.SetProjectDailyBudgetResponse{Setup: setup}), nil
 }
 
-// budgetFromAPI reads a budget a request gives, named as where. Unset is none;
-// one that sets no unit, or a unit below zero, is an invalid argument.
 func budgetFromAPI(where string, given *jidokav1.Budget) (*runnerv1.Budget, error) {
 	if given == nil {
 		return nil, nil

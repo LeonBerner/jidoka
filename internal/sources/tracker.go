@@ -187,8 +187,8 @@ func (p *Poller) clock() time.Time {
 	return time.Now()
 }
 
-// The cursor moves past a timestamp only once every assignment at that timestamp has been handled,
-// so a mid-batch cap, error or restart neither misses nor repeats one.
+// The cursor moves past a timestamp only when the poller handled every assignment at that
+// timestamp. So a mid-batch cap, error or restart neither misses nor repeats one.
 func (p *Poller) Poll(ctx context.Context) error {
 	name, scope := p.Tracker.Name(), p.Tracker.Scope()
 	since, found, err := p.Store.Cursor(ctx, name, scope)
@@ -239,10 +239,10 @@ func (p *Poller) Poll(ctx context.Context) error {
 
 const repliesCursor = "#replies"
 
-// replies runs a job again for each comment someone who may send work left on its
-// issue after the job started, with the comment added to the job's log. All
-// of one job's new replies go into one run. A reply to a job that is still
-// running waits, with every reply after it, until the run ends.
+// replies runs a job again for each comment that someone who may send work left
+// on its issue after the job started. It adds the comment to the job's log. All
+// of one job's new replies go into one run. A reply to a job that still runs
+// waits, with every reply after it, until the run ends.
 func (p *Poller) replies(ctx context.Context) error {
 	name := p.Tracker.Name()
 	since, found, err := p.Store.Cursor(ctx, name, p.repliesKey())
@@ -316,8 +316,8 @@ func (p *Poller) replies(ctx context.Context) error {
 	return p.runReplies(ctx, order, batches, first, actsFor, cursor)
 }
 
-// runReplies runs each job with its replies. A job that cannot run now,
-// because the hourly cap is reached or it was started another way meanwhile,
+// runReplies runs each job with its replies. Some jobs cannot run now, because
+// the hourly cap is reached or the job started another way meanwhile. Such a job
 // keeps its replies for a later poll: the cursor moves back before them.
 func (p *Poller) runReplies(ctx context.Context, order []string, batches map[string][]jobs.Comment, first map[string]time.Time, actsFor map[string]jobs.ActsFor, cursor time.Time) error {
 	name := p.Tracker.Name()
@@ -401,7 +401,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 	}
 	if routeReason != "" {
 		// Only someone who may send work hears that an issue maps to no
-		// repository, so anyone else who can hand Jidoka an issue learns nothing
+		// repository. So anyone else who can hand Jidoka an issue learns nothing
 		// of its config.
 		ignore(routeReason)
 		return handledSkipped, p.unrouted(ctx, assignment, routeReason)
@@ -434,7 +434,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s waits: %d jobs started in the last hour\n", name, assignment.Identifier, p.MaxJobsPerHour)
 		return handledLater, nil
 	}
-	// A tracker's jobs take its name as their source, so a new tracker shows
+	// A tracker's jobs take its name as their source. So a new tracker shows
 	// in the jobs list, its filter and the dashboard with no other change.
 	job := start{
 		source:       name,
@@ -520,11 +520,11 @@ func (p *Poller) unrouted(ctx context.Context, assignment tracker.Assignment, re
 	return p.tellOnce(ctx, assignment, unroutedCursor, p.Tracker.Unrouted(reason))
 }
 
-// tellOnce comments on an issue once each time it is handed to Jidoka, so later
-// edits to the issue or repeated polls do not repeat it. cursor prefixes the
-// cursor that records when it last did. The comment is only an explanation, so a
-// tracker that refuses it is logged and does not stop the poll; the comment is
-// tried again the next time the issue is handed over.
+// tellOnce comments on an issue once each time it is handed to Jidoka. So later
+// edits to the issue or repeated polls do not repeat the comment. cursor prefixes
+// the cursor that records when it last did. The comment is only an explanation.
+// So tellOnce logs a tracker that refuses it, and does not stop the poll. It
+// tries the comment again the next time the issue is handed over.
 func (p *Poller) tellOnce(ctx context.Context, assignment tracker.Assignment, cursor, comment string) error {
 	name := p.Tracker.Name()
 	told, found, err := p.Store.Cursor(ctx, name, cursor+assignment.Issue)
@@ -566,7 +566,7 @@ func (p *Poller) unallow() {
 	}
 }
 
-// What the tracker is told about a job is not sent from here: the jobs store writes it to the
+// What the tracker is told about a job is not sent from here. The jobs store writes it to the
 // outbox with the event that causes it, and the engine delivers it.
 func (p *Poller) watch(ctx context.Context) error {
 	name := p.Tracker.Name()
@@ -580,8 +580,8 @@ func (p *Poller) watch(ctx context.Context) error {
 		if !ok || !p.owns(issue) {
 			continue
 		}
-		// Only a job whose issue Jidoka moved to In Progress on an earlier poll is
-		// watched, so a slow write is never read as a move.
+		// The poller watches only a job whose issue Jidoka moved to In Progress on
+		// an earlier poll. So it never reads a slow write as a move.
 		if job.Started {
 			watched[issue] = job
 		}

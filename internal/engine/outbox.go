@@ -52,8 +52,8 @@ func (e *Engine) Wake() {
 }
 
 // runDeliveries is the one loop that delivers the outbox. It runs on the leader. Each tick
-// or wake starts a pass for every kind that has none running, so a target that is slow or
-// unreachable holds up its own kind and no other: the next tick still reaches the rest.
+// or wake starts a pass for every kind that has no pass that runs. So a target that is slow
+// or unreachable holds up its own kind and no other. The next tick still reaches the rest.
 func (e *Engine) runDeliveries(ctx context.Context) {
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
@@ -137,10 +137,10 @@ func (e *Engine) Deliver(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-// deliverKind sends the due rows of a kind, and claims again while every row of the last
-// page was settled: a kind that is sent in order makes the next row of a job due only once
+// deliverKind sends the due rows of a kind. It claims again while every row of the last
+// page was settled. A kind that is sent in order makes the next row of a job due only once
 // its earlier row is delivered. A page with a failed row ends the pass, because a target
-// that failed once will likely fail the rest, and the next tick asks it again.
+// that failed once will likely fail the rest. The next tick asks it again.
 func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) error {
 	for {
 		rows, err := e.Store.ClaimDeliveries(ctx, kind, e.now(), deliveryHold, deliveryPage)
@@ -156,8 +156,9 @@ func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) erro
 	}
 }
 
-// deliverRows sends claimed rows. It reports false when a row is to be tried again or
-// it stopped early: because ctx ended, or because the claim has too little time left.
+// deliverRows sends claimed rows. It reports false when a row is to be tried again. It also
+// reports false when it stopped early, because ctx ended or because the claim has too
+// little time left.
 func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows []jobstore.Delivery) (bool, error) {
 	clean := true
 	for _, row := range rows {
@@ -166,9 +167,9 @@ func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows
 			return false, nil
 		}
 		if row.NextAttemptAt.Sub(e.now()) <= deliveryTimeout+recordMargin {
-			// NextAttemptAt is when the claim runs out. A send and its record that could outlast
-			// it would let another worker take the row while this one still sends it, so the rest
-			// of the page waits for the next claim.
+			// NextAttemptAt is when the claim runs out. A send and its record could outlast
+			// it. Then another worker could take the row while this one still sends it. So
+			// the rest of the page waits for the next claim.
 			return false, nil
 		}
 		sendCtx, cancel := context.WithTimeout(ctx, deliveryTimeout)

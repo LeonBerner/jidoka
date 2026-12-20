@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// A job over budget shows what it went over, and a person runs it again with a
+// A job over budget shows what it went over. A person runs it again with a
 // higher budget, which the job then shows and its next run gets.
 func TestAPersonRunsAJobOverBudgetAgainWithAHigherBudget(t *testing.T) {
 	f := newFixture(t)

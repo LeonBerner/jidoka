@@ -16,7 +16,7 @@ export type AutomationActionHandlers = {
   onDelete: (automation: Automation) => Promise<void> | void;
 };
 
-// Keep, or Escape, puts focus back on Delete; a delete that fails does too, and
+// Keep, or Escape, puts focus back on Delete. A delete that fails does too, and
 // the page says why.
 function useDelete(automation: Automation, onDelete: AutomationActionHandlers["onDelete"]) {
   const [confirming, setConfirming] = useState(false);

@@ -353,7 +353,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 			t.Fatalf("second job for waiting schedule = (%+v, %v, %v), want existing %s", dup, created, err, first.ID)
 		}
 
-		// A pr_ready job on the same schedule cannot return to working on a reply while another is waiting.
+		// A pr_ready job on the same schedule cannot return to working on a reply while another waits.
 		prReq := request("sched:pr")
 		prReq.Source = "schedule:deploy-pr"
 		prJob, _, err := store.CreateJob(ctx, prReq)

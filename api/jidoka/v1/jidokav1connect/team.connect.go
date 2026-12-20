@@ -59,7 +59,7 @@ const (
 
 // TeamServiceClient is a client for the jidoka.v1.TeamService service.
 type TeamServiceClient interface {
-	// ListMembers returns every person who has signed in. The answer is never
+	// ListMembers returns every person who signed in. The answer is never
 	// cached.
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// UpdateMember changes a member's role, disables them or enables them again.
@@ -67,7 +67,7 @@ type TeamServiceClient interface {
 	// the change would leave the team with no active admin, and with NOT_FOUND for
 	// an unknown member.
 	UpdateMember(context.Context, *connect.Request[v1.UpdateMemberRequest]) (*connect.Response[v1.UpdateMemberResponse], error)
-	// ListInvites returns the invites no one has accepted or revoked yet. The
+	// ListInvites returns the invites that no one accepted or revoked yet. The
 	// answer is never cached.
 	ListInvites(context.Context, *connect.Request[v1.ListInvitesRequest]) (*connect.Response[v1.ListInvitesResponse], error)
 	// CreateInvite invites a person by GitHub login or by email and returns the
@@ -213,7 +213,7 @@ func (c *teamServiceClient) UnlinkForgeAccount(ctx context.Context, req *connect
 
 // TeamServiceHandler is an implementation of the jidoka.v1.TeamService service.
 type TeamServiceHandler interface {
-	// ListMembers returns every person who has signed in. The answer is never
+	// ListMembers returns every person who signed in. The answer is never
 	// cached.
 	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
 	// UpdateMember changes a member's role, disables them or enables them again.
@@ -221,7 +221,7 @@ type TeamServiceHandler interface {
 	// the change would leave the team with no active admin, and with NOT_FOUND for
 	// an unknown member.
 	UpdateMember(context.Context, *connect.Request[v1.UpdateMemberRequest]) (*connect.Response[v1.UpdateMemberResponse], error)
-	// ListInvites returns the invites no one has accepted or revoked yet. The
+	// ListInvites returns the invites that no one accepted or revoked yet. The
 	// answer is never cached.
 	ListInvites(context.Context, *connect.Request[v1.ListInvitesRequest]) (*connect.Response[v1.ListInvitesResponse], error)
 	// CreateInvite invites a person by GitHub login or by email and returns the

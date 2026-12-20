@@ -54,8 +54,6 @@ var reloadConfig = []string{
 	"projects:\n  owner/alpha:\n    auto_merge: true\n    daily_budget: {usd: 50}\n",
 }
 
-// configYAML is the config.yaml a reloadFixture starts with, with each section
-// given in place of the top-level section of the same name, or after the rest.
 func configYAML(sections ...string) string {
 	all := slices.Clone(reloadConfig)
 	for _, section := range sections {

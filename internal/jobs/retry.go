@@ -20,7 +20,7 @@ const (
 	ChecksFailed
 	// ReviewRequested is a review bot asking for changes, which PR Steward runs
 	// the job again to make. It counts one past the policy's retries once the job
-	// has said that they are used up.
+	// said that they are used up.
 	ReviewRequested
 	// UsageLimit is a run that a harness's usage limit stopped, which the job
 	// waits out and resumes at the step that hit it.
@@ -59,7 +59,7 @@ type RetryPolicies [failures]RetryPolicy
 
 type Retries [failures]int
 
-// retry returns false when the job has retried as often as policy allows.
+// retry returns false when the job already retried as often as policy allows.
 func (j Job) retry(failure Failure, policy RetryPolicy, now time.Time) (Job, bool) {
 	if j.Retried[failure] >= policy.Retries {
 		return j, false
@@ -73,9 +73,9 @@ func (j Job) retry(failure Failure, policy RetryPolicy, now time.Time) (Job, boo
 	return j, true
 }
 
-// newTurn is the job set to work again by a person, or by PR Steward: it
-// counts lost runners, failed runs and usage limits from zero again, and
-// nothing waits to retry but a usage limit, which no turn resets.
+// newTurn is the job set to work again by a person, or by PR Steward. It
+// counts lost runners, failed runs and usage limits from zero again. Nothing
+// waits to retry but a usage limit, which no turn resets.
 func (j Job) newTurn() Job {
 	j.Retried[RunnerLost], j.Retried[RunFailed], j.Retried[UsageLimit] = 0, 0, 0
 	if j.UsageLimit == nil {

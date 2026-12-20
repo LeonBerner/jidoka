@@ -20,9 +20,10 @@ service TokenService {
   }
 
   // CreateToken makes a token and returns its plaintext once. It fails with
-  // ALREADY_EXISTS when an active token has the name, and with INVALID_ARGUMENT
-  // for a name that is empty or has a "/", for an operator token with no scope,
-  // and for a runner token with one.
+  // ALREADY_EXISTS when an active token has the name. It fails with
+  // INVALID_ARGUMENT for a name that is empty or has a "/". It also fails with
+  // INVALID_ARGUMENT for an operator token with no scope, and for a runner
+  // token with one.
   rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;

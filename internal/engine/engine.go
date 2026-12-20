@@ -34,8 +34,8 @@ const tickInterval = time.Second
 var ErrInvalidCompletion = errors.New("invalid run completion")
 
 // ErrPermanentTrigger marks a trigger delivery error that cannot succeed on
-// retry (such as an invalid or deleted pipeline), so the outbox drops it after
-// logging instead of retrying indefinitely.
+// retry, such as an invalid or deleted pipeline. The outbox logs such an error
+// and drops it, and does not retry it indefinitely.
 var ErrPermanentTrigger = errors.New("permanent trigger failure")
 
 func BotEmail(handle string) string { return handle + "@users.noreply.github.com" }
@@ -74,17 +74,21 @@ type Options struct {
 	QueueTimeout time.Duration
 	Handle       string
 	// StewardRetries is how many times PR Steward automatically requeues a job
-	// on the same branch when its pull request fails CI or hits a merge
-	// conflict, for a pipeline whose retry: block does not say. Zero disables
-	// automatic steward retries for those pipelines.
+	// on the same branch. PR Steward requeues it when its pull request fails CI
+	// or hits a merge conflict. It applies to a pipeline whose retry: block
+	// does not say. Zero disables automatic steward retries for those
+	// pipelines.
 	StewardRetries int
-	// Forges reach the code hosts: they find each job's pull request, watch
-	// and merge it, read who reviewed it, post messages, and give runs their
-	// tokens and git identity. Without them, no pull request is tracked or
-	// merged and runs use the runner's own credentials.
+	// Forges reach the code hosts. They find each job's pull request, and watch
+	// and merge it. They read who reviewed it and post messages. They give runs
+	// their tokens and git identity. Without them, no pull request is tracked
+	// or merged and runs use the runner's own credentials.
 	Forges forge.Forges
-	// NotifyWebhook, when set, is the URL a job that pauses at an approval
-	// gate, opens a pull request that waits for a person, or fails is posted to.
+	// NotifyWebhook, when set, is the URL that the engine posts a job to when
+	// the job does one of these:
+	//   - It pauses at an approval gate.
+	//   - It opens a pull request that waits for a person.
+	//   - It fails.
 	NotifyWebhook string
 	// WebhookClient posts to NotifyWebhook. Without one, a client that gives
 	// up after ten seconds does.
@@ -98,12 +102,13 @@ type Options struct {
 	// has a cap.
 	ProjectCaps func(context.Context) (jobstore.ProjectCaps, error)
 	// DailyBudgets is what job's project, and the automation that started it,
-	// may spend in a UTC day, read as each run starts so a change applies to the
-	// next one. Nil caps nothing; without it, nothing has a daily budget.
+	// may spend in a UTC day. The engine reads it as each run starts, so a
+	// change applies to the next one. Nil caps nothing. Without it, nothing has
+	// a daily budget.
 	DailyBudgets func(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error)
-	// Home is the home repository of repo's project, or empty when it has none,
-	// read as each run starts so a change applies to the next one. Without it, no
-	// project has one.
+	// Home is the home repository of repo's project, or empty when it has none.
+	// The engine reads it as each run starts, so a change applies to the next
+	// one. Without it, no project has one.
 	Home func(ctx context.Context, repo string) (string, error)
 	// Projects are the projects that name repo as their home repository now, in
 	// order, which a run in repo may read. Without it, no repository is a home.
@@ -248,8 +253,8 @@ func (e *Engine) serve(ctx context.Context) {
 	}
 }
 
-// advance queues no run before the backoff of the retry the job waits for has passed. queueRun is
-// its one caller.
+// advance queues no run before the backoff of the retry that the job waits for
+// ends. queueRun is its one caller.
 func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	if _, waits := e.waitsToRetry(job); waits {
 		return nil
@@ -300,10 +305,10 @@ func EffectiveRunsOn(pipeline factory.Pipeline, jobRunsOn []string) []string {
 // Assign gives the runner the oldest queued run it can take, as its hello
 // describes it. It returns nil when there is no work.
 //
-// Every runner only claims jobs whose effective runs_on labels it advertises
-// (an empty runs_on matches any runner), and whose pipeline needs no more
-// isolation than it gives. A probed runner, one that said which harnesses it
-// has, also gets only jobs whose pipeline's agents it can run.
+// Every runner only claims jobs whose effective runs_on labels it advertises.
+// An empty runs_on matches any runner. The pipeline of the job must need no
+// more isolation than the runner gives. A probed runner, one that said which
+// harnesses it has, also gets only jobs whose pipeline's agents it can run.
 func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
 	// Many queued runs share a snapshot, so each is resolved once per call.
 	type resolved struct {
@@ -957,9 +962,9 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if err != nil || pr == nil {
 		return nil, err
 	}
-	// Every run of a job reuses the same branch. When a rerun or reply
-	// cleared an already-merged or closed PR, ignore that historical PR (and
-	// any older one) unless it is currently attached or open again.
+	// Every run of a job reuses the same branch. A rerun or reply can clear an
+	// already-merged or closed PR. Then ignore that historical PR, and any
+	// older one, unless it is currently attached or open again.
 	if (pr.Closed || pr.Merged) && pr.Number != job.PRNumber && pr.Number <= job.PreviousPRNumber {
 		return nil, nil
 	}

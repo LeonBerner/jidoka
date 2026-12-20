@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { parseKept, parseSavedViews } from "./list";
 
-// The list as a person left it lasts for the visit, so opening a job and coming
-// back finds it as it was, and a new tab starts with every job. Saved views
-// last in this browser.
+// The list as a person left it lasts for the visit. So a person who opens a job
+// and comes back finds it as it was, and a new tab starts with every job. Saved
+// views last in this browser.
 const keptKey = "jidoka-jobs";
 const savedKey = "jidoka-jobs-views";
 

@@ -31,8 +31,8 @@ const (
 var DeliveryKinds = []string{DeliverTrigger, DeliverMessage, DeliverWebhook, DeliverTracker, DeliverTrace}
 
 // TraceMessage says which spans of a job's trace to send (ADR 0011). The facts the spans are
-// built from are read when the row is sent, except the ones that change later: the state the job
-// moved to, and when.
+// built from are read when the row is sent. The exception is the facts that change later: the
+// state the job moved to, and when.
 type TraceMessage struct {
 	TraceID string `json:"trace_id"`
 	// Run is the run whose subtree to send. Empty sends the job's own span.
@@ -43,8 +43,8 @@ type TraceMessage struct {
 }
 
 // orderedKinds are sent in order: a row waits while an earlier row of its job and kind is not
-// delivered. A tracker hears of a job's milestones in the order they happened, so a job
-// that merged is never moved back to In Progress by a late start.
+// delivered. A tracker hears of a job's milestones in the order they happened. So a late
+// start never moves a job that merged back to In Progress.
 var orderedKinds = []string{DeliverTracker}
 
 // IssueMessage is a comment on a job's issue, or on its pull request, which a forge numbers
@@ -71,7 +71,7 @@ type TrackerMessage struct {
 }
 
 // Notice is what the webhook is told: the job's metadata and the static message of the gate it
-// waits at, never its prompt, the gate's details or the agent's output.
+// waits at. It never tells the job's prompt, the gate's details or the agent's output.
 type Notice struct {
 	Reason      jobs.NotifyReason `json:"reason"`
 	JobID       string            `json:"job_id"`
@@ -117,7 +117,7 @@ type outbound struct {
 
 // writeOutbox adds the rows a job's effects owe, in the transaction that appended the
 // event. A row's key comes from its job, the event's seq, its kind and the effect's place
-// in the event's effects, unless it names its own, so the same effect always has the same
+// in the event's effects, unless it names its own. So the same effect always has the same
 // key. The outbox is not a projection, so it needs no snapshot of the event.
 func writeOutbox(ctx context.Context, tx transaction, jobID string, rows []outbound, now time.Time) error {
 	if len(rows) == 0 {
@@ -212,7 +212,7 @@ func (s *Store) RetryDelivery(ctx context.Context, row Delivery, failure string,
 	}))
 }
 
-// settled reports a row's new delivery state to OnChange as a change to its job, so a
+// settled reports a row's new delivery state to OnChange as a change to its job. Then a
 // page that shows the job's deliveries reads them again. err is the write's own result.
 func (s *Store) settled(row Delivery, err error) error {
 	if err == nil && s.onChange != nil {
@@ -246,8 +246,8 @@ func toDeliveries(rows []sqlitedb.Outbox) []Delivery {
 type Backlog struct {
 	Kind        string
 	Undelivered int
-	// OldestDue is when the row of the kind that has waited longest for a worker became due:
-	// its next attempt, or its creation if it has had none. It is nil when no row is due.
+	// OldestDue is when the row of the kind that waited longest for a worker became due. That
+	// is its next attempt, or its creation if it had none. It is nil when no row is due.
 	OldestDue *time.Time
 }
 

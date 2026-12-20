@@ -129,9 +129,10 @@ printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
 	}
 }
 
-// The steps before a resume own the control directory. A link one leaves
-// where a checkpoint restores a control file is replaced, never written
-// through, so a runner that runs as root writes nothing outside the run.
+// The steps before a resume own the control directory. A step can leave a
+// link where a checkpoint restores a control file. The restore replaces the
+// link and never writes through it, so a runner that runs as root writes
+// nothing outside the run.
 func TestARestoredControlFileReplacesALinkAStepLeft(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside")
 	if err := os.WriteFile(outside, []byte("the runner's\n"), 0o600); err != nil {
@@ -387,8 +388,8 @@ func TestCheckpointDropsOnGitCaptureErrors(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(control, "assumptions.md"), []byte("note\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		// Make HEAD equal origin/HEAD so captureCommitPatch succeeds with no patch,
-		// then remove README.md's blob object from .git/objects and modify README.md
+		// Make HEAD equal origin/HEAD so captureCommitPatch succeeds with no patch.
+		// Then remove README.md's blob object from .git/objects and modify README.md
 		// so captureWorktreePatch fails during git diff --cached HEAD.
 		blobSHA := runTestGit(t, dir, "rev-parse", "HEAD:README.md")
 		objPath := filepath.Join(dir, ".git", "objects", blobSHA[:2], blobSHA[2:])

@@ -14,14 +14,15 @@ import (
 // A job's event log is the source of truth for what the board, the job page and the
 // stats read: the `jobs` table and `human_touches`. Each event carries the job it left,
 // as a snapshot, and the projection of a job is the snapshot of its last event. Retention
-// empties the snapshots of a job's older events (retention.go), since none is read again. The store
-// takes a snapshot by reading the row and its touches back inside the transaction that
-// appended the event, after every write for it, so a snapshot is the live state by
-// construction and no field-by-field mapping can drift. Decide is not replayed, so a later
-// change to it cannot rewrite what a job went through.
+// empties the snapshots of a job's older events (retention.go), since none is read again.
+//
+// The store takes a snapshot after every write for an event. It reads the row and its
+// touches back inside the transaction that appended the event. So a snapshot is the live
+// state by construction, and no field-by-field mapping can drift. Decide is not replayed, so
+// a later change to it cannot rewrite what a job went through.
 
-// snapshot is a job as an event left it: its row, without the seq the table numbers its
-// rows with, and its human touches in a fixed order. It is the jobs store's storage, not
+// snapshot is a job as an event left it. It holds its row, without the seq the table numbers
+// its rows with, and its human touches in a fixed order. It is the jobs store's storage, not
 // part of the public event contract in api/events/v1.
 type snapshot struct {
 	Job     sqlitedb.Job          `json:"job"`
@@ -104,9 +105,8 @@ type Rebuilt struct {
 
 // RebuildProjections makes every job's row and human touches match its event log. A job
 // that has no row gets one. A job whose log predates projections is left alone and
-// counted. It changes nothing a second run would change again, and it is safe while the
-// control plane runs: each job is rebuilt in a transaction that holds its row, as every
-// append does.
+// counted. It changes nothing a second run would change again. It is safe while the control
+// plane runs: each job is rebuilt in a transaction that holds its row, as every append does.
 func (s *Store) RebuildProjections(ctx context.Context) (Rebuilt, error) {
 	ids, err := s.pool.ListJobsWithEvents(ctx)
 	if err != nil {

@@ -371,10 +371,11 @@ func (x *GetStatsResponse) GetContext() *ContextTokens {
 }
 
 // ContextTokens estimates, at four bytes a token, what Jidoka put into its
-// agents' context before their task: their instructions (where they work, the
-// factory's rules, the skills index and the agent file's prompt), the router
-// skill, and the repository's CLAUDE.md and AGENTS.md. tokens over runs is the
-// context a run starts with, so a factory that grows shows here.
+// agents' context before their task. That is the router skill, the
+// repository's CLAUDE.md and AGENTS.md, and their instructions. The
+// instructions say where they work, and hold the factory's rules, the skills
+// index and the agent file's prompt. tokens over runs
+// is the context a run starts with, so a factory that grows shows here.
 type ContextTokens struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// tokens adds up the runs that measured it.
@@ -650,9 +651,9 @@ func (x *DurationSpread) GetP90() *durationpb.Duration {
 	return nil
 }
 
-// StatsDay is one UTC day: the jobs created, the runs that ended, the pull
-// requests opened and merged, spend, human touches, and how many times each step
-// ran.
+// StatsDay is one UTC day of figures. It holds the jobs created, the runs that
+// ended, the pull requests opened and merged, spend, human touches, and how many
+// times each step ran.
 type StatsDay struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// day is the UTC day, as YYYY-MM-DD.
@@ -1004,7 +1005,7 @@ func (x *MergeGateTotals) GetAgreement() *Agreement {
 }
 
 // Agreement is how often the merge gate's verdict matched what a person did with
-// the pull request it judged, over the jobs created in the range. It leaves out a
+// the pull request it judged. It counts the jobs created in the range. It leaves out a
 // verdict no person answered, such as one on a pull request Jidoka merged.
 type Agreement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1072,7 +1073,8 @@ func (x *Agreement) GetTooStrict() int32 {
 }
 
 // CycleTimes is how long the jobs whose pull request merged in the range took,
-// from the job starting to its pull request merging, and where the time went. A
+// and where the time went. It measures from the start of the job to the merge
+// of its pull request. A
 // job that merged without a review from a person has no review times.
 type CycleTimes struct {
 	state protoimpl.MessageState `protogen:"open.v1"`

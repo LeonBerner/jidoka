@@ -34,9 +34,10 @@ service JobService {
     option (jidoka.v1.mcp_tool) = true;
   }
 
-  // GetJob returns everything about one job: the job, its history, its runs and
-  // their steps, the jobs it started and what keeps a queued run from
-  // starting. It fails with NOT_FOUND when no job has that ID.
+  // GetJob returns everything about one job. It returns the job, its history,
+  // its runs and their steps, and the jobs it started. It also returns what
+  // keeps a queued run from starting. It fails with NOT_FOUND when no job has
+  // that ID.
   rpc GetJob(GetJobRequest) returns (GetJobResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
@@ -44,7 +45,7 @@ service JobService {
     option (jidoka.v1.mcp_tool) = true;
   }
 
-  // CancelJob stops a job that has not ended, or holds a pull request for
+  // CancelJob stops a job that did not end, or holds a pull request for
   // review. Its runner stops the work. It fails with NOT_FOUND when no job has
   // that ID, and with FAILED_PRECONDITION when the job ended already.
   rpc CancelJob(CancelJobRequest) returns (CancelJobResponse) {
@@ -55,9 +56,10 @@ service JobService {
 
   // RerunJob runs a job that ended again, from its first step or from the step
   // that failed. allow_held_push lets a push through that the push guard held.
-  // It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION
-  // while the job is still running or waiting, and with INVALID_ARGUMENT when
-  // from_step cannot be resumed from, or no push was held there to allow.
+  // It fails with NOT_FOUND when no job has that ID. It fails with
+  // FAILED_PRECONDITION while the job is still `running` or `waiting`. It fails
+  // with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was
+  // held there to allow.
   rpc RerunJob(RerunJobRequest) returns (RerunJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
@@ -67,11 +69,14 @@ service JobService {
   // ReplyJob adds a note from the caller to a job, which the job's next run
   // reads. It never stops a run. A job with no run going runs again at once, on
   // the same branch. A job whose run is queued, running or waiting at a gate
-  // keeps the note for its next run, and when that run ends the job runs again
-  // instead of ending. It fails with NOT_FOUND when no job has that ID, with
-  // INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with
-  // FAILED_PRECONDITION for an eval job, or for a job that ended while a run of
-  // it, or of another job of its automation, is still going.
+  // keeps the note for its next run. When that run ends, the job runs again
+  // instead of ending.
+  //
+  // It fails with these codes:
+  //   - NOT_FOUND when no job has that ID
+  //   - INVALID_ARGUMENT when the message is empty or over 4096 bytes
+  //   - FAILED_PRECONDITION for an eval job, or for a job that ended while a
+  //     run of it, or of another job of its automation, still goes
   rpc ReplyJob(ReplyJobRequest) returns (ReplyJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
@@ -79,9 +84,9 @@ service JobService {
   }
 
   // ApproveGate lets a job that waits at an approval gate carry on with the
-  // step after it. It fails with NOT_FOUND when no job has that ID, and with
-  // FAILED_PRECONDITION when the job does not wait at a gate or the gate's step
-  // is no longer in its pipeline.
+  // step after it. It fails with NOT_FOUND when no job has that ID. It fails
+  // with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
+  // step is no longer in its pipeline.
   rpc ApproveGate(ApproveGateRequest) returns (ApproveGateResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
@@ -100,11 +105,14 @@ service JobService {
   // MergePullRequest merges a job's pull request that waits for a person, at
   // the head commit the merge gate judged, with Jidoka's own token. The job's
   // log and a comment on the pull request say who merged it. The job ends
-  // once Jidoka sees the merge, as after a merge on the forge. It fails with
-  // NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's
-  // pull request does not wait for a person, the merge gate did not judge it,
-  // commits were pushed after it did, or the forge refuses the merge, with the
-  // forge's reason, and with UNAVAILABLE when the forge cannot be reached.
+  // once Jidoka sees the merge, as after a merge on the forge.
+  //
+  // It fails with these codes:
+  //   - NOT_FOUND when no job has that ID
+  //   - FAILED_PRECONDITION when the job's pull request does not wait for a
+  //     person, the merge gate did not judge it, commits were pushed after it
+  //     did, or the forge refuses the merge, with the forge's reason
+  //   - UNAVAILABLE when the forge cannot be reached
   rpc MergePullRequest(MergePullRequestRequest) returns (MergePullRequestResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
@@ -118,13 +126,15 @@ service JobService {
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
-  // WatchJobs streams the ID of each job that changes: a new job, a new event
-  // in its log, a run queued, started or ended, or the job deleted. A run's
-  // output is not a change here; WatchJob streams it. The first message has no
-  // job_id and says the stream is watching, so a client that reads its jobs
-  // again after that message misses no change. A burst of changes to one job
-  // may arrive as one message. A stream that has sent nothing for 30 seconds
-  // sends a heartbeat, so a proxy that closes an idle response keeps it open.
+  // WatchJobs streams the ID of each job that changes. A change is a new job, a
+  // new event in its log, a run queued, started or ended, or the job deleted.
+  // A run's output is not a change here. WatchJob streams it.
+  //
+  // The first message has no job_id and says that the stream watches. A client
+  // that reads its jobs again after that message misses no change. A burst of
+  // changes to one job may arrive as one message. A stream that sent nothing
+  // for 30 seconds sends a heartbeat, so a proxy that closes an idle response
+  // keeps it open.
   rpc WatchJobs(WatchJobsRequest) returns (stream WatchJobsResponse) {
     option (jidoka.v1.access) = ACCESS_READ;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
@@ -132,12 +142,14 @@ service JobService {
 
   // WatchJob streams one job's event log and the output of its runs. It sends
   // the events after since_seq in order, each once, then every new one as it
-  // is written, and names a run each time it is queued, starts, ends or sends
-  // output. The first message has no event and no run_id and says the stream
-  // is watching. A stream that has sent nothing for 30 seconds sends a
-  // heartbeat. It fails with NOT_FOUND when no job has that ID or the job is
-  // deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
-  // or after the job's last event.
+  // is written. It names a run each time the run is queued, starts, ends or
+  // sends output. The first message has no event and no run_id and says that
+  // the stream watches. A stream that sent nothing for 30 seconds sends a
+  // heartbeat.
+  //
+  // It fails with NOT_FOUND when no job has that ID or the job is deleted while
+  // watched. It fails with INVALID_ARGUMENT when since_seq is negative or after
+  // the job's last event.
   rpc WatchJob(WatchJobRequest) returns (stream WatchJobResponse) {
     option (jidoka.v1.access) = ACCESS_READ;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
@@ -150,7 +162,7 @@ enum JobState {
   JOB_STATE_UNSPECIFIED = 0;
   // JOB_STATE_QUEUED means the job waits for a runner to take a run.
   JOB_STATE_QUEUED = 1;
-  // JOB_STATE_RUNNING means a runner is running the job.
+  // JOB_STATE_RUNNING means a runner runs the job.
   JOB_STATE_RUNNING = 2;
   // JOB_STATE_WAITING means the job is paused at an approval gate and needs a
   // person to approve or deny it.
@@ -171,9 +183,9 @@ enum JobState {
 enum RunState {
   // RUN_STATE_UNSPECIFIED is the zero value. The control plane never sends it.
   RUN_STATE_UNSPECIFIED = 0;
-  // RUN_STATE_QUEUED means no runner has taken the run yet.
+  // RUN_STATE_QUEUED means no runner took the run yet.
   RUN_STATE_QUEUED = 1;
-  // RUN_STATE_RUNNING means a runner is running it.
+  // RUN_STATE_RUNNING means a runner runs it.
   RUN_STATE_RUNNING = 2;
   // RUN_STATE_WAITING means it stopped at an approval gate.
   RUN_STATE_WAITING = 3;
@@ -194,9 +206,9 @@ enum StepState {
   // STEP_STATE_UNSPECIFIED means the runner recorded no state for the step, as
   // with a run from before states were recorded.
   STEP_STATE_UNSPECIFIED = 0;
-  // STEP_STATE_PENDING means the step has not started and the run is not over.
+  // STEP_STATE_PENDING means the step did not start and the run is not over.
   STEP_STATE_PENDING = 1;
-  // STEP_STATE_RUNNING means the step is running now.
+  // STEP_STATE_RUNNING means the step runs now.
   STEP_STATE_RUNNING = 2;
   // STEP_STATE_SUCCEEDED means the step passed.
   STEP_STATE_SUCCEEDED = 3;
@@ -251,7 +263,7 @@ enum GateDecision {
 
 // PullRequestState is what the forge says about a pull request.
 enum PullRequestState {
-  // PULL_REQUEST_STATE_UNSPECIFIED means Jidoka has not read the state yet.
+  // PULL_REQUEST_STATE_UNSPECIFIED means Jidoka did not read the state yet.
   PULL_REQUEST_STATE_UNSPECIFIED = 0;
   // PULL_REQUEST_STATE_OPEN means the pull request is open.
   PULL_REQUEST_STATE_OPEN = 1;
@@ -324,7 +336,7 @@ enum JobListView {
   // JOB_LIST_VIEW_LIST is one page of every matching job, as limit and offset
   // say.
   JOB_LIST_VIEW_LIST = 1;
-  // JOB_LIST_VIEW_BOARD is every job that has not ended, plus the jobs that
+  // JOB_LIST_VIEW_BOARD is every job that did not end, plus the jobs that
   // ended last, as done_limit says.
   JOB_LIST_VIEW_BOARD = 2;
 }
@@ -332,9 +344,9 @@ enum JobListView {
 // CreateJobRequest says what work to do, where, and how. A job either works on
 // an issue of the repository or on a prompt.
 message CreateJobRequest {
-  // key identifies this request. A retry with the same key and the same kind
-  // of work (a prompt, or an issue_number) gets the same job instead of
-  // starting a second one. It is required, and at most 200 bytes.
+  // key identifies this request. A retry can have the same key and the same
+  // kind of work (a prompt, or an issue_number). Such a retry gets the same job
+  // instead of starting a second one. It is required, and at most 200 bytes.
   string key = 1;
   // repository is the connected repository to work on, as "owner/name".
   string repository = 2;
@@ -436,7 +448,7 @@ message ListJobsResponse {
 message JobCounts {
   // queued is the jobs that wait for a runner.
   int32 queued = 1;
-  // running is the jobs a runner is running.
+  // running is the jobs that a runner runs.
   int32 running = 2;
   // waiting is the jobs paused at an approval gate.
   int32 waiting = 3;
@@ -475,8 +487,8 @@ message GetJobResponse {
   // runs. It is empty when the pipeline no longer exists.
   repeated PipelineStep steps = 5;
   // children are the jobs this job started, such as with a trigger step, and
-  // the jobs they started in turn, each after the job that started it. A job
-  // the caller may not read is left out, with the jobs it started.
+  // the jobs they started in turn. Each comes after the job that started it. A
+  // job the caller may not read is left out, with the jobs it started.
   repeated ChildJob children = 8;
   // deliveries are the messages Jidoka sends outside itself for the job that
   // are not delivered yet or ended with an error, oldest first. Messages that
@@ -486,8 +498,9 @@ message GetJobResponse {
   // It is unset unless the job is queued.
   QueueWait wait = 11;
   // hold says why the job's pull request waits for a person, in Jidoka's
-  // words: what it said last on the job, when the run that handed the pull
-  // request over or a later look at its checks left it open. It is empty
+  // words. It is what Jidoka said last on the job. Jidoka said it when the run
+  // that handed the pull request over, or a later look at its checks, left the
+  // pull request open. It is empty
   // unless the pull request waits for a person.
   string hold = 12;
 }
@@ -499,7 +512,7 @@ message QueueWait {
   // candidate_unread, and project_cap when that holds too. It is empty when
   // nothing holds the job back, and a runner takes it within seconds.
   repeated WaitReason reasons = 1;
-  // fails_at is when the job fails if no runner has taken its run by then, the
+  // fails_at is when the job fails if no runner took its run by then, the
   // run's queue timeout. It is unset when the run waits without limit, or no
   // run is queued yet.
   google.protobuf.Timestamp fails_at = 2;
@@ -585,14 +598,18 @@ message UsageLimit {
 }
 
 // Delivery is a message Jidoka sends outside itself for a job, such as a
-// comment on its issue, and has not delivered. Jidoka tries again until the
-// target accepts it or says it never will.
+// comment on its issue. Jidoka did not deliver it yet. Jidoka tries again until
+// the target accepts it or says it never will.
 message Delivery {
-  // kind says what the message is: "trigger" starts a linked job, "message" is
-  // a comment on the job's issue, "webhook" is the notify.webhook post,
-  // "tracker" updates the issue tracker and "work" looks whether a linked
-  // job's merge finished the work it is part of. A kind this list does not name is
-  // still sent, as its name.
+  // kind says what the message is:
+  //   - "trigger" starts a linked job.
+  //   - "message" is a comment on the job's issue.
+  //   - "webhook" is the notify.webhook post.
+  //   - "tracker" updates the issue tracker.
+  //   - "work" looks whether a linked job's merge finished the work it is part
+  //     of.
+  //
+  // A kind this list does not name is still sent, as its name.
   string kind = 1;
   // attempts counts the failed attempts so far.
   int32 attempts = 2;
@@ -718,7 +735,7 @@ message HeldPush {
 message Gate {
   // step is the pipeline step that holds the gate.
   string step = 1;
-  // message asks the approver what they are deciding.
+  // message asks the approver what they decide.
   string message = 2;
   // details is more for the approver to read, such as the change's diff stat.
   string details = 3;
@@ -736,8 +753,8 @@ message Gate {
   // reason is what the decider said about the decision.
   string reason = 9;
   // triggers are the trigger steps after the gate, up to the next one, that
-  // read the jobs they start from a file, with the jobs each would start. It
-  // is empty when the job does not wait at the gate.
+  // read the jobs they start from a file. Each comes with the jobs it would
+  // start. It is empty when the job does not wait at the gate.
   repeated GateTrigger triggers = 10;
 }
 
@@ -755,12 +772,12 @@ message PullRequest {
   // waits_for_checks is true while Jidoka holds the pull request until its
   // checks pass, to merge it. It is false when a person has to merge it.
   bool waits_for_checks = 5;
-  // merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
-  // GitHub login of the team member who merged it from Jidoka, or their email
-  // when they have no login. Jidoka keeps the member's ID and reads their login
-  // when asked, so it follows a renamed account. It is empty while it is not
-  // merged, for a merge on the forge, which Jidoka cannot attribute, and for a
-  // token that acts for no team member.
+  // merged_by is who merged it. It is "jidoka" when Jidoka merged it itself.
+  // Else it is the GitHub login of the team member who merged it from Jidoka,
+  // or their email when they have no login. Jidoka keeps the member's ID and
+  // reads their login when asked, so it follows a renamed account. It is empty
+  // while it is not merged, and for a token that acts for no team member. It is
+  // also empty for a merge on the forge, which Jidoka cannot attribute.
   string merged_by = 6;
 }
 
@@ -827,19 +844,19 @@ message Run {
   // run that started from the first step.
   string resume_from_step = 12;
   // cancel_requested is true when someone cancelled the run while it was
-  // running, and it has not stopped yet.
+  // running, and it did not stop yet.
   bool cancel_requested = 13;
   // started_at is when a runner started the run. It is unset while queued.
   google.protobuf.Timestamp started_at = 14;
   // ended_at is when the run ended. It is unset while the run goes.
   google.protobuf.Timestamp ended_at = 15;
-  // head_sha is set only on a merge gate run: the head of the job's pull
-  // request that the runs before it left, which the run checked out and
-  // judged.
+  // head_sha is set only on a merge gate run. It is the head of the job's pull
+  // request that the runs before it left. The run checked out this head and
+  // judged it.
   string head_sha = 16;
   // route is how the run's agent said it did its work, from the route.json it
   // left. It belongs to the run, not to one step. It is unset when the run
-  // left none, or has not ended.
+  // left none, or did not end.
   RunRoute route = 17;
   // home_repository is the project's home repository, which the run got a
   // read-only clone of. It is empty when it got none.
@@ -848,9 +865,9 @@ message Run {
   string home_sha = 19;
 }
 
-// RunRoute is the route.json a run's agent left: the core skill's playbook it
-// followed and why, the principles that changed a decision, and the checks it
-// ran. The screens it changed are in the pull request. A route.json that is
+// RunRoute is the route.json a run's agent left. It names the core skill's
+// playbook that the agent followed and why. It also names the principles that
+// changed a decision, and the checks that the agent ran. The screens it changed are in the pull request. A route.json that is
 // not valid leaves only invalid.
 message RunRoute {
   // playbook names the playbook, as its file in skills/core/playbooks does.
@@ -923,9 +940,9 @@ message StepResult {
   repeated ToolRepeat repeats = 12;
 }
 
-// ToolRepeat is a tool call an agent made count times with the same input and
-// got the same result each time, other calls in between aside. It is reported
-// after 3 failures in a row or 10 successes.
+// ToolRepeat is a tool call an agent made count times with the same input. The
+// call got the same result each time, other calls in between aside. It is
+// reported after 3 failures in a row or 10 successes.
 message ToolRepeat {
   // tool is the tool's name, as the harness names it.
   string tool = 1;
@@ -1004,7 +1021,7 @@ message ChildJob {
   // unset when the pull request is not open, and when the forge did not say.
   ChecksSummary checks = 15;
   // later are the jobs the child's plan starts when its pull request opens or
-  // merges, and that have not started.
+  // merges, and that did not start.
   repeated LaterJob later = 16;
 }
 
@@ -1034,7 +1051,7 @@ message LaterJob {
 }
 
 // GateTrigger is a trigger step after a gate that reads the jobs it starts from
-// a file, with those jobs as the file stood when the run paused at the gate.
+// a file. It has those jobs as the file stood when the run paused at the gate.
 message GateTrigger {
   // step is the trigger step.
   string step = 1;
@@ -1042,7 +1059,7 @@ message GateTrigger {
   string from = 2;
   // jobs are the file's entries.
   repeated PlannedJob jobs = 3;
-  // missing is true when no step had written the file when the run paused,
+  // missing is true when no step wrote the file before the run paused,
   // so the gate cannot show what the step starts.
   bool missing = 4;
   // invalid says why the step would fail on the file. It is empty when the
@@ -1051,7 +1068,7 @@ message GateTrigger {
 }
 
 // PlannedJob is one entry of a trigger step's file: a linked job the step asks
-// for, with the ones it starts when its pull request opens or merges.
+// for. It has the jobs that it starts when its pull request opens or merges.
 message PlannedJob {
   // repo is the repository the job works on, as the file names it.
   string repo = 1;
@@ -1205,14 +1222,14 @@ message WatchJobRequest {
   string job_id = 1;
   // since_seq is the seq of the last event the client has. The stream sends
   // every event after it. Left out, the stream sends only events written after
-  // it starts watching; 0 sends the whole log.
+  // it starts to watch. 0 sends the whole log.
   optional int64 since_seq = 2;
 }
 
 // WatchJobResponse is one event, one run that changed, the first message, which
 // has neither, or a heartbeat.
 message WatchJobResponse {
-  // seq is the seq of the last event the stream has sent, or, in the first
+  // seq is the seq of the last event the stream sent, or, in the first
   // message, the one it starts after. Reconnect with it as since_seq.
   int64 seq = 1;
   // event is the job's next event, with seq as its seq.

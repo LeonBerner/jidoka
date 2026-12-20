@@ -266,8 +266,9 @@ export const PipelineTriggerSchema: GenMessage<PipelineTrigger> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_pipelines, 4);
 
 /**
- * StepDefinition is a step as its pipeline file defines it: a command, an
- * approval gate or a trigger, with the agents it runs and the scripts it names.
+ * StepDefinition is a step as its pipeline file defines it. A step is a
+ * command, an approval gate or a trigger, with the agents it runs and the
+ * scripts it names.
  *
  * @generated from message jidoka.v1.StepDefinition
  */
@@ -535,11 +536,12 @@ export type GetFactoryChangesResponse = Message<"jidoka.v1.GetFactoryChangesResp
   /**
    * pipelines names the candidate's pipelines the changes touch, sorted: the
    * ones whose jobs could run differently, and so the ones an eval replays. A
-   * pipeline is touched when it is new or its definition differs, when an agent
-   * or a script one of its steps uses differs, or, for a pipeline with an agent
-   * step, when a prompt, a skill or a project overlay differs. It is empty when
-   * the changes touch none, such as a change to automations alone, and when
-   * the files do not load.
+   * change touches a pipeline when the pipeline is new or its definition
+   * differs. It also touches it when an agent or a script that one of its steps
+   * uses differs. For a pipeline with an agent step, a change to a prompt, a
+   * skill or a project overlay touches it too. It is empty when the changes
+   * touch none, such as a change to automations alone, and when the files do
+   * not load.
    *
    * @generated from field: repeated string pipelines = 3;
    */
@@ -555,7 +557,7 @@ export type GetFactoryChangesResponse = Message<"jidoka.v1.GetFactoryChangesResp
 
   /**
    * restart_to_apply says the control plane runs as processes of separate
-   * roles, each with the factory it loaded, so a reload, or an eval of the
+   * roles, each with the factory it loaded. So a reload, or an eval of the
    * factory directory, would reach only the process that answers. Restart the
    * processes to apply the changes.
    *
@@ -726,8 +728,9 @@ export const FactoryFileChangeKindSchema: GenEnum<FactoryFileChangeKind> = /*@__
  */
 export const PipelineService: GenService<{
   /**
-   * ListPipelines returns every pipeline in the factory, the one a job runs
-   * when it names none, and the shipped factory files that are out of date. The
+   * ListPipelines returns every pipeline in the factory and the one that a job
+   * runs when it names none. It also returns the shipped factory files that are
+   * out of date. The
    * list is empty when the factory has no pipelines.
    *
    * @generated from rpc jidoka.v1.PipelineService.ListPipelines
@@ -749,9 +752,9 @@ export const PipelineService: GenService<{
    * ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
    * because it also applies config.yaml.
    *
-   * A reload reaches only the process that answers it, so it fails with
+   * A reload reaches only the process that answers it. So it fails with
    * FAILED_PRECONDITION when the control plane runs as processes of separate
-   * roles: restart them to apply a change (ADR 0016).
+   * roles. Restart them to apply a change (ADR 0016).
    *
    * @generated from rpc jidoka.v1.PipelineService.Reload
    */

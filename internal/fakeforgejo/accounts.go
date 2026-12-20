@@ -42,7 +42,7 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {
 const NoReplyDomain = "hidden.forgejo.test"
 
 // emailFor is a person's own address to anyone signed in, and their no-reply
-// one to anyone else, as Forgejo shows a person who does not hide theirs.
+// one to anyone else. Forgejo shows a person who does not hide theirs so.
 func emailFor(r *http.Request, login string) string {
 	if r.Header.Get("Authorization") == "" {
 		return strings.ToLower(login) + "@" + NoReplyDomain

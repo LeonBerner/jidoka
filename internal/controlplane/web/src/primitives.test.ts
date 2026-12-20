@@ -233,8 +233,8 @@ test("#/gallery shows the primitives without signing in", async () => {
 });
 
 // A figure only illustrates. jsdom has no IntersectionObserver, so Hairline
-// cannot draw here, which is the case of a browser that can't, or a chunk
-// that fails to load: the empty state keeps its words and drops the picture.
+// cannot draw here. That is the case of a browser that cannot, or a chunk that
+// fails to load. The empty state keeps its words and drops the picture.
 test("an empty state whose figure cannot draw keeps its words", async () => {
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
   await render(React.createElement(EmptyState, { title: "No runners connected", figure: "runners" }, "Start a runner."));
@@ -343,7 +343,7 @@ test("a disclosure opens from its summary, holds its own state or the caller's, 
 });
 
 // A figure's plate must be the colour under it. On a surface (an empty state)
-// the default plate fits; on the page itself (sign-in) ground="body" swaps it.
+// the default plate fits. On the page itself (sign-in) ground="body" swaps it.
 test("a figure's plate follows the ground it sits on", () => {
   const onSurface = renderToStaticMarkup(React.createElement(Figure, { name: "jobs" }));
   expect(onSurface).toMatch(/data-ground="surface"/);

@@ -22,10 +22,10 @@ type Again struct {
 }
 
 // RunAgain works on any job with nothing running: done, failed, cancelled, or
-// with its pull request open. A cancelled run that has not stopped yet still
+// with its pull request open. A cancelled run that did not stop yet still
 // counts as running. The request is logged as a comment from by, so the next
-// run sees it. The job acts for actsFor, who by is, from then on; empty leaves
-// who it acts for as it is.
+// run sees it. The job acts for actsFor, who by is, from then on. An empty
+// actsFor leaves who it acts for as it is.
 //
 // With a FromStep the job resumes from that step using the checkpoint saved by
 // its latest failed run. It returns jobs.ErrNoCheckpoint when the latest run
@@ -78,11 +78,11 @@ func (s *Store) AllowHeldPush(ctx context.Context, jobID, by string, actsFor job
 }
 
 // Reply adds a person's comments to a job's log for its next run, whose prompt
-// is the whole log. A job with no run going runs again on the same branch at
+// is the whole log. A job with no active run runs again on the same branch at
 // once. One whose run is queued, running or paused at a gate keeps them for
-// its next run, and a run that ends meanwhile runs the job again instead of
+// its next run. A run that ends meanwhile runs the job again instead of
 // ending it. It returns jobs.ErrStillWorking for a job that ended while a run
-// of it, or of another job of its automation, is still going, and
+// of it, or of another job of its automation, is still active. It returns
 // jobs.ErrIssueTaken, naming the job, when another job holds its issue.
 func (s *Store) Reply(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, comments []jobs.Comment) (Job, error) {
 	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {

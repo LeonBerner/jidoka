@@ -140,7 +140,7 @@ func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {
 }
 
 // A proxy installed before runner.yaml changed would send a new credential's
-// placeholder as it is, and still fill in a removed one, so no run starts.
+// placeholder as it is, and still fill in a removed one. So no run starts.
 func TestAProxyWithOtherCredentialsStopsTheRun(t *testing.T) {
 	installed := func(c Connector) map[string]any {
 		var deployment map[string]any
@@ -551,8 +551,8 @@ func TestTheCloneReadsItsAccessAndRemovesIt(t *testing.T) {
 	}
 }
 
-// A pod keeps the GitHub App token it started with, so a run that could
-// outlast it is refused before a Job exists, not an hour in.
+// A pod keeps the GitHub App token it started with. So the connector refuses a
+// run that could outlast it before a Job exists, not an hour in.
 func TestARunLongerThanItsAppTokenStartsNothing(t *testing.T) {
 	c := Connector{Config: configuration()}
 	deleted := false
@@ -583,8 +583,8 @@ func TestARunLongerThanItsAppTokenStartsNothing(t *testing.T) {
 }
 
 // A step can write into its own event log. Only the event that follows the
-// last one kept reaches the spool, since the control plane refuses a gap for
-// good and the runner SDK stops at a line that is not JSON.
+// last one kept reaches the spool. The control plane refuses a gap for good,
+// and the runner SDK stops at a line that is not JSON.
 func TestOnlyTheNextEventReachesTheSpool(t *testing.T) {
 	first := "{\"sequence\":1,\"type\":\"step.started\",\"message\":\"name=build\"}\n"
 	second := "{\"sequence\":2,\"type\":\"step.started\",\"message\":\"name=test\"}\n"

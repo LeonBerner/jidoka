@@ -238,9 +238,9 @@ func (s *Schedule) poll(ctx context.Context, automation resolvedAutomation) erro
 	return err
 }
 
-// actsFor is who the automation's scheduled jobs act for: whoever saved it last,
-// or the operator for one in the factory's files or saved with a token made on
-// the host.
+// actsFor is who the automation's scheduled jobs act for. That is whoever saved
+// it last, or the operator for an automation in the factory's files. It is also
+// the operator for one saved with a token made on the host.
 func (a resolvedAutomation) actsFor() jobs.ActsFor {
 	if a.createdBy == "" {
 		return jobs.ActsForOperator

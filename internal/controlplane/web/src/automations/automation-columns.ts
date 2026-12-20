@@ -15,5 +15,5 @@ export const columns: Column[] = [
 export const columnClass: Record<string, string> = Object.fromEntries(columns.map(item => [item.key, item.className]));
 
 // rowClass lets a row grow to its lines, since a schedule and a last run take
-// two or three, and holds every row to at least the default height.
+// two or three. It holds every row to at least the default height.
 export const rowClass = "h-auto min-h-(--size-row-default) [&>td]:py-2";

@@ -107,8 +107,8 @@ func (c *evalClock) stewardRuns(t *testing.T, jobID string, took time.Duration, 
 	c.run(t, jobID, took, tokens, cost, nil, jobstest.RunEnd{State: jobs.Done, PRNumber: 7, MergeGate: &held}.Ended())
 }
 
-// A job that PR Steward ran again after its first turn is compared by that
-// turn alone, as its eval job, which PR Steward never runs, is.
+// PR Steward never runs an eval job, so the eval compares the live job by its
+// first turn alone.
 func TestAnEvalComparesWhatEachJobDidInItsFirstTurn(t *testing.T) {
 	c := newEvalClock(t)
 	original := createJob(t, c.store, "api:original")

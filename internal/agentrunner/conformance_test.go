@@ -57,9 +57,9 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// setUpFixtures gives the whole process what every runner kind runs with: the
-// credentials a step may see, one it must not, and a fake kubectl and docker
-// first on PATH. A runner kind then needs no environment of its own, so the
+// setUpFixtures gives the whole process what every runner kind runs with. That
+// is the credentials a step may see, one it must not, and a fake kubectl and
+// docker first on PATH. A runner kind then needs no environment of its own, so the
 // kinds run their suites side by side. Git in the tests' repositories ignores
 // the machine's global configuration, so one that signs every commit runs them
 // as CI does. It returns the directory to remove.
@@ -528,9 +528,9 @@ func TestConformance(t *testing.T) {
 		}},
 
 		// A run's own token reaches its steps, or a placeholder for it on a
-		// runner that keeps the token, and no file in the runner's data
-		// directory holds it while the run goes on, request.json included. The
-		// run leaves no work directory behind.
+		// runner that keeps the token. No file in the runner's data directory
+		// holds it while the run goes on, request.json included. The run leaves
+		// no work directory behind.
 		conformanceCase{"a run's own token reaches its steps and no file", func(t *testing.T, executor Executor, _, data, output string) {
 			const token = "run-token-6b1d0c9e"
 			holds := func(got string) bool { return got == token }
@@ -574,9 +574,9 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		// A gate stops the run, and the whole result comes back through the
-		// runner kind: the gate and its details, the triggers before it and
-		// the checkpoint.
+		// A gate stops the run. The whole result comes back through the runner
+		// kind: the gate and its details, the triggers before it and the
+		// checkpoint.
 		conformanceCase{"a gate pauses the run and its result comes back whole", func(t *testing.T, executor Executor, remote, _, _ string) {
 			request := conformanceRequest(
 				cloneStep(remote),

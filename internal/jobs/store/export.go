@@ -13,8 +13,8 @@ import (
 )
 
 // A job's event log can leave the database and come back. An export reads it as it is
-// stored, for an audit, and an import writes it into a database that does not have the job,
-// then writes the job's row and touches from it the way a rebuild does (projection.go). The
+// stored, for an audit. An import writes it into a database that does not have the job. Then
+// it writes the job's row and touches from it the way a rebuild does (projection.go). The
 // job's entries, runs and outbox rows stay behind, so an import sends nothing.
 
 // ExportedEvent is one event of a job's log as an export writes it. Body and Job are the JSON
@@ -62,11 +62,12 @@ type Imported struct {
 }
 
 // ImportEvents writes the logs of jobs this database does not have. The events of each job
-// must be its whole log in order, seq 1 to n, and its last event must carry a snapshot of the
-// job, which becomes the job's row and touches. It checks every log before it writes one. A
-// job that already has exactly its log is unchanged, so a second import changes nothing, and
-// a job that has a row or other events is an error naming the job. Each job is written in its
-// own transaction that holds its row, as every append does, so the jobs before an error stay
+// must be its whole log in order, seq 1 to n. Its last event must carry a snapshot of the job,
+// which becomes the job's row and touches. It checks every log before it writes one.
+//
+// A job that already has exactly its log is unchanged, so a second import changes nothing. A
+// job that has a row or other events is an error naming the job. Each job is written in its
+// own transaction that holds its row, as every append does. So the jobs before an error stay
 // written.
 func (s *Store) ImportEvents(ctx context.Context, events []ExportedEvent) (Imported, error) {
 	logs, err := importedLogs(events)
@@ -123,7 +124,7 @@ func (s *Store) importLog(ctx context.Context, log []sqlitedb.JobEvent) (written
 }
 
 // importedLogs groups events into one log per job, in the order the jobs first appear, as the
-// rows the store would hold, and checks that each is a whole log.
+// rows the store would hold. It checks that each is a whole log.
 func importedLogs(events []ExportedEvent) ([][]sqlitedb.JobEvent, error) {
 	var logs [][]sqlitedb.JobEvent
 	index := map[string]int{}
@@ -177,8 +178,9 @@ func (e ExportedEvent) row() (sqlitedb.JobEvent, error) {
 	return row, nil
 }
 
-// checkLog fails unless log is a job's whole log: seq 1 to n in order, every snapshot one of
-// this job that the store can read, and one on the last event, which the job projects to.
+// checkLog fails unless log is a job's whole log. Such a log has seq 1 to n in order. Every
+// snapshot is one of this job that the store can read, and the last event has one, which the
+// job projects to.
 func checkLog(log []sqlitedb.JobEvent) error {
 	id := log[0].JobID
 	for i, event := range log {

@@ -16,13 +16,14 @@ var banned = []string{"tick" + "et", "pre" + "set"}
 var bannedPattern = regexp.MustCompile("(?i)" + strings.Join(banned, "|"))
 
 // An exemption excuses a banned word where the old name is history or a name
-// someone else owns. It covers every hit in the files path matches, or only
-// the hits on lines line matches. Path is a path.Match pattern on the slash
-// path from the repository root. A file whose name holds a banned word counts
-// as a hit on a line of its path. Keep line patterns narrow. An exemption that
-// excuses nothing is reported, so the list only shrinks, unless it is
-// standing: a tool writes its file, so it can fill with the old names between
-// releases.
+// someone else owns. It covers every hit in the files path matches, or only the
+// hits on lines line matches. Path is a path.Match pattern on the slash path
+// from the repository root. A file whose name holds a banned word counts as a
+// hit on a line of its path. Keep line patterns narrow.
+//
+// The check reports an exemption that excuses nothing, so the list only
+// shrinks. It does not report a standing exemption: a tool writes its file, so
+// the file can fill with the old names between releases.
 type exemption struct {
 	path     string
 	line     string
@@ -59,9 +60,9 @@ func isBinary(content []byte) bool {
 }
 
 // checkVocabulary returns what is wrong with files, the content of each file by
-// path: each banned word that no exemption excuses, then each exemption that
-// excuses nothing. An exemption excuses a hit by the first match, so one that
-// repeats an earlier one is reported.
+// path. It returns each banned word that no exemption excuses, then each
+// exemption that excuses nothing. An exemption excuses a hit by the first
+// match, so one that repeats an earlier one is reported.
 func checkVocabulary(files map[string][]byte, allowed []exemption) []string {
 	patterns := make([]*regexp.Regexp, len(allowed))
 	for i, e := range allowed {

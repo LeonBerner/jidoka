@@ -26,8 +26,8 @@ import (
 
 const (
 	maxControlFile = runnerv1.MaxControlFileBytes
-	// maxUsageFile bounds usage.json, which holds up to runnerv1.MaxToolCalls tool calls for
-	// each agent of a step, about 51 KB for one agent: more than a control file may hold.
+	// maxUsageFile bounds usage.json. The file holds up to runnerv1.MaxToolCalls tool calls for
+	// each agent of a step. That is about 51 KB for one agent: more than a control file may hold.
 	maxUsageFile   = 1 << 20
 	defaultSummary = "Every step passed."
 )
@@ -95,14 +95,14 @@ type Workspace struct {
 	// RefreshToken, when set, gets the run a new token for its repository,
 	// which the egress proxy then sends. It runs before each step, so no step
 	// outlives the hour a GitHub App token lasts. The control plane first checks
-	// that whoever the job acts for may still write to the repository, so a step
-	// it returns an error for does not run.
+	// that whoever the job acts for may still write to the repository. A step
+	// that it returns an error for does not run.
 	RefreshToken func(ctx context.Context) error
 	// Protect, when set, is the sandbox with more paths in the control directory
 	// that steps cannot change. The clones of the repositories the run may read
-	// are such paths once a step has made them.
+	// are such paths after a step makes them.
 	Protect func(paths []string) Sandbox
-	// Secrets, when set, are the values the egress proxy has sent for the run,
+	// Secrets, when set, are the values the egress proxy sent for the run,
 	// which run output and reports never show.
 	Secrets func() []string
 	Owners  *OwnerRecord
@@ -171,8 +171,8 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 }
 
 // Chown gives path, and everything below it, to user. It changes no link's
-// target, and does nothing when user is nil. It works deepest first, so a
-// directory stays the runner's until all it holds is given away: once user
+// target, and does nothing when user is nil. It works deepest first. So a
+// directory stays the runner's until all it holds is given away. Once user
 // owns a directory, its steps could swap what is inside for a link.
 func Chown(path string, user *syscall.Credential) error {
 	if user == nil {
@@ -193,8 +193,9 @@ func Chown(path string, user *syscall.Credential) error {
 	return nil
 }
 
-// RemoveAll removes path and all it holds, as os.RemoveAll does, even what
-// a step left in a directory it made read-only, as Go's module cache does.
+// RemoveAll removes path and all it holds, as os.RemoveAll does. It also
+// removes what a step left in a directory it made read-only, as Go's module
+// cache does.
 // It makes each directory below path writable first, through a root no link
 // leads out of, so it changes the mode of nothing outside path.
 func RemoveAll(path string) error {
@@ -234,7 +235,7 @@ func writeFiles(control string, files map[string]string) error {
 }
 
 // linkJidoka makes bin/jidoka in the control directory run jidoka, or this
-// process's own executable when jidoka is empty, so a step runs the real
+// process's own executable when jidoka is empty. So a step runs the real
 // jidoka whether or not it is installed on PATH.
 func linkJidoka(control, jidoka string) error {
 	if jidoka == "" {
@@ -391,9 +392,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 }
 
 // readEnvironment is what the credential helper needs to read each repository in
-// request.Read, with tokens in the same order, and the variables that tell steps
-// where the home repository is, and which projects a run in their home may read
-// and which were left out.
+// request.Read, with tokens in the same order. It also holds the variables that
+// tell steps where the home repository is. They also tell which projects a run
+// in their home may read, and which were left out.
 func readEnvironment(request runnerv1.RunRequest, tokens []string, control string) ([]forgeauth.Readable, []string, error) {
 	if len(tokens) != len(request.Read) {
 		return nil, nil, fmt.Errorf("%d tokens for the %d repositories the run may read", len(tokens), len(request.Read))
@@ -450,10 +451,10 @@ func siblingsEnvironment(siblings []runnerv1.Sibling) (string, error) {
 	return string(encoded), err
 }
 
-// protectClones has the sandbox keep later steps from changing each clone of a
-// repository the run may read that a step has made, and each clone of a
-// sibling's branch. jidoka checkout renames a clone into place whole, so one
-// that is there is finished.
+// protectClones has the sandbox keep later steps from changing two kinds of
+// clone. These are each clone that a step made of a repository the run may
+// read, and each clone of a sibling's branch. jidoka checkout renames a
+// clone into place whole, so one that is there is finished.
 func (w *Workspace) protectClones(read []runnerv1.ReadRepository, siblings []runnerv1.Sibling) {
 	if w.Protect == nil {
 		return
@@ -684,7 +685,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		limit := stepUsage(workspace.Control, entry)
 		reviews.stepEnded(step.Name)
 		if over := spend.add(step, entry); over != nil && (result.State == StateSucceeded || result.State == StateFailed) {
-			// However the step ended, what it spent ends the run.
+			// Whatever way the step ended, what it spent ends the run.
 			result.State, entry.State = StateFailed, string(StateFailed)
 			err = errors.New(overBudgetError(*over))
 			output.OverBudget = over
@@ -781,11 +782,16 @@ func (w Workspace) secretValues() []string {
 	return values
 }
 
-// maskResult masks secrets in what a run reports to people: its error, each
-// step's error, its summary, its gate details, a lessons pass's groups, what
-// its agent wrote in its route and its check cause, its held-out tests' command and output and why
-// its push was held, and drops a usage limit that names a secret. Its reviews
-// come masked from reviewLog.report, which cuts them too.
+// maskResult masks secrets in what a run reports to people. These are:
+//   - its error and each step's error
+//   - its summary and its gate details
+//   - a lessons pass's groups
+//   - what its agent wrote in its route and its check cause
+//   - its held-out tests' command and output
+//   - why its push was held
+//
+// It also drops a usage limit that names a secret. Its reviews come masked
+// from reviewLog.report, which cuts them too.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
@@ -826,11 +832,11 @@ func maskResult(result *RunResult, secrets []string) {
 	}
 }
 
-// stepOverrideEnvironment builds a step's environment from the workspace base,
-// replacing any inherited JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT,
-// JIDOKA_ADVISOR or TRACEPARENT with the step's own (or omitting them when
-// unset). TRACEPARENT is the step's span in
-// its job's trace, so a tool that traces itself joins it.
+// stepOverrideEnvironment builds a step's environment from the workspace base.
+// It replaces any inherited JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT,
+// JIDOKA_ADVISOR or TRACEPARENT with the step's own, or omits them when
+// unset. TRACEPARENT is the step's span in its job's trace, so a tool that
+// traces itself joins it.
 func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	own := []struct{ name, value string }{
 		{"JIDOKA_HARNESS", step.Harness},
@@ -858,7 +864,7 @@ func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 
 // agentStep reports whether a step's whole command is jidoka agent <name>, as
 // a pipeline's agent: step is. Other steps may call jidoka agent too, but also
-// push or open a pull request, which needs the forge token: there jidoka agent
+// push or open a pull request, which needs the forge token. There jidoka agent
 // gives its agent the token that only reads.
 func agentStep(run string) bool {
 	words := strings.Fields(run)
@@ -898,8 +904,8 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 			return forgeauth.HoldsToken(name)
 		})
 	case agentStep(step.Run):
-		// An agent gets the token that only reads, so the forge refuses a
-		// push or a comment however it makes one.
+		// An agent gets the token that only reads, so the forge refuses each
+		// push or comment that the agent makes, by any means.
 		environment = forgeauth.ForAgent(environment)
 	}
 	// What a person allowed is the change the run resumes with, which this step

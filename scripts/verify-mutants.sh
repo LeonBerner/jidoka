@@ -9,8 +9,8 @@
 #
 # The script checks out the tracked files as they are now into a temporary
 # worktree. There it runs each check's command from its SKILL.md, which must
-# pass, then applies each mutant in turn, runs the command again and resets the
-# worktree. A mutant is caught when the command fails and prints the expected
+# pass. Then it applies each mutant in turn, runs the command again and resets
+# the worktree. A mutant is caught when the command fails and prints the expected
 # text, so a patch that only breaks the build proves nothing. Name checks to run
 # only theirs.
 

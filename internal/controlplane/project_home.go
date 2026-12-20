@@ -89,9 +89,10 @@ func (s *Server) homeProjects(ctx context.Context, repository string) ([]string,
 const homeWarningTimeout = 20 * time.Second
 
 // homeWarnings says which public projects have a private home repository, or a
-// private project in the same home, since an agent that reads one may quote it
-// in a pull request everyone can read: a job in a project reads its home, and a
-// linked job of work planned in the home reads the home's other projects. A
+// private project in the same home. It warns because an agent that reads one
+// may quote it in a pull request that everyone can read. A job in a project
+// reads its home, and a linked job of work planned in the home reads the home's
+// other projects. A
 // forge that gives no answer leaves a warning too, so silence means the pairs
 // are fine.
 func (s *Server) homeWarnings(ctx context.Context) []string {

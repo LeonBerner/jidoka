@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// docLink matches a link from code to a doc: a GitHub URL into the repository,
-// the docs base URL that the server and the web app join a page to, or a path
-// from the repository root.
+// docLink matches a link from code to a doc. The link is a GitHub URL into the
+// repository, or a path from the repository root. It can also be the docs base
+// URL that the server and the web app join a page to.
 var docLink = regexp.MustCompile(`blob/main/([\w./-]+\.md)(#[\w-]+)?|\$\{docs\}([\w./-]+\.md)(#[\w-]+)?|docs \+ "([\w./-]+\.md)(#[\w-]+)?"|\b(docs/[\w./-]+\.md)(#[\w-]+)?`)
 
 // TestDocLinksFromCodeResolve checks each link from code, config and scripts

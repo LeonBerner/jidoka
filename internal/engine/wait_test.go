@@ -41,8 +41,8 @@ func waitingJob(t *testing.T, e *Engine) string {
 	return job.ID
 }
 
-// askFree has each online runner with a free slot ask for a run, as runners
-// do, and says whether one of them took the job's queued run.
+// askFree has each online runner with a free slot ask for a run. It reports
+// whether one of them took the job's queued run.
 func askFree(t *testing.T, e *Engine, jobID string) bool {
 	t.Helper()
 	_, queued, err := e.Runs.QueuedFor(t.Context(), jobID)

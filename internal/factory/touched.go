@@ -10,12 +10,12 @@ import (
 )
 
 // Touched names the candidate's pipelines that a change from live touches,
-// sorted: the pipelines whose jobs could run differently, and so the ones an
-// eval replays. A pipeline is touched when it is new or its resolved definition
-// differs, when an agent one of its steps runs differs, or when a script one of
-// its steps names differs. Any agent may read prompts/, skills/ and projects/,
-// so a change there touches every pipeline with an agent step. A change to
-// automations alone touches none.
+// sorted. These are the pipelines whose jobs could run differently, and so the
+// ones an eval replays. A pipeline is touched when it is new or its resolved
+// definition differs. It is also touched when an agent one of its steps runs
+// differs, or a script one of its steps names differs. Any agent may read
+// prompts/, skills/ and projects/, so a change there touches every pipeline
+// with an agent step. A change to automations alone touches none.
 func Touched(live, candidate *Factory) []string {
 	shared := sharedFilesDiffer(live, candidate)
 	var touched []string

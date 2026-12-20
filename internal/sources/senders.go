@@ -23,8 +23,8 @@ type Senders interface {
 }
 
 // AllowedUsers are the senders of a tracker whose users have no account on the
-// forge: a list of their IDs in the tracker, which may send work to every
-// repository the tracker is connected to.
+// forge. It is a list of their IDs in the tracker. These users can send work to
+// every repository the tracker is connected to.
 type AllowedUsers struct {
 	Tracker string
 	IDs     []string
@@ -67,9 +67,9 @@ func (f ForgeSenders) TrustsText(ctx context.Context, author tracker.User, repo 
 	return f.Access.MayWrite(ctx, repo, forge.Account{ID: author.ID})
 }
 
-// textUnread is why an issue whose author may not write starts no job, or empty:
-// its text must be what it was when the label went on, since whoever put the
-// label on read that and nothing later.
+// textUnread is why an issue whose author may not write starts no job, or empty.
+// The issue's text must be what it was when the label went on. Whoever put the
+// label on read that text and nothing later.
 func (p *Poller) textUnread(ctx context.Context, assignment tracker.Assignment, repository string) (string, error) {
 	if assignment.Text == tracker.TextSame {
 		return "", nil
@@ -91,7 +91,7 @@ func (p *Poller) textUnread(ctx context.Context, assignment tracker.Assignment, 
 }
 
 // unreadCursor prefixes the cursor that records when Jidoka last told an issue
-// that its text may have changed.
+// that its text possibly changed.
 const unreadCursor = "#unread:"
 
 // maySend asks whether a user may send work, and returns why not for one who may

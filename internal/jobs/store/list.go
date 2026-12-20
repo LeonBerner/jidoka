@@ -25,7 +25,7 @@ type JobFilter struct {
 	Repo   string
 	// Source is where the jobs came from, such as web or linear.
 	Source string
-	// Sort orders results: "" or "created" puts newest created first;
+	// Sort orders results. "" or "created" puts newest created first.
 	// "updated" puts most recently updated first.
 	Sort string
 	// Limit caps one page. Zero uses DefaultJobLimit.
@@ -56,8 +56,8 @@ type JobPage struct {
 	Sources   []string     `json:"sources"`
 }
 
-// The jobs that have a run running are not in the jobs' tables, so the runs
-// store names them and the filter hands them to the statement.
+// The jobs that have a run running are not in the jobs' tables. So the runs
+// store names them, and the filter hands them to the statement.
 type match struct {
 	// states is a JSON array of the states a job may be in. It may include
 	// "running" and "queued", the working jobs that do and do not have a run

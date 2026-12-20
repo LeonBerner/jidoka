@@ -264,7 +264,7 @@ func TestLinearNeedsATokenAndATrigger(t *testing.T) {
 	t.Setenv(LinearClientIDEnv, "")
 	t.Setenv(LinearClientSecretEnv, "")
 	// Only the control plane signs in to Linear, so loading the file does not
-	// need the credentials; CheckCredentials asks for them.
+	// need the credentials. CheckCredentials asks for them.
 	loaded, err := LoadConfig(path)
 	if err != nil {
 		t.Fatalf("no token: error = %v", err)

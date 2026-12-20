@@ -25,8 +25,8 @@ const acpAgentTask = "Create a file named hello.txt in the current directory tha
 
 // TestACPAgents runs each real agent JIDOKA_ACP_AGENTS lists through jidoka
 // agent, as a step does, on a small task in a throwaway repository. It fails
-// when something every agent must do does not hold: it starts, ends its turn,
-// edits a file and writes a log the transcript can read. It prints a line for
+// when something every agent must do does not hold. Every agent must start,
+// end its turn, edit a file and write a log the transcript can read. It prints a line for
 // each thing an agent may leave out: a choice of model, tokens and cost. It is
 // the check a team runs before a factory trusts a new agent. Each agent must
 // be signed in, or have its key in the environment.

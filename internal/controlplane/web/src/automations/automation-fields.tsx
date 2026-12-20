@@ -57,7 +57,7 @@ function PipelineInputs({ prefix, inputs, values, onChange, onShortcut, pending 
   </fieldset>;
 }
 
-// BudgetInputs edits a budget's two units; both empty caps nothing.
+// BudgetInputs edits a budget's two units. Both empty caps nothing.
 function BudgetInputs({ id, legend, hint, value, onChange, pending }: { id: string; legend: string; hint: string; value: BudgetFields; onChange: (value: BudgetFields) => void; pending: boolean }) {
   const problem = readOptionalBudget(value).problem;
   return <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-budget-fields={id}>

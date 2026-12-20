@@ -41,8 +41,8 @@ func openStream(t *testing.T, base, token string, hello runnerv1.Hello) *testStr
 	client := connect.NewClient[runnerv1.RunnerMessage, runnerv1.ControlMessage](h2c, base+"/api"+runnerv1.ConnectProcedure, connect.WithCodec(runnerv1.Codec{}))
 	stream := client.CallBidiStream(t.Context())
 	stream.RequestHeader().Set("Authorization", "Bearer "+token)
-	// A cancelled context does not end a stream whose request is still open;
-	// closing both sides does.
+	// A cancelled context does not end a stream whose request is still open.
+	// Closing both sides does.
 	t.Cleanup(func() {
 		_ = stream.CloseRequest()
 		_ = stream.CloseResponse()
@@ -64,7 +64,7 @@ func openStream(t *testing.T, base, token string, hello runnerv1.Hello) *testStr
 
 func (s *testStream) send(message runnerv1.RunnerMessage) {
 	s.t.Helper()
-	// A send fails when the stream has ended; receive and end say why.
+	// A send fails after the stream ended. receive and end say why.
 	_ = s.stream.Send(&message)
 }
 
@@ -179,7 +179,7 @@ func TestAStreamCancelsAHeldRunAsSoonAsItsJobIsCancelled(t *testing.T) {
 }
 
 // A runner learns of a run it held before its stream broke through the
-// heartbeat, so a new stream stops that run too once its job is cancelled.
+// heartbeat. So a new stream stops that run too once its job is cancelled.
 func TestAStreamCancelsARunItLearnedOfFromAHeartbeat(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)

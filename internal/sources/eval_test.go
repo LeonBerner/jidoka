@@ -190,8 +190,8 @@ func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	}
 }
 
-// A candidate tries other steps and prompts, never other runners: its pipeline
-// asks for at least the isolation and every runs_on label of the current
+// A candidate tries other steps and prompts, never other runners. Its pipeline
+// must ask for at least the isolation and every runs_on label of the current
 // factory's pipeline of that name.
 func TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot(t *testing.T) {
 	intake := newEvalIntake(t)

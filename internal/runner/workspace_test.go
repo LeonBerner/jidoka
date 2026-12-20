@@ -348,7 +348,7 @@ func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
 }
 
 // A step whose agent reports no cost shows its cost as unknown, not as free,
-// with tokens or without, and a step with some known cost keeps it as a part.
+// with tokens or without. A step with some known cost keeps it as a part.
 func TestAStepWithNoReportedCostShowsItUnknown(t *testing.T) {
 	result, _ := run(t, stepsRequest(
 		runnerv1.Step{Name: "review", Run: `printf '{"tokens":40,"cost":0,"cost_unknown":true}' > "$JIDOKA_DIR/usage.json"`},
@@ -379,7 +379,7 @@ func TestStepsCanCallTheRunningJidoka(t *testing.T) {
 }
 
 // A run whose token came from the control plane starts each step with a new
-// one, so a late step cannot outlive the hour the first token lasts. The step
+// one. So a late step cannot outlive the hour the first token lasts. The step
 // holds the same placeholder throughout, and no output shows any of the
 // tokens.
 func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
@@ -604,9 +604,10 @@ func TestVerboseOutputHelper(t *testing.T) {
 	if os.Getenv("JIDOKA_TEST_VERBOSE_OUTPUT") != "1" {
 		return
 	}
-	// Write enough output in 32 KiB chunks to approach MaxEventLogBytes (base64
-	// expands 3:4, so ~24 MiB of raw bytes is ~32 MiB of JSONL), then drip small
-	// chunks so pumpStream packs the log tightly against the truncation threshold.
+	// Write enough output in 32 KiB chunks to approach MaxEventLogBytes. base64
+	// expands 3:4, so about 24 MiB of raw bytes is about 32 MiB of JSONL. Then
+	// drip small chunks so pumpStream packs the log tightly against the
+	// truncation threshold.
 	bulk := make([]byte, 32<<10)
 	for i := range bulk {
 		bulk[i] = 'a'
@@ -701,7 +702,7 @@ func TestMultiStepRunCompletesAfterEarlyStepTriggersOutputTruncation(t *testing.
 }
 
 // Run output and the report reach people who may not see the run's
-// credentials, so neither shows the forge token, a secret from the runner's
+// credentials. So neither shows the forge token, a secret from the runner's
 // env, or a token of a known shape, even one printed in two writes.
 func TestRunOutputAndTheReportHideSecrets(t *testing.T) {
 	const apiKey = "not-a-known-shape-0123456789"

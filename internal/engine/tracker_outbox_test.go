@@ -239,8 +239,8 @@ func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 	}
 }
 
-// A job that merged is never moved back to In Progress by a start that was late: the rows of a
-// job are sent in order, so the merge waits for the start.
+// A start that was late never moves a merged job back to In Progress. The rows of a job are sent in
+// order, so the merge waits for the start.
 func TestAJobsMilestonesAreToldInOrderEvenWhenOneFails(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)

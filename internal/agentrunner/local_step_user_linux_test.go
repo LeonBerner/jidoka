@@ -23,8 +23,8 @@ import (
 
 // stepUserRunner is a local runner, run as root, that starts steps as the
 // users it is given, one for each slot. Beside its data directory sit a 0600
-// token and a 0700 directory of another user, the way a container keeps the
-// runner's token and the control plane's /data.
+// token and a 0700 directory of another user. A container keeps the runner's
+// token and the control plane's /data the same way.
 type stepUserRunner struct {
 	local *Local
 	// users are the step users, in the order runner.yaml names them.
@@ -251,8 +251,9 @@ func TestAStepUsersProcessThatHidesFromItsStepEndsWithTheRun(t *testing.T) {
 	}
 }
 
-// A process left running as a step user, as a crashed runner leaves its
-// steps, is gone before the next run on that user starts its first step.
+// A crashed runner can leave the process of a step behind as a step user.
+// Such a process is gone before the next run on that user starts its first
+// step.
 func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
 	leftover := exec.Command("setsid", "sh", "-c", "sleep 600 </dev/null >/dev/null 2>&1 & echo $!")
@@ -274,8 +275,9 @@ func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
 	}
 }
 
-// A runner that starts again finds a lost run's process by its recorded owner
-// although it runs as another user, whose environment only that user can read.
+// A runner that starts again finds a lost run's process by its recorded owner.
+// It does so although the process runs as another user, whose environment
+// only that user can read.
 func TestARestartedRunnerStopsALostRunOfAStepUser(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
 	loseRun(t, s.data, localRun, marker(1)+"\n")
@@ -314,8 +316,8 @@ func waitForPID(t *testing.T, path string) int {
 	}
 }
 
-// running reports whether pid is a process that has not exited. An exited
-// process that no one reaps stays a zombie, which counts as stopped.
+// running counts a zombie as stopped, because an exited process that no one
+// reaps stays a zombie.
 func running(pid int) bool {
 	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
@@ -326,7 +328,7 @@ func running(pid int) bool {
 }
 
 // The runner's git and the control files it restores belong to the step
-// user, so a resumed run picks up its commits, its uncommitted work and its
+// user. So a resumed run picks up its commits, its uncommitted work and its
 // control files.
 func TestACheckpointSavesAndRestoresAsTheStepUser(t *testing.T) {
 	for name, sandbox := range map[string]config.Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
@@ -368,7 +370,7 @@ echo "Chose a patch." > "$JIDOKA_DIR/assumptions.md"`},
 	}
 }
 
-// /tmp is open to every step user, so a step's temporary files go to its own
+// /tmp is open to every step user. So a step's temporary files go to its own
 // run, where another step user cannot read them, and end with it.
 func TestAStepUsersTemporaryFilesStayInItsRun(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")

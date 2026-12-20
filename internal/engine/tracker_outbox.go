@@ -16,9 +16,9 @@ import (
 const maxReason = 500
 
 // sendTracker tells a job's issue tracker one milestone. The row's key goes to the tracker
-// with the write, so a tracker that lets a client name a comment sees a repeat of the
-// same comment. Moving an issue to a state is idempotent, and a tracker that takes no key
-// can comment twice at most, after a crash between the call and the mark.
+// with the write. So a tracker that lets a client name a comment sees a repeat of the same
+// comment. Moving an issue to a state is idempotent. A tracker that takes no key can
+// comment twice at most, after a crash between the call and the mark.
 func (e *Engine) sendTracker(ctx context.Context, row jobstore.Delivery) error {
 	var message jobstore.TrackerMessage
 	if err := row.Decode(&message); err != nil {
@@ -53,9 +53,9 @@ func (e *Engine) sendTracker(ctx context.Context, row jobstore.Delivery) error {
 	return nil
 }
 
-// trackerFor finds the tracker a message is for, by its name and scope. One that is not
-// configured now fails the attempt, so the row waits with the reason on it: the config may
-// be reloaded, and the row is then sent.
+// trackerFor finds the tracker a message is for, by its name and scope. A tracker that is
+// not configured now fails the attempt. Then the row waits with the reason on it. The
+// config may be reloaded, and the row is then sent.
 func (e *Engine) trackerFor(message jobstore.TrackerMessage) (tracker.Tracker, error) {
 	for _, candidate := range e.Trackers() {
 		scope := candidate.Scope()
@@ -79,7 +79,7 @@ func clip(text, fallback string) string {
 	return text
 }
 
-// Only the static gate message and job link go in the comment; gate details are never posted to
+// Only the static gate message and job link go in the comment. Gate details are never posted to
 // external trackers.
 func gateComment(jobID, message, publicURL string) string {
 	msg := clip(message, "Approval required.")

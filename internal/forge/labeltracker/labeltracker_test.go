@@ -41,7 +41,7 @@ type memHost struct {
 	issues map[string]*memIssue
 	// namedAt is when each label took its name, by key.
 	namedAt map[string]time.Time
-	// statuses says whether issues have a status; ignoreStatus drops every
+	// statuses says whether issues have a status. ignoreStatus drops every
 	// status write without an error.
 	statuses, ignoreStatus bool
 	// assignable are the logins the host assigns. It drops any other.
@@ -256,8 +256,8 @@ func labelNames(issue *memIssue) []string {
 
 // Who put the trigger label on last is the assignment's actor, and who put
 // each label on is the label's. Whenever that is not certain it is empty:
-// no event, an account that is gone, a label that came off last, a timeline
-// too long to read or a label renamed after it went on.
+// no event, an account that is gone or a label that came off last. A timeline
+// too long to read and a label renamed after it went on also leave it empty.
 func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	host := newMemHost()
 	given := host.add(repo, 1, "Fix the toasts", at(5))
@@ -514,7 +514,7 @@ func TestTheServerScopesTheTracker(t *testing.T) {
 }
 
 // A label covers the text it was put on. A change after it, or in the same
-// second, or since the issue was read, is not covered, and a host that keeps no
+// second, or since the issue was read, is not covered. A host that keeps no
 // history says nothing.
 func TestAssignmentsSayWhetherTheTextChangedSinceTheLabel(t *testing.T) {
 	for _, test := range []struct {

@@ -30,9 +30,10 @@ import (
 )
 
 // apiReplicasEnv, set to a number, runs the control plane of every system that
-// startWith builds as a scheduler and that many API processes on PostgreSQL,
-// behind a load balancer that sends each request to the next API process. CI
-// runs the suite so, which proves the API tier keeps no state of its own.
+// startWith builds as a scheduler and that many API processes on PostgreSQL.
+// The processes sit behind a load balancer that sends each request to the next
+// API process. CI runs the suite so, which proves the API tier keeps no state
+// of its own.
 const apiReplicasEnv = "JIDOKA_E2E_API_REPLICAS"
 
 // apiReplicas returns 0 for one process that runs every role on SQLite.
@@ -64,8 +65,9 @@ func planeRoles(t *testing.T) []controlplane.Role {
 	return roles
 }
 
-// process is one control plane process of a system: a server of one role, on a
-// database handle and stores of its own, as a process of its own has.
+// process is one control plane process of a system. It is a server of one
+// role, on a database handle and stores of its own, as a process of its own
+// has.
 type process struct {
 	role controlplane.Role
 	// interval is how often it checks schedules, trackers and pull requests,
@@ -98,8 +100,8 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	runners := fleet.New(db, runStore)
 	people := identity.New(db, runners)
 	jidokaConfig.Server.Listen = p.address
-	// A restart listens at the address it had. The port is one the system chose for it, so
-	// another process's connection can hold it for a moment while the process is down: the
+	// A restart listens at the address it had. The system chose the port for it, so another
+	// process's connection can hold the port for a moment while the process is down. The
 	// start tries again for a while before it gives up.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 		server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Lessons: lessonstore.New(db)}, loaded, "test", log)
@@ -129,7 +131,7 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	}
 }
 
-// halt does nothing to a process that is not running.
+// halt does nothing to a stopped process.
 func (p *process) halt() error {
 	if p.done == nil {
 		return nil
@@ -143,9 +145,9 @@ func (p *process) halt() error {
 	return err
 }
 
-// loadBalance serves at a new address of its own, sends each request to the
-// next of backends in turn, as a load balancer in front of a tier of replicas
-// does, and returns that address. It speaks HTTP/2 without TLS on both sides,
+// loadBalance serves at a new address of its own and returns that address. It
+// sends each request to the next of backends in turn, as a load balancer in
+// front of a tier of replicas does. It speaks HTTP/2 without TLS on both sides,
 // so the runner's stream goes through it as it does through a real one.
 func loadBalance(t *testing.T, backends []string) string {
 	t.Helper()
@@ -178,10 +180,11 @@ func loadBalance(t *testing.T, backends []string) string {
 // trackers and pull requests, so a scenario does not wait a minute between looks.
 const testInterval = 20 * time.Millisecond
 
-// servePlane starts a process for each role, checking every interval or, when
-// interval is zero, as often as production does, and a load balancer in front
-// of the API processes when there is more than one process. It returns the
-// processes, and the address that people and runners reach the control plane at.
+// servePlane starts a process for each role. Each process checks every
+// interval or, when interval is zero, as often as production does. When there
+// is more than one process, servePlane also starts a load balancer in front of
+// the API processes. It returns the processes, and the address that people and
+// runners reach the control plane at.
 func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, interval time.Duration, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
 	t.Helper()
 	seedDatabase(t, jidokaConfig.Server.Database)
@@ -196,7 +199,7 @@ func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, in
 	return processes, loadBalance(t, apiAddresses(processes))
 }
 
-// installed is a SQLite database that a control plane has run on once: Jidoka's
+// installed is a SQLite database that a control plane ran on once: Jidoka's
 // tables and DBOS's are there.
 var installed = databasetest.NewTemplate(func(path string) error {
 	db, err := database.Open(path)

@@ -51,11 +51,12 @@ func (p controlPlane) failed(err error) error {
 	return err
 }
 
-// dialControlPlane finds the control plane an operator command calls, and a
-// token to call it with: --url and --token, else JIDOKA_URL and JIDOKA_TOKEN,
-// else the control plane this configuration runs and a short-lived operator
-// token, named after purpose, made in its local database. A token it makes is
-// sent only to a control plane on this machine.
+// dialControlPlane finds the control plane that an operator command calls, and
+// a token to call it with. It uses --url and --token, else JIDOKA_URL and
+// JIDOKA_TOKEN. Else it uses the control plane that this configuration runs. It
+// then makes a short-lived operator token in its local database and names it
+// after purpose. It sends a token that it makes only to a control plane
+// on this machine.
 func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, flagToken, purpose string) (controlPlane, error) {
 	targetURL := strings.TrimSpace(flagURL)
 	if targetURL == "" {

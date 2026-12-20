@@ -288,8 +288,6 @@ func TestInstalledListsTheHarnessesOnPath(t *testing.T) {
 	}
 }
 
-// An agent that left its model to the harness shows the model the harness
-// started with, and a harness with no cost marks the step's cost unknown.
 func TestAStepShowsTheModelItsHarnessChoseAndAnUnknownCost(t *testing.T) {
 	path := filepath.Join(t.TempDir(), UsageFile)
 	clock := steppingClock()

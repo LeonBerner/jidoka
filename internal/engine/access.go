@@ -31,10 +31,10 @@ type Access interface {
 	Credit(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Identity, error)
 }
 
-// startedBy is the person a job's commits and pull request name, or nil when no
-// person started it, they have no linked account on its forge, or nobody can say
-// now: a run never waits for that. An eval job names nobody, since a review must
-// not tell it from another.
+// startedBy is the person a job's commits and pull request name. It is nil when
+// no person started it, or when they have no linked account on its forge. It is
+// also nil when nobody can say now, as a run never waits for that. An eval job
+// names nobody, since a review must not tell it from another.
 func (e *Engine) startedBy(ctx context.Context, job jobstore.Job) *runnerv1.StartedBy {
 	if e.Access == nil || job.Eval {
 		return nil
@@ -95,10 +95,12 @@ func (e *Engine) maySignal(ctx context.Context, jobID string, actsFor jobs.ActsF
 }
 
 // mayShip reports whether whoever a job acts for may still have Jidoka push to
-// its branch, open its pull request and merge it. It is asked again as a run
-// starts, before each step of a runner that asks for a token then, at each
-// heartbeat and before Jidoka merges, since a job can outlive the access it
-// started with.
+// its branch, open its pull request and merge it. The engine asks it again at
+// these times, since a job can outlive the access it started with:
+//   - as a run starts
+//   - before each step of a runner that asks for a token then
+//   - at each heartbeat
+//   - before Jidoka merges
 func (e *Engine) mayShip(ctx context.Context, job jobstore.Job) error {
 	return e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "go on with a job", Target: job.ID, Repeats: true})
 }
@@ -141,9 +143,9 @@ func (e *BranchUnreadError) Error() string {
 
 func (e *BranchUnreadError) Unwrap() error { return e.Err }
 
-// startRefusal is why a run a runner just claimed must not start, or empty: the
-// forge no longer lets whoever its job acts for write, or commits were pushed
-// after the gate's approval that starts it.
+// startRefusal is why a run that a runner just claimed must not start, or
+// empty. The forge no longer lets whoever its job acts for write, or someone
+// pushed commits after the gate's approval that starts it.
 func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 	if err := e.mayShip(ctx, job); err != nil {
 		return sentence(err.Error())
@@ -163,7 +165,7 @@ func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 }
 
 // stopIfRefused ends a running run whose job acts for someone who may no longer
-// write, or no longer read the home repository the run got, and reports whether
+// write, or no longer read the home repository the run got. It reports whether
 // it did. No answer from the forge stops nothing: the next heartbeat asks again.
 func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) {
 	if e.Access == nil {

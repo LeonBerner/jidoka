@@ -9,8 +9,8 @@ import (
 )
 
 // pricesFile is the factory's price table: what each model's tokens cost, in
-// US dollars per million tokens, by the model's name as its harness reports
-// it. A model left out has no price.
+// US dollars per million tokens. The table names each model as its harness
+// reports it. A model left out has no price.
 const pricesFile = "prices.yaml"
 
 func parsePrices(body string) ([]runnerv1.Price, error) {

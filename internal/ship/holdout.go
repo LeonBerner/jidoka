@@ -22,7 +22,8 @@ const HoldoutFile = "holdout.json"
 // HoldoutCommand runs the held-out tests from the repository's root, with
 // files, the held-out files in place, named one to a line in
 // JIDOKA_HOLDOUT_FILES. It returns the command's exit code and the end of what
-// it printed, or -1 and why when the command did not run to an end of its own.
+// it printed. When the command did not run to an end of its own, it returns -1
+// and why.
 type HoldoutCommand func(ctx context.Context, files []string) (exitCode int, output string)
 
 type HoldoutOptions struct {
@@ -45,12 +46,14 @@ type HoldoutOptions struct {
 
 // Holdout runs the replayed job's tests on the eval job's work. The held-out
 // files are the test files (isHeldOutFile) that the replayed job's own commits
-// changed: the commits on the first-parent line of its pull request's head
-// since Base, without merges, so tests its base branch brought in stay out.
-// When there are none, nothing runs. Holdout returns an error only when it
-// cannot fetch the pull request or write holdout.json; tests that fail, or
-// files that cannot be put in place, are a result. It removes any holdout.json
-// first, so one left by an earlier step never stands for its result.
+// changed. Those commits are the ones on the first-parent line of its pull
+// request's head since Base, without merges. So tests that its base branch
+// brought in stay out. When there are no held-out files, nothing runs.
+//
+// Holdout returns an error only when it cannot fetch the pull request or write
+// holdout.json. Tests that fail, or files that cannot be put in place, are a
+// result. It removes any holdout.json first, so one left by an earlier step
+// never stands for its result.
 func Holdout(ctx context.Context, options HoldoutOptions) (runnerv1.Holdout, error) {
 	log := options.Log
 	if log == nil {

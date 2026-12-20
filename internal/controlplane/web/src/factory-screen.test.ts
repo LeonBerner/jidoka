@@ -51,7 +51,7 @@ test("every kind of step is named and drawn from one table, and none takes a hue
     trigger: create(StepDefinitionSchema, { name: "notify", run: "", trigger: { pipeline: "web" }, scripts: [], agents: [] }),
   };
   expect(Object.keys(stepKinds).sort()).toStrictEqual(Object.keys(steps).sort());
-  // Object.keys is string[]; steps is keyed by exactly StepKind.
+  // Object.keys is string[]. steps is keyed by exactly StepKind.
   for (const kind of Object.keys(steps) as StepKind[]) expect(kindOf(steps[kind]), `${kind} reads its own row`).toBe(stepKinds[kind]);
   expect(Object.values(stepKinds).map(kind => kind.label)).toStrictEqual(["Agent", "Script and agent", "Shell", "Gate", "Trigger"]);
   expect(new Set(Object.values(stepKinds).map(kind => kind.icon)).size, "each kind has an icon of its own").toBe(5);

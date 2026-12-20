@@ -30,7 +30,7 @@ const group = (name: string) => queryAll(`[data-job-group="${name}"] [data-job-r
 const watchJobs = (api: Api) => api.streams(JobService.method.watchJobs);
 const watchJob = (api: Api) => api.streams(JobService.method.watchJob);
 
-// quiet is the time it takes for everything the app was told to have been read.
+// quiet is the time it takes until the app read everything it was told about.
 const quiet = () => new Promise(resolve => setTimeout(resolve, 400));
 
 test("a change to a job reaches the jobs list in a second, with no poll, and the row shows its new state", async () => {
@@ -104,7 +104,7 @@ test("a change to a child or a parent reads the job that mentions it, and no oth
   watchJobs(api)[0].push({ jobId: "j_child" });
   await eventually(() => expect(reads("j_parent"), "the parent shows its child's state").toBe(before + 1));
 
-  // A job the page does not mention is not read, however often it changes.
+  // A job the page does not mention is not read, no matter how often it changes.
   watchJobs(api)[0].push({ jobId: "j_elsewhere" });
   await quiet();
   expect(reads("j_parent")).toBe(before + 1);

@@ -90,9 +90,9 @@ func runsTheLinkedJob(t *testing.T, e *Engine, d *Durable, parentID string) {
 	}
 }
 
-// A trigger: step whose first delivery made the linked job but did not start
-// its workflow starts it when the row is sent again, long before the
-// supervisor would look.
+// The first delivery of a trigger: step can make the linked job but not start
+// its workflow. Then the step starts it when the row is sent again, long before
+// the supervisor would look.
 func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.linkingEngine(t)
@@ -106,9 +106,9 @@ func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
 	runsTheLinkedJob(t, e, d, parent.ID)
 }
 
-// An on_merge: rule's row, written when one leader merged the parent's pull
-// request, is sent by the next leader, which makes the linked job once and
-// starts it, though its first delivery failed before the job's workflow
+// One leader merged the parent's pull request and wrote an on_merge: rule's
+// row. The next leader sends the row, makes the linked job once and starts it.
+// It does so even though the first delivery failed before the job's workflow
 // started.
 func TestAMergeStartsOneLinkedJobUnderTheNextLeader(t *testing.T) {
 	db := newDurableDatabase(t)

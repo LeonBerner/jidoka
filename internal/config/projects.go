@@ -20,7 +20,8 @@ type Project struct {
 	// skills and docs several projects share. Empty is none.
 	Home string `yaml:"home"`
 	// AutoMerge lets the control plane merge a pull request once its checks
-	// pass, its review is clean and the merge gate approves it at low risk.
+	// pass and its review is clean. The merge gate must also approve it at low
+	// risk.
 	// Off is observe mode, where a person merges every pull request.
 	AutoMerge bool `yaml:"auto_merge"`
 	// DailyBudget caps what the project's runs may spend in a UTC day, in

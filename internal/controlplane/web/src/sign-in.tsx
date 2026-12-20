@@ -62,9 +62,9 @@ export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error:
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
   const [showingBootError, setShowingBootError] = useState(() => !parseHashError(window.location.hash) && Boolean(initialError));
   const [retrying, setRetrying] = useState(false);
-  // Both calls take a secret the person holds, and answer to it: an invite
-  // that is no good, or a token that is no good, is a refusal to sign in, which
-  // here is the answer and not a sign-out.
+  // Both calls take a secret that the person holds, and answer to it. An invite
+  // that is no good, or a token that is no good, is a refusal to sign in. Here
+  // that refusal is the answer and not a sign-out.
   const prepare = useMutation(IdentityService.method.prepareInvite, { meta: answersSignedOut });
   const signIn = useMutation(IdentityService.method.signIn, { meta: answersSignedOut });
   const invite = prepare.data;

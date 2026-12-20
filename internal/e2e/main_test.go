@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	// On PostgreSQL every test runs a scheduler and API replicas, about 20
-	// connections in all, so more than 3 tests at once would overrun the
+	// connections in all. So more than 3 tests at once would overrun the
 	// server's default limit of 100.
 	if os.Getenv(apiReplicasEnv) != "" && os.Getenv(splittest.ProcessesEnv) == "" {
 		if err := os.Setenv(splittest.ProcessesEnv, "3"); err != nil {

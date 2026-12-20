@@ -17,8 +17,8 @@ import (
 var ErrTokenExists = errors.New("an active token with this name exists")
 
 // ErrTokenNameUsed means a revoked token had the name. A name stays with one
-// token and the tokens regenerated from it, so a runner's runs never pass to a
-// token someone made later under the same name.
+// token and the tokens regenerated from it. So a runner's runs never pass to a
+// token that someone made later under the same name.
 var ErrTokenNameUsed = errors.New("a revoked token had this name; choose another name")
 
 func hashToken(token string) string {
@@ -84,8 +84,8 @@ func newToken() (token, prefix string, err error) {
 	return token, token[:tokenPrefixDisplayLength], nil
 }
 
-// Maker is who makes or regenerates a token, and so is shown its secret: a
-// user, a token acting for its owner, or neither, on the host.
+// Maker is who makes or regenerates a token, and so is shown its secret. A
+// maker is a user, a token that acts for its owner, or neither, on the host.
 type Maker struct{ UserID, TokenID string }
 
 // owner is the user a token that maker makes belongs to, or NULL on the host.
@@ -218,9 +218,10 @@ func (s *Store) RegenerateToken(ctx context.Context, name string, maker Maker) (
 }
 
 // RegenerateTokenWithID atomically revokes an active token (and any browser
-// sessions backed by it) and creates a new one with the same name, role and
-// scope, returning its plaintext copy and new token ID. The runner that used the
-// old token leaves the fleet in the same transaction. The new token belongs to
+// sessions backed by it). In the same transaction, it creates a new token with
+// the same name, role and scope. It returns the new token's plaintext copy and
+// ID. The runner that used the old token leaves the fleet in the same
+// transaction. The new token belongs to
 // maker's user, the one shown its secret.
 func (s *Store) RegenerateTokenWithID(ctx context.Context, name string, maker Maker) (string, string, error) {
 	id, err := randomHex(8)
@@ -327,9 +328,9 @@ func (s *Store) HasActiveRoleAllToken(ctx context.Context) (bool, error) {
 }
 
 // tokenUseInterval is how stale last_used_at may get before a request
-// records a new use. Every authenticated request calls Authenticate, so writing
-// each time would turn the web UI's polling and runner heartbeats into
-// writes that compete with run event ingestion.
+// records a new use. Every authenticated request calls Authenticate. A write on
+// each call would turn the web UI's polling and runner heartbeats into writes
+// that compete with run event ingestion.
 const tokenUseInterval = time.Minute
 
 type TokenAuth struct {

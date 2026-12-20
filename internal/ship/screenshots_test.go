@@ -278,8 +278,8 @@ func TestABeforeThatCannotBeShownSaysWhy(t *testing.T) {
 	}
 }
 
-// A later run starts where the branch already holds the change, so it keeps
-// the "before" an earlier run took of a screen by the same name.
+// A later run starts where the branch already holds the change. So it keeps
+// the "before" that an earlier run took of a screen by the same name.
 func TestALaterRunKeepsTheBeforeOfAnEarlierOne(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, pairedRoute, pairedFiles...)
 	addScreenshots(t, workspace, control, io.Discard)

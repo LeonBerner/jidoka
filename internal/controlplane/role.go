@@ -10,7 +10,7 @@ import (
 
 // Role is the part of the control plane a process runs. One process runs all of
 // it by default. On PostgreSQL, the same binary can run each part as processes
-// of its own, which scale apart: the changes channel tells every process what
+// of its own, which scale apart. The changes channel tells every process what
 // the others commit.
 type Role int
 

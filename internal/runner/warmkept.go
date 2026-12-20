@@ -42,7 +42,7 @@ func StartKept[T any](ctx context.Context, builds *WarmBuilds, request runnerv1.
 			return start.Cold(err.Error(), secrets...), none
 		}
 		defer unlock()
-		// Another run may have built the key while this one waited.
+		// Another run can build the key while this one waits.
 		if found, meta, ok, err = kept.Find(ctx); err == nil && !ok {
 			if found, meta, err = kept.Build(ctx); err == nil {
 				start.Outcome, start.Took = runnerv1.WarmBuilt, time.Since(began)

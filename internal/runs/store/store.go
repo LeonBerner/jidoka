@@ -4,9 +4,9 @@
 //
 // A run's job changes together with the run in some transactions, such as
 // claiming and completing a run. The module that owns the jobs opens those
-// transactions and calls the methods here that take a tx, so the order in
-// which rows are locked stays in one place: the job's row first, then the
-// run's. A method that takes a tx says what it needs the caller to hold.
+// transactions and calls the methods here that take a tx. So the order in which
+// rows are locked stays in one place: the job's row first, then the run's. A
+// method that takes a tx says what it needs the caller to hold.
 package runstore
 
 import (
@@ -38,7 +38,7 @@ var (
 	// ErrContended means another claim took the run first.
 	ErrContended = errors.New("claim contended")
 	// ErrNotQueued means the run is no longer queued, because a runner claimed
-	// it or it ended, or its queue timeout has not passed.
+	// it or it ended, or its queue timeout did not end yet.
 	ErrNotQueued = errors.New("run is not queued past its queue timeout")
 )
 
@@ -59,9 +59,9 @@ func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
 // OnOutput calls hook with the IDs of a job and its run after IngestEvents
 // commits at least one new event of the run. The store knows no job beyond its
-// ID; the hook says only that the run has output to read. hook runs on the
-// ingesting goroutine, so it must return quickly. Set it before the store is
-// used; it does not synchronise.
+// ID. The hook says only that the run has output to read. hook runs on the
+// goroutine that ingests the events, so it must return quickly. Set it before
+// the store is used. It does not synchronise.
 func (s *Store) OnOutput(hook func(job, run string)) { s.onOutput = hook }
 
 // Stages is filled only by ForJob.
@@ -86,8 +86,8 @@ type Run struct {
 	FailedStep      string
 	ResumeFromStep  string
 	CheckpointRunID string
-	// CancelRequested says someone cancelled the run while it was running.
-	// It stops at its next heartbeat and its result never moves the job.
+	// CancelRequested says someone cancelled the run while it ran. It stops at
+	// its next heartbeat and its result never moves the job.
 	CancelRequested bool
 	// FactorySnapshot is the hash of the factory and settings that were current
 	// when the run was queued. It is empty for a run queued before snapshots.
@@ -99,8 +99,8 @@ type Run struct {
 	// run that got none.
 	Home     Home
 	QueuedAt *time.Time
-	// QueueTimeoutAt is when the run fails its job if no runner has claimed it
-	// by then. It is nil for a run that may wait for a runner without limit.
+	// QueueTimeoutAt is when the run fails its job if no runner claimed it by
+	// then. It is nil for a run that may wait for a runner without limit.
 	QueueTimeoutAt *time.Time
 	StartedAt      *time.Time
 	EndedAt        *time.Time

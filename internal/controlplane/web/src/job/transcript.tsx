@@ -35,7 +35,7 @@ function Call({ entry }: { entry: Extract<TranscriptEntry, { kind: "call" }> }) 
   </div>;
 }
 
-// A repeat may be a loop, so it takes the attention colour, but it is no failure
+// A repeat may be a loop, so it takes the attention colour. But it is no failure
 // of the step: the agent may still get on.
 function RepeatNote({ entry }: { entry: Extract<TranscriptEntry, { kind: "repeat" }> }) {
   return <p data-call-repeat className="flex min-w-0 items-start gap-2 px-3 text-sm text-(--status-attention-fg)">

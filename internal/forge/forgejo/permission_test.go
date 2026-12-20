@@ -69,8 +69,8 @@ func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 	}
 }
 
-// A team the bot cannot see into may be why someone can be assigned, so no
-// one who can be assigned counts as a writer until it can.
+// A team the bot cannot see into may be why someone can be assigned. So no
+// one who can be assigned counts as a writer until the bot can see into it.
 func TestPermissionFailsWhileATeamThatMattersIsHidden(t *testing.T) {
 	server, app := newServer(t)
 	dev, outsider := server.AddAccount("dev"), server.AddAccount("outsider")

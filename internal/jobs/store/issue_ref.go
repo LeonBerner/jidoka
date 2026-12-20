@@ -13,18 +13,21 @@ import (
 var trackerIdentifier = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-[0-9]+$`)
 
 // IssueRef is how the job's pull request names the issue the job works on, or
-// empty when it works on none: #12 for an issue in the job's own repository,
-// owner/repo#12 for one in another repository, and the identifier, such as
-// ENG-123, for an issue on a tracker that is not a forge. A job made from an
-// issue number has its issue. A tracker's job has the issue in its request
-// key, "<tracker>:<issue>", the same fact trackerMessage reads. An eval job
-// has none, so its pull request never shows on the real issue.
+// empty when it works on none. It is:
+//   - #12 for an issue in the job's own repository
+//   - owner/repo#12 for one in another repository
+//   - the identifier, such as ENG-123, for an issue on a tracker that is not a
+//     forge
+//
+// A job made from an issue number has its issue. A tracker's job has the issue
+// in its request key, "<tracker>:<issue>", the same fact trackerMessage reads.
+// An eval job has none, so its pull request never shows on the real issue.
 func (s *Store) IssueRef(ctx context.Context, job Job) (string, error) {
 	return s.IssueRefIn(ctx, job, job.Repo)
 }
 
 // IssueRefIn is how a pull request in repo names the issue job works on, as
-// IssueRef names it from the job's own: a linked job's pull request names the
+// IssueRef names it from the job's own. A linked job's pull request names the
 // issue of the job that planned it.
 func (s *Store) IssueRefIn(ctx context.Context, job Job, repo string) (string, error) {
 	switch {
@@ -66,8 +69,8 @@ func forgeIssueRef(jobRepo, repo, number string) string {
 	return strings.Join(parts, "/") + "#" + number
 }
 
-// identifierIn reads an issue's identifier from its link, which names it as
-// the segment after /issue/, such as https://linear.app/acme/issue/ENG-123/title.
+// identifierIn reads an issue's identifier from its link. The link names it as
+// the segment after /issue/, such as `https://linear.app/acme/issue/ENG-123/title`.
 // A tracker whose keys hold its own IDs, as Linear's do, has its identifier
 // only there.
 func identifierIn(link string) string {

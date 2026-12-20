@@ -17,9 +17,9 @@ import (
 )
 
 // A client that watches a job on any API process hears each of its events in
-// under a second, whichever process wrote it: the runner's process, the
-// scheduler, or another API process. It runs when apiReplicasEnv runs more than
-// one API process.
+// under a second. It hears each event whichever process wrote it: the runner's
+// process, the scheduler, or another API process. The test runs when
+// apiReplicasEnv runs more than one API process.
 func TestEveryAPIProcessStreamsEveryEventOfAJob(t *testing.T) {
 	release := filepath.Join(t.TempDir(), "release")
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {

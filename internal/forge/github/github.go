@@ -15,8 +15,8 @@ import (
 )
 
 // Forge is GitHub, reached through gh. With a GitHub App, every gh command
-// uses an installation token for its repository, runs get their own tokens
-// and commit as the app's bot account.
+// uses an installation token for its repository. Runs then get their own
+// tokens and commit as the app's bot account.
 type Forge struct {
 	client *ghclient.Client
 	// rerunner runs checks again. With an app, it asks for a token that may,
@@ -405,7 +405,7 @@ func account(found forge.Account, err error, missing string) (forge.Account, err
 	return found, nil
 }
 
-// Endpoint is GitHub's. A GitHub App's step tokens expire; the runner's own
+// Endpoint is GitHub's. A GitHub App's step tokens expire. The runner's own
 // token is the runner's business.
 func (f *Forge) Endpoint() forge.Endpoint {
 	endpoint := forge.Endpoint{Kind: forge.KindGitHub}

@@ -77,8 +77,8 @@ type linkedSetup struct {
 	// restart makes a new engine on the same database, as a control plane
 	// that restarted would.
 	restart func()
-	// starts is how often each linked job's key was asked for, and fail lets
-	// a test fail a start after it made the job, as a crash would.
+	// starts is how often each linked job's key was asked for. fail lets a test
+	// fail a start after it made the job, as a crash would.
 	mu     sync.Mutex
 	starts map[string]int
 	fail   func(key string, attempt int) error

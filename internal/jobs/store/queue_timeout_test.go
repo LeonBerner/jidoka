@@ -12,8 +12,8 @@ import (
 
 // A run queued with a queue timeout keeps the time it must be taken by. Once
 // that passes, timing it out cancels the run and fails its job in one
-// transaction, and the job's tracker and the webhook hear of the failure
-// through the outbox, as of any other.
+// transaction. The job's tracker and the webhook hear of the failure through
+// the outbox, as of any other.
 func TestARunNoRunnerTookInTimeFailsItsJobAndTellsItsTracker(t *testing.T) {
 	store := openStore(t)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)

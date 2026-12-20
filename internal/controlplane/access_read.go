@@ -34,7 +34,7 @@ func (s *Server) readableJobRepos(ctx context.Context, repo string) (jobs.Repos,
 	return s.readable(ctx, repos)
 }
 
-// mayRead is an error when the forge has not said.
+// mayRead is an error when the forge did not say.
 func (s *Server) mayRead(ctx context.Context, repo string) (bool, error) {
 	reader, err := s.actsFor(ctx)
 	if err != nil {

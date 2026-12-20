@@ -88,9 +88,10 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("base-env = %q, want feature/batch|origin/feature/batch", baseEnv)
 	}
 
-	// Verify merge-gate security invariant: policy comes from origin/HEAD (main),
-	// even while the working tree / feature branch has a weakened policy, and the
-	// diff is computed against origin/feature/batch (only work.txt, NOT batch.yml).
+	// Verify the merge gate's security invariant. The policy comes from
+	// origin/HEAD (main), even when the working tree or feature branch has a
+	// weakened policy. The diff is against origin/feature/batch (only work.txt,
+	// NOT batch.yml).
 	originHeadPolicy, err := os.ReadFile(filepath.Join(s.output, "policy-from-origin-head"))
 	if err != nil {
 		t.Fatal(err)

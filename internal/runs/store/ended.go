@@ -128,9 +128,9 @@ func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]To
 }
 
 type JobChange struct {
-	// FirstBaseSHA is the base the job's oldest measured run found: the merge
-	// base of its branch and the base branch, or the job's own base commit,
-	// which is where the job's work began.
+	// FirstBaseSHA is the base the job's oldest measured run found. It is the
+	// merge base of its branch and the base branch, or the job's own base
+	// commit, which is where the job's work began.
 	FirstBaseSHA string
 	// Latest is what its newest measured run found the branch held.
 	Latest runnerv1.Change

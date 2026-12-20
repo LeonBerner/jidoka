@@ -16,9 +16,9 @@ import (
 )
 
 // A runner names its own labels and isolation, so its first hello is the most
-// it may claim: a later one that claims a label or stronger isolation the
-// first did not is ErrBeyondFirstHello, until the runner is removed or its
-// token revoked or regenerated.
+// it may claim. If a later hello claims a label or stronger isolation that the
+// first did not, it is ErrBeyondFirstHello. This stays so until the runner is
+// removed, or its token is revoked or regenerated.
 func (s *Store) RecordRunner(ctx context.Context, name string, hello runnerv1.Hello) error {
 	normalizedLabels, err := config.NormalizeLabels(hello.Labels)
 	if err != nil {
@@ -78,8 +78,8 @@ func (s *Store) ForgetRunner(ctx context.Context, tx *sql.Tx, name string) error
 	return s.bind(tx).DeleteRunner(ctx, name)
 }
 
-// RemoveRunner forgets a runner that has not made contact since onlineSince
-// and holds no running job, such as a machine that was taken out of service.
+// RemoveRunner forgets a runner that made no contact since onlineSince and
+// holds no running job, such as a machine out of service.
 // A runner that asks for work again comes back.
 func (s *Store) RemoveRunner(ctx context.Context, name string, onlineSince time.Time) error {
 	return s.db.InTx(ctx, func(tx *sql.Tx) error {

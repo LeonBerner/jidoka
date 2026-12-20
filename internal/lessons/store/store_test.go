@@ -35,8 +35,8 @@ func keep(t *testing.T, store *Store, job int) {
 	}
 }
 
-// pass reads the store's input, plans with one group that puts every piece of
-// evidence in one lesson, and applies the plan, as a lessons pass would.
+// pass reads the store's input and plans with one group that puts every piece
+// of evidence in one lesson. Then it applies the plan, as a lessons pass would.
 func pass(t *testing.T, store *Store, job string) lessons.PassPlan {
 	t.Helper()
 	free, held, err := store.Input(t.Context(), now.Add(-lessons.Defaults.Quiet()))

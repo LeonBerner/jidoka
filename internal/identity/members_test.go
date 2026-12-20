@@ -34,7 +34,7 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 	}
 
 	// The address moves on GitHub to another account, which is invited and
-	// signs in, while the first member has not signed in since.
+	// signs in. The first member does not sign in again in that time.
 	invite, _, err := store.CreateInvite(ctx, UserRoleViewer, GitHubAccount{ID: "202", Login: "hubot"}, "", admin.User.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -78,9 +78,9 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 }
 
 // An email is the same address only with the same letters, whatever their
-// case. A letter outside ASCII never stands for an ASCII one, as İ (U+0130)
-// would for i and the Kelvin sign (U+212A) for k if Unicode case rules folded
-// them: kate@ is not \u212Aate@, on GitHub or at the proxy in front.
+// case. A letter outside ASCII never stands for an ASCII one. If Unicode case
+// rules folded them, İ (U+0130) would stand for i and the Kelvin sign (U+212A)
+// for k. So kate@ is not \u212Aate@, on GitHub or at the proxy in front.
 func TestAnEmailNamesOnlyTheAddressWithItsLetters(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -96,7 +96,7 @@ func TestAnEmailNamesOnlyTheAddressWithItsLetters(t *testing.T) {
 	}
 
 	// An invite to kim@example.com is not for an account whose address is
-	// \u212Aim@example.com, and a member who signs in with \u212Aate@example.com
+	// \u212Aim@example.com. A member who signs in with \u212Aate@example.com
 	// keeps that address as it is.
 	invite, _, err := store.CreateInvite(ctx, UserRoleViewer, GitHubAccount{}, "kim@example.com", kate.User.ID)
 	if err != nil {

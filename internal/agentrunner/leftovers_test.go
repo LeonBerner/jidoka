@@ -16,8 +16,8 @@ import (
 const readOnlyCache = `mkdir -p "$HOME/go/pkg/mod/m@v1" && touch "$HOME/go/pkg/mod/m@v1/go.mod" && chmod -R a-w "$HOME/go"`
 
 // A runner that keeps a run's directories on its own disk removes them once
-// the run ends, even what its steps and its setup made read-only. So do the
-// warm workspace a new key replaces and a build whose setup failed.
+// the run ends. It removes even what its steps and its setup made read-only.
+// So do the warm workspace a new key replaces and a build whose setup failed.
 func TestARunLeavesNothingItMadeReadOnly(t *testing.T) {
 	for _, kind := range []runnerType{{"local", buildLocal}, {"docker", buildDocker}} {
 		t.Run(kind.name, func(t *testing.T) {

@@ -1,7 +1,6 @@
 // Package egress is the proxy a run's steps reach HTTPS hosts through. A step
-// holds a placeholder for each of its credentials, and the proxy puts the
-// value in a request only when the request goes to a host the credential is
-// bound to.
+// holds a placeholder for each of its credentials. The proxy puts the value in
+// a request only when the request goes to a host the credential is bound to.
 package egress
 
 import (
@@ -39,9 +38,9 @@ type Options struct {
 	Held map[string]func() (string, error)
 }
 
-// Proxy serves every run of one runner. It reads only the requests to hosts
-// a credential of the run is bound to, with certificates from an authority
-// of its own, and tunnels every other connection unread.
+// Proxy serves every run of one runner. With certificates from an authority
+// of its own, it reads only the requests to hosts a credential of the run is
+// bound to. It tunnels every other connection unread.
 type Proxy struct {
 	options   Options
 	authority *authority

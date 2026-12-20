@@ -20,7 +20,7 @@ func (s *Server) internal(path string, err error) error {
 // hideInternalErrors answers a call whose handler failed with an internal or
 // unknown error with errInternal, and logs the error instead. Every other code
 // carries a message meant for the caller and passes unchanged. A call whose
-// caller has gone reads nothing, so its error is not logged.
+// caller is gone reads nothing, so its error is not logged.
 func (s *Server) hideInternalErrors() connect.Option {
 	hide := func(ctx context.Context, procedure string, err error) error {
 		if err == nil || ctx.Err() != nil {

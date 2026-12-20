@@ -156,7 +156,7 @@ class Deployment:
             self.k('rollout','status','deployment/jidoka-runner','--timeout=300s')
         except (RuntimeError, ValueError, subprocess.SubprocessError):
             # Quarantine an unverified release without restoring an old binary
-            # over state that may already have migrated. Preserve runner evidence.
+            # over state that may already be migrated. Preserve runner evidence.
             self.k('scale','deployment/jidoka-runner','--replicas=0')
             self.k('scale','deployment/jidoka-control-plane','--replicas=0')
             raise

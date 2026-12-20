@@ -397,9 +397,10 @@ export const TokenService: GenService<{
   },
   /**
    * CreateToken makes a token and returns its plaintext once. It fails with
-   * ALREADY_EXISTS when an active token has the name, and with INVALID_ARGUMENT
-   * for a name that is empty or has a "/", for an operator token with no scope,
-   * and for a runner token with one.
+   * ALREADY_EXISTS when an active token has the name. It fails with
+   * INVALID_ARGUMENT for a name that is empty or has a "/". It also fails with
+   * INVALID_ARGUMENT for an operator token with no scope, and for a runner
+   * token with one.
    *
    * @generated from rpc jidoka.v1.TokenService.CreateToken
    */

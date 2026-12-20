@@ -31,9 +31,9 @@ const (
 	maxReplyPages = 40
 )
 
-// An issue is given to the Jidoka app when the app is its delegate, which is how
-// Linear hands work to an agent while a person stays the assignee, or when the
-// app is its assignee, which older workspaces still do.
+// An issue is given to the Jidoka app when the app is its delegate or its
+// assignee. With a delegate, Linear hands work to an agent while a person stays
+// the assignee. Older workspaces still make the app the assignee.
 type Linear struct {
 	Token string
 	// Credentials, when set, replace Token.
@@ -101,7 +101,7 @@ type linearChange struct {
 }
 
 // history also reports whether Linear cut it short. Linear lists history newest
-// first and leaves out what is past linearHistory, so the entries left out are
+// first and leaves out what is past linearHistory. So the entries left out are
 // older than every entry read only when the page read is newest first. A cut page
 // in any other order is not trusted at all, and ok is false.
 func (issue linearIssue) history() (history []linearChange, cut, ok bool) {
@@ -111,7 +111,7 @@ func (issue linearIssue) history() (history []linearChange, cut, ok bool) {
 }
 
 // labelledBy finds who put the label with this ID on the issue: the actor of
-// the latest history entry that added or removed it, which is no one for a
+// the latest history entry that added or removed it. That is no one for a
 // removal or for an entry with no actor. A label no entry mentions was on the
 // issue when it was created, so its creator put it on. When Linear left some
 // history out, a label no entry read mentions was put on by someone unknown.
@@ -203,13 +203,13 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 	return assignment
 }
 
-// givenBy finds who gave the issue to the app, and when: the actor of the
-// latest history entry that delegated or assigned it to the app. An entry with
+// givenBy finds who gave the issue to the app, and when. That is the actor of
+// the latest history entry that delegated or assigned it to the app. An entry with
 // no actor, such as one an integration or a Linear automation made, leaves who
 // gave it unknown. An issue given to the app as it was created often has no
-// such entry, as Linear folds the delegation into the creation, so then it is
-// whoever created the issue. A cut history never falls back to the creator, as
-// the entry that gave the issue may be among those left out.
+// such entry, because Linear folds the delegation into the creation. Then it is
+// whoever created the issue. A cut history never falls back to the creator,
+// because the entry that gave the issue may be among those left out.
 func (l *Linear) givenBy(issue linearIssue) (string, time.Time) {
 	history, cut, ok := issue.history()
 	if !ok {
@@ -281,10 +281,10 @@ func (l *Linear) hasComment(ctx context.Context, id string) bool {
 }
 
 // Start moves an issue to its team's In Progress state, or the first started
-// state if the team has none by that name, and says Jidoka is on it. An issue
+// state if the team has none by that name. It also says Jidoka is on it. An issue
 // already in a started state, such as In Review on a rerun, stays where it is,
-// as Linear asks of agents. One in a completed or canceled state is moved:
-// only a person running the job again starts it there, and a job whose issue
+// as Linear asks of agents. One in a completed or canceled state is moved.
+// Only a person who runs the job again starts it there, and a job whose issue
 // is not started is cancelled.
 func (l *Linear) Start(ctx context.Context, issue, key string) error {
 	current, states, err := l.teamStates(ctx, issue)

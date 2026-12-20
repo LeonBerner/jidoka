@@ -21,7 +21,7 @@ import (
 const jobStore = module + "internal/jobs/store"
 
 // commands are the jobs store's methods that start, signal or cancel a job. Only
-// the orchestrator's adapter calls them; every other module calls the
+// the orchestrator's adapter calls them. Every other module calls the
 // Orchestrator port (internal/orchestrator).
 var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "Rerun", "RerunFromStep", "Reply", "RecordMerge", "Cancel"}
 

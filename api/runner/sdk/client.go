@@ -30,7 +30,7 @@ type link interface {
 	next(ctx context.Context) (*runnerv1.RunRequest, error)
 	heartbeat(ctx context.Context, runID string) error
 	// sendEvents sends a run's next events and returns the sequence of the last
-	// event the control plane has stored.
+	// event that the control plane stored.
 	sendEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error)
 	complete(ctx context.Context, completion runnerv1.Completion) error
 }
@@ -61,10 +61,10 @@ func newClient(base, token string) *client {
 }
 
 // transport is the link a daemon uses. It reaches the control plane over a
-// stream. Until a stream has worked, a failed one makes it ask whether the
-// control plane answers a plain exchange, and a control plane that does is
-// one a stream cannot reach, such as behind a proxy that speaks only
-// HTTP/1.1. It is reached by long poll from then on.
+// stream. Until a stream works for the first time, a failed one makes it ask
+// whether the control plane answers a plain exchange. A control plane that
+// does is one that a stream cannot reach, such as behind a proxy that speaks
+// only HTTP/1.1. The transport reaches it by long poll from then on.
 type transport struct {
 	stream    *stream
 	poll      *longPoll
@@ -156,9 +156,9 @@ func (t *transport) complete(ctx context.Context, completion runnerv1.Completion
 
 // reconnect is the wait that a runner's slots share after an ask for a run
 // failed. While it lasts, one slot at a time waits out a step and tries to
-// reach the control plane, and the others wait for it, so the runner tries
-// once per step however many slots it has. The step doubles from first up to
-// limit, each wait is a random time in the upper half of its step, and the
+// reach the control plane, and the others wait for it. So the runner tries
+// once per step, for any number of slots. The step doubles from first up to
+// limit. Each wait is a random time in the upper half of its step, and the
 // first answer ends the wait.
 type reconnect struct {
 	first, limit time.Duration
@@ -180,10 +180,10 @@ func newReconnect(first, limit time.Duration) *reconnect {
 	return &reconnect{first: first, limit: limit, sleep: sleep, turn: make(chan struct{}, 1), answered: make(chan struct{})}
 }
 
-// wait returns once the control plane has answered, with the answer to pass
-// to lost if the ask that follows fails. Until then, the slot whose turn it
-// is waits out the step and tries to reach the control plane, and wait
-// returns why that try failed.
+// wait returns once the control plane answered, with the answer to pass to
+// lost if the ask that follows fails. Until then, the slot whose turn it is
+// waits out the step and tries to reach the control plane. Then wait returns
+// why that try failed.
 func (r *reconnect) wait(ctx context.Context, try func(context.Context) error) (chan struct{}, error) {
 	select {
 	case r.turn <- struct{}{}:
@@ -215,8 +215,8 @@ func (r *reconnect) wait(ctx context.Context, try func(context.Context) error) (
 }
 
 // lost starts the wait after a failed ask that followed answered. An ask that
-// followed an older answer changes nothing, as a slot has reached the control
-// plane since.
+// followed an older answer changes nothing, because a slot reached the
+// control plane after that answer.
 func (r *reconnect) lost(answered chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -226,9 +226,10 @@ func (r *reconnect) lost(answered chan struct{}) {
 	}
 }
 
-// RefreshToken asks the control plane for a new forge token for a run that
-// the runner with this token executes, as a step about to start needs, and for
-// one for each repository the run may read.
+// RefreshToken asks the control plane for a new forge token for a run. The
+// runner with this token executes the run, and a step about to start needs the
+// token. It also
+// asks for one for each repository that the run may read.
 func RefreshToken(ctx context.Context, controlPlane, token, runID string) (runnerv1.RefreshedToken, error) {
 	response, err := newClient(controlPlane, token).refresh.CallUnary(ctx, connect.NewRequest(&runnerv1.RefreshTokenRequest{RunID: runID}))
 	if err != nil {
@@ -270,9 +271,12 @@ func refusedForGood(err error) bool {
 	return errors.As(err, &refused) && !refused.ack.Retry
 }
 
-// retryable reports whether a call may succeed later: the control plane was
-// out of reach, timed out or failed on its side, or refused a message it said
-// may succeed if sent again, or the stream ended before an answer came.
+// retryable reports whether a call may succeed later. That is so in these
+// cases:
+//   - The control plane was out of reach, timed out or failed on its side.
+//   - The control plane refused a message that it said may succeed if sent
+//     again.
+//   - The stream ended before an answer came.
 func retryable(err error) bool {
 	var ended *streamEnded
 	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &ended) {

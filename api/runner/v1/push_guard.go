@@ -53,7 +53,7 @@ type PushHeld struct {
 	Findings []string `json:"findings"`
 }
 
-// Validate reports a PushHeld jidoka push could not have written.
+// Validate reports a PushHeld that jidoka push could not write.
 func (h PushHeld) Validate() error {
 	if len(h.Findings) == 0 {
 		return errors.New("a held push needs a finding")

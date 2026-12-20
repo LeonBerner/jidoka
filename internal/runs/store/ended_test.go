@@ -27,7 +27,7 @@ func TestEndedListsTheRunsThatEndedInTheWindowWithWhatTheyUsed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A run that reported no total takes the sums of its stages, and a stage that
+	// A run that reported no total takes the sums of its stages. A stage that
 	// ran no agent, or was skipped, is not an agent stage.
 	f.now = f.now.Add(time.Hour)
 	unreported := f.running("job-2", "runner-1")

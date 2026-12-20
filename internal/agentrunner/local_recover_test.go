@@ -26,8 +26,8 @@ const otherRun = "run_0123456789abcdef01234568"
 func marker(n int) string { return fmt.Sprintf("owner_%032x", n) }
 
 // linger starts command as a step would, in a process group of its own, with
-// environment, and waits until the test binary it runs as a harness says it
-// lingers. It returns a channel that closes when command has exited. ps on
+// environment. It waits until the test binary it runs as a harness says it
+// lingers. It returns a channel that closes when command exits. ps on
 // macOS hides the environment of system programs, so a system's sleep would
 // not do.
 func linger(t *testing.T, command *exec.Cmd, environment ...string) <-chan struct{} {
@@ -143,7 +143,7 @@ func TestARestartedRunnerStopsReportsAndRemovesALostRun(t *testing.T) {
 }
 
 // The shell of a step would go on to the rest of its script once the harness
-// is killed, and ps on macOS does not show that it belongs to the step.
+// is killed. ps on macOS does not show that it belongs to the step.
 func TestRecoveryStopsTheShellAroundALostHarness(t *testing.T) {
 	local, data := newLocal(t, config.Runner{})
 	loseRun(t, data, localRun, marker(1)+"\n")
@@ -171,7 +171,7 @@ func TestRecoveryLeavesProcessesTheRunDoesNotOwn(t *testing.T) {
 	stillRuns(t, unmarked)
 }
 
-// A run whose processes cannot be named may still be running, so it is left
+// A run whose processes cannot be named may still run, so it is left
 // to its lease. The other lost runs are dealt with all the same.
 func TestRecoveryKeepsARunWithAMalformedOwnerRecord(t *testing.T) {
 	for name, owners := range map[string]string{

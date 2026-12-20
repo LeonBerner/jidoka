@@ -170,8 +170,8 @@ func TestAWriteNeedsWriteAccessOnTheForge(t *testing.T) {
 	}
 }
 
-// A member's API token may do what the member may, and a token made on the host
-// acts for the operator, whom no forge is asked about.
+// A member's API token may do what the member may. A token made on the host acts
+// for the operator, whom no forge is asked about.
 func TestATokenWritesAsWhoeverMadeIt(t *testing.T) {
 	for _, says := range forgeSays {
 		t.Run("a token of a member "+says.name, func(t *testing.T) {
@@ -207,8 +207,9 @@ func TestATokenWritesAsWhoeverMadeIt(t *testing.T) {
 	})
 }
 
-// checkWrite makes a call and checks that it was let through, when code is empty,
-// or refused with code and reason, in the answer and in the audit log.
+// checkWrite makes a call and checks the answer and the audit log. If code is
+// empty, they must show that the call was let through. If not, they must show
+// that it was refused with code and reason.
 func (f *fixture) checkWrite(t *testing.T, procedure, token string, cookie *http.Cookie, body map[string]any, code, reason string, audit *bytes.Buffer) {
 	t.Helper()
 	merged, jobs := len(f.github.Merged()), len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs)
@@ -238,8 +239,8 @@ func (f *fixture) checkWrite(t *testing.T, procedure, token string, cookie *http
 }
 
 // checkHiddenWrite makes a call that acts on a job or an automation the caller may
-// not read, and checks that the answer does not tell that it is there, and that
-// the audit log has why.
+// not read. It checks that the answer does not tell that it is there, and that the
+// audit log has why.
 func (f *fixture) checkHiddenWrite(t *testing.T, procedure string, cookie *http.Cookie, body map[string]any, code, reason string, audit *bytes.Buffer) {
 	t.Helper()
 	merged, jobs := len(f.github.Merged()), len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs)
@@ -281,8 +282,9 @@ func decodeField(t *testing.T, body []byte, field string) string {
 	return value
 }
 
-// A pull request merges from Jidoka only when the forge says its merge state is
-// ready and that no rule of the base branch is unmet, whichever of the two knows.
+// A pull request merges from Jidoka only when the forge says two things, whichever
+// of the two knows. Its merge state is ready, and no rule of the base branch is
+// unmet.
 func TestAMergeFromJidokaNeedsTheBaseBranchsRulesMet(t *testing.T) {
 	for _, test := range []struct {
 		name string

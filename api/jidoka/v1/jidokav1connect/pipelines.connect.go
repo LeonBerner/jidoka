@@ -45,8 +45,9 @@ const (
 
 // PipelineServiceClient is a client for the jidoka.v1.PipelineService service.
 type PipelineServiceClient interface {
-	// ListPipelines returns every pipeline in the factory, the one a job runs
-	// when it names none, and the shipped factory files that are out of date. The
+	// ListPipelines returns every pipeline in the factory and the one that a job
+	// runs when it names none. It also returns the shipped factory files that are
+	// out of date. The
 	// list is empty when the factory has no pipelines.
 	ListPipelines(context.Context, *connect.Request[v1.ListPipelinesRequest]) (*connect.Response[v1.ListPipelinesResponse], error)
 	// Reload reads config.yaml and the factory directory again and applies what
@@ -60,9 +61,9 @@ type PipelineServiceClient interface {
 	// ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
 	// because it also applies config.yaml.
 	//
-	// A reload reaches only the process that answers it, so it fails with
+	// A reload reaches only the process that answers it. So it fails with
 	// FAILED_PRECONDITION when the control plane runs as processes of separate
-	// roles: restart them to apply a change (ADR 0016).
+	// roles. Restart them to apply a change (ADR 0016).
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
 	// GetFactoryChanges compares the factory directory with the factory the
 	// control plane runs, the live one. The directory is the candidate factory:
@@ -132,8 +133,9 @@ func (c *pipelineServiceClient) GetFactoryChanges(ctx context.Context, req *conn
 
 // PipelineServiceHandler is an implementation of the jidoka.v1.PipelineService service.
 type PipelineServiceHandler interface {
-	// ListPipelines returns every pipeline in the factory, the one a job runs
-	// when it names none, and the shipped factory files that are out of date. The
+	// ListPipelines returns every pipeline in the factory and the one that a job
+	// runs when it names none. It also returns the shipped factory files that are
+	// out of date. The
 	// list is empty when the factory has no pipelines.
 	ListPipelines(context.Context, *connect.Request[v1.ListPipelinesRequest]) (*connect.Response[v1.ListPipelinesResponse], error)
 	// Reload reads config.yaml and the factory directory again and applies what
@@ -147,9 +149,9 @@ type PipelineServiceHandler interface {
 	// ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
 	// because it also applies config.yaml.
 	//
-	// A reload reaches only the process that answers it, so it fails with
+	// A reload reaches only the process that answers it. So it fails with
 	// FAILED_PRECONDITION when the control plane runs as processes of separate
-	// roles: restart them to apply a change (ADR 0016).
+	// roles. Restart them to apply a change (ADR 0016).
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
 	// GetFactoryChanges compares the factory directory with the factory the
 	// control plane runs, the live one. The directory is the candidate factory:

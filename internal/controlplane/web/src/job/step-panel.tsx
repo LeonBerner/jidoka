@@ -53,7 +53,7 @@ function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: num
   </div>;
 }
 
-// Until its run's events are read, a step may not know it has started. A gate
+// Until its run's events are read, a step may not know that it started. A gate
 // prints nothing, so its summary is all it has.
 function StepOutput({ step, loaded, read }: { step: StepView; loaded: boolean; read: Reading }) {
   if (step.output && read === "transcript") return <Transcript output={step.output} trimmed={step.trimmed} label={`Transcript of ${step.name}`} />;

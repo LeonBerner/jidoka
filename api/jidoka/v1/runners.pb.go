@@ -132,7 +132,7 @@ type ListRunnersResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// runners lists every runner by name.
 	Runners []*Runner `protobuf:"bytes,1,rep,name=runners,proto3" json:"runners,omitempty"`
-	// queue is the runs no runner has taken yet.
+	// queue is the runs that no runner took yet.
 	Queue         *RunQueue `protobuf:"bytes,2,opt,name=queue,proto3" json:"queue,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -199,13 +199,13 @@ type Runner struct {
 	// labels are the host labels the runner advertises in runner.yaml, such as
 	// "macos" or "gpu".
 	Labels []string `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty"`
-	// probed is true when the runner looked up its harnesses, so a list with no
+	// probed is true when the runner looked up its harnesses. Then a list with no
 	// agent harness means it has none, not that it did not say.
 	Probed bool `protobuf:"varint,5,opt,name=probed,proto3" json:"probed,omitempty"`
 	// slots is how many runs the runner takes at once.
 	Slots int32 `protobuf:"varint,6,opt,name=slots,proto3" json:"slots,omitempty"`
 	// last_contact is when the runner last asked for work or sent a heartbeat. A
-	// runner that has not made contact for 90 seconds is offline.
+	// runner that made no contact for 90 seconds is offline.
 	LastContact *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_contact,json=lastContact,proto3" json:"last_contact,omitempty"`
 	// jobs are the runs the runner holds now, but for those in hidden_jobs.
 	Jobs []*RunnerJob `protobuf:"bytes,8,rep,name=jobs,proto3" json:"jobs,omitempty"`
@@ -319,7 +319,7 @@ func (x *Runner) GetHiddenJobs() int32 {
 	return 0
 }
 
-// RunnerJob is one run a runner is doing, with the step it is on and the last
+// RunnerJob is one run that a runner holds, with the step it is on and the last
 // action that step's agent named.
 type RunnerJob struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -563,7 +563,7 @@ func (x *AgentRef) GetAdvisor() string {
 	return ""
 }
 
-// RunQueue is the runs no runner has taken yet.
+// RunQueue is the runs that no runner took yet.
 type RunQueue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// waiting is how many runs are queued.

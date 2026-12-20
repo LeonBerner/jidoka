@@ -33,8 +33,8 @@ func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
 	return token
 }
 
-// A person's token cannot take runs, so it cannot get a run's GitHub token,
-// and only a full operator token signs in: a runner's or a scoped token cannot.
+// A person's token cannot take runs, so it cannot get a run's GitHub token.
+// Only a full operator token signs in: a runner's or a scoped token cannot.
 // TestEveryMethodFollowsTheAccessInTheContract holds the rest of the API.
 func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	f := newFixture(t)

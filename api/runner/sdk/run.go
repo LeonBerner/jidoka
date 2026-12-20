@@ -31,7 +31,7 @@ type Config struct {
 	Hello runnerv1.Hello
 	// DataDirectory holds each run's spool at runs/<run id>/events.jsonl,
 	// where the Executor appends the run's events. Run sends them, and
-	// removes runs/<run id> once it has reported the run.
+	// removes runs/<run id> once it reported the run.
 	DataDirectory string
 	// Log receives a line for each thing an operator should know, such as a
 	// refused token. Nil discards them.
@@ -42,21 +42,23 @@ type Config struct {
 	HeartbeatInterval time.Duration
 	EventInterval     time.Duration
 	// Recover, when set, runs once before the first ask for a run. A runner
-	// that finds runs an earlier process took and never reported calls report
-	// for each, so their jobs retry now rather than when the leases run out.
-	// It may report several at once. report sends what is left of the run's
-	// spool, then the completion, which names the run in its RunID. It returns
-	// nil once the control plane has recorded the completion, or has said it
-	// never will, such as for a run that is no longer active. The run's files
-	// are then the caller's to remove. After an error, the run is still
-	// unreported and its files should stay for the next start.
+	// that finds runs that an earlier process took and never reported calls
+	// report for each. Then their jobs retry now rather than when the leases
+	// run out. It may report several at once.
+	//
+	// report sends what is left of the run's spool, then the completion,
+	// which names the run in its RunID. It returns nil once the control plane
+	// recorded the completion. It also returns nil once the control plane said
+	// that it never will, such as for a run that is no longer active. The
+	// run's files are then the caller's to remove. After an error, the run is
+	// still unreported and its files should stay for the next start.
 	Recover func(ctx context.Context, report func(ctx context.Context, completion runnerv1.Completion) error)
 }
 
 type Executor interface {
 	// Execute runs one run and returns how it ended. Cancelling ctx stops it.
 	// While it runs, it appends the run's events to the spool as JSON lines
-	// of runnerv1.RunEvent, with sequences from 1; EventLog does that. Run
+	// of runnerv1.RunEvent, with sequences from 1. EventLog does that. Run
 	// fills in the completion's RunID.
 	Execute(ctx context.Context, run runnerv1.RunRequest) runnerv1.Completion
 }
@@ -311,7 +313,7 @@ func (d *daemon) reportLost(ctx context.Context, completion runnerv1.Completion)
 
 // retry repeats work while the control plane is unreachable, using exponential
 // backoff with jitter within totalBudget. Once
-// ctx has ended it makes at most one attempt and gives up so the lease can
+// ctx ended it makes at most one attempt and gives up so the lease can
 // expire and the runner slot is freed.
 func (d *daemon) retry(ctx context.Context, attemptTimeout, totalBudget time.Duration, work func(context.Context) error) error {
 	deadline := time.Now().Add(totalBudget)

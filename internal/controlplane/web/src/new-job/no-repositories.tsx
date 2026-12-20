@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
-// An admin goes straight to Projects to connect a repository; anyone else is
+// An admin goes straight to Projects to connect a repository. Anyone else is
 // told who can.
 export function NoRepositories({ isAdmin }: { isAdmin: boolean }) {
   return <EmptyState

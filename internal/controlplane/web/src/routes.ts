@@ -1,9 +1,9 @@
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { defaultSettingsPage, openSettingsPages, resolveSettingsPage, settingsTopic } from "./settings";
 
-// navigation is the app's primary nav, in order: the work (what waits on you,
-// then every job), the factory that does it, and how it runs. Settings sits
-// apart, at the foot of the sidebar and in the phone's top bar.
+// navigation is the app's primary nav. In order, it holds the work (what waits
+// on you, then every job), the factory that does it, and how it runs. Settings
+// sits apart, at the foot of the sidebar and in the phone's top bar.
 // docs/design-system.md (Information architecture) says why.
 export const navigation = [
   { page: "home", label: "Home", group: "work" },
@@ -79,7 +79,7 @@ export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Ro
   return { view: views.has(value) ? value as View : "home", jobID: "" };
 }
 
-// redirectFor is the hash a route moved to, or "" when it has not moved: a
+// redirectFor is the hash a route moved to, or "" when it did not move. A
 // Settings address names the page it opened, and a viewer has no new job form.
 export function redirectFor(hash: string, role: UserRole = UserRole.ADMIN): string {
   const value = hash.replace(/^#\/?/, "");

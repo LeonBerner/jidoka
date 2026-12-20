@@ -65,7 +65,7 @@ func (s *Server) Label(issue *Issue, login, label string, removed bool, at time.
 }
 
 // RenameLabel renames one of repo's labels. As in Forgejo, the label keeps its
-// ID and every issue, pull request and timeline shows it by its new name,
+// ID. Every issue, pull request and timeline shows it by its new name,
 // including the events from before the rename. No issue changes.
 func (s *Server) RenameLabel(repo *Repo, from, to string) {
 	s.mu.Lock()

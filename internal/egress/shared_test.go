@@ -58,8 +58,8 @@ func withPassword(access Access, proxy, password string) Access {
 }
 
 // Each run of a cluster has a token of its own, which the runner registers
-// with the proxy, and the proxy fills it in only for that run, until the
-// runner removes the run.
+// with the proxy. The proxy fills it in only for that run, until the runner
+// removes the run.
 func TestARunsTokenIsFilledInOnlyForThatRun(t *testing.T) {
 	w := newWorld(t, Options{}, nil)
 	_, proxy, registrations := sharedWorld(t, w, map[string]func() (string, error){"API_KEY": fixed(realKey)})

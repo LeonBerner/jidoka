@@ -50,9 +50,9 @@ func (l *Local) Lock() (io.Closer, error) {
 }
 
 // RecoverLost deals with the runs a runner that died left in the data
-// directory: it stops their processes, reports each as cancelled, which the
-// control plane retries as a lost runner, and removes their files. A run whose
-// processes may still be running, or that could not be reported, keeps its
+// directory. It stops their processes and removes their files. It reports
+// each as cancelled, which the control plane retries as a lost runner. A run
+// whose processes may still run, or that could not be reported, keeps its
 // files for the next start. It must run before the runner takes a run, under
 // Lock.
 func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, runnerv1.Completion) error, log io.Writer) {

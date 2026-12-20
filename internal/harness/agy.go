@@ -51,8 +51,8 @@ type agyEvent struct {
 	} `json:"result"`
 }
 
-// agyUsage is what agy reports spending. total_tokens is input plus output;
-// cache reads are counted apart, so they are added here, as for the other
+// agyUsage is what agy reports spending. total_tokens is input plus output.
+// agy counts cache reads apart, so they are added here, as for the other
 // harnesses. agy reports no cost.
 type agyUsage struct {
 	InputTokens     int64 `json:"input_tokens"`
@@ -67,8 +67,8 @@ var agyEvents = map[string]bool{"init": true, "step_update": true, "result": tru
 // "Command exited with code N."
 var agyExit = regexp.MustCompile(`exited with code (-?\d+)`)
 
-// agyCreatedAt is the time agy starts a command's result with, which differs
-// on every call, so it is no part of the result a repeat compares.
+// agyCreatedAt is the time agy starts a command's result with. It differs on
+// every call, so it is no part of the result a repeat compares.
 var agyCreatedAt = regexp.MustCompile(`(?m)^Created At: .*\n?`)
 
 // Format copies agy's stream-json events from r to w as readable lines. The
@@ -151,7 +151,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, meter Meter, now func() tim
 		}
 		return nil, true
 	}))
-	// A run cut off mid-answer still shows what the agent had said.
+	// A run cut off mid-answer still shows what the agent said.
 	if said := strings.TrimSpace(text.String()); err == nil && said != "" {
 		_, err = fmt.Fprintln(w, unlinkFiles(cwd, said))
 	}

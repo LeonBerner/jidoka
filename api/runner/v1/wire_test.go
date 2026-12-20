@@ -239,7 +239,7 @@ var controlMessage = ControlMessage{
 
 // payloads is every message on the wire, by the testdata file that pins its
 // JSON. Each sets every field, so a field nobody pinned fails the test. A
-// RunnerMessage or ControlMessage on the wire sets one field; the samples set
+// RunnerMessage or ControlMessage on the wire sets one field. The samples set
 // them all to pin every name.
 var payloads = map[string]any{
 	"hello":          hello,

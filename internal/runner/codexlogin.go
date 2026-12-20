@@ -13,12 +13,12 @@ import (
 const codexLoginTimeout = 30 * time.Second
 
 // loginCodex logs Codex in to the run's private home with the runner's
-// OPENAI_API_KEY, so a Codex step sends it: codex exec reads no
-// OPENAI_API_KEY of its own. The key
-// goes on stdin, never on the command line. Nothing happens without a key or
-// without codex on the runner's own PATH, the one before the factory's
-// scripts, so no factory file runs here. environment is the steps', so the
-// login lands in the HOME or CODEX_HOME a step's codex reads.
+// OPENAI_API_KEY, so a Codex step sends it. codex exec reads no
+// OPENAI_API_KEY of its own. The key goes on stdin, never on the command
+// line. Nothing happens without a key or without codex on the runner's own
+// PATH, the one before the factory's scripts, so no factory file runs here.
+// environment is the steps', so the login lands in the HOME or CODEX_HOME a
+// step's codex reads.
 func loginCodex(base, environment []string) error {
 	key := lastValue(environment, "OPENAI_API_KEY")
 	if key == "" {

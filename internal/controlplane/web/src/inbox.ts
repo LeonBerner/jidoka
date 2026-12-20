@@ -4,12 +4,15 @@ import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobSort, JobState, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/lib/timestamp";
 
-// The inbox is what waits on the person signed in: every job paused at a gate they
-// may decide, every pull request held for a person to merge, every push the push
-// guard held in the last week, every job over its budget in the last week that they
-// started or that an automation did, then every other job they started that failed
-// in the last week. It is worked out here from one job list, so the nav count,
-// Home's Needs you and the command palette all say the same thing.
+// The inbox is what waits on the person signed in:
+//   - every job paused at a gate they may decide
+//   - every pull request held for a person to merge
+//   - every push the push guard held in the last week
+//   - every job over its budget in the last week that they or an automation started
+//   - then every other job they started that failed in the last week
+//
+// This file works it out from one job list. So the nav count, Home's Needs you and
+// the command palette all say the same thing.
 
 export const inboxRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
   states: [JobState.WAITING, JobState.PR_READY, JobState.FAILED],
@@ -17,11 +20,11 @@ export const inboxRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
   limit: 100,
 };
 
-// A rerun moves a failed job out sooner; after a week it is history, and the Jobs
+// A rerun moves a failed job out sooner. After a week it is history, and the Jobs
 // list's Failed filter still has it.
 export const failedWindowMillis = 7 * 24 * 60 * 60 * 1000;
 
-// The API lets anyone with run access decide; a viewer reads only.
+// The API lets anyone with run access decide. A viewer reads only.
 export function canDecideGates(role: UserRole | undefined): boolean {
   return role !== UserRole.VIEWER;
 }
@@ -52,8 +55,10 @@ function isHeld(job: Job): boolean {
 }
 
 // Gates come first, then held pull requests, then held pushes, then jobs over
-// budget, the longest waiting on top of each; then failures, the newest on top. A
-// held push waits on anyone who may run jobs, whoever started the job, so an
+// budget. In each of these, the one that waited longest is on top. Failures come
+// last, the newest on top.
+//
+// A held push waits on anyone who may run jobs, whoever started the job, so an
 // automation's is seen too. A job over budget waits on whoever started it, and an
 // automation's on anyone who may run jobs. A viewer reads only, so only their
 // failures wait on them.

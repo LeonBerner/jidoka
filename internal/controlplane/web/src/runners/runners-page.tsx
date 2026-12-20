@@ -38,7 +38,7 @@ type RunnersPageProps = {
   onRetry?: () => Promise<unknown> | void;
 };
 
-// The shell loads the runners; onRetry asks again after a failure.
+// The shell loads the runners. onRetry asks again after a failure.
 export function RunnersPage({ runners = [], queue, loaded, error, role = UserRole.ADMIN, now, onRetry }: RunnersPageProps) {
   const [retrying, setRetrying] = useState(false);
   const [adding, setAdding] = useState(false);

@@ -102,7 +102,7 @@ func TestATriggerWithFromKeepsToItsRules(t *testing.T) {
 	}
 }
 
-// Every pipeline an entry may ask for is an edge, so a plan that may start
+// Every pipeline an entry may ask for is an edge. So a plan that may start
 // itself again, directly or through another pipeline, does not load.
 func TestEveryPipelineATriggerMayStartCountsForTheCycleCheck(t *testing.T) {
 	_, err := FromSources(map[string]string{

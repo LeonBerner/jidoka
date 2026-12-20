@@ -27,7 +27,7 @@ export type FigureName = keyof typeof figures;
 export const figureNames = Object.keys(figures) as FigureName[];
 
 // A figure's plate must be the colour of what it sits on, or the plate shows as
-// a patch: an EmptyState sits on a surface, sign-in on the page itself.
+// a patch. An EmptyState sits on a surface, and sign-in on the page itself.
 const grounds: Record<"surface" | "body", string> = {
   surface: "",
   body: "[&_[data-hairline]]:[--hairline-plate:var(--color-background-body)]",
@@ -64,7 +64,7 @@ function Drawing({ name, readOut }: { name: FigureName; readOut: boolean }) {
 }
 
 // A figure only illustrates. When its chunk fails to load, or the browser
-// can't draw it, the page keeps its words and loses the picture.
+// cannot draw it, the page keeps its words and loses the picture.
 class FigureBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

@@ -80,7 +80,7 @@ func ServeProxy(ctx context.Context, allowed, credentials []string, log io.Write
 
 // Register is jidoka kubernetes register, which the runner runs in the egress
 // proxy's Pod. It passes each egress.Registration of the list on input to the
-// proxy, or none when one fails, and writes the certificate the runs trust to
+// proxy, or none when one fails. It writes the certificate the runs trust to
 // output.
 func Register(ctx context.Context, input io.Reader, output io.Writer) error {
 	var registrations []egress.Registration

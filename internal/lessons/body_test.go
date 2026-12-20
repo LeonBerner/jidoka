@@ -24,8 +24,8 @@ func planWith(quote, statement string) PassPlan {
 	return Plan(input(nil, found...), []Group{{Statement: statement, Evidence: ids}}, "j_pass", now)
 }
 
-// fences are the fenced blocks of a markdown body, as CommonMark closes them:
-// by a line of at least as many backticks as opened the block.
+// fences are the fenced blocks of a markdown body, as CommonMark closes them.
+// A line of at least as many backticks as opened the block closes it.
 func fences(body string) (inside, outside string) {
 	var in, out strings.Builder
 	open := ""

@@ -7,8 +7,8 @@ import (
 )
 
 // toolLog collects an agent's tool calls for its trace: names and times, and
-// whether a call failed. It never keeps a tool's input, output or error text:
-// it hashes them to find repeated calls (repeats.go), and keeps the hashes
+// whether a call failed. It never keeps a tool's input, output or error text.
+// It hashes them to find repeated calls (repeats.go), and keeps the hashes
 // only while the agent runs. A call opens when the formatter sees it start
 // and closes when the formatter sees its result, paired by the harness's id
 // for the call.

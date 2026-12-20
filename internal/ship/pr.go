@@ -10,7 +10,7 @@ import (
 )
 
 // When the branch already has an open pull request, OpenPR rewrites its title,
-// body and base instead, so running it again never opens a second one. A
+// body and base instead. So OpenPR never opens a second one when it runs again. A
 // refusal reads as the forge's own answer. A pull request it opens is assigned to
 // starter, who can take it off again for good. One that cannot be is open all the
 // same, and log says why.

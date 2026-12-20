@@ -32,10 +32,10 @@ func opened(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 }
 
-// The run that opens a pull request carries out the steps before the merge
-// gate run, and the job then queues the merge gate run: checkout and the merge
-// step, at the head the first run left, with nothing to resume from and none of
-// the job's overrides.
+// The run that opens a pull request carries out the steps before the merge gate
+// run. The job then queues the merge gate run: checkout and the merge step.
+// That run starts at the head the first run left, with nothing to resume from
+// and none of the job's overrides.
 func TestAPullRequestIsJudgedByAMergeGateRunAtItsHead(t *testing.T) {
 	e := newEngine(t)
 	pipeline := mergingPipeline()
@@ -89,8 +89,8 @@ func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 	}
 }
 
-// A reply that arrives while a merge gate run waits or runs is not read by it,
-// so the job runs from its first step again once it ends.
+// A merge gate run does not read a reply that arrives while it waits or runs.
+// So the job runs from its first step again after it ends.
 func TestAReplyToAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
@@ -111,8 +111,9 @@ func TestAReplyToAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) 
 }
 
 // A run starts the linked jobs of the trigger steps it carries out and no
-// others: the run that opens the pull request those before the merge gate run,
-// and the merge gate run those in it, whatever triggers each reports.
+// others, no matter what triggers each reports. The run that opens the pull
+// request starts those before the merge gate run. The merge gate run starts
+// those in it.
 func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 	e := newEngine(t)
 	pipeline := mergingPipeline()

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 // BrandMark in components/ui/brand.tsx is the one drawing of the mark. A
 // browser tab, the README and the design system page each need their own copy
-// of it, and each copy must draw the same three shapes.
+// of it. Each copy must draw the same three shapes.
 
 const root = join(import.meta.dirname, "../../../..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");

@@ -64,9 +64,9 @@ func (s *Store) LockRunning(ctx context.Context, tx *sql.Tx, runID string) (runs
 	return runs.Run{State: runs.Running, CancelRequested: row.CancelRequestedAt.Valid}, nil
 }
 
-// The caller of Finish holds the run from LockRunning, and has decided the
-// status the run ends in, which is c.Status. It returns ErrNotActive when the
-// run stopped running meanwhile.
+// The caller of Finish holds the run from LockRunning, and decided the status
+// the run ends in, which is c.Status. It returns ErrNotActive when the run
+// stopped running meanwhile.
 func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.Time) error {
 	var report sql.NullString
 	if c.Report != nil {

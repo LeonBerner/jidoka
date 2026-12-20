@@ -33,8 +33,9 @@ func (e *Engine) mayReadHome(ctx context.Context, actsFor jobs.ActsFor, home, ac
 	return e.mayAct(ctx, access.Request{ActsFor: actsFor, Repo: home, Reads: true, Action: action, Target: target, Repeats: repeats})
 }
 
-// mayGoOn reports whether a run may go on: whoever its job acts for may still
-// write to the job's repository, and read the home repository the run got.
+// mayGoOn reports whether a run may go on. It may go on when whoever its job
+// acts for may still write to the job's repository, and read the home
+// repository the run got.
 func (e *Engine) mayGoOn(ctx context.Context, job jobstore.Job, run runstore.Run) error {
 	if err := e.mayShip(ctx, job); err != nil || run.Home.Repo == "" {
 		return err
@@ -43,9 +44,9 @@ func (e *Engine) mayGoOn(ctx context.Context, job jobstore.Job, run runstore.Run
 }
 
 // homeForRun is the project's home repository as a run gets it, recorded on the
-// run, or why the run must not start. It is nil for a project without one, and
-// for a merge gate run, which reads untrusted text and whose narrow prompt is
-// part of its safety.
+// run, or why the run must not start. It is nil for a project without one. It
+// is also nil for a merge gate run, because that run reads untrusted text and
+// its narrow prompt is part of its safety.
 func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run runstore.Run) (*runnerv1.ReadRepository, string) {
 	if run.Head != "" {
 		return nil, ""
@@ -59,8 +60,9 @@ func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run runstore.
 	}
 	commit := ""
 	if job.Eval {
-		// A later commit could describe the change the eval job is to make, so it
-		// gets the one the original job had, and none when that had none.
+		// A later commit could describe the change the eval job is to make. So
+		// the eval job gets the one the original job had, and none when that
+		// had none.
 		original, err := e.Runs.FirstHome(ctx, job.ReplayOf)
 		if err != nil {
 			return nil, "Jidoka could not read which commit of the home repository the original job had."
@@ -88,9 +90,10 @@ func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run runstore.
 }
 
 // readable is how a run reads repo at commit, or at the tip of its default
-// branch when commit is empty: its forge, and a token that reads it and nothing
-// else where the forge can narrow one. The control plane picks the commit, so
-// nothing in a run can choose what is read, or change what is recorded.
+// branch when commit is empty. It holds its forge, and a token that reads it
+// and nothing else where the forge can narrow one. The control plane picks the
+// commit, so nothing in a run can choose what is read, or change what is
+// recorded.
 func (e *Engine) readable(ctx context.Context, repo, commit string) (runnerv1.ReadRepository, error) {
 	forges := e.forges()
 	if forges == nil {

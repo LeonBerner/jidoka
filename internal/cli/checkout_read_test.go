@@ -11,10 +11,9 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// projects gives a run in a home repository a control directory and the named
-// projects to read, each a remote with two commits on main that git reaches by
-// the project's own URL, as a step reaches the forge through its credential
-// helper. A name in unreachable has no remote.
+// projects gives each named project a remote with two commits on main. Git
+// reaches it by the project's own URL, as a step reaches the forge through its
+// credential helper. A name in unreachable has no remote.
 func projects(t *testing.T, names []string, unreachable ...string) (control string, tips map[string]string) {
 	t.Helper()
 	root := t.TempDir()
@@ -51,9 +50,6 @@ func readCheckout(t *testing.T, args ...string) (code int, stdout, stderr string
 	return code, out.String(), errs.String()
 }
 
-// A planning job clones every project of its home before its agent starts: each
-// at the tip of its default branch without history, with its path printed.
-// Nothing of the job's own repository is cloned.
 func TestCheckoutReadAllClonesEveryProjectAtItsTip(t *testing.T) {
 	control, tips := projects(t, []string{"acme/payments", "acme/storefront"})
 	code, stdout, stderr := readCheckout(t, "--all")
@@ -77,10 +73,9 @@ func TestCheckoutReadAllClonesEveryProjectAtItsTip(t *testing.T) {
 	}
 }
 
-// One project that cannot be cloned does not stop the others. The step says
-// which is missing and goes on, and the agent is told, with the projects that
-// were left out of the run, so its plan can say what it could not see. Once the
-// project can be cloned, by name, the agent hears no more of it.
+// The agent learns which projects are missing or left out of the run, so its
+// plan can say what it could not see. Once the project can be cloned, by name,
+// the agent hears no more of it.
 func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments"}, "acme/storefront")
 	t.Setenv(runnerv1.UnreadableReposEnv, "acme/secret")
@@ -148,9 +143,6 @@ func TestCheckoutReadAllRefusesAHomeOverTheLimit(t *testing.T) {
 	}
 }
 
-// By name, a step gets one project and its path. It is not cloned twice, a
-// repository that is not a project of the home is refused with the names of
-// those that are, and one that was left out is refused with why.
 func TestCheckoutReadClonesAProjectByNameAndRefusesAnyOther(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments", "acme/storefront"})
 	t.Setenv(runnerv1.UnreadableReposEnv, "acme/secret")
@@ -205,10 +197,6 @@ func TestAnAgentOutsideAHomeIsToldOfNoProjects(t *testing.T) {
 	}
 }
 
-// A linked job clones the branch of a sibling whose pull request is open, the
-// work that is not merged yet, and learns the commit it read. A branch that no
-// sibling owns is refused, even in a repository the run may read, and so is a
-// sibling's branch named in another repository.
 func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments"})
 	work := t.TempDir()

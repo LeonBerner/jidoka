@@ -39,8 +39,8 @@ func killProcessesOf(user *syscall.Credential) error {
 }
 
 // processesOf lists the processes whose real UID is uid. A zombie or dead
-// process has exited and only waits for its parent to collect it, so it is
-// not listed.
+// process exited and only waits for its parent to collect it, so it is not
+// listed.
 func processesOf(uid uint32) ([]int, error) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {

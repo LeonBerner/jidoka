@@ -25,8 +25,8 @@ const pages: Record<string, ComponentType<PageProps>> = {
   account: AccountPage,
 };
 
-// A topic is a tab along the top on a phone or a narrow window, and a row in a
-// side list on a wide one. The current one is never marked by a hue.
+// On a phone or a narrow window, a topic is a tab along the top. On a wide one,
+// it is a row in a side list. The current one is never marked by a hue.
 const topic = cn(
   "flex h-(--size-hit-target) shrink-0 items-center gap-2 border-b-2 border-transparent text-base text-text-secondary -mb-px",
   "hover:text-text-primary aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
@@ -41,7 +41,7 @@ const topic = cn(
 function SettingsNav({ topics, current }: { topics: Page[]; current: string }) {
   const list = useRef<HTMLDivElement>(null);
   // The current topic scrolls into view now, and again once the web fonts
-  // have loaded, since they change how wide every topic before it is.
+  // loaded, since they change how wide every topic before it is.
   useEffect(() => {
     let live = true;
     const reveal = () => live && list.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });

@@ -243,8 +243,9 @@ func CheckAgainst(directory string, shipped fs.FS) ([]FileUpdate, error) {
 }
 
 // Upgrade updates unedited outdated files and creates missing shipped files in
-// directory. Edited files are never overwritten unless force is true; when
-// skipped, their entry includes a unified diff against the shipped file.
+// directory. Edited files are never overwritten unless force is true. When
+// Upgrade skips them, their entry includes a unified diff against the shipped
+// file.
 func Upgrade(directory string, force bool) (UpgradeResult, error) {
 	return UpgradeAgainst(directory, Shipped(), force)
 }

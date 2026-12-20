@@ -112,7 +112,7 @@ const roles: Partial<Record<TokenRole, [string, string]>> = {
   [TokenRole.ANY]: ["Person and runner", "Made before roles, so it can do both. Replace it with one of each."],
 };
 
-// A token with one of these scopes is a bot; full access needs no badge.
+// A token with one of these scopes is a bot. Full access needs no badge.
 const limitedScopes: Partial<Record<TokenScope, [string, string]>> = {
   [TokenScope.RUN]: ["Runs jobs", "Can list, inspect, start, rerun, and cancel jobs via MCP and the API."],
   [TokenScope.READ]: ["Read only", "Read-only access to jobs, automations, stats, and output via MCP and the API."],

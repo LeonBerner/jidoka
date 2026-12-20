@@ -96,7 +96,7 @@ func checkPRs(t *testing.T, e *Engine) {
 }
 
 // The run ends as soon as the pull request is handed over, so its runner slot
-// is free, and the control plane merges it once its checks pass.
+// is free.
 func TestAHandedOverPullRequestMergesOnceItsChecksPass(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	runList, err := e.Runs.ForJob(t.Context(), job.ID)
@@ -136,8 +136,8 @@ func TestAControlPlaneAutoMergeRecordsHumanReviews(t *testing.T) {
 	}
 }
 
-// A failed check fails the job, even when the pull request would have stayed
-// open, and nothing merges.
+// A failed check fails the job, even when the pull request would stay open, and
+// nothing merges.
 func TestAFailedCheckOnAHandedOverPullRequestFailsTheJob(t *testing.T) {
 	for name, request := range map[string]runnerv1.Ship{
 		"accepted":        {Verdict: ship.Accepted},
@@ -194,9 +194,8 @@ func enginePipelineSteps(t *testing.T, steps ...runnerv1.Step) *Engine {
 	return e
 }
 
-// A container runner reports its own result, so a pipeline with no jidoka
-// merge step never hands its pull request to the control plane, whatever its
-// run reports.
+// A container runner reports its own result, so only the factory says whether a
+// pipeline hands over its pull request.
 func TestAPipelineWithoutAMergeStepNeverHandsOverItsPullRequest(t *testing.T) {
 	e := enginePipelineSteps(t, runnerv1.Step{Name: "implement", Run: "claude -p"}, runnerv1.Step{Name: "publish", Run: "publish.sh"})
 	e, pull, job := handedOverOn(t, e, true, &runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow})
@@ -208,8 +207,7 @@ func TestAPipelineWithoutAMergeStepNeverHandsOverItsPullRequest(t *testing.T) {
 	}
 }
 
-// The merge rules come from the pipeline's merge step, not from what the run
-// wrote: a run cannot drop the review or the merge gate the pipeline asks for.
+// A run cannot drop the review or the merge gate the pipeline asks for.
 func TestThePipelinesMergeStepSetsTheMergeRules(t *testing.T) {
 	for name, tc := range map[string]struct {
 		run     string
@@ -294,7 +292,7 @@ func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
 }
 
 // When GitHub reports a new pull request on the branch, the look that follows
-// is still recorded, so the wait goes on from where it got to.
+// is still recorded. So the wait goes on from where it got to.
 func TestALookAfterANewPullRequestResultIsKept(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 43}, nil }
@@ -383,9 +381,9 @@ func TestATransientMergeFailureKeepsShippingAndRetries(t *testing.T) {
 	}
 }
 
-// If a transient merge error happens on the first look after a branch update,
-// the adopted head commit is persisted so a subsequent unreviewed push is
-// rejected instead of mistaken for Jidoka's own branch update.
+// A transient merge error can happen on the first look after a branch update.
+// The adopted head commit must then persist, so a later unreviewed push is
+// rejected and not mistaken for Jidoka's own branch update.
 func TestATransientMergeFailureAfterBranchUpdateLocksTheNewHead(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	pull.PR.MergeState = forge.MergeBehind
@@ -793,9 +791,9 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 }
 
-// A stale LookOnce result must not overwrite a newer PR generation's watch or
-// mark the newer generation failed when StewardRequeue declines due to a
-// concurrent rerun completing during LookOnce.
+// A rerun can complete during LookOnce, so StewardRequeue declines. The stale
+// LookOnce result must then not overwrite the watch of the newer PR generation,
+// or mark that generation failed.
 func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	e.StewardRetries = 2

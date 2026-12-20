@@ -21,8 +21,8 @@ import (
 //	a run's checkpoint                      Checkpoints  deleted, unless its job resumes from it
 //
 // A run's data ages from when the run ended, and a snapshot from when its event
-// was written. A job that is working, waiting or in review, or that waits at a
-// gate, keeps all of it, and so does a job with a queued or running run. Jobs,
+// was written. A job that works, waits or is in review keeps all of it. So does
+// a job that waits at a gate, and a job with a queued or running run. Jobs,
 // runs, steps and the facts of every event are kept for the job's life. A zero
 // duration takes the default.
 type Retention struct {
@@ -71,7 +71,7 @@ func (e Expired) Total() int64 {
 const runsPerCompaction = 1
 
 // protectedJobs lists the jobs whose runs keep all their blobs: the jobs that
-// are working, waiting or in review, or that wait at a gate.
+// work, wait or are in review, or that wait at a gate.
 func protectedJobs(ctx context.Context, q queries) ([]string, error) {
 	return q.ListProtectedJobs(ctx, sqlitedb.ListProtectedJobsParams{
 		Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady),
@@ -80,10 +80,10 @@ func protectedJobs(ctx context.Context, q queries) ([]string, error) {
 
 // freeCheckpoints says which of the expired checkpoints may go. It locks the
 // jobs that own them, in the order of their IDs so that two prunes never wait
-// on each other, and reads each one's protection and resume_checkpoint_run
-// under that lock. Locking a job before touching its runs is the rule
-// RerunFromStep and ApproveGate follow too, so a job that has just chosen a
-// checkpoint to resume from is seen here, or waits for this transaction.
+// on each other. It reads each one's protection and resume_checkpoint_run
+// under that lock. RerunFromStep and ApproveGate follow the same rule: lock a
+// job before touching its runs. So this function sees a job that just chose a
+// checkpoint to resume from, or the job waits for this transaction.
 func freeCheckpoints(ctx context.Context, q queries, expired []runstore.ExpiredCheckpoint) ([]string, error) {
 	if len(expired) == 0 {
 		return nil, nil
@@ -119,9 +119,9 @@ func freeCheckpoints(ctx context.Context, q queries, expired []runstore.ExpiredC
 }
 
 // ApplyRetention ages out what the jobs and their runs left behind, as keep
-// says. It names the jobs that keep everything, and the runs store prunes their
-// runs' blobs, in one transaction that also empties the old snapshots and frees
-// the expired checkpoints. A checkpoint is the one blob a job resumes from, so
+// says. In one transaction, it names the jobs that keep everything, and the
+// runs store prunes their runs' blobs. That transaction also empties the old
+// snapshots and frees the expired checkpoints. A checkpoint is the one blob a job resumes from, so
 // its job is locked first. Then it compacts the output of the old runs, each in
 // a transaction of its own. Every step converges, so a pass that stops halfway
 // is finished by the next.

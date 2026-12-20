@@ -13,7 +13,7 @@ export function setupOf(reply: { setup?: Setup }): Setup {
   return reply.setup;
 }
 
-// Runners start and the app gets installed outside the app, so useSetup asks
+// Runners start and the app gets installed outside the app. So useSetup asks
 // again every few seconds while a page is open, and when the window comes back
 // into focus. The shell reads the same answer for its nav, so a page and the
 // nav never disagree.

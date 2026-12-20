@@ -118,8 +118,8 @@ func fakeCodex(t *testing.T, tokens string) string {
 
 var noACP = func(string) (string, error) { return "", errors.New("not found") }
 
-// An agent that goes past what its step may still spend is stopped at once,
-// and the step's usage holds what it spent, so the runner finds it over.
+// An agent that goes past what its step may still spend is stopped at once.
+// The step's usage holds what it spent, so the runner finds it over.
 func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), UsageFile)
 	limit := int64(2000000)

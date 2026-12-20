@@ -16,16 +16,17 @@ import (
 )
 
 // maxAnswering is how many of a runner's messages its stream answers at once.
-// A run has at most one batch of events and one completion unanswered, so this
-// holds back only a runner with more than eight runs reporting at the same
+// A run has at most one batch of events and one completion unanswered. So this
+// holds back only a runner with more than eight runs that report at the same
 // moment, and only until an answer is sent.
 const maxAnswering = 16
 
 // connectRunner serves a runner's stream. It opens with the runner's hello
-// and the control plane's welcome. From then on, each Ready is answered with
-// a run as soon as one is queued that the runner can take, a heartbeat, events
-// or a completion as an exchange answers them, and a run the runner holds is
-// stopped with a Cancel as soon as its job changes so that it should stop.
+// and the control plane's welcome. From then on, it answers each Ready with a
+// run as soon as a run that the runner can take is queued. It answers a
+// heartbeat, events or a completion as an exchange answers them. It stops a run
+// that the runner holds with a Cancel as soon as its job changes so that the
+// run should stop.
 func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
 	caller := runnerFrom(ctx)
 	first, err := stream.Receive()
@@ -67,7 +68,7 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 		}
 	}()
 	// Runs are handed out apart from the runner's messages. Each change to any
-	// job is a reason to look for a run, so under a burst of them the looks
+	// job is a reason to look for a run. So under a burst of changes the looks
 	// follow one another without a break, and the runner's events would wait.
 	runs := &runHandout{server: s, session: session, out: out, token: caller.token, readies: make(chan struct{}, 1), quit: make(chan struct{})}
 	handedOut := make(chan error, 1)
@@ -80,8 +81,8 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 			<-handedOut
 		}
 	}()
-	// A completion can take the control plane a while, so each message is
-	// answered on its own and the stream goes on meanwhile, up to
+	// A completion can take the control plane a while. So each message is
+	// answered on its own, and the stream goes on meanwhile, up to
 	// maxAnswering at once.
 	var answering sync.WaitGroup
 	defer answering.Wait()

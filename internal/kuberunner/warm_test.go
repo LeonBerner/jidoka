@@ -326,8 +326,8 @@ func TestACopyThatFailsLeavesTheRunCold(t *testing.T) {
 }
 
 // The clone's access, whose password picks the run's token in the egress
-// proxy, is gone from the exchange volume before the setup starts, and the
-// setup has an access of its own. Both trust the certificate of the proxy.
+// proxy, is gone from the exchange volume before the setup starts. The setup
+// has an access of its own. Both trust the certificate of the proxy.
 // The setup's container then holds what later runs start with, and waits to
 // be exported.
 func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {

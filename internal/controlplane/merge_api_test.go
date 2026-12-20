@@ -28,8 +28,9 @@ const heldReport = "Left open: merge gate requires human review (high risk): Dro
 // highRisk is a merge gate run's hand-off that the merge gate holds for a person.
 var highRisk = runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Drops a column."}
 
-// handOver runs a job of a pipeline with a merge gate run until that run hands
-// pull request #7 over with handed, at the head it judged, and returns the job.
+// handOver runs a job of a pipeline with a merge gate run, until that run hands
+// pull request #7 over with handed. The run hands it over at the head it judged.
+// handOver returns the job.
 func (f *fixture) handOver(t *testing.T, key string, handed runnerv1.Ship) *jidokav1.Job {
 	t.Helper()
 	return f.handOverFor(t, f.token, key, handed)
@@ -243,9 +244,10 @@ func TestTheHoldIsWhatJidokaSaidLast(t *testing.T) {
 	}
 }
 
-// A team member who merges a pull request from Jidoka is kept by their ID, so
-// the pull request names them by the GitHub login they have when it is read,
-// not the one they had when they merged it, and not by their token's name.
+// Jidoka keeps a team member who merges a pull request from Jidoka by their ID.
+// So the pull request names them by the GitHub login they have when it is read.
+// It does not name them by the login they had when they merged it, or by their
+// token's name.
 func TestAPullRequestNamesTheTeamMemberWhoMergedIt(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()

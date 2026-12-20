@@ -844,8 +844,8 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 	})
 }
 
-// waitAtGates claims a run for each job and ends it waiting at its gate, so
-// the jobs wait the way a run that reached a gate leaves them. The store
+// waitAtGates claims a run for each job and ends it so that it waits at its
+// gate. The jobs wait the way a run that reached a gate leaves them. The store
 // clock gives each gate its timeout from the time the run stopped.
 func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 	t.Helper()

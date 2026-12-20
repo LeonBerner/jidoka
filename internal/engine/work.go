@@ -51,11 +51,11 @@ func plansLinkedJobs(pipeline factory.Pipeline) bool {
 
 // issueLinks is how the job's pull request names an issue: issue, which it
 // closes when it merges, or partOf, which it only links. Work across
-// repositories is done when its last pull request merges, so neither the
-// planning job's pull request nor any linked job's closes the issue: they are
-// Part of the planning job's issue. A pull request in a public project never
-// names the issue of a home that is not public, whose title and number it
-// would show to anyone.
+// repositories is done when its last pull request merges. So no pull request
+// closes the issue, of the planning job or of any linked job. They are Part of
+// the planning job's issue. A pull request in a public project never names the
+// issue of a home that is not public. It would show that issue's title and
+// number to anyone.
 func (e *Engine) issueLinks(ctx context.Context, job jobstore.Job, pipeline factory.Pipeline) (issue, partOf string, err error) {
 	if job.ParentJobID == "" {
 		issue, err = e.Store.IssueRef(ctx, job)
@@ -83,8 +83,8 @@ func (e *Engine) issueLinks(ctx context.Context, job jobstore.Job, pipeline fact
 }
 
 // hidesIssueOf says a pull request in project must not name an issue of home,
-// and why: project is public and home is not, or Jidoka could not tell, in
-// which case it names none.
+// and why. Either project is public and home is not, or Jidoka could not tell.
+// If Jidoka could not tell, the pull request names none.
 func (e *Engine) hidesIssueOf(ctx context.Context, project, home string) (bool, string) {
 	projectPrivate, err := e.private(ctx, project)
 	if err != nil {
@@ -155,13 +155,14 @@ func (e *Engine) workJobs(ctx context.Context, planner jobstore.Job) ([]jobstore
 // maxWorkJobs bounds the jobs of one piece of work that Jidoka reads.
 const maxWorkJobs = 500
 
-// sendWork looks, after a linked job's pull request merged, whether the work it
-// is a part of is done, and then owes the work's issue one comment that lists
-// every pull request. The work is done when every job of it has ended with its
-// pull request merged, or with nothing to change, and none has a linked job
-// still to start. Its key is the planner's, so the comment is owed once
-// however many merges see it done. Closing the issue is left to a person, who
-// knows whether something is missing.
+// sendWork runs after a linked job's pull request merged. It looks whether the
+// work it is a part of is done. If so, it owes the work's issue one comment
+// that lists every pull request. Its key is the planner's, so the comment is
+// owed once, no matter how many merges see it done. A person closes the issue,
+// as that person knows whether something is missing.
+//
+// The work is done when every job of it ended with its pull request merged, or
+// with nothing to change. Also, no job of it has a linked job still to start.
 func (e *Engine) sendWork(ctx context.Context, row jobstore.Delivery) error {
 	var message jobstore.WorkMerged
 	if err := row.Decode(&message); err != nil {
@@ -196,7 +197,7 @@ func (e *Engine) sendWork(ctx context.Context, row jobstore.Delivery) error {
 		}
 	}
 	// A linked job that started after the work was read was owed then, and
-	// delivered since: it has not merged yet.
+	// delivered since: it did not merge yet.
 	if again, err := e.workJobs(ctx, planner); err != nil || len(again) != len(work) {
 		return err
 	}

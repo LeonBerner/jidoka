@@ -82,9 +82,8 @@ func TestPushHoldsAStepsOwnSecretAndEndsOnTheFindings(t *testing.T) {
 }
 
 // An agent may write the repository's .git, and jidoka push holds the token
-// that writes, so nothing there runs during the push: not a hook, an
-// fsmonitor or a hook in config. The step's own credential helper still
-// applies.
+// that writes. So nothing there runs during the push: not a hook, an fsmonitor
+// or a hook in config. The step's own credential helper still applies.
 func TestPushRunsNothingTheRepositorySets(t *testing.T) {
 	_, remote := pushWorkspace(t, "README.md", "Hello\n")
 	ran := filepath.Join(t.TempDir(), "ran")

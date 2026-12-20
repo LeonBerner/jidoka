@@ -44,7 +44,7 @@ function followRedirect(role: UserRole): string {
 }
 
 // What the shell shows beside the page, the fleet, the inbox and the setup, is read
-// here, so the nav count, Home's Needs you and the palette's gates always agree.
+// here. So the nav count, Home's Needs you and the palette's gates always agree.
 // Workspace ends with the session, so nothing a person did there outlives their
 // sign-out.
 function Workspace({ me }: { me: GetMeResponse }) {

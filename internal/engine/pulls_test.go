@@ -623,7 +623,6 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatalf("after reopened PR: %+v", got)
 		}
 
-		// Replying while #42 is open keeps it attached; merging during the run records it.
 		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Merge it"}}); err != nil {
 			t.Fatal(err)
 		}

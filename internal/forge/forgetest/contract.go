@@ -150,7 +150,7 @@ func checkOutput(t *testing.T, h Host) {
 	}
 }
 
-// A forge that can run its own check again does; one that cannot says so and
+// A forge that can run its own check again does. One that cannot says so and
 // asks for nothing. Nothing can run a check the forge does not run itself.
 func rerunCheck(t *testing.T, h Host) {
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
@@ -175,7 +175,7 @@ func rerunCheck(t *testing.T, h Host) {
 }
 
 // A merge of the base into the branch has the old head and the base's head
-// as its parents, and only the base's commits are on the base.
+// as its parents. Only the base's commits are on the base.
 func parentsAndOnBase(t *testing.T, h Host) {
 	remote, work := newRemote(t)
 	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
@@ -269,10 +269,10 @@ func blobsAndFile(t *testing.T, h Host) {
 	}
 }
 
-// Each text has its author and whether a bot wrote it, its place, the state of
-// its review, and an ID and a link of its own. A comment on the diff written
-// in a draft is posted with its review. A draft and a review with no text are
-// left out.
+// Each text has its author and whether a bot wrote it. It also has its place,
+// the state of its review, and an ID and a link of its own. A comment on the
+// diff written in a draft is posted with its review. A draft and a review with
+// no text are left out.
 func reviewComments(t *testing.T, h Host) {
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
 	at := func(minute int) time.Time { return time.Date(2026, 11, 20, 10, minute, 0, 0, time.UTC) }

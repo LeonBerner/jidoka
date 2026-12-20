@@ -42,7 +42,7 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpe
   const [actionError, setActionError] = useState("");
   const [selected, setSelected] = useState<Automation | null>(null);
   const [editing, setEditing] = useState<Automation | null>(null);
-  // A deleted automation leaves the list once the list has been asked again.
+  // A deleted automation leaves the list once the page asked for the list again.
   const removeAutomation = useWrite(AutomationService.method.deleteAutomation);
 
   async function deleteAutomation(automation: Automation) {
@@ -55,7 +55,7 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpe
   }
 
   // The open run dialog follows the automation's live metadata, such as its
-  // last run, without touching what has been typed into it.
+  // last run, and does not touch what was typed into it.
   const selectedLive = selected ? automations.find(item => item.name === selected.name) || selected : null;
 
   return <>

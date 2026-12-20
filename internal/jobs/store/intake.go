@@ -254,7 +254,7 @@ func hasOtherWorkingScheduleJob(ctx context.Context, q queries, job Job) (bool, 
 }
 
 // busy reports whether a run of the job, or another job of its
-// automation, is going, so the job cannot run again yet.
+// automation, is active, so the job cannot run again yet.
 func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error) {
 	if otherWorking, err := hasOtherWorkingScheduleJob(ctx, tx, job); err != nil || otherWorking {
 		return otherWorking, err
@@ -264,8 +264,8 @@ func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error)
 }
 
 // checkIssueFree returns jobs.ErrIssueTaken, naming the job, when another job
-// holds the job's issue: the index allows one job in an active state per
-// issue, and the job could not move to working beside it. It reads the same
+// holds the job's issue. The index allows one job in an active state per
+// issue, so the job could not move to working beside it. It reads the same
 // states as the index, through FindActiveIssueJob.
 func checkIssueFree(ctx context.Context, q queries, job Job) error {
 	if job.IssueNumber == 0 {

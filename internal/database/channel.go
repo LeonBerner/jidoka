@@ -24,9 +24,9 @@ type Channel struct {
 	name string
 }
 
-// Channel is the channel called name in the schema d works in, so deployments
-// and tests that share a database in schemas of their own do not hear each
-// other. It is nil on SQLite, where one process uses the database.
+// Channel is the channel called name in the schema d works in. As a result,
+// deployments and tests that share a database in schemas of their own do not
+// hear each other. It is nil on SQLite, where one process uses the database.
 func (d *DB) Channel(ctx context.Context, name string) (*Channel, error) {
 	if d.engine != Postgres {
 		return nil, nil

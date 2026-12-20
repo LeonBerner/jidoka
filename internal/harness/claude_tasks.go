@@ -6,7 +6,7 @@ import (
 )
 
 // taskEnd is where one of Claude Code's tasks (a subagent, a shell command, a
-// workflow or a monitor) stands. A task that is running can end, and an ended
+// workflow or a monitor) stands. A task that runs can end, and an ended
 // one can run again, as Claude Code can resume a subagent under its id.
 type taskEnd int
 
@@ -41,10 +41,10 @@ type claudeTask struct {
 	stoppedByAgent bool
 }
 
-// claudeTasks follows Claude Code's tasks through its stream, so a turn that
+// claudeTasks follows Claude Code's tasks through its stream. So a turn that
 // ended while its background work ran on, and was stopped, does not pass for
-// done. A task starts with task_started and ends with a task_notification or
-// a task_updated patch with an end status: claude-agent-acp notes that only
+// done. A task starts with task_started. It ends with a task_notification or
+// a task_updated patch with an end status. claude-agent-acp notes that only
 // the patch comes with every end.
 type claudeTasks struct {
 	byID  map[string]*claudeTask
@@ -148,16 +148,16 @@ func (t *claudeTasks) settle(id string, task *claudeTask, status string) {
 }
 
 // handedBack are the kinds of task that hold Claude Code's run open until
-// they end, after which it hands their end to the agent in another turn:
-// shell commands and monitors. They run checks and watch for things, so one
-// left over, such as a monitor that never fired, is noted and fails nothing,
-// as through ACP.
+// they end: shell commands and monitors. After they end, Claude Code hands
+// their end to the agent in another turn. They run checks and watch for
+// things. So one left over, such as a monitor that never fired, is noted and
+// fails nothing, as through ACP.
 var handedBack = map[string]bool{"command": true, "monitor": true}
 
-// outcome says how the background work ended once the stream has, and which
-// of it did not finish: a subagent or workflow stopped by anyone but the
-// agent, or still running, since its work is the step's. Work that failed is
-// the agent's to handle, so it is only noted.
+// outcome says how the background work ended once the stream ended. It also
+// says which of it did not finish, since its work is the step's. That is a
+// subagent or workflow that anyone but the agent stopped, or that still runs.
+// Work that failed is the agent's to handle, so it is only noted.
 func (t *claudeTasks) outcome() (lines, unfinished []string) {
 	for _, id := range t.order {
 		task := t.byID[id]

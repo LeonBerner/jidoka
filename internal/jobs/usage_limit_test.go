@@ -13,8 +13,8 @@ import (
 
 var limitPolicy = RetryPolicies{UsageLimit: {Retries: 2, MaxWait: 24 * time.Hour}, RunFailed: {Retries: 3}}
 
-// limited is a run that implement passed and a usage limit stopped at review,
-// which saved a checkpoint there with 20 minutes of the run timeout left.
+// limited is a run that implement passed and a usage limit stopped at review.
+// The run saved a checkpoint there with 20 minutes of the run timeout left.
 func limited(run string, resets time.Time) RunEnded {
 	return RunEnded{
 		Run: run, Status: runs.Failed, Reason: "step review: exit status 75", Retry: limitPolicy,
@@ -22,8 +22,9 @@ func limited(run string, resets time.Time) RunEnded {
 	}
 }
 
-// A usage limit keeps the job working, holding no runner until the limit
-// resets, then resumes at the step that hit it, from that run's checkpoint.
+// A usage limit keeps the job working, and the job holds no runner until the
+// limit resets. Then it resumes at the step that hit it, from that run's
+// checkpoint.
 // It counts apart from failed runs, tells nobody, and fails the job once the
 // policy's waits are used up.
 func TestAJobWaitsOutAUsageLimitAndResumesAtTheStepThatHitIt(t *testing.T) {
@@ -116,8 +117,8 @@ func TestAUsageLimitWithoutACheckpointRunsTheRunAgain(t *testing.T) {
 	}
 }
 
-// Only a failed run that reported no failure of its own waits: a limit the
-// step reported with a failure, or one that timed out, is a failed run.
+// Only a failed run that reported no failure of its own waits. A limit the step
+// reported with a failure, or one that timed out, is a failed run.
 func TestOnlyARunThatALimitStoppedWaits(t *testing.T) {
 	reported := limited("run_1", now.Add(time.Hour))
 	reported.Report = &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Out of ideas."}

@@ -18,14 +18,15 @@ import (
 )
 
 // requestFrom says who sent r. peer is the address that connected. client is
-// the person's address: peer, unless peer is one of proxies. Then client is
-// read from X-Forwarded-For, right to left. An entry that is one of proxies is
-// passed over, since that proxy wrote the entry to its left, and the first
-// entry that is not is the client. Nothing further left is read, since the
-// person could have written it. At an entry that is not an address the walk
-// stops, and the client is the last proxy it passed. If every entry is a
-// proxy, the client is the leftmost. The header is read in place, and only as
-// far as the client.
+// the person's address: peer, unless peer is one of proxies.
+//
+// If peer is one of proxies, requestFrom reads client from X-Forwarded-For,
+// right to left, in place, and only as far as the client. It passes over an
+// entry that is one of proxies, since that proxy wrote the entry to its left.
+// The first entry that is not a proxy is the client. It reads nothing further
+// left, since the person could write that part. At an entry that is not an
+// address the walk stops, and the client is the last proxy it passed. If every
+// entry is a proxy, the client is the leftmost.
 func requestFrom(r *http.Request, proxies config.Proxies) (client, peer netip.Addr) {
 	peer = parseHop(r.RemoteAddr)
 	client = peer
@@ -81,7 +82,7 @@ func parseHop(entry string) netip.Addr {
 // requests from ever more addresses cannot fill it.
 const maxIgnoredSenders = 8
 
-// ignoredSenders is the senders whose X-Forwarded-For origin has said it
+// ignoredSenders is the senders whose X-Forwarded-For origin said that it
 // ignored, the first maxIgnoredSenders of them.
 type ignoredSenders struct {
 	mu      sync.Mutex
@@ -101,9 +102,9 @@ func (s *ignoredSenders) add(sender netip.Addr) bool {
 
 // origin is requestFrom with the server's proxies, as text, "" for an address
 // it could not read. X-Forwarded-For from a sender that is not a proxy is
-// logged with the sender, once for each of the first maxIgnoredSenders, since
-// a proxy that is missing from server.trusted_proxies makes every person look
-// like the proxy.
+// logged with the sender, once for each of the first maxIgnoredSenders. The
+// log is there because a proxy that is missing from server.trusted_proxies
+// makes every person look like the proxy.
 func (s *Server) origin(r *http.Request) (client, peer string) {
 	proxies := s.state().config.Server.TrustedProxies
 	clientAddr, peerAddr := requestFrom(r, proxies)
@@ -127,12 +128,12 @@ func addrText(addr netip.Addr) string {
 }
 
 // TrustedProxyWarnings warns at start about each server.trusted_proxies entry
-// that more than a proxy may connect from: one that holds an address of this
-// machine, which every process here can connect from, or else a range wider
-// than one address. own is the machine's interface addresses, from
+// that more than a proxy may connect from. Such an entry either holds an
+// address of this machine, which every process here can connect from, or is a
+// range wider than one address. own is the machine's interface addresses, from
 // net.InterfaceAddrs. A loopback entry is this machine's whether or not own
-// lists it. gateways is the machine's default gateways, from DefaultGateways:
-// behind a port Docker publishes, every process on the host, and a step that
+// lists it. gateways is the machine's default gateways, from DefaultGateways.
+// Behind a port Docker publishes, every process on the host, and a step that
 // reaches the host, connects from the gateway.
 func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr, gateways []netip.Addr) []string {
 	var warnings []string
@@ -197,13 +198,13 @@ func ownAddressIn(proxy netip.Prefix, own []net.Addr) (netip.Addr, bool) {
 	return proxy.Addr(), proxy.Addr().IsLoopback()
 }
 
-// By retryAfter the client has earned back an attempt.
+// By retryAfter the client earns back an attempt.
 var retryAfter = strconv.Itoa(int(identity.SignInInterval.Seconds()))
 
 var errTooManyAttempts = errors.New("too many attempts; try again shortly")
 
-// allowSignIn returns errTooManyAttempts when the caller's address has made
-// too many. Identity counts in the database, so the limit holds across every
+// allowSignIn returns errTooManyAttempts when the caller's address made too
+// many. Identity counts in the database, so the limit holds across every
 // process.
 func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
 	allowed, err := s.identity.AllowSignIn(ctx, s.clientIP(r))

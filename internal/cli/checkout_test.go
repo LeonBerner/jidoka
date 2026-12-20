@@ -13,9 +13,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
-// warmClone is what a run that starts from a warm workspace finds: a clone
-// of owner/repo at main's first commit, whose origin is the repository's own
-// URL, with what the setup made and git ignores. It returns the clone and the
+// warmClone is what a run that starts from a warm workspace finds. It is a
+// clone of owner/repo at main's first commit, whose origin is the repository's
+// own URL. It holds what the setup made and git ignores. It returns the clone and the
 // bare remote, which then has a second commit on main and the job's branch.
 // git reaches the remote for that URL through the environment, as a step
 // reaches the forge through its credential helper.
@@ -52,9 +52,9 @@ func warmClone(t *testing.T) (string, string) {
 }
 
 // A run that starts from a warm workspace holds a clone already. jidoka
-// checkout fetches into it and moves its branch to origin's, so the step
-// switches to the job's branch as it would after a fresh clone, and what the
-// setup installed stays.
+// checkout fetches into it and moves its branch to origin's. So the step
+// switches to the job's branch as it would after a fresh clone. What the setup
+// installed stays.
 func TestCheckoutFetchesIntoTheCloneAWarmWorkspaceHolds(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
 	clone, remote := warmClone(t)
@@ -75,10 +75,10 @@ func TestCheckoutFetchesIntoTheCloneAWarmWorkspaceHolds(t *testing.T) {
 }
 
 // laterRemote is a remote where history after base waits for an eval job
-// that starts from base: main went on and has a tag, the job it replays left
-// its branch, and the base branch, release, went on too. The eval job's own
-// branch, jidoka/j_eval, has one commit on base. It returns the remote, base,
-// that commit and main's tip.
+// that starts from base. Main went on and has a tag. The job that the eval job
+// replays left its branch. The base branch, release, went on too. The eval
+// job's own branch, jidoka/j_eval, has one commit on base. It returns the
+// remote, base, that commit and main's tip.
 func laterRemote(t *testing.T) (remote, base, own, later string) {
 	t.Helper()
 	root := t.TempDir()
@@ -130,10 +130,7 @@ func sortedLines(text string) []string {
 	return lines
 }
 
-// An eval job's clone holds its base commit and the history before it, and
-// nothing later: main and the base branch are at base on origin, and no
-// other branch, tag, reflog or object holds a later commit. Its own branch
-// stays, so a run goes on from what it pushed.
+// An eval job's own branch stays, so a run goes on from what it pushed.
 func TestCheckoutEndsAnEvalJobsCloneAtItsBase(t *testing.T) {
 	remote, base, own, later := laterRemote(t)
 	clone := checkoutWith(t, remote, "JIDOKA_BASE_SHA="+base, "JIDOKA_BASE_BRANCH=release")
@@ -187,8 +184,8 @@ func TestCheckoutFetchesAnEvalJobsBaseThatNoBranchReaches(t *testing.T) {
 	}
 }
 
-// A directory that holds a clone of another repository is not the job's: it
-// is not empty, so checkout refuses it rather than fetch into it.
+// A directory that holds a clone of another repository is not the job's. It is
+// not empty, so checkout refuses it and does not fetch into it.
 func TestCheckoutFetchesOnlyIntoACloneOfTheJobsRepository(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
 	clone, remote := warmClone(t)

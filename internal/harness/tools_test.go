@@ -52,8 +52,8 @@ func TestClaudeReportsItsTokenSplitAndToolCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Input counts the cache tokens, as the GenAI conventions say, and a
-	// result pairs with its call by id even when results arrive out of order.
+	// Input counts the cache tokens, as the GenAI conventions say. A result
+	// pairs with its call by id even when results arrive out of order.
 	checkReport(t, usage, 1120, 50, []runnerv1.ToolCall{
 		{Name: "Read", StartedAt: at(0), EndedAt: at(3)},
 		{Name: "Bash", StartedAt: at(1), EndedAt: at(2), Failed: true},

@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// A nil Default means the input is required; a non-nil Default (including empty
+// A nil Default means the input is required. A non-nil Default (including empty
 // string) makes it optional.
 type Input struct {
 	Description string  `json:"description,omitempty"`
@@ -82,8 +82,8 @@ type Pipeline struct {
 
 	// inheritedNonEmpty records optional inputs on this pipeline that are
 	// inherited (directly or across a chained trigger/on_merge graph) to
-	// satisfy a downstream pipeline's required input, mapped to the downstream
-	// pipeline name that requires it. Such inputs may be omitted (using their
+	// satisfy a downstream pipeline's required input. It maps each such input
+	// to the downstream pipeline name that requires it. Such inputs may be omitted (using their
 	// non-empty default) but cannot be given an empty string value.
 	inheritedNonEmpty map[string]string
 	nonEmptyComputed  bool
@@ -250,7 +250,8 @@ func withStepOverride(step runnerv1.Step, override harness.Override) runnerv1.St
 }
 
 // CheckOverride says why an agent of the pipeline cannot run with override,
-// as a job would set it: its harness has no such option, or not that level.
+// as a job would set it. The agent's harness has no such option, or not that
+// level.
 // It sees the agents StepAgents sees, and only in a pipeline that
 // Factory.Pipeline returned. jidoka agent checks every agent again.
 func (p Pipeline) CheckOverride(override harness.Override) error {
@@ -266,9 +267,9 @@ func (p Pipeline) WithOverride(override harness.Override) Pipeline {
 		return p
 	}
 	overridden := p
-	// Every step's effective override is materialized below; clear the
-	// pipeline's own so subsequent EffectiveStep calls do not reapply a
-	// pipeline model onto a step whose model was cleared by a harness switch.
+	// The code below materializes every step's effective override. So clear
+	// the pipeline's own override. Then subsequent EffectiveStep calls do not
+	// reapply a pipeline model onto a step whose model a harness switch cleared.
 	overridden.Override = harness.Override{}
 	overridden.OnMerge = cloneTriggerSpecs(p.OnMerge)
 	if len(p.inheritedNonEmpty) > 0 {

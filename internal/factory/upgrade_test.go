@@ -40,9 +40,9 @@ func TestUnifiedDiff(t *testing.T) {
 	}
 }
 
-// The control plane diffs whatever is in the factory directory, so a file
+// The control plane diffs whatever is in the factory directory. So a file
 // rewritten from scratch must not cost memory that grows with the square of
-// its lines: past maxDiffEdits, the middle shows as removed, then added.
+// its lines. Past maxDiffEdits, the middle shows as removed, then added.
 func TestUnifiedDiffOfARewrittenFileStaysCheap(t *testing.T) {
 	const lines = 5000
 	var before, after strings.Builder

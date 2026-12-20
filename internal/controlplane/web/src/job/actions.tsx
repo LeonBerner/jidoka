@@ -110,8 +110,8 @@ export function CancelJob({ jobId }: { jobId: string }) {
   </>;
 }
 
-// The job is forgotten, not read again, since there is nothing left to read,
-// and the lists that held it are asked again as the list opens.
+// The job is forgotten, not read again, since there is nothing left to read.
+// The lists that held it are asked again as the list opens.
 export function DeleteJob({ jobId }: { jobId: string }) {
   const { busy, error, run } = useAction();
   const client = useQueryClient();

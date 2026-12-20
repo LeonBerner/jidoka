@@ -60,7 +60,7 @@ func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 }
 
 // A Forgejo that ignores the head filter sends every pull request, page by
-// page; FindPR still finds the branch's own.
+// page. FindPR still finds the branch's own.
 func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 	server, app := newServer(t)
 	mine := server.AddPull(app, "jidoka/j_1", "main")
@@ -95,7 +95,7 @@ func TestPullRequestMapsMergeability(t *testing.T) {
 		// Only a branch behind its base can conflict with it, and updating
 		// the branch says whether it does.
 		{"unmergeable and behind", true, "older", forge.MergeBehind},
-		// Forgejo has not finished checking, or the pull request is a draft.
+		// Forgejo did not finish its check, or the pull request is a draft.
 		{"unmergeable and up to date", true, "base", forge.MergeUnknown},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -229,7 +229,7 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 }
 
 // A branch update merges the base in, whatever style the repository updates
-// branches with by default, so its head merges the old head with the base.
+// branches with by default. So its head merges the old head with the base.
 func TestUpdateBranchMergesTheBase(t *testing.T) {
 	server, app := newServer(t)
 	pull := server.AddPull(app, "jidoka/j_1", "main")

@@ -24,8 +24,8 @@ const maxLinkedJobs = 200
 const checksReadTimeout = 3 * time.Second
 
 // linkedJobs are the jobs parentID started and the jobs they started in turn,
-// each after the job that started it, without those the caller may not read
-// and the jobs those started.
+// each after the job that started it. It leaves out those the caller may not
+// read, and the jobs those started.
 func (s *Server) linkedJobs(ctx context.Context, parentID string) ([]jobstore.Job, error) {
 	var found []jobstore.Job
 	parents := []string{parentID}
@@ -113,8 +113,9 @@ func (s *Server) laterJobs(ctx context.Context, child jobstore.Job, startedKeys 
 	return later, nil
 }
 
-// willNotStart says why a job the child starts when its pull request opens
-// (on_pr) or merges (on_merge) will never start, or is empty while it may.
+// willNotStart says why a job of the child will never start, or is empty while
+// it may. The child starts that job when its pull request opens (on_pr) or
+// merges (on_merge).
 // owes says one of the child's linked jobs is still to start.
 func willNotStart(child jobstore.Job, when string, owes bool) string {
 	opened := child.PRNumber > 0

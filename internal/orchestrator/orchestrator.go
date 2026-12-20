@@ -54,8 +54,8 @@ type Rerun struct {
 }
 
 // Reply adds a person's comments to a job for its next run, which sees them. A
-// job with no run going runs again at once. A run that is going goes on, and
-// when it ends the job runs again instead of ending.
+// job with no active run runs again at once. An active run goes on, and when it
+// ends the job runs again instead of ending.
 type Reply struct {
 	By string
 	// ActsFor is as in ApproveGate. The job acts for them when the reply runs it
@@ -66,8 +66,8 @@ type Reply struct {
 
 // Merged tells a job that a person merged its pull request, Number, from
 // Jidoka, at Head. The job's workflow then sees the merge and ends the job, as
-// it would after a merge on the forge. The merge has happened, so nothing about
-// who merged it is checked: the caller does that before it merges.
+// it would after a merge on the forge. The merge already happened, so nothing
+// about who merged it is checked: the caller does that before it merges.
 type Merged struct {
 	By string
 	// User is the ID of the team member By acts for, or empty for a token that

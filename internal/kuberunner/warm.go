@@ -81,9 +81,9 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, t
 }
 
 // buildWarm runs the setup in a Job of its own, under gVisor and behind the
-// egress proxy as a run's is, and pushes the image of what it left. Only the
-// container that clones gets the password that picks the run's forge token in
-// the proxy, and it has ended before the setup's starts.
+// egress proxy as a run's is. Then it pushes the image of what the setup left.
+// Only the container that clones gets the password that picks the run's forge
+// token in the proxy, and it ends before the setup's container starts.
 func (c Connector) buildWarm(ctx context.Context, request runnerv1.RunRequest, timeout time.Duration) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
 	defer cancel()
@@ -223,8 +223,8 @@ func writeLayer(exchange string, about warmLayer) error {
 }
 
 // SetUp is jidoka inside setup, which the build's container runs. It runs the
-// setup, writes the build's result and then stays alive, so that the connector
-// can export what the setup left, until the Job is deleted.
+// setup and writes the build's result. Then it stays alive until the Job is
+// deleted, so that the connector can export what the setup left.
 func SetUp(ctx context.Context, exchange, root, home string) error {
 	path := filepath.Join(exchange, "result.json")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
@@ -297,8 +297,9 @@ func CopyWarm(ctx context.Context, exchange, source, home, warm string) error {
 	return errors.Join(runner.EmptyDirectory(workspace), runner.EmptyDirectory(home), os.WriteFile(filepath.Join(exchange, coldFile), []byte(reason), 0o600))
 }
 
-// howStarted is the line that says how the run in the Pod started, and "" or
-// WarmCold when CopyWarm could not copy the warm workspace after all.
+// howStarted is the line that says how the run in the Pod started. It also
+// returns "", or WarmCold when CopyWarm could not copy the warm workspace after
+// all.
 func howStarted(exchange string, request podRequest) (string, runnerv1.WarmOutcome) {
 	reason, err := os.ReadFile(filepath.Join(exchange, coldFile))
 	if err != nil || request.Warm == nil {

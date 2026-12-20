@@ -30,7 +30,7 @@ function appApi(session: Session) {
     .on(JobService.method.listJobs, () => c.listJobs({ doneTotal: 0 }));
 }
 
-// hold keeps the calls to a method waiting while it is closed, so a test can
+// hold keeps the calls to a method waiting while it is closed. So a test can
 // change what the server knows before the answer goes out.
 function hold(closed = false) {
   const waiting: ReturnType<typeof deferred<void>>[] = [];
@@ -552,7 +552,7 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
 
   appApi(session)
     .on(SetupService.method.getGitHubSettings, () => c.githubSettings({ handle: "jidoka-bot", app: { id: 42n, name: "jidokaagent[bot]" }, repositories: [] }))
-    // Reads answer as the server was when they started, however long they wait.
+    // Reads answer as the server was when they started, no matter how long they wait.
     .on(SetupService.method.getSetup, async () => {
       const snapshot = { setup: makeSetup() };
       await holds.setup.wait();

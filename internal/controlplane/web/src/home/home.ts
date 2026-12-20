@@ -1,6 +1,6 @@
-// What Home shows, worked out here from the jobs it reads, the setup's problems
-// and what GetJob says about the jobs it shows, so the components only render
-// it.
+// What Home shows. This file works it out from the jobs that Home reads, the
+// setup's problems and what GetJob says about the jobs it shows. So the
+// components only render it.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
@@ -29,7 +29,7 @@ export const lineRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
 
 export const statsRequest: MessageInitShape<typeof GetStatsRequestSchema> = { days: 7 };
 
-// How many jobs a section lists; the Jobs page has the rest.
+// How many jobs a section lists. The Jobs page has the rest.
 export const shownRows = 10;
 
 // total is how many jobs belong in the section, listed or not.
@@ -88,8 +88,8 @@ export function detailIds({ needsYou, onTheLine, shippedToday }: HomeJobs): stri
 
 export type Failure = { step: string; reason: string };
 
-// loading says a failed job's GetJob has not answered, so where it stopped is
-// not known yet.
+// loading says that a failed job's GetJob did not answer yet, so where it
+// stopped is not known yet.
 export type NeedsYouRow =
   | { kind: "setup"; check: SetupCheck }
   | { kind: "gate" | "hold" | "push" | "budget"; job: Job; since?: Timestamp }
@@ -108,7 +108,7 @@ export type ShippedRow = { job: Job; at?: Timestamp; elapsed: string; spend: str
 
 export type HomeSections = { needsYou: NeedsYouRow[]; onTheLine: Section<LineRow>; shippedToday: Section<ShippedRow> };
 
-// loading holds the jobs whose GetJob has not answered, and running the run
+// loading holds the jobs whose GetJob did not answer yet, and running the run
 // each runner holds now.
 export type Details = { details?: ReadonlyMap<string, GetJobResponse>; loading?: ReadonlySet<string>; running?: ReadonlyMap<string, RunnerJob> };
 

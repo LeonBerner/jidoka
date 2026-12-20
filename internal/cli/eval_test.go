@@ -70,8 +70,8 @@ func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
 	}
 }
 
-// A dry run checks the candidate as jidoka eval start does and reaches no
-// control plane, so a script can prove the factories it builds load.
+// A dry run checks the candidate as jidoka eval start does. It reaches no
+// control plane, so a script can prove that the factories it builds load.
 func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 	candidate := filepath.Join(t.TempDir(), "factory")
 	if err := os.CopyFS(candidate, os.DirFS("../../examples/factory")); err != nil {
@@ -115,8 +115,9 @@ func TestAnEvalIsGoingWhileAnEvalJobIsQueuedOrRunning(t *testing.T) {
 	}
 }
 
-// A wait of hours outlasts a control plane that is slow or down for a moment:
-// once it has answered, a look it does not answer is asked again.
+// A wait of hours outlasts a control plane that is slow or down for a moment.
+// After the control plane answers once, the command asks again for a look that
+// it does not answer.
 func TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer(t *testing.T) {
 	plane := serveEvalLooks(t, evalGoingLook, unavailableLook, hungLook, evalDoneLook)
 
@@ -134,8 +135,8 @@ func TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer(t *testing.T) {
 }
 
 // A first look that fails is more likely a wrong URL or token than a busy
-// control plane, and a refusal does not change by asking again, so both end the
-// wait at once.
+// control plane. A refusal does not change if the command asks again. So both
+// end the wait at once.
 func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
 	refusedLook := func(context.Context) (*jidokav1.GetEvalResponse, error) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an operator token is needed"))
@@ -187,7 +188,7 @@ func unavailableLook(context.Context) (*jidokav1.GetEvalResponse, error) {
 	return nil, connect.NewError(connect.CodeUnavailable, errors.New("restarting"))
 }
 
-// hungLook answers only after the command has stopped waiting for it.
+// hungLook answers only after the command stops its wait for it.
 func hungLook(ctx context.Context) (*jidokav1.GetEvalResponse, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()

@@ -27,8 +27,9 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","nu
 `
 }
 
-// A job whose agent hits its usage limit waits for the limit to reset, holding
-// no runner, and resumes at the agent's step: the steps before it run once.
+// A job whose agent hits its usage limit waits for the limit to reset, and it
+// holds no runner while it waits. It resumes at the agent's step: the steps
+// before it run once.
 // The job waits a minute past the reset, so this takes about that.
 func TestAJobWaitsOutAUsageLimitAndResumesAtTheAgentsStep(t *testing.T) {
 	var output string

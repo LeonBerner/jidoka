@@ -57,7 +57,7 @@ func TestRetentionWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	locked, release := make(chan struct{}), make(chan struct{})
 	retried := make(chan error, 1)
 	go func() {
-		// RerunFromStep, held open once it has locked the job and found the
+		// RerunFromStep, held open once it locked the job and found the
 		// checkpoint, before it commits.
 		_, err := store.applyLocked(ctx, job.ID, store.now(), func(transaction, Job) (jobs.Event, error) {
 			close(locked)

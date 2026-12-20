@@ -1,7 +1,8 @@
-// Package tracker is the Tracker port: what Jidoka needs from an issue tracker
-// that starts jobs and hears back about them, such as Linear, GitHub Issues or
-// a Forgejo's issues. It depends on nothing else in Jidoka, so an adapter can
-// implement it without reaching into the intake that drives it.
+// Package tracker is the Tracker port. It holds what Jidoka needs from an issue
+// tracker that starts jobs and hears back about them. Examples are Linear,
+// GitHub Issues and a Forgejo's issues. It depends on nothing else in Jidoka,
+// so an adapter can implement it without reaching into the intake that drives
+// it.
 package tracker
 
 import (
@@ -96,13 +97,13 @@ type IssueState struct {
 }
 
 // Tracker is one place work comes from, such as Linear. Jidoka, not the
-// agent, writes to it: the agent reads issue text that anyone in the tracker
-// may have written, so it never gets a way to change the tracker.
+// agent, writes to it. The agent reads issue text that anyone in the tracker
+// can write, so it never gets a way to change the tracker.
 //
 // Each write takes a key, which is the same on every attempt of the same write.
-// A tracker that lets a client choose a comment's ID derives it from the key, so
-// an attempt that repeats a comment that was already created finds it and counts
-// as done. A tracker that does not ignores the key, and a repeated write comments
+// A tracker that lets a client choose a comment's ID derives it from the key. So
+// an attempt that repeats an already created comment finds it and counts as
+// done. A tracker that does not ignores the key, and a repeated write comments
 // twice. Moving an issue to a state is idempotent by itself. A key is empty for
 // a write that is never repeated.
 type Tracker interface {
@@ -118,18 +119,19 @@ type Tracker interface {
 	// Assignments returns issues assigned to Jidoka and updated after
 	// since, oldest first.
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
-	// Start moves an issue to In Progress, claims it for Jidoka where the
-	// tracker can show who has an issue, and says Jidoka is on it. A claim the
-	// tracker cannot take is logged, never an error. A rerun after a reply
-	// starts again, so Start leaves alone an issue that is already further on.
+	// Start moves an issue to In Progress and says Jidoka is on it. Where the
+	// tracker can show who has an issue, Start also claims it for Jidoka. A
+	// claim the tracker cannot take is logged, never an error. A rerun after a
+	// reply starts again, so Start leaves alone an issue that is already further
+	// on.
 	Start(ctx context.Context, issue, key string) error
-	// Replies returns every comment left by people, not Jidoka, on issues
-	// assigned to Jidoka, created after since and, unless until is zero,
-	// no later than until, oldest first. It fails with ErrTooManyReplies
-	// rather than return part of them.
+	// Replies returns every comment that people, not Jidoka, left on issues
+	// assigned to Jidoka, oldest first. It returns those created after since
+	// and, unless until is zero, no later than until. It fails with
+	// ErrTooManyReplies rather than return part of them.
 	Replies(ctx context.Context, since, until time.Time) ([]Reply, error)
-	// Return moves an issue back out of In Progress with a comment, because
-	// the job ended with no pull request and the next move is a person's.
+	// Return moves an issue back out of In Progress with a comment. The job
+	// ended with no pull request, so the next move is a person's.
 	Return(ctx context.Context, issue, comment, key string) error
 	// Review moves an issue to In Review, where the tracker has such a state,
 	// because Jidoka opened a pull request for it.
@@ -142,10 +144,11 @@ type Tracker interface {
 	States(ctx context.Context, issues []string) (map[string]IssueState, error)
 }
 
-// LabelNames remembers the name each of a tracker's labels had when the
-// tracker last saw it, and since when, so a tracker whose history shows each
-// label by its current name can tell a label put on before a rename from one
-// put on under the name it has now. Forgejo's timeline does that.
+// LabelNames remembers the name that each of a tracker's labels had when the
+// tracker last saw it, and since when. Some trackers show each label in their
+// history by its current name. Forgejo's timeline does that. With LabelNames,
+// such a tracker can tell a label put on before a rename from one put on under
+// the name it has now.
 type LabelNames interface {
 	// SeeLabels records the names labels have now, by label ID, for a tracker
 	// scope, and returns when each took the name it has. The time is zero for

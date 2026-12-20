@@ -15,8 +15,8 @@ import (
 // docExample is a JSON block of docs/run-api.md that says which message it is.
 var docExample = regexp.MustCompile("(?s)<!-- (jidoka\\.v1\\.\\w+)/(\\w+) (request|response) -->\\n```json\\n(.*?)\\n```")
 
-// TestRunAPIDocExamples keeps docs/run-api.md true to the contract: every
-// annotated JSON example parses strictly into its method's message, and every
+// TestRunAPIDocExamples keeps docs/run-api.md true to the contract. Every
+// annotated JSON example parses strictly into its method's message. Every
 // method of the job and run services has both a request and a response.
 func TestRunAPIDocExamples(t *testing.T) {
 	page, err := os.ReadFile("../../docs/run-api.md")

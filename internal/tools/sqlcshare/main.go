@@ -222,7 +222,7 @@ type edit struct {
 	replace  string
 }
 
-// rewrite applies edits to the file's text, then fixes its imports: the edits
+// rewrite applies edits to the file's text, then fixes its imports. The edits
 // drop the fields that used some packages, and add a use of sqliteImport.
 func (f *goFile) rewrite(fset *token.FileSet, edits []edit, sqliteImport string) ([]byte, error) {
 	slices.SortFunc(edits, func(a, b edit) int { return b.from - a.from })

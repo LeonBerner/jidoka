@@ -49,9 +49,8 @@ func readNames(read []runnerv1.ReadRepository) []string {
 	return names
 }
 
-// A run in a home repository may read the projects that name it, with one token
-// for each owner, and no commit picked: a step clones the tip. A repository that
-// names another home, or none, is not among them.
+// No commit is picked, because a step clones the tip. A repository that names
+// another home, or none, is not among the projects.
 func TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner(t *testing.T) {
 	e := newEngine(t)
 	_, asked := asHome(e)
@@ -85,9 +84,9 @@ func TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner(t *testing.T) {
 	}
 }
 
-// Whoever the job acts for must be able to read a project on the forge. The ones
-// they cannot read are left out and named, so the agent can say what it could not
-// see, and no token is made for them, at the start or later.
+// Whoever the job acts for must be able to read a project on the forge. The
+// ones they cannot read are left out and named, so the agent can say what it
+// could not see. No token is made for them, at the start or later.
 func TestAPersonWhoReadsOneProjectGetsOnlyThatOne(t *testing.T) {
 	e := newEngine(t)
 	_, asked := asHome(e)
@@ -118,8 +117,9 @@ func TestAPersonWhoReadsOneProjectGetsOnlyThatOne(t *testing.T) {
 	}
 }
 
-// When an owner's token cannot be had, each of its projects is asked for alone,
-// so one the GitHub App is not installed on is left out and the others are read.
+// When an owner's token cannot be had, each of its projects is asked for alone.
+// So one the GitHub App is not installed on is left out and the others are
+// read.
 func TestAProjectJidokaGetsNoTokenForIsLeftOutAlone(t *testing.T) {
 	e := newEngine(t)
 	fake, _ := asHome(e)
@@ -153,8 +153,8 @@ func TestAForgeWithNoStepTokensLeavesTheProjectsToTheRunnersToken(t *testing.T) 
 	}
 }
 
-// An ordinary job in a project reads its home and neither the home's other
-// projects nor any sibling: only a linked job of work planned in the home does.
+// An ordinary job in a project reads its home and no sibling. Only a linked job
+// of work planned in the home reads the other projects and the siblings.
 func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 	e := newEngine(t)
 	asHome(e)
@@ -164,8 +164,8 @@ func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 	}
 }
 
-// An eval job reads no project: they have gone on since the job it replays, and
-// may hold the change that job planned. Neither does a merge gate run.
+// The projects went on since the job that an eval job replays, and may hold the
+// change that job planned.
 func TestAnEvalJobAndAMergeGateRunReadNoProjects(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 	fake, _ := asHome(e)

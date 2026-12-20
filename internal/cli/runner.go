@@ -98,7 +98,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			})
 		},
 	}
-	start.Flags().StringVar(&roleName, "role", controlplane.RoleAll.String(), "the part of the control plane to run: "+controlplane.Roles()+"; a role other than all needs PostgreSQL")
+	start.Flags().StringVar(&roleName, "role", controlplane.RoleAll.String(), "the part of the control plane to run: "+controlplane.Roles()+". A role other than all needs PostgreSQL")
 	return start
 }
 
@@ -180,7 +180,7 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 }
 
 // warnAboutAgentToken warns when a run on the runner's GH_TOKEN would leave
-// its agents a token that can push: Jidoka cannot narrow a GH_TOKEN, so only a
+// its agents a token that can push. Jidoka cannot narrow a GH_TOKEN. So only a
 // second token, JIDOKA_READ_TOKEN, gives them one that only reads. A run with
 // a GitHub App token gets one from the control plane.
 func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {

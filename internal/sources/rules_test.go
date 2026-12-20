@@ -53,8 +53,8 @@ func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
 	}
 }
 
-// The Poller tells an issue why its label starts nothing once each time it is handed over, and
-// tells nothing to one someone not allowed handed over.
+// The Poller tells an issue why its label starts nothing, once each time the issue is handed
+// over. It tells nothing to an issue that someone not allowed handed over.
 func TestThePollerRunsTheLabelledPipelineOrSaysOnceWhyNot(t *testing.T) {
 	p := newFakePolling(t)
 	region := "us-east-1"

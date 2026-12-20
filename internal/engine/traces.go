@@ -18,8 +18,8 @@ type SpanExporter interface {
 
 // withTraceParents gives each step of a traced job's run the traceparent of its span, so a tool
 // that traces itself joins the job's trace. The span of a step is named by its position in the
-// pipeline, which is also where the runner reports its result and the runs store keeps it. A
-// job with no trace ID gets none.
+// pipeline. The runner reports the step's result at that position too, and the runs store keeps
+// it there. A job with no trace ID gets none.
 func withTraceParents(job jobstore.Job, runID string, steps []runnerv1.Step) {
 	trace, err := traces.ParseTraceID(job.TraceID)
 	if err != nil {
@@ -31,8 +31,8 @@ func withTraceParents(job jobstore.Job, runID string, steps []runnerv1.Step) {
 }
 
 // sendTrace builds the spans a trace row owes from what the jobs store and the runs store hold
-// now, and exports them. The span IDs come from the trace and the spans' places in it, so a row
-// sent twice, after a crash between the export and its mark, sends the same spans.
+// now, and exports them. The span IDs come from the trace and the spans' places in it. So a row
+// that is sent twice, after a crash between the export and its mark, sends the same spans.
 func (e *Engine) sendTrace(ctx context.Context, row jobstore.Delivery) error {
 	var message jobstore.TraceMessage
 	if err := row.Decode(&message); err != nil {

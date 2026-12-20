@@ -66,7 +66,7 @@ func TestStepFindsNoPullRequestOnABranchWithout(t *testing.T) {
 }
 
 // gh reads the repository from each command line, and fakegh answers for any
-// repository, so this checks that every command a step runs names it, with a
+// repository. So this checks that every command a step runs names it, with a
 // label's name escaped as one part of the path.
 func TestStepCommandsNameTheRepository(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")

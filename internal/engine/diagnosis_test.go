@@ -41,8 +41,8 @@ func diagnosed(cause, evidence string, paths ...string) runnerv1.Completion {
 }
 
 // A check the fix run's agent calls flaky runs again at the head the merge gate
-// judged, with no merge gate run, and the pull request merges only once the
-// check passes there.
+// judged, with no merge gate run. The pull request merges only after the check
+// passes there.
 func TestAFlakyCheckRunsAgainAndMergesOnlyOnceItPasses(t *testing.T) {
 	e, pull, job, fix := fixing(t)
 	var reran []forge.Check
@@ -142,7 +142,7 @@ func TestACheckThatFailsOnTheBaseBranchIsLeftForAPerson(t *testing.T) {
 	}
 }
 
-// Only a run PR Steward sent to fix a check is diagnosed: any other run's cause
+// Only a run PR Steward sent to fix a check is diagnosed. Any other run's cause
 // counts for nothing, and its pull request goes on to the merge gate run.
 func TestACauseFromARunNotSentToFixACheckCountsForNothing(t *testing.T) {
 	e := newMergingEngine(t)

@@ -231,7 +231,7 @@ func (p *polling) jobs(t *testing.T) []jobstore.Job {
 	return listed
 }
 
-// startedBy polls until one job is going on issue a1, which octo gave Jidoka with give.
+// startedBy polls until one job runs on issue a1, which octo gave Jidoka with give.
 func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) jobstore.Job {
 	t.Helper()
 	p.poll(t)

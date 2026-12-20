@@ -30,8 +30,9 @@ func linkedJobs(control string, step runnerv1.Step) (runnerv1.TriggerRequest, er
 	return runnerv1.TriggerRequest{Step: step.Name, Jobs: jobs}, nil
 }
 
-// linkedIntent is what a trigger step with from prints: each job it asks for,
-// and under it the jobs it starts when its pull request opens or merges.
+// linkedIntent is what a trigger step with from prints. It holds each job it
+// asks for, and under it the jobs it starts when its pull request opens or
+// merges.
 func linkedIntent(from string, jobs []runnerv1.LinkedJob) string {
 	if len(jobs) == 0 {
 		return fmt.Sprintf("%s lists no jobs, so this step starts none", from)
@@ -60,8 +61,8 @@ func linkedLines(lines []string, jobs []runnerv1.LinkedJob, indent string) []str
 	return lines
 }
 
-// linkedJobFiles are the control files the trigger steps of a run read, which
-// a checkpoint keeps so that a run resumed after a gate still has them.
+// linkedJobFiles are the control files the trigger steps of a run read. A
+// checkpoint keeps them, so that a run resumed after a gate still has them.
 func linkedJobFiles(steps []runnerv1.Step) []string {
 	var files []string
 	for _, step := range steps {

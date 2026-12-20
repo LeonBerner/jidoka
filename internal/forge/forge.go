@@ -1,7 +1,7 @@
 // Package forge is the seam between Jidoka and the code hosts it works on.
-// Every pull request, issue, comment, label, token and web link the control
-// plane needs goes through a Forge, so nothing outside an adapter knows how a
-// host spells its states or its errors.
+// Every pull request, issue, comment, label, token and web link that the
+// control plane needs goes through a Forge. As a result, nothing outside an
+// adapter knows how a host spells its states or its errors.
 package forge
 
 import (
@@ -32,15 +32,15 @@ type Forge interface {
 	// Where the rules want approvals, one by starter, who had the change made,
 	// does not count, though the forge counts it. An empty starter is nobody.
 	UnmetRules(ctx context.Context, repo RepoRef, number int, starter Account) ([]string, error)
-	// Merge merges a pull request only if its head is still head, deletes
-	// its branch, and returns the commit landed on the base branch when the
-	// host reports it.
+	// Merge merges a pull request only if its head is still head, and deletes
+	// its branch. It returns the commit that landed on the base branch when
+	// the host reports it.
 	Merge(ctx context.Context, repo RepoRef, number int, head string) (string, error)
 	// Close closes a pull request unmerged and deletes its branch. One
 	// already closed has its branch deleted, and a branch already gone is no
 	// error. A merged pull request and a fork's branch are left alone.
 	Close(ctx context.Context, repo RepoRef, number int) error
-	// UpdateBranch merges a pull request's base into its branch, so the
+	// UpdateBranch merges a pull request's base into its branch. Then the
 	// branch's new head has the old head and a commit on the base as its
 	// parents.
 	UpdateBranch(ctx context.Context, repo RepoRef, number int) error
@@ -53,9 +53,9 @@ type Forge interface {
 	PullDiff(ctx context.Context, repo RepoRef, number int) (string, error)
 	// Reviews lists the submitted reviews, oldest first.
 	Reviews(ctx context.Context, repo RepoRef, number int) ([]Review, error)
-	// ReviewComments lists what was written on a pull request, oldest first:
-	// the text of each submitted review, each comment on a line of its diff
-	// and each comment on the pull request itself. Empty texts and drafts
+	// ReviewComments lists what was written on a pull request, oldest first.
+	// That is the text of each submitted review, each comment on a line of its
+	// diff and each comment on the pull request itself. Empty texts and drafts
 	// only their author sees are left out.
 	ReviewComments(ctx context.Context, repo RepoRef, number int) ([]ReviewComment, error)
 	// PullCommits lists the commits, oldest first.
@@ -68,7 +68,7 @@ type Forge interface {
 	Issue(ctx context.Context, repo RepoRef, number int) (Issue, error)
 	Access(ctx context.Context, repo RepoRef) (Access, error)
 	// Permission reads what an account may do to repo. The account is the one
-	// with account.ID; its Login may be an old one. An error means the forge
+	// with account.ID. Its Login may be an old one. An error means the forge
 	// gave no answer, never that the account may do nothing. An answer may be
 	// a few minutes old.
 	Permission(ctx context.Context, repo RepoRef, account Account) (Permission, error)
@@ -86,14 +86,15 @@ type Forge interface {
 	File(ctx context.Context, repo RepoRef, commit, path string) ([]byte, error)
 	// StepToken mints a short-lived token for one repository, for a run's
 	// steps, which can do what scope says. A forge that cannot narrow its token
-	// gives the one it has for ScopeJob and ScopeReadCode, and returns
+	// gives the one it has for ScopeJob and ScopeReadCode. It returns
 	// ErrNoStepToken for ScopeRead, so an agent is never told a token reads
 	// only when it writes. It returns ErrNoStepToken when runs use the runner's
 	// own credentials instead.
 	StepToken(ctx context.Context, repo RepoRef, scope TokenScope) (string, error)
 	// ReadToken mints one short-lived token that reads the code of every one of
-	// repos, which have one host and owner, and nothing else, so a run that
-	// reads many repositories of an owner needs one token and not one for each.
+	// repos, and nothing else. The repos have one host and owner. As a result,
+	// a run that reads many repositories of an owner needs one token and not
+	// one for each.
 	// It answers as StepToken does where the forge cannot narrow a token or
 	// mints none.
 	ReadToken(ctx context.Context, repos []RepoRef) (string, error)
@@ -107,8 +108,9 @@ type Forge interface {
 	// to follow a rename. It returns ErrNoAccount when the forge has none.
 	AccountByID(ctx context.Context, id string) (Account, error)
 	// Credit is how commits and pull requests on repo name the account with
-	// account.ID: the login it has now, and the no-reply address by which the
-	// forge links a commit to it, never the person's own address. It returns
+	// account.ID. It gives the login that the account has now, and the
+	// no-reply address by which the forge links a commit to it. It never gives
+	// the person's own address. It returns
 	// ErrNoAccount when the forge has none.
 	Credit(ctx context.Context, repo RepoRef, account Account) (Identity, error)
 	Endpoint() Endpoint
@@ -256,7 +258,7 @@ const (
 	ScopeJob TokenScope = "job"
 	// ScopeRead reads what ScopeJob may change, and changes nothing: the code,
 	// pull requests, issues, checks and their logs. A run's agents get it, so
-	// the forge refuses a push or a comment however an agent makes it.
+	// the forge refuses a push or a comment in whatever way an agent makes it.
 	ScopeRead TokenScope = "read"
 	// ScopeReadCode only reads the repository's code.
 	ScopeReadCode TokenScope = "read_code"

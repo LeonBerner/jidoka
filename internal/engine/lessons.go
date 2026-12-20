@@ -19,8 +19,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// readsPerPass caps the merged jobs one lessons pass reads from the forge,
-// so a pass after a long pause reads the oldest first and the next pass the
+// readsPerPass caps the merged jobs one lessons pass reads from the forge. So a
+// pass after a long pause reads the oldest first, and the next pass reads the
 // rest.
 const readsPerPass = 50
 
@@ -42,10 +42,10 @@ func lessonsConfig(vars map[string]string) lessons.Config {
 }
 
 // collectLessons runs before a lessons pass's run is queued. It settles each
-// proposed lesson by what became of its pull request, then reads the merged
-// jobs no pass read yet, oldest first, and keeps the corrections each gives.
-// Each job is kept with its evidence in one transaction, so a crash or a
-// forge that fails midway costs only the jobs not yet read. An eval of a
+// proposed lesson by what became of its pull request. Then it reads the merged
+// jobs that no pass read yet, oldest first, and keeps the corrections each
+// gives. It keeps each job with its evidence in one transaction. So a crash or
+// a forge that fails midway costs only the jobs not yet read. An eval of a
 // lessons pass reads and records nothing.
 func (e *Engine) collectLessons(ctx context.Context, pipeline factory.Pipeline, pass jobstore.Job) error {
 	if e.Lessons == nil || pass.Eval || !isLessonsPass(pipeline) {
@@ -86,10 +86,10 @@ func (e *Engine) collectLessons(ctx context.Context, pipeline factory.Pipeline, 
 	return nil
 }
 
-// settleLessons moves each proposed lesson on once the pull request of the
-// pass that proposed it merged or closed, or the pass ended with none. It
-// reads what the jobs store recorded, so a lesson settles however long ago
-// that happened.
+// settleLessons moves each proposed lesson on once the pull request of the pass
+// that proposed it merged or closed, or the pass ended with none. It reads what
+// the jobs store recorded, so a lesson settles no matter how long ago that
+// happened.
 func (e *Engine) settleLessons(ctx context.Context) error {
 	proposed, err := e.Lessons.Lessons(ctx, lessons.Proposed)
 	if err != nil {
@@ -236,11 +236,11 @@ func (e *Engine) lessonsFiles(ctx context.Context, files map[string]string, part
 	return files, nil
 }
 
-// applyLessons records what a lessons pass's run decided. It plans the
-// pass again from the store and the groups the run reported, as the run's
-// own jidoka lessons plan did, so the run's word counts only for how the
-// evidence groups, never for which evidence there is or what qualifies. A
-// report it cannot read, and an eval's, change nothing.
+// applyLessons records what a lessons pass's run decided. It plans the pass
+// again from the store and the groups the run reported, as the run's own jidoka
+// lessons plan did. So the run's word counts only for how the evidence groups.
+// It never counts for which evidence there is or what qualifies. A report it
+// cannot read, and an eval's, change nothing.
 func (e *Engine) applyLessons(ctx context.Context, fac *factory.Factory, job jobstore.Job, reported string) error {
 	pipeline, ok := fac.Pipeline(job.Agent)
 	if e.Lessons == nil || reported == "" || job.Eval || !ok || !isLessonsPass(pipeline) {

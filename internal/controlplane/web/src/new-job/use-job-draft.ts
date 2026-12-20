@@ -8,7 +8,7 @@ import type { RunOptions } from "./use-run-options";
 
 // The New job form and Home's composer share this draft. Given fields, as from
 // Start one like this, it opens with them. A field it cannot start without says
-// so once check or start has been tried.
+// so once a person tried check or start.
 export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   const [opened] = useState(() => formStart(options, fields));
   const [pipeline, setPipeline] = useState(opened.pipeline);

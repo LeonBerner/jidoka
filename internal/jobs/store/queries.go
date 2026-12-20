@@ -49,8 +49,8 @@ func nullStamp(at *time.Time) sql.NullString {
 	return some(database.Stamp(*at))
 }
 
-// names is a list of strings as the statements that take a list read it: a JSON
-// array, which each engine unpacks with its own function. A list of any length
+// names is a list of strings as the statements that take a list read it. It is
+// a JSON array, which each engine unpacks with its own function. A list of any length
 // is one argument.
 func names(list []string) string {
 	if list == nil {

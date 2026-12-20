@@ -32,7 +32,7 @@ func (s *Store) DenyGate(ctx context.Context, jobID, by, reason string) (Job, er
 }
 
 // ExpireGate cancels a job whose gate timed out by now. It returns the job as
-// it now stands, and false when the job is not waiting at a gate that timed out.
+// it now stands, and false when the job does not wait at a gate that timed out.
 func (s *Store) ExpireGate(ctx context.Context, jobID string, now time.Time) (Job, bool, error) {
 	return s.applyAt(ctx, jobID, jobs.GateTimedOut{}, now)
 }

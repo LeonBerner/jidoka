@@ -82,7 +82,7 @@ func TestAJobWhoseRunNoRunnerTakesFailsAtItsQueueTimeout(t *testing.T) {
 }
 
 // A restart of the control plane while a run waits for a runner neither resets
-// nor loses its queue timeout: the job fails when the run was due, not a whole
+// nor loses its queue timeout. The job fails when the run was due, not a whole
 // timeout after the restart.
 func TestARestartKeepsTheQueueTimeoutOfAWaitingRun(t *testing.T) {
 	const timeout = 6 * time.Second

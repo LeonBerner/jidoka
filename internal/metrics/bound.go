@@ -12,11 +12,11 @@ const Other = "other"
 // is not one an operator wrote to read on a chart.
 const maxValueLength = 64
 
-// Bound caps how many values a label takes, for a label whose values come
-// from a factory file or a runner's report rather than from Jidoka's code. It
-// takes the first values it is given, up to its limit, and gives Other for any
-// value after those, so a mistake or a runner that lies cannot add series
-// without end. A value that is empty, too long or holds anything but letters,
+// Bound caps how many values a label takes. It is for a label whose values
+// come from a factory file or a runner's report rather than from Jidoka's
+// code. It takes the first values it is given, up to its limit, and gives Other
+// for any value after those. So a mistake or a runner that lies cannot add
+// series without end. A value that is empty, too long or holds anything but letters,
 // digits and a few marks is Other too. A Bound is safe for concurrent use.
 type Bound struct {
 	limit int
@@ -46,8 +46,7 @@ func (b *Bound) Of(value string) string {
 	return value
 }
 
-// plain says a value is one a chart can show as it is: up to maxValueLength
-// letters, digits and the marks a name or a repository uses.
+// plain says a value is one a chart can show as it is.
 func plain(value string) bool {
 	if value == "" || len(value) > maxValueLength || value == Other {
 		return false

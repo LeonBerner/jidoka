@@ -498,7 +498,7 @@ func TestOAuthCallbackRejectsReplayAndStateMismatch(t *testing.T) {
 	}
 }
 
-// GitHub sign-in stores a verified email with only A to Z lowered, so an
+// GitHub sign-in stores a verified email with only A to Z lowered. So an
 // address written with a lookalike letter, such as the Kelvin sign, never
 // becomes the plain address another person holds.
 func TestGitHubSignInKeepsAnEmailsOtherLetters(t *testing.T) {

@@ -14,9 +14,12 @@ import (
 const limitProbe = 15 * time.Minute
 
 // claudeLimit is the usage limit a rate_limit_event reports, or nil when the
-// event does not stop the agent: it is within the limit, the account goes on
-// at overage, or the included usage is gone until someone buys credits,
-// which no wait brings back.
+// event does not stop the agent. The event does not stop the agent in these
+// cases:
+//   - It is within the limit.
+//   - The account goes on at overage.
+//   - The included usage is gone until someone buys credits, which no wait
+//     brings back.
 func claudeLimit(e event, now time.Time) *runnerv1.UsageLimit {
 	info := e.RateLimit
 	if info.Status != "rejected" || info.IsUsingOverage || info.ErrorCode == "credits_required" {
@@ -30,15 +33,17 @@ func claudeLimit(e event, now time.Time) *runnerv1.UsageLimit {
 }
 
 // hitLimit finds the sentence each harness writes when a usage limit stops
-// it: Claude Code's "You've hit your session limit · resets 3:45pm" (or
-// weekly, Opus, Sonnet) and Codex's "You've hit your usage limit. … Try again
-// at 3:04 PM." A spend cap or a workspace out of credits says otherwise, and
-// does not reset by itself.
+// it. Claude Code writes "You've hit your session limit · resets 3:45pm", or
+// weekly, Opus or Sonnet in place of session. Codex writes
+// "You've hit your usage limit", and later "Try again at 3:04 PM". A spend
+// cap or a workspace out of credits says otherwise, and does not reset by
+// itself.
 var hitLimit = regexp.MustCompile(`(?i)hit your (?:[\w.-]+ )?limit`)
 
 var (
 	// Codex writes a reset later today as "3:04 PM" and a later day as
-	// "Dec 14th, 2026 3:04 PM", in the machine's zone, which it does not name.
+	// "Dec 14th, 2026 3:04 PM". It writes both in the machine's zone, which it
+	// does not name.
 	codexTryAgain = regexp.MustCompile(`(?i)try again at ([^.]+)\.`)
 	ordinal       = regexp.MustCompile(`\b(\d{1,2})(?:st|nd|rd|th),`)
 	// Claude Code writes "resets 3:45pm", or "resets Mon 12:00am" for a later day.

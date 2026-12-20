@@ -87,8 +87,8 @@ func TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves(t *testing
 	})
 }
 
-// A heartbeat keeps a stream open past a proxy's idle timeout, so a caller
-// whose access ends stops getting heartbeats and the stream ends at the next
+// A heartbeat keeps a stream open past a proxy's idle timeout. So a caller
+// whose access ends stops getting heartbeats, and the stream ends at the next
 // one, even while nothing changes.
 func TestAQuietWatchEndsOnceItsCallerMayNoLongerWatch(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

@@ -17,7 +17,7 @@ func (s *Server) announce(c change) {
 	}
 }
 
-// A change to a job may have written to the outbox, so hear wakes it too.
+// A change to a job can write to the outbox, so hear wakes it too.
 func (s *Server) hear(c change) {
 	s.feed.publish(c)
 	if !c.output {
@@ -70,9 +70,9 @@ func (s *Server) shareChanges(ctx context.Context) (stopped func(), err error) {
 	return func() { <-listening; <-sent }, nil
 }
 
-// encodeChanges writes changes as payloads of the changes channel: the sending
-// process on the first line, then one change a line as job, run and "output"
-// or "", split by tabs. A payload fits in a notification, so a long batch takes
+// encodeChanges writes changes as payloads of the changes channel. The sending
+// process is on the first line. Then each line holds one change as job, run and
+// "output" or "", split by tabs. A payload fits in a notification, so a long batch takes
 // several.
 func encodeChanges(from string, changes []change) []string {
 	var payloads []string

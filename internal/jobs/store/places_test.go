@@ -78,9 +78,9 @@ func TestAProjectAtItsCapHoldsBackItsNextJobButNoOtherProjects(t *testing.T) {
 	}
 }
 
-// A job that holds a place runs again past its project's cap: its merge gate
+// A job that holds a place runs again past its project's cap. Its merge gate
 // run, and its retry after a lost runner, are claimed before an older run of
-// another job of the project, which still waits.
+// another job of the project. That older run still waits.
 func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 	store := openStore(t)
 	holder := queuedJob(t, store, "api:1", "owner/repo")
@@ -120,7 +120,7 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 	}
 }
 
-// On PostgreSQL the claims run at once and count the places under a lock;
+// On PostgreSQL the claims run at once and count the places under a lock.
 // SQLite runs one at a time.
 func TestClaimsAtOnceNeverTakeMoreThanAProjectsCap(t *testing.T) {
 	store := openStore(t)

@@ -123,8 +123,8 @@ func TestATimedOutRunIsRetried(t *testing.T) {
 	}
 }
 
-// Only a run that failed or timed out retries: not one the control plane
-// refused, one that reported a failure, or an automation's at a gate.
+// Only a run that failed or timed out retries. These do not retry: a run the
+// control plane refused, one that reported a failure, or an automation's at a gate.
 func TestOnlyARunThatFailedRetries(t *testing.T) {
 	policy := RetryPolicies{RunFailed: {Retries: 2}}
 	for name, test := range map[string]struct {
@@ -204,7 +204,7 @@ func TestARetryWaitsLongerEachTimeUpToAnHour(t *testing.T) {
 }
 
 // The same change would be held again, so a held push goes to a person at once
-// even where failed runs retry, and the person who lets it through is recorded.
+// even where failed runs retry. The test records the person who lets it through.
 func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 	policy := RetryPolicies{RunFailed: {Retries: 2, Backoff: time.Minute}}
 	held := &PushHeld{Step: "publish", Findings: []string{"a", "b", "c", "d", "e", "f", "g"}}

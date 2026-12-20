@@ -94,9 +94,6 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	return connect.NewResponse(&jidokav1.CreateJobResponse{Job: job, Created: created}), nil
 }
 
-// requestOrigin is mcp for a call from the MCP endpoint, web for a call signed
-// in with the web app's session cookie, and api for one that sends its token in
-// the Authorization header.
 func requestOrigin(ctx context.Context, header http.Header) string {
 	if viaMCP, _ := ctx.Value(mcpCallKey{}).(bool); viaMCP {
 		return jobstore.OriginMCP
@@ -550,9 +547,6 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 	return job
 }
 
-// mergedBy is who merged the job's pull request, as PullRequest.merged_by
-// says: "jidoka", the team member who merged it as members names them, or
-// empty when Jidoka cannot tell.
 func mergedBy(job jobs.Job, members map[string]string) string {
 	switch job.MergedBy {
 	case jobs.MergedByJidoka:

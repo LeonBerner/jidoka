@@ -1,7 +1,7 @@
 // Package harness runs a coding agent, such as Claude Code, Codex, Pi or agy, inside
-// a step. Each harness builds the agent's command and turns its machine
-// output into lines a person can follow while a run is going: one line per
-// message or action, and a summary at the end. Any line a harness does not
+// a step. Each harness builds the agent's command. It turns the agent's
+// machine output into lines a person can follow during a run. It writes one
+// line per message or action, and a summary at the end. Any line a harness does not
 // know passes through unchanged. A harness whose Agent Client Protocol
 // adapter is installed runs through the adapter instead, with the same lines.
 package harness
@@ -25,7 +25,7 @@ import (
 )
 
 // ActionPrefix starts every line that names an action the agent took. The web
-// app shows the latest one as what a running job is doing now.
+// app shows the latest one as what a running job does now.
 const ActionPrefix = "▸ "
 
 // maxLine bounds a line of agent output. A tool result can hold a whole file.
@@ -61,7 +61,7 @@ type Usage struct {
 	EndedAt       time.Time             `json:"-"`
 	// Unfinished names the background work the harness stopped, or left
 	// running, after the agent ended its turn. A run whose agent exits 0
-	// with work unfinished fails, as its turn may have rested on that work.
+	// with work unfinished fails, as its turn may rest on that work.
 	Unfinished []string `json:"-"`
 }
 
@@ -192,8 +192,8 @@ func title(name string) string {
 	return spec.Title
 }
 
-// Title names a harness as people read it, such as Claude Code: an acp agent
-// by its program, and a harness Jidoka does not know by its name.
+// Title names a harness as people read it, such as Claude Code. It names an
+// acp agent by its program, and a harness Jidoka does not know by its name.
 func Title(name string) string {
 	if program, acp := ACPProgram(name); acp {
 		return program
@@ -205,7 +205,8 @@ func Title(name string) string {
 }
 
 // startLine is the first line of an agent's log, which the web app's
-// transcript reads: what runs the agent, then the model when it is known.
+// transcript reads. It says what runs the agent, then the model when it is
+// known.
 func startLine(title, model string) string {
 	if model == "" {
 		return title + " started"
@@ -282,7 +283,7 @@ func relative(cwd, file string) string {
 // closes a link in Markdown, HTML or quotes.
 var fileLink = regexp.MustCompile("file://[^\\s()<>\\[\\]\"'`]+")
 
-// unlinkFiles turns file:// links to files in cwd into paths in cwd, as an
+// unlinkFiles turns file:// links to files in cwd into paths in cwd. An
 // agent's links point at the runner's workspace, which a reader of the log
 // cannot open. Other links, and file:// inside another URL, stay as they are.
 func unlinkFiles(cwd, text string) string {
@@ -320,7 +321,7 @@ func unlinkFiles(cwd, text string) string {
 	return out.String()
 }
 
-// isLinkBoundary says whether a link can start after b: a space or
+// isLinkBoundary says whether a link can start after b. That is a space or
 // punctuation that opens a link, not a letter or a slash of another URL.
 func isLinkBoundary(b byte) bool {
 	return strings.IndexByte(" \t\n([<\"'`*_", b) >= 0
@@ -376,7 +377,7 @@ func addUsage(path string, usage Usage) {
 }
 
 // recordAgent adds the agent about to run to the step's usage file, before it
-// starts, so a step shows what ran it even when the agent fails or reports no
+// starts. So a step shows what ran it even when the agent fails or reports no
 // usage. A step that runs two agents lists both.
 func recordAgent(path string, agent runnerv1.Agent, now func() time.Time) {
 	agent.StartedAt = now().UTC()
@@ -428,9 +429,10 @@ func metered(meter Meter, usage *Usage) {
 
 // Run starts command with stdin, formats its stdout onto stdout, and passes
 // its stderr through. It adds the reported usage to usagePath, when the agent
-// reported any and usagePath is set, and returns the command's exit code:
-// runnerv1.ExitUsageLimit when a usage limit stopped the agent, whatever it
-// exited with, and 1 when it exited 0 with background work unfinished.
+// reported any and usagePath is set. It returns the command's exit code, with
+// two exceptions. It returns runnerv1.ExitUsageLimit when a usage limit
+// stopped the agent, whatever it exited with. It returns 1 when it exited 0
+// with background work unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
 	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, nil, nil, time.Now)
 }
@@ -482,7 +484,7 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 
 // recordEnd adds what an agent reported to usagePath, when it is set, and
 // stamps the agent's end. An agent that reported nothing still ended, when
-// the step has recorded it. An agent whose harness reported no cost is priced
+// the step recorded it. An agent whose harness reported no cost is priced
 // by prices.
 func recordEnd(usagePath string, usage *Usage, prices []runnerv1.Price, now func() time.Time) {
 	if usagePath == "" {

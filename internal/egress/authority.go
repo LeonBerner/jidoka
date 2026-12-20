@@ -107,8 +107,8 @@ func (a *authority) leaf(host string) (*tls.Certificate, error) {
 }
 
 // trustedRoots are the roots this process trusts: the file SSL_CERT_FILE
-// names, which Go itself reads on macOS only from Go 1.27, or nil for the
-// system's.
+// names, or nil for the system's. Go itself reads SSL_CERT_FILE on macOS only
+// from Go 1.27.
 func trustedRoots() (*x509.CertPool, error) {
 	path := os.Getenv("SSL_CERT_FILE")
 	if path == "" {

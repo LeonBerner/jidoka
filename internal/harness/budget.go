@@ -9,8 +9,8 @@ import (
 )
 
 // unpriced refuses to start an agent that a budget only in dollars could not
-// hold: its harness reports no cost and no price has its model. It returns
-// "" for any other agent.
+// hold. Such an agent's harness reports no cost, and no price has its model.
+// It returns "" for any other agent.
 func (a Agent) unpriced(spec Spec) string {
 	if a.Budget == nil || a.Budget.USD == nil || a.Budget.Tokens != nil || !spec.noCost {
 		return ""
@@ -25,9 +25,9 @@ func (a Agent) unpriced(spec Spec) string {
 	return fmt.Sprintf("%s reports no cost and prices.yaml has no price for %s, so a budget in dollars cannot hold this agent. Add one, or set budget.tokens.", spec.Title, model)
 }
 
-// budgetWatch stops an agent once what its step has spent passes the step's
-// budget: what earlier agents in the step spent, and what this one has spent
-// so far as its harness reports it.
+// budgetWatch stops an agent once what its step spent passes the step's
+// budget. What the step spent is what earlier agents in the step spent, and
+// what this one spent so far as its harness reports it.
 type budgetWatch struct {
 	budget *runnerv1.Budget
 	before runnerv1.Spend

@@ -17,7 +17,7 @@ import (
 var callBuckets = []float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
 
 // Outcomes of a call to a service. A forge's adapter classifies its failures,
-// so a forge call can end in any of them; a call that failed with no class is
+// so a forge call can end in any of them. A call that failed with no class is
 // error.
 const (
 	outcomeOK          = "ok"

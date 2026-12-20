@@ -16,14 +16,15 @@ import (
 type Claude struct{}
 
 // claudeEnv is what Claude Code runs with, on its command line and through
-// its adapter. With no ceiling on how long it waits for background work after
-// the last turn, the step's idle_timeout and timeout bound that work, instead
-// of Claude Code stopping it after 10 minutes and exiting 0.
+// its adapter. It sets no ceiling on how long Claude Code waits for
+// background work after the last turn. So the step's idle_timeout and timeout
+// bound that work, and Claude Code does not stop it after 10 minutes and exit
+// 0.
 var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
 
 // claudeDisallowed are the tools Claude Code's agent cannot call, on its
 // command line and through its adapter. A wake-up it schedules holds the run
-// open, printing nothing, until it fires, up to an hour later, so a finished
+// open, printing nothing, until it fires, up to an hour later. So a finished
 // agent with one pending hits the step's idle_timeout. Background commands and
 // monitors wait for what an agent waits on, and end when it does.
 var claudeDisallowed = []string{"ScheduleWakeup", "CronCreate"}
@@ -143,9 +144,9 @@ type block struct {
 // formatClaude reports the usage of the last result, as Claude Code can take
 // another turn after one when background work ends. Once the stream ends it
 // says how background work ended, and lists what did not finish in the
-// usage's Unfinished. It reports a usage limit that stopped the agent: one a
-// rate_limit_event rejected, or a failed result's text names, unless the
-// agent called a tool or finished its turn after it.
+// usage's Unfinished. It reports a usage limit that stopped the agent, unless
+// the agent called a tool or finished its turn after it. Such a limit is one
+// a rate_limit_event rejected, or one a failed result's text names.
 func formatClaude(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string

@@ -45,7 +45,7 @@ func (h *handoff) environment() string {
 }
 
 // ship closes the pipe and returns what the step handed over, or nil when it
-// handed over nothing valid. Call it once the step has ended.
+// handed over nothing valid. Call it after the step ends.
 func (h *handoff) ship() *runnerv1.Ship {
 	_ = h.writer.Close()
 	_ = h.reader.SetReadDeadline(time.Now().Add(handoffGrace))

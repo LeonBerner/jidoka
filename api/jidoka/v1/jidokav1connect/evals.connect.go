@@ -48,19 +48,25 @@ const (
 type EvalServiceClient interface {
 	// StartEval creates an eval job for each trial of each job named, with the
 	// same prompt, repository, pipeline, inputs and overrides. With no job named,
-	// it picks the
-	// newest jobs of the pipelines the candidate changes that are done, have a
-	// pull request ready or failed, leaving out eval jobs and jobs none of whose
-	// runs got as far as a checkout. It checks every job before it creates any,
-	// and fails with INVALID_ARGUMENT when the candidate is not a valid factory or
-	// a job cannot be replayed with it: it is unknown, it is an eval job, its
-	// pipeline is not in the candidate or no longer in the factory, the
-	// candidate's pipeline asks for less isolation or fewer runs_on labels than
-	// the factory's, or no run of it got as far as a checkout. It fails with
-	// FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
-	// disk, when the factory directory matches the loaded factory or the control
-	// plane runs as separate processes. Starting the same eval again starts no
-	// second eval job for a trial of a job it already replays.
+	// it picks the newest jobs of the pipelines that the candidate changes. It
+	// picks only jobs that are done, have a pull request ready or failed. It
+	// leaves out eval jobs, and jobs none of whose runs got as far as a checkout.
+	//
+	// It checks every job before it creates any. It fails with INVALID_ARGUMENT
+	// when the candidate is not a valid factory or a job cannot be replayed with
+	// it. A job cannot be replayed when one of these is true:
+	//   - it is unknown
+	//   - it is an eval job
+	//   - its pipeline is not in the candidate or no longer in the factory
+	//   - the candidate's pipeline asks for less isolation or fewer runs_on
+	//     labels than the factory's
+	//   - no run of it got as far as a checkout
+	//
+	// It fails with FAILED_PRECONDITION when it has no job to pick. For a
+	// candidate on disk, it also fails with that code when the factory directory
+	// matches the loaded factory. It does so too when the control plane runs as
+	// separate processes. Starting the same eval again starts no second eval job
+	// for a trial of a job that it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.
@@ -71,14 +77,15 @@ type EvalServiceClient interface {
 	GetEval(context.Context, *connect.Request[v1.GetEvalRequest]) (*connect.Response[v1.GetEvalResponse], error)
 	// ListEvals lists the newest 20 evals, newest first, with no paging.
 	ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error)
-	// CompareEvals sets evals side by side over the jobs every one of them
-	// replayed: each trial of each eval, so the noise between trials shows, and
-	// what its eval jobs spent and how long they ran. Then it judges each pair
-	// by one fixed rule: an eval is better only when its lowest per-trial rate
-	// is above the other's highest, and otherwise they tie. The rate is the
-	// share of eval jobs that passed their held-out tests when both evals ran
-	// held-out tests for the same jobs, and else the share the merge gate would
-	// allow.
+	// CompareEvals sets evals side by side over the jobs that every one of them
+	// replayed. It shows each trial of each eval, so the noise between trials
+	// shows. It also shows what the eval jobs spent and how long they ran.
+	//
+	// Then it judges each pair by one fixed rule. An eval is better only when its
+	// lowest per-trial rate is above the other's highest, and otherwise they tie.
+	// When both evals ran held-out tests for the same jobs, the rate is the share
+	// of eval jobs that passed their held-out tests. Else the rate is the share
+	// that the merge gate would allow.
 	// It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
 	// and with NOT_FOUND when an eval has no jobs.
 	CompareEvals(context.Context, *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error)
@@ -157,19 +164,25 @@ func (c *evalServiceClient) CompareEvals(ctx context.Context, req *connect.Reque
 type EvalServiceHandler interface {
 	// StartEval creates an eval job for each trial of each job named, with the
 	// same prompt, repository, pipeline, inputs and overrides. With no job named,
-	// it picks the
-	// newest jobs of the pipelines the candidate changes that are done, have a
-	// pull request ready or failed, leaving out eval jobs and jobs none of whose
-	// runs got as far as a checkout. It checks every job before it creates any,
-	// and fails with INVALID_ARGUMENT when the candidate is not a valid factory or
-	// a job cannot be replayed with it: it is unknown, it is an eval job, its
-	// pipeline is not in the candidate or no longer in the factory, the
-	// candidate's pipeline asks for less isolation or fewer runs_on labels than
-	// the factory's, or no run of it got as far as a checkout. It fails with
-	// FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
-	// disk, when the factory directory matches the loaded factory or the control
-	// plane runs as separate processes. Starting the same eval again starts no
-	// second eval job for a trial of a job it already replays.
+	// it picks the newest jobs of the pipelines that the candidate changes. It
+	// picks only jobs that are done, have a pull request ready or failed. It
+	// leaves out eval jobs, and jobs none of whose runs got as far as a checkout.
+	//
+	// It checks every job before it creates any. It fails with INVALID_ARGUMENT
+	// when the candidate is not a valid factory or a job cannot be replayed with
+	// it. A job cannot be replayed when one of these is true:
+	//   - it is unknown
+	//   - it is an eval job
+	//   - its pipeline is not in the candidate or no longer in the factory
+	//   - the candidate's pipeline asks for less isolation or fewer runs_on
+	//     labels than the factory's
+	//   - no run of it got as far as a checkout
+	//
+	// It fails with FAILED_PRECONDITION when it has no job to pick. For a
+	// candidate on disk, it also fails with that code when the factory directory
+	// matches the loaded factory. It does so too when the control plane runs as
+	// separate processes. Starting the same eval again starts no second eval job
+	// for a trial of a job that it already replays.
 	//
 	// It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
 	// each repository's token, as a reload would let them.
@@ -180,14 +193,15 @@ type EvalServiceHandler interface {
 	GetEval(context.Context, *connect.Request[v1.GetEvalRequest]) (*connect.Response[v1.GetEvalResponse], error)
 	// ListEvals lists the newest 20 evals, newest first, with no paging.
 	ListEvals(context.Context, *connect.Request[v1.ListEvalsRequest]) (*connect.Response[v1.ListEvalsResponse], error)
-	// CompareEvals sets evals side by side over the jobs every one of them
-	// replayed: each trial of each eval, so the noise between trials shows, and
-	// what its eval jobs spent and how long they ran. Then it judges each pair
-	// by one fixed rule: an eval is better only when its lowest per-trial rate
-	// is above the other's highest, and otherwise they tie. The rate is the
-	// share of eval jobs that passed their held-out tests when both evals ran
-	// held-out tests for the same jobs, and else the share the merge gate would
-	// allow.
+	// CompareEvals sets evals side by side over the jobs that every one of them
+	// replayed. It shows each trial of each eval, so the noise between trials
+	// shows. It also shows what the eval jobs spent and how long they ran.
+	//
+	// Then it judges each pair by one fixed rule. An eval is better only when its
+	// lowest per-trial rate is above the other's highest, and otherwise they tie.
+	// When both evals ran held-out tests for the same jobs, the rate is the share
+	// of eval jobs that passed their held-out tests. Else the rate is the share
+	// that the merge gate would allow.
 	// It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
 	// and with NOT_FOUND when an eval has no jobs.
 	CompareEvals(context.Context, *connect.Request[v1.CompareEvalsRequest]) (*connect.Response[v1.CompareEvalsResponse], error)

@@ -26,7 +26,7 @@ const (
 	// maxNoneAge is how long PermissionNone stands, so someone who was just
 	// given access is not kept out.
 	maxNoneAge = 5 * time.Second
-	// readFresh is how long Reads goes by an answer, a no too, which bounds
+	// readFresh is how long Reads goes by an answer, a no too. That bounds
 	// what reading costs: one question an hour for each account and private
 	// repository.
 	readFresh = time.Hour
@@ -79,7 +79,7 @@ type Permissions struct {
 type knownPermission struct {
 	answer PermissionAnswer
 	// read is when the forge gave the whole answer, and checked when it last
-	// did, or said that it had not changed.
+	// did, or said that it did not change.
 	read, checked time.Time
 }
 

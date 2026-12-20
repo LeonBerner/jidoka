@@ -21,12 +21,12 @@ import (
 )
 
 // acpAdapter is how Jidoka starts an agent of the Agent Client Protocol
-// (ACP): a program that takes JSON-RPC requests on its stdin and answers on
-// its stdout. Through it Jidoka sets the model, approves what the agent asks
-// permission for, and reads the agent's messages, tool calls and usage as
-// typed updates instead of parsing a harness's own stream. An acp agent's file
-// names its program and args; a native harness with an adapter runs through
-// the adapter when it is on PATH.
+// (ACP). Such an agent is a program that takes JSON-RPC requests on its stdin
+// and answers on its stdout. Through it Jidoka sets the model and approves
+// what the agent asks permission for. Jidoka also reads the agent's messages,
+// tool calls and usage as typed updates instead of parsing a harness's own
+// stream. An acp agent's file names its program and args. A native harness
+// with an adapter runs through the adapter when it is on PATH.
 type acpAdapter struct {
 	// program is the adapter's program, and args what makes it speak ACP.
 	program string
@@ -44,8 +44,8 @@ type acpAdapter struct {
 	// modelMeta is the _meta key of a usage_update that names the model.
 	modelMeta string
 	// executableEnv names the variable that points the adapter at the
-	// harness's program on PATH, the one the runner was matched for, in place
-	// of the copy the adapter bundles.
+	// harness's program on PATH, in place of the copy the adapter bundles. That
+	// program is the one the runner was matched for.
 	executableEnv string
 	// claudeOptions are the Claude Agent SDK options session/new sends as
 	// _meta.claudeCode.options.
@@ -62,11 +62,11 @@ type acpAdapter struct {
 }
 
 // acpAdapters are the harnesses that can run through ACP, by harness name.
-// Claude Code loads only the runner's own settings, cannot schedule wake-ups
-// and waits on background work as long as the step lets it, as on its
-// command line. Its adapter tells
-// the client about background commands (async_task_* updates) only when the
-// client asks with the asyncTasks capability of JetBrains' AIR extension.
+// As on its command line, Claude Code loads only the runner's own settings
+// and cannot schedule wake-ups. It waits on background work as long as the
+// step lets it. Its adapter tells the client about background commands
+// (async_task_* updates) only when the client asks with the asyncTasks
+// capability of JetBrains' AIR extension.
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
@@ -83,7 +83,7 @@ const (
 	// shows. The adapter logs every phase of a session there.
 	acpStderrTail = 8 << 10
 	// acpExitWait is how long the adapter has to end its turn once the step
-	// is stopped, and to exit once its stdin closes, before it is killed.
+	// is stopped, and to exit once its stdin closes. After that it is killed.
 	acpExitWait = 5 * time.Second
 	// acpAuthRequired is the error code of a request the agent cannot answer
 	// until someone signs it in.
@@ -92,8 +92,8 @@ const (
 
 // runACP runs one turn through the adapter at program, pointed at the
 // harness's own program at executable when that is set. It writes readable
-// lines to stdout, adds the usage the turn reports to usagePath, when set,
-// and returns 0 when the agent ended its turn, or 1. The adapter's stderr
+// lines to stdout and adds the usage the turn reports to usagePath, when set.
+// It returns 0 when the agent ended its turn, or 1. The adapter's stderr
 // shows only when the turn fails. When ctx ends, the agent is asked to cancel
 // its turn and has acpExitWait to stop before it is killed.
 func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, meter Meter, now func() time.Time) (int, error) {
@@ -181,16 +181,16 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 }
 
 // acpSession is one turn's conversation with an ACP agent. It sends one
-// request at a time and, while it waits for the answer, handles what the
-// agent sends: it approves permission requests, refuses any other request and
-// logs session updates.
+// request at a time. While it waits for the answer, it handles what the agent
+// sends: it approves permission requests, refuses any other request and logs
+// session updates.
 type acpSession struct {
 	adapter acpAdapter
 	// sending guards encoder and turn, since cancel sends from the goroutine
 	// that sees the step end.
 	sending sync.Mutex
 	encoder *json.Encoder
-	// turn is the session whose prompt has been sent, which cancel stops.
+	// turn is the session whose prompt was sent, which cancel stops.
 	turn    string
 	receive *json.Decoder
 	lastID  int
@@ -207,7 +207,7 @@ func (s *acpSession) send(message rpcRequest) error {
 	return s.encoder.Encode(message)
 }
 
-// cancel says whether a turn was going.
+// cancel says whether a turn was open.
 func (s *acpSession) cancel() bool {
 	s.sending.Lock()
 	defer s.sending.Unlock()
@@ -316,8 +316,8 @@ func (s *acpSession) run(turn Request) (string, error) {
 	return answer.StopReason, s.log.write(lines...)
 }
 
-// setModel asks for model on the session's model option, when model is set,
-// and returns the model the session runs and the options it has then.
+// setModel asks for model on the session's model option, when model is set.
+// It returns the model the session runs and the options it has then.
 func (s *acpSession) setModel(sessionID string, options []acpConfigOption, model string) (string, []acpConfigOption, error) {
 	at := slices.IndexFunc(options, func(option acpConfigOption) bool { return option.Category == "model" })
 	switch {
@@ -380,7 +380,7 @@ type rpcRequest struct {
 	Error   *rpcError       `json:"error,omitempty"`
 }
 
-// rpcMessage is a JSON-RPC 2.0 message the agent sends: the answer to a
+// rpcMessage is a JSON-RPC 2.0 message the agent sends. It is the answer to a
 // request, a request of its own, or a notification, which has no id.
 type rpcMessage struct {
 	ID     json.RawMessage `json:"id"`
@@ -464,9 +464,10 @@ func (s *acpSession) handle(message rpcMessage) error {
 	return s.send(reply)
 }
 
-// approve picks the option that allows the call once, and allows it always
-// only when the agent offers nothing else: claude-agent-acp saves an always
-// rule to the settings in the workspace, where a commit could pick it up.
+// approve picks the option that allows the call once. It allows the call
+// always only when the agent offers nothing else. claude-agent-acp saves an
+// always rule to the settings in the workspace, where a commit could pick it
+// up.
 func approve(params json.RawMessage) any {
 	var request struct {
 		Options []struct {
@@ -515,7 +516,7 @@ type acpUpdate struct {
 }
 
 // acpLog turns an ACP agent's session updates into readable lines, as a
-// formatter does with a harness's stream, and keeps what the turn reports for
+// formatter does with a harness's stream. It keeps what the turn reports for
 // its usage.
 type acpLog struct {
 	w io.Writer
@@ -526,7 +527,7 @@ type acpLog struct {
 	// meter is told the session's cost each time a usage_update says it.
 	meter Meter
 	calls *toolLog
-	// open are the tool calls that have not ended, by id.
+	// open are the tool calls that did not end yet, by id.
 	open map[string]*acpToolCall
 	// message is the agent's message so far. It shows when it ends.
 	messageID string
@@ -616,8 +617,8 @@ func (l *acpLog) update(u acpUpdate) error {
 
 // toolCall shows a call once its input is known, as the input names what it
 // does, or when it ends without one. A call still pending may have only part
-// of its input, under a title that stands in for the one to come, so it
-// shows once it is no longer pending.
+// of its input, under a title that stands in for the one to come. So it shows
+// once it is no longer pending.
 func (l *acpLog) toolCall(u acpUpdate) error {
 	call, ok := l.open[u.ToolCallID]
 	if !ok {

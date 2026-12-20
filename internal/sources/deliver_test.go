@@ -9,8 +9,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// newDeliverer is the engine a test runs after each poll, so the tracker hears what its jobs owe it
-// as it does in the control plane.
+// newDeliverer is the engine a test runs after each poll. With it, the tracker hears what its
+// jobs owe it, as it does in the control plane.
 func newDeliverer(store *jobstore.Store, clock func() time.Time, trackers ...tracker.Tracker) *engine.Engine {
 	return engine.New(engine.Options{
 		Store:    store,

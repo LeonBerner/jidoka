@@ -39,10 +39,10 @@ const (
 )
 
 // Durable is the Orchestrator that runs each job as a DBOS workflow (ADR 0013).
-// A workflow holds no job state: it decides when to look at its job, and the
-// jobs store and jobs.Decide decide what a look does to the job. Start, Signal
-// and Cancel record the command as the engine does and then wake the job's
-// workflow. Only the leader runs workflows (Run); every process wakes them.
+// A workflow holds no job state. It decides when to look at its job. The jobs
+// store and jobs.Decide decide what a look does to the job. Start, Signal and
+// Cancel record the command as the engine does and then wake the job's
+// workflow. Only the leader runs workflows (Run), and every process wakes them.
 type Durable struct {
 	engine *Engine
 	config dbos.Config
@@ -52,10 +52,10 @@ type Durable struct {
 
 var _ orchestrator.Orchestrator = (*Durable)(nil)
 
-// NewDurable keeps DBOS's tables in database, Jidoka's own as server.database names it: in the same
-// SQLite file, or in the dbos schema of a PostgreSQL URL. It creates or migrates those tables. From
-// now on e wakes a job's workflow whenever it changes the job outside it. Close releases DBOS's
-// connections.
+// NewDurable keeps DBOS's tables in database, Jidoka's own as server.database names it. They go in
+// the same SQLite file, or in the dbos schema of a PostgreSQL URL. It creates or migrates those
+// tables. From now on e wakes a job's workflow whenever it changes the job outside it. Close
+// releases DBOS's connections.
 func NewDurable(e *Engine, database string) (*Durable, error) {
 	return newDurable(e, database, "")
 }
@@ -141,7 +141,7 @@ func (d *Durable) wake(jobID string) {
 	}
 }
 
-// ensure enqueues a workflow for the job unless it has one: the job's ID is the
+// ensure enqueues a workflow for the job unless it has one. The job's ID is the
 // workflow's deduplication ID, so a job has one workflow at a time. With wake,
 // a workflow the job already had is sent a wake. A new one looks at the job
 // first thing, so it needs none.
@@ -211,9 +211,11 @@ func (d *Durable) start(ctx context.Context) (dbos.Context, error) {
 }
 
 // supervise gives every live job a workflow, at launch and then as often as
-// pull requests are checked. It waits on nothing itself. A live job can be left
-// without a workflow by a crash between a store command and its wake, by a wake
-// that reached a workflow as it ended, or by a workflow ending after maxSteps.
+// pull requests are checked. It waits on nothing itself. These can leave a live
+// job without a workflow:
+//   - a crash between a store command and its wake
+//   - a wake that reached a workflow as it ended
+//   - a workflow that ended after maxSteps
 func (d *Durable) supervise(ctx context.Context, runtime dbos.Context) {
 	for {
 		if err := d.adopt(ctx, runtime); err != nil && ctx.Err() == nil {
@@ -253,7 +255,7 @@ func (d *Durable) adopt(ctx context.Context, runtime dbos.Context) error {
 }
 
 // jobWorkflow is the workflow of one job. Each step looks at the job, does what
-// the job waits for calls for, and says how long to wait; the workflow then
+// the job waits for calls for, and says how long to wait. The workflow then
 // waits for a wake or for that time to pass. It ends when the job needs it no
 // more, or after maxSteps. Workflow code is deterministic: what it does between
 // steps depends only on what the steps returned, so a recovery replays it.

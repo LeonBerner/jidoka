@@ -11,7 +11,7 @@ option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 // TeamService is the people who sign in with GitHub, their forge accounts, and
 // the invites that bring new ones. Every call needs an admin.
 service TeamService {
-  // ListMembers returns every person who has signed in. The answer is never
+  // ListMembers returns every person who signed in. The answer is never
   // cached.
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -28,7 +28,7 @@ service TeamService {
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
-  // ListInvites returns the invites no one has accepted or revoked yet. The
+  // ListInvites returns the invites that no one accepted or revoked yet. The
   // answer is never cached.
   rpc ListInvites(ListInvitesRequest) returns (ListInvitesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;

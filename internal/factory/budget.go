@@ -7,8 +7,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// budgetYAML is the budget: block of a pipeline or a step: what a job, or a
-// step in one run, may spend, in tokens, in US dollars or both.
+// budgetYAML is the budget: block of a pipeline or a step. It says what a job,
+// or a step in one run, can spend, in tokens, in US dollars or both.
 type budgetYAML struct {
 	Tokens *int64   `yaml:"tokens"`
 	USD    *float64 `yaml:"usd"`

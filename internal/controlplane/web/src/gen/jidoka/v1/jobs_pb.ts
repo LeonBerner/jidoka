@@ -26,9 +26,9 @@ export const file_jidoka_v1_jobs: GenFile = /*@__PURE__*/
  */
 export type CreateJobRequest = Message<"jidoka.v1.CreateJobRequest"> & {
   /**
-   * key identifies this request. A retry with the same key and the same kind
-   * of work (a prompt, or an issue_number) gets the same job instead of
-   * starting a second one. It is required, and at most 200 bytes.
+   * key identifies this request. A retry can have the same key and the same
+   * kind of work (a prompt, or an issue_number). Such a retry gets the same job
+   * instead of starting a second one. It is required, and at most 200 bytes.
    *
    * @generated from field: string key = 1;
    */
@@ -341,7 +341,7 @@ export type JobCounts = Message<"jidoka.v1.JobCounts"> & {
   queued: number;
 
   /**
-   * running is the jobs a runner is running.
+   * running is the jobs that a runner runs.
    *
    * @generated from field: int32 running = 2;
    */
@@ -457,8 +457,8 @@ export type GetJobResponse = Message<"jidoka.v1.GetJobResponse"> & {
 
   /**
    * children are the jobs this job started, such as with a trigger step, and
-   * the jobs they started in turn, each after the job that started it. A job
-   * the caller may not read is left out, with the jobs it started.
+   * the jobs they started in turn. Each comes after the job that started it. A
+   * job the caller may not read is left out, with the jobs it started.
    *
    * @generated from field: repeated jidoka.v1.ChildJob children = 8;
    */
@@ -483,8 +483,9 @@ export type GetJobResponse = Message<"jidoka.v1.GetJobResponse"> & {
 
   /**
    * hold says why the job's pull request waits for a person, in Jidoka's
-   * words: what it said last on the job, when the run that handed the pull
-   * request over or a later look at its checks left it open. It is empty
+   * words. It is what Jidoka said last on the job. Jidoka said it when the run
+   * that handed the pull request over, or a later look at its checks, left the
+   * pull request open. It is empty
    * unless the pull request waits for a person.
    *
    * @generated from field: string hold = 12;
@@ -516,7 +517,7 @@ export type QueueWait = Message<"jidoka.v1.QueueWait"> & {
   reasons: WaitReason[];
 
   /**
-   * fails_at is when the job fails if no runner has taken its run by then, the
+   * fails_at is when the job fails if no runner took its run by then, the
    * run's queue timeout. It is unset when the run waits without limit, or no
    * run is queued yet.
    *
@@ -793,18 +794,22 @@ export const UsageLimitSchema: GenMessage<UsageLimit> = /*@__PURE__*/
 
 /**
  * Delivery is a message Jidoka sends outside itself for a job, such as a
- * comment on its issue, and has not delivered. Jidoka tries again until the
- * target accepts it or says it never will.
+ * comment on its issue. Jidoka did not deliver it yet. Jidoka tries again until
+ * the target accepts it or says it never will.
  *
  * @generated from message jidoka.v1.Delivery
  */
 export type Delivery = Message<"jidoka.v1.Delivery"> & {
   /**
-   * kind says what the message is: "trigger" starts a linked job, "message" is
-   * a comment on the job's issue, "webhook" is the notify.webhook post,
-   * "tracker" updates the issue tracker and "work" looks whether a linked
-   * job's merge finished the work it is part of. A kind this list does not name is
-   * still sent, as its name.
+   * kind says what the message is:
+   *   - "trigger" starts a linked job.
+   *   - "message" is a comment on the job's issue.
+   *   - "webhook" is the notify.webhook post.
+   *   - "tracker" updates the issue tracker.
+   *   - "work" looks whether a linked job's merge finished the work it is part
+   *     of.
+   *
+   * A kind this list does not name is still sent, as its name.
    *
    * @generated from field: string kind = 1;
    */
@@ -1177,7 +1182,7 @@ export type Gate = Message<"jidoka.v1.Gate"> & {
   step: string;
 
   /**
-   * message asks the approver what they are deciding.
+   * message asks the approver what they decide.
    *
    * @generated from field: string message = 2;
    */
@@ -1235,8 +1240,8 @@ export type Gate = Message<"jidoka.v1.Gate"> & {
 
   /**
    * triggers are the trigger steps after the gate, up to the next one, that
-   * read the jobs they start from a file, with the jobs each would start. It
-   * is empty when the job does not wait at the gate.
+   * read the jobs they start from a file. Each comes with the jobs it would
+   * start. It is empty when the job does not wait at the gate.
    *
    * @generated from field: repeated jidoka.v1.GateTrigger triggers = 10;
    */
@@ -1294,12 +1299,12 @@ export type PullRequest = Message<"jidoka.v1.PullRequest"> & {
   waitsForChecks: boolean;
 
   /**
-   * merged_by is who merged it: "jidoka" when Jidoka merged it itself, or the
-   * GitHub login of the team member who merged it from Jidoka, or their email
-   * when they have no login. Jidoka keeps the member's ID and reads their login
-   * when asked, so it follows a renamed account. It is empty while it is not
-   * merged, for a merge on the forge, which Jidoka cannot attribute, and for a
-   * token that acts for no team member.
+   * merged_by is who merged it. It is "jidoka" when Jidoka merged it itself.
+   * Else it is the GitHub login of the team member who merged it from Jidoka,
+   * or their email when they have no login. Jidoka keeps the member's ID and
+   * reads their login when asked, so it follows a renamed account. It is empty
+   * while it is not merged, and for a token that acts for no team member. It is
+   * also empty for a merge on the forge, which Jidoka cannot attribute.
    *
    * @generated from field: string merged_by = 6;
    */
@@ -1506,7 +1511,7 @@ export type Run = Message<"jidoka.v1.Run"> & {
 
   /**
    * cancel_requested is true when someone cancelled the run while it was
-   * running, and it has not stopped yet.
+   * running, and it did not stop yet.
    *
    * @generated from field: bool cancel_requested = 13;
    */
@@ -1527,9 +1532,9 @@ export type Run = Message<"jidoka.v1.Run"> & {
   endedAt?: Timestamp | undefined;
 
   /**
-   * head_sha is set only on a merge gate run: the head of the job's pull
-   * request that the runs before it left, which the run checked out and
-   * judged.
+   * head_sha is set only on a merge gate run. It is the head of the job's pull
+   * request that the runs before it left. The run checked out this head and
+   * judged it.
    *
    * @generated from field: string head_sha = 16;
    */
@@ -1538,7 +1543,7 @@ export type Run = Message<"jidoka.v1.Run"> & {
   /**
    * route is how the run's agent said it did its work, from the route.json it
    * left. It belongs to the run, not to one step. It is unset when the run
-   * left none, or has not ended.
+   * left none, or did not end.
    *
    * @generated from field: jidoka.v1.RunRoute route = 17;
    */
@@ -1568,9 +1573,9 @@ export const RunSchema: GenMessage<Run> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_jobs, 25);
 
 /**
- * RunRoute is the route.json a run's agent left: the core skill's playbook it
- * followed and why, the principles that changed a decision, and the checks it
- * ran. The screens it changed are in the pull request. A route.json that is
+ * RunRoute is the route.json a run's agent left. It names the core skill's
+ * playbook that the agent followed and why. It also names the principles that
+ * changed a decision, and the checks that the agent ran. The screens it changed are in the pull request. A route.json that is
  * not valid leaves only invalid.
  *
  * @generated from message jidoka.v1.RunRoute
@@ -1798,9 +1803,9 @@ export const StepResultSchema: GenMessage<StepResult> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_jobs, 29);
 
 /**
- * ToolRepeat is a tool call an agent made count times with the same input and
- * got the same result each time, other calls in between aside. It is reported
- * after 3 failures in a row or 10 successes.
+ * ToolRepeat is a tool call an agent made count times with the same input. The
+ * call got the same result each time, other calls in between aside. It is
+ * reported after 3 failures in a row or 10 successes.
  *
  * @generated from message jidoka.v1.ToolRepeat
  */
@@ -2043,7 +2048,7 @@ export type ChildJob = Message<"jidoka.v1.ChildJob"> & {
 
   /**
    * later are the jobs the child's plan starts when its pull request opens or
-   * merges, and that have not started.
+   * merges, and that did not start.
    *
    * @generated from field: repeated jidoka.v1.LaterJob later = 16;
    */
@@ -2139,7 +2144,7 @@ export const LaterJobSchema: GenMessage<LaterJob> = /*@__PURE__*/
 
 /**
  * GateTrigger is a trigger step after a gate that reads the jobs it starts from
- * a file, with those jobs as the file stood when the run paused at the gate.
+ * a file. It has those jobs as the file stood when the run paused at the gate.
  *
  * @generated from message jidoka.v1.GateTrigger
  */
@@ -2166,7 +2171,7 @@ export type GateTrigger = Message<"jidoka.v1.GateTrigger"> & {
   jobs: PlannedJob[];
 
   /**
-   * missing is true when no step had written the file when the run paused,
+   * missing is true when no step wrote the file before the run paused,
    * so the gate cannot show what the step starts.
    *
    * @generated from field: bool missing = 4;
@@ -2191,7 +2196,7 @@ export const GateTriggerSchema: GenMessage<GateTrigger> = /*@__PURE__*/
 
 /**
  * PlannedJob is one entry of a trigger step's file: a linked job the step asks
- * for, with the ones it starts when its pull request opens or merges.
+ * for. It has the jobs that it starts when its pull request opens or merges.
  *
  * @generated from message jidoka.v1.PlannedJob
  */
@@ -2698,7 +2703,7 @@ export type WatchJobRequest = Message<"jidoka.v1.WatchJobRequest"> & {
   /**
    * since_seq is the seq of the last event the client has. The stream sends
    * every event after it. Left out, the stream sends only events written after
-   * it starts watching; 0 sends the whole log.
+   * it starts to watch. 0 sends the whole log.
    *
    * @generated from field: optional int64 since_seq = 2;
    */
@@ -2720,7 +2725,7 @@ export const WatchJobRequestSchema: GenMessage<WatchJobRequest> = /*@__PURE__*/
  */
 export type WatchJobResponse = Message<"jidoka.v1.WatchJobResponse"> & {
   /**
-   * seq is the seq of the last event the stream has sent, or, in the first
+   * seq is the seq of the last event the stream sent, or, in the first
    * message, the one it starts after. Reconnect with it as since_seq.
    *
    * @generated from field: int64 seq = 1;
@@ -2837,7 +2842,7 @@ export enum JobState {
   QUEUED = 1,
 
   /**
-   * JOB_STATE_RUNNING means a runner is running the job.
+   * JOB_STATE_RUNNING means a runner runs the job.
    *
    * @generated from enum value: JOB_STATE_RUNNING = 2;
    */
@@ -2902,14 +2907,14 @@ export enum RunState {
   UNSPECIFIED = 0,
 
   /**
-   * RUN_STATE_QUEUED means no runner has taken the run yet.
+   * RUN_STATE_QUEUED means no runner took the run yet.
    *
    * @generated from enum value: RUN_STATE_QUEUED = 1;
    */
   QUEUED = 1,
 
   /**
-   * RUN_STATE_RUNNING means a runner is running it.
+   * RUN_STATE_RUNNING means a runner runs it.
    *
    * @generated from enum value: RUN_STATE_RUNNING = 2;
    */
@@ -2979,14 +2984,14 @@ export enum StepState {
   UNSPECIFIED = 0,
 
   /**
-   * STEP_STATE_PENDING means the step has not started and the run is not over.
+   * STEP_STATE_PENDING means the step did not start and the run is not over.
    *
    * @generated from enum value: STEP_STATE_PENDING = 1;
    */
   PENDING = 1,
 
   /**
-   * STEP_STATE_RUNNING means the step is running now.
+   * STEP_STATE_RUNNING means the step runs now.
    *
    * @generated from enum value: STEP_STATE_RUNNING = 2;
    */
@@ -3163,7 +3168,7 @@ export const GateDecisionSchema: GenEnum<GateDecision> = /*@__PURE__*/
  */
 export enum PullRequestState {
   /**
-   * PULL_REQUEST_STATE_UNSPECIFIED means Jidoka has not read the state yet.
+   * PULL_REQUEST_STATE_UNSPECIFIED means Jidoka did not read the state yet.
    *
    * @generated from enum value: PULL_REQUEST_STATE_UNSPECIFIED = 0;
    */
@@ -3396,7 +3401,7 @@ export enum JobListView {
   LIST = 1,
 
   /**
-   * JOB_LIST_VIEW_BOARD is every job that has not ended, plus the jobs that
+   * JOB_LIST_VIEW_BOARD is every job that did not end, plus the jobs that
    * ended last, as done_limit says.
    *
    * @generated from enum value: JOB_LIST_VIEW_BOARD = 2;
@@ -3444,9 +3449,10 @@ export const JobService: GenService<{
     output: typeof ListJobsResponseSchema;
   },
   /**
-   * GetJob returns everything about one job: the job, its history, its runs and
-   * their steps, the jobs it started and what keeps a queued run from
-   * starting. It fails with NOT_FOUND when no job has that ID.
+   * GetJob returns everything about one job. It returns the job, its history,
+   * its runs and their steps, and the jobs it started. It also returns what
+   * keeps a queued run from starting. It fails with NOT_FOUND when no job has
+   * that ID.
    *
    * @generated from rpc jidoka.v1.JobService.GetJob
    */
@@ -3456,7 +3462,7 @@ export const JobService: GenService<{
     output: typeof GetJobResponseSchema;
   },
   /**
-   * CancelJob stops a job that has not ended, or holds a pull request for
+   * CancelJob stops a job that did not end, or holds a pull request for
    * review. Its runner stops the work. It fails with NOT_FOUND when no job has
    * that ID, and with FAILED_PRECONDITION when the job ended already.
    *
@@ -3470,9 +3476,10 @@ export const JobService: GenService<{
   /**
    * RerunJob runs a job that ended again, from its first step or from the step
    * that failed. allow_held_push lets a push through that the push guard held.
-   * It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION
-   * while the job is still running or waiting, and with INVALID_ARGUMENT when
-   * from_step cannot be resumed from, or no push was held there to allow.
+   * It fails with NOT_FOUND when no job has that ID. It fails with
+   * FAILED_PRECONDITION while the job is still `running` or `waiting`. It fails
+   * with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was
+   * held there to allow.
    *
    * @generated from rpc jidoka.v1.JobService.RerunJob
    */
@@ -3485,11 +3492,14 @@ export const JobService: GenService<{
    * ReplyJob adds a note from the caller to a job, which the job's next run
    * reads. It never stops a run. A job with no run going runs again at once, on
    * the same branch. A job whose run is queued, running or waiting at a gate
-   * keeps the note for its next run, and when that run ends the job runs again
-   * instead of ending. It fails with NOT_FOUND when no job has that ID, with
-   * INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with
-   * FAILED_PRECONDITION for an eval job, or for a job that ended while a run of
-   * it, or of another job of its automation, is still going.
+   * keeps the note for its next run. When that run ends, the job runs again
+   * instead of ending.
+   *
+   * It fails with these codes:
+   *   - NOT_FOUND when no job has that ID
+   *   - INVALID_ARGUMENT when the message is empty or over 4096 bytes
+   *   - FAILED_PRECONDITION for an eval job, or for a job that ended while a
+   *     run of it, or of another job of its automation, still goes
    *
    * @generated from rpc jidoka.v1.JobService.ReplyJob
    */
@@ -3500,9 +3510,9 @@ export const JobService: GenService<{
   },
   /**
    * ApproveGate lets a job that waits at an approval gate carry on with the
-   * step after it. It fails with NOT_FOUND when no job has that ID, and with
-   * FAILED_PRECONDITION when the job does not wait at a gate or the gate's step
-   * is no longer in its pipeline.
+   * step after it. It fails with NOT_FOUND when no job has that ID. It fails
+   * with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
+   * step is no longer in its pipeline.
    *
    * @generated from rpc jidoka.v1.JobService.ApproveGate
    */
@@ -3527,11 +3537,14 @@ export const JobService: GenService<{
    * MergePullRequest merges a job's pull request that waits for a person, at
    * the head commit the merge gate judged, with Jidoka's own token. The job's
    * log and a comment on the pull request say who merged it. The job ends
-   * once Jidoka sees the merge, as after a merge on the forge. It fails with
-   * NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's
-   * pull request does not wait for a person, the merge gate did not judge it,
-   * commits were pushed after it did, or the forge refuses the merge, with the
-   * forge's reason, and with UNAVAILABLE when the forge cannot be reached.
+   * once Jidoka sees the merge, as after a merge on the forge.
+   *
+   * It fails with these codes:
+   *   - NOT_FOUND when no job has that ID
+   *   - FAILED_PRECONDITION when the job's pull request does not wait for a
+   *     person, the merge gate did not judge it, commits were pushed after it
+   *     did, or the forge refuses the merge, with the forge's reason
+   *   - UNAVAILABLE when the forge cannot be reached
    *
    * @generated from rpc jidoka.v1.JobService.MergePullRequest
    */
@@ -3552,13 +3565,15 @@ export const JobService: GenService<{
     output: typeof DeleteJobResponseSchema;
   },
   /**
-   * WatchJobs streams the ID of each job that changes: a new job, a new event
-   * in its log, a run queued, started or ended, or the job deleted. A run's
-   * output is not a change here; WatchJob streams it. The first message has no
-   * job_id and says the stream is watching, so a client that reads its jobs
-   * again after that message misses no change. A burst of changes to one job
-   * may arrive as one message. A stream that has sent nothing for 30 seconds
-   * sends a heartbeat, so a proxy that closes an idle response keeps it open.
+   * WatchJobs streams the ID of each job that changes. A change is a new job, a
+   * new event in its log, a run queued, started or ended, or the job deleted.
+   * A run's output is not a change here. WatchJob streams it.
+   *
+   * The first message has no job_id and says that the stream watches. A client
+   * that reads its jobs again after that message misses no change. A burst of
+   * changes to one job may arrive as one message. A stream that sent nothing
+   * for 30 seconds sends a heartbeat, so a proxy that closes an idle response
+   * keeps it open.
    *
    * @generated from rpc jidoka.v1.JobService.WatchJobs
    */
@@ -3570,12 +3585,14 @@ export const JobService: GenService<{
   /**
    * WatchJob streams one job's event log and the output of its runs. It sends
    * the events after since_seq in order, each once, then every new one as it
-   * is written, and names a run each time it is queued, starts, ends or sends
-   * output. The first message has no event and no run_id and says the stream
-   * is watching. A stream that has sent nothing for 30 seconds sends a
-   * heartbeat. It fails with NOT_FOUND when no job has that ID or the job is
-   * deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
-   * or after the job's last event.
+   * is written. It names a run each time the run is queued, starts, ends or
+   * sends output. The first message has no event and no run_id and says that
+   * the stream watches. A stream that sent nothing for 30 seconds sends a
+   * heartbeat.
+   *
+   * It fails with NOT_FOUND when no job has that ID or the job is deleted while
+   * watched. It fails with INVALID_ARGUMENT when since_seq is negative or after
+   * the job's last event.
    *
    * @generated from rpc jidoka.v1.JobService.WatchJob
    */

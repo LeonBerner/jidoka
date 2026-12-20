@@ -181,9 +181,9 @@ func (f *fixture) nextRunFor(t *testing.T, token, hello string) *runnerv1.RunReq
 	return nil
 }
 
-// A runner that does not say how it isolates a run, or names a level this
-// control plane does not know, is taken to isolate nothing: it gets only jobs
-// whose pipeline needs no isolation.
+// Some runners do not say how they isolate a run, or name a level that this
+// control plane does not know. The control plane takes such a runner to
+// isolate nothing. It gets only jobs whose pipeline needs no isolation.
 func TestARunnerThatDoesNotSayItsIsolationGetsOnlyJobsThatNeedNone(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
@@ -240,8 +240,8 @@ func TestAHeartbeatEventsAndACompletionCarryARunToItsEnd(t *testing.T) {
 	}
 	assertJobState(t, f, run, string(jobs.Done))
 
-	// The run has ended: its runner is told to stop it, and nothing more is
-	// recorded on it, however often the runner sends it.
+	// The run ended: its runner is told to stop it. Nothing more is recorded
+	// on it, no matter how often the runner sends it.
 	if !f.heartbeat(t, f.token, run.RunID) {
 		t.Fatal("the heartbeat of an ended run was not answered with a cancel")
 	}
@@ -293,8 +293,8 @@ func TestAHeartbeatOfACancelledRunIsAnsweredWithACancel(t *testing.T) {
 	}
 }
 
-// A runner that is ready for a run and finds none waits in its exchange, and
-// is answered as soon as one is queued, not when it would ask again.
+// A runner that is ready for a run and finds none waits in its exchange. It
+// is answered as soon as a run is queued, not when it would ask again.
 func TestAnExchangeWaitsForARunAndAnswersOnceOneIsQueued(t *testing.T) {
 	f := newFixture(t)
 	answered := make(chan runnerv1.ExchangeResponse, 1)

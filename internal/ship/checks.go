@@ -44,7 +44,7 @@ type RepositoryCheck struct {
 }
 
 // ParseRepositoryChecks refuses a key it does not know and a file with no
-// checks, so a misspelled file never passes as one that asks for nothing.
+// checks. So a misspelled file never passes as one that asks for nothing.
 func ParseRepositoryChecks(body string) ([]RepositoryCheck, error) {
 	var file struct {
 		Checks []struct {

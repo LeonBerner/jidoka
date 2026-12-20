@@ -1,9 +1,9 @@
 // Package splittest runs a package's tests in several processes of its test binary at once.
 //
-// A test that sets the process's environment with t.Setenv cannot call t.Parallel, and a package
+// A test that sets the process's environment with t.Setenv cannot call t.Parallel. So a package
 // whose tests put fakes on PATH or move HOME runs one test at a time. Main runs such a package's
-// top-level tests in a few processes instead, each with an environment of its own, and keeps the
-// processes of all the packages go test runs at once to the machine's cores.
+// top-level tests in a few processes instead, each with an environment of its own. It keeps the
+// processes of all the packages that go test runs at once to the machine's cores.
 package splittest
 
 import (
@@ -31,11 +31,14 @@ const (
 )
 
 // Main runs m's tests and returns the exit code for os.Exit. Call it from TestMain where it
-// would call m.Run. It runs m.Run in this process when this process is one Main started, when
-// the flags ask for something only one process can do (a list, benchmarks, fuzzing, a profile,
-// coverage or a -run pattern that names subtests), or when there is one test or one process.
-// Otherwise it splits the tests that -run selects into groups, runs each group in a process of
-// this binary with the same flags, at most ProcessesEnv at once, and prints each process's
+// would call m.Run. It runs m.Run in this process in three cases:
+//   - This process is one that Main started.
+//   - The flags ask for something only one process can do: a list, benchmarks, fuzzing, a
+//     profile, coverage or a -run pattern that names subtests.
+//   - There is one test or one process.
+//
+// Otherwise it splits the tests that -run selects into groups. It runs each group in a process
+// of this binary with the same flags, at most ProcessesEnv at once. It prints each process's
 // output whole when it ends, so -v and -json read as from one process.
 func Main(m *testing.M) int {
 	if os.Getenv(childEnv) != "" {
@@ -115,8 +118,8 @@ func passFlags() []string {
 	return args
 }
 
-// run deals the tests into twice as many groups as processes, so neighbours in a file, which
-// often cost alike, land in different groups, and a process that ends early takes the next group.
+// run deals the tests into twice as many groups as processes. So neighbours in a file, which
+// often cost alike, land in different groups. A process that ends early takes the next group.
 func run(tests []string, processes int) int {
 	groups := make([][]string, min(2*processes, len(tests)))
 	for i, test := range tests {
@@ -212,7 +215,7 @@ func runGroup(tests []string, args []string, logFile string) ([]byte, bool) {
 	return kept.Bytes(), err == nil
 }
 
-// mergeTestLogs writes what every child read into this process's -test.testlogfile, so go test
+// mergeTestLogs writes what every child read into this process's -test.testlogfile. So go test
 // caches a result only while those files and variables stay as they were. Each child's log
 // begins in the package's directory, so a chdir in one does not move the next.
 func mergeTestLogs(logFiles []string) error {

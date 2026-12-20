@@ -1,5 +1,5 @@
 // Package forgejo is the Forgejo forge. It drives a Forgejo server through
-// its REST API with the bot account's access token, and is the only package
+// its REST API with the bot account's access token. It is the only package
 // that knows Forgejo's states and error answers.
 package forgejo
 
@@ -133,7 +133,7 @@ var mergeStyles = []struct {
 	{"fast-forward-only", func(r repository) bool { return r.AllowFastForward }},
 }
 
-// Forgejo merges before it deletes the branch and refuses the request when the
+// Forgejo merges before it deletes the branch. It refuses the request when the
 // deletion fails, so a refusal of a pull request that did merge still reads as
 // merged.
 func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
@@ -227,7 +227,7 @@ func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, 
 }
 
 // UpdateBranch merges the base into the branch, whatever update style the
-// repository defaults to, so the new head's parents are the old head and the
+// repository defaults to. So the new head's parents are the old head and the
 // base's head. Forgejo allows a merge wherever it allows a rebase.
 func (f *Forge) UpdateBranch(ctx context.Context, repo forge.RepoRef, number int) error {
 	return f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/update", repoPath(repo), number), url.Values{"style": {"merge"}}, nil, nil)
@@ -482,7 +482,7 @@ func (f *Forge) File(ctx context.Context, repo forge.RepoRef, commit, path strin
 
 // StepToken is the bot's own token. It reaches every repository the bot
 // can, and does not expire. Forgejo has no way to narrow it, so one to read code
-// with can write too, and there is none for ScopeRead, which must only read.
+// with can write too. There is none for ScopeRead, which must only read.
 func (f *Forge) StepToken(_ context.Context, _ forge.RepoRef, scope forge.TokenScope) (string, error) {
 	if scope == forge.ScopeRead {
 		return "", forge.ErrNoStepToken
@@ -550,7 +550,7 @@ func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, erro
 	return forge.Account{}, fmt.Errorf("%w: %s has no account with ID %s", forge.ErrNoAccount, f.options.Host, id)
 }
 
-// Credit asks for the no-reply address without the bot's token: Forgejo shows
+// Credit asks for the no-reply address without the bot's token. Forgejo shows
 // the person's own address to anyone signed in, and the no-reply one to anyone
 // else. A server that answers only people signed in, or hides the person, has
 // its default address.

@@ -108,12 +108,14 @@ func ParseAgent(name, body string) (Agent, error) {
 
 // Run runs the agent for one turn on system, its instructions, and prompt,
 // the task, and returns its exit code. An acp agent's program runs through
-// the ACP client. A harness with an ACP adapter runs through it when lookPath
-// finds the adapter and the agent file names no command; otherwise the
-// harness's command line runs, with its output formatted. When usagePath is
-// set, Run records the agent in the step's usage file before it starts, with
-// contextTokens, the caller's estimate of what it put into the agent's
-// context, and adds what the agent reported when it ends.
+// the ACP client.
+//
+// A harness with an ACP adapter runs through it when lookPath finds the
+// adapter and the agent file names no command. Otherwise the harness's
+// command line runs, with its output formatted. When usagePath is set, Run
+// records the agent in the step's usage file before it starts. The
+// record holds contextTokens, the caller's estimate of what it put into the
+// agent's context. When the agent ends, Run adds what the agent reported.
 func (a Agent) Run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error)) (int, error) {
 	return a.run(ctx, system, prompt, contextTokens, stdout, stderr, usagePath, lookPath, time.Now)
 }

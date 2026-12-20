@@ -8,9 +8,9 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// A step asks to wait for a usage limit by exiting 75: jidoka agent with the
-// limit its agent put in usage.json, any other step with retry-at. The run
-// keeps a checkpoint at that step, so the job resumes there.
+// A step asks to wait for a usage limit by exiting 75. jidoka agent gives the
+// limit its agent put in usage.json, and any other step gives retry-at. The
+// run keeps a checkpoint at that step, so the job resumes there.
 func TestAStepThatHitAUsageLimitSaysWhenToTryAgain(t *testing.T) {
 	resets := time.Now().Add(3 * time.Hour).UTC().Truncate(time.Second)
 	past := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)

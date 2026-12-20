@@ -32,9 +32,9 @@ var (
 	openPrivateKey = regexp.MustCompile(`(?m)-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s+[A-Za-z0-9+/=]+$|\s*(?:\\[rn])+[A-Za-z0-9+/=]+|\s+(?:Proc-Type|DEK-Info):.*$)*`)
 )
 
-// QuoteCheckOutput is what a check printed, as a run's prompt quotes it: masked,
-// cut to maxQuotedOutput and in one code fence, since the change's own code may
-// have written any of it. The annotations come first, and the log keeps its
+// QuoteCheckOutput is what a check printed, as a run's prompt quotes it. It is
+// masked, cut to maxQuotedOutput and in one code fence, because the change's own
+// code may write any of it. The annotations come first, and the log keeps its
 // end, where the failure is. It is empty when nothing is left to quote.
 func QuoteCheckOutput(output forge.CheckOutput) string {
 	const heading = "**What the check printed**\n\n" +

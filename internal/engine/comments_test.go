@@ -86,7 +86,7 @@ func (r *reviewed) looks(want jobs.State) jobstore.Job {
 	return job
 }
 
-// fixes ends the fix run the job has queued, so its pull request is in review
+// fixes ends the fix run that the job queued, so its pull request is in review
 // again, and returns what the run was told.
 func (r *reviewed) fixes() string {
 	r.Helper()

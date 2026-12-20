@@ -14,11 +14,14 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// runNeeds is what a runner needs to take run, a run of job, as the factory
-// of cfg says: the labels of the job and its pipeline, the pipeline's
-// isolation, and the harnesses of the part of the pipeline the run carries
-// out. A run whose pipeline, or whose merge gate run, is gone needs nothing,
-// because it is claimed only to fail.
+// runNeeds is what a runner needs to take run, a run of job, as the factory of
+// cfg says. It holds these:
+//   - the labels of the job and its pipeline
+//   - the pipeline's isolation
+//   - the harnesses of the part of the pipeline the run carries out
+//
+// A run whose pipeline, or whose merge gate run, is gone needs nothing, because
+// it is claimed only to fail.
 func runNeeds(cfg *runConfig, job jobstore.Job, run runstore.Run) fleet.Needs {
 	if cfg.factory == nil {
 		return fleet.Needs{Labels: job.RunsOn}
@@ -38,9 +41,9 @@ func runNeeds(cfg *runConfig, job jobstore.Job, run runstore.Run) fleet.Needs {
 	}
 }
 
-// candidateUnread says whether a run of job waits for its eval candidate,
-// which resolveConfig could not read for the reason fallback gives, and a
-// later read may.
+// candidateUnread says whether a run of job waits for its eval candidate.
+// resolveConfig could not read the candidate for the reason fallback gives, and
+// a later read may.
 func candidateUnread(job jobstore.Job, fallback error) bool {
 	return job.Eval && fallback != nil && candidateLost(fallback) == ""
 }
@@ -48,14 +51,14 @@ func candidateUnread(job jobstore.Job, fallback error) bool {
 // Wait is why a job that shows as queued has no runner yet, as a claim would
 // decide it now.
 type Wait struct {
-	// Reasons hold the job back, what lasts longest first: at most one about
-	// the runners, the eval candidate or the retry, and the project's cap
-	// when that holds too. Busy runners free up by themselves, so a cap comes
-	// before them. It is empty when nothing holds the job back, and a runner
-	// takes it within seconds.
+	// Reasons hold the job back, what lasts longest first. There is at most one
+	// about the runners, the eval candidate or the retry. The project's cap
+	// comes too when that holds. Busy runners free up by themselves, so a cap
+	// comes before them. It is empty when nothing holds the job back, and a
+	// runner takes it within seconds.
 	Reasons []WaitReason
-	// FailsAt is when the job fails if no runner has taken its run by then.
-	// It is nil when the run waits without limit, or no run is queued yet.
+	// FailsAt is when the job fails if no runner took its run by then. It is
+	// nil when the run waits without limit, or no run is queued yet.
 	FailsAt *time.Time
 }
 
@@ -134,8 +137,8 @@ func (c ProjectCap) String() string {
 	return fmt.Sprintf("%s was at its cap of %d running jobs", c.Repo, c.Cap)
 }
 
-// Wait is why job, which shows as queued, has no runner yet: what Assign
-// checks, against the runners online now, the factory its run was queued with
+// Wait is why job, which shows as queued, has no runner yet. It is what Assign
+// checks against the runners online now, the factory its run was queued with
 // and its project's cap.
 func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
 	if _, waits := e.waitsToRetry(job); waits {
@@ -177,9 +180,9 @@ func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run runstore.Run)
 	return wait, nil
 }
 
-// runnerReason is what keeps the runners online now from run, the queued run
-// of job, as Assign decides it with the factory the run was queued with. It is
-// nil when one of them would take the run when it next asks.
+// runnerReason is what keeps the runners online now from run, the queued run of
+// job. Assign decides it with the factory the run was queued with. It is nil
+// when one of them would take the run when it next asks.
 func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run runstore.Run) (WaitReason, error) {
 	runners, err := e.Fleet.Runners(ctx)
 	if err != nil {
@@ -219,8 +222,8 @@ func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run runstor
 }
 
 // Blocked is what the closest of online lacks of each queued run that none of
-// them can take, as Assign decides with the factory the run was queued with.
-// It is empty when no runner is online, since then any runner would do.
+// them can take. Assign decides it with the factory the run was queued with. It
+// is empty when no runner is online, since then any runner would do.
 func (e *Engine) Blocked(ctx context.Context, online []fleet.Runner) ([]fleet.Needs, error) {
 	if len(online) == 0 {
 		return nil, nil

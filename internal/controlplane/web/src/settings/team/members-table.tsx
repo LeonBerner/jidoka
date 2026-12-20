@@ -36,9 +36,9 @@ function LastSeen({ value }: { value: Timestamp | undefined }) {
 const linkKey = (member: Member, host: string) => `link:${member.id}:${host}`;
 const unlinkKey = (member: Member, host: string) => `unlink:${member.id}:${host}`;
 
-// GitHub's account comes from signing in, so only the others can be unlinked; a
-// forge an admin may link with no account on it offers Link where the login
-// would be.
+// GitHub's account comes from the sign-in, so only the others can be unlinked.
+// A forge that an admin may link, with no account on it, offers Link where the
+// login would be.
 function Accounts({ member, login, linkable, team, confirm }: { member: Member; login: string; linkable: string[]; team: Team; confirm: Confirm }) {
   const locked = Boolean(team.busy || confirm.asking);
   return <ul className="grid grid-cols-[repeat(3,max-content)] items-center gap-x-2 gap-y-1 py-2">

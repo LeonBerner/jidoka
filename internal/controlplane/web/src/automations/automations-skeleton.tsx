@@ -13,7 +13,7 @@ const rows = [
   ["w-36", "w-24", "w-20", "w-24", "w-16", "w-20"],
 ];
 
-// The schedule and the last run take two lines, as they do once loaded, so the
+// The schedule and the last run take two lines, as they do once loaded. So the
 // rows are as tall as the real ones and nothing below them moves.
 const twoLines = new Set(["schedule", "last"]);
 

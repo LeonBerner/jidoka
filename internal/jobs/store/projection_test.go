@@ -136,7 +136,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(unclaimed)
 
-	// A reply waits for the next run of a job whose run is going, so the run that
+	// A reply waits for the next run of a job whose run is active, so the run that
 	// ends runs the job again.
 	replied := start("project:reply")
 	running := claimRun(t, store, replied).Run
@@ -149,8 +149,8 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(replied)
 
-	// A pull request seen open, then checks pending and merged, then a reply and a rerun,
-	// which release the merged pull request and count the person's time.
+	// A pull request seen open, then checks pending and merged, then a reply and a rerun.
+	// The reply and the rerun release the merged pull request and count the person's time.
 	shipped := start("project:ship")
 	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetPRState(ctx, listed(shipped), PRUpdate{Number: 7, State: jobs.PROpen, At: clock, OpenedAt: t0}); err != nil || !ok {
@@ -302,7 +302,7 @@ func checkTouches(t *testing.T, store *Store, jobID string, want int) {
 }
 
 // Every change to a job's row or touches is in the same transaction as an event whose
-// snapshot holds the result, so the board, the job page and the stats can be rebuilt from
+// snapshot holds the result. So the board, the job page and the stats can be rebuilt from
 // the log alone.
 func TestEveryJobProjectsFromItsEventsAlone(t *testing.T) {
 	everyEvent(t, openStore(t))
@@ -352,7 +352,7 @@ func TestRebuildProjectionsRestoresRowsAndTouchesFromTheLog(t *testing.T) {
 	exec(`DELETE FROM human_touches WHERE job_id=?`, touched)
 	exec(`INSERT INTO human_touches(job_id, kind, author, at) VALUES(?, 'reply', 'mallory', '2026-01-01T00:00:00Z')`, ids[4])
 	changed := len(scrambled) + 2
-	// A job whose log predates snapshots is left as it is, however wrong it is.
+	// A job whose log predates snapshots is left as it is, even when it is wrong.
 	old := ids[len(ids)-1]
 	exec(`UPDATE job_events SET job='' WHERE job_id=?`, old)
 	exec(`UPDATE jobs SET title='left alone' WHERE id=?`, old)

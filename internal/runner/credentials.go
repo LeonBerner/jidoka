@@ -55,9 +55,9 @@ type RunCredentials struct {
 
 	run *egress.Run
 	mu  sync.Mutex
-	// token is the forge token as it is now, agent the agents' token, read the
-	// token of each repository the run may read, by its name, and seen every
-	// value the run has had.
+	// token is the forge token as it is now, and agent the agents' token. read
+	// is the token of each repository the run may read, by its name. seen is
+	// every value the run had.
 	token string
 	agent string
 	read  map[string]string
@@ -84,9 +84,9 @@ func forgeHosts(repo forge.RepoRef, endpoint forge.Endpoint) (hosts []string, pl
 }
 
 // TokenHosts are the hosts a run's forge token is bound to, nil for a run
-// that names no repository, and those the token of each repository in
-// request.Read is bound to, in its order. plain says whether a forge of the
-// run is reached over plain HTTP.
+// that names no repository. It also returns the hosts the token of each
+// repository in request.Read is bound to, in its order. plain says whether a
+// forge of the run is reached over plain HTTP.
 func TokenHosts(request runnerv1.RunRequest) (token []string, read [][]string, plain bool, err error) {
 	if request.Repository != "" {
 		repo, err := forge.ParseRepo(request.Repository)
@@ -112,16 +112,16 @@ func TokenHosts(request runnerv1.RunRequest) (token []string, read [][]string, p
 }
 
 // ReadsWithFallback reports whether the runner's own GH_TOKEN stands in for
-// the token of a repository the run may read, when it came without one: only
-// on GitHub.
+// the token of a repository the run may read, when it came without one. It
+// does so only on GitHub.
 func ReadsWithFallback(each runnerv1.ReadRepository) bool {
 	repo, err := forge.ParseRepo(each.Repository)
 	return err == nil && readEndpoint(each, repo).Kind == forge.KindGitHub
 }
 
 // Open gives a run placeholders for the configured credentials and for its
-// tokens, as RunTokens gives them: its forge token, its agents' token when it
-// has one, and one for each repository in request.Read. Each has a placeholder
+// tokens, as RunTokens gives them. The tokens are its forge token, its agents'
+// token when it has one, and one for each repository in request.Read. Each has a placeholder
 // of its own, even when they go to the same host. Close ends their use.
 func (c *Credentials) Open(request runnerv1.RunRequest, tokens Tokens) (*RunCredentials, error) {
 	opened := &RunCredentials{read: map[string]string{}}

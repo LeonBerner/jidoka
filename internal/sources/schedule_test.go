@@ -296,8 +296,8 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// First poll seeds the cursor; removing the project before the next due
-	// occurrence must block both scheduled polls and manual runs.
+	// The first poll seeds the cursor. If the project is removed before the next
+	// due occurrence, the removal must block both scheduled polls and manual runs.
 	c.poll(t)
 	if removed, err := c.saved.RemoveProject(t.Context(), "owner/dynamic", func([]factory.Project) error { return nil }); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)

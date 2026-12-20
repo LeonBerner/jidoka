@@ -81,9 +81,9 @@ done
 runtime_home=$(home_of "$runtime_user")
 runner_home=$(home_of "$runner_user")
 
-# root installs Codex and Claude Code under agent_home, where the runner's
-# user, and so every step, can run them but not change them, so no job can
-# replace what a later one starts. The runner's unit puts agent_home's
+# root installs Codex and Claude Code under agent_home. There the runner's
+# user, and so every step, can run them but not change them. As a result, no
+# job can replace what a later one starts. The runner's unit puts agent_home's
 # .local/bin on PATH, and the sandbox mounts /opt read-only. Nothing links
 # them into root's PATH.
 agent_home=/opt/jidoka-agents

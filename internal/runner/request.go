@@ -85,7 +85,7 @@ func ExpiringToken(request runnerv1.RunRequest) bool {
 
 // CheckTokenLasts refuses a run whose GitHub App token would expire before its
 // timeout. A container or sandbox cannot ask the control plane for a new token
-// between steps, so the one it starts with must last the whole run. run names
+// between steps. So the one it starts with must last the whole run. run names
 // the kind of run, such as "a Docker run".
 func CheckTokenLasts(request runnerv1.RunRequest, timeout time.Duration, run string) error {
 	if ExpiringToken(request) && timeout > githubapp.TokenLifetime {
@@ -121,7 +121,7 @@ type Tokens struct {
 }
 
 // RunTokens are a run's tokens. Without a token of the run's own, a runner
-// uses its own GH_TOKEN from getenv, and gives its agents its own
+// uses its own GH_TOKEN from getenv. It gives its agents its own
 // JIDOKA_READ_TOKEN, if it has one. A GitHub repository the run may read that
 // came without a token is read with GH_TOKEN too, which goes to no other
 // forge.

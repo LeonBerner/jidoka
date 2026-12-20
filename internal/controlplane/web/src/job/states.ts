@@ -42,8 +42,8 @@ export function stepAndon(state: StepStateName): { state: AndonState; icon?: Luc
 
 export const stepWords: Record<StepStateName, string> = { succeeded: "Passed", approved: "Approved", held: "Held", waiting: "Waiting", running: "Running", failed: "Failed", denied: "Denied", timed_out: "Timed out", cancelled: "Cancelled", skipped: "Skipped", pending: "Pending", unknown: "" };
 
-// stepStatusText says how long the step took or has run, or, when time says
-// nothing, its state in a word.
+// stepStatusText says how long the step took or ran so far. When time says
+// nothing, it says the step's state in a word.
 export function stepStatusText(step: Pick<StepView, "state" | "kind" | "resumed" | "startedAt" | "durationMillis">, now: number, fallbackToWord = false): string {
   if (step.state === "approved") return "Approved";
   if (step.state === "denied") return "Denied";

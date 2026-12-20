@@ -150,8 +150,8 @@ function Agreement({ figures }: { figures: AgreementFigures }) {
   </span>;
 }
 
-// A home repository has none itself, so only a project without one can be chosen,
-// and a project that others name shows how many do instead. config.yaml's
+// A home repository has none itself, so only a project without one can be chosen.
+// A project that others name shows how many do instead. config.yaml's
 // projects are changed there.
 function HomeRepository({ project, projects, busy, saving, onSave }: { project: Project; projects: Project[]; busy: boolean; saving: boolean; onSave: (repository: string, home: string) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);

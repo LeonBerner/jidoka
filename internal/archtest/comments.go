@@ -29,9 +29,9 @@ func checkComments(files map[string][]byte) []string {
 	return problems
 }
 
-// commentText returns the comments of a code file as Markdown, with each
-// comment on the line it has in the file and every other line blank. A comment
-// that follows code on its line becomes a list item of its own, so that the
+// commentText returns the comments of a code file as Markdown. Each comment
+// stays on its line of the file, and every other line is blank. A comment that
+// follows code on its line becomes a list item of its own. As a result, the
 // comments on the fields of a struct do not join into one sentence. It reports
 // false for a file that is not code that people write.
 func commentText(file string, src []byte) (string, bool) {
@@ -121,13 +121,14 @@ func slashComments(src string, lines []string) {
 }
 
 // commentStart returns where a // or /* comment starts on a line of code, or
-// -1. It skips what a quote holds.
+// -1. It skips what a quote holds, and a character after a backslash, as in
+// the regular expression /^https?:\/\//.
 func commentStart(line string) int {
 	var quote byte
 	for i := 0; i+1 < len(line); i++ {
 		c := line[i]
 		switch {
-		case quote != 0 && c == '\\':
+		case c == '\\':
 			i++
 		case quote != 0:
 			if c == quote {

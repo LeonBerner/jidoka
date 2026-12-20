@@ -1036,8 +1036,8 @@ func TestListenForStepsFindsTheAddressContainersReach(t *testing.T) {
 	}
 }
 
-// A container on a network with a way out of its own can go around the proxy,
-// so allowed_hosts alone would promise more than it does.
+// A container on a network with a way out of its own can go around the proxy.
+// So allowed_hosts alone would promise more than it does.
 func TestAllowedHostsWarnOnANetworkThatIsNotInternal(t *testing.T) {
 	for internal, warns := range map[bool]bool{true: false, false: true} {
 		config := fixtureConfig()

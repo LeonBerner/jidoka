@@ -11,7 +11,7 @@ import (
 // stream needs to know to read the database again.
 type change struct {
 	job string
-	run string // the run of it that changed, or "" for a change to the job itself
+	run string // the run of it that changed, or "" for a change to the job itself.
 	// output means the run only sent output, which a job-level stream does not report.
 	output bool
 }
@@ -31,7 +31,7 @@ func newFeed() *feed {
 }
 
 // publish never blocks, and it drops nothing: a watcher keeps the distinct
-// changes it has not taken yet.
+// changes it did not take yet.
 func (f *feed) publish(c change) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

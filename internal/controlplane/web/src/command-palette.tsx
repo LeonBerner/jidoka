@@ -21,7 +21,7 @@ type CommandPaletteProps = {
 };
 
 export function CommandPalette({ open, onOpenChange, role, inbox }: CommandPaletteProps) {
-  // The palette opens from a shortcut as often as from a button, so on close
+  // The palette opens from a shortcut as often as from a button. So on close,
   // focus goes back to whatever had it, not to a trigger.
   const opener = useRef<Element | null>(null);
   useEffect(() => {
@@ -56,8 +56,8 @@ function announce(count: number, query: string) {
 function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "onOpenChange"> & { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  // The jobs it finds are the ones changed last, shown from the cache when the
-  // palette has opened before, and asked again each time it does.
+  // The jobs it finds are the ones changed last. They show from the cache when
+  // the palette opened before, and the palette asks for them again each time it opens.
   const recent = useQuery(JobService.method.listJobs, recentJobsRequest(100));
   const jobs = recent.data?.jobs ?? [];
   const jobsFailed = Boolean(errorText(recent.error));

@@ -74,8 +74,8 @@ function GateRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
-// As the design system words it, low and medium need no one and are neutral;
-// high holds the merge and is attention.
+// As the design system words it, low and medium need no one and are neutral.
+// High holds the merge and is attention.
 function HoldRisk({ job }: { job: Job }) {
   const risk = mergeGateRisk(job);
   if (!risk) return null;

@@ -13,10 +13,10 @@ import (
 )
 
 // checkFormalChecks reports each folder under ship.VerifyDir whose SKILL.md does not parse as
-// jidoka verify parses it, and each path a check covers that git does not track, or whose symbol
-// is not a top-level declaration of its Go file. A cover that is gone would never drift, so the
-// check would stop running on the code it was written for. The rule reads sync_commit only for
-// its form: CI's shallow clone has no older commit to look up.
+// jidoka verify parses it. It also reports each path that a check covers and git does not track.
+// It reports each covered symbol that is not a top-level declaration of its Go file. A cover that
+// is gone would never drift, so the check would stop running on the code it was written for. The
+// rule reads sync_commit only for its form: CI's shallow clone has no older commit to look up.
 func checkFormalChecks(files map[string][]byte) []string {
 	var problems []string
 	folders := map[string]bool{}

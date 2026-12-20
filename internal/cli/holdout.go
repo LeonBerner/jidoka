@@ -29,16 +29,16 @@ func newHoldoutCommand(options *commandOptions) *cobra.Command {
 	timeout := defaultHoldoutTimeout
 	command := &cobra.Command{
 		Use:   "holdout [--timeout DURATION] -- COMMAND [ARG...]",
-		Short: "Run the tests the replayed job added on an eval job's work and write holdout.json, inside a step",
-		Long: "In an eval job's merge gate run, fetch the pull request that merged the work of the job it replays " +
-			"($JIDOKA_REPLAY_PR) with the step's own token, copy the test files its own commits changed over the " +
-			"workspace, remove the ones they deleted, and run COMMAND from the repository's root with the files, one to " +
-			"a line, in $JIDOKA_HOLDOUT_FILES and without the step's forge token. Then write " + ship.HoldoutFile +
-			" with the files, the command, its exit code and the end of its output. A test file is a Go _test.go file " +
-			"or a file under testdata/, a Python test_*.py or *_test.py, a *.test.* or *.spec.* file, or a JavaScript " +
-			"or TypeScript file under __tests__/. With no merged pull request, or none of its tests, nothing runs. " +
-			"Outside an eval job it does nothing. It exits 0 whatever the tests do, and fails only when it cannot " +
-			"fetch the pull request or write " + ship.HoldoutFile + ".",
+		Short: "Run the tests that the replayed job added on an eval job's work and write holdout.json, inside a step",
+		Long: "Run the held-out tests in an eval job's merge gate run:\n" +
+			"  1. Fetch the pull request that merged the work of the job it replays ($JIDOKA_REPLAY_PR), with the step's own token.\n" +
+			"  2. Copy the test files that its own commits changed over the workspace, and remove the ones they deleted.\n" +
+			"  3. Run COMMAND from the repository's root, without the step's forge token. $JIDOKA_HOLDOUT_FILES holds the files, one to a line.\n" +
+			"  4. Write " + ship.HoldoutFile + " with the files, the command, its exit code and the end of its output.\n\n" +
+			"A test file is one of these: a Go _test.go file or a file under testdata/, a Python test_*.py or *_test.py, " +
+			"a *.test.* or *.spec.* file, or a JavaScript or TypeScript file under __tests__/. With no merged pull request, " +
+			"or none of its tests, nothing runs. Outside an eval job the command does nothing. It exits 0 no matter what the " +
+			"tests do. It fails only when it cannot fetch the pull request or write " + ship.HoldoutFile + ".",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			control, err := controlDirectory("holdout")
@@ -92,9 +92,10 @@ func newHoldoutCommand(options *commandOptions) *cobra.Command {
 }
 
 // holdoutCommand runs args from directory with the held-out files in
-// JIDOKA_HOLDOUT_FILES and without the step's forge token, since the tests run
-// the eval job's own code, and stops it after timeout. What it prints goes to
-// the step's log, and its end, with the token masked, to holdout.json.
+// JIDOKA_HOLDOUT_FILES. It runs them without the step's forge token, since the
+// tests run the eval job's own code. It stops the command after timeout. What
+// it prints goes to the step's log, and its end, with the token masked, to
+// holdout.json.
 func holdoutCommand(directory string, args []string, timeout time.Duration, options *commandOptions) ship.HoldoutCommand {
 	return func(ctx context.Context, files []string) (int, string) {
 		ctx, cancel := context.WithTimeout(ctx, timeout)

@@ -45,8 +45,8 @@ func RequirePostgres(t testing.TB) string {
 	return pgURL
 }
 
-// PostgresDSN creates a schema of its own in the database at pgURL, drops it
-// when the test ends, and returns a URL whose connections use it.
+// PostgresDSN creates a schema of its own in the database at pgURL and drops
+// it when the test ends. It returns a URL whose connections use the schema.
 func PostgresDSN(t testing.TB, pgURL string) string {
 	t.Helper()
 	suffix := make([]byte, 8)

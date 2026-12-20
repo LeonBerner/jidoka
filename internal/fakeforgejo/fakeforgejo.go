@@ -1,8 +1,7 @@
 // Package fakeforgejo is a Forgejo server for tests: the part of Forgejo's
 // REST API Jidoka uses, answering as Forgejo does, over state held in memory.
-// A repository may be backed by a local Git remote, which its clone_url
-// names, so pull requests read their head and base commits from what steps
-// really pushed.
+// A local Git remote, which its clone_url names, may back a repository. Then
+// pull requests read their head and base commits from what steps really pushed.
 package fakeforgejo
 
 import (
@@ -35,7 +34,7 @@ type Server struct {
 	NoJobLogs bool
 	// MaxResponseItems, when positive, is the most items one page holds, as
 	// Forgejo's MAX_RESPONSE_ITEMS setting is. A page holds 50 otherwise.
-	// Set it through Update while requests may be running.
+	// Set it through Update while requests may run.
 	MaxResponseItems int
 	SignInRequired   bool
 
@@ -208,19 +207,19 @@ func (s *Server) AddRepo(owner, name string) *Repo {
 	return repo
 }
 
-// Update changes server state while requests may be running.
+// Update changes server state while requests may run.
 func (s *Server) Update(change func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	change()
 }
 
-// Read reads server state while requests may be running.
+// Read reads server state while requests may run.
 func (s *Server) Read(read func()) { s.Update(read) }
 
-// Fail answers the next times requests whose method is method and whose path,
-// below the API root, starts with path, with status and a Forgejo error
-// message. An empty message sends no body.
+// Fail answers the next times requests with status and a Forgejo error
+// message. It matches a request whose method is method and whose path, below
+// the API root, starts with path. An empty message sends no body.
 func (s *Server) Fail(method, path string, status int, message string, times int) {
 	s.Update(func() {
 		s.failures = append(s.failures, failure{method: method, path: path, status: status, message: message, times: times})

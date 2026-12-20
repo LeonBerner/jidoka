@@ -77,11 +77,16 @@ func pipelineTriggerEdges(p Pipeline) []triggerEdge {
 }
 
 // validateTriggers checks every trigger step and on_merge entry after extends
-// resolution: target pipelines exist, trigger vars match declared child inputs
-// (without repo) and satisfy value limits, every required child input is
-// provided via non-empty trigger vars or a same-named non-empty input on the
-// parent pipeline (including across chained trigger/on_merge graphs), and the
-// combined trigger + on_merge graph is acyclic. It also records inherited
+// resolution. It checks these things:
+//   - Target pipelines exist.
+//   - Trigger vars match declared child inputs (without repo) and satisfy value
+//     limits.
+//   - Every required child input is provided via non-empty trigger vars or a
+//     same-named non-empty input on the parent pipeline. This includes chained
+//     trigger/on_merge graphs.
+//   - The combined trigger + on_merge graph is acyclic.
+//
+// It also records inherited
 // non-empty input constraints on each pipeline so ResolveVars rejects empty
 // overrides up front.
 func validateTriggers(pipelines map[string]Pipeline, names []string) error {
@@ -160,8 +165,9 @@ func validateTriggers(pipelines map[string]Pipeline, names []string) error {
 	}
 
 	// Propagate non-empty input constraints bottom-up along the acyclic trigger
-	// graph so chained inheritance (A -> B -> C) rejects empty defaults or empty
-	// vars overrides and marks optional parent inputs that cannot accept "".
+	// graph. Then chained inheritance (A -> B -> C) rejects empty defaults or
+	// empty vars overrides. It also marks optional parent inputs that cannot
+	// accept "".
 	nonEmpty := make(map[string]map[string]string, len(pipelines))
 	for _, name := range postOrder {
 		pipeline := pipelines[name]

@@ -27,7 +27,7 @@ func (s *Store) TrackerJobs(ctx context.Context, source string) ([]TrackerJob, e
 		if err != nil {
 			return err
 		}
-		// A job's newest start decides: a rerun starts again, and its issue is back in a
+		// A job's newest start decides. A rerun starts again, and its issue is back in a
 		// state the tracker is not read for until that start is delivered. A row that was
 		// dropped has an error and moved nothing.
 		started := map[string]bool{}

@@ -58,12 +58,12 @@ func AgentEnvironment(token string) ([]string, error) {
 	return []string{AgentTokenEnv + "=" + token}, nil
 }
 
-// ForAgent is a step's environment as an agent gets it: each of
-// TokenVariables holds the token of AgentTokenEnv, which only reads, and
-// AgentTokenEnv is gone, so neither git nor gh nor the agent has the token
+// ForAgent is a step's environment as an agent gets it. Each of
+// TokenVariables holds the token of AgentTokenEnv, which only reads. ForAgent
+// removes AgentTokenEnv, so neither git nor gh nor the agent has the token
 // that writes. The git credential helper reads TokenEnv, so it sends the
-// token that reads too. An environment without AgentTokenEnv, where the forge
-// could make no such token, is returned as it is.
+// token that reads too. ForAgent returns an environment without AgentTokenEnv,
+// where the forge could make no such token, as it is.
 func ForAgent(environment []string) []string {
 	agent, found := "", false
 	for _, entry := range environment {
@@ -95,12 +95,13 @@ type Readable struct {
 	Token string
 }
 
-// StepEnvironment is the forge part of a step's environment: the forge's host,
-// kind, API root and token, and a git credential helper that gives the token
-// for the repository's own host and path, the token of each repository in read
-// for that one's, and nothing else. No credential is
-// written to Git configuration, command arguments, or remote URLs. On GitHub,
-// gh's own variables are set too, so factories that call gh keep working.
+// StepEnvironment is the forge part of a step's environment. It holds the
+// forge's host, kind, API root and token, and a git credential helper. The
+// helper gives the token for the repository's own host and path, and the token
+// of each repository in read for that one's. It gives nothing else.
+// StepEnvironment writes no credential to Git configuration, command
+// arguments, or remote URLs. On GitHub, it sets gh's own variables too, so
+// factories that call gh keep working.
 func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint, read ...Readable) ([]string, error) {
 	kind := endpoint.Kind
 	granted := []grant{{repo, TokenEnv}}
@@ -139,11 +140,11 @@ func StepEnvironment(token string, repo forge.RepoRef, endpoint forge.Endpoint, 
 }
 
 // GitSettings are the git settings that give the forge token for the
-// repository's own host and path over https, and nothing else: a credential
-// helper reading JIDOKA_FORGE_TOKEN, after resets of every broader helper and
-// extra header. Steps get them as command-line config, and so does the
-// runner's own git when it fetches a checkpoint's base. repo must be one
-// ParseRepo gives back unchanged.
+// repository's own host and path over https, and nothing else. They are a
+// credential helper that reads JIDOKA_FORGE_TOKEN, after resets of every
+// broader helper and extra header. Steps get them as command-line config, and
+// so does the runner's own git when it fetches a checkpoint's base. repo must
+// be one ParseRepo gives back unchanged.
 func GitSettings(repo forge.RepoRef) [][2]string { return gitSettings([]grant{{repo, TokenEnv}}) }
 
 // grant is a repository, and the variable that holds the token for it.
@@ -175,9 +176,10 @@ func gitSettings(granted []grant) [][2]string {
 }
 
 // helper is a git credential helper that answers only for https on the host and
-// path of each granted repository, with the token in that repository's own
-// variable, so a fresh token between steps reaches it. ParseRepo allows no quote
-// in a host or path, so single quotes hold them safely.
+// path of each granted repository. It answers with the token in that
+// repository's own variable, so a fresh token between steps reaches it.
+// ParseRepo allows no quote in a host or path, so single quotes hold them
+// safely.
 func helper(granted []grant) string {
 	var pick strings.Builder
 	for _, each := range granted {

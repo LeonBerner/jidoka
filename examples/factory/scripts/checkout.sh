@@ -1,8 +1,8 @@
 #!/bin/sh
 # Clone the job's repository into the workspace and switch to the job's branch.
 # A job that is run again after a lost runner goes on from what it pushed. A
-# merge gate run switches to the pull request's head that the runs before it
-# left, $JIDOKA_HEAD_SHA, so it judges that commit and no later one.
+# merge gate run switches to $JIDOKA_HEAD_SHA, the pull request's head that the
+# runs before it left. So it judges that commit and no later one.
 set -e
 delay="${JIDOKA_CLONE_RETRY_DELAY:-2}"
 attempt=1

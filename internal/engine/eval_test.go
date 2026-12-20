@@ -73,8 +73,9 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	}
 }
 
-// evalJobWithPR runs an eval job of e until its pull request, number 42 on
-// its branch, is ready, with checks that pass and a merge gate that allows it.
+// evalJobWithPR runs an eval job of e until its pull request, number 42 on its
+// branch, is ready. The pull request has checks that pass and a merge gate that
+// allows it.
 func evalJobWithPR(t *testing.T, e *Engine) (jobstore.Job, *forgetest.Pull) {
 	t.Helper()
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
@@ -157,7 +158,7 @@ func TestOnlyAnEvalJobsPullRequestIsClosed(t *testing.T) {
 }
 
 // Only an eval job's merge gate run learns which pull request merged the work
-// of the job it replays, so the agent the eval tries never sees it. A job whose
+// of the job it replays. So the agent the eval tries never sees it. A job whose
 // pull request did not merge has none to give.
 func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 	for _, test := range []struct {
@@ -204,9 +205,10 @@ func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 	}
 }
 
-// Only an eval job's merge gate run runs held-out tests, so the control plane
-// keeps a holdout from that run alone: one from the run whose agent the eval
-// tries could be forged. A holdout no jidoka holdout could write is refused.
+// Only an eval job's merge gate run runs held-out tests. So the control plane
+// keeps a holdout from that run alone, because one from the run whose agent the
+// eval tries could be forged. A holdout no jidoka holdout could write is
+// refused.
 func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))

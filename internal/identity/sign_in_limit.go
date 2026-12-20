@@ -24,7 +24,7 @@ const (
 // reports whether it is within the limit. The limit is a token bucket in the
 // database, so it holds across every process that serves sign-in. An IPv6
 // address counts with the rest of its /64, which one subscriber usually holds
-// whole, so changing the low bits does not buy more attempts.
+// whole. So a change to the low bits does not buy more attempts.
 func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 	client = signInBucket(client)
 	now := s.now().UnixMilli()
@@ -33,8 +33,8 @@ func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 		Client: client, Now: now, Interval: interval,
 		Latest: now + int64(s.signInAttempts-1)*interval,
 	}
-	// Pruning may delete a paid-off bucket between the two statements. It is
-	// created again, as it would have been.
+	// Pruning may delete a paid-off bucket between the two statements. The
+	// loop then creates it again, and a new bucket is the same as a paid-off one.
 	for range 3 {
 		if err := s.pool.CreateSignInLimit(ctx, client); err != nil {
 			return false, err
@@ -51,7 +51,7 @@ func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 // signInBucket names the limit that counts an attempt from client: an IPv4
 // address, an IPv6 /64, or "unknown" when client is not an address. An address
 // that carries an IPv4 address, written as IPv6 or by NAT64, counts as that
-// IPv4 address, so the IPv4 clients behind NAT64 do not share one /64.
+// IPv4 address. So the IPv4 clients behind NAT64 do not share one /64.
 func signInBucket(client string) string {
 	addr, err := netip.ParseAddr(client)
 	if err != nil {

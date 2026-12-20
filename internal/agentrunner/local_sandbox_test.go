@@ -27,14 +27,14 @@ import (
 )
 
 // sandboxedRunner is a local runner with the sandbox on, set up the way
-// jidoka init lays one out: runner.yaml beside .jidoka/, which holds the
+// jidoka init lays one out. runner.yaml is beside .jidoka/, which holds the
 // token and the data directory. The user's home is home, or a fake one.
 type sandboxedRunner struct {
 	local *Local
 	home  string
 	state string
 	data  string
-	// output is where steps leave what they saw; the sandbox lets them write it.
+	// output is where steps leave what they saw. The sandbox lets them write it.
 	output string
 }
 
@@ -177,7 +177,7 @@ var httpStatusLine = regexp.MustCompile(`\n[1-5][0-9]{2}\n$`)
 func TestSandboxedStepsReachTheNetworkOverTLS(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	output := s.mustSucceed(t, "/usr/bin/git ls-remote https://github.com/git/git HEAD\ncurl -sS -o /dev/null -w '%{http_code}\\n' https://api.github.com/zen")
-	// Any HTTP status proves the TLS handshake went through; api.github.com
+	// Any HTTP status proves the TLS handshake went through. api.github.com
 	// answers 403 to unauthenticated callers on shared CI addresses.
 	if !strings.Contains(output, "\tHEAD\n") || !httpStatusLine.MatchString(output) {
 		t.Fatalf("output:\n%s", output)
@@ -202,7 +202,7 @@ func TestSandboxedMktempUsesTheRunsTemporaryDirectory(t *testing.T) {
 	}
 }
 
-// A warm workspace's setup runs in the sandbox a run's steps do: it writes
+// A warm workspace's setup runs in the sandbox a run's steps do. It writes
 // its own workspace, home and temporary files, and reads and writes nothing
 // outside them.
 func TestASandboxedSetupStaysInItsBuild(t *testing.T) {

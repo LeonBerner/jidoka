@@ -8,9 +8,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// seedFormalCheck commits state.txt, which says safe, to the remote's main
-// branch, then the formal check state, which holds that it does and was in
-// sync at that commit.
 func seedFormalCheck(t *testing.T, remote string) {
 	t.Helper()
 	seed := t.TempDir()

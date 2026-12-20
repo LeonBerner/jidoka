@@ -43,17 +43,17 @@ type RunEnded struct {
 	Handover *Handover
 	// Reviews are the people's reviews of a pull request the run merged.
 	Reviews *Reviews
-	// StepTriggers and MergeTriggers say the run has linked jobs to start: from
-	// trigger steps or for the pull request it left open, and from on_merge
-	// rules for a pull request it merged.
+	// StepTriggers and MergeTriggers say there are linked jobs for the run to start.
+	// StepTriggers are from trigger steps or for the pull request it left open.
+	// MergeTriggers are from on_merge rules for a pull request it merged.
 	StepTriggers  bool
 	MergeTriggers bool
-	// MergeGateHead is the head of the pull request the run left open, when
-	// the job's pipeline has a merge gate run and the run that ended was not
-	// one. The job's next run is then the merge gate run, which judges it.
+	// MergeGateHead is the head of the pull request the run left open. It is
+	// set when the job's pipeline has a merge gate run and the run that ended
+	// was not one. The job's next run is then the merge gate run, which judges it.
 	MergeGateHead string
 	// Retry is how the job retries after a lost runner, a failed run or a
-	// usage limit: as the pipeline the run was queued with says.
+	// usage limit. The pipeline the run was queued with says how.
 	Retry RetryPolicies
 	// Spent is what the run spent, which counts against the job's budget.
 	Spent runnerv1.Spend
@@ -67,16 +67,16 @@ type RunEnded struct {
 	UsageLimit *Limit
 	FailedStep string
 	Checkpoint bool
-	// Diagnosis is what the control plane makes of the cause the agent of a
-	// run sent to fix a failed check gave, when that cause ended the run. Nil
-	// for any other end.
+	// Diagnosis is what the control plane makes of the cause that an agent
+	// gave, when that cause ended the run. The agent is that of a run sent to
+	// fix a failed check. Nil for any other end.
 	Diagnosis *Diagnosis
 }
 
 // Diagnosis is why a failed check failed, as the agent of the run PR Steward
-// sent to fix it said, and what Jidoka does about it: watch the pull request
-// again with Watch, which runs the check again, or, with no Watch, leave the
-// pull request for a person. Message says which, and why.
+// sent to fix it said. It also says what Jidoka does about it. With Watch,
+// Jidoka watches the pull request again, which runs the check again. With no
+// Watch, it leaves the pull request for a person. Message says which, and why.
 type Diagnosis struct {
 	Cause   string
 	Watch   string
@@ -129,14 +129,14 @@ type QueueTimedOut struct {
 }
 
 // Reply is a person replying to a job, with comments for its log. A job with no
-// run going runs again at once. A job whose run is queued, running or paused at
-// a gate keeps the reply for the run that reads it, and that run goes on.
+// active run runs again at once. A job whose run is queued, running or paused
+// at a gate keeps the reply for the run that reads it. That run goes on.
 type Reply struct {
 	By string
 	// ActsFor is who By is. The job acts for them when the reply runs it again.
 	ActsFor  ActsFor
 	Comments []Comment
-	// Busy says a run of the job, or another job of its automation, is going.
+	// Busy says a run of the job, or another job of its automation, is active.
 	Busy bool
 }
 
@@ -170,7 +170,7 @@ type RunAgain struct {
 	// Budget, when set, is the job's budget from now on, in place of its
 	// pipeline's, such as a higher one after the job went over.
 	Budget *Budget
-	// Busy says a run of the job, or another job of its automation, is going.
+	// Busy says a run of the job, or another job of its automation, is active.
 	Busy bool
 }
 
@@ -252,7 +252,7 @@ type PRComments struct {
 	Answer string
 	// Retry is how often, and after how long, a bot may run the job again.
 	Retry RetryPolicy
-	// Busy says a run of the job, or another job of its automation, is going.
+	// Busy says a run of the job, or another job of its automation, is active.
 	Busy bool
 }
 
@@ -265,9 +265,9 @@ func IsPRComment(key string) bool { return strings.HasPrefix(key, prCommentPrefi
 const prCommentPrefix = "pr-comment:"
 
 // Merged is a person merging the job's pull request, Number, from Jidoka, at
-// Head, the commit the merge gate judged. The forge has merged it already, so
-// a job that has that pull request takes it whatever it is doing, and moves
-// only when Jidoka sees the merge (PRSeen), as after a merge on the forge.
+// Head, the commit the merge gate judged. The forge merged it already. So a job
+// that has that pull request takes it whatever it does. It moves only when
+// Jidoka sees the merge (PRSeen), as after a merge on the forge.
 type Merged struct {
 	By string
 	// User is the ID of the team member By acts for, or empty for a token that
@@ -289,7 +289,7 @@ type StewardRequeue struct {
 	// Check is the failed check the run is sent to fix, or nil for a merge
 	// conflict.
 	Check *FixingCheck
-	// Busy says a run of the job, or another job of its automation, is going.
+	// Busy says a run of the job, or another job of its automation, is active.
 	Busy bool
 }
 

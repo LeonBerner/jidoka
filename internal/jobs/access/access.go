@@ -1,8 +1,8 @@
 // Package access decides whether the forge lets whoever a job acts for have
-// Jidoka write to a repository, or read one for them, and which repositories a
-// person may read. Every path that makes Jidoka act, or shows what it did, asks
-// it, and it fails closed: nobody known, no linked account and no answer from the
-// forge are all a no.
+// Jidoka write to a repository, or read one for them. It also decides which
+// repositories a person may read. Every path that makes Jidoka act, or shows what
+// it did, asks it. It fails closed: nobody known, no linked account and no answer
+// from the forge are all a no.
 package access
 
 import (
@@ -55,8 +55,8 @@ type Request struct {
 	// Target is what it would be done to, for the audit log: a job's ID, an
 	// automation or an issue. Empty is the repository.
 	Target string
-	// Repeats says the request is made again and again until it is let through,
-	// as a schedule's is, so the audit log has one refusal an hour and not each.
+	// Repeats says the request comes again and again until it is let through, as
+	// a schedule's does. So the audit log has one refusal an hour and not each.
 	Repeats bool
 	// Quiet says nobody asked Jidoka for anything yet, only whether they could, so
 	// a refusal stays out of the audit log.
@@ -137,9 +137,9 @@ func (c *Checker) Check(ctx context.Context, request Request) error {
 }
 
 // Sender is whom a job acts for when the account with accountID on host asked
-// for it, by a label or a reply: the team member linked to it, or the app, when
-// it is one whose labels start jobs. Anyone else is refused. It does not ask
-// what they may do; Check does.
+// for it, by a label or a reply. That is the team member linked to it, or the
+// app, when it is one whose labels start jobs. Anyone else is refused. It does
+// not ask what they may do. Check does.
 func (c *Checker) Sender(ctx context.Context, host, accountID string, app bool, request Request) (jobs.ActsFor, error) {
 	who := "account " + accountID + " on " + host
 	switch {
@@ -255,7 +255,8 @@ func (c *Checker) judge(ctx context.Context, request Request) *Refusal {
 }
 
 // judgeAccount refuses a person whose own account on repo's forge may not write
-// to it, or not even read it when reads is set, or who has no account there.
+// to it. When reads is set, it refuses one that may not even read it. It also
+// refuses a person who has no account there.
 func (c *Checker) judgeAccount(ctx context.Context, person Person, repo string, reads bool) *Refusal {
 	needs := "write"
 	if reads {
@@ -299,7 +300,7 @@ func (c *Checker) refuse(ctx context.Context, request Request, refusal *Refusal)
 	return refusal
 }
 
-// first reports whether a repeated refusal has not been said for a while. A
+// first reports whether nobody said a repeated refusal for a while. A
 // forge that fails twice rarely words it alike, so the reason is left out.
 func (c *Checker) first(refusal *Refusal) bool {
 	return c.firstOf(refusal.Action, refusal.Target, refusal.Repo, refusal.Who, fmt.Sprint(refusal.Transient))

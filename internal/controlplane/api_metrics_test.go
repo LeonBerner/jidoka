@@ -184,7 +184,7 @@ func TestTheLeaderGaugeIsOneOnlyWhileThisProcessLeads(t *testing.T) {
 	scrapes(t, f.server, "jidoka_leader 0\n")
 }
 
-// A webhook that fails once and then takes the notice: the leader reports the
+// A webhook that fails once and then takes the notice. The leader reports the
 // row as undelivered until it is sent, and both attempts are counted.
 func TestTheOutboxReportsItsBacklogAndEachAttempt(t *testing.T) {
 	var calls atomic.Int32

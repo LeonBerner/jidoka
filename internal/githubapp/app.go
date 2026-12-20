@@ -81,9 +81,9 @@ type token struct {
 	expires time.Time
 }
 
-// ReadPermissions are what the token a run's agents get may do: read
-// everything Permissions lets a run change or read, and change nothing, so
-// GitHub refuses a push, a comment or a merge however an agent makes it.
+// ReadPermissions are what the token of a run's agents may do. It reads
+// everything that Permissions lets a run change or read, and it changes
+// nothing. So GitHub refuses every push, comment or merge that an agent makes.
 var ReadPermissions = map[string]string{
 	"contents":      "read",
 	"pull_requests": "read",
@@ -93,18 +93,19 @@ var ReadPermissions = map[string]string{
 	"actions":       "read",
 }
 
-// RerunPermissions are what the token the control plane runs a failed check
-// again with may do: run, and so also cancel, the repository's GitHub Actions
-// jobs. No run's token has them, and the app may lack them, so a token is made
-// for each rerun and Jidoka leaves the pull request for a person when GitHub
-// refuses it.
+// RerunPermissions are what a token may do when the control plane runs a
+// failed check again with it. The token can run, and so also cancel, the
+// repository's GitHub Actions jobs. No run's token has them, and the app may
+// lack them. So Jidoka makes a token for each rerun, and it leaves the pull
+// request for a person when GitHub refuses it.
 var RerunPermissions = map[string]string{"actions": "write"}
 
 // ReadCode are what the token of a repository a run may only read may do.
 // Installing the app gives every token metadata: read besides.
 var ReadCode = map[string]string{"contents": "read"}
 
-// cacheMargin is how long a cached token must still have left to be reused.
+// cacheMargin is how much life a cached token must still have for Jidoka to
+// use it again.
 const cacheMargin = 10 * time.Minute
 
 // GitHub gives an app's private key as a PKCS#1 PEM file.
@@ -213,8 +214,8 @@ func (a *App) RerunToken(ctx context.Context, repository string) (string, error)
 
 // ReadToken is a new token that reads the code of each of repositories, which
 // are owner/name with one owner, and nothing else. An app has one installation
-// for an owner, so one token serves however many of the owner's repositories a
-// run reads.
+// for an owner, so one token serves any number of the owner's repositories
+// that a run reads.
 func (a *App) ReadToken(ctx context.Context, repositories []string) (string, error) {
 	minted, err := a.mint(ctx, ReadCode, repositories...)
 	return minted.value, err
@@ -295,8 +296,8 @@ func (a *App) Installed(ctx context.Context, repository string) error {
 	if _, err := forge.ParseGitHubRepo(repository); err != nil {
 		return fmt.Errorf("%q is not a repository name like owner/name", repository)
 	}
-	// Ask GitHub every time: the app may have been removed from the
-	// repository since its installation was cached.
+	// Ask GitHub every time: the app may be gone from the repository since
+	// Jidoka cached its installation.
 	a.forget(repository)
 	_, err := a.installation(ctx, repository)
 	return err

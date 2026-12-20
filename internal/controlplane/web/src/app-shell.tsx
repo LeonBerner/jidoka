@@ -66,8 +66,8 @@ type ShellProps = {
   handle?: string;
   avatar?: string;
   onOpenPalette: () => void;
-  // signOut is unset for a person the proxy in front signed in: there is no
-  // session here to end, so they sign out at the proxy.
+  // signOut is unset for a person that the proxy in front signed in. There is
+  // no session here to end, so they sign out at the proxy.
   signOut?: SignOut;
 };
 
@@ -110,7 +110,7 @@ function NavGroupList({ group, ...link }: Pick<ShellProps, "active" | "role" | "
   </div>;
 }
 
-// Beside New job it is the icon and its keys; alone, for a viewer, it takes the row
+// Beside New job it is the icon and its keys. Alone, for a viewer, it takes the row
 // and says Search.
 function SearchButton({ alone, onOpenPalette }: { alone: boolean; onOpenPalette: () => void }) {
   const keys = <Keys keys={shortcutKeys("palette")} />;
@@ -248,12 +248,12 @@ function PhoneBar({ active, role, inboxCount }: Pick<ShellProps, "active" | "rol
 const phoneBarSpace = "pb-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] md:pb-0";
 
 // On a desk the shell holds still at the height of the window, and the page scrolls
-// in its panel; on a phone the document scrolls between the two bars.
+// in its panel. On a phone the document scrolls between the two bars.
 const frame = "flex min-h-dvh flex-col bg-background-sunken md:h-dvh md:flex-row md:overflow-hidden";
 
 // panel is the page's one raised surface. On a desk it is inset from the top
-// strip, the right and the bottom, and from the left once the sidebar hides;
-// on a phone it runs edge to edge.
+// strip, the right and the bottom, and from the left once the sidebar hides.
+// On a phone it runs edge to edge.
 const panel = "min-w-0 flex-1 bg-background-surface md:min-h-0 md:overflow-y-auto md:rounded-container md:border md:border-border-subtle md:shadow-(--shadow-low)";
 
 export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount"> & Partial<Pick<ShellProps, "inboxCount">> & { crumbs: Crumb[]; children?: ReactNode }) {

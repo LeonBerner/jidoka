@@ -362,8 +362,8 @@ test("Sign Out button disables and shows spinner while signing out", async () =>
   await eventually(() => expect(document.querySelector("[data-sign-in]")).toBeTruthy());
 });
 
-// A person the proxy in front signed in has no session here: the proxy signs
-// them in again on the next request, so they sign out at the proxy.
+// A person that the proxy in front signed in has no session here. The proxy
+// signs them in again on the next request, so they sign out at the proxy.
 test("a person the proxy signed in is offered no Sign out", async () => {
   mockApi()
     .on(c.IdentityService.method.getAuthStatus, () => c.authStatus())

@@ -1,7 +1,7 @@
-// The control plane's Connect API as a test sees it: a stand-in for fetch that
-// answers each method from the handler the test gave it, with the request
-// parsed by the method's input schema and the reply checked against its
-// output. Not a test file, so Vitest does not run it.
+// The control plane's Connect API as a test sees it: a stand-in for fetch. It
+// answers each method from the handler that the test gave it. It parses the
+// request by the method's input schema and checks the reply against its output.
+// Not a test file, so Vitest does not run it.
 //
 //   const api = mockApi()
 //     .on(JobService.method.getJob, ({ jobId }) => ({ job: job({ id: jobId }) }))
@@ -9,9 +9,9 @@
 //   ...
 //   expect(api.calls(JobService.method.cancelJob).map(call => call.wire)).toStrictEqual([{ jobId: "j_1" }]);
 //
-// A server-streaming method is answered with a stream that stays open until the
-// app closes it, so a screen that listens to one needs nothing set up. A test
-// that wants to say something on it reaches for it once the app has opened it:
+// The stand-in answers a server-streaming method with a stream that stays open
+// until the app closes it. So a screen that listens to one needs nothing set up.
+// A test that wants to say something on it reaches for it once the app opened it:
 //
 //   await eventually(() => expect(api.streams(JobService.method.watchJobs)).toHaveLength(1));
 //   api.streams(JobService.method.watchJobs)[0].push({ jobId: "j_1" });
@@ -28,16 +28,19 @@ export function connectReply(message: unknown = {}): Response {
 const statuses: Record<string, number> = { unauthenticated: 401, permission_denied: 403, not_found: 404, failed_precondition: 400, invalid_argument: 400, already_exists: 409, internal: 500 };
 
 // connectFailure answers a Connect call with an error, as the control plane
-// does: an HTTP status that follows the code, and the code and message in JSON.
+// does. It sends an HTTP status that follows the code, and the code and message
+// in JSON.
 export function connectFailure(code: string, message: string): Response {
   return new Response(JSON.stringify({ code, message }), { status: statuses[code] ?? 500, headers: { "Content-Type": "application/json" } });
 }
 
-// A call the app made: its request, parsed by the method's input schema, and the
-// message as the control plane got it, in protobuf JSON, where a field left at
-// its default is not (so a call with no reason sends no reason). Also the HTTP
-// method (a read is a GET), the address, the signal that aborts it, the name of
-// the method it was made to, and that name with its service's, as Service/Method.
+// A call the app made. It holds these:
+//   - its request, parsed by the method's input schema
+//   - the message as the control plane got it, in protobuf JSON, where a field
+//     left at its default is not (so a call with no reason sends no reason)
+//   - the HTTP method (a read is a GET), the address and the signal that aborts it
+//   - the name of the method it was made to, and that name with its service's,
+//     as Service/Method
 export type Call<I extends DescMessage = DescMessage> = { procedure: string; label: string; request: MessageShape<I>; wire: JsonObject; http: string; url: string; signal: AbortSignal | null | undefined };
 
 // A handler answers with a Response for a failure.
@@ -45,15 +48,16 @@ type Answer<O extends DescMessage> = MessageInitShape<O> | Response;
 export type Handler<I extends DescMessage, O extends DescMessage> = (request: MessageShape<I>, call: Call<I>) => Answer<O> | Promise<Answer<O>>;
 
 // Every service the app's generated clients expose, read from the generated
-// descriptors, so a service added to the API is known here without a list to keep.
+// descriptors. So this file knows a service added to the API without a list to
+// keep.
 const generated = import.meta.glob<Record<string, unknown>>("./gen/jidoka/v1/*_pb.ts", { eager: true });
 const isService = (value: unknown): value is DescService => typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "service";
 const services = Object.values(generated).flatMap(module => Object.values(module).filter(isService));
 type Known = { method: DescMethodUnary | DescMethodServerStreaming; label: string };
 const methods = new Map<string, Known>(services.flatMap(service => service.methods.filter((method): method is DescMethodUnary | DescMethodServerStreaming => method.methodKind === "unary" || method.methodKind === "server_streaming").map(method => [`/api/${service.typeName}/${method.name}`, { method, label: `${service.name}/${method.name}` }] as const)));
 
-// A frame of a Connect stream: a flag byte (2 marks the last), the length of the
-// message as four big-endian bytes, then the message as JSON.
+// A frame of a Connect stream. It has a flag byte (2 marks the last), the length
+// of the message as four big-endian bytes, then the message as JSON.
 function frame(flag: number, message: unknown): Uint8Array {
   const json = new TextEncoder().encode(JSON.stringify(message));
   const bytes = new Uint8Array(5 + json.length);
@@ -69,7 +73,7 @@ function messageOf(body: BodyInit | null | undefined): JsonObject {
   return JSON.parse(new TextDecoder().decode(bytes.subarray(5, 5 + length)));
 }
 
-// open is false once the stream has ended, failed or been closed by the app.
+// open is false once the stream ended or failed, or once the app closed it.
 export type Stream<I extends DescMessage = DescMessage, O extends DescMessage = DescMessage> = {
   call: Call<I>;
   readonly open: boolean;
@@ -79,12 +83,15 @@ export type Stream<I extends DescMessage = DescMessage, O extends DescMessage = 
 };
 
 // mockApi puts a fake control plane in place of fetch for the test. What it
-// cannot answer fails the test, naming what was asked: a call to an address
-// that is no method of any service, a request its method's schema rejects (the
-// message names the field), a handler that throws and a reply its schema
-// rejects. The app is answered with an error meanwhile, and the failure
-// surfaces on the next calls() or writes() and again when the test ends. A call
-// to a method with no handler is answered with an internal error that says which.
+// cannot answer fails the test, and the failure names what was asked:
+//   - a call to an address that is no method of any service
+//   - a request that its method's schema rejects (the message names the field)
+//   - a handler that throws
+//   - a reply that its schema rejects
+//
+// Meanwhile mockApi answers the app with an error. The failure surfaces on the
+// next calls() or writes(), and again when the test ends. mockApi answers a
+// call to a method with no handler with an internal error that says which.
 export function mockApi() {
   const handlers = new Map<DescMethodUnary, Handler<DescMessage, DescMessage>>();
   const refusals = new Map<DescMethodServerStreaming, (request: MessageShape<DescMessage>) => Response | undefined>();
@@ -196,10 +203,10 @@ export function mockApi() {
   return api;
 }
 
-// listJobsFrom answers ListJobs from every job there is, as the API does: by the
-// states and source asked for, as the board (the jobs that are not done, and
-// the latest done ones up to doneLimit) or as a page of the list, with the
-// counts and sources of the source's jobs.
+// listJobsFrom answers ListJobs from every job there is, as the API does. It
+// filters by the states and source asked for. It answers as the board or as a
+// page of the list. The board is the jobs that are not done, and the latest done
+// ones up to doneLimit. It adds the counts and sources of the source's jobs.
 //
 //   mockApi().on(JobService.method.listJobs, listJobsFrom(jobs))
 export const listJobsFrom = (jobs: Job[]): Handler<typeof ListJobsRequestSchema, typeof ListJobsResponseSchema> => ({ source, states, view, limit, offset, doneLimit }) => {

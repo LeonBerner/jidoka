@@ -280,7 +280,8 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 		return identity.GitHubProfile{}, errors.New("github token exchange returned no access_token")
 	}
 	// Access token is used strictly for the two profile requests below and
-	// immediately discarded when this function returns — never stored or logged.
+	// immediately discarded when this function returns. It is never stored or
+	// logged.
 	accessToken := tokenBody.AccessToken
 
 	// The email in GET /user is unverified, so it is ignored.

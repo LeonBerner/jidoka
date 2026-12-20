@@ -16,8 +16,9 @@ import (
 const environmentFD = "JIDOKA_ENVIRONMENT_FD"
 
 // shownEnvironment are the variables that stay where other processes can read
-// them: those the Go runtime reads before any code here runs, and the mark by
-// which a runner finds what its steps left running. None holds a secret.
+// them. The Go runtime reads all but the last before any code here runs. The
+// last is the mark by which a runner finds what its steps left running. None
+// holds a secret.
 var shownEnvironment = []string{"GODEBUG", "GOGC", "GOMAXPROCS", "GOMEMLIMIT", "GOTRACEBACK", "GORACE", "GOCOVERDIR", "JIDOKA_PROCESS_OWNER"}
 
 // HideEnvironment keeps the environment of a control plane or a runner from

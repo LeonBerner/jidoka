@@ -22,7 +22,7 @@ function Lamps({ steps }: { steps: StepView[] }) {
   </span>;
 }
 
-// The row draws its link's focus ring inside its own edges, so the ring goes
+// The row draws its link's focus ring inside its own edges. So the ring goes
 // round the whole row and the list does not cut it off.
 const rowRing = "has-[[data-job-title]:focus-visible]:outline-2 has-[[data-job-title]:focus-visible]:-outline-offset-2 has-[[data-job-title]:focus-visible]:outline-solid has-[[data-job-title]:focus-visible]:outline-(color:--focus-outline-color)";
 
@@ -41,7 +41,7 @@ type RowProps = {
   onOpen: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
 };
 
-// The title links to the job and covers the row; the pull request is a link of
+// The title links to the job and covers the row. The pull request is a link of
 // its own above it. In a narrow list a row keeps its state, title and age.
 function JobRow({ job, selected, chosen, steps, now, onOpen }: RowProps) {
   const state = jobState(job);

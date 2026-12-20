@@ -1,6 +1,6 @@
 // The inbox and the command palette, in the whole app. Everything but the jobs
-// comes from the browser tests' fixture scenarios (e2e/fixtures/), so both kinds
-// of test read the same install; the jobs are the factory's, served the way
+// comes from the browser tests' fixture scenarios (e2e/fixtures/). So both kinds
+// of test read the same install. The jobs are the factory's, served the way
 // JobService answers them.
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DescMethodUnary } from "@bufbuild/protobuf";

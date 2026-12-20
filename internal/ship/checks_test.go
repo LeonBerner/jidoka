@@ -17,7 +17,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// checksRepo makes a repository whose main branch has declared as its
+// checksRepo makes a repository whose main branch holds declared as its
 // checks.yaml, or none when declared is empty, with a job branch checked out.
 func checksRepo(t *testing.T, declared string) string {
 	t.Helper()

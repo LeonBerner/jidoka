@@ -45,9 +45,9 @@ func Receive(input io.Reader, directory string) error {
 	return os.WriteFile(filepath.Join(directory, "ready"), []byte("ready"), 0o600)
 }
 
-// accessFile holds the egress.Access of a build's clone, which the connector
-// sends to the clone's container once it starts: its password picks the run's
-// forge token. The setup that follows has an access of its own, without it.
+// accessFile holds the egress.Access of a build's clone. The connector sends it
+// to the clone's container once it starts. Its password picks the run's forge
+// token. The setup that follows has an access of its own, without it.
 const accessFile = "access"
 
 // ReceiveAccess stores the clone's access sent on stdin. It writes a new file
@@ -143,7 +143,7 @@ func useProxy(access egress.Access) error {
 // Inside runs in the agent container, whose steps reach HTTPS hosts through
 // the egress proxy. They hold placeholders for the run's tokens and for the
 // credentials in runner.yaml, which the proxy fills in. It writes the result
-// and then stays alive until the connector has read it and deletes the Job.
+// and then stays alive until the connector reads it and deletes the Job.
 func Inside(ctx context.Context, exchange, root, home string) error {
 	request, err := readPodRequest(exchange)
 	if err != nil {

@@ -82,7 +82,7 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	}
 }
 
-// No eval job has ended, so neither eval is better.
+// No eval job ended, so neither eval is better.
 func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
 	f := newFixture(t)
 	original := f.assign(t, "eval-original")

@@ -10,10 +10,10 @@ import (
 // answered, such as one on a pull request Jidoka merged.
 type Agreement struct {
 	// Agreed counts the verdicts a person bore out: they merged what it would
-	// have merged, or changed or closed what it held.
+	// merge, or changed or closed what it held.
 	Agreed int
-	// TooLoose counts the pull requests it would have merged that a person
-	// changed or closed.
+	// TooLoose counts the pull requests it would merge that a person changed or
+	// closed.
 	TooLoose int
 	// TooStrict counts the ones it held that a person merged as they were.
 	TooStrict int

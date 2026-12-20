@@ -32,8 +32,8 @@ type SavedAutomation struct {
 	// Budget and DailyBudget are as on Automation.
 	Budget      *runnerv1.Budget `json:"budget,omitempty"`
 	DailyBudget *runnerv1.Budget `json:"daily_budget,omitempty"`
-	// CreatedBy is the ID of the user the automation acts for: the person
-	// who saved it, or the owner of the token they saved it with. It is empty
+	// CreatedBy is the ID of the user the automation acts for. That is the
+	// person who saved it, or the owner of the token they saved it with. It is empty
 	// for one saved with a token made on the host.
 	CreatedBy string    `json:"created_by,omitempty"`
 	CreatedAt time.Time `json:"created_at"`

@@ -1,6 +1,6 @@
 // Package labeltracker is the tracker of a code host whose issues a person
-// hands to Jidoka with a label, such as GitHub's issues or a Forgejo's. It
-// implements tracker.Tracker once. Each host gives it a Host: the few reads
+// hands to Jidoka with a label. GitHub's issues and a Forgejo's work this way.
+// It implements tracker.Tracker once. Each host gives it a Host: the few reads
 // and writes of the host's issues that the label workflow needs.
 package labeltracker
 
@@ -52,13 +52,13 @@ type Host interface {
 	// pull requests and closed issues too: the tracker leaves them out.
 	Labelled(ctx context.Context, repo forge.RepoRef, label string, since time.Time) ([]Issue, error)
 	// NamedAt returns when each of the repository's labels took the name it
-	// has now, by Label.Key, for a host whose label events show a label by
-	// that name even from before a rename, as Forgejo's do. A host whose
+	// has now, by Label.Key. It is for a host whose label events show a label
+	// by that name even from before a rename, as Forgejo's do. A host whose
 	// events keep the name a label had then returns none.
 	NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error)
-	// TextChangedAt returns when an issue's title or body last changed, zero when
-	// neither did since it was opened, and ErrNoTextHistory on a host that does
-	// not keep it. The tracker asks after it read the text, so it learns of a
+	// TextChangedAt returns when an issue's title or body last changed. It
+	// returns zero when neither did since the issue was opened, and
+	// ErrNoTextHistory on a host that does not keep it. The tracker asks after it read the text, so it learns of a
 	// change made since.
 	TextChangedAt(ctx context.Context, repo forge.RepoRef, number int) (time.Time, error)
 	// LabelEvents lists the labels put on and taken off an issue, oldest
@@ -106,8 +106,8 @@ type Issue struct {
 
 type Label struct {
 	Name string
-	// Key is how the host's label events name the label: its ID, or its name
-	// in lower case on a host whose events carry no ID.
+	// Key is how the host's label events name the label. It is the label's ID,
+	// or its name in lower case on a host whose events carry no ID.
 	Key string
 }
 
@@ -130,7 +130,7 @@ type Comment struct {
 }
 
 // Options say which issues are Jidoka's. The adapter that owns the host sets
-// Name, Server and Connect; the rest is the caller's configuration.
+// Name, Server and Connect. The rest is the caller's configuration.
 type Options struct {
 	// Name is the tracker's job source, such as github.
 	Name string
@@ -152,8 +152,8 @@ type Options struct {
 }
 
 // Tracker is a host's issues as a tracker.Tracker. An issue is Jidoka's while
-// it is open and carries the trigger label, and who put the label on last is
-// read from the issue's label events.
+// it is open and carries the trigger label. The tracker reads who put the
+// label on last from the issue's label events.
 type Tracker struct {
 	host    Host
 	options Options
@@ -179,9 +179,9 @@ func New(host Host, options Options) (*Tracker, error) {
 
 func (t *Tracker) Name() string { return t.options.Name }
 
-// Scope is the host, as an issue's reference names it: empty on github.com,
-// whose references name no host, so each Forgejo keeps its own cursors and
-// jobs.
+// Scope is the host, as an issue's reference names it. It is empty on
+// github.com, whose references name no host. So each Forgejo keeps its own
+// cursors and jobs.
 func (t *Tracker) Scope() string {
 	if t.options.Server == forge.GitHubHost {
 		return ""
@@ -274,8 +274,8 @@ func (t *Tracker) textSince(ctx context.Context, repo forge.RepoRef, issue Issue
 	case changed.IsZero():
 		return tracker.TextSame, nil
 	// Times are whole seconds, so a change in the second the label went on may
-	// have come after it. One newer than the issue as it was read means the text
-	// in hand is an older one.
+	// be later than the label. One newer than the issue as it was read means
+	// the text in hand is an older one.
 	case !changed.Before(given.at) || changed.After(issue.UpdatedAt):
 		return tracker.TextChanged, nil
 	}
@@ -292,8 +292,8 @@ func (t *Tracker) labelled(ctx context.Context, repo forge.RepoRef, since time.T
 	}), nil
 }
 
-// labelChange is the last time a label went on or came off an issue: by is
-// who put it on, and nobody when it came off or the account is gone.
+// labelChange is the last time a label went on or came off an issue. by is
+// who put it on. It is nobody when the label came off or the account is gone.
 type labelChange struct {
 	by tracker.User
 	at time.Time

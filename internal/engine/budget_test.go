@@ -23,7 +23,7 @@ func budgetedEngine(t *testing.T, tokens int64) *Engine {
 	return e
 }
 
-// A run gets what the job's budget has left, and spends from it: a job whose
+// A run gets what is left of the job's budget, and spends from it. A job whose
 // runs spent all of it fails before its next run starts, and never retries.
 func TestARunSpendsFromItsJobsBudgetUntilNoneIsLeft(t *testing.T) {
 	e := budgetedEngine(t, 1000)
@@ -56,8 +56,8 @@ func TestARunSpendsFromItsJobsBudgetUntilNoneIsLeft(t *testing.T) {
 	}
 }
 
-// The runner caps a run at what the job's budget had left, so a run that goes
-// over it is reported against the whole budget and all the job spent.
+// The runner caps a run at what was left of the job's budget. So a run that
+// goes over it is reported against the whole budget and all the job spent.
 func TestARunOverTheJobsBudgetFailsTheJobAtOnce(t *testing.T) {
 	e := budgetedEngine(t, 1000)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -125,9 +125,9 @@ func spend(t *testing.T, e *Engine, tokens int64, cost float64) {
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}, Tokens: &tokens, Cost: &cost})
 }
 
-// A project's runs spend from its daily budget, and once today's runs have
-// spent it, a run of the project fails its job before it starts. Another
-// project's runs and yesterday's spend from nothing of it.
+// A project's runs spend from its daily budget. After today's runs spent it, a
+// run of the project fails its job before it starts. Another project's runs and
+// yesterday's spend from nothing of it.
 func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 	e := newEngine(t)
 	e.DailyBudgets = dailyBudgets(&runnerv1.Budget{USD: new(5.0)}, nil)

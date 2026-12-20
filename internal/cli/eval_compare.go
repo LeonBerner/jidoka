@@ -122,8 +122,8 @@ func perTrial(summary *jidokav1.EvalSummary, count func(*jidokav1.EvalTrial) int
 	return strings.Join(cells, " ")
 }
 
-// allowRange is the lowest and highest share of a trial's eval jobs that ended
-// that the merge gate would allow, as percentages, or - with none ended.
+// allowRange is the lowest and highest share of a trial's ended eval jobs that
+// the merge gate would allow, as percentages. It is `-` when none ended.
 func allowRange(summary *jidokav1.EvalSummary) string {
 	return shareRange(summary, func(trial *jidokav1.EvalTrial) (int32, int32) { return trial.MergeGateAllows, trial.Ended })
 }

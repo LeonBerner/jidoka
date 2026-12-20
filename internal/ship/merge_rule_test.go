@@ -17,8 +17,9 @@ import (
 )
 
 // The merge rule, searched against the real NewWatch and LookOnce. Every hand-off
-// starts a watch, and the search then looks at a fake pull request in every state
-// it can reach, trying every answer the forge can give to each call a look makes.
+// starts a watch. Then the search looks at a fake pull request in every state it
+// can reach. It tries every answer that the forge can give to each call that a
+// look makes.
 // .jidoka/verify/merge-rule/SKILL.md states the properties and the bounds.
 
 const (
@@ -95,10 +96,10 @@ type pull struct {
 // baseHead is the base branch's head, which a branch update merges in.
 const baseHead = "base"
 
-// push has a person push a commit on top of the branch that leaves its diff
-// as it was, as an empty commit does, so only its parents tell it from the
-// head under it. While a branch update lands, the branch already ends in the
-// update's commit, though no look has seen it.
+// push has a person push a commit on top of the branch. The commit leaves the
+// branch's diff as it was, as an empty commit does. So only its parents tell it
+// from the head under it. While a branch update lands, the branch already ends
+// in the update's commit, though no look saw it.
 func (p *pull) push(checks checks, merge forge.MergeState) {
 	parent := p.head
 	if p.landing {
@@ -131,7 +132,7 @@ func events(p pull) []event {
 			p.head, p.parents, p.patch, p.checks, p.merge, p.landing = updateHead(p.updates), [2]string{p.head, baseHead}, updatedEdit, noChecks, forge.MergeReady, false
 		}})
 		// A merge of the old head and the base that a person made has the
-		// parents of the update's own, so only its diff tells it apart.
+		// parents of the update's own merge. So only its diff tells it apart.
 		if p.pushes < maxPushes {
 			all = append(all, event{"a person pushes a merge of the old head and the base with edits of their own", time.Minute, func(p *pull) {
 				p.pushes++
@@ -157,9 +158,10 @@ func events(p pull) []event {
 	return all
 }
 
-// The diffs the forge shows: the reviewed edit, the same edit at other lines
-// after a branch update, the edit with a person's own added, and a tripwire
-// hit.
+// The diffs that the forge shows. codeEdit is the reviewed edit, and
+// updatedEdit is the same edit at other lines after a branch update.
+// personEdit is the edit with a person's own added, and workflowEdit is a
+// tripwire hit.
 const (
 	codeEdit     = "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-package main\n+package main // edited\n"
 	updatedEdit  = "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1,2 +1,2 @@\n-package main\n+package main // edited\n import \"os\"\n"
@@ -168,7 +170,7 @@ const (
 )
 
 // The forge's answers to the calls a look makes. An answer that has a person
-// push is last, so it can be left out once they have pushed enough.
+// push is last, so it can be left out once the person pushed enough.
 var (
 	diffAnswers   = []string{"clean", "a tripwire hit", "unreadable"}
 	mergeAnswers  = []string{"merged", "refused", "refused, then behind", "refused, then conflicting", "refused, then unknown", "refused after a person's push"}
@@ -295,8 +297,9 @@ func (f *fakePull) describe(look Look) string {
 	return text
 }
 
-// node is one state of the search: the pull request, the watch the control
-// plane keeps, the time of the look that left them, and how they came about.
+// node is one state of the search. It holds the pull request and the watch
+// that the control plane keeps. It also holds the time of the look that left
+// them, and how they came about.
 type node struct {
 	pull  pull
 	watch Watch

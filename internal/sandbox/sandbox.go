@@ -36,7 +36,7 @@ type Policy struct {
 	// Write.
 	ReadOnly []string
 	// Pinned lists directories that cannot be removed or renamed, though
-	// what is in them can change, so no read-only path below one can be
+	// what is in them can change. So no read-only path below one can be
 	// moved away and replaced.
 	Pinned []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
@@ -77,8 +77,8 @@ func (p Policy) Watch() (stop func(explain bool) string) {
 }
 
 type backend struct {
-	// launcher finds the program that applies a policy, by absolute path,
-	// and fails when it cannot sandbox this process's children that run as
+	// launcher finds the program that applies a policy, by absolute path.
+	// It fails when it cannot sandbox this process's children that run as
 	// user, or as this process's user when user is nil.
 	launcher    func(user *syscall.Credential) (string, error)
 	systemPaths func() []string
@@ -139,7 +139,7 @@ func New(options Options) (*Sandbox, error) {
 	}
 	sandbox := &Sandbox{backend: &host, launcher: launcher, home: home, write: slices.Clone(options.Write), user: options.User}
 	sandbox.read = append(host.systemPaths(), options.Read...)
-	// Resolvers read /etc/resolv.conf, which often links outside /etc.
+	// Resolvers read `/etc/resolv.conf`, which often links outside `/etc`.
 	if resolver, err := filepath.EvalSymlinks("/etc/resolv.conf"); err == nil {
 		sandbox.read = append(sandbox.read, resolver)
 	}
@@ -171,8 +171,8 @@ func New(options Options) (*Sandbox, error) {
 
 // Prepare makes the run's private temporary directory and the backend's
 // shims under root, and returns the policy for the run's steps and their
-// environment. root is the run's own directory: its steps may write all of it
-// but readOnly and the shims, which come first on PATH and stand in for
+// environment. root is the run's own directory. Its steps may write all of it
+// but readOnly and the shims. The shims come first on PATH and stand in for
 // programs. A read-only path that does not exist yet is made an empty
 // directory, so no step can make it.
 func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, []string, error) {
@@ -232,12 +232,12 @@ func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, 
 	return policy, environment, nil
 }
 
-// readable is what a run's steps may read: the system, the extra read paths,
-// every PATH entry and the install root of each program linked from one. A
-// PATH entry can never open the user's home or the run's own data directory:
-// those would expose every other file and every other run. When steps run as
-// another user, it leaves out what that user cannot reach: bwrap, which runs
-// as that user, cannot mount it, and no step could use it.
+// readable is what a run's steps may read. It is the system, the extra read
+// paths, every PATH entry and the install root of each program linked from
+// one. A PATH entry can never open the user's home or the run's own data
+// directory: those would expose every other file and every other run. When
+// steps run as another user, it leaves out what that user cannot reach.
+// bwrap, which runs as that user, cannot mount it, and no step could use it.
 func (s *Sandbox) readable(root string, path []string) []string {
 	exposes := func(directory string) bool {
 		return within(s.home, directory) || within(root, directory) ||

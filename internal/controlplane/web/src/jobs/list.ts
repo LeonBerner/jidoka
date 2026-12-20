@@ -1,4 +1,4 @@
-// The views, filters and groups of the Jobs list are each a table, so a new one
+// The views, filters and groups of the Jobs list are each a table. So a new one
 // is a row here and not a branch in the screen.
 import { JobState, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/lib/timestamp";
@@ -23,8 +23,8 @@ export function groupOf(job: Job): GroupId {
 
 type Order = (a: Job, b: Job) => number;
 
-// A job at a gate has been as it is since the wait began, any other since its
-// last change.
+// A job at a gate stayed as it is since the wait began. Any other job stayed as
+// it is since its last change.
 const since = (job: Job) => timestampMillis(job.state === JobState.WAITING ? job.gate?.waitingSince ?? job.updatedAt : job.updatedAt) || 0;
 const created = (job: Job) => timestampMillis(job.createdAt) || 0;
 const byId: Order = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -52,7 +52,7 @@ export function groupJobs(jobs: Job[]): Group[] {
     .filter(group => group.jobs.length > 0);
 }
 
-// me is who is looking.
+// me is who looks.
 export type ViewContext = { me: string };
 
 type View = { id: string; label: string; matches: (job: Job, context: ViewContext) => boolean };
@@ -136,7 +136,7 @@ export function matchesState(job: Job, { view, filters }: ListState, context: Vi
 // count is how many jobs choosing the tab shows.
 export type Tab = { id: string; label: string; count: number; saved: boolean };
 
-// A view keeps the filters that are set; a saved view brings its own.
+// A view keeps the filters that are set. A saved view brings its own.
 export function stateOfTab(id: string, state: ListState, saved: SavedView[]): ListState {
   const view = saved.find(item => item.id === id);
   if (view) return { view: view.view, filters: view.filters };

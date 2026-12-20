@@ -30,8 +30,8 @@ export const active = () => found(document.activeElement, "focused element");
 export const buttonNamed = (name: string, scope: ParentNode = document) =>
   found(queryAll<HTMLButtonElement>("button", scope).find(button => button.textContent?.trim() === name), `button named ${name}`);
 
-// What a person does. Each one runs inside act, so the page has rendered what
-// the event caused when it returns.
+// What a person does. Each one runs inside act, so the page already rendered
+// what the event caused when it returns.
 export const click = (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
 
 export const focus = (element: HTMLElement) => act(async () => { element.focus(); });
@@ -51,8 +51,8 @@ export function setValue(element: HTMLInputElement | HTMLTextAreaElement | HTMLS
 
 export const hover = (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
 
-// The app listens for hashchange, which jsdom fires a task later; it is fired inside
-// act so the page has moved on when this returns.
+// The app listens for hashchange, which jsdom fires a task later. navigate fires it
+// inside act, so the page already moved on when this returns.
 export const navigate = (hash: string) => act(async () => {
   window.location.hash = hash;
   window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -88,9 +88,10 @@ export function deferred<T = Response>() {
   return Promise.withResolvers<T>();
 }
 
-// signedOut is every time the app, put on screen with render, routed a call the
-// control plane refused for lack of a sign-in to the sign-in screen. The whole
-// app, put on screen with openApp, shows that screen itself.
+// signedOut records each call that the control plane refused for lack of a
+// sign-in. The app, put on screen with render, routed each such call to the
+// sign-in screen. The whole app, put on screen with openApp, shows that screen
+// itself.
 export const signedOut = vi.fn();
 
 function withData(element: ReactElement, client: QueryClient): ReactElement {
@@ -98,11 +99,11 @@ function withData(element: ReactElement, client: QueryClient): ReactElement {
 }
 
 // answered puts a reply in the cache before the element renders, as if the screen
-// had been open before.
+// was open before.
 export type Answered = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, reply: MessageInitShape<O>, input?: MessageInitShape<I>) => void;
 
-// Nothing is mounted, so no script runs, nothing is loaded and nothing needs to be
-// taken down: a component that asks the control plane for something renders as it
+// Nothing is mounted, so no script runs, nothing loads and nothing needs to be
+// taken down. A component that asks the control plane for something renders as it
 // does before the answer, or from what answered says the cache already holds.
 export function staticHtml(element: ReactElement, cached?: (answered: Answered) => void): string {
   const client = createQueryClient(signedOut);
@@ -123,7 +124,8 @@ export function markup(element: ReactElement): HTMLElement {
 }
 
 // The environment gives a test file one document, so what a test showed is taken
-// down when it ends: see resetDocument, which the setup file runs after every test.
+// down when it ends. See resetDocument, which the setup file runs after every
+// test.
 let page: { root: Root; of: "component" | "app" } | undefined;
 
 // The cache the components a test shows load into. It lasts until the test ends,
@@ -134,7 +136,7 @@ function ensureRoot() {
   if (!document.getElementById("root")) document.body.innerHTML = '<div id="root"></div>';
 }
 
-// Rendering again in the same test replaces the page, as new props would, and keeps
+// A second render in the same test replaces the page, as new props would. It keeps
 // what the cache holds, as moving between screens does, even after an unmount.
 export async function render(element: ReactElement) {
   if (page?.of === "app") throw new Error("render: the app is already on screen, from openApp");

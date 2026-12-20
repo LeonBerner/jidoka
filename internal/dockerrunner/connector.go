@@ -183,7 +183,7 @@ func (c Connector) startRun(env []string, args ...string) (containerProcess, err
 
 // CheckRuntime verifies that Docker is reachable and, when docker.runtime is
 // configured, that Docker reports that runtime installed. When runtime is unset
-// on Linux, it logs a note that vanilla runc is in use and mentions runsc. When
+// on Linux, it logs that vanilla runc is in use and mentions runsc. When
 // docker.network is unset, it warns that steps reach what the host reaches.
 func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 	cfg := c.Config.WithDefaults()
@@ -310,10 +310,10 @@ func ContainerName(runID string) string {
 }
 
 // BuildRunArgs assembles the hardened docker run argument list and the process
-// environment for the docker CLI. The values of configured env vars, the run's
-// placeholders and its password for the egress proxy are passed via process
-// environment with bare "-e NAME" flags so they never appear in argv. warm is
-// the line that says how the run's workspace started, or empty.
+// environment for the docker CLI. It passes the values of configured env vars,
+// the run's placeholders and its password for the egress proxy in the process
+// environment. Bare "-e NAME" flags name them, so they never appear in argv.
+// warm is the line that says how the run's workspace started, or empty.
 func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials *runner.RunCredentials, user, warm string) ([]string, []string) {
 	cfg := c.Config.WithDefaults()
 	args := []string{
@@ -489,8 +489,8 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, c
 }
 
 // runSetup runs a warm workspace's setup in root as the one step of a run in
-// a container of the run's image, hardened and on the network as a run's
-// is, with no forge token and nothing of env.
+// a container of the run's image. The container is hardened and on the network
+// as a run's is, with no forge token and nothing of env.
 func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
 	dirs, user, err := c.prepareRunDirs(root)
 	if err != nil {
@@ -503,8 +503,8 @@ func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.Run
 	return bare.run(ctx, setup, dirs, user, credentials, "", root)
 }
 
-// owner is who a container's files on the host belong to: the container's
-// user when the runner runs as root, and otherwise the runner itself (nil).
+// owner is who a container's files on the host belong to. When the runner runs
+// as root, it is the container's user. Otherwise it is the runner itself (nil).
 func (c Connector) owner() *syscall.Credential {
 	if os.Getuid() != 0 {
 		return nil
@@ -661,9 +661,9 @@ func (c Connector) prepareRunDirs(root string) (RunDirs, string, error) {
 
 // SweepOrphans removes the containers a crashed instance of this runner left
 // behind. It matches both the Jidoka management label and this connector's
-// RunnerID label, plus the jidoka- name prefix, so unrelated containers and
-// sibling runners' containers are never touched. When RunnerID is empty, it is a
-// no-op.
+// RunnerID label, plus the jidoka- name prefix. So it never touches unrelated
+// containers or the containers of sibling runners. When RunnerID is empty, it is
+// a no-op.
 func (c Connector) SweepOrphans(ctx context.Context, log io.Writer) ([]string, error) {
 	runnerID := strings.TrimSpace(c.RunnerID)
 	if runnerID == "" {

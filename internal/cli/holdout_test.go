@@ -13,9 +13,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// holdoutWorkspace makes a remote whose pull request 3 added sub/calc_test.go
-// to the commit the repository started from, and an eval job's clone of it
-// at that commit. It returns the clone and the commit.
+// holdoutWorkspace makes a remote and an eval job's clone of it. In the remote,
+// pull request 3 added sub/calc_test.go to the commit that the repository
+// started from. The clone is at that commit. It returns the clone and the
+// commit.
 func holdoutWorkspace(t *testing.T) (string, string) {
 	t.Helper()
 	origin := filepath.Join(t.TempDir(), "origin.git")
@@ -45,9 +46,9 @@ func holdoutWorkspace(t *testing.T) (string, string) {
 	return clone, base
 }
 
-// The held-out tests run the eval job's own code, so jidoka holdout runs them
-// from the repository's root without the step's forge token, names the files
-// in JIDOKA_HOLDOUT_FILES, and records a failure without failing the step.
+// The held-out tests run the eval job's own code. So jidoka holdout runs them
+// from the repository's root without the step's forge token. It names the files
+// in JIDOKA_HOLDOUT_FILES, and records a failure but does not fail the step.
 func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *testing.T) {
 	clone, base := holdoutWorkspace(t)
 	control := t.TempDir()

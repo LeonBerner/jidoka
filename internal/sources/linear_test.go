@@ -70,7 +70,7 @@ type fakeLinear struct {
 	// commentIDs are the IDs clients gave their comments. Linear refuses a second
 	// create with the same ID.
 	commentIDs map[string]bool
-	// created is called when Linear has created a comment, before it answers.
+	// created is called when Linear created a comment, before it answers.
 	created func()
 	// lostAnswers is how many comment creates Linear makes and then fails to answer.
 	lostAnswers int
@@ -553,7 +553,7 @@ func TestADelegationInHistoryOutranksTheCreator(t *testing.T) {
 
 func TestTheActorIsWhoMadeTheLatestAssignment(t *testing.T) {
 	p := newPolling(t)
-	// someone-earlier assigned it first; octo assigned it again last.
+	// someone-earlier assigned it first. octo assigned it again last.
 	p.linear.assign("again", "ENG", "octo", p.now)
 	assignments, err := p.poller.Tracker.Assignments(t.Context(), p.now.Add(-time.Minute))
 	if err != nil {
@@ -601,14 +601,14 @@ func TestAPersonalAPIKeyIsSentAsItIs(t *testing.T) {
 	}
 }
 
-// started polls until one job is going on issue a1, which octo assigned to the
+// started polls until one job runs on issue a1, which octo assigned to the
 // app.
 func (p *polling) started(t *testing.T) jobstore.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.assign)
 }
 
-// delegated polls until one job is going on issue a1, which octo delegated to the
+// delegated polls until one job runs on issue a1, which octo delegated to the
 // app.
 func (p *polling) delegated(t *testing.T) jobstore.Job {
 	t.Helper()
@@ -686,8 +686,8 @@ func TestAFailedJobMovesItsIssueBackWithTheReason(t *testing.T) {
 	}
 }
 
-// A Linear issue stays the app's while the app is its delegate or its assignee, and in progress
-// while its state is of the started type, In Review included.
+// A Linear issue stays the app's while the app is its delegate or its assignee. It stays in
+// progress while its state is of the started type, In Review included.
 func TestMovingALinearIssueAwayCancelsItsJob(t *testing.T) {
 	for _, test := range []struct {
 		name   string
