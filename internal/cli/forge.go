@@ -297,8 +297,11 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			" first, and a Screenshots section before the route shows each screen in light and dark, before and after. When $JIDOKA_ISSUE names " +
 			"the job's issue and the body does not close it yet, a line before them links it: Closes #12, or Fixes ENG-123 for " +
 			"a tracker's issue, so the issue closes when the pull request merges. Into a base that is not the default branch, " +
-			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead. When $JIDOKA_STARTED_BY " +
-			"names who started the job, the body's last line says so, and a pull request this opens is assigned to them. An eval job, the only " +
+			"where the forge ignores a closing keyword, an issue on the forge gets Part of #12 instead. When $JIDOKA_PART_OF " +
+			"names the issue the job's work is one part of, the line is Part of acme/home#12, and a closing keyword the body puts " +
+			"before that issue becomes Part of too, so no single part closes it. When $JIDOKA_STARTED_BY " +
+			"names who started the job, a line says so, and a pull request this opens is assigned to them. When " +
+			"$JIDOKA_PARENT_JOB_URL links the job that started a linked job, the body's last line links it. An eval job, the only " +
 			"job that starts from a fixed commit ($JIDOKA_BASE_SHA), gets neither screenshots nor a route, so a review or a " +
 			"merge gate that reads its pull request cannot tell which factory made the change.",
 		Args: cobra.NoArgs,
@@ -313,6 +316,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			base := os.Getenv("JIDOKA_BASE_BRANCH")
 			body = ship.AddIssue(body, os.Getenv("JIDOKA_ISSUE"), base == "" || base == originDefaultBranch(command))
+			body = ship.AddPartOf(body, os.Getenv("JIDOKA_PART_OF"))
 			// Only an eval job starts from a fixed commit. Its pull request keeps the
 			// eval blind: nothing in it says how the agent worked.
 			if os.Getenv("JIDOKA_BASE_SHA") == "" {
@@ -328,6 +332,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			}
 			starter := jobStarter()
 			body = ship.AddStarter(body, starter, os.Getenv("JIDOKA_JOB_ID"))
+			body = ship.AddParentJob(body, os.Getenv("JIDOKA_PARENT_JOB_ID"), os.Getenv("JIDOKA_PARENT_JOB_URL"))
 			branch, err := currentBranch(command)
 			if err != nil {
 				return err

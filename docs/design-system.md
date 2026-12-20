@@ -358,7 +358,10 @@ so the browser can fold its own bars away as you read.
 A job reads as runs, then steps, then what the picked step did. Under the title and its facts, the runs column lists
 every run, newest first: the latest and the one whose step is shown are open, with their steps as a timeline (state
 icon, name, agent, time), and each other run is one line that says how it ended. A merge gate run is named as one,
-and linked jobs sit under the runs. Beside them, the step panel shows the picked step: **Log**, what it printed;
+and linked jobs sit under the runs: each job the page's job started and the jobs those started, indented under the
+job that started them, with its repository when it is another, its pull request, how the pull request's checks stand
+as a state icon and words (a failed check first), and the jobs it starts later with what they wait for, or why they
+will not start. A count such as “2 of 4 merged” sits beside the heading once any of them has a pull request. Beside them, the step panel shows the picked step: **Log**, what it printed;
 **Transcript**, on a step an agent ran, the same log read as the agent's messages, its tool calls (the verb, then what
 it acted on in mono, and why a call failed under it), a call it kept repeating with the same result, and how it ended; **Changes**, the patch its run kept when it
 could not push; and **Route**, on an agent step of a run whose agent left a `route.json`, the playbook it followed and
@@ -366,7 +369,8 @@ why, the principles that changed a decision and the checks it ran, as facts rule
 the run's, so it says so and every agent step of the run shows the same one; on any other step the tab is turned
 off. A tab the picked step does not have shows its log. Until a person picks a step, the panel shows the one
 running, waiting on a person or that stopped the latest run. A decision comes before both, a gate to approve or a
-pull request held for a person, so on a phone it leads the page, and picking a step brings the panel into view. A
+pull request held for a person, and a gate before a trigger step that reads a file lists every job that approving
+starts, each with its repository, title, inputs and its whole prompt in a scrolling well, before Approve, so on a phone it leads the page, and picking a step brings the panel into view. A
 held pull request the merge gate judged has **Merge**, the panel’s primary button. It opens a dialog that says why
 the pull request waits, in Jidoka’s words, beside the merge gate’s verdict, and its **Merge pull request** stays off
 until that reason is read. A merge the forge refuses keeps the dialog open with the forge’s reason. A

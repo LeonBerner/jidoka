@@ -108,6 +108,9 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 			return err
 		}
 	}
+	if job.ParentJobID != "" && job.MergedAt == nil && next.MergedAt != nil && !job.Eval {
+		owed = append(owed, workMerged(job))
+	}
 	if logged == nil {
 		if slices.ContainsFunc(owed, func(row outbound) bool { return row.key == "" }) {
 			return fmt.Errorf("jobs: effects of job %s send messages without an event", job.ID)

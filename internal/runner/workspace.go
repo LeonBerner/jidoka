@@ -306,6 +306,12 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if request.Issue != "" {
 		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
 	}
+	if request.PartOf != "" {
+		environment = append(environment, "JIDOKA_PART_OF="+request.PartOf)
+	}
+	if request.ParentJobURL != "" {
+		environment = append(environment, "JIDOKA_PARENT_JOB_URL="+request.ParentJobURL)
+	}
 	if by := request.StartedBy; by != nil {
 		environment = append(environment, runnerv1.StartedByEnv+"="+by.Login, runnerv1.StartedByEmailEnv+"="+by.Email, runnerv1.StartedFromEnv+"="+by.From)
 	}

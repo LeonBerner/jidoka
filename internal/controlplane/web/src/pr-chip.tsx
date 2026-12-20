@@ -9,7 +9,7 @@ const states: Record<string, { icon: typeof GitPullRequest; andon?: "done" | "ca
   closed: { icon: GitPullRequestClosed, andon: "cancelled" },
 };
 
-export function PRChip({ job }: { job: Job | undefined }) {
+export function PRChip({ job }: { job: Pick<Job, "pullRequest"> | undefined }) {
   const chip = prChip(job);
   if (!chip) return null;
   const { icon: Icon, andon } = states[chip.state] || states.open;

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -212,27 +211,27 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 	return steps
 }
 
-// childJobs leaves out those the caller may not read.
+// childJobs are the jobs the job started and those they started, each after
+// the job that started it, without those the caller may not read.
 func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.ChildJob, error) {
-	children, err := s.store.ChildJobs(ctx, parentID)
+	children, err := s.linkedJobs(ctx, parentID)
 	if err != nil {
 		return nil, err
 	}
-	repos := make([]string, 0, len(children))
+	startedKeys := map[string]bool{}
 	for _, child := range children {
-		if !slices.Contains(repos, child.Repo) {
-			repos = append(repos, child.Repo)
+		key, err := s.store.RequestKey(ctx, child.ID)
+		if err != nil {
+			return nil, err
 		}
+		startedKeys[key] = true
 	}
-	readable, err := s.readable(ctx, repos)
+	members, err := s.mergers(ctx, children...)
 	if err != nil {
 		return nil, err
 	}
 	var views []*jidokav1.ChildJob
 	for _, child := range children {
-		if !readable.Has(child.Repo) {
-			continue
-		}
 		history, err := s.runs.ForJob(ctx, child.ID)
 		if err != nil {
 			return nil, err
@@ -279,6 +278,12 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 			Summary:        summary,
 			GateStep:       gateStep,
 			GateMessage:    gateMessage,
+			Repo:           child.Repo,
+			ParentId:       child.ParentJobID,
+			PullRequest:    s.pullRequestMessage(child, members),
+		}
+		if view.Later, err = s.laterJobs(ctx, child, startedKeys); err != nil {
+			return nil, err
 		}
 		held := child.State == jobs.PRReady && !waitsForChecks
 		for _, step := range buildChildSteps(s.pipelineStepsForJob(ctx, child, history), child, history, startedSteps, held) {
@@ -286,6 +291,7 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 		}
 		views = append(views, view)
 	}
+	s.addChecks(ctx, children, views)
 	return views, nil
 }
 

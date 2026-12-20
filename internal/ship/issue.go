@@ -39,3 +39,34 @@ func AddIssue(body, issue string, defaultBase bool) string {
 	}
 	return appendSection(body, line+"\n")
 }
+
+// AddPartOf ends a pull request's body with Part of and the issue in
+// $JIDOKA_PART_OF, the issue its job's work is one part of, so the forge or
+// the tracker shows the pull request on the issue and does not close it when
+// the pull request merges: the work closes it, or a person does, once every
+// part is done. A closing keyword before the issue in the body, which an agent
+// may have written, becomes Part of too, or the first part to merge would
+// close it. No issue leaves the body as it is.
+func AddPartOf(body, issue string) string {
+	if issue == "" {
+		return body
+	}
+	reference := regexp.QuoteMeta(issue) + `\b`
+	closing := regexp.MustCompile(`(?i)(^|\W)(?:` + closingKeywords + `):?(\s+)(` + reference + `)`)
+	body = closing.ReplaceAllString(body, "${1}Part of${2}${3}")
+	if regexp.MustCompile(`(?i)(^|\W)part of:?\s+` + reference).MatchString(body) {
+		return body
+	}
+	return appendSection(body, "Part of "+issue+"\n")
+}
+
+// AddParentJob ends a linked job's pull request's body with a link to the job
+// that started it, whose page lists every job and pull request of the work, so
+// a reviewer of one finds the others. No link, when the job has no parent or
+// Jidoka no public URL, leaves the body as it is.
+func AddParentJob(body, parentID, link string) string {
+	if parentID == "" || link == "" || strings.ContainsAny(link, " \t\r\n()<>[]") || strings.ContainsAny(parentID, " \t\r\n[]") {
+		return body
+	}
+	return appendSection(body, "Linked job of ["+parentID+"]("+link+"), which lists every pull request of this work.\n")
+}
