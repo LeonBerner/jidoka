@@ -28,8 +28,6 @@ type testStream struct {
 	ended    chan error
 }
 
-// h2c speaks HTTP/2 in the clear, as a runner does to a control plane at an
-// http:// address.
 var h2c = func() *http.Client {
 	var protocols http.Protocols
 	protocols.SetUnencryptedHTTP2(true)
@@ -64,7 +62,6 @@ func openStream(t *testing.T, base, token string, hello runnerv1.Hello) *testStr
 
 func (s *testStream) send(message runnerv1.RunnerMessage) {
 	s.t.Helper()
-	// A send fails after the stream ended. receive and end say why.
 	_ = s.stream.Send(&message)
 }
 
@@ -144,8 +141,6 @@ func TestAStreamSendsARunAsSoonAsOneIsQueued(t *testing.T) {
 	}
 }
 
-// Each Ready is answered with at most one run, so a runner never gets more
-// runs than it has free slots.
 func TestAStreamSendsOneRunForEachReady(t *testing.T) {
 	f := newFixture(t)
 	first, second := f.queueJob(t, "first"), f.queueJob(t, "second")
@@ -178,8 +173,6 @@ func TestAStreamCancelsAHeldRunAsSoonAsItsJobIsCancelled(t *testing.T) {
 	}
 }
 
-// A runner learns of a run it held before its stream broke through the
-// heartbeat. So a new stream stops that run too once its job is cancelled.
 func TestAStreamCancelsARunItLearnedOfFromAHeartbeat(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
@@ -216,12 +209,9 @@ func TestAStreamAcknowledgesEventsAndTheCompletion(t *testing.T) {
 		t.Fatalf("ack = %+v", ack)
 	}
 	assertJobState(t, f, *run, string(jobs.Done))
-	// The run's own end does not come back as a Cancel.
 	stream.quiet(100 * time.Millisecond)
 }
 
-// A runner that sends faster than it is answered waits, and each message is
-// still answered.
 func TestAStreamAnswersABoundedNumberOfMessagesAtOnce(t *testing.T) {
 	// SQLite has one connection, and holding it keeps every answer waiting for it.
 	db := databasetest.OpenSQLite(t)

@@ -17,7 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// An empty home clears it.
 func (f *fixture) setProjectHome(t *testing.T, repository, home string) (*jidokav1.Setup, error) {
 	t.Helper()
 	request := &jidokav1.SetProjectHomeRequest{Repository: repository, Home: home}
@@ -53,7 +52,6 @@ func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {
 	if want := map[string]string{"owner/repo": "Owner/Home", "owner/app": "Owner/Home"}; !maps.Equal(homesIn(setup), want) {
 		t.Fatalf("homes = %v, want %v", homesIn(setup), want)
 	}
-	// A run in the home reads the projects that name it, from both places.
 	if projects, err := f.server.homeProjects(t.Context(), "owner/home"); err != nil || !slices.Equal(projects, []string{"owner/app", "owner/repo"}) {
 		t.Fatalf("the projects of the home = %v, %v", projects, err)
 	}
@@ -171,9 +169,6 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 	}
 }
 
-// An agent may quote a private home repository, or a private project of the
-// same home, in a public project's pull request. So start and reload say which
-// pairs allow it.
 func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/open", "owner/closed", "owner/private-home", "owner/lost"}, map[string]config.Project{
@@ -189,7 +184,6 @@ func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
 	if len(warnings) != 2 || !strings.Contains(warnings[0], "owner/open is public") || !strings.Contains(warnings[0], "owner/private-home is private") || !strings.Contains(warnings[1], "owner/closed, another project") {
 		t.Fatalf("warnings = %q, want two about owner/open", warnings)
 	}
-	// A linked job in owner/open may read owner/closed, another project of the home.
 	access("owner/private-home", false)
 	warnings = f.server.homeWarnings(t.Context())
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "owner/open is public and owner/closed") {

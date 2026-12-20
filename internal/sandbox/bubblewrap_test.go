@@ -10,8 +10,6 @@ import (
 
 const bwrap = "/usr/bin/bwrap"
 
-// bwrapOptions splits the options bwrap gets before the command into one
-// option and its arguments each, and returns the command after "--".
 func bwrapOptions(t *testing.T, args []string) (options [][]string, command []string) {
 	t.Helper()
 	arity := map[string]int{

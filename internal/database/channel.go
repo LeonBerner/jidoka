@@ -11,22 +11,18 @@ import (
 const (
 	channelRetryFloor   = 100 * time.Millisecond
 	channelRetryCeiling = 10 * time.Second
-	// MaxPayload is the longest payload PostgreSQL's NOTIFY takes, in bytes.
+	// MaxPayload is in bytes, the limit of PostgreSQL's NOTIFY.
 	MaxPayload = 7999
 )
 
-// Channel carries short messages between the processes that share one
-// PostgreSQL database, over NOTIFY and LISTEN. A message is a wake-up: one that
-// is sent while no process listens, or while a listener's connection is lost,
-// is gone.
+// A message is only a wake-up. A message sent while no process listens, or while
+// a listener's connection is lost, is gone.
 type Channel struct {
 	db   *DB
 	name string
 }
 
-// Channel is the channel called name in the schema d works in. As a result,
-// deployments and tests that share a database in schemas of their own do not
-// hear each other. It is nil on SQLite, where one process uses the database.
+// Channel is nil on SQLite.
 func (d *DB) Channel(ctx context.Context, name string) (*Channel, error) {
 	if d.engine != Postgres {
 		return nil, nil
@@ -44,10 +40,8 @@ func (c *Channel) Send(ctx context.Context, payload string) error {
 	return err
 }
 
-// Listen calls receive with the payload of each message on the channel until
-// ctx ends, then closes stopped. It returns once it listens, so it hears every
-// message sent after it returns. It opens a connection of its own, and opens it
-// again when it is lost, calling lost with the reason each time.
+// Listen returns once it listens, so it hears every message sent after it
+// returns.
 func (c *Channel) Listen(ctx context.Context, receive func(payload string), lost func(error)) (stopped <-chan struct{}, err error) {
 	conn, err := c.listen(ctx)
 	if err != nil {

@@ -13,8 +13,6 @@ import (
 
 const stepTraceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 
-// What an agent left in usage.json, its times, token split and tool calls,
-// reaches the step's result as it was written.
 func TestAStepReportsWhatItsAgentsDid(t *testing.T) {
 	usage := `{"tokens":150,"cost":0.1,"agents":[{"name":"implement","harness":"claude","started_at":"2026-12-07T09:00:00Z","ended_at":"2026-12-07T09:05:00Z","input_tokens":120,"output_tokens":30,"tools":[{"name":"Bash","started_at":"2026-12-07T09:01:00Z","ended_at":"2026-12-07T09:02:00Z","failed":true}],"tools_dropped":2}]}`
 	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "implement", Run: `printf '%s' '` + usage + `' > "$JIDOKA_DIR/usage.json"`}))
@@ -35,8 +33,6 @@ func TestAStepReportsWhatItsAgentsDid(t *testing.T) {
 	}
 }
 
-// An agent that called many tools writes a usage.json past the 64 KiB a control file may
-// hold. The step still reports its tokens, cost and agents.
 func TestAStepWithManyToolCallsKeepsItsUsage(t *testing.T) {
 	start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	agent := func(name string) runnerv1.Agent {
@@ -75,9 +71,6 @@ func TestAStepKeepsItsTotalsWhenItsAgentsCannotBeRead(t *testing.T) {
 	}
 }
 
-// A step gets TRACEPARENT only when the control plane sent one, and an
-// inherited value never reaches a step that has none. Each step that ran says
-// when it started, and a step that was skipped says nothing.
 func TestAStepGetsItsTraceParentAndReportsWhenItStarted(t *testing.T) {
 	show := `printf '%s\n' "$TRACEPARENT" >> trace.log`
 	request := stepsRequest(

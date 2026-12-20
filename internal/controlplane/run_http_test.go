@@ -52,8 +52,7 @@ func TestCreateJobRejectsBadRequests(t *testing.T) {
 	onIssue := func(r *jidokav1.CreateJobRequest) { r.Work = &jidokav1.CreateJobRequest_IssueNumber{IssueNumber: 5} }
 	for name, test := range map[string]struct {
 		change func(*jidokav1.CreateJobRequest)
-		// says is part of the error's message, when the test pins it.
-		says string
+		says   string
 	}{
 		"no key":                       {func(r *jidokav1.CreateJobRequest) { r.Key = "" }, ""},
 		"long key":                     {func(r *jidokav1.CreateJobRequest) { r.Key = strings.Repeat("k", 201) }, ""},
@@ -99,8 +98,6 @@ func TestJobStateFollowsTheJob(t *testing.T) {
 	}
 }
 
-// A job's cost is the cost in its figures, across runs that did and did not
-// report one.
 func TestJobShowsWhatItsRunsUsed(t *testing.T) {
 	f := newFixture(t)
 	start := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)

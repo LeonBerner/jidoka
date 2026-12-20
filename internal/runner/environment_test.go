@@ -39,9 +39,6 @@ func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
 	}
 }
 
-// An eval job's clone ends at its base commit. So a step that only runs an
-// agent gets no forge token to fetch what came after. A step that also
-// pushes keeps it, and so does the agent step of a job with no fixed base.
 func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
 	jidoka := filepath.Join(t.TempDir(), "jidoka")
 	if err := os.WriteFile(jidoka, []byte("#!/bin/sh\nenv > \"$JIDOKA_DIR/$1-$2.env\"\n"), 0o700); err != nil {
@@ -75,9 +72,6 @@ func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
 	}
 }
 
-// An agent: step gets the token that only reads in place of the run's. A step
-// that also pushes keeps the run's, with the one for its agent beside it, for
-// jidoka agent to swap in. An eval job's agent gets neither.
 func TestAnAgentStepGetsTheTokenThatOnlyReads(t *testing.T) {
 	jidoka := filepath.Join(t.TempDir(), "jidoka")
 	if err := os.WriteFile(jidoka, []byte("#!/bin/sh\nenv > \"$JIDOKA_DIR/$1-$2.env\"\n"), 0o700); err != nil {
@@ -90,7 +84,6 @@ func TestAnAgentStepGetsTheTokenThatOnlyReads(t *testing.T) {
 		)
 		request.BaseSHA = base
 		root := t.TempDir()
-		// A runner's own variable never stands in for the run's.
 		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "write-token", AgentToken: "read-token", Environment: []string{"PATH=" + os.Getenv("PATH"), forgeauth.AgentTokenEnv + "=runners-own"}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
 		if err != nil {
 			t.Fatal(err)
@@ -177,8 +170,6 @@ func TestAStepGetsTheIssueItsWorkIsPartOfAndItsParentJob(t *testing.T) {
 	}
 }
 
-// Only a run the control plane gives the replayed job's pull request, an eval
-// job's merge gate run, tells its steps.
 func TestAStepGetsThePullRequestItsEvalJobReplaysOnlyWhenItsRunHasOne(t *testing.T) {
 	for number, want := range map[int]string{7: "JIDOKA_REPLAY_PR=7", 0: ""} {
 		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", ReplayPR: number}, Home: t.TempDir()}, t.TempDir())

@@ -74,8 +74,6 @@ func TestReadableAddsPathEntriesAndInstallRootsButNeverHome(t *testing.T) {
 	}
 }
 
-// A PATH entry never exposes the runner's own token or data, such as the
-// directory the jidoka binary sits in beside its .jidoka state.
 func TestReadableNeverExposesTheRunnersTokenOrData(t *testing.T) {
 	base := canonical(t, t.TempDir())
 	project := filepath.Join(base, "project")
@@ -94,9 +92,6 @@ func TestReadableNeverExposesTheRunnersTokenOrData(t *testing.T) {
 	}
 }
 
-// bwrap runs as the steps' user, and cannot mount a path that user cannot
-// reach, so a step user's sandbox leaves such a path out. The owner's bits
-// decide for the owner, even where the bits for others would let it through.
 func TestReadableLeavesOutWhatTheStepUserCannotReach(t *testing.T) {
 	base := canonical(t, t.TempDir())
 	open, closed := filepath.Join(base, "open", "tools"), filepath.Join(base, "closed", "tools")
@@ -120,8 +115,6 @@ func TestReadableLeavesOutWhatTheStepUserCannotReach(t *testing.T) {
 	}
 }
 
-// hostilePaths would change a profile or a command line were they pasted
-// into one.
 var hostilePaths = []string{
 	`/x") (allow default) ("`,
 	"/x\n(allow default)\n",

@@ -263,8 +263,6 @@ func TestLinearNeedsATokenAndATrigger(t *testing.T) {
 	t.Setenv(LinearTokenEnv, "")
 	t.Setenv(LinearClientIDEnv, "")
 	t.Setenv(LinearClientSecretEnv, "")
-	// Only the control plane signs in to Linear, so loading the file does not
-	// need the credentials. CheckCredentials asks for them.
 	loaded, err := LoadConfig(path)
 	if err != nil {
 		t.Fatalf("no token: error = %v", err)
@@ -317,7 +315,6 @@ func TestLinearClientCredentialsComeFromTheEnvironment(t *testing.T) {
 	if err := loaded.Linear.CheckCredentials(); err == nil || !strings.Contains(err.Error(), "set both") {
 		t.Fatalf("no secret: error = %v", err)
 	}
-	// A secret without an ID is as incomplete, even with a fixed token set.
 	t.Setenv(LinearClientIDEnv, "")
 	t.Setenv(LinearClientSecretEnv, "client-secret")
 	t.Setenv(LinearTokenEnv, "lin_oauth_token")
@@ -337,7 +334,6 @@ func TestLinearClientCredentialsComeFromTheEnvironment(t *testing.T) {
 	if err != nil || loaded.Linear.ClientID != "client-id" || loaded.Linear.ClientSecret != "client-secret" || !loaded.Linear.UsesClientCredentials() {
 		t.Fatalf("linear = %+v, err = %v", loaded.Linear, err)
 	}
-	// The client credentials renew themselves, so they win over a fixed token.
 	t.Setenv(LinearTokenEnv, "lin_oauth_token")
 	loaded, err = LoadConfig(path)
 	if err != nil || !loaded.Linear.UsesClientCredentials() || loaded.Linear.Token != "" {
@@ -393,7 +389,6 @@ func TestPostgresURLAndRedaction(t *testing.T) {
 	if got := RedactDatabaseURL(".jidoka/jobs.db"); got != ".jidoka/jobs.db" {
 		t.Fatalf("RedactDatabaseURL sqlite path = %q", got)
 	}
-	// Malformed URL with unescaped special characters in password must still redact cleanly.
 	malformed := "postgres://user:p@ss%ZZ#word@db.example.com:5432/jidoka?password=leak"
 	redactedMalformed := RedactDatabaseURL(malformed)
 	if strings.Contains(redactedMalformed, "p@ss") || strings.Contains(redactedMalformed, "word") || strings.Contains(redactedMalformed, "leak") {
@@ -537,7 +532,6 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("disabled github_issues = %+v, err = %v", loaded.GitHubIssues, err)
 	}
 
-	// An empty github_issues turns it on with all defaults.
 	t.Setenv(GitHubTokenEnv, " ghp_test_token ")
 	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues: {}\n")
 	loaded, err = LoadConfig(path)

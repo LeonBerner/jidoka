@@ -13,7 +13,6 @@ func failedJob(t *testing.T, log string) (*fakeforgejo.Server, forge.Check) {
 	t.Helper()
 	server, app := newServer(t)
 	pull := server.AddPull(app, "jidoka/j_1", "main")
-	// The link names the run by its number and the job by its place.
 	check := forge.Check{Name: "ci / test (push)", Link: "/owner/app/actions/runs/3/jobs/1"}
 	server.Update(func() {
 		pull.HeadSHA = "head"

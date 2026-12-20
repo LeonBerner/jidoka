@@ -17,16 +17,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// requestFrom says who sent r. peer is the address that connected. client is
-// the person's address: peer, unless peer is one of proxies.
-//
-// If peer is one of proxies, requestFrom reads client from X-Forwarded-For,
-// right to left, in place, and only as far as the client. It passes over an
-// entry that is one of proxies, since that proxy wrote the entry to its left.
-// The first entry that is not a proxy is the client. It reads nothing further
-// left, since the person could write that part. At an entry that is not an
-// address the walk stops, and the client is the last proxy it passed. If every
-// entry is a proxy, the client is the leftmost.
+// If peer is one of proxies, requestFrom reads X-Forwarded-For from right to
+// left and passes over each entry that a proxy wrote. The first entry that is not
+// a proxy is the client. It reads nothing further left, since the person can write
+// that part.
 func requestFrom(r *http.Request, proxies config.Proxies) (client, peer netip.Addr) {
 	peer = parseHop(r.RemoteAddr)
 	client = peer
@@ -55,9 +49,6 @@ func requestFrom(r *http.Request, proxies config.Proxies) (client, peer netip.Ad
 	return client, peer
 }
 
-// parseHop reads one address from X-Forwarded-For or RemoteAddr, with or
-// without a port and brackets. It returns the zero Addr for anything else. It
-// tries one parse, so an address costs no allocation.
 func parseHop(entry string) netip.Addr {
 	entry = strings.TrimSpace(entry)
 	var addr netip.Addr
@@ -78,18 +69,14 @@ func parseHop(entry string) netip.Addr {
 	return addr.Unmap().WithZone("")
 }
 
-// maxIgnoredSenders is how many senders origin names in the log, so that
-// requests from ever more addresses cannot fill it.
+// Requests from always more addresses cannot fill the log.
 const maxIgnoredSenders = 8
 
-// ignoredSenders is the senders whose X-Forwarded-For origin said that it
-// ignored, the first maxIgnoredSenders of them.
 type ignoredSenders struct {
 	mu      sync.Mutex
 	senders []netip.Addr
 }
 
-// add reports whether sender is new and there was room to remember it.
 func (s *ignoredSenders) add(sender netip.Addr) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -100,11 +87,6 @@ func (s *ignoredSenders) add(sender netip.Addr) bool {
 	return true
 }
 
-// origin is requestFrom with the server's proxies, as text, "" for an address
-// it could not read. X-Forwarded-For from a sender that is not a proxy is
-// logged with the sender, once for each of the first maxIgnoredSenders. The
-// log is there because a proxy that is missing from server.trusted_proxies
-// makes every person look like the proxy.
 func (s *Server) origin(r *http.Request) (client, peer string) {
 	proxies := s.state().config.Server.TrustedProxies
 	clientAddr, peerAddr := requestFrom(r, proxies)
@@ -114,7 +96,6 @@ func (s *Server) origin(r *http.Request) (client, peer string) {
 	return addrText(clientAddr), addrText(peerAddr)
 }
 
-// clientIP is "" when the address is unknown.
 func (s *Server) clientIP(r *http.Request) string {
 	client, _ := s.origin(r)
 	return client
@@ -127,14 +108,6 @@ func addrText(addr netip.Addr) string {
 	return addr.String()
 }
 
-// TrustedProxyWarnings warns at start about each server.trusted_proxies entry
-// that more than a proxy may connect from. Such an entry either holds an
-// address of this machine, which every process here can connect from, or is a
-// range wider than one address. own is the machine's interface addresses, from
-// net.InterfaceAddrs. A loopback entry is this machine's whether or not own
-// lists it. gateways is the machine's default gateways, from DefaultGateways.
-// Behind a port Docker publishes, every process on the host, and a step that
-// reaches the host, connects from the gateway.
 func TrustedProxyWarnings(proxies config.Proxies, own []net.Addr, gateways []netip.Addr) []string {
 	var warnings []string
 	for _, proxy := range proxies {
@@ -166,8 +139,6 @@ func gatewayIn(proxy netip.Prefix, gateways []netip.Addr) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
-// DefaultGateways reads the IPv4 default gateways from the text of Linux's
-// /proc/net/route. Anything it cannot read gives no gateway.
 func DefaultGateways(routes string) []netip.Addr {
 	var gateways []netip.Addr
 	for _, line := range strings.Split(routes, "\n") {
@@ -198,14 +169,10 @@ func ownAddressIn(proxy netip.Prefix, own []net.Addr) (netip.Addr, bool) {
 	return proxy.Addr(), proxy.Addr().IsLoopback()
 }
 
-// By retryAfter the client earns back an attempt.
 var retryAfter = strconv.Itoa(int(identity.SignInInterval.Seconds()))
 
 var errTooManyAttempts = errors.New("too many attempts; try again shortly")
 
-// allowSignIn returns errTooManyAttempts when the caller's address made too
-// many. Identity counts in the database, so the limit holds across every
-// process.
 func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
 	allowed, err := s.identity.AllowSignIn(ctx, s.clientIP(r))
 	if err != nil {

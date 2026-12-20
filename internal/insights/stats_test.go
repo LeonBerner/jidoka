@@ -157,8 +157,6 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	store.SetClock(func() time.Time { return at })
 	clock := func(hour, minute int) time.Time { return time.Date(2026, 5, 9, hour, minute, 0, 0, time.UTC) }
 
-	// Steps that ran an agent record it. Shell steps such as checkout and
-	// merge, and a revise with nothing to revise, record none.
 	agent := []runnerv1.Agent{{Name: "coder", Harness: "claude"}}
 	merged := createJob(t, store, "api:merged")
 	opened := clock(9, 30)
@@ -223,8 +221,6 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 		t.Fatalf("steps = %v, want %v", stats.Steps, want)
 	}
 
-	// Running the merged job again starts a new pull request, so the old one's
-	// times and touches no longer count.
 	at = clock(15, 0)
 	if _, err := store.Rerun(ctx, merged.ID, "alice", ""); err != nil {
 		t.Fatal(err)
@@ -232,8 +228,6 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	if stats, err = store.insights.Stats(ctx, 7, "", jobs.EveryRepo()); err != nil || stats.PRs.Opened != 1 || stats.Cycle.Merged != 0 || stats.Touches.PerPR != nil || stats.Cycle.ToMerge.Median != nil {
 		t.Fatalf("stats = %+v, err = %v", stats, err)
 	}
-	// When the rerun's new pull request merges, only the new generation's
-	// touches count. The new generation does not inherit the previous PR's reply.
 	opened2 := clock(15, 10)
 	at = clock(15, 15)
 	runTo(t, store, merged, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 9, PROpenedAt: &opened2})
@@ -256,7 +250,6 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	}
 }
 
-// A run before the range, a skipped step and a run with no agent count for nothing.
 func TestStatsAddUpTheContextEachRunStartsWith(t *testing.T) {
 	store := openStore(t)
 	agents := func(context int64) []runnerv1.Agent {
@@ -298,14 +291,12 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	// Previous month run: inside 30-day rolling window, outside May MTD.
 	at := time.Date(2026, 4, 28, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
 	april := createJob(t, store, "api:april")
 	runTo(t, store, april, jobstest.RunEnd{State: jobs.Done},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(5000), Cost: float64Ptr(1.00), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
 
-	// Early May run: inside May MTD, outside a 7-day rolling window on May 20.
 	at = time.Date(2026, 5, 2, 10, 0, 0, 0, time.UTC)
 	earlyMay := createJob(t, store, "api:early-may")
 	earlyMerged := at.Add(30 * time.Minute)
@@ -330,21 +321,16 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	runTo(t, store, unmeteredJob, jobstest.RunEnd{State: jobs.Done, PRNumber: 3, PROpenedAt: &at, MergedAt: &unmeteredMerged},
 		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(40_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}})
 
-	// 7-day stats on May 20: rolling window is May 14..20, MTD is May 1..20.
 	stats, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Rolling 7d: recent ($1.50, 50k tokens, unknown) + agyOnly ($0/unreported, 40k tokens, unknown).
-	// Merged PRs in 7d: 2 (recent + agyOnly). Reported cost per merged PR: 1.50 / 2 = 0.75.
 	if !stats.HasCost || !approx(stats.Cost, 1.50) || stats.Tokens != 90_000 || stats.CostUnknown != 2 {
 		t.Fatalf("7d spend = cost:%v hasCost:%v tokens:%d unknown:%d", stats.Cost, stats.HasCost, stats.Tokens, stats.CostUnknown)
 	}
 	if stats.CostPerMergedPR == nil || !approx(*stats.CostPerMergedPR, 0.75) {
 		t.Fatalf("7d cost_per_merged_pr = %v, want 0.75", stats.CostPerMergedPR)
 	}
-	// MTD (2026-05): earlyMay ($2.50, 10k) + recent ($1.50, 50k, unknown) + agyOnly (40k, unknown).
-	// It excludes April!
 	mtd := stats.MonthSpend
 	if mtd.Month != "2026-05" || !mtd.HasCost || !approx(mtd.Cost, 4.00) || mtd.Tokens != 100_000 || mtd.Runs != 3 || mtd.CostUnknown != 2 || mtd.MergedPRs != 3 {
 		t.Fatalf("month_spend = %+v", mtd)
@@ -352,7 +338,6 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	if mtd.CostPerMergedPR == nil || !approx(*mtd.CostPerMergedPR, 4.00/3.0) {
 		t.Fatalf("mtd cost_per_merged_pr = %v", mtd.CostPerMergedPR)
 	}
-	// Daily spend on May 19 (index 5) and May 20 (index 6).
 	if !stats.Daily[5].HasCost || !approx(stats.Daily[5].Cost, 1.50) || stats.Daily[5].CostUnknown != 1 || stats.Daily[5].Tokens != 50_000 {
 		t.Fatalf("May 19 daily = %+v", stats.Daily[5])
 	}
@@ -360,7 +345,6 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 		t.Fatalf("May 20 daily = %+v", stats.Daily[6])
 	}
 
-	// Filtering to the purely unmetered repo must NEVER report $0.00 as CostPerMergedPR.
 	unmeteredStats, err := store.insights.Stats(ctx, 7, "owner/unmetered", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
@@ -448,7 +432,6 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	if len(all.Models) != 2 {
 		t.Fatalf("models = %+v", all.Models)
 	}
-	// Claude ran 4 steps (implement x3, revise x1) across 4 runs. Gemini ran 2 steps across 2 runs.
 	gotClaude := all.Models[0]
 	gotGemini := all.Models[1]
 	if gotClaude.Harness != "claude" || gotClaude.Model != "claude-opus-5-5" || gotClaude.Steps != 4 || gotClaude.Runs != 4 || gotClaude.Passed != 3 || gotClaude.Failed != 1 {
@@ -457,14 +440,12 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	if gotClaude.PassRate == nil || !approx(*gotClaude.PassRate, 0.75) {
 		t.Fatalf("claude pass_rate = %v", gotClaude.PassRate)
 	}
-	// Jobs touching Claude: tA1 (opened+merged, 2 touches, reworked), tA2 (opened, not merged, reworked), tB1 (opened+merged, 0 touches, not reworked).
 	if gotClaude.OpenedPRs != 3 || gotClaude.MergedPRs != 2 || gotClaude.MergeRate == nil || !approx(*gotClaude.MergeRate, 2.0/3.0) {
 		t.Fatalf("claude prs = %+v", gotClaude)
 	}
 	if gotClaude.TouchesPerPR == nil || !approx(*gotClaude.TouchesPerPR, 1.0) || gotClaude.ReworkRate == nil || !approx(*gotClaude.ReworkRate, 2.0/3.0) {
 		t.Fatalf("claude touches/rework = %v / %v", gotClaude.TouchesPerPR, gotClaude.ReworkRate)
 	}
-	// Claude costs: [0.10, 0.20, 0.40, 0.80] -> total 1.50, nearest-rank median = 0.20.
 	if !gotClaude.HasCost || !approx(gotClaude.Cost, 1.50) || gotClaude.MedianCost == nil || !approx(*gotClaude.MedianCost, 0.20) || gotClaude.Tokens != 38_000 || gotClaude.CostUnknown != 0 {
 		t.Fatalf("claude spend = %+v", gotClaude)
 	}
@@ -475,12 +456,10 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	if gotGemini.HasCost || gotGemini.Cost != 0 || gotGemini.MedianCost != nil || gotGemini.CostUnknown != 2 || gotGemini.Tokens != 37_000 {
 		t.Fatalf("gemini spend = %+v", gotGemini)
 	}
-	// Gemini durations: [30000, 45000] -> nearest-rank median = 30000.
 	if gotGemini.DurationMillis.Median == nil || *gotGemini.DurationMillis.Median != 30_000 {
 		t.Fatalf("gemini duration = %+v", gotGemini.DurationMillis)
 	}
 
-	// ModelSteps ordered by pipeline order: implement (claude, gemini), review (gemini), revise (claude).
 	if len(all.ModelSteps) != 4 ||
 		all.ModelSteps[0].Step != "implement" || all.ModelSteps[0].Harness != "claude" || all.ModelSteps[0].Steps != 3 ||
 		all.ModelSteps[1].Step != "implement" || all.ModelSteps[1].Harness != "agy" || all.ModelSteps[1].Steps != 1 ||
@@ -505,7 +484,6 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 		t.Fatalf("api repo = %+v", apiRepo)
 	}
 
-	// Repositories stays unfiltered.
 	filtered, err := store.insights.Stats(ctx, 7, "owner/app", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
@@ -553,7 +531,6 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		return updated
 	}
 
-	// Job outside the 7-day window (created, retried, and merged on May 1): must be excluded.
 	at := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
 	oldReq := request("api:old-steward")
@@ -644,7 +621,6 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 		t.Fatalf("api steward = %+v, want {Retries:1 Rescued:1}", apiStats.Steward)
 	}
 
-	// Whoever may read one repository sees its figures, and never another's.
 	mine, err := store.insights.Stats(ctx, 7, "", jobs.OnlyRepos("owner/api"))
 	if err != nil {
 		t.Fatal(err)
@@ -672,7 +648,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		return tk
 	}
 
-	// Old job outside 7-day window, inside 30-day window.
 	at := time.Date(2026, 6, 1, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
 	oldMerged := at.Add(15 * time.Minute)
@@ -688,12 +663,10 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 
 	at = time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
 
-	// No merge-gate verdict recorded: excluded from evaluated count.
 	noGate := createInRepo("api:mg-none", "owner/app")
 	noGateMerged := at.Add(10 * time.Minute)
 	runTo(t, store, noGate, jobstest.RunEnd{State: jobs.Done, PRNumber: 2, PROpenedAt: &at, MergedAt: &noGateMerged})
 
-	// 1. Approved + low risk + merged with zero human reviews -> auto_merged.
 	autoMerged := createInRepo("api:mg-auto", "owner/app")
 	t1Merged := at.Add(20 * time.Minute)
 	runTo(t, store, autoMerged, jobstest.RunEnd{
@@ -705,7 +678,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	})
 	mergeBy(t, store, autoMerged, jobs.MergedByJidoka, t1Merged)
 
-	// 2. Approved + low risk + merged with a human review (such as in observe mode) -> approved, not auto_merged.
 	reviewedApproved := createInRepo("api:mg-observed", "owner/app")
 	t2Reviewed := at.Add(25 * time.Minute)
 	t2Merged := at.Add(30 * time.Minute)
@@ -718,7 +690,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Low-risk refactor."},
 	})
 
-	// 3. Approved + low risk + still open -> approved, not auto_merged.
 	openApproved := createInRepo("api:mg-open", "owner/app")
 	runTo(t, store, openApproved, jobstest.RunEnd{
 		State:      jobs.PRReady,
@@ -727,7 +698,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Waiting on CI."},
 	})
 
-	// 4. Approved decision but medium risk -> held_policy, not approved.
 	mediumApproved := createInRepo("api:mg-med-approve", "owner/app")
 	runTo(t, store, mediumApproved, jobstest.RunEnd{
 		State:      jobs.PRReady,
@@ -736,7 +706,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "medium", Reason: "Changes API response schema."},
 	})
 
-	// 5. Human review + high risk (policy) -> held_policy.
 	highPolicy := createInRepo("api:mg-high-policy", "owner/app")
 	runTo(t, store, highPolicy, jobstest.RunEnd{
 		State:      jobs.PRReady,
@@ -745,7 +714,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		MergeGate:  &jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Alters authentication flow."},
 	})
 
-	// 6. Human review + medium risk + Tripwire prefix -> held_tripwire.
 	medTripwire := createInRepo("api:mg-med-tripwire", "owner/app")
 	runTo(t, store, medTripwire, jobstest.RunEnd{
 		State:      jobs.PRReady,
@@ -754,7 +722,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		MergeGate:  &jobs.MergeGate{Decision: "human_review", Risk: "medium", Reason: "Tripwire: modified .github/workflows/ci.yml"},
 	})
 
-	// 7. Separate repo: human review + low risk + Tripwire prefix -> held_tripwire + low_risk.
 	apiTripwire := createInRepo("api:mg-api-tripwire", "owner/api")
 	runTo(t, store, apiTripwire, jobstest.RunEnd{
 		State:      jobs.PRReady,
@@ -763,7 +730,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		MergeGate:  &jobs.MergeGate{Decision: "human_review", Risk: "low", Reason: "Tripwire: touched deploy manifest"},
 	})
 
-	// 8. Separate repo: approved + low risk + merged by Jidoka with 0 reviews -> auto_merged.
 	apiAuto := createInRepo("api:mg-api-auto", "owner/api")
 	runTo(t, store, apiAuto, jobstest.RunEnd{
 		State:      jobs.PRReady,
@@ -828,7 +794,6 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		t.Fatalf("owner/api 7d merge_gate = %+v, want %+v", api7.MergeGate, wantAPI7)
 	}
 
-	// Unfiltered 30-day window includes the June 1 job.
 	all30, err := store.insights.Stats(ctx, 30, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)

@@ -1,4 +1,3 @@
-// Package e2e proves the whole run path with fake claude and gh commands and a local Git remote.
 package e2e
 
 import (
@@ -49,12 +48,9 @@ type system struct {
 	log       *lockedBuffer
 	runnerLog *lockedBuffer
 	address   string
-	// replicas are the API processes behind address, when apiReplicasEnv runs
-	// more than one process.
-	replicas []string
-	// restart stops the control plane and starts a new one on the same database.
-	restart func(t *testing.T)
-	token   string
+	replicas  []string
+	restart   func(t *testing.T)
+	token     string
 }
 
 type lockedBuffer struct {
@@ -75,24 +71,15 @@ func (b *lockedBuffer) String() string {
 }
 
 type options struct {
-	// claude is the fake claude command that the shipped pipelines run.
-	claude func(output string) string
-	// factory, when set, adds files to the factory before it is loaded.
-	factory func(t *testing.T, directory string)
-	// github is added to the github section of config.yaml.
-	github string
-	// projects, when set, replaces the projects section of config.yaml, which
-	// lets owner/repo auto-merge.
-	projects string
-	// config is added to the end of config.yaml.
-	config string
-	// repositories, when set, replaces github.repositories, [owner/repo].
+	claude       func(output string) string
+	factory      func(t *testing.T, directory string)
+	github       string
+	projects     string
+	config       string
 	repositories string
-	// slots is how many runs the runner takes at once, one when unset.
-	slots int
-	warm  bool
-	// runner, when set, replaces the env line of runner.yaml.
-	runner string
+	slots        int
+	warm         bool
+	runner       string
 }
 
 func git(t *testing.T, directory string, args ...string) string {
@@ -129,11 +116,6 @@ func newRemote(t *testing.T) string {
 	return remote
 }
 
-// fakeLaterSteps is what the fake claude does after the implement step.
-// scripts/publish.sh opens the pull request with jidoka pr open, through the
-// GitHub forge to the fake gh. The agent reads it with gh itself, as a user's
-// own factory's may, with the token that only reads. The merge step is the
-// real jidoka merge, which hands the pull request to the control plane.
 func fakeLaterSteps(output string) string {
 	return `case "$*" in
 *"Your step is to review the change"*)
@@ -168,9 +150,6 @@ esac
 `
 }
 
-// claudeScript cannot ask which database to use, so it picks one, says so in
-// assumptions.md and commits. It takes its playbook from the router the run
-// carries, so a run without the router at that path writes no valid route.
 func claudeScript(output string) string {
 	return `#!/bin/sh
 ` + fakeLaterSteps(output) + `env > ` + output + `/env
@@ -187,9 +166,6 @@ echo '{"type":"result","subtype":"success","num_turns":2,"duration_ms":1000,"tot
 `
 }
 
-// pathWithoutACP is PATH without the directories that hold claude-agent-acp,
-// so a step runs the fake claude on PATH, not Claude Code through its ACP
-// adapter.
 func pathWithoutACP() string {
 	var kept []string
 	for _, directory := range filepath.SplitList(os.Getenv("PATH")) {
@@ -224,9 +200,6 @@ func start(t *testing.T) *system {
 	return startWith(t, options{claude: claudeScript})
 }
 
-// outside is what lies outside Jidoka for a control plane and its runner. It
-// holds a fake claude and gh on PATH, a local Git remote, and the factory
-// directory.
 type outside struct {
 	root, output, remote string
 	github               *fakegh.GitHub
@@ -276,7 +249,6 @@ func (o outside) writeRunnerConfig(t *testing.T, address, token string) string {
 	return runnerPath
 }
 
-// runRunner returns the runner's data directory, its log and its result.
 func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, *lockedBuffer, <-chan error) {
 	t.Helper()
 	runnerConfig, err := config.LoadRunner(o.writeRunnerConfig(t, address, token))
@@ -288,8 +260,6 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 		t.Fatal(err)
 	}
 	local.Jidoka = filepath.Join(jidokaBin, "jidoka")
-	// A warm workspace's clone comes from the test's remote, as gh repo
-	// clone's does.
 	if warm := local.WarmStore(); warm != nil {
 		warm.CloneFrom("https://github.com/owner/repo.git", o.remote)
 	}
@@ -395,8 +365,6 @@ func (s *system) createJobRecordWithPipeline(t *testing.T, pipeline string) jobs
 	return job
 }
 
-// installReviewPipeline adds an opt-in pipeline extending default with the
-// shipped review and revise steps and a review-enforcing merge step.
 func installReviewPipeline(t *testing.T, directory string) {
 	t.Helper()
 	writeFile(t, filepath.Join(directory, "pipelines/with-review.yaml"), `description: Default steps with review and revise.
@@ -419,10 +387,6 @@ steps:
 `, 0o600)
 }
 
-// waitForState waits until a job is in the wanted state. It waits as long
-// as the test binary may run, not a fixed time, so a slow machine only makes it
-// slower. It fails at once when the job ends in another final state, so a
-// broken run does not wait out the deadline.
 func (s *system) waitForState(t *testing.T, id string, want jobs.State) jobstore.Job {
 	t.Helper()
 	deadline := waitDeadline(t)
@@ -530,9 +494,6 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if figures, err := insights.New(s.store, s.runs).JobFigures(t.Context(), created.Id); err != nil || !figures.Merged {
 		t.Fatalf("a job that merged its own PR was not counted as merged: %+v, %v", figures, err)
 	}
-	// scripts/publish.sh, not the agent, created the pull request once against
-	// the default branch, with the step's token. The agent read with the token
-	// that only reads, which the runner's JIDOKA_READ_TOKEN stands behind.
 	var creates []string
 	calls, tokens := s.github.Calls(), s.github.Tokens()
 	createdWith, agentRead := "", strings.TrimSpace(s.read(t, "publish-agent-token"))
@@ -554,7 +515,6 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if title := s.github.PRTitle(7); title != "Use Postgres" {
 		t.Fatalf("PR title = %q", title)
 	}
-	// The agent's own gh reached the forge with the token it holds.
 	if index := slices.IndexFunc(calls, func(call string) bool { return strings.HasPrefix(call, "pr view "+finished.Branch()) }); index < 0 || tokens[index] != agentRead {
 		t.Fatalf("the agent's gh pr view went out as call %d of %q with %q", index, calls, tokens)
 	}
@@ -613,10 +573,6 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 	}
 }
 
-// In an opt-in review pipeline, a clean review runs no revise agent. A review
-// that asks for a revision gets a fresh review after the fixes. Only the
-// review in the merge gate run, of the pull request's head, decides the merge.
-// The reviser marking its own fixes addressed is not enough.
 func TestARevisedChangeMergesOnlyAfterAFreshReview(t *testing.T) {
 	for _, test := range []struct {
 		name, verdicts string
@@ -674,8 +630,6 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 		got, err := s.store.Job(t.Context(), job.ID)
 		return err == nil && got.Retried[jobs.ChecksFailed] == 1
 	})
-	// Once the steward follow-up run starts, after the first run and its merge
-	// gate run, turn CI green so the updated PR merges.
 	eventually(t, "the steward's run to start", func() bool {
 		runs, err := s.runs.ForJob(t.Context(), job.ID)
 		return err == nil && len(runs) >= 3 && runs[2].StartedAt != nil
@@ -728,8 +682,6 @@ func TestTheRunnerIsFreeWhileChecksRun(t *testing.T) {
 	}
 }
 
-// The change is saved as a patch the job page links to, because the workspace is
-// removed, so the work is not lost.
 func TestARejectedPushFailsTheJob(t *testing.T) {
 	s := startWith(t, options{claude: func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + "cat > /dev/null\necho postgres > database.txt\ngit add database.txt\ngit commit --quiet -m 'Use Postgres'\n"
@@ -772,7 +724,6 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 	if !strings.Contains(string(patch), "Subject: [PATCH] Use Postgres") || !strings.Contains(string(patch), "+postgres") || patchResponse.Msg.FileName != job.ID+".patch" {
 		t.Fatalf("patch %q:\n%s", patchResponse.Msg.FileName, patch)
 	}
-	// The patch applies to the base branch with git am, which is the advice.
 	clone := t.TempDir()
 	git(t, clone, "clone", "--quiet", s.remote, ".")
 	writeFile(t, filepath.Join(clone, "change.patch"), string(patch), 0o600)

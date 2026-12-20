@@ -10,15 +10,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
-// The statements identity runs are written once in queries/*.sql and generated
-// for each engine by sqlc. postgresdb aliases sqlitedb's types, so one interface
-// fits both packages and no store method branches on the engine. The names
-// below come from sqlitedb only because it is the package the others alias.
 type (
-	// queries is every statement identity runs, on one engine's database.
 	queries = sqlitedb.Querier
-	// conn is what the generated queries run on: a pool or a transaction.
-	conn = sqlitedb.DBTX
+	conn    = sqlitedb.DBTX
 )
 
 func bind(engine database.Engine) func(conn) queries {
@@ -28,8 +22,6 @@ func bind(engine database.Engine) func(conn) queries {
 	return func(c conn) queries { return sqlitedb.New(c) }
 }
 
-// transaction is the generated queries on one transaction. raw is the same
-// transaction, for the Runners port.
 type transaction struct {
 	queries
 	raw *sql.Tx
@@ -44,7 +36,6 @@ func found(err error) error {
 
 func orNull(value string) sql.NullString { return sql.NullString{String: value, Valid: value != ""} }
 
-// parseStamp is for a column that is never NULL.
 func parseStamp(value string) time.Time {
 	return *database.ParseTime(sql.NullString{String: value, Valid: true})
 }

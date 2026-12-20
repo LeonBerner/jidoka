@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// startSteps starts a system whose ship pipeline clones, builds, runs the test
-// command given, and checks what the test left in the workspace.
 func startSteps(t *testing.T, test string) (*system, jobstore.Job) {
 	t.Helper()
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
@@ -57,9 +55,6 @@ func TestStepsRunInOrderInOneWorkspace(t *testing.T) {
 	}
 }
 
-// The local runner reaches the control plane over one stream, which Serve
-// holds open over HTTP/2 in the clear. Docker and Kubernetes runners use the
-// same daemon.
 func TestTheLocalRunnerTalksToTheControlPlaneOverAStream(t *testing.T) {
 	s, job := startSteps(t, "echo tested > tested.txt")
 	s.waitForState(t, job.ID, jobs.Done)

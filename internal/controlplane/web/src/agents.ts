@@ -3,7 +3,6 @@ import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 
 const harnesses: Record<string, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", pi: "Pi" };
 
-// harnessLabel names a harness as its log's start line does.
 export function harnessLabel(harness = ""): string {
   const program = /^acp:(.+)$/.exec(harness)?.[1];
   if (program) return `${program} (ACP)`;
@@ -22,8 +21,7 @@ export function labelList(labels: readonly string[] = []): string {
   return `${labels.length === 1 ? "label" : "labels"} ${joined}`;
 }
 
-// Weakest first, with the names runner.yaml uses. Every runner gives none, so no run
-// waits for it.
+// Every runner gives none, so no run waits for it.
 const isolations: Partial<Record<Isolation, { name: string; inSentence: string }>> = {
   [Isolation.NONE]: { name: "none", inSentence: "" },
   [Isolation.PROCESS]: { name: "process", inSentence: "process isolation" },
@@ -41,19 +39,16 @@ export function isolationNeed(isolation = Isolation.UNSPECIFIED): string {
   return name ? `at least ${name}` : "";
 }
 
-// runnerNeeds names what queued runs wait for and no online runner has.
 export function runnerNeeds(harnesses: readonly string[] = [], labels: readonly string[] = [], isolation = Isolation.UNSPECIFIED): string {
   return [harnessList(harnesses), labelList(labels), isolationNeed(isolation)].filter(Boolean).join(" and ");
 }
 
-// AgentChoice is what an agent runs on. Most agents leave the effort and advisor out.
 export type AgentChoice = Pick<AgentRef, "harness" | "model"> & Partial<Pick<AgentRef, "effort" | "advisor">>;
 
 export function agentOptions({ effort, advisor }: Partial<Pick<AgentRef, "effort" | "advisor">>): string[] {
   return [effort, advisor && `advisor ${advisor}`].filter(option => !!option) as string[];
 }
 
-// agentSummary reads "claude-opus-5-5 · high · advisor opus".
 export function agentSummary(agent: AgentChoice, unnamed = `${harnessLabel(agent.harness)} default`): string {
   return [agent.model || unnamed, ...agentOptions(agent)].join(" · ");
 }

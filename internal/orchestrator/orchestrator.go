@@ -1,6 +1,4 @@
 // Package orchestrator is the port that starts jobs, signals them and cancels them.
-// The engine's durable orchestrator, which runs each job as a DBOS workflow, is its
-// adapter, and the modules that call it never see the workflows.
 package orchestrator
 
 import (
@@ -10,10 +8,8 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// Orchestrator moves jobs through their pipelines. Every module outside the
-// adapter starts, signals and cancels a job through it, never through the jobs
-// store. What the adapter learns for itself, a run's result, a pull request's
-// checks and merge, and a gate's timeout, does not pass through the port.
+// Orchestrator is the only way that modules outside the adapter start, signal
+// and cancel a job. They never go through the jobs store.
 type Orchestrator interface {
 	// Start creates the job and starts it, once per source key. It returns false
 	// and the existing job when the key already has one.
@@ -24,10 +20,8 @@ type Orchestrator interface {
 	Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error)
 }
 
-// Signal is one of ApproveGate, DenyGate, Rerun, Reply and Merged.
 type Signal interface{ signal() }
 
-// ApproveGate lets a job waiting at a gate go on, from NextStep.
 type ApproveGate struct {
 	By, Reason, NextStep string
 	// ActsFor is who By is, whom the forge must let write to the repository.
@@ -36,8 +30,7 @@ type ApproveGate struct {
 
 type DenyGate struct {
 	By, Reason string
-	// ActsFor is as in ApproveGate.
-	ActsFor jobs.ActsFor
+	ActsFor    jobs.ActsFor
 }
 
 // Rerun runs a job again on its branch: from the first step, or from FromStep
@@ -45,8 +38,7 @@ type DenyGate struct {
 // through that the push guard held at FromStep. Budget, when set, is the
 // job's budget from then on, in place of its pipeline's.
 type Rerun struct {
-	By, FromStep string
-	// ActsFor is as in ApproveGate. The job acts for them from then on.
+	By, FromStep  string
 	ActsFor       jobs.ActsFor
 	AllowHeldPush bool
 	Budget        *jobs.Budget
@@ -56,24 +48,16 @@ type Rerun struct {
 // job with no active run runs again at once. An active run goes on, and when it
 // ends the job runs again instead of ending.
 type Reply struct {
-	By string
-	// ActsFor is as in ApproveGate. The job acts for them when the reply runs it
-	// again.
+	By       string
 	ActsFor  jobs.ActsFor
 	Comments []jobs.Comment
 }
 
-// Merged tells a job that a person merged its pull request, Number, from
-// Jidoka, at Head. The job's workflow then sees the merge and ends the job, as
-// it would after a merge on the forge. The merge already happened, so nothing
-// about who merged it is checked: the caller does that before it merges.
+// Merged tells a job that a person merged its pull request from Jidoka. Nothing
+// about who merged it is checked here: the caller does that before it merges.
 type Merged struct {
-	By string
-	// User is the ID of the team member By acts for, or empty for a token that
-	// acts for no one.
-	User string
-	// Login is that member's login on the pull request's forge, or empty when
-	// they have no linked account there.
+	By     string
+	User   string
 	Login  string
 	Number int
 	Head   string

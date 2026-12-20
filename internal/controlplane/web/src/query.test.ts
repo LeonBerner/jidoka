@@ -35,7 +35,6 @@ test("Jobs, a job and back shows the Jobs from the cache at once, and asks for t
   expect(rows()[0]).toContain("Center the toasts");
   expect(listed(api), "the list is asked for once").toHaveLength(1);
 
-  // Jobs leaves the screen, but not the cache.
   await click(query('a[href="#/jobs/j_1"]'));
   await eventually(() => expect(query("h1").textContent).toBe("Center the toasts"));
 
@@ -75,7 +74,6 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   const listReads = reads(JobService.method.listJobs);
   await click(buttonNamed("Approve", query("[data-gate]")));
 
-  // Nothing waited for a poll.
   await eventually(() => expect(document.querySelector("[data-gate]"), "the job page no longer asks").toBe(null));
   expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/);
   await eventually(() => expect(inboxCount(), "the nav counts nothing waiting").toBe(""));
@@ -92,8 +90,6 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(group("needs_person")).toBe(0);
 });
 
-// changed has the job's stream say that one more event was written, and waits
-// for the page to ask for the job again.
 async function changed(api: ReturnType<typeof install>) {
   const watching = () => api.streams(JobService.method.watchJob);
   await eventually(() => expect(watching()).toHaveLength(1));
@@ -119,11 +115,9 @@ test("an older answer cannot replace a newer one", async () => {
   await render(React.createElement(JobPage, { jobID: "j_1" }));
   await eventually(() => query("[data-gate]"));
 
-  // The control plane is slow to answer this read: it still says waiting.
   await changed(api);
   expect(reads).toBe(2);
 
-  // The gate is approved meanwhile, and the answer to that ask, the newer one, says running.
   await click(buttonNamed("Approve", query("[data-gate]")));
   await eventually(() => expect(query("[data-job-head] [data-slot=status-badge]").textContent).toMatch(/Running/));
 
@@ -150,12 +144,10 @@ test("a read that failed shows its error, and an older answer arriving later doe
   await changed(api);
   expect(reads).toBe(2);
 
-  // A change overtakes the slow read, and its read fails.
   await click(buttonNamed("Cancel job", query("[data-job-actions]")));
   await click(buttonNamed("Cancel job", query('[role="group"]')));
   await eventually(() => expect(query("[data-slot=error-banner]").textContent).toMatch(/the control plane is struggling/));
 
-  // The slow read, which is older, then succeeds. The newer failure stays on screen.
   await act(async () => slow.resolve(view));
   expect(query("[data-slot=error-banner]").textContent).toMatch(/the control plane is struggling/);
 });

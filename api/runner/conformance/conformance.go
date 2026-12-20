@@ -61,8 +61,7 @@ type check struct {
 	heartbeat time.Duration
 	secret    string
 	triggers  bool
-	// start launches the runner, after the case sets up its plane.
-	start func()
+	start     func()
 }
 
 var cases = []struct {
@@ -126,8 +125,6 @@ func (c *check) completion(runID string) received {
 	return c.completions(runID)[0]
 }
 
-// acked is when the plane answered a run's completion without asking for it
-// again, or the zero time.
 func (c *check) acked(runID string) time.Time {
 	acks := c.plane.answers(func(a answered) bool {
 		return a.Ack != nil && a.Ack.RunID == runID && a.Ack.Of == runnerv1.AckCompletion && (a.Ack.Error == "" || !a.Ack.Retry)

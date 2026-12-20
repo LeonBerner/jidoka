@@ -23,7 +23,6 @@ import (
 
 var evalPollInterval = 10 * time.Second
 
-// maxComparedEvals is as many as EvalService/CompareEvals takes.
 const maxComparedEvals = 20
 
 func newEvalCommand(options *commandOptions) *cobra.Command {
@@ -153,13 +152,8 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// lookAtEvals gets each eval of names, and with wait looks again every
-// evalPollInterval until no eval job of any of them is queued or running. Each
-// look dials again, so a token that the command makes for itself lives for one
-// call, no matter how long the evals take. After the control plane answers
-// once, a wait of hours rides out a control plane that times out or cannot be
-// reached. But a first look that fails ends the wait, since that is more often
-// a wrong URL than a busy server.
+// Each look dials again, so a token that the command makes for itself lives for one call. A first
+// look that fails ends the wait, since that is more often a wrong URL than a busy server.
 func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*jidokav1.GetEvalResponse, error) {
 	answered := false
 	for {
@@ -197,8 +191,6 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 	}
 }
 
-// loadCandidate falls back to the factory directory of config.yaml. The control
-// plane checks the candidate again. The string returned is the directory it read.
 func loadCandidate(options *commandOptions, directory string) (string, *factory.Factory, error) {
 	if directory == "" {
 		cfg, err := config.LoadConfig(options.configPath)
@@ -253,8 +245,6 @@ func evalGoing(report *jidokav1.GetEvalResponse) bool {
 	return false
 }
 
-// Each total is a fraction of its side's jobs, since the live side counts each
-// job once and the candidate side each trial.
 func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	eval := report.GetEval()
 	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
@@ -282,7 +272,6 @@ func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	_ = totals.Flush()
 }
 
-// evalHoldout is what an eval job's held-out tests did, or - when it ran none.
 func evalHoldout(outcome *jidokav1.EvalOutcome) string {
 	switch outcome.GetHoldout() {
 	case jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED:
@@ -297,7 +286,6 @@ func evalCompared(before, after string) string { return before + " → " + after
 
 func evalOutOf(count, jobs int32) string { return fmt.Sprintf("%d/%d", count, jobs) }
 
-// evalState is a job's state as the job page names it, or deleted.
 func evalState(outcome *jidokav1.EvalOutcome) string {
 	if outcome.GetState() == jidokav1.JobState_JOB_STATE_UNSPECIFIED {
 		return "deleted"

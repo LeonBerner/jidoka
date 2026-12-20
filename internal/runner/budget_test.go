@@ -11,8 +11,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// spend is a step that reports spending tokens tokens and usd dollars, as
-// jidoka agent would.
 func spend(tokens int, usd string) string {
 	return `printf '{"tokens":` + strconv.Itoa(tokens) + `,"cost":` + usd + `}' > "$JIDOKA_DIR/usage.json"`
 }
@@ -42,8 +40,6 @@ func TestAStepPastItsBudgetFailsTheRunWithACheckpoint(t *testing.T) {
 	}
 }
 
-// The run's budget holds across its steps: the step that takes the run past
-// it fails, though each step alone is within its own.
 func TestTheStepThatTakesTheRunPastItsBudgetFailsIt(t *testing.T) {
 	usd := 1.0
 	request := stepsRequest(
@@ -66,8 +62,6 @@ func TestARunWithinItsBudgetIsUntouched(t *testing.T) {
 	}
 }
 
-// A step with neither budget is told nothing, whatever the runner's
-// environment says.
 func TestJidokaBudgetIsTheSmallerOfTheTwoCaps(t *testing.T) {
 	const record = `echo "$JIDOKA_BUDGET" >> "$JIDOKA_DIR/../seen"; `
 	request := stepsRequest(

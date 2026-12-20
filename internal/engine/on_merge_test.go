@@ -188,9 +188,6 @@ func (e *onMergeTestEnv) handOver(t *testing.T, req *runnerv1.RunRequest) {
 	e.judge(t, req, &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"})
 }
 
-// judge ends req, which opened the parent's pull request #42. Then it runs the
-// parent's merge gate run. A nil handed leaves the pull request open for a
-// person.
 func (e *onMergeTestEnv) judge(t *testing.T, req *runnerv1.RunRequest, handed *runnerv1.Ship) {
 	t.Helper()
 	e.pr = &forge.PR{Number: 42}
@@ -696,8 +693,6 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		Pipelines:       fac.Pipeline,
 	}
 
-	// Empty caller override for inherited required input is rejected up front instead
-	// of producing a parent job that silently drops its on_merge child.
 	if _, _, err := intake.Run(ctx, sources.RunRequest{
 		Key:      "onmerge-empty-env",
 		Pipeline: "feature",

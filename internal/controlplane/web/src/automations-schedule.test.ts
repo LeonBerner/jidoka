@@ -45,8 +45,6 @@ for (const [expression, sentence] of said) {
   test(`${expression} reads ${sentence}`, () => expect(describeCron(expression)).toBe(sentence));
 }
 
-// Each of these is valid cron, or close to it, that the words could not say
-// exactly. The screen shows the expression alone.
 const unsaid = [
   ["a month", "0 9 1 6 *"],
   ["a month name", "0 9 * jun *"],

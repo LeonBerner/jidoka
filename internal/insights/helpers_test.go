@@ -17,8 +17,6 @@ type fixture struct {
 	db       *database.DB
 }
 
-// openStore opens a fresh database: PostgreSQL when TEST_POSTGRES_URL is set,
-// and SQLite otherwise.
 func openStore(t *testing.T) fixture {
 	t.Helper()
 	db := databasetest.Open(t)
@@ -47,11 +45,6 @@ func createJob(t *testing.T, store fixture, key string) jobstore.Job {
 	return job
 }
 
-// mergeBy merges the pull request of a job that waits for a person, as who
-// did. who can be Jidoka after the checks passed, when the job's run handed
-// the pull request over with a shipping watch. who can also be a person from
-// the web app, or the forge alone. Jidoka sees a merge of the other two
-// afterwards, as on the forge.
 func mergeBy(t *testing.T, store fixture, job jobstore.Job, who jobs.MergedBy, at time.Time) {
 	t.Helper()
 	ctx := t.Context()

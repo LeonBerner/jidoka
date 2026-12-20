@@ -23,8 +23,6 @@ func budgetedEngine(t *testing.T, tokens int64) *Engine {
 	return e
 }
 
-// A run gets what is left of the job's budget, and spends from it. A job whose
-// runs spent all of it fails before its next run starts, and never retries.
 func TestARunSpendsFromItsJobsBudgetUntilNoneIsLeft(t *testing.T) {
 	e := budgetedEngine(t, 1000)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -56,8 +54,6 @@ func TestARunSpendsFromItsJobsBudgetUntilNoneIsLeft(t *testing.T) {
 	}
 }
 
-// The runner caps a run at what was left of the job's budget. So a run that
-// goes over it is reported against the whole budget and all the job spent.
 func TestARunOverTheJobsBudgetFailsTheJobAtOnce(t *testing.T) {
 	e := budgetedEngine(t, 1000)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -78,8 +74,6 @@ func TestARunOverTheJobsBudgetFailsTheJobAtOnce(t *testing.T) {
 		t.Fatalf("message = %q", message)
 	}
 
-	// A person runs it again with a higher budget, which the job keeps, and
-	// its spend starts again from nothing.
 	if _, err := e.Signal(t.Context(), job.ID, orchestrator.Rerun{By: "ana", Budget: &runnerv1.Budget{Tokens: new(int64(5000))}}); err != nil {
 		t.Fatal(err)
 	}
@@ -104,8 +98,6 @@ func TestACompletionOverAnUnknownBudgetIsRefused(t *testing.T) {
 	}
 }
 
-// dailyBudgets gives owner/repo a project budget and the automation nightly
-// its own.
 func dailyBudgets(project, automation *runnerv1.Budget) func(context.Context, jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
 	return func(_ context.Context, job jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
 		var mine, its *runnerv1.Budget
@@ -125,9 +117,6 @@ func spend(t *testing.T, e *Engine, tokens int64, cost float64) {
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}, Tokens: &tokens, Cost: &cost})
 }
 
-// A project's runs spend from its daily budget. After today's runs spent it, a
-// run of the project fails its job before it starts. Another project's runs and
-// yesterday's spend from nothing of it.
 func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 	e := newEngine(t)
 	e.DailyBudgets = dailyBudgets(&runnerv1.Budget{USD: new(5.0)}, nil)
@@ -156,8 +145,6 @@ func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 	}
 }
 
-// An automation's runs spend from its own daily budget, which a job a person
-// started in the same project leaves alone.
 func TestAnAutomationsDailyBudgetStopsOnlyItsJobs(t *testing.T) {
 	e := newEngine(t)
 	e.DailyBudgets = dailyBudgets(nil, &runnerv1.Budget{Tokens: new(int64(1000))})
@@ -176,7 +163,6 @@ func TestAnAutomationsDailyBudgetStopsOnlyItsJobs(t *testing.T) {
 	}
 }
 
-// An automation's budget caps each of its jobs in place of the pipeline's.
 func TestAnAutomationsBudgetCapsItsJobs(t *testing.T) {
 	e := budgetedEngine(t, 1000)
 	newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Budget: &runnerv1.Budget{Tokens: new(int64(300)), USD: new(1.0)}})

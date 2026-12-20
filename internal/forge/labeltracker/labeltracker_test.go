@@ -27,30 +27,20 @@ func at(seconds int) time.Time { return start.Add(time.Duration(seconds) * time.
 
 type memIssue struct {
 	Issue
-	events   []LabelEvent
-	comments []Comment
-	// textChangedAt is when its title or body last changed.
+	events        []LabelEvent
+	comments      []Comment
 	textChangedAt time.Time
-	// long makes the issue's timeline longer than the host reads.
-	long bool
+	long          bool
 }
 
-// A label's key is its name in lower case, unless renamed holds the key it had
-// under another name.
 type memHost struct {
-	issues map[string]*memIssue
-	// namedAt is when each label took its name, by key.
-	namedAt map[string]time.Time
-	// statuses says whether issues have a status. ignoreStatus drops every
-	// status write without an error.
+	issues                 map[string]*memIssue
+	namedAt                map[string]time.Time
 	statuses, ignoreStatus bool
-	// assignable are the logins the host assigns. It drops any other.
-	assignable []string
-	// tooManyComments fails a read of comments with ErrTooManyReplies.
-	tooManyComments bool
-	// noTextHistory fails a read of when an issue's text changed.
-	noTextHistory bool
-	calls         []string
+	assignable             []string
+	tooManyComments        bool
+	noTextHistory          bool
+	calls                  []string
 }
 
 func newMemHost() *memHost {
@@ -254,10 +244,6 @@ func labelNames(issue *memIssue) []string {
 	return names
 }
 
-// Who put the trigger label on last is the assignment's actor, and who put
-// each label on is the label's. Whenever that is not certain it is empty:
-// no event, an account that is gone or a label that came off last. A timeline
-// too long to read and a label renamed after it went on also leave it empty.
 func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	host := newMemHost()
 	given := host.add(repo, 1, "Fix the toasts", at(5))
@@ -284,8 +270,6 @@ func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	host.namedAt = map[string]time.Time{"triage": at(3)}
 	onLib := host.add("code.test/owner/lib", 1, "Elsewhere", at(4))
 	host.label(onLib, "alice", trigger, true, at(1))
-	// Left out: a pull request, a closed issue, an issue without the label,
-	// and one not updated since.
 	pr := host.add(repo, 8, "A pull request", at(12))
 	host.label(pr, "alice", trigger, true, at(1))
 	pr.PR = true
@@ -348,9 +332,6 @@ func TestStartTakesTheIssue(t *testing.T) {
 	}
 }
 
-// A claim or a status the host does not take is logged once for the tracker,
-// and the milestone still lands. Without an account to claim with, or on a
-// host with no statuses, the start asks for neither.
 func TestStartLogsOnceWhatTheHostDoesNotTake(t *testing.T) {
 	host := newMemHost()
 	host.statuses, host.ignoreStatus, host.assignable = true, true, nil
@@ -432,10 +413,6 @@ func TestMilestonesMoveTheIssue(t *testing.T) {
 	}
 }
 
-// A reply is a person's comment on an open issue that carries the trigger
-// label, in the span asked for. Jidoka's own comments, empty ones and those
-// of an account that is gone are not replies. A repository with no issue of
-// Jidoka's is not read.
 func TestRepliesComeOnlyFromIssuesJidokaHas(t *testing.T) {
 	host := newMemHost()
 	mine := host.add(repo, 1, "Mine", at(1))
@@ -472,8 +449,6 @@ func TestRepliesComeOnlyFromIssuesJidokaHas(t *testing.T) {
 	}
 }
 
-// An issue is assigned while it carries the trigger label and active while
-// it is open. One the host no longer has is left out.
 func TestStatesReadTheTriggerLabelAndWhetherTheIssueIsOpen(t *testing.T) {
 	host := newMemHost()
 	host.label(host.add(repo, 1, "Going", at(1)), "alice", trigger, true, at(1))
@@ -513,9 +488,6 @@ func TestTheServerScopesTheTracker(t *testing.T) {
 	}
 }
 
-// A label covers the text it was put on. A change after it, or in the same
-// second, or since the issue was read, is not covered. A host that keeps no
-// history says nothing.
 func TestAssignmentsSayWhetherTheTextChangedSinceTheLabel(t *testing.T) {
 	for _, test := range []struct {
 		name      string

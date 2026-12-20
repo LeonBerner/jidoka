@@ -13,8 +13,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// config.yaml's projects decide for the repositories it lists, and Settings
-// for those added in the web app.
 func (s *Server) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) {
 	cfg := s.state().config
 	caps := jobstore.ProjectCaps{}
@@ -37,7 +35,6 @@ func (s *Server) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) 
 	return caps, nil
 }
 
-// A changed cap counts from the next claim.
 func diffProjects(prev, next map[string]config.Project) []string {
 	capOf := func(projects map[string]config.Project, repository string) string {
 		if limit := projects[repository].MaxRunningJobs; limit != nil {

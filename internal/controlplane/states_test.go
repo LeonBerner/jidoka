@@ -6,9 +6,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// These build the events that put a working job in the state a test needs,
-// for Store.Apply and Store.CompleteRun, without a run that reaches it.
-
 func noChange(summary string) jobs.RunEnded {
 	return jobs.RunEnded{
 		Status: runs.Succeeded,
@@ -16,8 +13,6 @@ func noChange(summary string) jobs.RunEnded {
 	}
 }
 
-// A non-empty watch has the control plane ship the pull request, and a non-nil
-// gate is the merge gate's verdict.
 func prOpened(number int, watch string, gate *jobs.MergeGate) jobs.RunEnded {
 	ended := jobs.RunEnded{
 		Status: runs.Succeeded,

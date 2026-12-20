@@ -10,10 +10,8 @@ import (
 )
 
 // When the branch already has an open pull request, OpenPR rewrites its title,
-// body and base instead. So OpenPR never opens a second one when it runs again. A
-// refusal reads as the forge's own answer. A pull request it opens is assigned to
-// starter, who can take it off again for good. One that cannot be is open all the
-// same, and log says why.
+// body and base instead, so it never opens a second one. A pull request it
+// opens is assigned to starter once, who can take it off again for good.
 func OpenPR(ctx context.Context, host forge.Step, repo forge.RepoRef, change forge.PRChange, starter Starter, log io.Writer) (string, error) {
 	if change.Head == "" {
 		return "", errors.New("no branch to open a pull request for")

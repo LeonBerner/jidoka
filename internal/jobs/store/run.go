@@ -49,11 +49,9 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 }
 
 // QueueRun reads the job's state in the same transaction, so a job that was
-// cancelled or merged a moment ago gets no run. The run keeps the snapshot's
-// hash for its whole life. The same transaction stores the snapshot, or marks
-// it as used, so a prune can never delete it from under the run. A nil
-// snapshot queues a run with none. queueTimeout is how long the run may wait
-// for a runner, and zero waits without limit.
+// cancelled or merged a moment ago gets no run. The same transaction stores the
+// snapshot, or marks it as used, so a prune can never delete it from under the
+// run.
 func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot, queueTimeout time.Duration) (runstore.Run, error) {
 	var run runstore.Run
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -91,21 +89,10 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 // claimPage is a variable so that a test can page through a short queue.
 var claimPage = 50
 
-// ClaimRun gives a runner the oldest queued run for these harnesses that
-// accept allows, given the run and its job. It marks waiting input as read by
-// the runner. A nil accept allows every run. It returns nil when no such run is
-// queued.
-//
-// A run of a job that holds no place is claimed only while its project has a
-// free place under caps. Then the job takes one. The places a project's jobs
-// hold are counted under a lock on them. So the claims of two of its jobs at
-// once never both take its last place.
-//
-// Claims made at once take different runs. A claim locks the first job of the
-// page that no other transaction holds, so none waits behind another. Whichever
-// claim comes next takes a run it passed over. A run another claim
-// took after the page was read means the page is stale, so the claim reads the
-// queue again.
+// ClaimRun counts the places a project's jobs hold under a lock on them, so two
+// claims at once never both take the project's last place. A claim locks the
+// first job of the page that no other transaction holds, so no claim waits
+// behind another.
 func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool, caps ProjectCaps) (*Claim, error) {
 	if len(harnesses) == 0 {
 		return nil, nil
@@ -142,7 +129,6 @@ type candidate struct {
 	job Job
 }
 
-// accepted keeps the order of queued, and leaves out a run whose job is gone.
 func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func(runstore.Run, Job) bool) ([]candidate, error) {
 	if len(queued) == 0 {
 		return nil, nil
@@ -168,9 +154,6 @@ func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func
 	return allowed, nil
 }
 
-// claimFrom gives runner the first of candidates it may take. The project of
-// the one it locked can have no free place. Then it leaves out that run and the
-// runs of the project's jobs that hold no place, and tries the rest.
 func (s *Store) claimFrom(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps) (*Claim, error) {
 	for {
 		claim, err := s.claim(ctx, candidates, runner, leaseUntil, caps)
@@ -186,10 +169,6 @@ func (s *Store) claimFrom(ctx context.Context, candidates []candidate, runner st
 
 var errAllHeld = errors.New("every job held by another transaction")
 
-// claim gives runner the first of candidates whose job no other transaction
-// holds. It returns errAllHeld when there is none. It returns projectFull when
-// that job's project has no free place for it. It returns runstore.ErrContended
-// when the run it locked is no longer queued.
 func (s *Store) claim(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps) (*Claim, error) {
 	if len(candidates) == 0 {
 		return nil, errAllHeld
@@ -225,9 +204,7 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 		if err != nil && !errors.As(err, &illegal) {
 			return err
 		}
-		// Every other run reads the whole log, and its entries name it. A merge gate
-		// run only judges the pull request, so a reply that waits stays unread, as
-		// jobs.Decide keeps it. The job runs from its first step again after it.
+		// A merge gate run reads no log, so a reply that waits stays unread.
 		if candidate.Kind == runstore.KindAgent && candidate.Head == "" {
 			if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
 				Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
@@ -249,13 +226,9 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 	return claim, err
 }
 
-// TimeOutQueue ends a queued run whose queue timeout passed by now before any
-// runner claimed it. In the same transaction, it fails its job as timedOut
-// says. It takes the job's row first, as a claim does. Of a claim and a
-// timeout of the same run, the one that commits second finds the run gone from
-// the queue. So a run claimed a moment before its timeout passed runs on. It
-// returns the job as it now stands, and runstore.ErrNotQueued when the run is
-// not queued past its queue timeout.
+// TimeOutQueue takes the job's row first, as a claim does. So a run claimed a
+// moment before its timeout passed runs on, and TimeOutQueue returns
+// runstore.ErrNotQueued.
 func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.QueueTimedOut, now time.Time) (Job, error) {
 	var updated Job
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -301,11 +274,6 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 	return cancel, err
 }
 
-// When the run was its working job's turn, ended says how the run went. Then
-// jobs.Decide says what becomes of the job, and the store fills in the run's
-// final status. Otherwise the job stays as it is, and jobs.OutOfTurn says what
-// the run's end still owes. CompleteRun returns the updated job and true when
-// the job moved.
 func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
 	var updated Job
 	var transitioned bool
@@ -375,11 +343,8 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 	return updated, transitioned, nil
 }
 
-// ExpireLease ends a running run whose lease ran out, as one whose runner was
-// lost. When the run was its working job's turn, ended says how the job
-// retries and jobs.Decide says what becomes of the job, as CompleteRun does.
-// It returns the job and true when the job moved, and runstore.ErrNotActive
-// when the run ended or its runner renewed the lease meanwhile.
+// ExpireLease returns runstore.ErrNotActive when the run ended or its runner
+// renewed the lease meanwhile.
 func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnded) (Job, bool, error) {
 	var updated Job
 	var moved bool
@@ -431,7 +396,6 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 	return updated, moved, nil
 }
 
-// JobsByID is the jobs ids names that exist, in no order.
 func (s *Store) JobsByID(ctx context.Context, ids []string) ([]Job, error) {
 	if len(ids) == 0 {
 		return nil, nil

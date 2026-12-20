@@ -12,7 +12,6 @@ import (
 
 type evalColumn struct{ label, name string }
 
-// An eval with no label is labelled with the start of its name.
 func parseEvalColumns(args []string) ([]evalColumn, error) {
 	columns := make([]evalColumn, 0, len(args))
 	for _, arg := range args {
@@ -100,7 +99,6 @@ func printEvalComparison(out io.Writer, compared *jidokav1.CompareEvalsResponse,
 	}
 }
 
-// heldOutOf is - when no eval job was counted.
 func heldOutOf(passed, counted int32) string {
 	if counted == 0 {
 		return "-"
@@ -108,8 +106,6 @@ func heldOutOf(passed, counted int32) string {
 	return evalOutOf(passed, counted)
 }
 
-// perTrial is a count of each trial's eval jobs that ended, as a fraction of
-// them, or - for a trial with none ended.
 func perTrial(summary *jidokav1.EvalSummary, count func(*jidokav1.EvalTrial) int32) string {
 	cells := make([]string, 0, len(summary.Trials))
 	for _, trial := range summary.Trials {
@@ -122,20 +118,14 @@ func perTrial(summary *jidokav1.EvalSummary, count func(*jidokav1.EvalTrial) int
 	return strings.Join(cells, " ")
 }
 
-// allowRange is the lowest and highest share of a trial's ended eval jobs that
-// the merge gate would allow, as percentages. It is `-` when none ended.
 func allowRange(summary *jidokav1.EvalSummary) string {
 	return shareRange(summary, func(trial *jidokav1.EvalTrial) (int32, int32) { return trial.MergeGateAllows, trial.Ended })
 }
 
-// holdoutRange is the lowest and highest share of a trial's eval jobs counted
-// that passed the held-out tests, as percentages, or - with none counted.
 func holdoutRange(summary *jidokav1.EvalSummary) string {
 	return shareRange(summary, func(trial *jidokav1.EvalTrial) (int32, int32) { return trial.HoldoutPassed, trial.HoldoutCounted })
 }
 
-// shareRange is the lowest and highest share of the trials that have eval jobs
-// to share, as percentages, or - with none.
 func shareRange(summary *jidokav1.EvalSummary, share func(*jidokav1.EvalTrial) (count, of int32)) string {
 	var shares []float64
 	for _, trial := range summary.Trials {

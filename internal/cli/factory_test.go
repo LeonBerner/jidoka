@@ -119,21 +119,18 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An unedited file of an older shipped version.
 	oldScript := []byte("#!/bin/sh\necho old publish\n")
 	if err := os.WriteFile(filepath.Join(factoryDir, "scripts", "publish.sh"), oldScript, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	manifest.Files["scripts/publish.sh"] = factory.HashBytes(oldScript)
 
-	// An edited file of an older shipped version.
 	editedPublish := "---\nharness: claude\n---\nTeam custom publish prompt.\n"
 	if err := os.WriteFile(filepath.Join(factoryDir, "agents", "publish.md"), []byte(editedPublish), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	manifest.Files["agents/publish.md"] = factory.HashBytes([]byte("---\nharness: claude\n---\nOlder shipped publish.\n"))
 
-	// A file customized from the current shipped version must stay untouched even with --force.
 	customizedReview := "---\nharness: codex\n---\nTeam custom review prompt.\n"
 	if err := os.WriteFile(filepath.Join(factoryDir, "agents", "review.md"), []byte(customizedReview), 0o600); err != nil {
 		t.Fatal(err)
@@ -213,7 +210,6 @@ func TestFactoryUpgradeCLIHandlesUneditedEditedMissingAndForce(t *testing.T) {
 	}
 }
 
-// initFactory runs jidoka init in a new directory, which it then works in.
 func initFactory(t *testing.T) string {
 	t.Helper()
 	directory := inTempDirectory(t)

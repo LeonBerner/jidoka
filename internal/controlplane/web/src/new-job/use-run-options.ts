@@ -14,10 +14,6 @@ export type RunOptions = {
   runnersLoaded: boolean;
 };
 
-// Runners are a nicety: when they fail to load, the form still opens and only
-// the "no runners online" notice is left out. The form opens once the
-// pipelines, repositories and runners have all answered, so it does not change
-// shape under the person.
 export function useRunOptions() {
   const pipelines = useQuery(PipelineService.method.listPipelines);
   const repositories = useQuery(SetupService.method.listRepositories);

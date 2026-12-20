@@ -13,11 +13,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// runAccess is how a run reaches its repository's forge. It holds these:
-//   - the token
-//   - the token its agents get, which only reads
-//   - the git identity it commits as
-//   - the forge's endpoint
 type runAccess struct {
 	token    string
 	agent    string
@@ -25,9 +20,6 @@ type runAccess struct {
 	endpoint forge.Endpoint
 }
 
-// runCredentials is how a run of repo reaches its forge, or why the run must
-// fail. Without a forge token, the runner uses its own. Without a forge
-// identity, the run commits as the handle.
 func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, repo string) (runAccess, string) {
 	access := runAccess{identity: forge.Identity{Name: cfg.handle, Email: BotEmail(cfg.handle)}}
 	if forges == nil {
@@ -60,8 +52,6 @@ func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, re
 	return access, ""
 }
 
-// agentToken is the token a run's agents get for repo, which only reads, or
-// empty when the forge cannot make one.
 func agentToken(ctx context.Context, host forge.Forge, repo forge.RepoRef) (string, error) {
 	token, err := host.StepToken(ctx, repo, forge.ScopeRead)
 	if errors.Is(err, forge.ErrNoStepToken) {
@@ -72,12 +62,8 @@ func agentToken(ctx context.Context, host forge.Forge, repo forge.RepoRef) (stri
 
 var ErrNoGitHubApp = errors.New("the control plane has no GitHub App, so runs use the runner's GH_TOKEN")
 
-// RunToken makes new tokens for an active run, so a run can last longer than
-// one token. It makes one for its repository, one that only reads it for its
-// agents, and one for each repository it may read. First it checks that whoever
-// the job acts for may still write, and read what the run reads. It ends the
-// run when they may not. The runner asks before each step, so before each that
-// pushes or merges.
+// RunToken ends the run when whoever the job acts for may no longer write, or
+// read what the run reads. The runner asks before each step.
 func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
 	run, err := e.Runs.Get(ctx, runID)
 	if err != nil {
@@ -124,10 +110,8 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.Refreshed
 	return runnerv1.RefreshedToken{Token: token, Agent: agent, Read: read}, nil
 }
 
-// Heartbeat renews a run's lease and reports whether the runner should stop it.
-// Some runners run steps where they cannot ask for a token before each. Such a
-// runner has no other check while a run goes. So a heartbeat also ends a run
-// whose job acts for someone who may no longer write.
+// Some runners cannot ask for a token before each step. So Heartbeat also ends
+// a run whose job acts for someone who may no longer write.
 func (e *Engine) Heartbeat(ctx context.Context, runID string) (bool, error) {
 	stop, err := e.Store.RenewLease(ctx, runID, e.now().Add(LeaseDuration))
 	if err != nil || stop {

@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// assignFor gives the runner job's next run, without finishing it.
 func (s *linkedSetup) assignFor(t *testing.T, job jobstore.Job) *runnerv1.RunRequest {
 	t.Helper()
 	engine.AdvanceJobs(t, s.eng, job.ID)
@@ -29,8 +28,6 @@ func repositories(read []runnerv1.ReadRepository) []string {
 	return names
 }
 
-// The storefront starts when the API's pull request opens. Its run may read the
-// home's other project and knows the API job's branch, which is open.
 func TestALinkedJobReadsTheBranchOfASiblingWhosePullRequestIsOpen(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded, runnerv1.LinkedJob{
@@ -57,7 +54,6 @@ func TestALinkedJobReadsTheBranchOfASiblingWhosePullRequestIsOpen(t *testing.T) 
 	}
 }
 
-// The list is read as a run starts, not when it was queued.
 func TestASiblingThatMergedWhileTheRunWaitedHasNoBranch(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded, runnerv1.LinkedJob{

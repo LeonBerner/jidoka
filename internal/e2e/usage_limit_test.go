@@ -11,8 +11,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// limitedOnce is a fake claude whose first turn Claude Code's usage limit
-// stops, two seconds before it resets, and whose second turn succeeds.
 func limitedOnce(output string) string {
 	return `#!/bin/sh
 cat > /dev/null
@@ -27,10 +25,6 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.","nu
 `
 }
 
-// A job whose agent hits its usage limit waits for the limit to reset, and it
-// holds no runner while it waits. It resumes at the agent's step: the steps
-// before it run once.
-// The job waits a minute past the reset, so this takes about that.
 func TestAJobWaitsOutAUsageLimitAndResumesAtTheAgentsStep(t *testing.T) {
 	var output string
 	s := startWith(t, options{

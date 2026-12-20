@@ -6,16 +6,12 @@ export type StepTab = "log" | "transcript" | "changes" | "route";
 
 export type Selection = { runId: string; step: string; tab: StepTab };
 
-// A step picked while an earlier run was the latest is let go once a newer run
-// starts, so the page follows the work again. The tab stays.
 export type Choice = { tab: StepTab; step?: { runId: string; name: string; latestRunId: string } };
 
 export const firstChoice: Choice = { tab: "log" };
 
 const looksFirst = new Set<StepStateName>(["running", "waiting", "held", "failed", "timed_out", "denied"]);
 
-// focusStep is the step to look at first. It is the one that runs, waits on a
-// person or stopped the run. Else it is the last one that ran.
 export function focusStep(view: RunView): string {
   const steps = view.steps;
   return (steps.find(step => looksFirst.has(step.state))
@@ -23,9 +19,6 @@ export function focusStep(view: RunView): string {
     ?? steps[0])?.name ?? "";
 }
 
-// selectionOf is the step picked. When none is picked, or a newer run started
-// since, it is the step to look at first in the latest run. A job with no run
-// has nothing to show.
 export function selectionOf(choice: Choice, views: RunView[]): Selection | null {
   const latest = views.at(-1);
   if (!latest) return null;
@@ -36,7 +29,6 @@ export function selectionOf(choice: Choice, views: RunView[]): Selection | null 
   return { runId: view.run.id, step, tab: choice.tab };
 }
 
-// Without a name, pickStep picks the step to look at first in the run.
 export function pickStep(choice: Choice, views: RunView[], runId: string, name?: string): Choice {
   const view = views.find(each => each.run.id === runId);
   const latest = views.at(-1);
@@ -50,15 +42,11 @@ export function pickTab(choice: Choice, tab: StepTab): Choice {
 
 export type RunEntry = { view: RunView; open: boolean };
 
-// runsColumn is newest first, with the latest run and the one whose step is
-// shown open.
 export function runsColumn(views: RunView[], selection: Selection | null): RunEntry[] {
   const latest = views.at(-1)?.run.id;
   return views.map(view => ({ view, open: view.run.id === latest || view.run.id === selection?.runId })).reverse();
 }
 
-// repliesByRun lists each reply, oldest first, under the run that read it: why
-// that run started. A reply that no run read yet is under "".
 export function repliesByRun(history: HistoryEntry[]): Map<string, HistoryEntry[]> {
   const replies = new Map<string, HistoryEntry[]>();
   for (const entry of history) {
@@ -72,7 +60,6 @@ export function runLabel({ mergeGate, number }: RunView): string {
   return mergeGate ? "Merge gate run" : `Run ${number}`;
 }
 
-// The step is set apart from the words because it is an identifier.
 export type Ending = { words: string; step?: string };
 
 export function runEnding({ run, outcome, gate }: RunView): Ending {
@@ -92,9 +79,7 @@ export function runEnding({ run, outcome, gate }: RunView): Ending {
   }
 }
 
-// resumableSteps are the steps a failed job can run again from, in the
-// workspace its latest run saved. They are the steps after checkout, up to and
-// including the step that failed. RerunJob refuses any other.
+// RerunJob refuses any step but these.
 export function resumableSteps(state: JobStateName, latest: Run | undefined, planned: PipelineStep[] = []): string[] {
   if (state !== "failed" || !latest?.hasCheckpoint) return [];
   const failed = latest.failedStep || latest.steps.find(step => step.state === StepState.FAILED || step.state === StepState.TIMED_OUT)?.name || "";

@@ -6,8 +6,6 @@ import { Panel, PanelSection } from "@/components/ui/panel";
 import type { GetMeResponse } from "../../gen/jidoka/v1/identity_pb";
 import { displayRole, forgeName, signedInProfile, signedInToken } from "../people";
 
-// Profile is a person, with their account on each forge, or a workspace token.
-// An admin links the accounts on Team.
 export function Profile({ me }: { me?: GetMeResponse }) {
   const user = signedInProfile(me);
   const token = signedInToken(me);

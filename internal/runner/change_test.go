@@ -36,7 +36,6 @@ echo done > "$JIDOKA_DIR/result.md"
 func TestARunStartsFromAndMeasuresAgainstItsBaseCommit(t *testing.T) {
 	bare := initBareRemote(t)
 	first := runTestGit(t, bare, "rev-parse", "main")
-	// main moves on after the commit the job starts from.
 	seed := t.TempDir()
 	runTestGit(t, seed, "clone", "--quiet", bare, ".")
 	if err := os.WriteFile(filepath.Join(seed, "later.txt"), []byte("later\n"), 0o644); err != nil {

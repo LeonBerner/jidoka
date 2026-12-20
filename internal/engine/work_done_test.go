@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// issueComments are the comments on issue 12 of acme/home that say the work
-// is done, after every owed message is sent.
 func (s *linkedSetup) issueComments(t *testing.T) []forgetest.Comment {
 	t.Helper()
 	for range 3 {
@@ -37,8 +35,6 @@ func (s *linkedSetup) mergeAs(t *testing.T, job jobstore.Job, number int) {
 	engine.AdvanceJobs(t, s.eng, job.ID)
 }
 
-// The issue in the home hears once, after the last of the work's pull
-// requests merged, and stays open for a person to close.
 func TestTheLastMergeOfTheWorkCommentsOnItsIssueOnce(t *testing.T) {
 	s := newLinkedSetup(t)
 	s.issue = 12
@@ -83,7 +79,6 @@ func TestTheLastMergeOfTheWorkCommentsOnItsIssueOnce(t *testing.T) {
 		}
 	}
 
-	// A second look at a merged pull request owes nothing more.
 	engine.AdvanceJobs(t, s.eng, docs.ID)
 	engine.AdvanceJobs(t, s.eng, storefront.ID)
 	if comments := s.issueComments(t); len(comments) != 1 {
@@ -91,8 +86,6 @@ func TestTheLastMergeOfTheWorkCommentsOnItsIssueOnce(t *testing.T) {
 	}
 }
 
-// A public issue only counts the pull requests in repositories that are not
-// public.
 func TestAPublicIssueDoesNotNameAPrivateProjectsPullRequest(t *testing.T) {
 	s := newLinkedSetup(t)
 	s.issue = 12

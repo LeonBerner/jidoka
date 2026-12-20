@@ -8,8 +8,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// Steps get the request's prices, never the runner's own, so jidoka agent
-// prices an agent as the factory says.
 func TestStepsGetTheRequestsPrices(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

@@ -13,35 +13,24 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// These reads serve the insights module, and answer about the tables of this
-// store alone. A read that takes a time returns what happened at or after it,
-// so a dashboard request reads only the days it shows. One that takes repos
-// leaves out every job of another repository.
+// A read that takes repos leaves out every job of another repository.
 
-// Facts is what the insights module counts about a job. It leaves out the
-// job's text.
+// Facts leaves out the job's text.
 type Facts struct {
-	ID string
-	// Origin is where the job came from, such as web or linear.
-	Origin   string
-	Repo     string
-	Pipeline string
-	State    jobs.State
-	// Automation says a schedule started the job.
-	Automation bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	// PROpenedAt, FirstReviewAt and MergedAt are nil until they happen.
-	PROpenedAt    *time.Time
-	FirstReviewAt *time.Time
-	MergedAt      *time.Time
-	// MergedBy says who merged the pull request. It is empty for a merge Jidoka
-	// did not see made by itself or from its web app, such as one on the forge.
-	MergedBy     jobs.MergedBy
-	PRState      jobs.PRState
-	HumanReviews int
-	// HumanCommits counts the commits people added to the job's branch. It is
-	// nil when nobody counted.
+	ID             string
+	Origin         string
+	Repo           string
+	Pipeline       string
+	State          jobs.State
+	Automation     bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	PROpenedAt     *time.Time
+	FirstReviewAt  *time.Time
+	MergedAt       *time.Time
+	MergedBy       jobs.MergedBy
+	PRState        jobs.PRState
+	HumanReviews   int
 	HumanCommits   *int
 	StewardRetries int
 	MergeGate      jobs.MergeGate
@@ -86,9 +75,6 @@ func (s *Store) Repos(ctx context.Context) ([]string, error) {
 	return s.pool.ListRepos(ctx)
 }
 
-// MovedSince returns the facts of the jobs that were created, changed, opened a
-// pull request or merged at or after since. It returns them in the order they
-// were made.
 func (s *Store) MovedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]Facts, error) {
 	rows, err := s.pool.ListJobsMovedSince(ctx, sqlitedb.ListJobsMovedSinceParams{Since: database.Stamp(since), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
@@ -101,9 +87,6 @@ func (s *Store) MovedSince(ctx context.Context, since time.Time, repos jobs.Repo
 	return found, nil
 }
 
-// MergedSince returns the facts of the jobs whose pull request merged at or
-// after since, in the order they were made. A zero since means all of
-// history.
 func (s *Store) MergedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]Facts, error) {
 	rows, err := s.pool.ListMergedJobs(ctx, sqlitedb.ListMergedJobsParams{Since: database.Stamp(since), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
@@ -116,8 +99,6 @@ func (s *Store) MergedSince(ctx context.Context, since time.Time, repos jobs.Rep
 	return found, nil
 }
 
-// FactsOf returns the facts of each of ids that exists, in the order the jobs
-// were made.
 func (s *Store) FactsOf(ctx context.Context, ids []string, repos jobs.Repos) ([]Facts, error) {
 	rows, err := s.pool.ListJobFactsByID(ctx, sqlitedb.ListJobFactsByIDParams{Ids: names(ids), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
@@ -152,8 +133,6 @@ func (s *Store) TouchesOf(ctx context.Context, ids []string) ([]HumanTouch, erro
 	return found, nil
 }
 
-// FeedbackRounds counts, for each of ids, the runs that took in a comment or a
-// review. A job with none is left out.
 func (s *Store) FeedbackRounds(ctx context.Context, ids []string) (map[string]int, error) {
 	rows, err := s.pool.ListFeedbackRounds(ctx, names(ids))
 	if err != nil {
@@ -166,19 +145,13 @@ func (s *Store) FeedbackRounds(ctx context.Context, ids []string) (map[string]in
 	return rounds, nil
 }
 
-// FirstTurn is what a job's log says of its first turn. The first turn lasts
-// from its creation until it first leaves working and waiting. That happens when
-// it is done, has a pull request ready, fails or is cancelled. A later turn,
-// such as PR Steward fixing a check or a person replying, is not in it.
+// A job's FirstTurn lasts from its creation until it first leaves working and
+// waiting.
 type FirstTurn struct {
-	// Runs are the runs that started in it, oldest first.
-	Runs []string
-	// MergeGate is the merge gate's judgment as the turn's last run ended. It
-	// is empty when none judged the job in its first turn.
+	Runs      []string
 	MergeGate jobs.MergeGate
 }
 
-// A job with no log is left out.
 func (s *Store) FirstTurns(ctx context.Context, ids []string) (map[string]FirstTurn, error) {
 	rows, err := s.pool.ListJobMoves(ctx, names(ids))
 	if err != nil {

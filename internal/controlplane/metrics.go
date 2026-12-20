@@ -16,13 +16,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 )
 
-// defaultGaugeInterval is how often the leader reads the queue and the fleet
-// for its gauges. A scrape reads what the last look found, so no number of
-// scrapes can load the database.
+// A scrape reads what the last look found, so no number of scrapes can load the
+// database.
 const defaultGaugeInterval = 15 * time.Second
 
-// newMeter is the registry the metrics listener serves, and nil with the
-// meter that discards when telemetry.metrics_listen is empty.
 func newMeter(telemetry config.Telemetry) (*prometheus.Registry, metrics.Meter) {
 	if telemetry.MetricsListen == "" {
 		return nil, metrics.Discard
@@ -32,8 +29,8 @@ func newMeter(telemetry config.Telemetry) (*prometheus.Registry, metrics.Meter) 
 	return registry, registry
 }
 
-// queueGauges are the figures about the whole database: only the leader
-// reports them, or every scheduler replica would count them again.
+// Only the leader reports these figures, or every scheduler replica would count
+// them again.
 type queueGauges struct {
 	queued, running, oldest, online, slots, used metrics.Gauge
 	undelivered, oldestDue                       metrics.Gauge
@@ -62,8 +59,6 @@ func (g queueGauges) clear() {
 	}
 }
 
-// runQueueGauges reports the queue and the fleet while ctx lasts, which is
-// while this process holds the lease, and stops reporting them when it ends.
 func (s *Server) runQueueGauges(ctx context.Context) {
 	defer s.gauges.clear()
 	if s.runs == nil || s.fleet == nil || s.store == nil {
@@ -87,7 +82,6 @@ func (s *Server) runQueueGauges(ctx context.Context) {
 	}
 }
 
-// readQueueGauges sets every gauge from one look, or none of them.
 func (s *Server) readQueueGauges(ctx context.Context) error {
 	queue, err := s.runs.QueueStats(ctx)
 	if err != nil {
@@ -144,7 +138,6 @@ func (s *Server) readQueueGauges(ctx context.Context) error {
 		oldestDueValues = append(oldestDueValues, metrics.Value{Labels: []string{kind}, Value: oldestDue[kind]})
 	}
 	if ctx.Err() != nil {
-		// The lease is gone, and with it the right to report.
 		return ctx.Err()
 	}
 	s.gauges.queued.Set(metrics.Value{Value: float64(queue.Waiting)})
@@ -158,8 +151,6 @@ func (s *Server) readQueueGauges(ctx context.Context) error {
 	return nil
 }
 
-// serveMetrics serves GET /metrics on telemetry.metrics_listen, a listener of
-// its own, until ctx ends. It returns at once when the address is empty.
 func (s *Server) serveMetrics(ctx context.Context, telemetry config.Telemetry, onListening func(net.Addr)) (func() error, error) {
 	if telemetry.MetricsListen == "" || s.metrics == nil {
 		return func() error { return nil }, nil

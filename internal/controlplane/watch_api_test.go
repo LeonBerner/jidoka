@@ -14,7 +14,7 @@ import (
 )
 
 type heard struct {
-	at        time.Duration // since the stream opened
+	at        time.Duration
 	jobID     string
 	heartbeat bool
 }
@@ -36,8 +36,6 @@ func (c *watchClient) Send(message *jidokav1.WatchJobsResponse) error {
 	return nil
 }
 
-// The test runs on synctest's clock, which moves only when every goroutine
-// waits.
 func TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		changes := newFeed()
@@ -73,8 +71,6 @@ func TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves(t *testing
 		for message := range client.heard {
 			got = append(got, message)
 		}
-		// The change at 45 seconds is news, so the next heartbeat waits 30
-		// seconds from it.
 		want := []heard{
 			{at: 30 * time.Second, heartbeat: true},
 			{at: 45 * time.Second, jobID: "j_1"},
@@ -87,9 +83,6 @@ func TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves(t *testing
 	})
 }
 
-// A heartbeat keeps a stream open past a proxy's idle timeout. So a caller
-// whose access ends stops getting heartbeats, and the stream ends at the next
-// one, even while nothing changes.
 func TestAQuietWatchEndsOnceItsCallerMayNoLongerWatch(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		changes := newFeed()

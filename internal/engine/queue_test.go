@@ -29,7 +29,6 @@ func withQueueTimeout(pipeline factory.Pipeline, timeout time.Duration) factory.
 	return pipeline
 }
 
-// clockAt sets the clock of e, its stores and its fleet to read *now.
 func clockAt(e *Engine, now *time.Time) {
 	clock := func() time.Time { return *now }
 	e.now = clock
@@ -62,9 +61,8 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 		name     string
 		pipeline factory.Pipeline
 		runner   *runnerv1.Hello
-		// busy has the runner take a run of another job first.
-		busy bool
-		why  string
+		busy     bool
+		why      string
 	}{
 		{"no runner is online", withQueueTimeout(testPipeline(), 30*time.Minute), nil, false, "no runner was online"},
 		{"no runner has its label", waitsForAGPU(30 * time.Minute), &runnerv1.Hello{Harnesses: steps.Harnesses, Labels: []string{"arm64"}, Kind: "local", Slots: 1}, false, "no online runner has label gpu"},
@@ -194,9 +192,7 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 
 func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 	for _, test := range []struct {
-		name string
-		// queue takes a new job of e to where its workflow queued the run of
-		// this kind.
+		name  string
 		queue func(t *testing.T, e *Engine, now *time.Time) string
 	}{
 		{"a first run", func(t *testing.T, e *Engine, _ *time.Time) string {
@@ -264,9 +260,6 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 	}
 }
 
-// A pipeline's queue_timeout wins over the install's. A run keeps the queue
-// timeout it was queued with, so a reload changes only the runs queued after
-// it. With neither set, a run waits for a runner without limit.
 func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	e := newEngine(t)
 	e.QueueTimeout = time.Hour

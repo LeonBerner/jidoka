@@ -38,8 +38,6 @@ func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
 	}
 }
 
-// An acp agent's command is its program and the arguments that make it speak
-// ACP, and its harness is acp:<program>, which a runner offers.
 func TestParseAgentReadsAnACPAgentsCommand(t *testing.T) {
 	for _, test := range []struct {
 		command string
@@ -91,8 +89,6 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 		stdin   string
 		env     []string
 	}{
-		// Claude Code waits for background work as long as the step lets it,
-		// and cannot schedule a wake-up that holds a finished run open.
 		{"claude", []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--disallowedTools", "ScheduleWakeup,CronCreate", "--append-system-prompt", "Rules.", "--model", "m"}, "Fix it.", []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}},
 		{"codex", []string{"codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--model", "m", "-"}, "Rules.\n\n# The task\n\nFix it.", nil},
 		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, "", nil},
@@ -106,8 +102,6 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 	if got := strings.Join(Names(), ","); got != "agy,claude,codex,pi" {
 		t.Errorf("a runner looks for %s", got)
 	}
-	// Each harness takes an effort as a flag of its own, before Codex's - and
-	// Pi's --, and an empty one adds nothing.
 	for name, want := range map[string]string{
 		"claude": "--model m --effort high --advisor opus",
 		"codex":  "--model m -c model_reasoning_effort=high -",
@@ -252,8 +246,6 @@ a warning line
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Text cut off by a failure is kept, and an unknown line between its
-	// pieces does not lose it.
 	if want := "a warning line\nStopped: authentication required\nHalf an answer\n"; out.String() != want {
 		t.Fatalf("output = %q, want %q", out.String(), want)
 	}
@@ -325,8 +317,6 @@ func TestAgentOverrideAndMergeOverride(t *testing.T) {
 		t.Fatalf("effort only: %+v, err = %v", effort, err)
 	}
 
-	// An override is refused when the harness it meets does not take it, and
-	// switching harness clears what the last one took.
 	if _, err := base.Override(Override{Advisor: "opus"}); err == nil || !strings.Contains(err.Error(), "harness codex has no advisor setting") {
 		t.Fatalf("advisor on codex: err = %v", err)
 	}
@@ -352,8 +342,6 @@ func TestAgentOverrideAndMergeOverride(t *testing.T) {
 		t.Fatalf("invalid harness error = %v", err)
 	}
 
-	// An override has no command to give an acp agent, and an acp agent
-	// switched to a native harness loses its command.
 	for _, name := range []string{"acp", "acp:opencode"} {
 		if _, err := base.Override(Override{Harness: name}); err == nil || !strings.Contains(err.Error(), "an override cannot switch to "+name) {
 			t.Errorf("override to %s: err = %v", name, err)
@@ -388,8 +376,6 @@ func TestAgentOverrideAndMergeOverride(t *testing.T) {
 	}
 }
 
-// Claude Code lets its variable win over the effort Jidoka asks for, so the
-// step's log says so before the agent starts.
 func TestAgentSaysWhenTheRunnersEnvironmentWinsOverItsEffort(t *testing.T) {
 	const line = "effort high is overridden by CLAUDE_CODE_EFFORT_LEVEL=low in the runner's environment\n"
 	for _, test := range []struct {

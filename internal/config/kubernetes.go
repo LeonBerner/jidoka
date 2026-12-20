@@ -6,21 +6,16 @@ import (
 	"strconv"
 )
 
-// Kubernetes is operator-owned execution configuration. Tasks cannot change it.
 type Kubernetes struct {
-	Context      string   `yaml:"context"`
-	Kubeconfig   string   `yaml:"kubeconfig"`
-	Namespace    string   `yaml:"namespace"`
-	Image        string   `yaml:"image"`
-	Secret       string   `yaml:"secret"`
-	ProxyURL     string   `yaml:"proxy_url"`
-	AllowedHosts []string `yaml:"allowed_hosts"`
-	// WarmRepository is the image repository the runner pushes warm
-	// workspaces to and the cluster pulls them from.
-	WarmRepository string `yaml:"warm_repository"`
-	// VolumeSize limits each of a run's volumes, such as its workspace and its
-	// home. Empty is DefaultVolumeSize.
-	VolumeSize string `yaml:"volume_size"`
+	Context        string   `yaml:"context"`
+	Kubeconfig     string   `yaml:"kubeconfig"`
+	Namespace      string   `yaml:"namespace"`
+	Image          string   `yaml:"image"`
+	Secret         string   `yaml:"secret"`
+	ProxyURL       string   `yaml:"proxy_url"`
+	AllowedHosts   []string `yaml:"allowed_hosts"`
+	WarmRepository string   `yaml:"warm_repository"`
+	VolumeSize     string   `yaml:"volume_size"`
 }
 
 const DefaultVolumeSize = "2Gi"
@@ -30,7 +25,6 @@ var (
 	volumeSizePattern     = regexp.MustCompile(`^([1-9][0-9]{0,5})(Mi|Gi)$`)
 )
 
-// VolumeMebibytes is 0 when VolumeSize is not a size.
 func (k Kubernetes) VolumeMebibytes() int {
 	size := k.VolumeSize
 	if size == "" {

@@ -18,26 +18,20 @@ import (
 // count afresh.
 const MaxReruns = 2
 
-// Rerun is a failed check that Jidoka runs again at the watch's head, with no
-// push. Jidoka runs a cancelled check again before any agent looks at it. It
-// runs a failed one again only once a PR Steward run's agent said it is flaky.
+// Jidoka runs a cancelled check again before any agent looks at it. It runs a
+// failed one again only once a PR Steward run's agent said it is flaky.
 type Rerun struct {
 	Check string `json:"check"`
 	Link  string `json:"link,omitempty"`
 	// Flaky says an agent said the check is flaky, with Evidence, and that the
 	// failure is in Paths, which may be empty.
-	Flaky    bool     `json:"flaky,omitempty"`
-	Evidence string   `json:"evidence,omitempty"`
-	Paths    []string `json:"paths,omitempty"`
-	// At is when the forge was asked to run the check again, or zero until it
-	// is asked.
-	At time.Time `json:"at,omitzero"`
+	Flaky    bool      `json:"flaky,omitempty"`
+	Evidence string    `json:"evidence,omitempty"`
+	Paths    []string  `json:"paths,omitempty"`
+	At       time.Time `json:"at,omitzero"`
 }
 
-// RerunFlaky is watch, as it was when check failed, with the check to run
-// again. The check runs again because the agent of a PR Steward run gave
-// cause, which says that the check is flaky. The next look asks the forge,
-// unless a rule held in code refuses.
+// The next look asks the forge, unless a rule held in code refuses.
 func RerunFlaky(watch Watch, check forge.Check, cause runnerv1.CheckCause) Watch {
 	watch.Rerun = &Rerun{Check: check.Name, Link: check.Link, Flaky: true, Evidence: cause.Evidence, Paths: slices.Clone(cause.Paths)}
 	watch.UnknownSince = time.Time{}
@@ -121,10 +115,8 @@ func rerunNotStarted(rerun *Rerun, check forge.Check) bool {
 	return check.State == forge.CheckFail || check.State == forge.CheckCancelled
 }
 
-// failsInChangedTest names a test file that the change adds or edits and that
-// the failure is in, or is empty. The file is one the agent named, one the
-// check annotated, or one its log names. The log can name it by its path or,
-// as Go prints it, by its name and a colon.
+// The log can name the file by its path or, as Go prints it, by its name and a
+// colon.
 func failsInChangedTest(diff string, output forge.CheckOutput, named []string) string {
 	for _, file := range parseDiff(diff) {
 		changed := file.newPath

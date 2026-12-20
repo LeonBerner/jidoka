@@ -9,21 +9,13 @@ import (
 	"time"
 )
 
-// maxStatement caps a lesson's statement, the one text an agent writes that
-// reaches a pull request's body.
 const maxStatement = 300
 
 type Config struct {
-	// Threshold is how many distinct jobs a lesson's evidence must come from
-	// before it is proposed.
-	Threshold int `json:"threshold"`
-	// PerPass caps the lessons, and the removals, one pass proposes.
-	PerPass int `json:"per_pass"`
-	// MinMergedJobs is how many jobs must merge in the last QuietDays before
-	// any pass proposes, so a lesson is never drawn from a handful.
+	Threshold     int `json:"threshold"`
+	PerPass       int `json:"per_pass"`
 	MinMergedJobs int `json:"min_merged_jobs"`
-	// QuietDays is how long a candidate may go without new evidence before
-	// it expires, and how far back a pass reads merged jobs.
+	// QuietDays is also how far back a pass reads merged jobs.
 	QuietDays int `json:"quiet_days"`
 }
 
@@ -32,40 +24,23 @@ var Defaults = Config{Threshold: 3, PerPass: 5, MinMergedJobs: 10, QuietDays: 90
 func (c Config) Quiet() time.Duration { return time.Duration(c.QuietDays) * 24 * time.Hour }
 
 type Input struct {
-	Config Config `json:"config"`
-	// MergedJobs counts the jobs that merged in the last QuietDays.
-	MergedJobs int `json:"merged_jobs"`
-	// Evidence is the evidence no lesson holds yet.
-	Evidence []Evidence `json:"evidence"`
-	// Lessons are the candidates and the rejected lessons, with their
-	// evidence.
-	Lessons []Lesson `json:"lessons"`
+	Config     Config     `json:"config"`
+	MergedJobs int        `json:"merged_jobs"`
+	Evidence   []Evidence `json:"evidence"`
+	Lessons    []Lesson   `json:"lessons"`
 }
 
-// Group is what the lessons-group agent says of some evidence: that it
-// teaches one lesson.
 type Group struct {
-	// Lesson names a lesson of the input the evidence adds to. Empty starts a
-	// new one.
-	Lesson    string `json:"lesson,omitempty"`
-	Statement string `json:"statement"`
-	Change    Change `json:"change"`
-	// Evidence are the IDs of the evidence, from the input.
-	Evidence []string `json:"evidence"`
-	// Stated says the factory, or the project's overlay, already states the
-	// lesson, so it is not proposed. A lesson people keep correcting although
-	// it is stated is a Sharpen instead.
-	Stated bool `json:"stated,omitempty"`
+	Lesson    string   `json:"lesson,omitempty"`
+	Statement string   `json:"statement"`
+	Change    Change   `json:"change"`
+	Evidence  []string `json:"evidence"`
+	Stated    bool     `json:"stated,omitempty"`
 }
 
 type PassPlan struct {
-	// Lessons are the lessons the pass changed, in the state it leaves them,
-	// by ID.
-	Lessons []Lesson `json:"lessons"`
-	// Proposed are the IDs of the lessons the pass proposes, most jobs first.
+	Lessons  []Lesson `json:"lessons"`
 	Proposed []string `json:"proposed"`
-	// Removals are rules the pass proposes to take out. A removal needs no
-	// evidence: a rule no correction needed is what it proposes to remove.
 	Removals []string `json:"removals,omitempty"`
 }
 
@@ -77,18 +52,8 @@ func (p PassPlan) Lesson(id string) (Lesson, bool) {
 	return p.Lessons[index], true
 }
 
-// Plan decides everything about a pass that needs no judgment, from the
-// input and the agent's groups. It reads a group only as far as the input
-// bears it out. It drops an ID that the input does not hold. Evidence goes to
-// one lesson at most, and evidence that a lesson already holds stays with it.
-//
-// Plan proposes a lesson when its evidence comes from Threshold jobs or more.
-// At least one piece must be a person's correction, and the factory must not
-// state the lesson yet. A rejected lesson must have at least twice the jobs
-// that it had when Plan proposed it. Once MinMergedJobs merged, a pass
-// proposes at most PerPass, most jobs first. A candidate with no evidence for
-// QuietDays expires. job is the lessons job whose pull request will carry what
-// it proposes.
+// Plan does not trust the agent's groups: it drops an ID that the input does
+// not hold.
 func Plan(input Input, groups []Group, job string, now time.Time) PassPlan {
 	config := input.Config
 	lessons := map[string]*Lesson{}
@@ -200,8 +165,7 @@ func statement(text string) string {
 	return text
 }
 
-// lessonID names a new lesson by the evidence it started with, so the same
-// group of the same input always makes the same lesson.
+// lessonID must give the same ID for the same evidence.
 func lessonID(evidence []Evidence) string {
 	ids := make([]string, len(evidence))
 	for i, each := range evidence {
@@ -212,23 +176,15 @@ func lessonID(evidence []Evidence) string {
 	return "ls_" + hex.EncodeToString(sum[:12])
 }
 
-// Outcome is what became of the pull request of the lessons job that
-// proposed a lesson.
 type Outcome string
 
 const (
-	// Open: the pull request is open, or the job is still working on it.
-	Open Outcome = "open"
-	// Landed: a person merged it.
+	Open   Outcome = "open"
 	Landed Outcome = "merged"
-	// Closed: a person closed it unmerged.
 	Closed Outcome = "closed"
-	// Lost: the job ended with no pull request, so nothing carries the
-	// lesson.
-	Lost Outcome = "lost"
+	Lost   Outcome = "lost"
 )
 
-// Settle is the state a proposed lesson moves to after its pull request ends.
 func Settle(lesson Lesson, outcome Outcome) State {
 	if lesson.State != Proposed {
 		return lesson.State

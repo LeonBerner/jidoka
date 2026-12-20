@@ -34,8 +34,6 @@ func runLinked(t *testing.T, request runnerv1.RunRequest) RunResult {
 
 var startWork = runnerv1.Step{Name: "start-work", Trigger: &runnerv1.Trigger{From: "jobs.json", Pipelines: []string{"default"}, Max: 2}}
 
-// The plan writes jobs.json before a gate. The run that resumes after the gate
-// starts in a new workspace, and the trigger still reads the plan.
 func TestATriggerReadsTheJobsAPlanWroteBeforeAGate(t *testing.T) {
 	plan := runnerv1.Step{Name: "plan", Run: `cat > "$JIDOKA_DIR/jobs.json" <<'EOF'
 [{"repo": "acme/payments-api", "title": "Return the currency", "prompt": "Add currency to GET /prices."},

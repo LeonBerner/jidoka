@@ -11,8 +11,6 @@ import { branchProblems, protection } from "../integrations";
 
 const shields: Partial<Record<string, LucideIcon>> = { done: ShieldCheck, attention: ShieldOff };
 
-// Each thing set up wrong sits under its repository, with the guide that fixes
-// it.
 export function Branches({ repositories, app }: { repositories: RepositoryAccess[]; app: boolean }) {
   if (!repositories.length) {
     return <EmptyState title="No projects yet" action={<Button asChild><a href="#/settings/projects">Add a repository</a></Button>}>
@@ -50,8 +48,6 @@ function Branch({ repo, app }: { repo: RepositoryAccess; app: boolean }) {
     <TableRowHead className="py-2 align-top font-normal">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex min-h-6 items-center font-medium break-words">{repo.repository}</span>
-        {/* On a phone the branch and its badge sit under the name, so a
-            problem below them has the row's whole width. */}
         <span className="flex flex-wrap items-center gap-2 sm:hidden">
           {repo.defaultBranch && <Code>{repo.defaultBranch}</Code>}
           <ProtectionBadge repo={repo} />

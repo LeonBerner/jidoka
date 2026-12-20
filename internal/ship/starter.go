@@ -13,8 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Starter is the person who started the job, by their account on its forge. The
-// zero value is nobody, whom nothing names.
+// The zero Starter is nobody, whom nothing names.
 type Starter struct {
 	Login string
 	// Email is the forge's no-reply address for the account.
@@ -24,14 +23,10 @@ type Starter struct {
 	From string
 }
 
-// Known reports whether the starter can be named on one line of a commit
-// message.
 func (s Starter) Known() bool {
 	return forge.ValidLogin(s.Login) && s.Email != "" && !strings.ContainsAny(s.Email, "<> \t\r\n\x00")
 }
 
-// AddStarter ends a pull request's body with who started its job. A job nobody
-// known started leaves the body as it is.
 func AddStarter(body string, starter Starter, jobID string) string {
 	if !starter.Known() {
 		return body
@@ -101,8 +96,6 @@ func creditStarter(ctx context.Context, options PushOptions, log io.Writer) erro
 
 var errSigned = errors.New("it is signed, and a changed commit would lose its signature")
 
-// creditCommit is a commit object with its parents as they were rewritten and,
-// when committer made it, the trailer.
 func creditCommit(object, trailer, committer string, rewritten map[string]string) (string, error) {
 	headers, message, _ := strings.Cut(object, "\n\n")
 	lines := strings.Split(headers, "\n")

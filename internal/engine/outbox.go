@@ -21,16 +21,12 @@ const (
 	// deliveryTimeout and recordMargin, so a page sends at least its first row.
 	deliveryHold    = 2 * time.Minute
 	deliveryTimeout = time.Minute
-	// recordMargin is what a send leaves of its claim for the write that records it.
-	recordMargin = 10 * time.Second
-	deliveryPage = 50
-	// A failed row is tried again after retryFloor, then after twice as long
-	// each time, up to retryCeiling.
-	retryFloor   = time.Second
-	retryCeiling = time.Hour
+	recordMargin    = 10 * time.Second
+	deliveryPage    = 50
+	retryFloor      = time.Second
+	retryCeiling    = time.Hour
 )
 
-// retryAfter is how long a row waits for its next attempt after its failures-th failure.
 func retryAfter(failures int) time.Duration {
 	wait := retryFloor
 	for range max(failures-1, 0) {
@@ -41,9 +37,7 @@ func retryAfter(failures int) time.Duration {
 	return wait
 }
 
-// Wake asks the delivery loop to look for due rows now. The jobs store's OnChange hook
-// calls it after a commit, so a message or a linked job does not wait for the next tick.
-// It never blocks.
+// Wake never blocks.
 func (e *Engine) Wake() {
 	select {
 	case e.wake <- struct{}{}:
@@ -51,9 +45,8 @@ func (e *Engine) Wake() {
 	}
 }
 
-// runDeliveries is the one loop that delivers the outbox. It runs on the leader. Each tick
-// or wake starts a pass for every kind that has no pass that runs. So a target that is slow
-// or unreachable holds up its own kind and no other. The next tick still reaches the rest.
+// runDeliveries starts a pass for each kind on its own. So a slow target holds
+// up its own kind and no other.
 func (e *Engine) runDeliveries(ctx context.Context) {
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
@@ -91,13 +84,10 @@ func (e *Engine) runDeliveries(ctx context.Context) {
 	}
 }
 
-// sender delivers one outbox row. A nil error ends the row. An error that
-// permanent reports ends it too, with the error kept, and any other error
-// tries it again later.
+// A sender's error that permanent reports ends the row. Any other error tries
+// it again later.
 type sender func(ctx context.Context, row jobstore.Delivery) error
 
-// senders are the kinds of row that can be delivered now. A kind with no sender
-// waits: a row is claimed only when something can send it.
 func (e *Engine) senders() map[string]sender {
 	senders := map[string]sender{jobstore.DeliverWebhook: e.sendWebhook}
 	if e.Trigger != nil {
@@ -116,9 +106,7 @@ func (e *Engine) senders() map[string]sender {
 	return senders
 }
 
-// Deliver sends every due row of the outbox once and waits for all of it. Each kind goes on its
-// own, so a slow forge does not hold up a linked job. It returns what it could not record. The
-// delivery loop does not call it: it would wait for the slowest kind.
+// The delivery loop does not call Deliver: it would wait for the slowest kind.
 func (e *Engine) Deliver(ctx context.Context) error {
 	senders := e.senders()
 	failures := make([]error, 0, len(senders))
@@ -137,10 +125,8 @@ func (e *Engine) Deliver(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-// deliverKind sends the due rows of a kind. It claims again while every row of the last
-// page was settled. A kind that is sent in order makes the next row of a job due only once
-// its earlier row is delivered. A page with a failed row ends the pass, because a target
-// that failed once will likely fail the rest. The next tick asks it again.
+// In deliverKind, a page with a failed row ends the pass, because a target that
+// failed once will likely fail the rest.
 func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) error {
 	for {
 		rows, err := e.Store.ClaimDeliveries(ctx, kind, e.now(), deliveryHold, deliveryPage)
@@ -156,9 +142,6 @@ func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) erro
 	}
 }
 
-// deliverRows sends claimed rows. It reports false when a row is to be tried again. It also
-// reports false when it stopped early, because ctx ended or because the claim has too
-// little time left.
 func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows []jobstore.Delivery) (bool, error) {
 	clean := true
 	for _, row := range rows {
@@ -167,9 +150,8 @@ func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows
 			return false, nil
 		}
 		if row.NextAttemptAt.Sub(e.now()) <= deliveryTimeout+recordMargin {
-			// NextAttemptAt is when the claim runs out. A send and its record could outlast
-			// it. Then another worker could take the row while this one still sends it. So
-			// the rest of the page waits for the next claim.
+			// NextAttemptAt is when the claim runs out. Past it, another worker
+			// could take the row while this one still sends it.
 			return false, nil
 		}
 		sendCtx, cancel := context.WithTimeout(ctx, deliveryTimeout)
@@ -205,10 +187,8 @@ func permanent(err error) bool {
 	return errors.Is(err, ErrPermanentTrigger) || errors.Is(err, traces.ErrPermanent) || forge.IsPermanent(err)
 }
 
-// sendTrigger starts a linked job and wakes its workflow. Its key is the linked
-// job's source key, so intake gives a second delivery of the same trigger the
-// job the first made. Every delivery wakes the job, so one that made it and
-// failed before its workflow started is repaired when the row is sent again.
+// Every sendTrigger wakes the job, so a delivery that made it and failed before
+// its workflow started is repaired when the row is sent again.
 func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 	var trigger jobstore.Trigger
 	if err := row.Decode(&trigger); err != nil {
@@ -238,8 +218,8 @@ func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 	return nil
 }
 
-// sendMessage comments on a job's issue. GitHub and Forgejo take no idempotency key
-// on a comment, so a crash between the post and its record posts it twice.
+// GitHub and Forgejo take no idempotency key on a comment. So a crash between
+// sendMessage's post and its record posts it twice.
 func (e *Engine) sendMessage(ctx context.Context, row jobstore.Delivery) error {
 	var message jobstore.IssueMessage
 	if err := row.Decode(&message); err != nil {
@@ -252,8 +232,8 @@ func (e *Engine) sendMessage(ctx context.Context, row jobstore.Delivery) error {
 	return postComment(ctx, e.forges(), message.Repo, message.Number, body)
 }
 
-// postComment comments on an issue or pull request. A repository no forge serves
-// can never be posted to, so that failure is permanent.
+// A repository no forge serves can never be posted to, so postComment calls
+// that failure permanent.
 func postComment(ctx context.Context, forges forge.Forges, repository string, number int, body string) error {
 	host, repo, err := forges.Resolve(repository)
 	if err != nil {

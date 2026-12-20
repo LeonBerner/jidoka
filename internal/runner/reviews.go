@@ -8,12 +8,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// maxReviewText caps each text of a review a run reports, in bytes.
 const maxReviewText = 2 << 10
 
-// reviewLog follows the reviews a run's steps leave in review.json. Steps
-// overwrite that file, and the head a review judged moves on once a reviser
-// commits, so it looks after every step.
+// Steps overwrite review.json, and the head a review judged moves on once a
+// reviser commits, so the log looks after every step.
 type reviewLog struct {
 	workspace Workspace
 	reviews   []loggedReview
@@ -30,8 +28,6 @@ func (l *reviewLog) stepEnded(step string) { l.look(step, true) }
 
 func (l *reviewLog) restored() { l.look("", false) }
 
-// look adds the reviews that are new since the last look. The same review with
-// other marks is the one the log has, so it keeps its step and head.
 func (l *reviewLog) look(step string, stepEnded bool) {
 	var seen []int
 	for _, name := range []string{ship.FirstReviewFile, ship.ReviewFile} {
@@ -71,8 +67,8 @@ func (l *reviewLog) look(step string, stepEnded bool) {
 	}
 }
 
-// report is what the run reports of its reviews. It masks each text before it
-// cuts it, so no part of a secret is left at the cut.
+// Each text is masked before it is cut, so no part of a secret is left at the
+// cut.
 func (l *reviewLog) report(secrets []string) []runnerv1.Review {
 	quote := func(text string) string {
 		return runnerv1.Quote(runnerv1.MaskSecrets(text, secrets...), maxReviewText)

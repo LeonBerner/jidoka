@@ -18,15 +18,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// lessonsBrief is the control file jidoka lessons plan writes for the
-// lessons-write agent, only when the pass proposes a change.
 const lessonsBrief = "lessons-plan.md"
 
-// newLessonsCommand holds the commands of a lessons pass's steps. Both plan
-// from the pass's input and from the groups that the lessons-group agent wrote.
-// The control plane put the input among the run's read-only prompts. So what
-// they say of the evidence comes from the input, never from a file that a step
-// could change.
+// What the steps say of the evidence comes from the pass's read-only input, never from a file that
+// a step could change.
 func newLessonsCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "lessons",
@@ -98,7 +93,6 @@ func newLessonsCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// Groups the agent did not write are none.
 func planPass(control string) (lessons.PassPlan, error) {
 	var input lessons.Input
 	body, err := os.ReadFile(filepath.Join(control, runnerv1.LessonsInputFile))
@@ -122,8 +116,6 @@ func planPass(control string) (lessons.PassPlan, error) {
 	return lessons.Plan(input, groups, os.Getenv("JIDOKA_JOB_ID"), time.Now()), nil
 }
 
-// factoryOnly refuses a branch that changes a file outside factory/ since
-// base, so a lessons pass proposes changes to the factory and nothing else.
 func factoryOnly(command *cobra.Command, base string) error {
 	var stdout strings.Builder
 	stderr, err := runGit(command.Context(), &stdout, "diff", "--name-only", base+"...HEAD")

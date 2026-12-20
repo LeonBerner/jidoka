@@ -14,8 +14,6 @@ func TestMain(m *testing.M) {
 	os.Exit(Main(m))
 }
 
-// standInEnv makes the stand-in tests run, in the binary a test of Main starts. The value is
-// the name of the stand-in that fails, if any.
 const standInEnv = "SPLITTEST_STAND_IN"
 
 func standIn(t *testing.T) {
@@ -34,9 +32,6 @@ func TestStandInTwo(t *testing.T)   { standIn(t) }
 func TestStandInThree(t *testing.T) { standIn(t) }
 func TestStandInFour(t *testing.T)  { standIn(t) }
 
-// runStandIns runs this binary on the stand-ins as go test would, in two processes, with
-// failing the stand-in that fails. It returns the output, the processes the stand-ins ran in,
-// and the error. The processes are only 0 when the stand-ins ran in the one this test started.
 func runStandIns(t *testing.T, failing string, args ...string) (string, map[int]bool, error) {
 	t.Helper()
 	command := exec.Command(os.Args[0], append([]string{"-test.run=^TestStandIn", "-test.v"}, args...)...)

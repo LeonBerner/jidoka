@@ -130,7 +130,6 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 			t.Fatalf("waiting triggers = %+v, want [notify -> audit]", res.Triggers)
 		}
 
-		// Resuming from finish skips notify and does not re-emit the trigger.
 		resumeRoot := t.TempDir()
 		resumeReq := req
 		resumeReq.RunID = "run_fedcba9876543210fedcba98"

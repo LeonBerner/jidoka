@@ -13,7 +13,6 @@ func EveryRepo() Repos { return Repos{every: true} }
 
 func OnlyRepos(names ...string) Repos { return Repos{names: names} }
 
-// Every reports whether it is every repository, and Names then is empty.
 func (r Repos) Every() bool { return r.every }
 
 func (r Repos) Names() []string { return slices.Clone(r.names) }

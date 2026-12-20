@@ -30,7 +30,6 @@ func TestStepsFitInATokenSkipsGates(t *testing.T) {
 		t.Fatalf("stepsFitInAToken rejected pipeline with 72h gate: %v", err)
 	}
 
-	// Non-gate step without its own timeout still fails when run timeout > 1h.
 	pipeline.Steps[3].TimeoutMillis = 0
 	if err := stepsFitInAToken("deploy", pipeline, 2*time.Hour); err == nil {
 		t.Fatal("expected stepsFitInAToken to reject non-gate step exceeding 1h token lifetime")

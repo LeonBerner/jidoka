@@ -100,18 +100,12 @@ type daemon struct {
 	retryInterval     time.Duration
 	retryMaxBackoff   time.Duration
 	retryTimeout      time.Duration
-	// callTimeout bounds a heartbeat or a batch of events, and
-	// completeTimeout a completion, which can take the control plane longer.
-	callTimeout     time.Duration
-	completeTimeout time.Duration
-	reconnect       *reconnect
-	// rejected is set while the control plane rejects the runner's token, so
-	// the slots explain it once rather than on every request.
-	rejected atomic.Bool
+	callTimeout       time.Duration
+	completeTimeout   time.Duration
+	reconnect         *reconnect
+	rejected          atomic.Bool
 
-	mu sync.Mutex
-	// running holds the stop of each run the daemon executes, so a Cancel
-	// from the control plane stops it.
+	mu      sync.Mutex
 	running map[string]context.CancelFunc
 }
 
@@ -164,8 +158,7 @@ func (d *daemon) run(ctx context.Context) {
 	slots.Wait()
 }
 
-// serveSlot asks for a run whenever the slot is free. The link waits after a
-// failed ask, so a slot asks again at once.
+// The link waits after a failed ask, so a slot asks again at once.
 func (d *daemon) serveSlot(ctx context.Context) {
 	for ctx.Err() == nil {
 		asked := time.Now()
@@ -202,7 +195,6 @@ func (d *daemon) serveSlot(ctx context.Context) {
 	}
 }
 
-// A run that already ended is left alone.
 func (d *daemon) stop(runID string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -265,9 +257,6 @@ func (d *daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
 	}
 }
 
-// keepLease renews the lease. The control plane answers a heartbeat with a
-// Cancel when the run should stop, which stop handles. A control plane it
-// cannot reach changes nothing.
 func (d *daemon) keepLease(ctx context.Context, runID string) {
 	ticker := time.NewTicker(d.heartbeatInterval)
 	defer ticker.Stop()
@@ -286,8 +275,7 @@ func (d *daemon) keepLease(ctx context.Context, runID string) {
 	}
 }
 
-// report sends the run's last events, then its completion. Events that cannot
-// be sent do not hold the completion back.
+// Events that cannot be sent do not hold the completion back.
 func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.Completion) error {
 	eventsErr := d.retry(ctx, d.callTimeout, min(d.retryTimeout, eventRetryTimeout), events.flush)
 	err := d.retry(ctx, d.completeTimeout, d.retryTimeout, func(call context.Context) error {
@@ -300,7 +288,6 @@ func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.
 	return err
 }
 
-// reportLost reports a run an earlier process took, for Config.Recover.
 func (d *daemon) reportLost(ctx context.Context, completion runnerv1.Completion) error {
 	if !runnerv1.ValidRunID(completion.RunID) {
 		return fmt.Errorf("invalid run ID %q", completion.RunID)
@@ -311,10 +298,8 @@ func (d *daemon) reportLost(ctx context.Context, completion runnerv1.Completion)
 	return nil
 }
 
-// retry repeats work while the control plane is unreachable, using exponential
-// backoff with jitter within totalBudget. Once
-// ctx ended it makes at most one attempt and gives up so the lease can
-// expire and the runner slot is freed.
+// Once ctx ended, retry makes at most one attempt and gives up, so the lease
+// can expire and the runner slot is freed.
 func (d *daemon) retry(ctx context.Context, attemptTimeout, totalBudget time.Duration, work func(context.Context) error) error {
 	deadline := time.Now().Add(totalBudget)
 	backoff := d.retryInterval
@@ -350,8 +335,6 @@ func (d *daemon) retry(ctx context.Context, attemptTimeout, totalBudget time.Dur
 	}
 }
 
-// jitteredBackoff returns a duration in [backoff/2, backoff] to spread retries
-// without collapsing delays to zero.
 func jitteredBackoff(backoff time.Duration) time.Duration {
 	if backoff <= 1 {
 		return backoff

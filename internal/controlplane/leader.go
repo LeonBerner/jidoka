@@ -72,8 +72,6 @@ func newHolderID() string {
 	return "cp_" + hex.EncodeToString(buf)
 }
 
-// runBackgroundWorkers returns once ctx is cancelled and every worker
-// goroutine returned.
 func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	s.served.leading(true)
 	defer s.served.leading(false)
@@ -118,8 +116,6 @@ func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	wg.Wait()
 }
 
-// A database-backed leader lease keeps overlapping control-plane revisions
-// from running duplicate background loops.
 func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx context.Context) {
 	if s.leases == nil {
 		s.runBackgroundWorkers(ctx)
@@ -246,7 +242,6 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 			}
 		}
 
-		// Never sleep past the proactive step-down margin while leading.
 		if leading {
 			stepDownAt := leaseValidUntil.Add(-cfg.safetyMargin)
 			if remaining := stepDownAt.Sub(nowFn().UTC()); remaining < nextWait {

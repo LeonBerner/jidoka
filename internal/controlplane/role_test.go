@@ -50,7 +50,6 @@ func TestEachRoleServesItsOwnRoutes(t *testing.T) {
 	} {
 		web := httptest.NewServer(server.handler(role))
 		client := jidokav1connect.NewJobServiceClient(web.Client(), web.URL+"/api")
-		// A route that is not there is a 404, which Connect reads as unimplemented.
 		found := func(err error) bool { return connect.CodeOf(err) != connect.CodeUnimplemented }
 		_, listErr := client.ListJobs(t.Context(), withToken(connect.NewRequest(&jidokav1.ListJobsRequest{}), token))
 		ctx, cancel := context.WithCancel(t.Context())

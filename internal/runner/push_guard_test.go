@@ -24,8 +24,6 @@ func TestAStepWhosePushWasHeldReportsItWithACheckpoint(t *testing.T) {
 		t.Fatalf("held = %+v, want its findings, masked", result.PushHeld)
 	}
 
-	// Only the step that fails says so: an earlier step's file, and one that is
-	// not what jidoka push writes, count for nothing.
 	for name, steps := range map[string][]runnerv1.Step{
 		"an earlier step":   {{Name: "early", Run: hold}, {Name: "publish", Run: "exit 1"}},
 		"a step that works": {{Name: "publish", Run: hold}},
@@ -37,8 +35,6 @@ func TestAStepWhosePushWasHeldReportsItWithACheckpoint(t *testing.T) {
 	}
 }
 
-// The policy comes from the request, whatever a runner's own environment says.
-// Only the step a person allowed the push at hears that they did.
 func TestStepsGetThePushGuardAndOnlyTheResumedOneThePermission(t *testing.T) {
 	const record = `echo "guard=$JIDOKA_PUSH_GUARD names=$JIDOKA_SECRET_NAMES allowed=$JIDOKA_PUSH_ALLOWED_BY" >> "$JIDOKA_DIR/../seen"`
 	request := stepsRequest(

@@ -26,7 +26,6 @@ func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
-	// While GitHub is asked about #7, the job runs again and opens #8.
 	now = now.Add(time.Minute)
 	if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
@@ -56,8 +55,6 @@ func TestALookAtChecksFromBeforeARerunIsIgnored(t *testing.T) {
 	if err != nil || len(listed) != 1 || listed[0].Shipping != `{"since":"x"}` {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
-	// While the checks are read, the job runs again and opens #8, with
-	// nothing handed over.
 	now = now.Add(time.Minute)
 	if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
@@ -110,8 +107,6 @@ func TestSetShippingKeepsTheWatchOrEndsTheJob(t *testing.T) {
 	}
 }
 
-// The job SetPRState returns carries the new pr_state_at, so a look at the
-// checks right after it is still recorded.
 func TestSetPRStateReturnsTheJobAsItNowStands(t *testing.T) {
 	store := openStore(t)
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
@@ -250,7 +245,6 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("last entry = %+v", last)
 	}
 
-	// Simulate control-plane restart by closing and reopening the SQLite store.
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +332,6 @@ func TestStewardRequeueIgnoresStaleGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Human reruns and opens a new generation before steward writes.
 	now = now.Add(time.Minute)
 	if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
@@ -389,8 +382,6 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 		t.Fatalf("create second schedule job: second=%+v created=%v err=%v", second, created, err)
 	}
 
-	// StewardRequeue must defer cleanly without surfacing a DB constraint error
-	// and without mutating the pr_ready job or inserting an EntryCI.
 	now = now.Add(time.Minute)
 	deferred, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2},

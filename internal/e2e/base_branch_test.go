@@ -88,10 +88,6 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("base-env = %q, want feature/batch|origin/feature/batch", baseEnv)
 	}
 
-	// Verify the merge gate's security invariant. The policy comes from
-	// origin/HEAD (main), even when the working tree or feature branch has a
-	// weakened policy. The diff is against origin/feature/batch (only work.txt,
-	// NOT batch.yml).
 	originHeadPolicy, err := os.ReadFile(filepath.Join(s.output, "policy-from-origin-head"))
 	if err != nil {
 		t.Fatal(err)
@@ -135,8 +131,6 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("commits ahead of feature/batch = %q, want 1", ahead)
 	}
 
-	// Rerun on the same job: checkout switches to existing jidoka/<id> branch,
-	// preserving work.txt and adding a second commit on top of it.
 	if err := s.rerunJob(t, started.Id); err != nil {
 		t.Fatalf("rerun: %v", err)
 	}

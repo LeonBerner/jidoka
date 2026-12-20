@@ -1,8 +1,5 @@
-// Package tracker is the Tracker port. It holds what Jidoka needs from an issue
-// tracker that starts jobs and hears back about them. Examples are Linear,
-// GitHub Issues and a Forgejo's issues. It depends on nothing else in Jidoka,
-// so an adapter can implement it without reaching into the intake that drives
-// it.
+// Package tracker is the Tracker port. It depends on nothing else in Jidoka, so
+// an adapter can implement it without reaching into the intake that drives it.
 package tracker
 
 import (
@@ -11,36 +8,29 @@ import (
 	"time"
 )
 
-// ErrTooManyReplies means more replies arrived than one read returns. The
-// poller asks again for a shorter span of time.
+// The poller asks again for a shorter span of time.
 var ErrTooManyReplies = errors.New("too many replies to read at once")
 
 type Assignment struct {
 	// Key is stable for the issue, such as linear:<issue id>. One issue starts
 	// one job, ever.
-	Key string
-	// Issue is the tracker's ID for the issue, used to comment on it.
+	Key        string
 	Issue      string
 	Identifier string
 	Title      string
 	Body       string
 	URL        string
 	Team       string
-	// Project and ProjectID are both empty when the issue has no project.
-	Project   string
-	ProjectID string
-	// Repo names the repository directly (owner/name) for trackers that live
-	// inside a repository, such as GitHub Issues.
-	Repo string
+	Project    string
+	ProjectID  string
+	Repo       string
 	// A pipeline:<name> label put on by someone who may start jobs overrides
 	// the source's configured default pipeline.
 	Labels []Label
 	// Actor is who made the assignment. An assignment by nobody known is ignored.
-	Actor User
-	// Author is who wrote the issue, when the tracker says.
+	Actor  User
 	Author User
-	// Text says whether Title and Body are what they were at GivenAt.
-	Text Text
+	Text   Text
 	// GivenAt is when the issue was last handed to Jidoka. It is zero when
 	// that could not be found.
 	GivenAt   time.Time
@@ -51,19 +41,14 @@ type Assignment struct {
 type User struct {
 	// ID is the tracker's ID for the user, never a login or name, which can
 	// change hands.
-	ID string
-	// App says it is an app or a bot, not a person.
+	ID  string
 	App bool
 }
 
-// Text is what a tracker knows of an issue's title and body since the issue was
-// handed over.
 type Text int
 
 const (
-	// TextUnknown means the tracker cannot say whether they changed.
 	TextUnknown Text = iota
-	// TextSame means they are what they were.
 	TextSame
 	// TextChanged means they changed, or that they changed so close to the
 	// handover that which came first is not certain.
@@ -72,15 +57,12 @@ const (
 
 type Label struct {
 	Name string
-	// By is who last put the label on.
-	By User
+	By   User
 }
 
-// Reply is a comment a person left on an issue that Jidoka has a job for.
 type Reply struct {
-	// Key is the issue's assignment key, such as linear:<issue id>.
 	Key string
-	// ID is the tracker's ID for the comment. One comment is added once.
+	// One comment is added once.
 	ID        string
 	Issue     string
 	Author    User
@@ -90,9 +72,7 @@ type Reply struct {
 
 type IssueState struct {
 	Assigned bool
-	// Active is whether the issue is still in a started state, such as In
-	// Progress.
-	Active bool
+	Active   bool
 }
 
 // Tracker is one place work comes from, such as Linear. Jidoka, not the
@@ -112,11 +92,8 @@ type Tracker interface {
 	// starts with Scope and a slash. It is empty for a tracker that is the
 	// only one of its name.
 	Scope() string
-	// Unrouted is the comment for an issue that maps to no repository, for
-	// reason. It says how to connect one in Jidoka's config.
 	Unrouted(reason string) string
-	// Assignments returns issues assigned to Jidoka and updated after
-	// since, oldest first.
+	// Assignments returns oldest first.
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
 	// Start moves an issue to In Progress and says Jidoka is on it. Where the
 	// tracker can show who has an issue, Start also claims it for Jidoka. A
@@ -132,22 +109,17 @@ type Tracker interface {
 	// Return moves an issue back out of In Progress with a comment. The job
 	// ended with no pull request, so the next move is a person's.
 	Return(ctx context.Context, issue, comment, key string) error
-	// Review moves an issue to In Review, where the tracker has such a state,
-	// because Jidoka opened a pull request for it.
 	Review(ctx context.Context, issue, comment, key string) error
 	Comment(ctx context.Context, issue, body, key string) error
 	Fail(ctx context.Context, issue, reason, key string) error
-	// Finish moves an issue to Done, because its pull request merged.
 	Finish(ctx context.Context, issue, key string) error
-	// States reads issues by ID. An issue missing from the answer is gone.
+	// An issue missing from the answer is gone.
 	States(ctx context.Context, issues []string) (map[string]IssueState, error)
 }
 
-// LabelNames remembers the name that each of a tracker's labels had when the
-// tracker last saw it, and since when. Some trackers show each label in their
-// history by its current name. Forgejo's timeline does that. With LabelNames,
-// such a tracker can tell a label put on before a rename from one put on under
-// the name it has now.
+// Some trackers, such as Forgejo, show each label in their history by its
+// current name. With LabelNames, such a tracker can tell a label put on before
+// a rename from one put on under the name it has now.
 type LabelNames interface {
 	// SeeLabels records the names labels have now, by label ID, for a tracker
 	// scope, and returns when each took the name it has. The time is zero for

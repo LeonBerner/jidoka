@@ -17,7 +17,6 @@ import (
 
 func capOf(limit int) config.Project { return config.Project{MaxRunningJobs: &limit} }
 
-// listing makes config.yaml list repositories, with projects' settings.
 func (f *fixture) listing(repositories []string, projects map[string]config.Project) {
 	f.server.mu.Lock()
 	defer f.server.mu.Unlock()
@@ -60,7 +59,6 @@ func TestAReloadNamesEachProjectCapItChanges(t *testing.T) {
 	}
 }
 
-// A nil limit clears the cap.
 func (f *fixture) setProjectCap(t *testing.T, repository string, limit *int32) (*jidokav1.Setup, error) {
 	t.Helper()
 	request := &jidokav1.SetProjectCapRequest{Repository: repository, MaxRunningJobs: limit}
@@ -71,7 +69,6 @@ func (f *fixture) setProjectCap(t *testing.T, repository string, limit *int32) (
 	return response.Msg.Setup, nil
 }
 
-// capsIn is each project's cap in setup, by name, with 0 for none.
 func capsIn(setup *jidokav1.Setup) map[string]int32 {
 	caps := map[string]int32{}
 	for _, project := range setup.Projects {

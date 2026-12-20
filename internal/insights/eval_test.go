@@ -16,7 +16,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// candidate stands in for a stored factory snapshot.
 type candidate string
 
 func (c candidate) Hash() string                      { return string(c) }
@@ -81,8 +80,6 @@ func (c *evalClock) run(t *testing.T, jobID string, took time.Duration, tokens i
 	}
 }
 
-// judged runs an eval job once, as its merge gate run, with what its held-out
-// tests did, and ends it as ended says.
 func (c *evalClock) judged(t *testing.T, jobID string, holdout *runnerv1.Holdout, ended jobs.RunEnded) {
 	t.Helper()
 	runID := c.start(t, jobID)
@@ -93,8 +90,6 @@ func (c *evalClock) judged(t *testing.T, jobID string, holdout *runnerv1.Holdout
 	}
 }
 
-// stewardRuns has PR Steward run a job whose pull request waits to ship again,
-// for took, ending it done.
 func (c *evalClock) stewardRuns(t *testing.T, jobID string, took time.Duration, tokens int64, cost *float64) {
 	t.Helper()
 	listed, err := c.store.Job(t.Context(), jobID)
@@ -107,8 +102,6 @@ func (c *evalClock) stewardRuns(t *testing.T, jobID string, took time.Duration, 
 	c.run(t, jobID, took, tokens, cost, nil, jobstest.RunEnd{State: jobs.Done, PRNumber: 7, MergeGate: &held}.Ended())
 }
 
-// PR Steward never runs an eval job, so the eval compares the live job by its
-// first turn alone.
 func TestAnEvalComparesWhatEachJobDidInItsFirstTurn(t *testing.T) {
 	c := newEvalClock(t)
 	original := createJob(t, c.store, "api:original")
@@ -171,7 +164,6 @@ func TestAnEvalAddsUpOnlyThePairsWhoseEvalJobEnded(t *testing.T) {
 	}
 }
 
-// A trial started later joins its job's rows.
 func TestAnEvalCountsEachJobOnceAndEachTrialThatEnded(t *testing.T) {
 	c := newEvalClock(t)
 	done := createJob(t, c.store, "api:done")
@@ -239,7 +231,6 @@ func TestNoEvalsListNone(t *testing.T) {
 	}
 }
 
-// An eval job that never got to run the held-out tests did not pass them.
 func TestHeldOutTestsCountEveryEvalJobOfAJobThatHasThem(t *testing.T) {
 	c := newEvalClock(t)
 	tested := createJob(t, c.store, "api:tested")

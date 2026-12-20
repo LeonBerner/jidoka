@@ -17,8 +17,7 @@ import (
 
 const (
 	runnerLockFile = "runner.lock"
-	// lostRunError is why a lost run ended, on its job's page.
-	lostRunError = "the runner restarted and lost this run"
+	lostRunError   = "the runner restarted and lost this run"
 	// maxLostReports is how many lost runs are reported at once, within the
 	// 16 messages of a stream the control plane answers at a time.
 	maxLostReports = 8
@@ -26,10 +25,8 @@ const (
 
 var errDataDirectoryInUse = errors.New("another local runner, or jidoka runner check, is using it")
 
-// Lock takes the data directory for this process until the returned file is
-// closed. Every run found there when the runner starts counts as lost, so two
-// runners that shared one would stop each other's runs. The kernel drops the
-// lock when its holder dies, so a crash leaves none behind.
+// Every run found in the data directory at start counts as lost, so two runners
+// that share one would stop each other's runs.
 func (l *Local) Lock() (io.Closer, error) {
 	directory := l.config.DataDirectory
 	if err := os.MkdirAll(directory, 0o700); err != nil {
@@ -49,12 +46,7 @@ func (l *Local) Lock() (io.Closer, error) {
 	return file, nil
 }
 
-// RecoverLost deals with the runs a runner that died left in the data
-// directory. It stops their processes and removes their files. It reports
-// each as cancelled, which the control plane retries as a lost runner. A run
-// whose processes may still run, or that could not be reported, keeps its
-// files for the next start. It must run before the runner takes a run, under
-// Lock.
+// RecoverLost must run under Lock, before the runner takes a run.
 func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, runnerv1.Completion) error, log io.Writer) {
 	lines := &lineLog{out: log}
 	lost, err := runIDsIn(filepath.Join(l.config.DataDirectory, "runs"))
@@ -99,7 +91,6 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 	l.sweepWork(lines)
 }
 
-// sweepWork removes each run's directory in work/ that has none in runs/.
 func (l *Local) sweepWork(log *lineLog) {
 	stray, err := runIDsIn(filepath.Join(l.config.DataDirectory, "work"))
 	if err != nil {
@@ -138,7 +129,6 @@ func runIDsIn(directory string) ([]string, error) {
 	return runIDs, nil
 }
 
-// lineLog writes whole lines from several goroutines.
 type lineLog struct {
 	mu  sync.Mutex
 	out io.Writer

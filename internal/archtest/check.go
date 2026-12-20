@@ -1,7 +1,3 @@
-// Package archtest holds Jidoka's architecture rules as tests. The dependency
-// rule is one, and docs/adr/0001-modular-monolith.md explains it. The vocabulary
-// rule is another. It keeps the old names for a job and a pipeline out of the
-// repository.
 package archtest
 
 import (
@@ -46,8 +42,6 @@ func matchesAny(patterns []string, path string) bool {
 	return slices.ContainsFunc(patterns, func(pattern string) bool { return matches(pattern, path) })
 }
 
-// check returns each import in graph, a package's direct imports by path,
-// that a rule forbids, once per import.
 func check(graph map[string][]string, rules []rule) []string {
 	var problems []string
 	packages := make([]string, 0, len(graph))
@@ -68,16 +62,12 @@ func check(graph map[string][]string, rules []rule) []string {
 	return problems
 }
 
-// A libraryRule lets only the packages only matches import a path that starts
-// with one of libraries.
 type libraryRule struct {
 	libraries []string
 	only      []string
 	why       string
 }
 
-// checkLibraries returns each import in libraries, a package's direct imports
-// from outside this module by path, that rule forbids.
 func checkLibraries(libraries map[string][]string, rule libraryRule) []string {
 	var problems []string
 	packages := make([]string, 0, len(libraries))

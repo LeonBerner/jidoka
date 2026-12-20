@@ -1,7 +1,6 @@
-// describeCron says only what it can say exactly, for the shapes people write
-// most. The server (internal/triggers/cron.go) accepts far more than this. For
-// any of that, the screen shows the expression alone: a wrong sentence is worse
-// than none.
+// The server (internal/triggers/cron.go) accepts far more shapes than
+// describeCron. For those, the screen shows the expression alone: a wrong
+// sentence is worse than none.
 
 const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const weekdayAliases: Record<string, number> = Object.fromEntries(weekdayNames.flatMap((name, index) => [[name.toLowerCase(), index], [name.slice(0, 3).toLowerCase(), index]]));
@@ -14,7 +13,6 @@ function number(text: string, min: number, max: number): number | undefined {
   return value >= min && value <= max ? value : undefined;
 }
 
-// A list with repeats is null.
 function numbers(text: string, min: number, max: number): number[] | null {
   const values = text.split(",").map(item => number(item, min, max));
   if (values.some(value => value === undefined)) return null;
@@ -65,16 +63,6 @@ function dayOfMonthPhrase(days: number[], at: string) {
   return days.length === 1 ? `On day ${days[0]} of the month at ${at}` : `On days ${list(days)} of the month at ${at}`;
 }
 
-// describeCron returns null when the expression is not one of the shapes below.
-// The month is always `*`. A day of the month and a day of the week never both
-// appear, since cron reads those as either.
-//   * * * * *            Every minute
-//   */N * * * *          Every N minutes          (N divides 60)
-//   M * * * *            Hourly at :MM
-//   M */N * * *          Every N hours at :MM     (N divides 24)
-//   M H * * *            Daily at HH:MM           (H may be a list)
-//   M H * * 1-5          Weekdays at HH:MM, Weekends at HH:MM, or On Monday and Thursday at HH:MM
-//   M H D * *            On day D of the month at HH:MM
 export function describeCron(expression: string): string | null {
   const fields = expression.trim().split(/\s+/);
   if (fields.length !== 5) return null;

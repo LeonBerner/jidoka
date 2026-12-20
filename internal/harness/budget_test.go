@@ -14,7 +14,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// meterTokens collects the token totals a formatter reports as it goes.
 func meterTokens(totals *[]int64) Meter {
 	return func(usage Usage) { *totals = append(*totals, usage.Tokens) }
 }
@@ -41,8 +40,6 @@ func TestEachFormatterReportsARunningTotal(t *testing.T) {
 		},
 			`{"event":"result","result":{"status":"SUCCESS","num_turns":1,"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}}` + "\n",
 			[]int64{15}},
-		// One message comes in several events with one ID, so it counts once,
-		// at its latest usage, and the result gives the turn's total.
 		{"claude", func(r io.Reader, w io.Writer, cwd string, m Meter) (*Usage, error) {
 			return formatClaude(r, w, cwd, m, steppingClock())
 		},
@@ -76,8 +73,6 @@ func equalInts(a, b []int64) bool {
 	return true
 }
 
-// A Claude Code turn cut off before its result reports what its messages
-// spent, with the cost unknown.
 func TestAClaudeTurnCutOffKeepsWhatItsMessagesSpent(t *testing.T) {
 	stream := `{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"output_tokens":20},"content":[]}}` + "\n"
 	usage, err := formatClaude(strings.NewReader(stream), io.Discard, "", nil, steppingClock())
@@ -103,8 +98,6 @@ func TestACPReportsTheCostOfEachUsageUpdate(t *testing.T) {
 	}
 }
 
-// fakeCodex is a codex that reports spending tokens in one turn, then works
-// on until it is stopped.
 func fakeCodex(t *testing.T, tokens string) string {
 	t.Helper()
 	program := filepath.Join(t.TempDir(), "codex")
@@ -118,8 +111,6 @@ func fakeCodex(t *testing.T, tokens string) string {
 
 var noACP = func(string) (string, error) { return "", errors.New("not found") }
 
-// An agent that goes past what its step may still spend is stopped at once.
-// The step's usage holds what it spent, so the runner finds it over.
 func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), UsageFile)
 	limit := int64(2000000)
@@ -160,7 +151,6 @@ func TestADollarBudgetAHarnessCannotBeHeldToRefusesTheAgent(t *testing.T) {
 	if code == 0 || err == nil || !strings.Contains(err.Error(), "Codex reports no cost and prices.yaml has no price for gpt-5.2-codex") {
 		t.Fatalf("code = %d, err = %v", code, err)
 	}
-	// A price, or a cap in tokens as well, lets it start.
 	for _, allowed := range []Agent{
 		{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Budget: dollars, Prices: []runnerv1.Price{codexPrice}},
 		{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Budget: &runnerv1.Budget{USD: &usd, Tokens: new(int64(10))}},

@@ -23,7 +23,6 @@ func metricsConfig(token string) config.Config {
 	return cfg
 }
 
-// written is what the server's metrics registry would answer a scrape with.
 func written(t *testing.T, s *Server) string {
 	t.Helper()
 	var out strings.Builder
@@ -33,8 +32,6 @@ func written(t *testing.T, s *Server) string {
 	return out.String()
 }
 
-// serving runs Serve until the test ends, and returns the addresses of its
-// listener and of its metrics listener, empty when it opened none.
 func serving(t *testing.T, s *Server, role Role) (main, metrics string, log *lockedLog) {
 	t.Helper()
 	log = &lockedLog{}
@@ -196,8 +193,6 @@ func TestTheLeaderReportsTheQueueAndTheFleet(t *testing.T) {
 	}
 }
 
-// With two schedulers on one database, only the one that holds the lease
-// reports the queue, and the figures move with the lease.
 func TestOnlyTheLeaseHolderReportsTheQueue(t *testing.T) {
 	fakegh.Install(t, testConfig().GitHub.Handle)
 	stores := openTestStores(t)

@@ -56,8 +56,6 @@ func TestARouteThatIsNotValidSaysWhyAndHidesSecrets(t *testing.T) {
 	}
 }
 
-// A step can leave anything in its control directory. A route.json that is a
-// link is not followed: the run says why it has no route.
 func TestARouteThatIsALinkIsNotFollowed(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "route.json")
 	if err := os.WriteFile(outside, []byte(`{"playbook":"feature","reason":"read through a link"}`), 0o600); err != nil {

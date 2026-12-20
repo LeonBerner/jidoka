@@ -20,22 +20,18 @@ var (
 )
 
 type Runs interface {
-	// RunningOn counts the runs that runner holds in the running state, inside
-	// fleet's transaction tx. So the count and the removal that follows it are
-	// one atomic step.
+	// RunningOn runs in tx, so the count and the removal after it are one atomic
+	// step.
 	RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, error)
 }
 
-// Runner is one machine or cluster that asks for work, as it last described
-// itself.
 type Runner struct {
 	Name      string
 	Kind      string
 	Harnesses []string
 	Labels    []string
 	Isolation runnerv1.Isolation
-	// Probed is true when the runner looked up its harnesses. Then a list with
-	// no agent harness means that it has none, not that it did not say.
+	// With Probed, a list with no agent harness means that the runner has none.
 	Probed      bool
 	Slots       int
 	LastContact time.Time

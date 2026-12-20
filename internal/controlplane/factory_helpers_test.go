@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 )
 
-// A read is sent as a GET, as the web app sends it.
 func (f *fixture) automationClient() jidokav1connect.AutomationServiceClient {
 	return jidokav1connect.NewAutomationServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }

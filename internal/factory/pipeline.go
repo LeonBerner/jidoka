@@ -12,8 +12,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// A nil Default means the input is required. A non-nil Default (including empty
-// string) makes it optional.
+// A nil Default makes the input required. Any other Default, "" too, makes it
+// optional.
 type Input struct {
 	Description string  `json:"description,omitempty"`
 	Default     *string `json:"default,omitempty"`
@@ -41,55 +41,33 @@ func cloneInputs(inputs map[string]Input) map[string]Input {
 	return copied
 }
 
-// Every job of a pipeline runs the same steps, in order, in one empty
-// workspace.
 type Pipeline struct {
-	Name string
-	// Description says in a sentence what a job on this pipeline does. The New
-	// job form shows it under the pipeline picker.
+	Name        string
 	Description string
-	// Extends is the pipeline's direct base, if any.
-	Extends string
-	// Timeout covers all steps together. Zero means the server's run deadline.
+	Extends     string
+	// Zero means the server's run deadline, not no limit.
 	Timeout time.Duration
-	// QueueTimeout is how long a run may wait for a runner before it fails its
-	// job. Zero means the server's queue_timeout.
+	// Zero means the server's queue_timeout.
 	QueueTimeout time.Duration
-	// Override applies to every agent invoked in this pipeline unless a step
-	// sets its own.
 	harness.Override
-	// RunsOn names the runner labels a host must advertise to claim jobs of
-	// this pipeline. Empty matches any runner.
-	RunsOn []string
-	// Isolation is the least isolation a runner must give to claim jobs of
-	// this pipeline. IsolationNone matches any runner.
+	// Empty matches any runner.
+	RunsOn    []string
 	Isolation runnerv1.Isolation
-	// Inputs are the named parameters this pipeline accepts, injected into steps
-	// as JIDOKA_INPUT_<UPPER(NAME)>.
-	Inputs map[string]Input
-	// OnMerge lists downstream pipelines started automatically once a job's pull
-	// request merges.
-	OnMerge   []TriggerSpec
-	Retry     Retry
-	PushGuard PushGuard
-	// MergeGateRun names the step the merge gate run starts at, or is empty
-	// when the pipeline has no merge gate run. See MergeGate.
+	// Steps get each input as JIDOKA_INPUT_<UPPER(NAME)>.
+	Inputs       map[string]Input
+	OnMerge      []TriggerSpec
+	Retry        Retry
+	PushGuard    PushGuard
 	MergeGateRun string
-	// Budget caps what a job may spend over its runs since it was created, or
-	// since a person last replied or ran it again. Nil sets no cap.
+	// Budget starts again when a person replies to the job or runs it again.
 	Budget *runnerv1.Budget
 	Steps  []runnerv1.Step
 
-	// inheritedNonEmpty records optional inputs on this pipeline that are
-	// inherited (directly or across a chained trigger/on_merge graph) to
-	// satisfy a downstream pipeline's required input. It maps each such input
-	// to the downstream pipeline name that requires it. Such inputs may be omitted (using their
-	// non-empty default) but cannot be given an empty string value.
+	// inheritedNonEmpty maps each optional input that a downstream pipeline
+	// requires to that pipeline. Such an input may be left out, but not empty.
 	inheritedNonEmpty map[string]string
 	nonEmptyComputed  bool
-	// factory is the factory Factory.Pipeline read the pipeline from, whose
-	// agents CheckOverride needs.
-	factory *Factory
+	factory           *Factory
 }
 
 func (p Pipeline) RequiredInputs() []string {
@@ -108,10 +86,6 @@ type emptyInheritedVar struct {
 	target string
 }
 
-// ResolveVars validates provided, which leaves out the built-in repo, and
-// applies defaults. Besides a missing required input it rejects an empty value
-// for an optional input that satisfies a downstream trigger or on_merge
-// required input. It returns nil when the pipeline declares no inputs.
 func (p Pipeline) ResolveVars(provided map[string]string) (map[string]string, error) {
 	var unknown []string
 	for name := range provided {
@@ -207,10 +181,6 @@ func cloneTrigger(trigger *runnerv1.Trigger) *runnerv1.Trigger {
 	return &copied
 }
 
-// FitsInAToken reports the first step of the pipeline that could run longer
-// than a step token lasts. A step runs for its own timeout or, without one, for
-// the rest of the run: the pipeline's timeout, else runDeadline. Gate and
-// trigger steps run nothing.
 func (p Pipeline) FitsInAToken(name string, runDeadline, lifetime time.Duration) error {
 	run, source, fix := p.Timeout, "the pipeline's timeout", "set the pipeline's timeout"
 	if run == 0 {
@@ -249,11 +219,7 @@ func withStepOverride(step runnerv1.Step, override harness.Override) runnerv1.St
 	return step
 }
 
-// CheckOverride says why an agent of the pipeline cannot run with override,
-// as a job would set it. The agent's harness has no such option, or not that
-// level.
-// It sees the agents StepAgents sees, and only in a pipeline that
-// Factory.Pipeline returned. jidoka agent checks every agent again.
+// CheckOverride sees agents only in a pipeline that Factory.Pipeline returned.
 func (p Pipeline) CheckOverride(override harness.Override) error {
 	if p.factory == nil {
 		return nil
@@ -267,9 +233,8 @@ func (p Pipeline) WithOverride(override harness.Override) Pipeline {
 		return p
 	}
 	overridden := p
-	// The code below materializes every step's effective override. So clear
-	// the pipeline's own override. Then subsequent EffectiveStep calls do not
-	// reapply a pipeline model onto a step whose model a harness switch cleared.
+	// Each step gets its effective override below, so the pipeline's own must
+	// not apply again.
 	overridden.Override = harness.Override{}
 	overridden.OnMerge = cloneTriggerSpecs(p.OnMerge)
 	if len(p.inheritedNonEmpty) > 0 {

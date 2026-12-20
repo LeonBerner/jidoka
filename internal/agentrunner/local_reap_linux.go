@@ -16,9 +16,6 @@ const (
 	killPause    = 100 * time.Millisecond
 )
 
-// killProcessesOf kills every process whose real UID is user's, and returns
-// once none is left. It fails when one is still running after
-// killAttempts tries.
 func killProcessesOf(user *syscall.Credential) error {
 	var left []int
 	for range killAttempts {
@@ -38,8 +35,7 @@ func killProcessesOf(user *syscall.Credential) error {
 	return fmt.Errorf("processes %v of UID %d are still running after SIGKILL", left, user.Uid)
 }
 
-// processesOf lists the processes whose real UID is uid. A zombie or dead
-// process exited and only waits for its parent to collect it, so it is not
+// A zombie or dead process only waits for its parent to collect it, so it is not
 // listed.
 func processesOf(uid uint32) ([]int, error) {
 	entries, err := os.ReadDir("/proc")

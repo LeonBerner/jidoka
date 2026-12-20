@@ -8,19 +8,16 @@ import (
 	"strconv"
 )
 
-// Approvals are the approvals of a pull request that stand and count towards
-// its rules.
 type Approvals struct {
 	// By are the accounts' IDs.
 	By []string
-	// Required is how many the base branch's rules want, as far as GitHub says.
-	// It is 0 when GitHub does not.
+	// Required is 0 when GitHub does not say.
 	Required int
 }
 
 // Approvals reads only those of people who may write, since GitHub counts no
-// others. The rules are in two places: a branch protection rule, which GitHub
-// shows as it applies to the account that asks, and rulesets.
+// others. GitHub keeps the rules in branch protection, shown as it applies to
+// the account that asks, and in rulesets.
 func (c *Client) Approvals(ctx context.Context, repository string, number int) (Approvals, error) {
 	const operation = "read approvals"
 	query := fmt.Sprintf(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { pullRequest(number: %d) { baseRefName baseRef { refUpdateRule { requiredApprovingReviewCount } } latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { state author { ... on User { databaseId } } } } } } }`, number)

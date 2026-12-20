@@ -8,9 +8,6 @@ const followSlack = 24;
 
 const well = "flex min-w-0 flex-col gap-1 rounded-container border border-border-subtle bg-background-sunken px-4 py-3";
 
-// StepLog follows new lines while the reader is at its end. So a live step
-// streams, and a failed one opens on its last lines. A scroll up stops the
-// following until the reader scrolls back down.
 export function StepLog({ text, trimmed = false, label }: { text: string; trimmed?: boolean; label: string }) {
   const pane = useRef<HTMLPreElement>(null);
   const lines = useRef<HTMLSpanElement>(null);

@@ -13,53 +13,37 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// ErrInvalidEval means an eval cannot start as asked: a job it names cannot be
-// replayed with its candidate factory.
 var ErrInvalidEval = errors.New("invalid eval")
 
 var ErrNothingToReplay = errors.New("there is no job to replay")
 
 const (
-	// maxEvalJobs caps the eval jobs one eval makes, since each one is a full run.
 	maxEvalJobs     = 100
 	defaultEvalJobs = 20
 	maxEvalTrials   = 5
 )
 
 type EvalRequest struct {
-	// Hash names the candidate's snapshot, and so the eval.
 	Hash     string
 	Snapshot jobstore.Snapshot
 	Factory  *factory.Factory
-	// JobIDs are the jobs to replay, each once. When it is empty, the eval
-	// replays the Count newest finished jobs of the Touched pipelines.
-	JobIDs  []string
-	Touched []string
-	// Count is how many jobs an eval that names none replays: 1 to 100, and
-	// 20 when 0.
-	Count int
-	// Trials is how many times the eval replays each job: 1 to 5, and 1 when
-	// 0. The jobs times the trials is at most 100.
-	Trials int
-	By     string
-	// ActsFor is who they are, whom the eval jobs act for.
-	ActsFor jobs.ActsFor
+	JobIDs   []string
+	Touched  []string
+	Count    int
+	Trials   int
+	By       string
+	ActsFor  jobs.ActsFor
 }
 
-// EvalPair is a job and an eval job that replays it. Trial says which of the
-// job's replays in the eval it is, from 1.
+// Trial counts from 1.
 type EvalPair struct {
 	Original string
 	Eval     string
 	Trial    int
 }
 
-// StartEval creates request.Trials eval jobs for each job request names, or
-// picks. Each eval job has the same prompt, repository, pipeline, inputs,
-// overrides and merge commit. It runs from the commit the job started from,
-// with the candidate factory.
-// It checks every job before it creates any. Starting the same eval again starts
-// no second eval job for a trial of a job it already replays.
+// StartEval checks every job before it creates any. Starting the same eval again starts no second
+// eval job for a trial.
 func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair, error) {
 	if request.Count < 0 || request.Count > maxEvalJobs {
 		return nil, fmt.Errorf("%w: count must be 1 to %d, or 0 for %d", ErrInvalidEval, maxEvalJobs, defaultEvalJobs)
@@ -151,10 +135,6 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 	return pairs, nil
 }
 
-// pickEvalJobs names the count newest jobs of pipelines that an eval can
-// replay. Each job finished done, with a pull request ready, or failed. Each got
-// as far as a checkout, so Jidoka knows the commit it started from. Eval jobs
-// and cancelled jobs are left out.
 func (i *Intake) pickEvalJobs(ctx context.Context, pipelines []string, count int) ([]string, error) {
 	if len(pipelines) == 0 {
 		return nil, fmt.Errorf("%w: the candidate factory changes no pipeline, so no job would run differently", ErrNothingToReplay)
@@ -185,10 +165,8 @@ func (i *Intake) pickEvalJobs(ctx context.Context, pipelines []string, count int
 	return picked, nil
 }
 
-// runsWhereItMay is why the candidate's pipeline of that name could run where
-// the current factory's may not, or nil. An eval tries other steps and prompts
-// on the runners the current pipeline names. So the candidate's pipeline must
-// ask for at least the isolation and every runs_on label of the current one.
+// An eval tries other steps and prompts, never other runners. So the candidate's pipeline must ask
+// for at least the isolation and every runs_on label of the current one.
 func (i *Intake) runsWhereItMay(name string, tried factory.Pipeline) error {
 	_, pipelines := i.pipelineConfig()
 	current, ok := factory.Pipeline{}, false

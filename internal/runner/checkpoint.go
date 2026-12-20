@@ -24,9 +24,6 @@ var (
 	validGitSHA            = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
 )
 
-// canCheckpointStep reports whether a failure at failedIndex can save a
-// resumable checkpoint. At least one earlier step must succeed. If the
-// pipeline has a checkout step, the failed step must come after checkout.
 func canCheckpointStep(steps []runnerv1.Step, failedIndex int) bool {
 	if failedIndex <= 0 || failedIndex >= len(steps) {
 		return false
@@ -48,11 +45,6 @@ func stepIndex(steps []runnerv1.Step, name string) int {
 	return -1
 }
 
-// captureCheckpoint snapshots git commits beyond the remote base, uncommitted
-// working tree changes, and $JIDOKA_DIR control files. The control files
-// include any extra filenames, such as a gate's details file. Returns an error if any required
-// file or git snapshot fails, or if the total checkpoint exceeds
-// runnerv1.MaxPatchBytes.
 func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep string, extraControlFiles ...string) (*runnerv1.Checkpoint, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), checkpointCommandTimeout)
 	defer cancel()
@@ -102,11 +94,9 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 	return cp, nil
 }
 
-// restoreCheckpoint restores control files and applies any saved git commit
-// patch and uncommitted worktree diff into workspace. The steps that ran
-// before it can change the control directory, so the files go through
-// writeControlFile. When repository is set, a base commit the workspace lacks
-// is fetched with the forge token, which goes only to that repository.
+// The steps that ran before it can change the control directory, so the files
+// go through writeControlFile. The forge token that fetches a missing base
+// commit goes only to repository.
 func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *runnerv1.Checkpoint, repository string, log *eventLog) error {
 	if checkpoint == nil {
 		return nil
@@ -304,8 +294,6 @@ func resolveCheckpointBase(ctx context.Context, git workspaceGit, branch, baseBr
 	return "", nil
 }
 
-// resolveRestoreBaseSHA finds baseSHA in the workspace, or fetches it from
-// origin with git, which may send the forge token.
 func resolveRestoreBaseSHA(ctx context.Context, git workspaceGit, baseSHA string) (string, error) {
 	if !validGitSHA.MatchString(baseSHA) {
 		return "", fmt.Errorf("invalid base commit %q", baseSHA)

@@ -290,8 +290,6 @@ func TestADroppedRowKeepsWhyAndIsNeverDueAgain(t *testing.T) {
 	}
 }
 
-// A worker whose claim ran out records nothing once another worker claimed the row. Its late
-// retry or drop would cut the other worker's claim short, or end the row it still sends.
 func TestALateRetryOrDropLeavesTheNextClaimStanding(t *testing.T) {
 	for name, late := range map[string]func(*Store, Delivery) error{
 		"retry": func(store *Store, row Delivery) error {

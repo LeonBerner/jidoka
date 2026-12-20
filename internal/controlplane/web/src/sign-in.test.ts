@@ -16,7 +16,6 @@ const retryButton = (within: ParentNode) => queryAll<HTMLButtonElement>("button"
 
 type SignInProps = ComponentProps<typeof SignIn>;
 
-// A test that serves no calls finds out when the page makes one.
 beforeEach(() => { vi.stubGlobal("fetch", async () => { throw new Error("unexpected fetch"); }); });
 
 async function showSignIn(hash: string, authStatus: SignInProps["authStatus"], props: Partial<SignInProps> = {}) {
@@ -147,9 +146,6 @@ test("SignIn shows the empty state when the control plane has every way in turne
   expect(document.querySelector("#token")).toBe(null);
 });
 
-// While the proxy in front names a person, Jidoka signs in that person or
-// nobody. A token would not help. But an invite accepted with GitHub can make
-// them a member.
 test("App says why the person the proxy named is refused, keeps GitHub and hides the token form", async () => {
   const refusal = "The proxy in front of Jidoka signed you in as mallory@example.com, and no member of this Jidoka has that email.";
   let refused = true;

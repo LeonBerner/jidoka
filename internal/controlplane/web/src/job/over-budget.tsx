@@ -13,7 +13,6 @@ import { errorText, useWrite } from "../query";
 import { sentence } from "../settings";
 import { formatUSD } from "../stats";
 
-// An amount as the job's log words it: "$2.50", "850k tokens", "2.1M tokens".
 export function budgetAmount(unit: string, amount: number): string {
   if (unit === "usd") return formatUSD(amount);
   const short = (value: number) => String(Math.round(value * 10) / 10);
@@ -22,13 +21,10 @@ export function budgetAmount(unit: string, amount: number): string {
   return `${short(amount / 1_000_000)}M tokens`;
 }
 
-// isDaily says the cap is a project's or an automation's daily budget, which a
-// higher budget for the job does not raise.
 export function isDaily(over: OverBudget): boolean {
   return over.scope === "project" || over.scope === "automation";
 }
 
-// overBudgetLine says what was spent against which cap.
 export function overBudgetLine(over: OverBudget): string {
   const spent = budgetAmount(over.unit, over.spent);
   const limit = budgetAmount(over.unit, over.limit);
@@ -37,8 +33,6 @@ export function overBudgetLine(over: OverBudget): string {
   return `${over.step} spent ${spent} of ${over.scope === "step" ? "its own" : "the job's"} ${limit}.`;
 }
 
-// A raised budget keeps what the job's budget already set, with the unit it
-// went over at twice the cap.
 export function raisedBudget(over: OverBudget, budget?: Budget): { tokens: string; usd: string } {
   const raised = { tokens: budget?.tokens === undefined ? "" : String(budget.tokens), usd: budget?.usd === undefined ? "" : String(budget.usd) };
   if (over.limit <= 0) return raised;
@@ -47,8 +41,6 @@ export function raisedBudget(over: OverBudget, budget?: Budget): { tokens: strin
   return raised;
 }
 
-// The dialog runs the job again from the step that went over, when its run
-// saved a workspace there, or else from the start.
 function RaiseBudgetDialog({ job, over, fromStep, onStarted }: { job: Job; over: OverBudget; fromStep: string; onStarted: () => void }) {
   const rerun = useWrite(JobService.method.rerunJob);
   const prefill = raisedBudget(over, job.budget);
@@ -96,15 +88,12 @@ function RaiseBudgetDialog({ job, over, fromStep, onStarted }: { job: Job; over:
   </DialogContent>;
 }
 
-// dailyLine says how a job stopped by a daily budget can run.
 export function dailyLine(over: OverBudget): string {
   return over.scope === "project"
     ? "Run it again tomorrow, or once an admin raises the project’s daily budget in Settings."
     : "Run it again tomorrow, or once someone raises the automation’s daily budget.";
 }
 
-// A daily budget is raised where it is set, not on the job. So a job that it
-// stopped gets a line that says so in place of the button.
 export function RaiseBudgetButton({ job, over, fromStep = "", primary = false }: { job: Job; over: OverBudget; fromStep?: string; primary?: boolean }) {
   const [open, setOpen] = useState(false);
   if (isDaily(over)) return <p className="text-sm text-pretty text-text-secondary" data-daily-budget>{dailyLine(over)}</p>;
@@ -118,8 +107,6 @@ export function RaiseBudgetButton({ job, over, fromStep = "", primary = false }:
   </Dialog>;
 }
 
-// canRun says that the person may run jobs. fromStep is the step the job may
-// carry on from, or empty to run it from the start.
 export function OverBudgetPanel({ job, over, canRun, fromStep }: { job: Job; over: OverBudget; canRun: boolean; fromStep: string }) {
   return <section data-over-budget aria-labelledby="over-budget" className="min-w-0 rounded-container border border-(--status-attention) bg-background-surface shadow-(--shadow-low)">
     <header className="flex min-h-(--size-row-default) flex-wrap items-center gap-2 border-b border-border-subtle bg-(--status-attention-tint) px-4 py-2">

@@ -44,8 +44,6 @@ func readLines(t *testing.T, lines string) []ExportedEvent {
 	return events
 }
 
-// sameJob fails unless the job reads back alike from both stores: its row, its touches and
-// its events.
 func sameJob(t *testing.T, want, got *Store, id string) {
 	t.Helper()
 	ctx := t.Context()
@@ -151,7 +149,6 @@ func TestImportEventsRefusesAJobTheDatabaseHasAndChangesNothing(t *testing.T) {
 		t.Fatalf("a refused import changed the job to %+v", got)
 	}
 
-	// A job that has a row and no events is refused too.
 	if _, err := target.q().ExecContext(ctx, `DELETE FROM job_events WHERE job_id=?`, job.ID); err != nil {
 		t.Fatal(err)
 	}

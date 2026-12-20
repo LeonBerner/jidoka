@@ -14,7 +14,6 @@ import { PipelineSummary } from "./pipeline-summary";
 import { useJobDraft } from "./use-job-draft";
 import type { RunOptions } from "./use-run-options";
 
-// A failed start focuses the first control with an error.
 const fieldID = (key: string) => key === "prompt" ? "new-job-prompt" : `new-job-input-${key.slice("input:".length)}`;
 
 function promptHint(prompt: string) {
@@ -23,8 +22,6 @@ function promptHint(prompt: string) {
   return <span data-job-title>Title: <span className="font-medium text-text-secondary">{title}</span></span>;
 }
 
-// Start job checks the form first: each field it cannot start without says so
-// under itself, and focus goes to the first.
 export function NewJobForm({ options, fields }: { options: RunOptions; fields?: DraftFields }) {
   const draft = useJobDraft(options, fields);
   const { pipeline, repo, baseBranch, inputs, harness, model, effort, advisor, prompt, chosen, declaredInputs, onlineHarnesses, errors: shown, pending, error } = draft;
@@ -87,8 +84,6 @@ export function NewJobForm({ options, fields }: { options: RunOptions; fields?: 
       </Field>
     </div>
     {error && <ErrorBanner message={error} />}
-    {/* On a phone the action stays in view above the bottom bar, so Start job
-        is never below a long prompt. */}
     <div data-new-job-actions className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-border-subtle max-md:bg-background-surface max-md:px-4 max-md:py-2">
       <Button type="submit" variant="primary" size="lg" disabled={pending} aria-busy={pending || undefined}>
         {pending ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Play aria-hidden="true" />}

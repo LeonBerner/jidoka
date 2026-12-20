@@ -18,7 +18,6 @@ func installAutomation(t *testing.T, directory string) {
 	writeFile(t, filepath.Join(directory, "automations/tidy-readme.md"), "---\nschedule: \"0 9 * * 1-5\"\ntimezone: UTC\nrepo: owner/repo\npipeline: default\n---\nTidy the README.\n", 0o600)
 }
 
-// CUJ 6.
 func TestAutomationRunsTheDefaultPipeline(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, factory: installAutomation})
 	client := jidokav1connect.NewAutomationServiceClient(http.DefaultClient, "http://"+s.address+"/api")

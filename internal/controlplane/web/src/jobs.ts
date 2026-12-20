@@ -13,9 +13,6 @@ import {
 } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 
-// The API's JobState says that a job opened a pull request. The UI also says
-// whether Jidoka merges it once its checks pass (waiting_for_ci), or whether a
-// person has to (needs_you).
 export type JobStateName = "queued" | "running" | "waiting" | "waiting_for_ci" | "needs_you" | "done" | "failed" | "cancelled";
 
 export const stateLabels: Record<JobStateName, string> = {
@@ -29,8 +26,6 @@ export const stateLabels: Record<JobStateName, string> = {
   cancelled: "Cancelled",
 };
 
-// waitsForChecks says whether a job with a pull request ready is held until its
-// checks pass.
 export function stateName(state: JobState, waitsForChecks = false): JobStateName {
   switch (state) {
     case JobState.QUEUED: return "queued";
@@ -51,9 +46,6 @@ export function childState(child: Pick<ChildJob, "state" | "waitsForChecks">): J
   return stateName(child.state, child.waitsForChecks);
 }
 
-// A person may merge a job's pull request from Jidoka when it waits for a person and
-// the merge gate judged it. Then there is a commit that the merge gate saw to merge.
-// An eval job's pull request is never merged.
 export function mergesFromJidoka(job: Pick<Job, "state" | "pullRequest" | "mergeGate" | "source"> | undefined): boolean {
   return jobState(job) === "needs_you" && Boolean(job?.pullRequest?.number) && Boolean(job?.mergeGate?.decision) && job?.source !== "eval";
 }
@@ -70,7 +62,6 @@ const prStateLabels: Partial<Record<PullRequestState, string>> = {
 
 type WithPullRequest = Pick<Job, "pullRequest">;
 
-// A job from before Jidoka tracked its pull request's state says nothing.
 export function prState(job: WithPullRequest | undefined): string {
   return job?.pullRequest ? prStateLabels[job.pullRequest.state] ?? "" : "";
 }
@@ -82,13 +73,11 @@ export function prSummary(job: WithPullRequest | undefined): string {
   return state ? `#${pullRequest.number} · ${state}` : `#${pullRequest.number}`;
 }
 
-// A merge on the forge says nothing, since Jidoka cannot tell who made it.
 export function mergedBy(job: WithPullRequest | undefined): string {
   const by = job?.pullRequest?.mergedBy ?? "";
   return by === "jidoka" ? "Jidoka" : by;
 }
 
-// A job that still goes may open a pull request yet. One that ended never will.
 export function noPullRequest(state: JobStateName): string {
   return isFinished(state) ? "None" : "None yet";
 }
@@ -110,7 +99,6 @@ export function formatDuration(milliseconds: number | undefined): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-// A failed job's reason is the last thing Jidoka said on it.
 export function failureReason(history: Pick<HistoryEntry, "kind" | "body">[] = []): string {
   return history.findLast(entry => entry.kind === HistoryKind.MESSAGE)?.body || "";
 }
@@ -119,7 +107,6 @@ export function jobsAtOnce(cap: number): string {
   return `${cap} ${cap === 1 ? "job" : "jobs"} at once`;
 }
 
-// A full stop, comma or bracket at a link's end is left as text.
 const linkPattern = /https?:\/\/[^\s<>"]+/g;
 export type LinkPart = { text: string; href?: undefined } | { href: string; text?: undefined };
 export function linkParts(text = ""): LinkPart[] {
@@ -135,8 +122,6 @@ export function linkParts(text = ""): LinkPart[] {
   return parts;
 }
 
-// The names the API gives. A tracker added later shows its own name until it gets a
-// label here.
 export const sourceLabels: Record<string, string> = {
   web: "Web",
   api: "API",
@@ -171,8 +156,6 @@ export function sourceLinkText(link: string): string {
   return `Open in ${site ? siteNames[site] : host}`;
 }
 
-// Known sources come first in a fixed order, so the filter's options do not move
-// about as jobs arrive.
 export function orderSources(sources: string[] = []): string[] {
   const found = new Set(sources.filter(Boolean));
   const rank = (source: string) => sourceOrder.includes(source) ? sourceOrder.indexOf(source) : sourceOrder.length;

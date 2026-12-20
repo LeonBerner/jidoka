@@ -19,11 +19,8 @@ import { durationMillis, timestampMillis } from "@/lib/timestamp";
 import { formatTokens } from "./stats";
 import { formatDuration, jobState } from "./jobs";
 
-// A step keeps the end of its output, which is where a failure shows.
 export const outputLimit = 64 * 1024;
 
-// The API's StepState is turned into one of these in a single place, stepStateName,
-// so everything else on the page speaks in these words.
 export type StepStateName = "pending" | "running" | "succeeded" | "failed" | "skipped" | "waiting" | "approved" | "denied" | "timed_out" | "cancelled" | "held" | "unknown";
 
 const stepStateNames: Record<StepState, StepStateName> = {
@@ -48,7 +45,6 @@ export function stepStateName(state: StepState): StepStateName {
 
 export type RunStatus = "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out" | "interrupted" | "unknown";
 
-// For a run that stopped at a gate, RunOutcome says what became of the gate.
 export type RunOutcome = RunStatus | "approved" | "denied";
 
 const runStatuses: Record<RunState, RunStatus> = {
@@ -82,21 +78,15 @@ export type StepView = {
   costUsd?: number;
   costUnknown: boolean;
   agents?: AgentRef[];
-  // repeats are the tool calls that the step's agents made again and again
-  // with the same result. Once the step has a result, they are the recorded
-  // ones. While the step runs, they are the ones that its log shows.
   repeats: Repeat[];
   decidedBy?: string;
   reason?: string;
 };
 
-// Repeat is a tool call an agent made count times with the same input and got
-// the same result each time.
 export type Repeat = { tool: string; count: number; failed: boolean };
 
-// repeatLine is what a formatter writes under a call that made a repeat or
-// grew one (RepeatLine in internal/harness). Examples are
-// "  same failure 3 times: Bash" and "  same result 10 times: Read".
+// repeatLine matches the RepeatLine that internal/harness writes, such as
+// "  same failure 3 times: Bash".
 const repeatLine = /^ {2}same (failure|result) (\d+) times: (\S.*)$/;
 
 export function parseRepeat(line: string): Repeat | undefined {
@@ -104,12 +94,10 @@ export function parseRepeat(line: string): Repeat | undefined {
   return match ? { tool: match[3], count: Number(match[2]), failed: match[1] === "failure" } : undefined;
 }
 
-// growsRepeat says whether next is the same repeat as found, one call later.
 export function growsRepeat(found: Repeat, next: Repeat): boolean {
   return found.tool === next.tool && found.failed === next.failed && found.count === next.count - 1;
 }
 
-// repeatsIn reads the repeats a step's log shows, each at its last count.
 export function repeatsIn(output: string): Repeat[] {
   const repeats: Repeat[] = [];
   for (const line of output.split("\n")) {
@@ -122,7 +110,6 @@ export function repeatsIn(output: string): Repeat[] {
   return repeats;
 }
 
-// repeatWords says what a repeat is: "Bash failed the same way 3 times".
 export function repeatWords(repeat: Repeat): string {
   return `${repeat.tool} ${repeat.failed ? "failed the same way" : "got the same result"} ${repeat.count} times`;
 }
@@ -149,8 +136,6 @@ function finiteMillis(at: Timestamp | undefined): number | undefined {
   return Number.isFinite(millis) ? millis : undefined;
 }
 
-// results, from the finished run, adds each step's result. While the run goes,
-// the last step that started is the one that runs.
 export function steps(events: RunEvent[] = [], results: StepResult[] = [], runState: RunState = RunState.UNSPECIFIED): StepView[] {
   const found: { name: string; output: string; trimmed: boolean; startedAt?: number }[] = [];
   const decoders = new Map<string, TextDecoder>();
@@ -192,15 +177,13 @@ export function steps(events: RunEvent[] = [], results: StepResult[] = [], runSt
       costUnknown: result?.costUnknown ?? false,
       repeats: result && recorded ? recordedRepeats(result) : repeatsIn(step.output),
     };
-    // Only a recorded result of a step that ran says which agents ran. A state
-    // inferred while the run goes, or a skip, leaves agents unset, so the
-    // pipeline shows the planned ones.
+    // A state inferred while the run goes, or a skip, leaves agents unset, so
+    // the pipeline shows the planned ones.
     if (result && recorded && recorded !== "skipped") view.agents = result.agents;
     return view;
   });
 }
 
-// actionPrefix starts every line jidoka agent-log writes for an action.
 export const actionPrefix = "▸ ";
 
 export function latestAction(output = ""): string {
@@ -211,8 +194,6 @@ export function latestAction(output = ""): string {
   return "";
 }
 
-// A step that the run did not reach is pending. A run of an older pipeline shows its
-// own steps.
 export function pipeline(planned: PipelineStep[] = [], ran: StepView[] = []): StepView[] {
   const plannedNames = new Set(planned.map(step => step.name));
   const seen = new Map(ran.map(step => [step.name, step]));
@@ -274,10 +255,8 @@ function pickEntryInWindow<T extends { time: number }>(candidates: T[], afterTim
 }
 
 type GateDecisionContext = {
-  // continued says the next run carried on after the gate, so it was approved.
   continued: boolean;
-  // ownGate says the job's gate, and its state, describe this gate: the gate
-  // of the latest run, or the last gate a person approved.
+  // ownGate says the job's gate, and its state, describe this gate.
   ownGate: boolean;
   job: Pick<Job, "state" | "gate"> | undefined;
   history: HistoryEntry[];
@@ -332,17 +311,12 @@ export type RunView = {
   steps: StepView[];
 };
 
-// A run that stopped at a gate stands where the gate does.
 function outcomeOf(run: Run, gate: StepStateName | ""): RunOutcome {
   const status = runStatus(run.state);
   if (status !== "waiting" || !gate || gate === "waiting") return status;
   return gate === "approved" || gate === "denied" || gate === "timed_out" ? gate : "cancelled";
 }
 
-// plannedFor is the part of the pipeline that a run runs:
-//   - for a run from the first step, all of it
-//   - for a resumed run, checkout and the steps from the one it carries on from
-//   - for a merge gate run, the steps that it ran
 function plannedFor(run: Run, mergeGate: boolean, planned: PipelineStep[], ran: StepView[]): PipelineStep[] {
   if (mergeGate) return planned.filter(step => ran.some(done => done.name === step.name));
   const from = planned.findIndex(step => step.name === run.resumeFromStep);
@@ -350,19 +324,6 @@ function plannedFor(run: Run, mergeGate: boolean, planned: PipelineStep[], ran: 
   return [...planned.filter(step => step.name === "checkout"), ...planned.slice(from)];
 }
 
-// runViews is every run of a job, oldest first, each with the steps it ran.
-//
-// A step a resumed run skipped because an earlier run did it is left out: it
-// is the earlier run's. A gate is approved when the next run carried on after
-// it, and the job, or its history, says what became of any other. The steps
-// after a gate that waits, or that was approved and is about to carry on,
-// are pending. Once a later run carried on, they are that run's.
-//
-// A gate approved with no run to carry on after it, as when the job was
-// cancelled first, ends its run cancelled. While the latest run goes or waits
-// at a gate, the steps that it did not reach are pending. A merge step that
-// passed while the job is held for a person left the pull request open, so it
-// is held.
 export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[]> = {}, { job, history = [], planned = [], held = false }: {
   job?: Pick<Job, "state" | "gate">;
   history?: HistoryEntry[];
@@ -409,17 +370,6 @@ export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[
   });
 }
 
-// jobSteps is every step of a job's pipeline as its latest runs left it, for a
-// row of step lamps. Each step is as the last run to reach it says. The runs
-// count from the latest run that started at the first step on. So a run that
-// carried on after a gate, or a merge gate run, adds to it. Such a run's
-// checkout restores the workspace, so the first run's checkout stands. A step
-// that none of them reached is pending while the job goes, and skipped once
-// the job ended.
-//
-// A run records its steps when it ends. So while a run goes, progress, the
-// step that its runner says it is on, is `running`. The steps before it that
-// the run did not record passed.
 export function jobSteps({ job, runs, steps: planned, history }: Pick<GetJobResponse, "job" | "runs" | "steps" | "history">, progress?: Pick<RunnerJob, "step" | "stepStartedAt">): StepView[] {
   const views = runViews(runs, {}, { job, history, planned, held: jobState(job) === "needs_you" });
   const start = views.findLastIndex(view => !view.mergeGate && !view.run.resumeFromStep);
@@ -443,9 +393,6 @@ export function jobSteps({ job, runs, steps: planned, history }: Pick<GetJobResp
 
 type Spend = { tokens?: number | bigint; costUsd?: number; costUnknown?: boolean };
 
-// spend says what a step or a run spent: its tokens and cost. A harness that
-// reports no cost leaves it unknown. So spend marks a known part with a plus,
-// and says so when there is no cost at all, instead of reading as free.
 export function spend({ tokens, costUsd, costUnknown }: Spend = {}): string {
   const parts = [];
   if (tokens) parts.push(`${formatTokens(Number(tokens))} tokens`);
@@ -475,8 +422,6 @@ export function spendTitle(unknown: boolean): string | undefined {
   return unknown ? "An agent here reports no cost, so its spend is not counted" : undefined;
 }
 
-// A run's events can still load. Once they loaded, a finished run with
-// none never ran a step.
 export function noStepsNote(status: RunOutcome, loaded: boolean): string {
   if (status === "queued") return "No step has started.";
   if (!loaded) return "Loading steps";

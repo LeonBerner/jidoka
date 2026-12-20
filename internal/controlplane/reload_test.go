@@ -47,7 +47,6 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// Each entry is one top-level section.
 var reloadConfig = []string{
 	"server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  run_timeout: 30m\n",
 	"github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n",
@@ -121,8 +120,6 @@ func newReloadFixture(t *testing.T) *reloadFixture {
 	}
 }
 
-// postReload reloads through PipelineService.Reload. It returns the HTTP status
-// the call has, the result, and the error's message when it failed.
 func (rf *reloadFixture) postReload(t *testing.T, token string) (int, ReloadResult, string) {
 	t.Helper()
 	response, err := rf.reloadAs(t, token)
@@ -419,7 +416,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	rf := newReloadFixture(t)
 	runnerToken := rf.newToken(t, "runner-1", identity.RoleRunner)
 
-	// Job 1: running before reload.
 	t1, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		ActsFor: jobs.ActsForOperator,
 		Key:     "job-1", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Running job",
@@ -433,7 +429,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatalf("claimed %s, want %s", runningReq.JobID, t1.ID)
 	}
 
-	// Job 2: queued before reload using the "legacy" pipeline (which will be deleted in reload).
 	t2, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		ActsFor: jobs.ActsForOperator,
 		Key:     "job-2", Pipeline: "legacy", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Queued legacy job",
@@ -443,7 +438,6 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	}
 	advance(t, rf.server.engine, t2.ID)
 
-	// Job 3: created before reload but not yet queued, using the "default" pipeline (which will be edited in reload).
 	t3, _, err := rf.server.intake.Run(t.Context(), sources.RunRequest{
 		ActsFor: jobs.ActsForOperator,
 		Key:     "job-3", Pipeline: "default", Vars: map[string]string{"repo": "owner/alpha"}, Prompt: "Awaiting job",
@@ -489,14 +483,10 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 	if req2.JobID != t2.ID || len(req2.Steps) != 1 || req2.Steps[0].Run != "echo legacy-run" || req2.Files["prompts/rules.md"] != "Old rules v1.\n" || req2.GitName != "jidoka-bot" || req2.TimeoutMillis != (30*time.Minute).Milliseconds() {
 		t.Fatalf("job-2 got mutated definition: %+v", req2)
 	}
-	// Auto-merge is the project's setting, not part of the definition, so a
-	// queued run takes it as it is when a runner claims the run.
 	if runningReq.Vars["auto_merge"] != "true" || req2.Vars["auto_merge"] != "false" {
 		t.Fatalf("auto_merge = %q before the reload and %q after it, want true and false", runningReq.Vars["auto_merge"], req2.Vars["auto_merge"])
 	}
 
-	// Job 3 was created before the reload but its run is queued after it, so it
-	// runs the reloaded definition.
 	advance(t, rf.server.engine, t3.ID)
 	req3 := rf.mustNextRun(t, runnerToken, stepsHello)
 	if req3.JobID != t3.ID || len(req3.Steps) != 1 || req3.Steps[0].Name != "work-v2" || req3.Steps[0].Run != "echo new-step" || req3.Files["prompts/rules.md"] != "New rules v2.\n" {
@@ -674,7 +664,6 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 			t.Fatalf("reload failed: %d %q", status, errMsg)
 		}
 
-		// A run queued before the reload keeps its pipeline until it is cancelled.
 		if names := rf.pipelineStepNames(t, tk.ID); !slices.Equal(names, []string{"work"}) {
 			t.Fatalf("pre-cancel steps = %v, want [work]", names)
 		}
@@ -713,7 +702,6 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 			t.Fatalf("reload failed: %d %q", status, errMsg)
 		}
 
-		// Cancel and rerun directly via store, as trackers do.
 		if _, err := rf.store.Cancel(t.Context(), tk.ID, "linear"); err != nil {
 			t.Fatal(err)
 		}
@@ -770,10 +758,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	rf := newReloadFixture(t)
 	runnerToken := rf.newToken(t, "claude-runner", identity.RoleRunner)
 
-	// Configure pipelines with distinct harness needs before reload:
-	// - default: claude
-	// - review: codex
-	// - legacy: codex (will be removed on reload)
 	writeFile(t, filepath.Join(rf.factoryDir, "agents", "coder.md"), "---\nharness: claude\n---\nCode.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "agents", "reviewer.md"), "---\nharness: codex\n---\nReview.\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default.\nsteps:\n  - name: code\n    agent: coder\n")
@@ -816,7 +800,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 	}
 	advance(t, rf.server.engine, tReview.ID, tLegacy.ID, tDefault.ID)
 
-	// Reload: swap harness needs (default -> codex, review -> claude) and remove legacy.
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: code\n    agent: reviewer\n")
 	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "review.yaml"), "description: Review v2.\nsteps:\n  - name: review\n    agent: coder\n")
 	if err := os.Remove(filepath.Join(rf.factoryDir, "pipelines", "legacy.yaml")); err != nil {
@@ -826,7 +809,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		t.Fatalf("swap reload failed: %d %q", status, errMsg)
 	}
 
-	// Queued jobs report waiting_for from the factory they were queued with, matching Assign.
 	if got := waitingFor(tReview.ID); !slices.Equal(got, []string{"codex"}) {
 		t.Fatalf("queued review waiting_for = %v, want [codex]", got)
 	}
@@ -856,7 +838,6 @@ func TestReloadGetJobWaitingForHonorsTheFactoryTheRunWasQueuedWith(t *testing.T)
 		t.Fatalf("new default waiting_for = %v, want [codex]", got)
 	}
 
-	// Cancelling and rerunning tReview switches it to reloaded review (needs claude -> unblocked).
 	if _, err := rf.cancelJob(t, tReview.ID, rf.token); err != nil {
 		t.Fatalf("cancel review: %v", err)
 	}
@@ -946,7 +927,6 @@ func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 	}
 }
 
-// A changed token is reported without showing it.
 func TestReloadAppliesForges(t *testing.T) {
 	rf := newReloadFixture(t)
 	t.Setenv("FORGEJO_TOKEN", "first-token")

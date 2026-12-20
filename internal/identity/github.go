@@ -14,9 +14,8 @@ import (
 
 const GitHubAPI = "https://api.github.com"
 
-// GitHubAccount is a person on GitHub. The numeric ID never changes. The
-// login is the name its owner has now. They can change it, and someone else
-// can take the old one, so only the ID says who a person is.
+// A person can change their login, and someone else can take the old one, so
+// only the ID says who a person is.
 type GitHubAccount struct {
 	ID    string
 	Login string

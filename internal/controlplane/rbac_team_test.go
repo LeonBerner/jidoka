@@ -50,8 +50,6 @@ func decodeCall(t *testing.T, rec *httptest.ResponseRecorder, message proto.Mess
 	}
 }
 
-// The last active admin cannot be demoted or disabled, so a team cannot lock
-// itself out.
 func TestTheSoleAdminCannotBeDemotedOrDisabled(t *testing.T) {
 	of := newOAuthFixture(t, "github-id:1")
 	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
@@ -124,7 +122,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("duplicate invite for existing user = %d, want 409", rec.Code)
 	}
 
-	// The demotion counts at once, in the session dev already has.
 	var demoted jidokav1.UpdateMemberResponse
 	decodeCall(t, of.call(t, http.MethodPost, updateMember, "", map[string]any{"id": dev.ID, "role": "USER_ROLE_VIEWER"}, bossCookie), &demoted)
 	if demoted.Member.Role != jidokav1.UserRole_USER_ROLE_VIEWER || demoted.Member.GithubLogin != "dev" {
@@ -157,7 +154,6 @@ func TestTeamManagementOffboardingCascadeAndAudit(t *testing.T) {
 		t.Fatalf("re-enabled user login failed: %d loc=%q", resp.StatusCode, resp.Header.Get("Location"))
 	}
 
-	// Disabling both admins at the same time must not leave the team without one.
 	if rec := of.call(t, http.MethodPost, updateMember, "", map[string]any{"id": dev.ID, "role": "USER_ROLE_ADMIN"}, bossCookie); rec.Code != http.StatusOK {
 		t.Fatalf("promote dev = %d", rec.Code)
 	}

@@ -80,7 +80,6 @@ func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *ru
 		t.Fatal(err)
 	}
 
-	// Create an old waiting gate job that must never be pruned.
 	waitJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
 		ActsFor:   jobs.ActsForOperator,
 		Source:    "api",
@@ -127,7 +126,6 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
 	oldFailedRunID, activeWaitingRunID := seedPrunableAndActiveJobs(t, store, stores.Runs, base)
 
-	// Advance store clock past configured retention windows (5 days for blobs, 2 days for checkpoints).
 	later := func() time.Time { return base.Add(10 * 24 * time.Hour) }
 	store.SetClock(later)
 	stores.Leases.SetClock(later)
@@ -209,8 +207,6 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	<-leaderDone
 
 	gotLog := leaderLog.String()
-	// The old job's log is created, started and ended, and its newest
-	// event keeps its snapshot. Neither run printed anything to compact.
 	wantLog := "jidoka: applied retention (compacted runs=0 events=1 patches=1 progress=1 checkpoints=1 snapshots=2)"
 	if !strings.Contains(gotLog, wantLog) {
 		t.Fatalf("leader log = %q, want substring %q", gotLog, wantLog)
@@ -257,7 +253,6 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 			t.Fatal(err)
 		}
 		if hash == "unused" {
-			// Cancelling the job ends its queued run.
 			if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
 				t.Fatal(err)
 			}

@@ -44,7 +44,6 @@ func TestFindPRPrefersOpenAndIgnoresForks(t *testing.T) {
 	if calls := github.Calls(); !strings.Contains(calls[len(calls)-1], "mergeCommit") {
 		t.Fatalf("FindPR call did not request mergeCommit: %s", calls[len(calls)-1])
 	}
-	// Non-merged PRs ignore any mergeCommit field and leave MergeSHA empty.
 	github.SetBranchPRs("jidoka/j_1", []map[string]any{
 		{"number": 5, "state": "CLOSED", "isCrossRepository": false, "mergeCommit": map[string]any{"oid": "ignoredsha"}},
 	})

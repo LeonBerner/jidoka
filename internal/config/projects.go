@@ -10,29 +10,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Project holds the settings of a repository config.yaml lists, under its name
-// in projects.
 type Project struct {
-	// MaxRunningJobs is how many of the project's jobs may run at once. A job
-	// past it stays queued until one of them ends. Nil lets any number.
-	MaxRunningJobs *int `yaml:"max_running_jobs"`
-	// Home is the project's home repository, which holds the instructions,
-	// skills and docs several projects share. Empty is none.
-	Home string `yaml:"home"`
-	// AutoMerge lets the control plane merge a pull request once its checks
-	// pass and its review is clean. The merge gate must also approve it at low
-	// risk.
-	// Off is observe mode, where a person merges every pull request.
+	MaxRunningJobs *int   `yaml:"max_running_jobs"`
+	Home           string `yaml:"home"`
+	// The merge gate must also approve a pull request at low risk before AutoMerge merges it.
 	AutoMerge bool `yaml:"auto_merge"`
-	// DailyBudget caps what the project's runs may spend in a UTC day, in
-	// tokens, US dollars or both. A run that would start past it fails its
-	// job as over budget. Nil caps nothing.
+	// DailyBudget is per UTC day, in tokens, US dollars or both.
 	DailyBudget *runnerv1.Budget `yaml:"daily_budget"`
 }
 
-// checkProjects keys each project by the name listed lists it under, and checks
-// its settings. A project added in the web app has its settings in Settings,
-// so projects names only repositories config.yaml lists.
 func checkProjects(projects map[string]Project, listed []string) (map[string]Project, error) {
 	if len(projects) == 0 {
 		return nil, nil
@@ -71,8 +57,6 @@ func checkProjects(projects map[string]Project, listed []string) (map[string]Pro
 			if err != nil {
 				return nil, fmt.Errorf("projects: %s.home: %w", name, err)
 			}
-			// The file cannot see the projects added in the web app, so it
-			// names only those it lists.
 			index := indexOf(home.String())
 			if index < 0 {
 				return nil, fmt.Errorf("projects: %s.home: %s is not in github.repositories or a forge's repositories. List it there, even when it was added in the web app", name, project.Home)
@@ -88,9 +72,6 @@ func checkProjects(projects map[string]Project, listed []string) (map[string]Pro
 	return checked, nil
 }
 
-// CheckHomes checks the home repository of each project that has one, by the
-// project's name. A home repository is one of projects, and has no home
-// repository itself.
 func CheckHomes(homes map[string]string, projects []string) error {
 	for _, project := range slices.Sorted(maps.Keys(homes)) {
 		home := homes[project]

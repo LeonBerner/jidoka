@@ -18,8 +18,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// fakeACP names the turn the test binary plays when it runs as a fake ACP
-// agent, and fakeACPLog where it writes what it received.
 const (
 	fakeACP    = "JIDOKA_FAKE_ACP"
 	fakeACPLog = "JIDOKA_FAKE_ACP_LOG"
@@ -32,50 +30,23 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// effortOption is the option claude-agent-acp offers for a model that takes an
-// effort.
 const effortOption = `{"id":"effort","name":"Effort","category":"thought_level","type":"select","currentValue":"default"}`
 
 type received struct {
 	Args                string
 	Cwd, System, Prompt string
-	// Model is the config option set and its value, "model=<value>".
-	Model string
-	// Effort is the same for the effort option, and Advisor the advisorModel
-	// in the session's settings.
-	Effort, Advisor string
-	// Permission is the option chosen for the permission it asked for, or
-	// "cancelled".
-	Permission string
-	// Refused is the error code of its request for a file.
-	Refused        int
-	Executable     string
-	SettingSources string
-	Disallowed     string
-	Cancelled      bool
-	// BackgroundWait is the ceiling Claude Code was given on its wait for
-	// background work, and AsyncTasks whether the client asked to hear of
-	// that work.
-	BackgroundWait string
-	AsyncTasks     bool
+	Model               string
+	Effort, Advisor     string
+	Permission          string
+	Refused             int
+	Executable          string
+	SettingSources      string
+	Disallowed          string
+	Cancelled           bool
+	BackgroundWait      string
+	AsyncTasks          bool
 }
 
-// playACPAgent is a fake ACP agent. It answers like claude-agent-acp, and in
-// the turn "end_turn" runs two commands, one of which fails, and recalls a
-// memory. Some turns act in other ways:
-//   - "max_tokens" stops short.
-//   - "no_model" offers no model to choose and no effort.
-//   - "late_effort" offers an effort only once a model is set.
-//   - "old" is a version that cannot finish a turn with an advisor.
-//   - "hang" answers the task only once it is cancelled.
-//
-// A model named "nonsense" is refused. The other turns support ACP in part:
-//   - "silent" reports no usage.
-//   - "allow_always" and "rejects" offer only those permissions.
-//   - "needs_fs" fails without the client's files.
-//   - "auth" needs a sign-in.
-//   - "background" ends its turn with a background command that still runs,
-//     when the client asked to hear of such work.
 func playACPAgent(turn, logPath string) int {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
 	got := received{Args: strings.Join(os.Args[1:], " "), Executable: os.Getenv("CLAUDE_CODE_EXECUTABLE"), BackgroundWait: os.Getenv("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS")}
@@ -228,7 +199,6 @@ func playACPAgent(turn, logPath string) int {
 				answer(`{"stopReason":"end_turn"}`)
 				continue
 			case "background":
-				// A dev server still runs at the end of the turn. A build ended.
 				if got.AsyncTasks {
 					update(`{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Bash","kind":"execute","title":"npm run dev","status":"pending","rawInput":{"command":"npm run dev","run_in_background":true}}`)
 					update(`{"sessionUpdate":"async_task_spawned","asyncTaskId":"b1","name":"Start the dev server","taskType":"shell","description":"Start the dev server","showInTranscript":true,"canStop":true,"toolCallId":"t1"}`)
@@ -241,7 +211,6 @@ func playACPAgent(turn, logPath string) int {
 				answer(`{"stopReason":"end_turn"}`)
 				continue
 			case "usage_limit":
-				// As claude-agent-acp says Claude Code hit its session limit.
 				update(`{"sessionUpdate":"agent_message_chunk","messageId":"m1","content":{"type":"text","text":"You've hit your session limit · resets 3:45pm"}}`)
 				send(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"Internal error"}}`, request.ID)
 				continue
@@ -279,7 +248,6 @@ type acpResult struct {
 	got            received
 }
 
-// The run's clock stands still.
 func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
 	t.Helper()
 	dir := t.TempDir()
@@ -336,10 +304,6 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 		t.Errorf("a turn that ended showed the adapter's stderr: %q", result.stderr)
 	}
 	cwd, _ := os.Getwd()
-	// The adapter runs the runner's Claude Code with only the runner's own
-	// settings and no ceiling on its wait for background work. The
-	// instructions add to its own. The agent may do what it asks to only
-	// once, and it gets no file from Jidoka.
 	if want := (received{Cwd: cwd, System: "Rules.", Prompt: "Fix it.", Permission: "allow-once", Refused: -32601, Executable: "/runner/bin/claude", SettingSources: "user", Disallowed: "ScheduleWakeup,CronCreate", BackgroundWait: "0", AsyncTasks: true}); result.got != want {
 		t.Errorf("the agent received %+v\nwant %+v", result.got, want)
 	}
@@ -367,8 +331,6 @@ func TestAgentSetsTheModelItsFileNames(t *testing.T) {
 	}
 }
 
-// The effort is set on the options the session has after its model is set,
-// since the levels depend on the model.
 func TestAgentSetsItsEffortAndAdvisorThroughACP(t *testing.T) {
 	agent := Agent{Name: "review", Harness: "claude", Model: "claude-opus-5-5", Effort: "high", Advisor: "opus"}
 	for _, turn := range []string{"end_turn", "late_effort"} {
@@ -410,9 +372,6 @@ func TestAgentFailsOnAModelItCannotSet(t *testing.T) {
 	}
 }
 
-// A turn that stops short fails the step and shows the end of what the
-// adapter logged. It names what the agent asked for that Jidoka does not
-// offer.
 func TestAgentFailsATurnThatStopsShort(t *testing.T) {
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "max_tokens")
 	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it asked for "fs/read_text_file", which Jidoka does not offer`) {
@@ -443,8 +402,6 @@ func TestAStoppedStepCancelsTheAgentsTurn(t *testing.T) {
 	}
 }
 
-// acpAgent is an acp agent whose program is this test binary, the fake ACP
-// agent, started with args.
 func acpAgent(t *testing.T, args, model string) (Agent, string) {
 	t.Helper()
 	self, err := os.Executable()
@@ -462,12 +419,6 @@ func acpAgent(t *testing.T, args, model string) (Agent, string) {
 	return agent, filepath.Base(self)
 }
 
-// An acp agent runs the program its file names, with its arguments. Its
-// instructions come first in the prompt, with no Claude Code options. An
-// agent that reports no usage records the model it ran and an unknown cost,
-// never a cost of nothing, and its log says so. A call shows under the title
-// it runs with, not the one it had while pending. Updates the client does not
-// know show no line.
 func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
 	agent, program := acpAgent(t, "acp --stdio", "")
 	result, err := acpRun(t, agent, "silent")
@@ -489,8 +440,6 @@ func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
 	}
 }
 
-// An agent with no model option runs a file that names no model, and fails
-// one that names a model.
 func TestAnACPAgentWithoutAModelRunsOnlyAFileWithoutOne(t *testing.T) {
 	agent, program := acpAgent(t, "acp", "")
 	result, err := acpRun(t, agent, "no_model")
@@ -507,9 +456,6 @@ func TestAnACPAgentWithoutAModelRunsOnlyAFileWithoutOne(t *testing.T) {
 	}
 }
 
-// A headless agent is allowed what it asks for once, and always only when it
-// offers nothing else. It is never rejected. With only rejects offered, the
-// call is cancelled and the turn goes on.
 func TestAgentAllowsAlwaysOnlyWhenItIsAllThatIsOffered(t *testing.T) {
 	agent, _ := acpAgent(t, "acp", "")
 	for turn, want := range map[string]string{"allow_always": "allow-always", "rejects": "cancelled"} {
@@ -531,8 +477,6 @@ func TestAFailedTurnNamesWhatTheAgentAskedFor(t *testing.T) {
 	}
 }
 
-// Jidoka never signs an agent in. One that needs it fails the step with what a
-// person can do, and spent nothing.
 func TestAnAgentThatNeedsASignInSaysHow(t *testing.T) {
 	agent, program := acpAgent(t, "acp", "")
 	result, err := acpRun(t, agent, "auth")
@@ -544,8 +488,6 @@ func TestAnAgentThatNeedsASignInSaysHow(t *testing.T) {
 	}
 }
 
-// Without its adapter on PATH, or with a command in the agent file, Claude
-// Code runs its own command line, whose stream the formatter reads.
 func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 	bin := t.TempDir()
 	script := "#!/bin/sh\nprintf '%s\\n' '" + `{"type":"system","subtype":"init","model":"claude-sonnet"}` + "' '" +
@@ -585,9 +527,6 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 	}
 }
 
-// Claude Code waits on background work as long as the step lets it. A command
-// that still runs when the turn ends dies with the adapter. A dev server that
-// still runs then is normal, so the step passes and the log names it.
 func TestACPNamesBackgroundCommandsCutOffAtTheEndOfTheTurn(t *testing.T) {
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "background")
 	if err != nil || result.code != 0 {

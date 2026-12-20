@@ -129,10 +129,6 @@ printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
 	}
 }
 
-// The steps before a resume own the control directory. A step can leave a
-// link where a checkpoint restores a control file. The restore replaces the
-// link and never writes through it, so a runner that runs as root writes
-// nothing outside the run.
 func TestARestoredControlFileReplacesALinkAStepLeft(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside")
 	if err := os.WriteFile(outside, []byte("the runner's\n"), 0o600); err != nil {
@@ -260,7 +256,6 @@ func TestCheckpointRespectsMaxPatchBytesCap(t *testing.T) {
 	if res.Checkpoint != nil {
 		t.Fatalf("expected oversized checkpoint to be dropped, got %d bytes", res.Checkpoint.SizeBytes())
 	}
-	// Losing the work must not be silent: the failed step says why it cannot resume.
 	const lost = "no checkpoint saved, so this run cannot resume: checkpoint exceeds maximum size"
 	if stage := res.Stages[2]; !strings.Contains(stage.Error, lost) {
 		t.Fatalf("stage error = %q, want it to contain %q", stage.Error, lost)
@@ -436,8 +431,6 @@ echo "uncommitted wip" > wip.txt
 			t.Fatalf("expected commit patch for amended pushed branch")
 		}
 
-		// Resume in a fresh workspace: checkout switches to the old pushed origin/$JIDOKA_BRANCH,
-		// and restoreCheckpoint must reset to origin/HEAD before applying the amended patch.
 		req2 := stepsRequest(
 			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 			runnerv1.Step{Name: "implement", Run: `exit 99`},
@@ -484,7 +477,6 @@ git push -u origin HEAD
 		runTestGit(t, upstream, "commit", "-m", "Upstream change")
 		runTestGit(t, upstream, "push", "origin", "main")
 
-		// Failed run checks out old origin/$JIDOKA_BRANCH, rebases onto origin/main, then fails at review.
 		req1 := stepsRequest(
 			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 			runnerv1.Step{Name: "implement", Run: `
@@ -504,8 +496,6 @@ git commit -m "Follow up after rebase"
 			t.Fatalf("BaseRef = %q, want origin/HEAD", res1.Checkpoint.BaseRef)
 		}
 
-		// Resume in a fresh workspace: checkout lands on old un-rebased origin/$JIDOKA_BRANCH,
-		// and restoreCheckpoint resets to origin/HEAD before applying the rebased commits.
 		req2 := stepsRequest(
 			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 			runnerv1.Step{Name: "implement", Run: `exit 99`},

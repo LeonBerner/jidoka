@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
-// useSnapshot is what a queue does in the transaction that inserts a run.
 func useSnapshot(t *testing.T, store *Store, db *database.DB, hash string, body []byte) {
 	t.Helper()
 	err := db.InTx(t.Context(), func(tx *sql.Tx) error {
@@ -90,8 +89,6 @@ func databaseWithSnapshot(t *testing.T) *database.DB {
 	return db
 }
 
-// queuedRuns answers for the runs in a table of the test's own, inside the
-// prune's transaction, as the jobs store answers for the runs table.
 type queuedRuns struct{ asked chan<- struct{} }
 
 func (r queuedRuns) SnapshotsInUse(ctx context.Context, tx *sql.Tx) ([]string, error) {
@@ -114,8 +111,6 @@ func (r queuedRuns) SnapshotsInUse(ctx context.Context, tx *sql.Tx) ([]string, e
 	return hashes, rows.Err()
 }
 
-// openRacingStore stores the snapshot "old" an hour and more before the store's
-// clock, so a prune finds it stale and no run uses it.
 func openRacingStore(t *testing.T, users SnapshotUser) (*Store, *database.DB) {
 	t.Helper()
 	db := databasetest.Open(t)
@@ -130,9 +125,7 @@ func openRacingStore(t *testing.T, users SnapshotUser) (*Store, *database.DB) {
 	return store, db
 }
 
-// waitForRowLock returns once a transaction waits for a factory_snapshots row's
-// lock. SQLite runs one writing transaction at a time, so there it only gives
-// the other one a moment to start waiting.
+// SQLite runs one writing transaction at a time, so it has no row lock to wait for.
 func waitForRowLock(t *testing.T, db *database.DB) {
 	t.Helper()
 	if db.Engine() != database.Postgres {
@@ -156,8 +149,6 @@ func waitForRowLock(t *testing.T, db *database.DB) {
 }
 
 func TestAPruneKeepsTheSnapshotARunIsBeingQueuedWith(t *testing.T) {
-	// A queue whose clock finds the row fresh only reads it, as one does that
-	// read it long before it commits. One that finds it stale writes it.
 	for name, queueAt := range map[string]time.Duration{"reading": -2*SnapshotGrace + time.Minute, "writing": 0} {
 		t.Run(name, func(t *testing.T) {
 			pruner, db := openRacingStore(t, queuedRuns{})
@@ -203,7 +194,7 @@ func TestARunQueuedWhileAPruneDeletesItsSnapshotStoresItAgain(t *testing.T) {
 		_, err := store.PruneSnapshots(t.Context(), "")
 		pruned <- err
 	}()
-	<-asked // The prune holds its lock on the stale row.
+	<-asked
 
 	queued := make(chan error, 1)
 	go func() {
@@ -228,7 +219,6 @@ func TestARunQueuedWhileAPruneDeletesItsSnapshotStoresItAgain(t *testing.T) {
 	}
 }
 
-// blockingRuns answers only once release is closed.
 type blockingRuns struct {
 	runs    queuedRuns
 	release <-chan struct{}

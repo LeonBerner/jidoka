@@ -24,7 +24,6 @@ test("Run opens from the keyboard, holds focus inside, and Escape gives focus ba
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Prompt" })).toBeFocused();
 
-  // Tab goes round inside the dialog, forwards and back, and never out of it.
   for (let presses = 0; presses < 14; presses++) {
     await page.keyboard.press("Tab");
     expect(await focusInside(dialog), `Tab ${presses + 1} stays in the dialog`).toBe(true);

@@ -11,17 +11,14 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// handoffFD is the descriptor a merge step's processes find the hand-off on:
-// the first one after stdin, stdout and stderr.
 const handoffFD = 3
 
 // handoffGrace bounds how long the runner waits for a hand-off after the
 // step ended, in case something still holds the pipe open.
 const handoffGrace = time.Second
 
-// handoff is the pipe on which a merge step's jidoka merge hands the pull
-// request to the runner. Only that step gets its write end, so no other step,
-// and nothing an earlier step left running, can hand a pull request over.
+// Only the merge step gets the write end, so no other step, and nothing an
+// earlier step left running, can hand a pull request over.
 type handoff struct {
 	reader, writer *os.File
 	body           chan []byte
@@ -44,8 +41,7 @@ func (h *handoff) environment() string {
 	return runnerv1.HandoffFDEnv + "=" + strconv.Itoa(handoffFD)
 }
 
-// ship closes the pipe and returns what the step handed over, or nil when it
-// handed over nothing valid. Call it after the step ends.
+// Call ship after the step ends.
 func (h *handoff) ship() *runnerv1.Ship {
 	_ = h.writer.Close()
 	_ = h.reader.SetReadDeadline(time.Now().Add(handoffGrace))

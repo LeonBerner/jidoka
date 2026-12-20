@@ -22,14 +22,10 @@ import (
 )
 
 const (
-	// arrives is how long a message the server must send may take.
 	arrives = 3 * time.Second
-	// silence is how long a test waits to be sure a stream sends nothing.
 	silence = 700 * time.Millisecond
 )
 
-// messages reads a server stream in the background, so a test can wait for the
-// next message, or for none.
 type messages[T any] struct {
 	t       *testing.T
 	results chan result[T]
@@ -94,7 +90,6 @@ func (m *messages[T]) ends() error {
 	}
 }
 
-// maybe is the next message if one arrives within silence.
 func (m *messages[T]) maybe() (result[T], bool) {
 	m.t.Helper()
 	select {
@@ -144,8 +139,6 @@ func (f *fixture) newJob(t *testing.T, key string) jobstore.Job {
 	return job
 }
 
-// flip writes one event to a job's log: it cancels a working job, or runs a
-// cancelled one again.
 func (f *fixture) flip(t *testing.T, job jobstore.Job) {
 	t.Helper()
 	current, err := f.store.Job(t.Context(), job.ID)
@@ -247,7 +240,6 @@ func TestReconnectingWithTheLastSeqLeavesNoGapAndNoDuplicate(t *testing.T) {
 	}
 	stream.cancel()
 
-	// Events written while no stream is open.
 	f.flipTo(t, job, 6)
 
 	again := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID, SinceSeq: new(int64(3))})
@@ -308,7 +300,6 @@ func TestWatchJobNamesARunWhenItIsQueuedClaimedAndSendsOutput(t *testing.T) {
 	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	// A claim logs the run's start, then names the run.
 	if got := stream.next().message; got.Event.GetType() != string(eventsv1.RunStarted) || got.Seq != 2 {
 		t.Fatalf("after claiming = %v, want the run.started event at seq 2", got)
 	}
@@ -329,7 +320,7 @@ func TestWatchJobNamesARunWhenItIsQueuedClaimedAndSendsOutput(t *testing.T) {
 func TestWatchJobEndsWithNotFoundWhenTheJobIsDeleted(t *testing.T) {
 	f := newFixture(t)
 	job := f.newJob(t, "w-deleted")
-	f.flip(t, job) // cancelled, so it can be deleted
+	f.flip(t, job)
 	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID})
 	stream.next()
 
@@ -401,7 +392,6 @@ func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
 
 	f.flip(t, job)
 	first := stream.next()
-	// More changes to the job, straight after the first batch went out.
 	f.flip(t, job)
 	f.flip(t, job)
 	f.flip(t, job)
@@ -430,8 +420,6 @@ func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
 }
 
 func TestAStreamSendsEachMessageAtOnceWhileItStaysOpen(t *testing.T) {
-	// Each message reaches the client while the stream is still open, so nothing
-	// in the handler chain holds a response back until the call ends.
 	f := newFixture(t)
 	stream := f.watchJobs(t)
 	started := time.Now()

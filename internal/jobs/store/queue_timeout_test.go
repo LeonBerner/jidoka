@@ -10,10 +10,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// A run queued with a queue timeout keeps the time it must be taken by. Once
-// that passes, timing it out cancels the run and fails its job in one
-// transaction. The job's tracker and the webhook hear of the failure through
-// the outbox, as of any other.
 func TestARunNoRunnerTookInTimeFailsItsJobAndTellsItsTracker(t *testing.T) {
 	store := openStore(t)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
@@ -63,8 +59,6 @@ func TestARunNoRunnerTookInTimeFailsItsJobAndTellsItsTracker(t *testing.T) {
 	}
 }
 
-// A run a runner claimed is no longer queued, so its queue timeout passing
-// changes nothing.
 func TestAClaimedRunCannotTimeOutInTheQueue(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")

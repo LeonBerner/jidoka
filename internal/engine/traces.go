@@ -11,15 +11,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
-// SpanExporter sends spans to a collector. Without one, no trace is sent and its rows wait.
 type SpanExporter interface {
 	Export(ctx context.Context, spans []traces.Span) error
 }
 
-// withTraceParents gives each step of a traced job's run the traceparent of its span, so a tool
-// that traces itself joins the job's trace. The span of a step is named by its position in the
-// pipeline. The runner reports the step's result at that position too, and the runs store keeps
-// it there. A job with no trace ID gets none.
+// withTraceParents names a step's span by its position in the pipeline, where
+// the runner reports the step's result too.
 func withTraceParents(job jobstore.Job, runID string, steps []runnerv1.Step) {
 	trace, err := traces.ParseTraceID(job.TraceID)
 	if err != nil {
@@ -30,9 +27,8 @@ func withTraceParents(job jobstore.Job, runID string, steps []runnerv1.Step) {
 	}
 }
 
-// sendTrace builds the spans a trace row owes from what the jobs store and the runs store hold
-// now, and exports them. The span IDs come from the trace and the spans' places in it. So a row
-// that is sent twice, after a crash between the export and its mark, sends the same spans.
+// sendTrace makes the span IDs from the trace and the spans' places in it, so a
+// row that is sent twice sends the same spans.
 func (e *Engine) sendTrace(ctx context.Context, row jobstore.Delivery) error {
 	var message jobstore.TraceMessage
 	if err := row.Decode(&message); err != nil {

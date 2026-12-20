@@ -18,11 +18,8 @@ import (
 
 type Job struct {
 	ID string `json:"id"`
-	// Source is where in Jidoka the job came in: api, run, a tracker's
-	// name, or schedule:<automation>. Origin is what the API calls its source.
-	Source string `json:"intake"`
-	// Origin is where the job came from: web, api, schedule, or a tracker's
-	// name such as linear.
+	// The API calls Origin the source, and Source the intake.
+	Source      string `json:"intake"`
 	Origin      string `json:"source"`
 	SourceURL   string `json:"source_url,omitempty"`
 	Repo        string `json:"repo"`
@@ -33,33 +30,22 @@ type Job struct {
 	harness.Override
 	RunsOn []string          `json:"runs_on,omitempty"`
 	Vars   map[string]string `json:"vars,omitempty"`
-	// PRURL links to the pull request. The API sets it from the repository's
-	// forge. The store never keeps it.
-	PRURL        string    `json:"pr_url,omitempty"`
-	CreatedBy    string    `json:"created_by"`
-	HumanCommits *int      `json:"human_commits,omitempty"`
-	CreatedAt    time.Time `json:"created_at"`
-	ParentJobID  string    `json:"parent_job_id,omitempty"`
-	// MergeSHA is the merge commit SHA passed to a child job triggered on_merge.
-	MergeSHA string `json:"merge_sha,omitempty"`
-	// FactorySnapshot is the hash of the factory snapshot every run of the job
-	// is queued with, and BaseSHA the commit every run starts from. Only an
-	// eval job has them. Any other job runs with the factory that is current
-	// when a run is queued, from its base branch's tip.
-	FactorySnapshot string `json:"factory_snapshot,omitempty"`
-	BaseSHA         string `json:"base_sha,omitempty"`
-	// ReplayOf is the job an eval job replays, and Trial which of its eval's
-	// replays of that job it is, from 1. They are empty and 0 for any other job.
-	ReplayOf string `json:"replay_of,omitempty"`
-	Trial    int    `json:"trial,omitempty"`
-	// Later are the linked jobs this job starts when its pull request opens or
-	// merges. Only a linked job whose plan listed some under it has any.
-	Later Later `json:"later,omitzero"`
-	// Job is the job's lifecycle, which only jobs.Decide changes.
+	// The store never keeps PRURL. The API sets it.
+	PRURL           string    `json:"pr_url,omitempty"`
+	CreatedBy       string    `json:"created_by"`
+	HumanCommits    *int      `json:"human_commits,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	ParentJobID     string    `json:"parent_job_id,omitempty"`
+	MergeSHA        string    `json:"merge_sha,omitempty"`
+	FactorySnapshot string    `json:"factory_snapshot,omitempty"`
+	BaseSHA         string    `json:"base_sha,omitempty"`
+	ReplayOf        string    `json:"replay_of,omitempty"`
+	Trial           int       `json:"trial,omitempty"`
+	Later           Later     `json:"later,omitzero"`
+	// Only jobs.Decide changes the embedded jobs.Job.
 	jobs.Job
 }
 
-// Branch is the one branch every run of this job works on.
 func (t Job) Branch() string { return "jidoka/" + t.ID }
 
 func splitLabels(raw string) []string {
@@ -94,8 +80,6 @@ func decodeVars(raw string) (map[string]string, error) {
 	return vars, nil
 }
 
-// toJob reads a job from the row a statement returned, or from the error it
-// returned instead. That error is ErrNotFound when the job is not there.
 func toJob(row jobRow, err error) (Job, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, ErrNotFound
@@ -241,7 +225,6 @@ func toJobs(rows []jobRow, err error) ([]Job, error) {
 	return found, nil
 }
 
-// encodeOptional is value as a column holds it: JSON, or empty for nil.
 func encodeOptional[T any](value *T) (string, error) {
 	if value == nil {
 		return "", nil

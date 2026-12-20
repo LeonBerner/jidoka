@@ -11,9 +11,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// projects gives each named project a remote with two commits on main. Git
-// reaches it by the project's own URL, as a step reaches the forge through its
-// credential helper. A name in unreachable has no remote.
 func projects(t *testing.T, names []string, unreachable ...string) (control string, tips map[string]string) {
 	t.Helper()
 	root := t.TempDir()
@@ -73,9 +70,6 @@ func TestCheckoutReadAllClonesEveryProjectAtItsTip(t *testing.T) {
 	}
 }
 
-// The agent learns which projects are missing or left out of the run, so its
-// plan can say what it could not see. Once the project can be cloned, by name,
-// the agent hears no more of it.
 func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments"}, "acme/storefront")
 	t.Setenv(runnerv1.UnreadableReposEnv, "acme/secret")
@@ -119,8 +113,6 @@ func TestCheckoutReadAllFailsWhenNoProjectCouldBeCloned(t *testing.T) {
 	}
 }
 
-// A very large home would fill the runner's disk, so --all refuses more projects
-// than --max and says to clone by name. Nothing is cloned.
 func TestCheckoutReadAllRefusesAHomeOverTheLimit(t *testing.T) {
 	control, _ := projects(t, []string{"acme/a", "acme/b", "acme/c"})
 	code, _, stderr := readCheckout(t, "--all", "--max", "2")
@@ -158,7 +150,6 @@ func TestCheckoutReadClonesAProjectByNameAndRefusesAnyOther(t *testing.T) {
 		t.Fatalf("the agent is told\n%s", told)
 	}
 
-	// No remote is reachable now, and the clone that is there is enough.
 	t.Setenv("GIT_CONFIG_COUNT", "0")
 	if code, stdout, stderr := readCheckout(t, "acme/storefront"); code != 0 || stdout != storefront+"\n" {
 		t.Fatalf("again: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
@@ -249,7 +240,6 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 	}
 }
 
-// A run with no siblings may clone no branch, and its agent hears of none.
 func TestCheckoutReadBranchWithoutSiblingsIsRefused(t *testing.T) {
 	projects(t, []string{"acme/payments"})
 	t.Setenv(runnerv1.SiblingsEnv, "")

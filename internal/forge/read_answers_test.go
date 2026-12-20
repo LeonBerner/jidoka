@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// readForge is a permissionForge with a repository that may be public and an
-// account that may be gone.
 type readForge struct {
 	*permissionForge
 	public, gone    bool
@@ -41,7 +39,6 @@ func TestReadsAsksOnceAnHourAndThenWhetherTheAnswerChanged(t *testing.T) {
 	for _, may := range []Permission{PermissionNone, PermissionRead, PermissionWrite} {
 		f, p := newReadForge()
 		f.may = may
-		// At 0, 25, 50 and 75 minutes.
 		for range 4 {
 			wantReads(t, p, may != PermissionNone)
 			f.now = f.now.Add(25 * time.Minute)
@@ -52,7 +49,6 @@ func TestReadsAsksOnceAnHourAndThenWhetherTheAnswerChanged(t *testing.T) {
 	}
 }
 
-// Everyone may read a public repository, but for an account that is gone.
 func TestReadsAsksNothingAboutAnAccountOnAPublicRepository(t *testing.T) {
 	f, p := newReadForge()
 	f.public, f.may = true, PermissionNone
@@ -69,8 +65,6 @@ func TestReadsAsksNothingAboutAnAccountOnAPublicRepository(t *testing.T) {
 	wantReads(t, p, false)
 }
 
-// The last answer stands for an hour more, and the failing forge is asked once a
-// minute.
 func TestReadsKeepsItsAnswerThroughAShortOutage(t *testing.T) {
 	f, p := newReadForge()
 	wantReads(t, p, true)
@@ -100,8 +94,6 @@ func TestReadsForgetsItsAnswerWhenTheForgeRefusesForGood(t *testing.T) {
 	}
 }
 
-// A write asks anew within seconds of a no. What it finds counts for reading
-// too, or someone could start a job they then cannot see.
 func TestReadsGoesByWhatAWriteJustFound(t *testing.T) {
 	f, p := newReadForge()
 	f.may = PermissionNone
@@ -115,8 +107,6 @@ func TestReadsGoesByWhatAWriteJustFound(t *testing.T) {
 	wantReads(t, p, false)
 }
 
-// Screens that open together share one question, which a caller who leaves does
-// not end.
 func TestReadsAtOnceAskOnce(t *testing.T) {
 	f, p := newReadForge()
 	ask := p.Ask

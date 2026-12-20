@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// policy is a retry policy as a test writes it: nil for a field left out.
 func policy(retries *int, backoff *time.Duration) RetryPolicy {
 	return RetryPolicy{Retries: retries, Backoff: backoff}
 }

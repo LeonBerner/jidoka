@@ -26,8 +26,6 @@ func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The job comes from a GitHub issue, so it owes the issue two comments. It owes the
-	// tracker its start and its failure, and the webhook its failure.
 	byKind := map[string][]jobstore.Delivery{}
 	for _, row := range rows {
 		byKind[row.Kind] = append(byKind[row.Kind], row)
@@ -38,8 +36,6 @@ func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 	greeting, failing, refused := byKind["message"][0], byKind["message"][1], byKind["webhook"][0]
 	retryAt := time.Now().Add(time.Minute).UTC().Truncate(time.Second)
 
-	// The greeting and the tracker's updates arrived. One comment failed once and will be
-	// tried again. The webhook was refused for good.
 	for _, arrived := range append([]jobstore.Delivery{greeting}, byKind["tracker"]...) {
 		if err := f.store.MarkDelivered(t.Context(), arrived); err != nil {
 			t.Fatal(err)

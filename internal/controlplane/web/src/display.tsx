@@ -13,7 +13,7 @@ export function useNow(active: boolean): number {
   return now;
 }
 
-// A string is RFC 3339. A time that is missing or unreadable reads "Never".
+// A string is RFC 3339.
 export function relativeTime(value: Timestamp | Date | string | undefined, now = Date.now()): string {
   const time = value === undefined ? Number.NaN
     : typeof value === "string" ? Date.parse(value)

@@ -18,7 +18,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// A pipeline step with agent: <name> runs jidoka agent.
 func newAgentCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "agent <name>",
@@ -70,11 +69,8 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 	}
 }
 
-// useAgentToken gives this process the token that only reads, in place of the
-// step's forge token, when the step has one. The agent that this process starts
-// gets that token too. A
-// script that starts an agent holds the token that writes, for jidoka push
-// and jidoka pr open, and its agent does not.
+// The agent that this process starts gets the token that only reads. A script that starts an agent
+// keeps the token that writes, for jidoka push and jidoka pr open.
 func useAgentToken() error {
 	swapped := forgeauth.ForAgent(os.Environ())
 	names := append(slices.Clone(forgeauth.TokenVariables), forgeauth.AgentTokenEnv)
@@ -93,8 +89,6 @@ func useAgentToken() error {
 	return nil
 }
 
-// agentTurn warns to warn of what it leaves out of the system prompt, such as
-// a broken skill in the home repository.
 func agentTurn(control, name string, warn io.Writer) (system, task string, agent harness.Agent, err error) {
 	body, err := os.ReadFile(filepath.Join(control, "agents", name+".md"))
 	if err != nil {
@@ -155,9 +149,7 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 	return strings.Join(parts, "\n\n"), string(prompt), agent, nil
 }
 
-// contextTokens estimates, at four bytes a token, what Jidoka puts into an
-// agent's context before its task. A file that is missing adds nothing, and one
-// linked to another counts once.
+// contextTokens estimates at four bytes a token.
 func contextTokens(system string, files []string) int64 {
 	size := int64(len(system))
 	var counted []os.FileInfo
@@ -172,10 +164,7 @@ func contextTokens(system string, files []string) int64 {
 	return size / 4
 }
 
-// skillsIndex lists the skills in the control directory, then the home
-// repository's, by name, each with its description and the full path of its
-// SKILL.md. Codex, Pi and agy load no skills of their own, so every harness gets
-// this list and opens the files itself. It is empty when there are no skills.
+// Codex, Pi and agy load no skills of their own, so every harness gets this list.
 func skillsIndex(control string, warn io.Writer) (string, error) {
 	paths, err := filepath.Glob(filepath.Join(control, "skills", "*", "SKILL.md"))
 	if err != nil {

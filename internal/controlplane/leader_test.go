@@ -86,7 +86,6 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 		t.Fatalf("maxActive = %d, want 1", maxActive.Load())
 	}
 
-	// A clean release hands over well before the 10s TTL ends.
 	handoffStart := time.Now()
 	cancel1()
 	<-done1
@@ -159,7 +158,6 @@ func TestLeaderSupervisorTTLFailoverAndStuckWorkerSkipsRelease(t *testing.T) {
 		t.Fatal("s1 did not acquire leadership")
 	}
 
-	// Shut down s1: drainTimeout expires before worker exits, so lease is NOT released.
 	cancel1()
 	<-done1
 
@@ -221,9 +219,6 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 		t.Fatal("leader did not start")
 	}
 
-	// Simulate DB unavailability by closing the store while leading.
-	// Leader must proactively step down before ttl - safetyMargin (~250ms),
-	// well before the 5s rpcTimeout or 400ms ttl.
 	_ = db.Close()
 	stepDownStart := time.Now()
 	select {

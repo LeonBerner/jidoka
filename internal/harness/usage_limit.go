@@ -9,17 +9,10 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// limitProbe is when to try again after a usage limit whose harness said no
-// time that parses.
 const limitProbe = 15 * time.Minute
 
-// claudeLimit is the usage limit a rate_limit_event reports, or nil when the
-// event does not stop the agent. The event does not stop the agent in these
-// cases:
-//   - It is within the limit.
-//   - The account goes on at overage.
-//   - The included usage is gone until someone buys credits, which no wait
-//     brings back.
+// Included usage that is gone until someone buys credits is no limit: no wait
+// brings it back.
 func claudeLimit(e event, now time.Time) *runnerv1.UsageLimit {
 	info := e.RateLimit
 	if info.Status != "rejected" || info.IsUsingOverage || info.ErrorCode == "credits_required" {
@@ -50,9 +43,6 @@ var (
 	claudeResets = regexp.MustCompile(`(?i)resets (?:(mon|tue|wed|thu|fri|sat|sun)[a-z]* )?(\d{1,2})(?::(\d{2}))?\s?(am|pm)`)
 )
 
-// limitInText is the usage limit the harness's message text reports, or nil
-// when it reports none. The time it gives is in zone, the runner's own, and
-// without a time that parses the limit resets limitProbe from now.
 func limitInText(harness, text string, now time.Time, zone *time.Location) *runnerv1.UsageLimit {
 	if !hitLimit.MatchString(text) {
 		return nil
@@ -107,8 +97,6 @@ func claudeReset(text string, now time.Time) (time.Time, bool) {
 	return nextClock(now, weekday, hour, minute), true
 }
 
-// nextClock is the first time after now that the clock shows hour:minute, on
-// weekday when it is not -1.
 func nextClock(now time.Time, weekday, hour, minute int) time.Time {
 	at := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 	for !at.After(now) || weekday >= 0 && int(at.Weekday()) != weekday {

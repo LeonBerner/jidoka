@@ -1,6 +1,3 @@
-// What every test file gets, from setupFiles in vite.config.ts. The page, the
-// address, the storage and the cache that a test left behind are gone before
-// the next test starts. Only per-test teardown belongs here.
 import { notifyManager } from "@tanstack/react-query";
 import { afterEach } from "vitest";
 import { resetDocument } from "./test-dom";

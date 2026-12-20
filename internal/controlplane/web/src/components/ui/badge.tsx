@@ -4,8 +4,6 @@ import { cva } from "class-variance-authority";
 import { cn, focusRing } from "@/lib/utils";
 import { andon, type AndonState } from "@/components/ui/status";
 
-// The neutral badge is for anything that is not a state: a role, "Default", a
-// harness, a source.
 const badgeVariants = cva(
   cn(
     "inline-flex h-5 max-w-full min-w-0 shrink-0 items-center gap-1 rounded-inner px-2 text-xs font-medium whitespace-nowrap",
@@ -28,8 +26,6 @@ const badgeVariants = cva(
   },
 );
 
-// A badge is a span, or an anchor when it has an href. The tag takes the
-// anchor's props so both fit.
 type TagProps = Omit<ComponentProps<"a">, "ref" | "slot">;
 
 function Tag({ href, slot, className, ...props }: TagProps & { slot: string }) {
@@ -41,9 +37,6 @@ export function Badge({ className, ...props }: TagProps) {
   return <Tag slot="badge" className={cn(badgeVariants({ state: "neutral" }), className)} {...props} />;
 }
 
-// StatusBadge always pairs the colour with an icon and a word. icon and
-// children replace the state's own, as a merged pull request shows git-merge
-// and "Merged" in the done colour.
 export function StatusBadge({ state, icon, children, className, ...props }: TagProps & { state: AndonState; icon?: LucideIcon; children?: ReactNode }) {
   const meaning = andon[state];
   const Icon = icon || meaning.icon;

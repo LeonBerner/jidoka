@@ -121,7 +121,6 @@ func TestRevokingTheSignedInTokenClearsTheBrowsersCookie(t *testing.T) {
 		t.Fatalf("the revoked token's session still worked: %d", got.Code)
 	}
 
-	// Revoking another token from a cookie leaves the cookie alone.
 	carolToken := f.mustCreateToken(t, "carol", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_FULL)
 	carol := f.signInCookie(t, carolToken.Secret)
 	f.mustCreateToken(t, "dave", jidokav1.TokenRole_TOKEN_ROLE_RUNNER, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
@@ -134,7 +133,6 @@ func TestRevokingTheSignedInTokenClearsTheBrowsersCookie(t *testing.T) {
 func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	f := newFixture(t)
 
-	// An operator token needs a scope, and a runner token has none.
 	for name, request := range map[string]*jidokav1.CreateTokenRequest{
 		"a blank name":          {Name: "   ", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL},
 		"a slash in the name":   {Name: "bad/name", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL},

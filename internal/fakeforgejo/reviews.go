@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// A Review's ID is its place in the pull request's reviews, from 1.
 type Review struct {
 	Login    string
 	State    string
@@ -16,15 +15,12 @@ type Review struct {
 	// when it was submitted. They are one time unless UpdatedAt is set.
 	SubmittedAt, UpdatedAt time.Time
 	Dismissed              bool
-	// Unofficial means the review does not count towards the base branch's
-	// rules, such as one by a person who may not write.
-	Unofficial bool
-	Stale      bool
+	Unofficial             bool
+	Stale                  bool
 }
 
-// LineComment is a review's comment on a line of the diff, or on one that was
-// removed when OldLine is set. Login is who wrote it, the review's author
-// unless set: Forgejo keeps replies in the review they answer.
+// Login is the review's author unless set: Forgejo keeps replies in the review
+// they answer.
 type LineComment struct {
 	Login     string
 	Path      string
@@ -34,7 +30,6 @@ type LineComment struct {
 	CreatedAt time.Time
 }
 
-// An empty Login stands for an author no Forgejo account matches.
 type Commit struct {
 	SHA       string
 	Login     string

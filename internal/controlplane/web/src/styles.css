@@ -13,11 +13,7 @@
 /* Hallmark · dropped #token-hint on sign-in · Field names the hint itself (token-note) and points aria-describedby at it */
 @import "tailwindcss" source("./");
 
-/* ── Tokens ──────────────────────────────────────────────────────────────────
- * The values of docs/design-system.md, the same as docs/design-system/tokens.css
- * (design-tokens.test.ts holds them equal). Light is the reference theme; the
- * dark values below replace the colours under prefers-color-scheme: dark.
- * Primitives in components/ui use these and nothing else. */
+/* The values of docs/design-system/tokens.css. design-tokens.test.ts holds them equal. */
 @theme static {
   --color-background-sunken: oklch(0.962 0.005 265);
   --color-background-body: oklch(0.975 0.004 265);
@@ -170,10 +166,7 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 time { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
-/* Hairline figures draw in the tokens, so they follow dark and light. The plate
- * is the surface an EmptyState sits on: plates are filled, and a plate in
- * another colour would show as a patch. Under reduced motion a figure does not
- * answer the pointer either, so it never moves. */
+/* A plate is filled, so a plate in a colour other than the surface under it shows as a patch. */
 [data-hairline] {
   --hairline-plate: var(--color-background-surface);
   --hairline-hi: var(--color-text-secondary);

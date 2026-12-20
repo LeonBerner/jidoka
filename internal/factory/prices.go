@@ -8,9 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 )
 
-// pricesFile is the factory's price table: what each model's tokens cost, in
-// US dollars per million tokens. The table names each model as its harness
-// reports it. A model left out has no price.
+// Prices in pricesFile are in US dollars per million tokens.
 const pricesFile = "prices.yaml"
 
 func parsePrices(body string) ([]runnerv1.Price, error) {

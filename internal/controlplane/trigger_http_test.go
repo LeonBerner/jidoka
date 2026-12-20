@@ -213,7 +213,6 @@ func TestMidRunReloadPreservesInFlightTriggerViaHTTP(t *testing.T) {
 		t.Fatalf("mid-run reload = %d %q", status, errMsg)
 	}
 
-	// Complete the in-flight run with its pre-reload trigger step.
 	rf.mustComplete(t, runnerToken, runReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Built."},
@@ -283,7 +282,6 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #7."},
 	})
-	// The merge gate run hands the pull request over at the head it judged.
 	advance(t, f.server.engine, parentJob.Id)
 	gateReq, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || gateReq == nil || gateReq.HeadSHA == "" {
@@ -295,7 +293,6 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: gateReq.HeadSHA},
 	})
 
-	// Looking at the PR auto-merges it through the GitHub forge (gh pr merge, then pr view --json mergeCommit) and fires on_merge with MergeSHA.
 	advance(t, f.server.engine, parentJob.Id)
 	if err := f.server.engine.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
@@ -556,7 +553,6 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 		t.Fatalf("deny gated: %v", err)
 	}
 
-	// Fail simple child without a report so Summary falls back to LatestMessage.
 	if _, err := f.store.QueueRun(t.Context(), simpleID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -726,7 +722,6 @@ steps:
 		t.Fatal(err)
 	}
 
-	// An empty pipeline name is the default pipeline, left out.
 	for _, pipeline := range []string{"", "default", "extended", "chained"} {
 		_, err := rf.runWith(t, "empty-override-"+pipeline, pipeline, "owner/alpha", "Empty override should be rejected", map[string]string{"environment": ""})
 		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "must not be empty") {

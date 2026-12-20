@@ -9,8 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Install uses ordinary Kubernetes resources. It does not provision a cluster,
-// modify cloud IAM, expose a listener, or create provider credentials.
 func (c Connector) Install(ctx context.Context) error {
 	if err := c.Config.Validate(); err != nil {
 		return err
@@ -27,12 +25,8 @@ func (c Connector) Install(ctx context.Context) error {
 	return nil
 }
 
-// defaultAllowedHosts are what agents need to reach their model and the
-// common package registries. Operators add more with allowed_hosts.
 var defaultAllowedHosts = []string{"chatgpt.com", "auth.openai.com", "api.openai.com", "api.anthropic.com", "registry.npmjs.org", "proxy.golang.org", "storage.googleapis.com", "sum.golang.org", "pypi.org", "files.pythonhosted.org"}
 
-// forgeHosts are the hosts of the forges runs work on. GitHub is the only
-// forge Jidoka configures today.
 var forgeHosts = []string{forge.GitHubHost}
 
 func allowedHosts(extra []string) []string {

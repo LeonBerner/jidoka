@@ -14,8 +14,6 @@ import (
 	"testing"
 )
 
-// plantGitTraps configures every way dir's own git settings can make git run a
-// program, each pointing at a script that appends to marker.
 func plantGitTraps(t *testing.T, dir, marker string) {
 	t.Helper()
 	trap := filepath.Join(t.TempDir(), "trap.sh")
@@ -156,8 +154,6 @@ func TestCheckpointRunsNoProgramTheWorkspaceConfigures(t *testing.T) {
 	}
 }
 
-// A submodule's own config is not the workspace's, so the overrides read from
-// the workspace never name its drivers. Capture must not look inside one.
 func TestCheckpointRunsNoProgramASubmoduleConfigures(t *testing.T) {
 	bare := initBareRemote(t)
 	source := t.TempDir()
@@ -231,8 +227,6 @@ func TestNamedGitOverridesTurnOffEveryNamedProgram(t *testing.T) {
 	}
 }
 
-// stepSideGit lists the files that run git for a step, inside the step's own
-// boundary, rather than for the runner on the host.
 var stepSideGit = []string{
 	"internal/cli/ship.go",                 // jidoka ship, run by a step
 	"internal/forge/forgejo/step.go",       // jidoka forge clone, run by a step

@@ -10,9 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// A finished run that cannot be recorded, here because GitHub refuses the pull
-// request lookup, says why in the control plane's log. Once GitHub answers, the
-// runner's retry records it.
 func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
 		writeFile(t, filepath.Join(directory, "pipelines", "quick.yaml"), "description: Test.\ntimeout: 1m\nsteps:\n  - name: quick\n    run: \"true\"\n", 0o600)

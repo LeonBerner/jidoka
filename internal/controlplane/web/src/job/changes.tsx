@@ -38,8 +38,6 @@ export function patchStat(patch: string): { files: number; added: number; remove
   return stat;
 }
 
-// A run keeps a patch when it could not push its change. It is read when the
-// tab first shows it, and kept, since a run's patch never changes.
 function Patch({ runId }: { runId: string }) {
   const answer = useQuery(RunService.method.getRunPatch, { runId }, { staleTime: Infinity });
   const { retry, retrying } = useRetry(answer.refetch);
@@ -66,8 +64,6 @@ function Patch({ runId }: { runId: string }) {
   </div>;
 }
 
-// Changes shows the patch of a run that could not push, or else where its
-// pushed work is.
 export function Changes({ run, pullRequest }: { run: Run; pullRequest?: PullRequest }) {
   if (run.hasPatch) return <Patch runId={run.id} />;
   return <p data-changes-none className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">

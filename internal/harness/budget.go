@@ -8,9 +8,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// unpriced refuses to start an agent that a budget only in dollars could not
-// hold. Such an agent's harness reports no cost, and no price has its model.
-// It returns "" for any other agent.
 func (a Agent) unpriced(spec Spec) string {
 	if a.Budget == nil || a.Budget.USD == nil || a.Budget.Tokens != nil || !spec.noCost {
 		return ""
@@ -25,9 +22,6 @@ func (a Agent) unpriced(spec Spec) string {
 	return fmt.Sprintf("%s reports no cost and prices.yaml has no price for %s, so a budget in dollars cannot hold this agent. Add one, or set budget.tokens.", spec.Title, model)
 }
 
-// budgetWatch stops an agent once what its step spent passes the step's
-// budget. What the step spent is what earlier agents in the step spent, and
-// what this one spent so far as its harness reports it.
 type budgetWatch struct {
 	budget *runnerv1.Budget
 	before runnerv1.Spend
@@ -39,8 +33,6 @@ type budgetWatch struct {
 	over string
 }
 
-// watchBudget is ctx, ended when the agent goes over its budget, and the
-// watch that ends it. With no budget the watch never does.
 func (a Agent) watchBudget(ctx context.Context, usagePath string) (context.Context, *budgetWatch) {
 	ctx, stop := context.WithCancel(ctx)
 	watch := &budgetWatch{budget: a.Budget, prices: a.Prices, model: a.Model, stop: stop}
@@ -69,8 +61,6 @@ func (w *budgetWatch) meter(usage Usage) {
 	}
 }
 
-// passed says what the agent spent of what, such as "2.1M tokens of 2M
-// tokens", once it went over, or "".
 func (w *budgetWatch) passed() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()

@@ -10,8 +10,7 @@ import (
 type TrackerJob struct {
 	JobID     string
 	SourceKey string
-	// Started says the tracker was told that the job started, and moved its issue to In
-	// Progress. Until then the issue is not in the state the tracker is read for.
+	// Until Started, the issue is not in the state the tracker is read for.
 	Started bool
 }
 

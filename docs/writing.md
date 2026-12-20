@@ -120,16 +120,16 @@ instructions, and some file systems ignore case.
 
 ## Code, help text and commits
 
-- Write as few comments as possible. Make the code clear with good names and small functions.
-- Write a comment only for what the code cannot say:
-  - why the code does something
-  - a contract that a caller relies on
-  - a constraint that is not visible in the code
-  - a link to an ADR
-
-  Do not write a comment that says what the code does.
+- Do not write a comment by default. Make the code clear with good names, small functions and
+  tests whose names are sentences.
+- Write a comment only when a competent reader would make a mistake without it. Such a reader
+  could break a contract, remove a workaround or a security measure, or misread a value.
+- Keep the comment to the sentence that prevents the mistake. Give a link to an ADR or an issue
+  where one exists.
+- Do not write a doc comment on a test, a test helper or an unexported name. Write one on an
+  exported name only in `api/`, where clients read it, or where the rule above asks for it.
 - A doc comment starts with the name of the thing that it describes, as Go expects: "Advance
-  queues the next run". Do not write one that only repeats the name and the signature.
+  queues the next run".
 - A comment follows the sentence rules. A code example in a comment does not.
 - Help text of the CLI says what a command does, in the imperative: "Start a job".
 - A commit title is a Conventional Commit, such as `feat(ship): add a marker`. The body says what

@@ -1,10 +1,7 @@
 import { Children, cloneElement, useId, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// Field adds the words under the control to its aria-describedby, so the
-// control announces them. The action sits at the far end of the label's line,
-// such as a reset for what was edited. Given as null, it still holds the line's
-// height, so showing it moves nothing.
+// An action given as null still holds the line's height, so showing it moves nothing.
 export function Field({ label, hint, error, optional = false, action, className, children }: {
   label: ReactNode;
   hint?: ReactNode;

@@ -40,8 +40,6 @@ func TestParseCheckCauseReadsOneValidCause(t *testing.T) {
 	}
 }
 
-// A check that an agent called flaky runs again at the same head, with no push.
-// The pull request merges only once the new run passes.
 func TestAFlakyCheckRunsAgainAndMergesOnlyWhenItPasses(t *testing.T) {
 	again := forge.Check{Name: "test", State: forge.CheckPending, Link: "https://github.com/o/r/actions/runs/5/job/2"}
 	passedAgain := forge.Check{Name: "test", State: forge.CheckPass, Link: again.Link}
@@ -93,7 +91,6 @@ func TestARerunThatNeverStartsLeavesThePullRequestOpen(t *testing.T) {
 	}
 }
 
-// What an agent says never runs a test the change wrote again as flaky.
 func TestAFailureInATestTheChangeEditsIsNeverFlaky(t *testing.T) {
 	diff := "diff --git a/net/dial_test.go b/net/dial_test.go\n--- a/net/dial_test.go\n+++ b/net/dial_test.go\n@@ -1 +1 @@\n-a\n+b\n" +
 		"diff --git a/net/dial.go b/net/dial.go\n--- a/net/dial.go\n+++ b/net/dial.go\n@@ -1 +1 @@\n-a\n+b\n"
@@ -114,7 +111,6 @@ func TestAFailureInATestTheChangeEditsIsNeverFlaky(t *testing.T) {
 			t.Errorf("%s: look = %+v, reran %v", name, got, github.reran)
 		}
 	}
-	// A failure in a file the change does not touch may be flaky.
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{{failedTest}}, diff: diff, output: forge.CheckOutput{Log: "    server_test.go:9: timed out\n"}}
 	if got := look(t, github, RerunFlaky(Watch{Since: start, Head: "sha1"}, failedTest, flaky), start); got.Outcome != Waiting || len(github.reran) != 1 {
 		t.Fatalf("a failure in an untouched test: look = %+v, reran %v", got, github.reran)
@@ -150,7 +146,6 @@ func TestAFlakyCheckTheForgeCannotRunAgainIsLeftForAPerson(t *testing.T) {
 	}
 }
 
-// A cancelled check runs again before any agent is sent to fix it.
 func TestACancelledCheckRunsAgainBeforePRSteward(t *testing.T) {
 	cancelled := forge.Check{Name: "test", State: forge.CheckCancelled, Link: failedTest.Link}
 	again := forge.Check{Name: "test", State: forge.CheckPass, Link: "https://github.com/o/r/actions/runs/5/job/2"}
@@ -166,7 +161,6 @@ func TestACancelledCheckRunsAgainBeforePRSteward(t *testing.T) {
 	}
 }
 
-// A branch update makes a new head, whose checks may run again afresh.
 func TestABranchUpdateStartsTheRerunsAfresh(t *testing.T) {
 	github := updatedTo("sha2", []string{"sha1", "base1"})
 	got := look(t, github, Watch{Since: start, Head: "sha1", Reruns: MaxReruns}, start)

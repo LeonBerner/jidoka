@@ -15,14 +15,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// changeSettle is how old a pull request's last change must be before a read of
-// its comments stands. A forge tells times to the second, so a change in the
-// second of the last one would not show.
+// A forge tells times to the second, so a change in the same second as the last
+// one would not show before changeSettle.
 const changeSettle = time.Minute
 
-// commentReads remembers the pull requests whose comments were read and asked
-// for nothing, so they are not read again until something on them changes. A
-// process that starts reads each once.
 type commentReads struct {
 	mu   sync.Mutex
 	read map[string]commentRead
@@ -63,11 +59,8 @@ func (c *commentReads) forget(jobID string) {
 	delete(c.read, jobID)
 }
 
-// actOnComments reads what people and review bots wrote on a job's open pull
-// request since the job last acted on any. Then it does what they ask. It
-// returns true when this look is over. The look is over when the job moved, or
-// when comments ask for something that waits, so the pull request must not
-// merge now. So must an error.
+// When actOnComments returns true or an error, the pull request must not merge
+// in this look.
 func (e *Engine) actOnComments(ctx context.Context, job jobstore.Job, pr forge.PR) (bool, error) {
 	if e.Writer == nil || job.Eval {
 		return false, nil
@@ -115,9 +108,6 @@ func (e *Engine) actOnComments(ctx context.Context, job jobstore.Job, pr forge.P
 	return true, nil
 }
 
-// unread is the comments posted since the job last acted on any, with whom
-// each counts as. It asks once for each account, and once more for one that
-// gives commands, and leaves review bots out when bots is false.
 func (e *Engine) unread(ctx context.Context, job jobstore.Job, repo forge.RepoRef, written []forge.ReviewComment, bots bool) ([]ship.Comment, error) {
 	type asker struct {
 		forge.Account

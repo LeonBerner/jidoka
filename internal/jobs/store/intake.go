@@ -19,8 +19,6 @@ import (
 // SourceKey makes a NewJob idempotent.
 type NewJob struct {
 	Source string
-	// Origin is where the job came from, such as web or linear. Empty works
-	// it out from Source and SourceKey.
 	Origin string
 	// SourceURL links to the original issue or message. Anything but an http
 	// or https URL is dropped.
@@ -40,21 +38,14 @@ type NewJob struct {
 	// ActsFor is who the job acts for. CreatedBy only names them.
 	ActsFor   jobs.ActsFor
 	SourceKey string
-	// Snapshot, when set, is the factory snapshot every run of the job is
-	// queued with, and BaseSHA the commit every run starts from. An eval job
-	// has both, and no other job has either.
+	// An eval job has a Snapshot and a BaseSHA, and no other job has either.
 	Snapshot Snapshot
 	BaseSHA  string
-	// ReplayOf is the job an eval job replays, and Trial which of its eval's
-	// replays of that job it is, from 1.
+	// Trial counts from 1.
 	ReplayOf string
 	Trial    int
-	// Later are the linked jobs the job starts when its pull request opens or
-	// merges.
-	Later Later
-	// Budget is the job's budget in place of its pipeline's, unit by unit,
-	// such as the one its automation sets. Nil leaves the pipeline's.
-	Budget *jobs.Budget
+	Later    Later
+	Budget   *jobs.Budget
 }
 
 func jobForSourceKey(ctx context.Context, q queries, key string) (Job, error) {
@@ -253,8 +244,6 @@ func hasOtherWorkingScheduleJob(ctx context.Context, q queries, job Job) (bool, 
 	return otherWorking > 0, err
 }
 
-// busy reports whether a run of the job, or another job of its
-// automation, is active, so the job cannot run again yet.
 func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error) {
 	if otherWorking, err := hasOtherWorkingScheduleJob(ctx, tx, job); err != nil || otherWorking {
 		return otherWorking, err
@@ -263,10 +252,8 @@ func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error)
 	return active > 0, err
 }
 
-// checkIssueFree returns jobs.ErrIssueTaken, naming the job, when another job
-// holds the job's issue. The index allows one job in an active state per
-// issue, so the job could not move to working beside it. It reads the same
-// states as the index, through FindActiveIssueJob.
+// checkIssueFree reads the same states as the index that allows one active job
+// per issue, through FindActiveIssueJob.
 func checkIssueFree(ctx context.Context, q queries, job Job) error {
 	if job.IssueNumber == 0 {
 		return nil
@@ -281,8 +268,7 @@ func checkIssueFree(ctx context.Context, q queries, job Job) error {
 	return &jobs.IssueTakenError{JobID: holder.ID, Repo: holder.Repo, IssueNumber: holder.IssueNumber}
 }
 
-// issueTaken turns the index's refusal into jobs.ErrIssueTaken naming the
-// job that holds the issue, which it looks up after the write rolled back.
+// issueTaken looks up the job that holds the issue after the write rolled back.
 func (s *Store) issueTaken(ctx context.Context, jobID string) error {
 	job, err := s.Job(ctx, jobID)
 	if err != nil {
@@ -302,7 +288,6 @@ func (s *Store) LatestJobBySource(ctx context.Context, source string) (Job, erro
 	return toJob(s.pool.GetLatestSourceJob(ctx, source))
 }
 
-// The number is an issue's or a pull request's.
 func (s *Store) ActiveJobFor(ctx context.Context, repo string, number int) (Job, error) {
 	return toJob(s.pool.GetActiveNumberJob(ctx, sqlitedb.GetActiveNumberJobParams{
 		Repo: repo, Number: int64(number), Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady),

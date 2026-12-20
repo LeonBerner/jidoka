@@ -20,7 +20,6 @@ type call struct {
 	method, issue, text, key string
 }
 
-// recordingTracker is a tracker that remembers its writes. fail makes the next writes fail.
 type recordingTracker struct {
 	tracker.Tracker
 	name, scope string
@@ -152,7 +151,6 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	}
 
 	apply(t, e, job, jobs.RunAgain{By: "ana", Touch: jobs.TouchReply})
-	// A token in the result never reaches the issue, whoever can read it.
 	const leaked = "ghp_0123456789abcdefABCDEF0123456789abcd"
 	apply(t, e, job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change. Used " + leaked}})
 	deliver(t, e)
@@ -189,7 +187,6 @@ func TestAClosedPullRequestIsToldWithItsLink(t *testing.T) {
 	}
 }
 
-// The tracker of a job is the one with its source's name whose scope its issue starts with.
 func TestAMessageGoesToTheTrackerWithItsSourceAndScope(t *testing.T) {
 	e := newEngine(t)
 	linear := &recordingTracker{name: "linear"}
@@ -239,8 +236,6 @@ func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 	}
 }
 
-// A start that was late never moves a merged job back to In Progress. The rows of a job are sent in
-// order, so the merge waits for the start.
 func TestAJobsMilestonesAreToldInOrderEvenWhenOneFails(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)

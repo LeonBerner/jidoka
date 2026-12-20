@@ -53,8 +53,6 @@ func TestAClaudeRejectionStopsTheAgentUntilItResets(t *testing.T) {
 	}
 }
 
-// A runner in Berlin: Codex and Claude Code write its local time, without
-// naming the zone. clockStart is 10:00 there.
 func TestALimitMessageResetsAtTheTimeItNames(t *testing.T) {
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
@@ -113,14 +111,12 @@ func TestCodexReportsTheUsageLimitThatFailedItsTurn(t *testing.T) {
 	if usage == nil || usage.UsageLimit == nil || usage.UsageLimit.Harness != "codex" || usage.UsageLimit.Source != runnerv1.LimitFromProbe {
 		t.Fatalf("usage = %+v", usage)
 	}
-	// A later turn that completed was not stopped.
 	usage, err = formatCodex(strings.NewReader(stream+`{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}`+"\n"), io.Discard, "", nil, steppingClock())
 	if err != nil || usage.UsageLimit != nil {
 		t.Fatalf("usage = %+v, err = %v", usage, err)
 	}
 }
 
-// claude -p can exit 0 when its limit stops it, so the rejection decides.
 func TestRunExitsWithTempfailWhenALimitStoppedTheAgent(t *testing.T) {
 	code, usagePath := runFake(t, fmt.Sprintf(`{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":%d,"rateLimitType":"seven_day"}}`, time.Now().Add(time.Hour).Unix())+"\n"+
 		`{"type":"result","subtype":"success","is_error":false,"result":"","num_turns":1}`+"\n")

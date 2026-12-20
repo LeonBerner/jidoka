@@ -52,7 +52,6 @@ func TestCommandDiagnosticsAreBoundedAndSafe(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var d commandDiagnostics
-			// Split writes exercise diagnostic lines arriving across pipe reads.
 			for _, b := range []byte(tc.output) {
 				_, _ = d.Write([]byte{b})
 			}

@@ -8,7 +8,6 @@ import { buttonNamed, click, eventually, found, press, query, queryAll, render, 
 const { InsightsService, SetupService, UserRole } = c;
 type StatsInit = NonNullable<Parameters<typeof c.stats>[0]>;
 
-// daily is a range's days, ending today on 2026-11-30, each with the runs that ended on it.
 const daily = (days: number, runs: (index: number) => { succeeded: number; failed: number } = () => ({ succeeded: 4, failed: 1 })) =>
   Array.from({ length: days }, (_, index) => ({ day: new Date(Date.UTC(2026, 10, 30 - (days - 1 - index))).toISOString().slice(0, 10), ...runs(index) }));
 

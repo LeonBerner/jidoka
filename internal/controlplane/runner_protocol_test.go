@@ -21,8 +21,6 @@ import (
 
 const exchangePath = "/api" + runnerv1.ExchangeProcedure
 
-// stepsHello is the hello of a runner that runs steps and did not look for
-// agent harnesses.
 var stepsHello = runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}}
 
 func exchangeAt(ctx context.Context, base, token string, request runnerv1.ExchangeRequest) (runnerv1.ExchangeResponse, error) {
@@ -36,8 +34,6 @@ func exchangeAt(ctx context.Context, base, token string, request runnerv1.Exchan
 	return *response.Msg, nil
 }
 
-// Like call, exchange then runs the delivery pass that a commit wakes in
-// Serve.
 func (f *fixture) exchange(t *testing.T, token string, hello runnerv1.Hello, messages ...runnerv1.RunnerMessage) (runnerv1.ExchangeResponse, error) {
 	t.Helper()
 	response, err := exchangeAt(t.Context(), f.http.URL, token, runnerv1.ExchangeRequest{Hello: hello, Messages: messages})
@@ -56,7 +52,6 @@ func (f *fixture) mustExchange(t *testing.T, token string, hello runnerv1.Hello,
 	return response
 }
 
-// nextRun returns nil when no run is queued that the runner can take.
 func (f *fixture) nextRun(t *testing.T, token string, hello runnerv1.Hello) *runnerv1.RunRequest {
 	t.Helper()
 	for _, answer := range f.mustExchange(t, token, hello, runnerv1.RunnerMessage{Ready: &runnerv1.Ready{}}).Messages {
@@ -76,7 +71,6 @@ func (f *fixture) mustNextRun(t *testing.T, token string, hello runnerv1.Hello) 
 	return *run
 }
 
-// heartbeat reports whether the control plane told the runner to stop the run.
 func (f *fixture) heartbeat(t *testing.T, token, runID string) bool {
 	t.Helper()
 	for _, answer := range f.mustExchange(t, token, stepsHello, runnerv1.RunnerMessage{Heartbeat: &runnerv1.Heartbeat{RunID: runID}}).Messages {
@@ -154,7 +148,6 @@ func TestAHelloRecordsTheRunnerAndItsRunIsNamedAfterItsToken(t *testing.T) {
 	}
 }
 
-// hello is JSON, as a runner that is not Jidoka's might write it.
 func (f *fixture) nextRunFor(t *testing.T, token, hello string) *runnerv1.RunRequest {
 	t.Helper()
 	body := `{"hello":` + hello + `,"messages":[{"ready":{}}]}`
@@ -181,9 +174,6 @@ func (f *fixture) nextRunFor(t *testing.T, token, hello string) *runnerv1.RunReq
 	return nil
 }
 
-// Some runners do not say how they isolate a run, or name a level that this
-// control plane does not know. The control plane takes such a runner to
-// isolate nothing. It gets only jobs whose pipeline needs no isolation.
 func TestARunnerThatDoesNotSayItsIsolationGetsOnlyJobsThatNeedNone(t *testing.T) {
 	f := newFixture(t)
 	f.server.factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
@@ -240,8 +230,6 @@ func TestAHeartbeatEventsAndACompletionCarryARunToItsEnd(t *testing.T) {
 	}
 	assertJobState(t, f, run, string(jobs.Done))
 
-	// The run ended: its runner is told to stop it. Nothing more is recorded
-	// on it, no matter how often the runner sends it.
 	if !f.heartbeat(t, f.token, run.RunID) {
 		t.Fatal("the heartbeat of an ended run was not answered with a cancel")
 	}
@@ -293,8 +281,6 @@ func TestAHeartbeatOfACancelledRunIsAnsweredWithACancel(t *testing.T) {
 	}
 }
 
-// A runner that is ready for a run and finds none waits in its exchange. It
-// is answered as soon as a run is queued, not when it would ask again.
 func TestAnExchangeWaitsForARunAndAnswersOnceOneIsQueued(t *testing.T) {
 	f := newFixture(t)
 	answered := make(chan runnerv1.ExchangeResponse, 1)
@@ -358,8 +344,6 @@ func (f *fixture) newRunnerToken(t *testing.T, name string) string {
 	return token
 }
 
-// A runner token claims no more labels or isolation than its first hello, so
-// a stolen one cannot take the runs meant for other runners.
 func TestARunnerIsRefusedWhenItClaimsMoreThanItsFirstHello(t *testing.T) {
 	f := newFixture(t)
 	token := f.newRunnerToken(t, "laptop")

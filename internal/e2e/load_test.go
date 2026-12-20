@@ -35,9 +35,7 @@ const (
 	// sloDelivery is the most time 95% of a run's events take from the runner
 	// writing them to a client that watches the job reading them. The runner
 	// sends its events once a second, so this is that second and the rest.
-	sloDelivery = 3 * time.Second
-	// sloJobsPerDay is the least rate at which the plane takes jobs from
-	// created to done.
+	sloDelivery   = 3 * time.Second
 	sloJobsPerDay = 10_000
 )
 
@@ -47,26 +45,20 @@ const (
 	loadRunnersEnv = "JIDOKA_LOAD_RUNNERS"
 	loadHoldEnv    = "JIDOKA_LOAD_HOLD"
 	loadReportEnv  = "JIDOKA_LOAD_REPORT"
-	// loadMarker is the type of the event each run writes for the watchers to
-	// time.
-	loadMarker = "load.marker"
+	loadMarker     = "load.marker"
 	// markerDelay is how long a run waits before it writes its marker, so the
 	// client that watches its job listens by then.
 	markerDelay = 3 * time.Second
-	// watchEvery picks the jobs that a client watches: one in this many.
-	watchEvery = 10
+	watchEvery  = 10
 )
 
 type loadScenario struct {
-	// Runs is how many jobs it starts at once, each with one run.
-	Runs int `json:"runs"`
-	// Runners is how many runners share the slots, one for each run.
+	Runs    int `json:"runs"`
 	Runners int `json:"runners"`
 	// Hold is how long each run lasts, long enough that every run is
 	// running at the same time.
-	Hold time.Duration `json:"hold_ns"`
-	// Replicas is how many API processes serve behind the load balancer.
-	Replicas int `json:"replicas"`
+	Hold     time.Duration `json:"hold_ns"`
+	Replicas int           `json:"replicas"`
 }
 
 func scenarioFromEnv(t *testing.T) loadScenario {
@@ -101,7 +93,6 @@ type claimed struct {
 	at    time.Time
 }
 
-// holdingExecutor runs no step, so the test measures only the plane.
 type holdingExecutor struct {
 	data    string
 	hold    time.Duration
@@ -134,7 +125,6 @@ func (e holdingExecutor) Execute(ctx context.Context, run runnerv1.RunRequest) r
 	return runnerv1.Completion{State: "succeeded", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do."}}
 }
 
-// sleepFor reports whether ctx was still live after the wait.
 func sleepFor(ctx context.Context, duration time.Duration) bool {
 	timer := time.NewTimer(duration)
 	defer timer.Stop()
@@ -152,9 +142,7 @@ type loadReport struct {
 	// Start is from a job's creation until a runner's executor gets its run.
 	// It covers the claim and the time the plane took to queue the run before
 	// it.
-	Start latencyReport `json:"start"`
-	// QueuedOverMillis is how long the plane took to queue every run, from
-	// the first queued_at to the last.
+	Start            latencyReport `json:"start"`
 	QueuedOverMillis int64         `json:"queued_over_ms"`
 	Delivery         latencyReport `json:"delivery"`
 	PeakRunning      int64         `json:"peak_running"`
@@ -177,13 +165,6 @@ func reportLatency(summary latencySummary) latencyReport {
 	return latencyReport{Count: summary.count, P50: ms(summary.p50), P95: ms(summary.p95), P99: ms(summary.p99), Max: ms(summary.max)}
 }
 
-// TestLoad puts the #67 targets on a scheduler and API replicas on
-// PostgreSQL behind a load balancer. The load is a thousand runs at once, on
-// fake runners built on the runner SDK, against a fake GitHub. It times how
-// long runs wait for a slot and how long their events take to reach a client
-// that watches the job. It also times how fast jobs go from created to done,
-// and fails when one misses its objective. It runs only when JIDOKA_LOAD is
-// set. CI runs it on a schedule.
 func TestLoad(t *testing.T) {
 	if os.Getenv(loadEnv) == "" {
 		t.Skipf("set %s=1, and TEST_POSTGRES_URL, to put the plane under load", loadEnv)
@@ -386,10 +367,6 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-// watchRun watches a job through the load balancer, as the web app does, until
-// its run ends. It reads the output of each run the stream names until it finds
-// the run's marker. It returns how long after the runner wrote the marker it
-// read it, and whether it did. It fails when the stream ends before the run.
 func watchRun(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs jidokav1connect.RunServiceClient, token, job string) (lag time.Duration, seen bool, err error) {
 	stream, err := jobs.WatchJob(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: job}), token))
 	if err != nil {
@@ -424,7 +401,6 @@ func watchRun(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs j
 	return lag, seen, fmt.Errorf("the stream ended before the run did: %v", stream.Err())
 }
 
-// waitForDoneJobs fails at once when a job ends another way.
 func waitForDoneJobs(t *testing.T, leader *process, want int) {
 	t.Helper()
 	deadline := waitDeadline(t)

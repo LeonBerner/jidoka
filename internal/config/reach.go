@@ -13,14 +13,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// ListenEnv, PublicURLEnv, TrustedProxiesEnv, GitHubSignInEnv and
-// AllowTokenOnlyPublicEnv override server.listen, server.public_url,
-// server.trusted_proxies, auth.github.enabled and
-// auth.allow_token_only_public. Together they say how people reach the
-// control plane through whatever runs in front of it (a VPN, a tunnel or a
-// reverse proxy). They also say how people sign in there. As a result, a
-// container can go behind one without a change to config.yaml.
-// docs/remote-access.md describes them.
 const (
 	ListenEnv               = "JIDOKA_LISTEN"
 	PublicURLEnv            = "JIDOKA_PUBLIC_URL"
@@ -29,15 +21,10 @@ const (
 	AllowTokenOnlyPublicEnv = "JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC"
 )
 
-// Proxies is server.trusted_proxies: the addresses whose X-Forwarded-For
-// entries the control plane believes. A request from any other address is
-// counted as its sender's, whatever the header says. IPv4 prefixes are never
-// written as IPv6.
+// A request from an address outside Proxies is counted as its sender's, whatever X-Forwarded-For
+// says. IPv4 prefixes are never written as IPv6.
 type Proxies []netip.Prefix
 
-// privateRanges are the ranges no internet client sends from: private,
-// shared, loopback and link-local. A trusted range inside one may be as wide
-// as it is.
 var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("10.0.0.0/8"),
 	netip.MustParsePrefix("172.16.0.0/12"),
@@ -59,10 +46,8 @@ var nat64Ranges = []netip.Prefix{
 
 var ipv4Mapped = netip.MustParsePrefix("::ffff:0:0/96")
 
-// Unmap returns the IPv4 address that addr carries, when it is an IPv4 address
-// written as IPv6 or one that NAT64 writes in nat64Ranges. Otherwise it returns
-// addr without its zone. Behind NAT64 every IPv4 client appears as an address in
-// nat64Ranges, so it is counted as the IPv4 address it carries.
+// Behind NAT64 every IPv4 client appears as an address in nat64Ranges, so Unmap counts it as the
+// IPv4 address it carries.
 func Unmap(addr netip.Addr) netip.Addr {
 	addr = addr.Unmap().WithZone("")
 	for _, nat64 := range nat64Ranges {
@@ -97,10 +82,8 @@ func (p *Proxies) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-// parseProxies reads addresses and CIDRs, and writes an IPv4 range given as
-// IPv6, such as ::ffff:10.0.0.0/104 or 64:ff9b::a00:0/104, as IPv4. It refuses
-// a public range wider than a /16 of IPv4 or a /32 of IPv6. No proxy needs such
-// a range, and it would let every client in it name any address.
+// parseProxies refuses a public range wider than a /16 of IPv4 or a /32 of IPv6. No proxy needs
+// such a range, and it would let every client in it name any address.
 func parseProxies(entries []string, from string) (Proxies, error) {
 	proxies := make(Proxies, 0, len(entries))
 	for _, entry := range entries {
@@ -128,8 +111,6 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 	return proxies, nil
 }
 
-// carriesIPv4 reports whether prefix holds IPv6 addresses that carry IPv4
-// ones: IPv4 addresses written as IPv6, or nat64Ranges.
 func carriesIPv4(prefix netip.Prefix) bool {
 	if prefix.Overlaps(ipv4Mapped) {
 		return true
@@ -142,8 +123,6 @@ func carriesIPv4(prefix netip.Prefix) bool {
 	return false
 }
 
-// publicLimit is the widest prefix length a trusted range may have: none
-// inside privateRanges, else /16 for IPv4 and /32 for IPv6.
 func publicLimit(prefix netip.Prefix) int {
 	for _, private := range privateRanges {
 		if private.Bits() <= prefix.Bits() && private.Contains(prefix.Addr()) {
@@ -156,7 +135,6 @@ func publicLimit(prefix netip.Prefix) int {
 	return 32
 }
 
-// An error from applyReach names the setting the value came from.
 func applyReach(server Server, getenv func(string) string) (Server, error) {
 	if listen := strings.TrimSpace(getenv(ListenEnv)); listen != "" {
 		server.Listen = listen
@@ -206,25 +184,19 @@ func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
 	return auth, nil
 }
 
-// ProxyHeaderEnv, ProxyMatchEnv and ProxySecretEnv set auth.proxy. The secret
-// the proxy proves itself with comes only from the environment.
 const (
 	ProxyHeaderEnv = "JIDOKA_PROXY_HEADER"
 	ProxyMatchEnv  = "JIDOKA_PROXY_MATCH"
 	ProxySecretEnv = "JIDOKA_PROXY_SECRET"
 )
 
-// ProxySecretHeader is the header in which the proxy sends JIDOKA_PROXY_SECRET.
 const ProxySecretHeader = "Jidoka-Proxy-Secret"
 
 const MinProxySecretLength = 32
 
-// ProxyMatch is what auth.proxy.header names a member by.
 type ProxyMatch string
 
 const (
-	// MatchGitHubID names a member by their GitHub user ID, which they keep
-	// when they change their login and which nobody else is ever given.
 	MatchGitHubID ProxyMatch = "github-id"
 	// MatchEmail names a member by their email, as GitHub verified it when
 	// they last signed in with GitHub. The proxy's sign-in decides who holds an
@@ -256,24 +228,16 @@ func (m ProxyMatch) Parse(value string) (string, bool) {
 	return "", false
 }
 
-// ProxySignIn is auth.proxy: members sign in from a header that the proxy in
-// front of Jidoka sets for the person it signed in. The header counts only on
-// a request from an address in server.trusted_proxies that also carries Secret
-// in ProxySecretHeader. It names an existing member. Jidoka adds nobody from it.
+// The header counts only on a request from server.trusted_proxies that also carries Secret in
+// ProxySecretHeader. It names an existing member, and Jidoka adds nobody from it.
 type ProxySignIn struct {
-	// Header is the header that names the person, such as X-Forwarded-Email.
-	// Empty turns proxy sign-in off.
-	Header string `yaml:"header"`
-	// Match is what Header names a member by. Header needs it.
-	Match ProxyMatch `yaml:"match"`
-	// Secret is JIDOKA_PROXY_SECRET. It is never read from the file.
-	Secret string `yaml:"-"`
+	Header string     `yaml:"header"`
+	Match  ProxyMatch `yaml:"match"`
+	Secret string     `yaml:"-"`
 }
 
 func (p ProxySignIn) Enabled() bool { return p.Header != "" }
 
-// Check fails on a missing or short secret. Only the control plane calls it, so
-// CLI commands work without the secret.
 func (p ProxySignIn) Check() error {
 	if !p.Enabled() {
 		return nil

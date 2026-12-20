@@ -48,8 +48,6 @@ func main() {
 	}
 }
 
-// share rewrites the package in postgresDir so that each struct type it
-// declares aliases the same-named type in sqliteDir.
 func share(sqliteDir, postgresDir string) error {
 	sqliteImport, err := importPath(sqliteDir)
 	if err != nil {
@@ -150,7 +148,6 @@ type goFile struct {
 	tree *ast.File
 }
 
-// load leaves out tests and sqlcshare's own output.
 func load(fset *token.FileSet, dir string) (*goPackage, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -180,7 +177,6 @@ func load(fset *token.FileSet, dir string) (*goPackage, error) {
 	return pkg, nil
 }
 
-// structs leaves out the struct that stays per engine.
 func (p *goPackage) structs() []*ast.TypeSpec {
 	var specs []*ast.TypeSpec
 	for _, file := range p.files {
@@ -208,7 +204,6 @@ func isStruct(spec *ast.TypeSpec) bool {
 	return ok && spec.Name.Name != engineSpecific
 }
 
-// render prints a type expression, so that two can be compared as text.
 func render(fset *token.FileSet, node ast.Node) string {
 	var out bytes.Buffer
 	if err := printer.Fprint(&out, fset, node); err != nil {
@@ -222,8 +217,6 @@ type edit struct {
 	replace  string
 }
 
-// rewrite applies edits to the file's text, then fixes its imports. The edits
-// drop the fields that used some packages, and add a use of sqliteImport.
 func (f *goFile) rewrite(fset *token.FileSet, edits []edit, sqliteImport string) ([]byte, error) {
 	slices.SortFunc(edits, func(a, b edit) int { return b.from - a.from })
 	text := slices.Clone(f.text)

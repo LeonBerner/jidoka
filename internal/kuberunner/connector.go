@@ -22,25 +22,16 @@ import (
 )
 
 const (
-	// setupAllowance is the time a Job may take beyond the run's own deadline.
 	setupAllowance = 10 * time.Minute
 	cleanupTimeout = 45 * time.Second
 	maxLogTail     = 1 << 10
 )
 
 type Connector struct {
-	Config config.Kubernetes
-	// Env names the Secret's keys that steps get as they are.
-	Env []string
-	// Credentials name the Secret's keys that only the egress proxy gets, and
-	// the hosts it fills them in for.
-	Credentials []config.Credential
-	// Nil keeps no warm workspaces.
-	Warm *WarmImages
-	// RefreshToken asks the control plane for a new forge token for a run.
-	// A run whose warm workspace was built for it gets one, since the build
-	// took part of the hour a GitHub App token lasts. Nil keeps the token the
-	// run came with.
+	Config       config.Kubernetes
+	Env          []string
+	Credentials  []config.Credential
+	Warm         *WarmImages
 	RefreshToken func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error)
 
 	run func(context.Context, io.Reader, int, ...string) ([]byte, error)
@@ -103,7 +94,6 @@ func objectName(prefix, value string) string {
 	return prefix + hex.EncodeToString(sum[:12])
 }
 
-// Cancelling ctx stops the run.
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
@@ -130,8 +120,6 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 			request = request.WithTokens(fresh)
 		}
 	}
-	// The run's tokens and keys stay in the egress proxy, and its Pod gets
-	// placeholders and a password.
 	registered, err := c.newRun(request, true, timeout)
 	if err == nil {
 		err = c.register(ctx, &registered)
@@ -146,7 +134,6 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	pod.Opening = start.Line()
 	result, err := c.runJob(runContext, name, pod, timeout, dataDirectory, image)
 	if errors.Is(err, errWarmImage) {
-		// No container of the Pod started, so the run did not either.
 		start = start.Cold(err.Error())
 		pod.Opening = start.Line()
 		if err = c.deleteJob(name); err == nil {
@@ -175,8 +162,6 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 // deadline is in seconds.
 func deadline(timeout time.Duration) int64 { return int64((timeout + setupAllowance).Seconds()) }
 
-// startJob creates the Job and hands its init container the request, which
-// holds placeholders in place of the run's tokens. It returns the Job's Pod.
 func (c Connector) startJob(ctx context.Context, name string, manifest map[string]any, request podRequest) (string, error) {
 	if err := c.json(ctx, "create", manifest); err != nil {
 		// The Job can exist even when the response to its create was lost.
@@ -275,8 +260,7 @@ func (t *eventTailer) close() {
 	}
 }
 
-// prepareLog returns the end of the init container's log. That container has
-// no credentials, and its log says why the isolation checks failed.
+// The init container has no credentials, so its log is safe to show.
 func (c Connector) prepareLog(ctx context.Context, pod string) string {
 	logs, err := c.command(context.WithoutCancel(ctx), nil, maxLogTail, "logs", pod, "-c", "prepare", "--tail=5")
 	if err != nil || len(bytes.TrimSpace(logs)) == 0 {
@@ -285,7 +269,6 @@ func (c Connector) prepareLog(ctx context.Context, pod string) string {
 	return ": " + strings.TrimSpace(string(logs))
 }
 
-// deleteJob reports success only once no Pod remains.
 func (c Connector) deleteJob(name string) error {
 	cleanup, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()
@@ -346,8 +329,6 @@ func wait(ctx context.Context) error {
 	}
 }
 
-// awaitPod returns the Job's Pod once its prepare container runs. It gives up
-// when the node cannot pull a warm workspace's image.
 func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 	for {
 		body, err := c.command(ctx, nil, 1<<20, "get", "pods", "-l", "job-name="+name, "-o", "json")
@@ -400,9 +381,8 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 	}
 }
 
-// sendAccess gives a build's clone container its access to the egress proxy,
-// whose password picks the run's forge token. The container starts after
-// prepare, so this retries until it can reach it. Sending it twice is harmless.
+// The clone container starts after prepare, so sendAccess retries until it can reach it. Sending it
+// twice is harmless.
 func (c Connector) sendAccess(ctx context.Context, pod, container string, access egress.Access) error {
 	body, err := json.Marshal(access)
 	if err != nil {
@@ -421,9 +401,8 @@ func (c Connector) sendAccess(ctx context.Context, pod, container string, access
 	}
 }
 
-// awaitResult waits for the sandbox's container to finish, copying new event lines while
-// it runs. A failed Kubernetes call says nothing about the agent, so only a
-// gone or stopped Pod ends the wait.
+// A failed Kubernetes call says nothing about the agent, so only a gone or stopped Pod ends the
+// wait.
 func (c Connector) awaitResult(ctx context.Context, pod, container string, events *eventTailer) error {
 	for {
 		if _, err := c.command(ctx, nil, 128, "exec", pod, "-c", container, "--", "test", "-f", "/exchange/done"); err == nil {
@@ -439,7 +418,6 @@ func (c Connector) awaitResult(ctx context.Context, pod, container string, event
 	}
 }
 
-// podStopped returns nil while the sandbox Pod can still run.
 func (c Connector) podStopped(ctx context.Context, pod string) error {
 	object, err := c.get(ctx, "pod", pod)
 	if resourceMissing(err) {
@@ -463,14 +441,8 @@ func (c Connector) podStopped(ctx context.Context, pod string) error {
 	return nil
 }
 
-// manifest is the Job of a run. It gives the agent container the keys in env
-// from the Secret. The run's tokens and the credentials in runner.yaml stay in
-// the egress proxy, and the Pod gets placeholders and a password with its
-// request. The init container checks the network before a step can run.
-//
-// With a warm workspace's image, one more init container runs that image. It
-// copies the warm workspace into the run's volumes before the Pod gets its
-// request. Every other container runs the runner image.
+// manifest keeps the run's tokens and the credentials in runner.yaml in the
+// egress proxy. The Pod gets only placeholders and a password.
 func (c Connector) manifest(name string, deadline int64, warm warmImage) map[string]any {
 	first := []any{c.container("prepare", "prepare")}
 	agent := c.container("agent", "run")
@@ -495,14 +467,8 @@ func (c Connector) manifest(name string, deadline int64, warm warmImage) map[str
 	return c.job(name, deadline, selector, first, agent)
 }
 
-// buildManifest is the Job that builds a warm workspace. Its containers run one
-// after another:
-//   - prepare checks the network.
-//   - clone gets the access that picks the run's forge token in the egress proxy.
-//   - setup gets no access.
-//
-// The Job has no clone when there is no repository. No container gets anything
-// of the Secret.
+// buildManifest gives no container anything of the Secret. Only clone gets
+// forge access, and setup gets none.
 func (c Connector) buildManifest(name string, deadline int64, clones bool) map[string]any {
 	first := []any{c.container("prepare", "prepare")}
 	if clones {
@@ -530,8 +496,6 @@ func (c Connector) container(name, subcommand string) map[string]any {
 	return map[string]any{"name": name, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": c.environment(), "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": filepath.Dir(SourceDirectory)}, map[string]any{"name": "home", "mountPath": HomeDirectory}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
 }
 
-// job is a gVisor Job whose Pod runs the init containers in order and then
-// container, on a node selector matches. Nothing of the Pod outlives it.
 func (c Connector) job(name string, deadline int64, selector map[string]string, init []any, container map[string]any) map[string]any {
 	volumes := []any{}
 	for _, volume := range []string{"exchange", "source", "home", "tmp"} {

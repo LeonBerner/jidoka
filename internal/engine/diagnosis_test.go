@@ -16,8 +16,6 @@ import (
 
 var failedTestCheck = forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/1"}
 
-// fixing hands a pull request over, fails its test check and lets PR Steward
-// send the job's fix run to a runner, which it returns.
 func fixing(t *testing.T) (*Engine, *forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
@@ -40,9 +38,6 @@ func diagnosed(cause, evidence string, paths ...string) runnerv1.Completion {
 	return completion
 }
 
-// A check the fix run's agent calls flaky runs again at the head the merge gate
-// judged, with no merge gate run. The pull request merges only after the check
-// passes there.
 func TestAFlakyCheckRunsAgainAndMergesOnlyOnceItPasses(t *testing.T) {
 	e, pull, job, fix := fixing(t)
 	var reran []forge.Check
@@ -66,7 +61,6 @@ func TestAFlakyCheckRunsAgainAndMergesOnlyOnceItPasses(t *testing.T) {
 	if !slices.Equal(reran, []forge.Check{{Name: "test", Link: failedTestCheck.Link}}) || len(pull.Merged) != 0 {
 		t.Fatalf("reran %v, merged %v", reran, pull.Merged)
 	}
-	// The old failure still shows, then the new run fails: no merge.
 	checkPRs(t, e)
 	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || len(pull.Merged) != 0 {
 		t.Fatalf("a look at the old failure: job %+v, merged %v", got, pull.Merged)
@@ -142,8 +136,6 @@ func TestACheckThatFailsOnTheBaseBranchIsLeftForAPerson(t *testing.T) {
 	}
 }
 
-// Only a run PR Steward sent to fix a check is diagnosed. Any other run's cause
-// counts for nothing, and its pull request goes on to the merge gate run.
 func TestACauseFromARunNotSentToFixACheckCountsForNothing(t *testing.T) {
 	e := newMergingEngine(t)
 	e.AutoMerges = autoMerging(true)

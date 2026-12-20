@@ -46,7 +46,6 @@ func TestTrustedProxiesAreAddressesAndCIDRs(t *testing.T) {
 	}
 }
 
-// Two halves that together trust every sender are refused like the whole.
 func TestTrustedProxiesRefuseAWidePublicRange(t *testing.T) {
 	for _, tc := range []struct{ list, refused string }{
 		{"[0.0.0.0/0]", "0.0.0.0/0"},
@@ -74,7 +73,6 @@ func TestTrustedProxiesRefuseAWidePublicRange(t *testing.T) {
 	}
 }
 
-// A range wider than the IPv4 addresses written as IPv6 is refused.
 func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"::ffff:10.0.0.0/104\", \"::ffff:192.0.2.0/120\"]\n"))
 	if err != nil {
@@ -100,8 +98,6 @@ func TestTrustedProxiesReadAnIPv4RangeWrittenAsIPv6AsIPv4(t *testing.T) {
 	}
 }
 
-// Behind NAT64 or SIIT every IPv4 client appears inside 64:ff9b::/96 or
-// 64:ff9b:1::/48, so a range there is held to the IPv4 limit.
 func TestTrustedProxiesReadANAT64RangeAsTheIPv4RangeItCarries(t *testing.T) {
 	loaded, err := LoadConfig(writeTempConfig(t, "server:\n  trusted_proxies: [\"64:ff9b::c000:200/120\", \"64:ff9b:1::a00:0/104\", \"64:ff9b::c633:6407\"]\n"))
 	if err != nil {

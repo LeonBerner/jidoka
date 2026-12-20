@@ -19,8 +19,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// errReloadInvalid marks a reload failure caused by invalid configuration or
-// factory files, which the API reports as INVALID_ARGUMENT.
 var errReloadInvalid = errors.New("invalid reload")
 
 type ReloadResult struct {
@@ -33,10 +31,7 @@ func invalidReload(err error) error {
 	return fmt.Errorf("%w: %w", errReloadInvalid, err)
 }
 
-// Reload applies every reloadable change atomically. If anything in the new
-// config or factory is invalid, nothing changes and an error is returned.
-// Settings that need a restart are reported in ReloadResult.RestartNeeded and
-// are not applied.
+// If anything in the new config or factory is invalid, nothing changes.
 func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
@@ -470,9 +465,6 @@ func diffLinear(prevCfg, nextCfg config.Config) string {
 	return "linear: updated (" + strings.Join(fields, ", ") + ")"
 }
 
-// forgejoIssuesPollersChanged reports whether any Forgejo's issue poller
-// would differ: a forge's settings, its issues block, or the pipeline its
-// issues fall back to.
 func forgejoIssuesPollersChanged(prevCfg, nextCfg config.Config) bool {
 	type poller struct {
 		forge    config.Forge

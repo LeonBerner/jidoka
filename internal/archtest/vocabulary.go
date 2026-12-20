@@ -15,15 +15,8 @@ var banned = []string{"tick" + "et", "pre" + "set"}
 
 var bannedPattern = regexp.MustCompile("(?i)" + strings.Join(banned, "|"))
 
-// An exemption excuses a banned word where the old name is history or a name
-// someone else owns. It covers every hit in the files path matches, or only the
-// hits on lines line matches. Path is a path.Match pattern on the slash path
-// from the repository root. A file whose name holds a banned word counts as a
-// hit on a line of its path. Keep line patterns narrow.
-//
-// The check reports an exemption that excuses nothing, so the list only
-// shrinks. It does not report a standing exemption: a tool writes its file, so
-// the file can fill with the old names between releases.
+// Path is a path.Match pattern on the slash path from the repository root. The check reports an
+// exemption that excuses nothing, so the list only shrinks.
 type exemption struct {
 	path     string
 	line     string
@@ -31,7 +24,6 @@ type exemption struct {
 	standing bool
 }
 
-// A hit is one line, or one file name, that holds a banned word.
 type hit struct {
 	path string
 	line int // 0 for a file name
@@ -39,8 +31,6 @@ type hit struct {
 	text string
 }
 
-// skipped reports a path no one writes by hand: version control, installed
-// packages, build output and generated code.
 func skipped(file string) bool {
 	segments := strings.Split(file, "/")
 	for i, segment := range segments {
@@ -54,15 +44,10 @@ func skipped(file string) bool {
 	return false
 }
 
-// isBinary uses the rule git uses: a NUL byte in the first 8000 bytes.
 func isBinary(content []byte) bool {
 	return bytes.IndexByte(content[:min(len(content), 8000)], 0) >= 0
 }
 
-// checkVocabulary returns what is wrong with files, the content of each file by
-// path. It returns each banned word that no exemption excuses, then each
-// exemption that excuses nothing. An exemption excuses a hit by the first
-// match, so one that repeats an earlier one is reported.
 func checkVocabulary(files map[string][]byte, allowed []exemption) []string {
 	patterns := make([]*regexp.Regexp, len(allowed))
 	for i, e := range allowed {

@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// A label keeps the zero time until it is seen under another name, which it
-// took when it was seen so. Each scope keeps its own labels.
 func TestSeeLabelsTellsWhenALabelTookItsName(t *testing.T) {
 	store := openStore(t)
 	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)

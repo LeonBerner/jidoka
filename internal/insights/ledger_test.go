@@ -89,7 +89,6 @@ func markMerged(store fixture, jobID string, humanCommits int, mergedAt time.Tim
 	return err
 }
 
-// The self-test saw 1004s for a job that queued for 508s and ran for 496s.
 func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	ctx := context.Background()
 	store := openStore(t)
@@ -124,7 +123,6 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 	}
 	queue()
 	complete(508*time.Second, 1004*time.Second)
-	// The pull request changes hours later, which updates the job.
 	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET updated_at=? WHERE id=?`, database.Stamp(created.Add(3*time.Hour)), job.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +130,6 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
 
-	// A second run adds its own running time, and a run still going counts up to now.
 	at(4 * time.Hour)
 	answer()
 	complete(4*time.Hour+10*time.Second, 4*time.Hour+110*time.Second)

@@ -11,8 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// trackerJob is a job the way the poller makes one: its source and origin are the tracker's name,
-// and its request key is "<tracker>:<issue>".
 func trackerJob(t *testing.T, store *Store, issue string) Job {
 	t.Helper()
 	req := request("linear:" + issue)
@@ -83,8 +81,6 @@ func TestAJobThatDidNotComeFromATrackerOwesNoTracker(t *testing.T) {
 	}
 }
 
-// Each move that reaches a milestone writes one row for it, and a job that reaches it again,
-// after it runs again, writes it again.
 func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 	store := openStore(t)
 	apply := func(job Job, event jobs.Event) {
@@ -102,7 +98,6 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 		if messages[1].Text != "Ship it?" {
 			t.Fatalf("gate message = %+v", messages[1])
 		}
-		// Approving does not tell the tracker anything. The next gate does.
 		apply(job, jobs.GateApproved{By: "ana", NextStep: "implement", CheckpointRun: "run_1"})
 		apply(job, gate)
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestoneGate, jobs.MilestoneGate)
@@ -117,7 +112,6 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 		}
 		apply(job, jobs.PRSeen{Listed: reload(t, store, job.ID).Generation(), Number: 7, State: jobs.PRMerged, At: time.Now()})
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR, jobs.MilestoneMerged)
-		// A rerun tells the start again, and its own pull request is a new milestone.
 		apply(job, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun})
 		apply(job, jobstest.EndedAsPR(jobs.PRReady, 8))
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR, jobs.MilestoneMerged, jobs.MilestoneStarted, jobs.MilestonePR)
@@ -171,7 +165,6 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 func TestTheRowsOfATrackerJobHaveDistinctKeys(t *testing.T) {
 	store := openStore(t)
 	job := trackerJob(t, store, "keys")
-	// One event that reaches two milestones keys each by its place in the event's effects.
 	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{
 		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged it."},
@@ -207,7 +200,6 @@ func TestTrackerRowsAreClaimedInOrderPerJob(t *testing.T) {
 		return rows
 	}
 
-	// Each job has its start and its failure. Only the start of each is due.
 	rows := claim()
 	if len(rows) != 2 {
 		t.Fatalf("claimed %d rows, want the start of each job", len(rows))
@@ -218,7 +210,6 @@ func TestTrackerRowsAreClaimedInOrderPerJob(t *testing.T) {
 			t.Fatalf("claimed %+v, %v", row, err)
 		}
 	}
-	// A start that failed holds the failure behind it.
 	if err := store.RetryDelivery(t.Context(), rows[0], "down", now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}

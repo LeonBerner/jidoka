@@ -14,14 +14,11 @@ import (
 const GitHubHost = "github.com"
 
 var (
-	ErrAccountTaken = errors.New("another member is linked to that account")
-	// ErrSignInAccount is for a link or unlink of github.com, whose account only
-	// signing in sets.
+	ErrAccountTaken  = errors.New("another member is linked to that account")
 	ErrSignInAccount = errors.New("the github.com account is the one a person signs in with")
 )
 
-// ForgeAccount is a person's account on one forge. ID is the forge's numeric
-// ID, which never changes. Login only caches the name it had when last seen.
+// ID never changes. Login is only the name the account had when last seen.
 type ForgeAccount struct {
 	Host  string `json:"host"`
 	ID    string `json:"id"`
@@ -42,15 +39,10 @@ func (u User) GitHubLogin() string {
 	return account.Login
 }
 
-// ForgeAccounts lists github.com first, then the others by host.
 func (s *Store) ForgeAccounts(ctx context.Context, userID string) ([]ForgeAccount, error) {
 	return accountsOf(ctx, s.pool, userID)
 }
 
-// LinkForgeAccount links a person to their account on account.Host, in place of
-// any account they had there. It returns ErrNotFound for no such person,
-// ErrAccountTaken when another person has the account, and ErrSignInAccount
-// for github.com.
 func (s *Store) LinkForgeAccount(ctx context.Context, userID string, account ForgeAccount) (User, error) {
 	if account.Host == GitHubHost {
 		return User{}, ErrSignInAccount
@@ -84,8 +76,6 @@ func (s *Store) LinkForgeAccount(ctx context.Context, userID string, account For
 	return linked, err
 }
 
-// UnlinkForgeAccount removes a person's account on host. It returns ErrNotFound
-// when they have none there, and ErrSignInAccount for github.com.
 func (s *Store) UnlinkForgeAccount(ctx context.Context, userID, host string) (User, error) {
 	if host == GitHubHost {
 		return User{}, ErrSignInAccount
@@ -135,8 +125,8 @@ func accountFrom(row sqlitedb.ForgeAccount) ForgeAccount {
 	return ForgeAccount{Host: row.Host, ID: row.AccountID, Login: row.Login}
 }
 
-// sortAccounts puts github.com first, then the others by host. Sorting here,
-// not in SQL, keeps the order the same whatever an engine's collation.
+// Sorting here, not in SQL, keeps the order the same whatever the collation of
+// an engine.
 func sortAccounts(accounts []ForgeAccount) []ForgeAccount {
 	slices.SortFunc(accounts, func(a, b ForgeAccount) int {
 		if (a.Host == GitHubHost) != (b.Host == GitHubHost) {

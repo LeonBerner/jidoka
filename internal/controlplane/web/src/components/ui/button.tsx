@@ -3,9 +3,6 @@ import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn, focusRing, pressable } from "@/lib/utils";
 
-// Button is a verb and its object: "Start job", "Revoke token". The primary
-// button is the ink itself, not a hue. Destructive is the one button with a
-// state colour, because it stops something.
 export const buttonVariants = cva(
   cn(
     "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-element border font-medium",

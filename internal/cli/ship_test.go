@@ -14,8 +14,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The merge step runs git in a workspace that an agent prepared. So nothing
-// that it starts may inherit the hand-off and write a pull request of its own.
 func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -43,8 +41,6 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	}
 }
 
-// A formal check runs the change's own code. So jidoka verify runs it from the
-// repository's root, wherever the step stands, and without the forge token.
 func TestVerifyRunsEachCheckFromTheRootWithoutTheForgeToken(t *testing.T) {
 	repo := t.TempDir()
 	commit := func(message string) {
@@ -94,8 +90,6 @@ func TestVerifyRunsEachCheckFromTheRootWithoutTheForgeToken(t *testing.T) {
 	}
 }
 
-// The job's result is the last line a failed step writes to stderr, so it has
-// to name the checks, whatever they print.
 func TestCheckNamesTheFailedChecksAndHidesTheForgeToken(t *testing.T) {
 	repo := t.TempDir()
 	runGitCLI(t, repo, "init", "--quiet", "--initial-branch=main")

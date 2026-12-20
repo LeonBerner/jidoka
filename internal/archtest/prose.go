@@ -7,11 +7,6 @@ import (
 	"strings"
 )
 
-// The limits of docs/writing.md. A sentence has at most maxWords words, and a
-// sentence of a numbered step at most maxStepWords, as ASD-STE100 asks of a
-// procedure. A paragraph or a list item has at most maxSentences sentences,
-// and a numbered step at most maxStepSentences: its instruction, and what
-// happens next.
 const (
 	maxWords         = 25
 	maxStepWords     = 20
@@ -19,13 +14,8 @@ const (
 	maxStepSentences = 3
 )
 
-// filler are the words and phrases the writing guide forbids. They are hype,
-// and the words a language model reaches for when it has nothing exact to say.
 var filler = regexp.MustCompile(`(?i)\b(delve[sd]?|leverag(e|es|ed|ing)|robust(ly|ness)?|seamless(ly)?|utili[sz](e|es|ed|ing|ation)|meticulous(ly)?|intricate|tapestry|testament|pivotal|crucial(ly)?|additionally|furthermore|moreover|however|effortless(ly)?|in order to|it is worth noting|note that|this (section|document)|the following)\b|\b(e\.g|i\.e|etc)\.`)
 
-// The verb forms that ASD-STE100 leaves out: the progressive ("is running")
-// and the perfect ("has failed"). An "-ing" word after "is" can be an
-// adjective or a noun, so notVerb lists the ones that are.
 var (
 	progressive = regexp.MustCompile(`(?i)\b(am|is|are|was|were|be|been)\s+(not\s+)?(\w+ing)\b`)
 	perfect     = regexp.MustCompile(`(?i)\b(has|have|had)\s+(not\s+)?(been|\w+ed|made|done|run|sent|set|seen|taken|written|left|built|found|gone|got|given|kept|held|begun|known|shown|become|come|said|told|lost|met|paid|read|won)\b`)
@@ -36,8 +26,6 @@ var (
 // Some file systems ignore case, so a doc must not take one in another case.
 var instructionFile = regexp.MustCompile(`(?i)^(agents|claude)\.md$`)
 
-// contraction matches a contraction. A possessive such as "the job's" is not
-// one.
 var contraction = regexp.MustCompile(`(?i)\b(\w+n['’]t|(it|that|there|what|who|here|let)['’]s|\w+['’](re|ll|ve|d))\b`)
 
 var (
@@ -53,25 +41,17 @@ var (
 	sentenceEnd = regexp.MustCompile(`[.!?]["')\]*]*\s+`)
 )
 
-// A sentence is the prose of one sentence, and the line it starts on.
 type sentence struct {
 	line int
 	text string
 }
 
-// A paragraph is a run of prose lines, or one list item. A step is an item of
-// a numbered list.
 type paragraph struct {
 	line      int
 	step      bool
 	sentences []sentence
 }
 
-// checkProse returns where the Markdown people write breaks the rules of
-// docs/writing.md that a program can check. It reads prose only: code blocks,
-// code spans, link targets and HTML are not prose. A table cell or a heading
-// may be a fragment, so the rules on length skip them. Text in quotes is what a
-// program prints or a person types, so the contraction rule skips it.
 func checkProse(files map[string][]byte) []string {
 	var problems []string
 	add := func(file string, line int, format string, args ...any) {
@@ -89,8 +69,6 @@ func checkProse(files map[string][]byte) []string {
 	return problems
 }
 
-// checkText checks the Markdown text doc of file by the rules of
-// docs/writing.md, and passes each problem to add.
 func checkText(file, doc string, add func(file string, line int, format string, args ...any)) {
 	for _, s := range proseLines(doc) {
 		if strings.Contains(s.text, ";") {
@@ -109,7 +87,7 @@ func checkText(file, doc string, add func(file string, line int, format string, 
 		}
 		text := quoted.ReplaceAllString(s.text, "")
 		for _, at := range perfect.FindAllStringIndex(text, -1) {
-			if !strings.HasPrefix(text[at[1]:], "-") { // "has held-out tests" has an adjective
+			if !strings.HasPrefix(text[at[1]:], "-") {
 				add(file, s.line, "has the verb form %q (%s): use the simple past or present", text[at[0]:at[1]], abbreviate(s.text))
 				break
 			}
@@ -136,8 +114,6 @@ func checkText(file, doc string, add func(file string, line int, format string, 
 	}
 }
 
-// writtenProse reports whether people write file as prose: Markdown that no
-// tool writes and no test reads as a fixture.
 func writtenProse(file string) bool {
 	if path.Ext(file) != ".md" || skipped(file) || file == "CHANGELOG.md" {
 		return false
@@ -150,8 +126,6 @@ func writtenProse(file string) bool {
 	return true
 }
 
-// proseLines returns each line of a Markdown document outside code blocks and
-// front matter, with code spans, link targets, URLs and HTML taken out.
 func proseLines(doc string) []sentence {
 	var lines []sentence
 	inFence, inFrontMatter := false, false
@@ -181,9 +155,6 @@ func proseLines(doc string) []sentence {
 	return lines
 }
 
-// paragraphs splits the prose of a Markdown document into paragraphs of
-// sentences. A blank line, a heading, a table row and a list item each end the
-// paragraph before them. Headings and table rows are left out.
 func paragraphs(doc string) []paragraph {
 	var out []paragraph
 	var lines []sentence
@@ -222,11 +193,9 @@ func sentences(doc string) []sentence {
 	return out
 }
 
-// split joins the lines of one paragraph and splits them into sentences, each
-// with the line it starts on.
 func split(lines []sentence) []sentence {
 	var text strings.Builder
-	starts := make([]int, len(lines)) // where each line starts in text
+	starts := make([]int, len(lines))
 	for i, l := range lines {
 		if i > 0 {
 			text.WriteByte(' ')

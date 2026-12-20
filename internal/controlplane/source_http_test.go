@@ -10,8 +10,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// signedInRun starts a job the way the web app does: with the session cookie,
-// not an Authorization header.
 func (f *fixture) signedInRun(t *testing.T, key string) *jidokav1.Job {
 	t.Helper()
 	f.connect(t)

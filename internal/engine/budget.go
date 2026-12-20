@@ -16,15 +16,10 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// jobBudget is the budget that caps a job. It is its pipeline's budget. Each
-// unit that its automation set, or a person set when they ran it again, takes
-// the place of the pipeline's. Nil caps nothing.
 func jobBudget(job jobstore.Job, pipeline factory.Pipeline) *runnerv1.Budget {
 	return job.Budget.Over(pipeline.Budget)
 }
 
-// spentBudget is the cap of scope that spent used up, so a next run would have
-// none to spend. It is nil while some is left.
 func spentBudget(scope string, budget *runnerv1.Budget, spent runnerv1.Spend) *runnerv1.OverBudget {
 	unit, limit, used, ok := budget.Spent(spent)
 	if !ok {
@@ -33,14 +28,10 @@ func spentBudget(scope string, budget *runnerv1.Budget, spent runnerv1.Spend) *r
 	return &runnerv1.OverBudget{Scope: scope, Unit: unit, Limit: limit, Spent: used}
 }
 
-// automationPrefix starts the source of a job a scheduled automation started,
-// which names the automation after it.
 const automationPrefix = "schedule:"
 
-// dailyOverBudget is the daily budget of job's project or automation that
-// today's runs have spent, so the job's run would start past it, or nil. A day
-// is a UTC day, as Insights counts it. A run counts once it ends, so runs that
-// go at once can pass a daily budget together.
+// dailyOverBudget counts a UTC day, as Insights does. A run counts once it
+// ends, so runs that go at once can pass a daily budget together.
 func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runnerv1.OverBudget, error) {
 	if e.DailyBudgets == nil {
 		return nil, nil
@@ -77,9 +68,6 @@ func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runner
 	return spentBudget(runnerv1.ScopeAutomation, automation, automationSpent), nil
 }
 
-// refusedForBudget refuses a claimed run and fails its job when a budget is
-// spent. That is the job's budget, or the daily budget of its project or
-// automation that today's runs spent. It reports whether it refused the run.
 func (e *Engine) refusedForBudget(ctx context.Context, runID string, job jobstore.Job, budget *runnerv1.Budget) (bool, error) {
 	if over := spentBudget(runnerv1.ScopeJob, budget, job.Spent); over != nil {
 		return true, e.refuseOverBudget(ctx, runID, over)
@@ -103,10 +91,8 @@ func (e *Engine) refuseOverBudget(ctx context.Context, runID string, over *runne
 	return err
 }
 
-// runOverBudget is what a run that went over its budget failed on, as the job
-// sees it. The runner sees only what was left of the job's budget for the run.
-// So this function puts a cap on the job back in terms of the whole budget and
-// all the job spent. It returns nil when the run did not fail on a budget.
+// The runner sees only what was left of the job's budget for the run. So
+// runOverBudget puts the cap back in terms of the whole budget.
 func runOverBudget(completion runnerv1.Completion, budget *runnerv1.Budget, spent runnerv1.Spend) (*runnerv1.OverBudget, error) {
 	over := completion.OverBudget
 	if over == nil || runs.State(completion.State) != runs.Failed {

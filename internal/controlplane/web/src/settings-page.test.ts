@@ -15,7 +15,6 @@ type Token = c.Friendly<typeof c.TokenSchema>;
 
 const check = (name: string, ok: boolean, required = true) => ({ name, ok, required, detail: `${name} detail`, fix: ok ? "" : `Fix ${name}` });
 
-// A session that is not signed in is refused every other call.
 function appApi(session: Session) {
   const api = mockApi();
   const answer = api.on;
@@ -30,8 +29,6 @@ function appApi(session: Session) {
     .on(JobService.method.listJobs, () => c.listJobs({ doneTotal: 0 }));
 }
 
-// hold keeps the calls to a method waiting while it is closed. So a test can
-// change what the server knows before the answer goes out.
 function hold(closed = false) {
   const waiting: ReturnType<typeof deferred<void>>[] = [];
   const letThrough = () => act(async () => { for (const call of waiting.splice(0)) call.resolve(); });
@@ -155,7 +152,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(query('[data-inbox-setup="Runner"] a[href="#/runners"]').textContent).toBe("Open Runners");
   expect(query('[data-inbox-setup="Projects"] a[href="#/settings/projects"]').textContent).toBe("Open Projects settings");
 
-  // A runner started elsewhere leaves Needs you when the window comes back into focus.
   runner = true;
   await returnToWindow();
   await eventually(() => expect(queryAll("[data-inbox-setup]").map(row => row.dataset.inboxSetup)).toStrictEqual(["Projects"]));
@@ -359,7 +355,6 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(vmRow.textContent).not.toMatch(/No prefix/);
   expect(query("summary", revokedFold()).textContent).toMatch(/2 tokens/);
 
-  // Navigating away and back never shows the plaintext token again.
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   await navigate("#/settings/tokens");
@@ -472,7 +467,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(document.querySelector("[data-settings-sub]"), "header keeps subtitle row height on error").toBeTruthy();
   githubFailure = "";
 
-  // Every tab's answer is in the cache from here on.
   for (const route of Object.values(holds)) await route.open();
   await navigate("#/settings/integrations");
   await eventually(() => expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected"));
@@ -483,7 +477,6 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await navigate("#/settings/tokens");
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
 
-  // Requests are held again, so what shows is what the cache holds.
   for (const route of Object.values(holds)) route.close();
   setupVersion = 2;
   await navigate("#/settings/projects");
@@ -579,13 +572,11 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
     });
   await openApp("#/settings/tokens");
 
-  // Warm the Tokens cache and App's setup state.
   await eventually(() => expect(heading()).toBe("Tokens"));
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(1));
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
 
-  // The read made on mount is held, and a token is created before it answers.
   holds.tokens.close();
   holds.setup.close();
   await navigate("#/settings/tokens");
@@ -599,7 +590,6 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2));
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
 
-  // The stale read must not replace the page's list or the cache.
   await holds.tokens.release();
   await settle();
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2);
@@ -613,7 +603,6 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
   await holds.tokens.release();
 
-  // The read made on mount is held, and a project is added before it answers.
   await navigate("#/settings/projects");
   expect(heading()).toBe("Projects");
   expect(queryAll("[data-project]").length).toBe(1);
@@ -624,13 +613,11 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await eventually(() => expect(queryAll("[data-project]").length).toBe(2));
   expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
 
-  // The stale read must not replace the page's list or App's setup.
   await holds.setup.release();
   await settle();
   expect(queryAll("[data-project]").length).toBe(2);
   expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
 
-  // Switching away and back proves App's setup state also retained the mutation.
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(heading()).toBe("GitHub"));
   await navigate("#/settings/projects");
@@ -639,7 +626,6 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
   await holds.setup.release();
 
-  // The read made on focus is held, and a project is removed before it answers.
   await returnToWindow();
   await eventually(() => expect(holds.setup.waiting).toBe(1));
 
@@ -653,7 +639,6 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   expect(queryAll("[data-project]").length, "stale focus refresh did not re-add removed project").toBe(1);
   expect(query("section[aria-label='Projects']").textContent).not.toMatch(/owner\/api/);
 
-  // A subsequent focus refresh started after the mutation still applies newer server state.
   holds.tokens.pass();
   holds.setup.pass();
   projects = [...projects, { repository: "owner/mobile", source: c.ProjectSource.APP, addedBy: "alice" }];
@@ -715,7 +700,6 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
   expect(save().textContent).toBe("Save cap");
   expect(document.querySelector('[role="alert"]')).toBe(null);
 
-  // An empty field is no cap.
   await setValue(field(), "");
   await click(save());
   await eventually(() => expect(save().disabled).toBe(true));
@@ -760,7 +744,6 @@ test("Settings: Projects shows each project's daily budget, and an admin sets an
   expect(dollars().value).toBe("20");
   expect(tokens().value).toBe("");
 
-  // Both fields empty is no daily budget.
   await setValue(dollars(), "");
   await click(save());
   await eventually(() => expect(save().disabled).toBe(true));

@@ -10,15 +10,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// maxNumstatBytes bounds what git diff --numstat may print for one run. A change
-// too large for it is not measured.
 const maxNumstatBytes = 8 << 20
 
-// captureChange measures what the job's branch holds beyond the commit it
-// started from, when the run ends. That commit is baseSHA when the job has
-// one, and else the merge base of HEAD and the base branch. It counts
-// committed work only, and returns nil when the workspace has no git
-// repository or git cannot say.
 func captureChange(workspace Workspace, baseBranch, baseSHA string) *runnerv1.Change {
 	ctx, cancel := context.WithTimeout(context.Background(), checkpointCommandTimeout)
 	defer cancel()
@@ -47,8 +40,6 @@ func captureChange(workspace Workspace, baseBranch, baseSHA string) *runnerv1.Ch
 	return &change
 }
 
-// countNumstat adds up git diff --numstat: one line per file, with the lines
-// added and deleted, or "-" for both on a binary file.
 func countNumstat(numstat []byte) runnerv1.Change {
 	var change runnerv1.Change
 	lines := bufio.NewScanner(bytes.NewReader(numstat))

@@ -12,20 +12,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// fakeGitHub is one pull request. Each look reads views and checks from the
-// front of their lists, and the last entry repeats.
 type fakeGitHub struct {
-	views  []forge.PullRequest
-	checks [][]forge.Check
-	// refuse is what GitHub answers to each merge. "" merges.
-	refuse    []string
-	mergeSHA  string
-	mergeErr  error
-	updateErr error
-	diff      string
-	diffErr   error
-	// diffs are each head's diff. Diff answers for the head the last Read
-	// returned, or with diff for a head that has none.
+	views      []forge.PullRequest
+	checks     [][]forge.Check
+	refuse     []string
+	mergeSHA   string
+	mergeErr   error
+	updateErr  error
+	diff       string
+	diffErr    error
 	diffs      map[string]string
 	readErr    error
 	readErrs   []error
@@ -33,14 +28,11 @@ type fakeGitHub struct {
 	updates    int
 	viewCount  int
 	checkCount int
-	// base holds the commits on the base branch.
-	parents map[string][]string
-	base    []string
-	// output is what every check printed, and rerunErr the answer to each
-	// rerun, which reran records.
-	output   forge.CheckOutput
-	rerunErr error
-	reran    []forge.Check
+	parents    map[string][]string
+	base       []string
+	output     forge.CheckOutput
+	rerunErr   error
+	reran      []forge.Check
 }
 
 func (f *fakeGitHub) CheckOutput(context.Context, forge.Check) (forge.CheckOutput, error) {
@@ -154,8 +146,6 @@ func TestLookMergesTheCheckedHeadOnceEveryCheckPassed(t *testing.T) {
 	}
 }
 
-// A step can hide a change from the diff it ran in the workspace, but not from
-// the forge's.
 func TestLookRunsTheTripwireOnTheForgesDiffBeforeMerging(t *testing.T) {
 	workflow := "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n@@ -1 +1 @@\n-on: push\n+on: pull_request\n"
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, diff: workflow}
@@ -186,7 +176,6 @@ func TestLookFailsOnAFailedCheckEvenWhenTheChangeStaysOpen(t *testing.T) {
 			t.Fatalf("hold %q: look = %+v, merged %v", hold, got, github.merged)
 		}
 	}
-	// A forge that cannot run it again leaves a cancelled check failed.
 	cancelled := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{{{Name: "test", State: forge.CheckCancelled}}}, rerunErr: forge.ErrCannotRerun}
 	if got := look(t, cancelled, Watch{Since: start, Head: "sha1"}, start); got.Outcome != CheckFailed {
 		t.Fatalf("a cancelled check: %+v", got)
@@ -196,7 +185,6 @@ func TestLookFailsOnAFailedCheckEvenWhenTheChangeStaysOpen(t *testing.T) {
 func TestLookLeavesAHeldPullRequestOpenOnceChecksPass(t *testing.T) {
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}}
 	got := look(t, github, Watch{Hold: "auto-merge is off", Since: start}, start)
-	// The run's result already said why, so nothing more is said.
 	if got.Outcome != LeftOpen || got.Message != "" || len(github.merged) != 0 {
 		t.Fatalf("look = %+v, merged %v", got, github.merged)
 	}
@@ -224,12 +212,10 @@ func TestLookUpdatesABranchThatFellBehindAndMergesItsNewHead(t *testing.T) {
 	if got.Outcome != Waiting || github.updates != 1 || got.Watch.OldHead != "sha1" || got.Watch.Head != "sha1" || got.Watch.Updates != 1 || !slices.Equal(got.Watch.Seen, []string{"test", "lint"}) {
 		t.Fatalf("first look = %+v, updates %d", got, github.updates)
 	}
-	// GitHub still reports the old head, whose checks passed: no merge.
 	now = now.Add(time.Minute)
 	if got = look(t, github, got.Watch, now); got.Outcome != Waiting || github.checkCount != 1 {
 		t.Fatalf("look at the old head = %+v", got)
 	}
-	// The new head has only one of the checks so far, then one of them runs.
 	for range 2 {
 		now = now.Add(time.Minute)
 		if got = look(t, github, got.Watch, now); got.Outcome != Waiting || len(github.merged) != 0 {
@@ -382,9 +368,6 @@ index 7777777..8888888 100644
 Binary files a/logo.png and b/logo.png differ
 `
 
-// A branch update's merge counts as Jidoka's own only when the pull request's
-// diff makes the same edits it made before the update. Line numbers and the
-// unchanged lines around the edits may differ, since the base moved.
 func TestLookAdoptsABranchUpdateOnlyWhenThePullRequestsDiffIsUnchanged(t *testing.T) {
 	edit := func(replacements ...string) string {
 		return strings.NewReplacer(replacements...).Replace(diffAfterUpdate)
@@ -599,9 +582,6 @@ func TestLookDoesNotUpdateABranchWithACommitPushedAfterTheReview(t *testing.T) {
 	}
 }
 
-// Transient merge failures (such as a subprocess timeout or rate limit) return
-// an error. Then the watcher keeps shipping and retries on the next poll,
-// instead of permanently leaving the pull request open.
 func TestLookReturnsTransientMergeErrorsForRetry(t *testing.T) {
 	for _, tc := range []struct {
 		name string

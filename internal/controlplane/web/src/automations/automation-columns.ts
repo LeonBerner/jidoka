@@ -1,5 +1,3 @@
-// The list, its rows and its skeleton all read these columns, so they line up.
-// Under a tablet's width the table gives way to a stack of rows.
 type Column = { key: string; label: string; className: string; hiddenLabel?: boolean };
 
 export const columns: Column[] = [
@@ -14,6 +12,4 @@ export const columns: Column[] = [
 
 export const columnClass: Record<string, string> = Object.fromEntries(columns.map(item => [item.key, item.className]));
 
-// rowClass lets a row grow to its lines, since a schedule and a last run take
-// two or three. It holds every row to at least the default height.
 export const rowClass = "h-auto min-h-(--size-row-default) [&>td]:py-2";

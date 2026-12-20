@@ -70,8 +70,6 @@ func TestRunInsideWithoutAnyGitHubTokenFails(t *testing.T) {
 	}
 }
 
-// A run that names no repository, such as the setup of a warm workspace,
-// needs no token. It shows how its workspace started first.
 func TestRunInsideWithoutARepositoryNeedsNoTokenAndShowsHowItStarted(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv(WarmEnv, "Warm workspace 3f2a91c (built in 2s)")
@@ -94,9 +92,6 @@ func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
 	}
 }
 
-// A container's runner passes what stands in for the agents' token. A step
-// gets it beside the run's token, for an agent to swap in. The container's own
-// JIDOKA_READ_TOKEN is no agents' token.
 func TestRunInsideGivesStepsTheAgentsTokenItWasPassed(t *testing.T) {
 	for _, passed := range []string{"read-token", ""} {
 		t.Setenv("GH_TOKEN", "write-token")

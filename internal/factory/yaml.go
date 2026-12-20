@@ -120,8 +120,6 @@ type rawTrigger struct {
 	linked      linkedTrigger
 }
 
-// linkedTrigger is a trigger step's from, pipelines and max: the linked jobs
-// it starts are the entries of a control file.
 type linkedTrigger struct {
 	from         string
 	pipelines    []string
@@ -153,8 +151,6 @@ type rawTriggerYAML struct {
 	linked      linkedTrigger
 }
 
-// unmarshalLinked takes a trigger mapping's from, pipelines and max, and
-// returns the mapping without them.
 func unmarshalLinked(value *yaml.Node) (linkedTrigger, *yaml.Node, error) {
 	var linked linkedTrigger
 	rest := *value
@@ -360,8 +356,6 @@ type rawStep struct {
 	budget            *runnerv1.Budget
 }
 
-// overrideYAML are the keys that override what an agent file chooses, which a
-// pipeline, a step and an automation all take.
 type overrideYAML struct {
 	Harness string `yaml:"harness"`
 	Model   string `yaml:"model"`

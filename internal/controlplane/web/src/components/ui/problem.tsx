@@ -3,10 +3,6 @@ import { cn } from "@/lib/utils";
 import { andon, type AndonState } from "@/components/ui/status";
 import { TextLink } from "@/components/ui/text-link";
 
-// Problem says one thing set up wrong where it shows, in the state it puts the
-// line in:
-//   - a branch that no check guards needs someone (attention)
-//   - a repository that Jidoka cannot read stopped (stopped)
 export function Problem({ state = "attention", href, fix = "Read how", className = "", children }: {
   state?: AndonState;
   href?: string;

@@ -29,14 +29,8 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// apiReplicasEnv, set to a number, runs the control plane of every system that
-// startWith builds as a scheduler and that many API processes on PostgreSQL.
-// The processes sit behind a load balancer that sends each request to the next
-// API process. CI runs the suite so, which proves the API tier keeps no state
-// of its own.
 const apiReplicasEnv = "JIDOKA_E2E_API_REPLICAS"
 
-// apiReplicas returns 0 for one process that runs every role on SQLite.
 func apiReplicas(t *testing.T) int {
 	t.Helper()
 	value := os.Getenv(apiReplicasEnv)
@@ -50,7 +44,6 @@ func apiReplicas(t *testing.T) int {
 	return replicas
 }
 
-// The first role runs the leader's work.
 func planeRoles(t *testing.T) []controlplane.Role {
 	t.Helper()
 	replicas := apiReplicas(t)
@@ -65,26 +58,18 @@ func planeRoles(t *testing.T) []controlplane.Role {
 	return roles
 }
 
-// process is one control plane process of a system. It is a server of one
-// role, on a database handle and stores of its own, as a process of its own
-// has.
 type process struct {
-	role controlplane.Role
-	// interval is how often it checks schedules, trackers and pull requests,
-	// and gives live jobs a workflow. Zero keeps the production defaults.
+	role     controlplane.Role
 	interval time.Duration
-	// address is where it listens. A restart listens there again.
-	address string
-	db      *database.DB
-	jobs    *jobstore.Store
-	runs    *runstore.Store
-	people  *identity.Store
-	stop    context.CancelFunc
-	done    chan error
+	address  string
+	db       *database.DB
+	jobs     *jobstore.Store
+	runs     *runstore.Store
+	people   *identity.Store
+	stop     context.CancelFunc
+	done     chan error
 }
 
-// start opens the process's database and serves its role until ctx ends or
-// halt stops it, and returns once it listens.
 func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) {
 	t.Helper()
 	db, err := database.Open(jidokaConfig.Server.Database)
@@ -131,7 +116,6 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	}
 }
 
-// halt does nothing to a stopped process.
 func (p *process) halt() error {
 	if p.done == nil {
 		return nil
@@ -145,10 +129,6 @@ func (p *process) halt() error {
 	return err
 }
 
-// loadBalance serves at a new address of its own and returns that address. It
-// sends each request to the next of backends in turn, as a load balancer in
-// front of a tier of replicas does. It speaks HTTP/2 without TLS on both sides,
-// so the runner's stream goes through it as it does through a real one.
 func loadBalance(t *testing.T, backends []string) string {
 	t.Helper()
 	var protocols http.Protocols
@@ -176,15 +156,8 @@ func loadBalance(t *testing.T, backends []string) string {
 	return listener.Addr().String()
 }
 
-// testInterval is how often the processes of a scenario check schedules,
-// trackers and pull requests, so a scenario does not wait a minute between looks.
 const testInterval = 20 * time.Millisecond
 
-// servePlane starts a process for each role. Each process checks every
-// interval or, when interval is zero, as often as production does. When there
-// is more than one process, servePlane also starts a load balancer in front of
-// the API processes. It returns the processes, and the address that people and
-// runners reach the control plane at.
 func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, interval time.Duration, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
 	t.Helper()
 	seedDatabase(t, jidokaConfig.Server.Database)
@@ -199,8 +172,6 @@ func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, in
 	return processes, loadBalance(t, apiAddresses(processes))
 }
 
-// installed is a SQLite database that a control plane ran on once: Jidoka's
-// tables and DBOS's are there.
 var installed = databasetest.NewTemplate(func(path string) error {
 	db, err := database.Open(path)
 	if err != nil {
@@ -213,9 +184,6 @@ var installed = databasetest.NewTemplate(func(path string) error {
 	return errors.Join(durable.Close(), db.Close())
 })
 
-// seedDatabase starts a system on SQLite from a copy of installed, so it skips
-// the migrations a new database needs. The crash tests start theirs on a new
-// one, as jidoka start does.
 func seedDatabase(t *testing.T, database string) {
 	t.Helper()
 	if config.IsPostgresURL(database) {
@@ -227,8 +195,6 @@ func seedDatabase(t *testing.T, database string) {
 	installed.Copy(t, database)
 }
 
-// apiAddresses are the addresses of the API processes, every process after the
-// first, which runs the leader's work.
 func apiAddresses(processes []*process) []string {
 	var addresses []string
 	for _, p := range processes[1:] {

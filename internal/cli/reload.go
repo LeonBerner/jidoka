@@ -47,10 +47,8 @@ func controlPlaneURL(listen string, tls bool) string {
 	return scheme + "://" + net.JoinHostPort(host, port)
 }
 
-// writeControlPlaneState records the bound address and database path of the
-// control plane that runs. Local commands such as jidoka reload can then still
-// reach it, even after an edit to server.listen or server.database in
-// config.yaml.
+// Local commands such as jidoka reload read this state, so they still reach the control plane after
+// an edit to server.listen or server.database.
 func writeControlPlaneState(jidokaConfig config.Config, addr net.Addr) func() {
 	dbPath := jidokaConfig.Server.Database
 	if config.IsPostgresURL(dbPath) {

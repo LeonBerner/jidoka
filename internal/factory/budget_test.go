@@ -46,8 +46,6 @@ steps:
 	}
 }
 
-// A pipeline that extends another inherits its budgets unit by unit, and
-// sets only the units it names.
 func TestBudgetsInheritThroughExtends(t *testing.T) {
 	files := validFactory()
 	files["pipelines/default.yaml"] = `description: Build.
@@ -128,8 +126,6 @@ func TestAnAutomationFileSetsABudgetAndADailyBudget(t *testing.T) {
 	}
 }
 
-// A saved automation and a project added in the app keep their budgets, and
-// refuse one that caps nothing.
 func TestSavedBudgetsAreKept(t *testing.T) {
 	store, _ := openStore(t, nil)
 	ctx := t.Context()

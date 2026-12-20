@@ -19,7 +19,6 @@ func TestInviteCLICreateListRevoke(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// GitHub answers with the login's own case.
 	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.EqualFold(r.URL.Path, "/users/alice") {
 			http.NotFound(w, r)

@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// linked is what a job's effects need besides the job: the run that just
-// ended, and the linked jobs it may start.
 type linked struct {
 	run     string
 	step    []Trigger
@@ -31,11 +29,9 @@ func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.
 	return loadJob(ctx, tx, job.ID)
 }
 
-// record carries out the effects of a move from job to next. With the event jobs.Decide
-// returned, it saves next and appends the event last, whatever the order of the effects. So
-// its snapshot holds what they wrote. Without one, as jobs.OutOfTurn returns, the job stays
-// as it is. The messages the effects send outside Jidoka are outbox rows, written after the
-// event so that its seq is part of their keys. A message with no event carries its own key.
+// record appends the event last, whatever the order of the effects, so its snapshot holds
+// what they wrote. The outbox rows come after the event, so that its seq is part of their
+// keys.
 func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
 	var logged *jobs.Append
 	var owed []outbound
@@ -127,15 +123,10 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 	return writeOutbox(ctx, tx, job.ID, owed, now)
 }
 
-// Cancel ends a job. A queued run stops here. A running run is marked, and
-// told to stop by its next heartbeat. The mark keeps it cancelled even if the
-// job runs again before then, so its result never lands on the new run.
-// It returns jobs.ErrEnded when the job has already ended.
 func (s *Store) Cancel(ctx context.Context, jobID, by string) (Job, error) {
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return jobs.Cancel{By: by}, nil })
 }
 
-// eventFor builds the event from the job while the transaction holds its row.
 func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, eventFor func(transaction, Job) (jobs.Event, error)) (Job, error) {
 	var job Job
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -156,8 +147,6 @@ func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, ev
 	return job, nil
 }
 
-// Apply returns the job as it now stands, and false when the job could not
-// take the event in its state, so nothing changed.
 func (s *Store) Apply(ctx context.Context, jobID string, event jobs.Event) (Job, bool, error) {
 	return s.applyAt(ctx, jobID, event, s.now())
 }

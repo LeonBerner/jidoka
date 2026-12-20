@@ -27,9 +27,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/splittest"
 )
 
-// TestMain lets this test binary stand in for kubectl/docker and for the
-// sandbox process they run, so the suite exercises the real
-// connectors and sandboxes.
 func TestMain(m *testing.M) {
 	switch os.Getenv("JIDOKA_TEST_ROLE") {
 	case "kubectl":
@@ -57,12 +54,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// setUpFixtures gives the whole process what every runner kind runs with. That
-// is the credentials a step may see, one it must not, and a fake kubectl and
-// docker first on PATH. A runner kind then needs no environment of its own, so the
-// kinds run their suites side by side. Git in the tests' repositories ignores
-// the machine's global configuration, so one that signs every commit runs them
-// as CI does. It returns the directory to remove.
 func setUpFixtures() (string, error) {
 	directory, err := os.MkdirTemp("", "jidoka-agentrunner-")
 	if err != nil {
@@ -101,8 +92,6 @@ func setUpFixtures() (string, error) {
 
 var fakeBin string
 
-// runnerType builds a runner's executor on data, and returns it with the
-// runner.yaml it was built from.
 type runnerType struct {
 	name  string
 	build func(t *testing.T, data string) (Executor, config.Runner)
@@ -371,9 +360,6 @@ func fakeDockerSandbox() int {
 	return 0
 }
 
-// installFakeDocker puts first on PATH, for one test, a fake docker whose
-// daemon reports runtimes and whose image has harnesses. It returns the
-// directory that holds its containers.
 func installFakeDocker(t *testing.T, runtimes, harnesses string) string {
 	t.Helper()
 	bin := t.TempDir()
@@ -385,9 +371,6 @@ func installFakeDocker(t *testing.T, runtimes, harnesses string) string {
 	return state
 }
 
-// writeFakeDocker writes bin/docker, a fake docker that keeps its containers in
-// state. Its containers carry their runner's ID, as real ones do, so runners
-// that share it see only their own.
 func writeFakeDocker(bin, state, runtimes, harnesses string) error {
 	binary, err := os.Executable()
 	if err != nil {
@@ -430,15 +413,12 @@ func cloneStep(remote string) runnerv1.Step {
 	return runnerv1.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
 }
 
-// conformanceCase is one behavior every executor shows, checked on a fresh
-// executor, a bare remote, its data directory and a directory for output.
 type conformanceCase struct {
 	name string
 	test func(t *testing.T, executor Executor, remote, data, output string)
 }
 
-// eachRunner checks every case on every runner kind. The kinds run side by
-// side, and each runs its cases in order, since they share a run ID.
+// The cases of one runner kind run in order, since they share a run ID.
 func eachRunner(t *testing.T, cases ...conformanceCase) {
 	for _, target := range runnerTypes {
 		t.Run(target.name, func(t *testing.T) {
@@ -455,7 +435,6 @@ func eachRunner(t *testing.T, cases ...conformanceCase) {
 	}
 }
 
-// placeholder is all a step sees of a credential its runner keeps.
 var placeholder = regexp.MustCompile(`^jidoka-placeholder-[0-9a-f]{32}$`)
 
 func keepsTheToken(executor Executor) bool {
@@ -527,10 +506,6 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		// A run's own token reaches its steps, or a placeholder for it on a
-		// runner that keeps the token. No file in the runner's data directory
-		// holds it while the run goes on, request.json included. The run leaves
-		// no work directory behind.
 		conformanceCase{"a run's own token reaches its steps and no file", func(t *testing.T, executor Executor, _, data, output string) {
 			const token = "run-token-6b1d0c9e"
 			holds := func(got string) bool { return got == token }
@@ -574,9 +549,6 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		// A gate stops the run. The whole result comes back through the runner
-		// kind: the gate and its details, the triggers before it and the
-		// checkpoint.
 		conformanceCase{"a gate pauses the run and its result comes back whole", func(t *testing.T, executor Executor, remote, _, _ string) {
 			request := conformanceRequest(
 				cloneStep(remote),
@@ -664,8 +636,6 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		// Two runs at once with a new key build its warm workspace once. The
-		// second waits for the first's build and starts from a copy of it.
 		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor Executor, _, _, output string) {
 			results := make(chan runner.RunResult, 2)
 			for index := range 2 {
@@ -691,8 +661,6 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		// A run's events reach its spool while it runs, which is where the runner
-		// SDK sends them from.
 		conformanceCase{"live progress", func(t *testing.T, executor Executor, _, data, output string) {
 			request := conformanceRequest(
 				runnerv1.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
@@ -758,7 +726,6 @@ func readFileOrEmpty(path string) string {
 	return string(body)
 }
 
-// spooled reads the whole lines of a run's spool.
 func spooled(t *testing.T, path string) []runnerv1.RunEvent {
 	t.Helper()
 	body, err := os.ReadFile(path)

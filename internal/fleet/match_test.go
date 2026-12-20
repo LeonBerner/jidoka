@@ -30,8 +30,6 @@ func TestLackingNamesWhatTheClosestRunnerLacks(t *testing.T) {
 		t.Errorf("a job that needs nothing: missing = %+v", got)
 	}
 
-	// An acp agent's program is a harness like any other. A probed runner that
-	// does not offer it lacks it, and one that did not look may have it.
 	acp := Needs{Harnesses: []string{"acp:opencode", "claude"}}
 	if got := Lacking([]Runner{probed("claude", "acp:gemini")}, acp); !slices.Equal(got.Harnesses, []string{"acp:opencode"}) || got.String() != "harness acp:opencode" {
 		t.Errorf("a runner without the program: missing = %+v, reads %q", got, got.String())

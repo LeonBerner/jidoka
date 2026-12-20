@@ -5,23 +5,15 @@ import { ListTokensResponseSchema, TokenService, type Token, type TokenRole, typ
 import { errorText, useEndSession, useRetry, useRevalidating, useSeed, useWrite } from "../../query";
 import { sentence } from "../../settings";
 
-// A Busy is the change in flight: which token it is on, and what it is.
 type Busy = { name: string; kind: string };
 
 export type NewToken = { name: string; role: TokenRole; scope: TokenScope };
 
 export type Secret = { token: string; name: string; action: "created" | "regenerated" };
 
-// token is the one the secret belongs to, and tokens is every token after the
-// change.
 type Made = { secret: string; token?: Token; tokens: Token[] };
 
-// useTokens runs one change at a time. busy names the change in flight, so only
-// its own control shows the spinner while every other control waits. Each
-// change answers with every token after it, which replaces the cached list.
-// secret is the full token that the last create or regenerate returned. The
-// server keeps only its hash, so it is never shown again once dismissed. It
-// lives here, not in the cache.
+// secret lives here and not in the cache. The server keeps only its hash.
 export function useTokens() {
   const list = useQuery(TokenService.method.listTokens, {}, { select: reply => reply.tokens });
   const { retry, retrying } = useRetry(list.refetch);

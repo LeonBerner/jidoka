@@ -63,7 +63,6 @@ test("a retry of the same fields keeps its key and an edit gets a new one", () =
 });
 
 test("pipelineInputs, initialInputValues, canStart and createJobRequest handle declared pipeline inputs", () => {
-  // The API lists a pipeline's inputs by name, and a default of "" is a default.
   const deploy = pipelineSpec({
     name: "deploy",
     inputs: [

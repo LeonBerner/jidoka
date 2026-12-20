@@ -84,7 +84,6 @@ func TestListJobsPagePaginatesBeyondDefaultLimit(t *testing.T) {
 		}
 	}
 
-	// Past the end returns an empty slice, not nil.
 	empty, err := store.ListJobsPage(t.Context(), JobFilter{Limit: 50, Offset: totalJobs + 10}, jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +170,6 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 		t.Fatalf("sources = %v", donePage.Sources)
 	}
 
-	// Filtering by source scopes counts to that source, while sources keeps every available source.
 	linearPage, err := store.ListJobsPage(t.Context(), JobFilter{Source: "linear"}, jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
@@ -192,8 +190,6 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	}
 	store.SetClock(advance)
 
-	// The active and in-review jobs are older than every finished job, and must all
-	// be listed when the finished jobs exceed 20.
 	activeIDs := map[string]bool{}
 	for i := range 22 {
 		job := createJob(t, store, fmt.Sprintf("api:active:%d", i))

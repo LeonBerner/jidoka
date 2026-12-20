@@ -50,7 +50,6 @@ func (d *commandDiagnostics) Write(p []byte) (int, error) {
 func diagnoseCommand(output string) (string, bool, int) {
 	text := strings.ToLower(output)
 	switch {
-	// What jidoka kubernetes register and unregister say in the egress proxy's Pod.
 	case strings.Contains(text, strings.ToLower(errUnknownRunLine)):
 		return errUnknownRunLine, false, 6
 	case strings.Contains(text, "read gh_token"):

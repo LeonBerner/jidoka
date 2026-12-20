@@ -144,9 +144,6 @@ func TestAddRouteEndsTheBodyWithTheRoute(t *testing.T) {
 	}
 }
 
-// CommonMark needs a fence one backtick longer than the longest run inside it.
-// It needs a space inside the fence when the check starts or ends with a
-// backtick.
 func TestAddRouteKeepsBackticksInACheck(t *testing.T) {
 	control := routeIn(t, `{"playbook":"feature","reason":"r","checks":["echo `+"`date`"+`","a`+"``"+`b","`+"`"+`x"]}`)
 	want := "- **Checks:** `` echo `date` ``, ```a``b```, `` `x ``\n"
@@ -155,8 +152,6 @@ func TestAddRouteKeepsBackticksInACheck(t *testing.T) {
 	}
 }
 
-// An invalid route.json can be up to 64 KiB of anything. What the pull request
-// says about it stays short, so the forge still takes the body.
 func TestAddRouteKeepsTheNoteOnAnInvalidRouteShort(t *testing.T) {
 	control := routeIn(t, `{"playbook":"`+strings.Repeat("x", 60<<10)+`","reason":"r"}`)
 	added := strings.TrimPrefix(AddRoute("Body", control), "Body")
@@ -195,9 +190,6 @@ func TestReportRouteGivesTheRouteWithItsTitlesOrWhyItIsNotValid(t *testing.T) {
 	}
 }
 
-// TestRouteNamesMatchTheCoreSkill holds the names that a route may use to the
-// core skill's files. So a change that adds, renames or retitles a playbook or
-// principle there also changes what route.json takes, in that same change.
 func TestRouteNamesMatchTheCoreSkill(t *testing.T) {
 	matchSkillFiles(t, "core/playbooks", playbooks)
 	matchSkillFiles(t, "core/references/principles", principles)

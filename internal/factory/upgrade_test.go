@@ -40,9 +40,6 @@ func TestUnifiedDiff(t *testing.T) {
 	}
 }
 
-// The control plane diffs whatever is in the factory directory. So a file
-// rewritten from scratch must not cost memory that grows with the square of
-// its lines. Past maxDiffEdits, the middle shows as removed, then added.
 func TestUnifiedDiffOfARewrittenFileStaysCheap(t *testing.T) {
 	const lines = 5000
 	var before, after strings.Builder
@@ -76,18 +73,17 @@ func TestCheckClassifiesUneditedEditedCustomizedAndMissing(t *testing.T) {
 	shippedV2 := fstest.MapFS{
 		"pipelines/default.yaml": {Data: []byte("v2 default\n")},
 		"agents/publish.md":      {Data: []byte("v2 publish\n")},
-		"agents/review.md":       {Data: []byte("v1 review\n")}, // unchanged in v2
+		"agents/review.md":       {Data: []byte("v1 review\n")},
 		"scripts/publish.sh":     {Data: []byte("#!/bin/sh\necho v2\n")},
 		"scripts/new.sh":         {Data: []byte("#!/bin/sh\necho new\n")},
 	}
 
 	dir := writeFiles(t, map[string]string{
-		"pipelines/default.yaml": "v2 default\n",          // already matches v2 -> current
-		"agents/publish.md":      "team custom publish\n", // edited on top of v1, v2 changed -> edited
-		"agents/review.md":       "team custom review\n",  // edited on top of v1, v2 unchanged -> customized
-		"scripts/publish.sh":     "#!/bin/sh\necho v1\n",  // matches v1 manifest, v2 changed -> outdated
-		"pipelines/custom.yaml":  "team extra pipeline\n", // not a shipped file -> ignored
-		// scripts/new.sh is missing -> missing
+		"pipelines/default.yaml": "v2 default\n",
+		"agents/publish.md":      "team custom publish\n",
+		"agents/review.md":       "team custom review\n",
+		"scripts/publish.sh":     "#!/bin/sh\necho v1\n",
+		"pipelines/custom.yaml":  "team extra pipeline\n",
 	})
 	if err := WriteManifest(dir, Manifest{Files: map[string]string{
 		"pipelines/default.yaml": HashBytes(shippedV1["pipelines/default.yaml"].Data),
@@ -153,11 +149,11 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 	}
 
 	dir := writeFiles(t, map[string]string{
-		"pipelines/default.yaml": "v1 default\n",                   // unedited outdated
-		"agents/publish.md":      "line 1\nteam publish\nline 3\n", // edited outdated
-		"agents/review.md":       "team review\n",                  // customized on unchanged shipped file
-		"scripts/publish.sh":     "#!/bin/sh\necho v1\n",           // unedited outdated script
-		"pipelines/extra.yaml":   "keep me\n",                      // extra team file
+		"pipelines/default.yaml": "v1 default\n",
+		"agents/publish.md":      "line 1\nteam publish\nline 3\n",
+		"agents/review.md":       "team review\n",
+		"scripts/publish.sh":     "#!/bin/sh\necho v1\n",
+		"pipelines/extra.yaml":   "keep me\n",
 	})
 	if err := WriteManifest(dir, Manifest{Files: map[string]string{
 		"pipelines/default.yaml": HashBytes(shippedV1["pipelines/default.yaml"].Data),
@@ -221,7 +217,6 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 	assertContent("agents/review.md", "team review\n", 0)
 	assertContent("pipelines/extra.yaml", "keep me\n", 0)
 
-	// Manifest pruned removed.sh and kept v1 hash for skipped agents/publish.md.
 	manifest, exists, err := LoadManifest(dir)
 	if err != nil || !exists {
 		t.Fatalf("manifest exists=%v err=%v", exists, err)
@@ -233,7 +228,6 @@ func TestUpgradeUpdatesUneditedCreatesMissingAndSkipsEditedUntilForce(t *testing
 		t.Fatalf("skipped file manifest hash changed: %q", manifest.Files["agents/publish.md"])
 	}
 
-	// Forced upgrade overwrites edited outdated file, still preserves customized review.md.
 	forced, err := UpgradeAgainst(dir, shippedV2, true)
 	if err != nil {
 		t.Fatal(err)

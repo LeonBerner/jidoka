@@ -22,15 +22,12 @@ type RunnerJob struct {
 	Step          string     `json:"step,omitempty"`
 	StepStartedAt *time.Time `json:"step_started_at,omitempty"`
 	Action        string     `json:"action,omitempty"`
-	// Pipeline is the job's pipeline. The control plane fills in Agents, the
-	// agents its current step runs, from the factory.
+	// The control plane fills in Agents from the factory.
 	Pipeline string `json:"pipeline"`
 	harness.Override
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
 }
 
-// RunningJobs lists the oldest runs first. A run whose job is gone is left
-// out.
 func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 	running, err := s.runs.Running(ctx)
 	if err != nil {
@@ -69,7 +66,6 @@ type QueuedRun struct {
 	Job Job
 }
 
-// Queue lists the oldest runs first. A run whose job is gone is left out.
 func (s *Store) Queue(ctx context.Context, harnesses []string) ([]QueuedRun, error) {
 	var queue []QueuedRun
 	for offset := 0; ; offset += claimPage {

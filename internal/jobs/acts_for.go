@@ -2,15 +2,11 @@ package jobs
 
 import "strings"
 
-// ActsFor is who a job acts for: the person, app or tracker whose permission on
-// the forge decides what the job may do. It names an account by an ID, never a
-// login, which can change hands. The zero value is nobody known, who may do
-// nothing.
+// ActsFor names an account by an ID, never by a login, because a login can
+// change hands. The zero value is nobody known, who may do nothing.
 type ActsFor string
 
-// ActsForOperator is whoever runs Jidoka itself: a token made on the host, or an
-// automation in the factory's files. Nothing on a forge says who that is, so the
-// forge is not asked.
+// Nothing on a forge says who ActsForOperator is, so the forge is not asked.
 const ActsForOperator ActsFor = "operator"
 
 const (
@@ -21,11 +17,8 @@ const (
 
 func ActsForUser(id string) ActsFor { return ActsFor(actsForUser + id) }
 
-// ActsForApp is the app whose bot account on host has that ID.
 func ActsForApp(host, id string) ActsFor { return ActsFor(actsForApp + host + "/" + id) }
 
-// ActsForTracker is a tracker with a list of its own of who may send work, such
-// as linear. Its users have no account on the forge.
 func ActsForTracker(name string) ActsFor { return ActsFor(actsForTracker + name) }
 
 func (a ActsFor) User() (string, bool) {

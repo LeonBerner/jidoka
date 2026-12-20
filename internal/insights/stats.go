@@ -31,7 +31,7 @@ type RunCounts struct {
 	Cancelled int `json:"cancelled"`
 }
 
-// Spread is in milliseconds. Median and P90 are nil when nothing was measured.
+// Spread is in milliseconds.
 type Spread struct {
 	Median *int64 `json:"median"`
 	P90    *int64 `json:"p90"`
@@ -46,27 +46,17 @@ type StatsDay struct {
 	Cancelled int    `json:"cancelled"`
 	Opened    int    `json:"opened"`
 	Merged    int    `json:"merged"`
-	// Cost is reported USD spend.
-	Cost float64 `json:"cost"`
-	// HasCost is true when at least one run that ended this day reported a cost.
-	HasCost bool  `json:"has_cost"`
-	Tokens  int64 `json:"tokens"`
-	// CostUnknown is how many runs that ended this day had at least one stage
-	// whose harness reports no cost.
-	CostUnknown int     `json:"cost_unknown"`
-	Context     Context `json:"context"`
-	// Touches counts replies, reruns and reviews on the pull requests that merged this day.
-	Touches int `json:"touches"`
-	// Steps counts the steps of the runs that ended this day, by step name.
-	// A step that was skipped did not run.
-	Steps map[string]int `json:"steps"`
+	// Cost is in USD.
+	Cost        float64        `json:"cost"`
+	HasCost     bool           `json:"has_cost"`
+	Tokens      int64          `json:"tokens"`
+	CostUnknown int            `json:"cost_unknown"`
+	Context     Context        `json:"context"`
+	Touches     int            `json:"touches"`
+	Steps       map[string]int `json:"steps"`
 }
 
-// Context is an estimate, at four bytes a token, of what Jidoka put into its
-// agents' context. That context is their instructions, the router skill, and
-// the repository's CLAUDE.md and AGENTS.md. Tokens adds up the runs that
-// measured it, and Runs counts them, so Tokens over Runs is the context a run
-// starts with.
+// Context estimates tokens at four bytes a token.
 type Context struct {
 	Tokens int64 `json:"tokens"`
 	Runs   int   `json:"runs"`
@@ -82,12 +72,10 @@ func (c *Context) add(run runstore.EndedRun) {
 type PRCounts struct {
 	Opened int `json:"opened"`
 	Merged int `json:"merged"`
-	// MergeRate is the share of the pull requests opened in the range that
-	// merged, from 0 to 1. It is nil when none was opened.
+	// MergeRate is from 0 to 1.
 	MergeRate *float64 `json:"merge_rate"`
 }
 
-// StatsMergeGate covers the jobs created in the range.
 type StatsMergeGate struct {
 	Evaluated    int `json:"evaluated"`
 	Approved     int `json:"approved"`
@@ -100,13 +88,8 @@ type StatsMergeGate struct {
 	Agreement
 }
 
-// Agreement is how often the merge gate's verdict matched what a person did
-// with the pull request it judged. It covers the jobs created in the range.
 type Agreement struct {
-	Agreed int `json:"agreed"`
-	// TooLoose counts the pull requests that it would merge but a person
-	// changed or closed. TooStrict counts the ones it held that a person
-	// merged as they were.
+	Agreed    int `json:"agreed"`
 	TooLoose  int `json:"too_loose"`
 	TooStrict int `json:"too_strict"`
 }
@@ -117,32 +100,20 @@ func (a *Agreement) add(counted jobs.Agreement) {
 	a.TooStrict += counted.TooStrict
 }
 
-// Cycle is how long the jobs whose pull request merged in the range took, and
-// where the time went. It measures from the start of the job to the merge of
-// its pull request.
-// A job that merged without a review from a person has no review times.
 type Cycle struct {
-	Merged   int `json:"merged"`
-	Reviewed int `json:"reviewed"`
-	// ToMerge is started to merged. ToPR is started to pull request opened.
-	// ToReview is pull request opened to its first review from a person.
-	// ReviewToMerge is that review to merged.
+	Merged        int    `json:"merged"`
+	Reviewed      int    `json:"reviewed"`
 	ToMerge       Spread `json:"to_merge"`
 	ToPR          Spread `json:"to_pr"`
 	ToReview      Spread `json:"to_review"`
 	ReviewToMerge Spread `json:"review_to_merge"`
 }
 
-// Touches counts the times a person stepped in on the jobs whose pull request
-// merged in the range, up to the merge. It counts replies that ran the job
-// again, reruns, and reviews from people. Fewer is better.
 type Touches struct {
-	Replies int `json:"replies"`
-	Reruns  int `json:"reruns"`
-	Reviews int `json:"reviews"`
-	// PerPR is all touches over the merged pull requests. It is nil when none
-	// merged.
-	PerPR *float64 `json:"per_pr"`
+	Replies int      `json:"replies"`
+	Reruns  int      `json:"reruns"`
+	Reviews int      `json:"reviews"`
+	PerPR   *float64 `json:"per_pr"`
 }
 
 type StewardStats struct {
@@ -153,7 +124,7 @@ type StewardStats struct {
 type StatsGroup struct {
 	Name      string `json:"name"`
 	JobCounts `json:"jobs"`
-	// RunMillis is the median length of this group's runs that ended.
+	// RunMillis is a median.
 	RunMillis   *int64  `json:"run_millis"`
 	Runs        int     `json:"runs"`
 	Tokens      int64   `json:"tokens"`
@@ -177,7 +148,6 @@ type MonthSpend struct {
 	CostPerMergedPR *float64 `json:"cost_per_merged_pr"`
 }
 
-// When Step is non-empty, the figures cover that step only.
 type ModelStats struct {
 	Step           string   `json:"step,omitempty"`
 	Harness        string   `json:"harness"`
@@ -204,37 +174,33 @@ type ModelStats struct {
 type Stats struct {
 	Days int    `json:"days"`
 	Repo string `json:"repo,omitempty"`
-	// Repositories lists every repository seen in jobs, unfiltered by Repo,
-	// so the dashboard filter can switch between them.
+	// Repositories is not filtered by Repo.
 	Repositories []string  `json:"repositories"`
 	Jobs         JobCounts `json:"jobs"`
 	Runs         RunCounts `json:"runs"`
-	// SuccessRate is succeeded over succeeded plus failed runs, from 0 to 1.
-	// Cancelled runs do not count. It is nil when no run finished.
-	SuccessRate     *float64     `json:"success_rate"`
-	RunMillis       Spread       `json:"run_millis"`
-	WaitMillis      Spread       `json:"wait_millis"`
-	Tokens          int64        `json:"tokens"`
-	Cost            float64      `json:"cost"`
-	HasCost         bool         `json:"has_cost"`
-	CostUnknown     int          `json:"cost_unknown"`
-	CostPerMergedPR *float64     `json:"cost_per_merged_pr"`
-	Context         Context      `json:"context"`
-	MonthSpend      MonthSpend   `json:"month_spend"`
-	Daily           []StatsDay   `json:"daily"`
-	Pipelines       []StatsGroup `json:"pipelines"`
-	Repos           []StatsGroup `json:"repos"`
-	// Sources groups the jobs by where they came from, such as web or linear.
-	Sources    []StatsGroup   `json:"sources"`
-	Models     []ModelStats   `json:"models"`
-	ModelSteps []ModelStats   `json:"model_steps"`
-	PRs        PRCounts       `json:"prs"`
-	MergeGate  StatsMergeGate `json:"merge_gate"`
-	Cycle      Cycle          `json:"cycle"`
-	Touches    Touches        `json:"touches"`
-	Steward    StewardStats   `json:"steward"`
-	// Steps names every step that ran in the range, the most run first.
-	Steps []string `json:"steps"`
+	// SuccessRate is from 0 to 1, and leaves out cancelled runs.
+	SuccessRate     *float64       `json:"success_rate"`
+	RunMillis       Spread         `json:"run_millis"`
+	WaitMillis      Spread         `json:"wait_millis"`
+	Tokens          int64          `json:"tokens"`
+	Cost            float64        `json:"cost"`
+	HasCost         bool           `json:"has_cost"`
+	CostUnknown     int            `json:"cost_unknown"`
+	CostPerMergedPR *float64       `json:"cost_per_merged_pr"`
+	Context         Context        `json:"context"`
+	MonthSpend      MonthSpend     `json:"month_spend"`
+	Daily           []StatsDay     `json:"daily"`
+	Pipelines       []StatsGroup   `json:"pipelines"`
+	Repos           []StatsGroup   `json:"repos"`
+	Sources         []StatsGroup   `json:"sources"`
+	Models          []ModelStats   `json:"models"`
+	ModelSteps      []ModelStats   `json:"model_steps"`
+	PRs             PRCounts       `json:"prs"`
+	MergeGate       StatsMergeGate `json:"merge_gate"`
+	Cycle           Cycle          `json:"cycle"`
+	Touches         Touches        `json:"touches"`
+	Steward         StewardStats   `json:"steward"`
+	Steps           []string       `json:"steps"`
 }
 
 func countJob(counts *JobCounts, state jobs.State) {
@@ -253,9 +219,8 @@ func countJob(counts *JobCounts, state jobs.State) {
 	}
 }
 
-// Stats covers the last days days, today included. A non-empty repo restricts every figure (except
-// Repositories) to that repository. No figure counts, and nothing names, a repository
-// that is not readable.
+// Stats covers the last days days, today included. No figure counts, and
+// nothing names, a repository that is not readable.
 func (in *Insights) Stats(ctx context.Context, days int, repo string, readable jobs.Repos) (Stats, error) {
 	now := in.now().UTC()
 	b := newBuilder(now, days, repo)
@@ -270,7 +235,6 @@ func (in *Insights) Stats(ctx context.Context, days int, repo string, readable j
 	}
 	repos := readable.In(repo)
 
-	// The month so far may start before the days the dashboard shows, or after.
 	since := b.first
 	if b.monthStart.Before(since) {
 		since = b.monthStart
@@ -306,8 +270,6 @@ func (in *Insights) Stats(ctx context.Context, days int, repo string, readable j
 	return b.stats, nil
 }
 
-// ownersOf returns the facts of the job of each ended run, by job ID. A job
-// that is not in repos, or no longer exists, is left out, and so are its runs.
 func (in *Insights) ownersOf(ctx context.Context, ended []runstore.EndedRun, repos jobs.Repos) (map[string]jobstore.Facts, error) {
 	seen := map[string]bool{}
 	ids := []string{}
@@ -341,17 +303,10 @@ func (in *Insights) touchesOf(ctx context.Context, ids []string) (map[string][]j
 }
 
 type builder struct {
-	stats Stats
-	// first is the start of the first day shown, and monthStart the start of the
-	// UTC month that contains the last.
+	stats             Stats
 	first, monthStart time.Time
-	// index is the position of each shown day in stats.Daily.
-	index map[string]int
+	index             map[string]int
 
-	// moved are the jobs created, changed, opened or merged since the earlier of
-	// first and monthStart, and ended the runs that ended since. owners holds the
-	// job of each ended run that is in the repo, and touches the people's touches
-	// on the jobs that need them.
 	moved   []jobstore.Facts
 	ended   []runstore.EndedRun
 	owners  map[string]jobstore.Facts
@@ -390,8 +345,6 @@ func newBuilder(now time.Time, days int, repo string) *builder {
 	return b
 }
 
-// touchedJobs lists the jobs whose touches the stats count: those whose pull
-// request merged in the range, and those of the runs that ended.
 func (b *builder) touchedJobs() []string {
 	ids := map[string]bool{}
 	for _, job := range b.moved {
@@ -412,7 +365,6 @@ func (b *builder) group(groups map[string]*StatsGroup, name string) *StatsGroup 
 	return groups[name]
 }
 
-// day is the position in stats.Daily of the day at falls on, if it is shown.
 func (b *builder) day(at time.Time) (int, bool) {
 	i, ok := b.index[at.Format(time.DateOnly)]
 	return i, ok
@@ -420,7 +372,6 @@ func (b *builder) day(at time.Time) (int, bool) {
 
 func (b *builder) inRange(at *time.Time) bool { return at != nil && !at.Before(b.first) }
 
-// eachRun skips a run whose job is not in the repo.
 func (b *builder) eachRun(visit func(runstore.EndedRun, jobstore.Facts)) {
 	for _, run := range b.ended {
 		if job, ok := b.owners[run.JobID]; ok && !run.EndedAt.Before(b.first) {
@@ -495,7 +446,7 @@ func (b *builder) countRuns() {
 				stats.Daily[day].Cancelled++
 			}
 		case runs.Waiting:
-			// A run that paused at a gate did not fail and does not affect SuccessRate.
+			// A run that paused at a gate did not fail.
 		default:
 			stats.Runs.Failed++
 			if shown {
@@ -549,8 +500,6 @@ func (b *builder) countMonth() {
 	b.stats.MonthSpend = month
 }
 
-// countSteward counts PR Steward automatic retries across jobs created or
-// updated in the range and merged pull requests rescued by PR Steward in the range.
 func (b *builder) countSteward() {
 	for _, job := range b.moved {
 		if !job.CreatedAt.Before(b.first) || !job.UpdatedAt.Before(b.first) {
@@ -562,9 +511,6 @@ func (b *builder) countSteward() {
 	}
 }
 
-// Every number comes from times Jidoka stored. They are when the job was created, when GitHub says
-// its pull request opened and merged, and when the first person reviewed it. They also include when
-// someone replied or ran it again.
 func (b *builder) countPullRequests() {
 	stats := &b.stats
 	openedMerged := 0
@@ -642,7 +588,6 @@ func (b *builder) countMergeGate() {
 		if job.CreatedAt.Before(b.first) {
 			continue
 		}
-		// A job that a person sent back holds answered verdicts before it gets a new one.
 		if job.Agreement != (jobs.Agreement{}) {
 			b.stats.MergeGate.add(job.Agreement)
 			b.group(b.repos, job.Repo).add(job.Agreement)
@@ -679,8 +624,6 @@ func (b *builder) countMergeGate() {
 	}
 }
 
-// A step that ran no agent, such as a shell checkout or a revise that had nothing to do, records no
-// agents. countSteps leaves it out.
 func (b *builder) countSteps() {
 	totals := map[string]int{}
 	b.eachRun(func(run runstore.EndedRun, _ jobstore.Facts) {
@@ -725,7 +668,6 @@ func medianFloat(values []float64) *float64 {
 	return &median
 }
 
-// percentile uses the nearest rank, so it is always a value that was seen.
 func percentile(sorted []int64, p int) int64 {
 	rank := (p*len(sorted) + 99) / 100
 	return sorted[max(rank-1, 0)]

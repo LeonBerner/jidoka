@@ -29,7 +29,6 @@ import (
 )
 
 const (
-	// TokenLifetime is how long GitHub keeps an installation token valid.
 	TokenLifetime  = time.Hour
 	defaultBaseURL = "https://api.github.com"
 	maxKeyBytes    = 16 << 10
@@ -37,9 +36,6 @@ const (
 	requestTimeout = 30 * time.Second
 )
 
-// Permissions are what a run's token may do: push branches, open and update
-// pull requests, comment, and read check results. It cannot change workflows,
-// settings, secrets or any other repository.
 var Permissions = map[string]string{
 	"contents":      "write",
 	"pull_requests": "write",
@@ -62,16 +58,12 @@ type App struct {
 	identity      *Identity
 }
 
-// Identity is the app's bot account, which commits made with its tokens should
-// name so GitHub shows them as the app's.
 type Identity struct {
 	Slug  string
 	Name  string
 	Email string
 }
 
-// InstallURL is the page where a person installs the app on more
-// repositories.
 func (i Identity) InstallURL() string {
 	return "https://github.com/apps/" + i.Slug + "/installations/new"
 }
@@ -81,9 +73,6 @@ type token struct {
 	expires time.Time
 }
 
-// ReadPermissions are what the token of a run's agents may do. It reads
-// everything that Permissions lets a run change or read, and it changes
-// nothing. So GitHub refuses every push, comment or merge that an agent makes.
 var ReadPermissions = map[string]string{
 	"contents":      "read",
 	"pull_requests": "read",
@@ -93,22 +82,12 @@ var ReadPermissions = map[string]string{
 	"actions":       "read",
 }
 
-// RerunPermissions are what a token may do when the control plane runs a
-// failed check again with it. The token can run, and so also cancel, the
-// repository's GitHub Actions jobs. No run's token has them, and the app may
-// lack them. So Jidoka makes a token for each rerun, and it leaves the pull
-// request for a person when GitHub refuses it.
 var RerunPermissions = map[string]string{"actions": "write"}
 
-// ReadCode are what the token of a repository a run may only read may do.
-// Installing the app gives every token metadata: read besides.
 var ReadCode = map[string]string{"contents": "read"}
 
-// cacheMargin is how much life a cached token must still have for Jidoka to
-// use it again.
 const cacheMargin = 10 * time.Minute
 
-// GitHub gives an app's private key as a PKCS#1 PEM file.
 func Load(id int64, keyFile string) (*App, error) {
 	file, err := os.Open(keyFile)
 	if err != nil {
@@ -133,7 +112,6 @@ func New(id int64, key *rsa.PrivateKey) *App {
 	return &App{id: id, key: key, baseURL: defaultBaseURL, client: &http.Client{Timeout: requestTimeout}, now: time.Now, installations: map[string]int64{}, cached: map[string]token{}}
 }
 
-// WithBaseURL is for tests.
 func (a *App) WithBaseURL(url string, client *http.Client) *App {
 	a.baseURL = strings.TrimSuffix(url, "/")
 	a.client = client
@@ -159,9 +137,7 @@ func parseKey(body []byte) (*rsa.PrivateKey, error) {
 	return key, nil
 }
 
-// jwt is the app's own short credential, used only to ask for tokens. GitHub
-// allows ten minutes at most, and the issue time is set back to allow for
-// clock drift.
+// GitHub allows ten minutes at most. The issue time is set back for clock drift.
 func (a *App) jwt() (string, error) {
 	now := a.now()
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`))
@@ -178,16 +154,13 @@ func (a *App) jwt() (string, error) {
 	return signed + "." + base64.RawURLEncoding.EncodeToString(signature), nil
 }
 
-// Token returns a new token on each call, so a run has the whole hour. It can
-// reach repository, as owner/name, alone, with permissions: Permissions,
-// ReadPermissions or ReadCode. One token has the same permissions on every repository it reaches,
-// so a run that writes to one and reads another needs two.
+// One token has the same permissions on every repository it reaches, so a run
+// that writes to one repository and reads another needs two tokens.
 func (a *App) Token(ctx context.Context, repository string, permissions map[string]string) (string, error) {
 	minted, err := a.mint(ctx, permissions, repository)
 	return minted.value, err
 }
 
-// CachedToken is for the control plane's own short calls.
 func (a *App) CachedToken(ctx context.Context, repository string) (string, error) {
 	a.mu.Lock()
 	cached, ok := a.cached[repository]
@@ -205,17 +178,11 @@ func (a *App) CachedToken(ctx context.Context, repository string) (string, error
 	return minted.value, nil
 }
 
-// RerunToken is a new token with RerunPermissions alone, for one call that
-// runs a check of repository again.
 func (a *App) RerunToken(ctx context.Context, repository string) (string, error) {
 	minted, err := a.mint(ctx, RerunPermissions, repository)
 	return minted.value, err
 }
 
-// ReadToken is a new token that reads the code of each of repositories, which
-// are owner/name with one owner, and nothing else. An app has one installation
-// for an owner, so one token serves any number of the owner's repositories
-// that a run reads.
 func (a *App) ReadToken(ctx context.Context, repositories []string) (string, error) {
 	minted, err := a.mint(ctx, ReadCode, repositories...)
 	return minted.value, err
@@ -255,7 +222,6 @@ func (a *App) mint(ctx context.Context, permissions map[string]string, repositor
 	}
 	status, err := a.call(ctx, http.MethodPost, "/app/installations/"+strconv.FormatInt(installation, 10)+"/access_tokens", request, &reply)
 	if status == http.StatusNotFound || status == http.StatusUnprocessableEntity {
-		// The app was removed from a repository, or lost a permission.
 		a.forget(repositories[0])
 	}
 	if err != nil {
@@ -290,8 +256,6 @@ func (a *App) installation(ctx context.Context, repository string) (int64, error
 	return reply.ID, nil
 }
 
-// Installed is nil when the app can reach repository, and otherwise says why it
-// cannot.
 func (a *App) Installed(ctx context.Context, repository string) error {
 	if _, err := forge.ParseGitHubRepo(repository); err != nil {
 		return fmt.Errorf("%q is not a repository name like owner/name", repository)
@@ -309,8 +273,6 @@ func (a *App) forget(repository string) {
 	a.mu.Unlock()
 }
 
-// Identity looks up the app's bot account once: GitHub names it after the
-// app's slug, and its commit email carries the bot user's ID.
 func (a *App) Identity(ctx context.Context) (Identity, error) {
 	a.mu.Lock()
 	known := a.identity

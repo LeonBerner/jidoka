@@ -23,17 +23,14 @@ type JobFilter struct {
 	// "running" and "queued" which distinguish working jobs held by a runner.
 	States []string
 	Repo   string
-	// Source is where the jobs came from, such as web or linear.
 	Source string
 	// Sort orders results. "" or "created" puts newest created first.
 	// "updated" puts most recently updated first.
-	Sort string
-	// Limit caps one page. Zero uses DefaultJobLimit.
+	Sort   string
 	Limit  int
 	Offset int
 }
 
-// FilterCounts counts jobs in each UI quick filter within the current repo and source.
 type FilterCounts struct {
 	Queued      int `json:"queued"`
 	Running     int `json:"running"`
@@ -59,18 +56,11 @@ type JobPage struct {
 // The jobs that have a run running are not in the jobs' tables. So the runs
 // store names them, and the filter hands them to the statement.
 type match struct {
-	// states is a JSON array of the states a job may be in. It may include
-	// "running" and "queued", the working jobs that do and do not have a run
-	// running. An empty array matches every state.
-	states string
-	// running is a JSON array of the IDs of the jobs that have a run running.
-	running string
-	// everyRepo is 1 to match every repository, and 0 to match those in repos, a
-	// JSON array.
+	states    string
+	running   string
 	everyRepo int64
 	repos     string
-	// origin matches all when empty.
-	origin string
+	origin    string
 }
 
 func newMatch(filter JobFilter, readable jobs.Repos, running map[string]bool) match {
@@ -190,10 +180,8 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter, readable job
 	return page, nil
 }
 
-// ListBoardJobs returns every matching active (queued, running, waiting, or
-// in-review) job uncapped, plus at most doneLimit of the most recently
-// updated finished jobs. All of them, and every count, are in the readable
-// repositories.
+// ListBoardJobs returns every matching active job, plus at most doneLimit
+// finished jobs. All of them, and every count, are in the readable repositories.
 func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, readable jobs.Repos, doneLimit int) (JobPage, error) {
 	if doneLimit <= 0 {
 		doneLimit = DefaultBoardDoneLimit

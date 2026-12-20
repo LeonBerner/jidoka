@@ -35,8 +35,6 @@ func TestTheSpoolKeepsWholeEventsAcrossChunks(t *testing.T) {
 	}
 }
 
-// A new stream can start in the middle of a line, and lose events. The spool
-// drops the piece, skips what it lost, and catches up from the event log.
 func TestTheSpoolCatchesUpAfterABrokenStream(t *testing.T) {
 	spool, path := openTestSpool(t)
 	_, _ = spool.Write([]byte(event(1) + event(2)[:5]))

@@ -1,5 +1,3 @@
-// What the Factory pages show, worked out from the factory and GetStats. Pure,
-// so it can be tested apart from the pages.
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
 import type { GetFactoryChangesResponse, ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AgentChoice } from "../agents";
@@ -10,22 +8,16 @@ export const factoryDays = 30;
 const pipelineFile = (name: string) => `factory/pipelines/${name}.yaml`;
 const agentFile = (name: string) => `factory/agents/${name}.md`;
 
-// A figure with nothing to count says so in words.
 export type PipelineFigures = { jobs: string; successRate: string; costPerJob: string; medianRun: string };
 
-// isDefault says a job that names no pipeline runs this one. figures are
-// missing until GetStats answers.
 export type PipelineRow = { pipeline: Pipeline; file: string; isDefault: boolean; figures?: PipelineFigures };
 
 export type AgentSteps = { step: string; pipelines: string[] };
 
 export type AgentFigures = { stepSuccess: string; costPerStep: string };
 
-// figures are missing until GetStats answers.
 export type AgentRow = { agent: Agent; file: string; steps: AgentSteps[]; figures?: AgentFigures };
 
-// pipelineRows keeps the order of ListPipelines. A pipeline GetStats does not
-// name ran no job.
 export function pipelineRows(listed: Pick<ListPipelinesResponse, "pipelines" | "defaultPipeline">, stats: StatsView | undefined): PipelineRow[] {
   const groups = new Map(stats?.byPipeline.map(group => [group.name, group]));
   return listed.pipelines.map(pipeline => ({
@@ -55,7 +47,6 @@ export function agentRows(agents: Agent[], stats: StatsView | undefined): AgentR
   }));
 }
 
-// A step that several pipelines share is one entry.
 function agentSteps(agent: Pick<Agent, "uses">): AgentSteps[] {
   const byStep = new Map<string, string[]>();
   for (const { step, pipeline } of agent.uses) {
@@ -83,17 +74,12 @@ function agentFigures(agent: Pick<Agent, "uses">, modelSteps: ModelStats[]): Age
 
 type Spend = { costUsd: number; hasCost: boolean; costUnknown: number };
 
-// costPer gives a cost such as "$3.34", with a "+" when some runs reported no
-// cost. It gives "Not reported" when none did, and "None yet" when there is
-// nothing to share it out over.
 function costPer(spend: Spend | undefined, count: number): string {
   if (!spend || !count) return "None yet";
   if (!spend.hasCost && !spend.costUsd) return "Not reported";
   return `${formatUSD(spend.costUsd / count)}${spend.costUnknown > 0 ? "+" : ""}`;
 }
 
-// An agent step runs one agent directly. A script_agent step runs a shell
-// script that invokes agents.
 export type StepKind = "gate" | "trigger" | "agent" | "script_agent" | "shell";
 
 export function stepKind(step: Pick<StepDefinition, "gate" | "trigger" | "agents" | "run" | "scripts">): StepKind {
@@ -105,7 +91,6 @@ export function stepKind(step: Pick<StepDefinition, "gate" | "trigger" | "agents
   return "script_agent";
 }
 
-// A step that runs an agent shows its agents instead of a preview.
 export function stepPreview(step: StepDefinition): string {
   const kind = stepKind(step);
   if (kind === "gate") return step.gate?.message.trim().split("\n")[0]?.trim() || "";
@@ -118,7 +103,6 @@ export function sortedEntries(map: Record<string, string> | undefined): [string,
   return Object.entries(map ?? {}).sort(([a], [b]) => a.localeCompare(b));
 }
 
-// "5m" or "1h 30m".
 export function durationShort(millis: number | undefined): string {
   if (!millis || millis <= 0) return "";
   const totalSeconds = Math.round(millis / 1000);
@@ -132,8 +116,6 @@ export function durationShort(millis: number | undefined): string {
   return parts.join(" ");
 }
 
-// agentOverridden compares what a step's agent runs on with the agent file's own
-// front matter.
 export function agentOverridden(stepAgent: AgentChoice | undefined, fileAgent: AgentChoice | undefined): boolean {
   if (!stepAgent || !fileAgent) return false;
   return (["harness", "model", "effort", "advisor"] as const).some(key => (stepAgent[key] ?? "") !== (fileAgent[key] ?? ""));
@@ -155,9 +137,6 @@ export function factoryFilesLine(files: number): string {
   return files === 1 ? "1 factory file changed since the last reload" : `${files} factory files changed since the last reload`;
 }
 
-// Any page of the Factory shows the factory directory's changes while a file
-// differs or the directory does not load. A pipeline's page shows them only
-// while they touch that pipeline.
 export function showsFactoryChanges(changes: GetFactoryChangesResponse | undefined, pipeline?: string): changes is GetFactoryChangesResponse {
   if (!changes || (!changes.files.length && !changes.problem)) return false;
   return pipeline === undefined || changes.pipelines.includes(pipeline);

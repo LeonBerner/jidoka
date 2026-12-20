@@ -62,15 +62,12 @@ var (
 	}
 )
 
-// Route is what an agent wrote about how it did its step.
 type Route struct {
-	Playbook Playbook `json:"playbook"`
-	Reason   string   `json:"reason"`
-	// Principles are the principles that changed a decision.
+	Playbook   Playbook    `json:"playbook"`
+	Reason     string      `json:"reason"`
 	Principles []Principle `json:"principles"`
-	// Checks are the commands it ran to check the work.
-	Checks  []string `json:"checks"`
-	Screens []Screen `json:"screens"`
+	Checks     []string    `json:"checks"`
+	Screens    []Screen    `json:"screens"`
 }
 
 var ErrNoRoute = errors.New("the agent wrote no route.json")

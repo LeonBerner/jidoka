@@ -14,28 +14,14 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// runProjects are the projects of a home repository that a run may read. It
-// also holds the job in that home whose work the run's job is a linked job of.
 type runProjects struct {
-	read []runnerv1.ReadRepository
-	// unreadable are the projects left out: those whoever the job acts for may
-	// not read on the forge, and those Jidoka got no token for.
+	read       []runnerv1.ReadRepository
 	unreadable []string
-	// planner is the job in the home that planned the work, for a linked job of
-	// it, and nil for any other job.
-	planner *jobstore.Job
+	planner    *jobstore.Job
 }
 
-// projectsForRun is what a run may read of the projects of a home repository. A
-// run in the home reads the projects that name it. So does a linked job of work
-// that a job in the home planned, in the home or in one of them, except its
-// own. A project is never a reason for the run not to start, since the job may
-// need none of them. The steps clone the ones they ask for, each at the tip of
-// its default branch then, so no commit is picked here.
-//
-// A merge gate run reads none, as it reads no home. Neither does an eval job:
-// the projects went on since the job it replays, and may hold the very change
-// that job planned.
+// projectsForRun gives an eval job none: the projects went on since the job it
+// replays, and may hold the very change that job planned.
 func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run runstore.Run) (runProjects, error) {
 	if run.Head != "" || job.Eval || e.Projects == nil {
 		return runProjects{}, nil
@@ -63,10 +49,6 @@ func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run runst
 	return reach, nil
 }
 
-// readableProjects are the projects job's runs may read. When job is a linked
-// job, it also holds the job in their home that planned job's work. A job in a
-// home reads the projects that name it. A linked job of work planned in a home,
-// in the home or in one of its projects, reads them too, all but its own.
 func (e *Engine) readableProjects(ctx context.Context, job jobstore.Job) ([]string, *jobstore.Job, error) {
 	own, err := e.Projects(ctx, job.Repo)
 	if err != nil || job.ParentJobID == "" {
@@ -94,18 +76,12 @@ func (e *Engine) readableProjects(ctx context.Context, job jobstore.Job) ([]stri
 	return others, &planner, nil
 }
 
-// readProjects is projectsForRun for a run a runner waits for.
 func (e *Engine) readProjects(ctx context.Context, job jobstore.Job, run runstore.Run) (runProjects, error) {
 	ctx, done := context.WithTimeout(ctx, homeReadTimeout)
 	defer done()
 	return e.projectsForRun(ctx, job, run)
 }
 
-// siblingsForRun are the other jobs of the work planner planned, without the
-// planner itself. They are in the repositories the run may read: its own, and
-// those of read. Each has its branch while its pull request is open. They are
-// read as the run starts, so a fix run or a rerun sees branches the first run
-// did not.
 func (e *Engine) siblingsForRun(ctx context.Context, job jobstore.Job, planner *jobstore.Job, read []runnerv1.ReadRepository) ([]runnerv1.Sibling, error) {
 	if planner == nil {
 		return nil, nil
@@ -138,12 +114,9 @@ func (e *Engine) siblingsForRun(ctx context.Context, job jobstore.Job, planner *
 	return siblings, nil
 }
 
-// readTokens is how a run reads each of repos that it can, by its name. Where
-// the forge narrows tokens, it uses one token for each owner. A home with 20
-// projects of one owner then costs each run one token, not 20. If the token of
-// an owner cannot be had, readTokens asks for each repository of that owner
-// alone. So a repository that the forge's app is not installed on does not take
-// the others with it.
+// When an owner's token cannot be had, readTokens asks for each of its
+// repositories alone. So a repository that the forge's app is not installed on
+// does not take the others with it.
 func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) map[string]runnerv1.ReadRepository {
 	found := map[string]runnerv1.ReadRepository{}
 	forges := e.forges()
@@ -179,7 +152,6 @@ func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) m
 		}
 		token, err := group.host.ReadToken(ctx, group.refs)
 		if err == nil || errors.Is(err, forge.ErrNoStepToken) {
-			// Without a token, the runner reads with its own.
 			for index := range group.refs {
 				keep(index, token)
 			}
@@ -199,10 +171,6 @@ func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) m
 	return found
 }
 
-// freshProjectTokens are new tokens for the projects a run may read now, by
-// repository. Some projects get none: a project that was taken from the home,
-// or that whoever the job acts for may no longer read. The token that the run
-// has for such a project runs out.
 func (e *Engine) freshProjectTokens(ctx context.Context, job jobstore.Job, run runstore.Run) map[string]string {
 	reach, err := e.projectsForRun(ctx, job, run)
 	if err != nil {

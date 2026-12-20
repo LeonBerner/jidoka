@@ -18,8 +18,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// Every RPC says what it needs on the forge, so a new one that makes Jidoka act
-// cannot forget to.
 func TestEveryMethodDeclaresItsForgePermission(t *testing.T) {
 	for _, method := range contractMethods() {
 		if methodForgePermission(method) == jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED {
@@ -28,7 +26,6 @@ func TestEveryMethodDeclaresItsForgePermission(t *testing.T) {
 	}
 }
 
-// unlinkedPeople are a team none of whose members has an account on a forge.
 type unlinkedPeople struct{ access.People }
 
 func (p unlinkedPeople) Person(ctx context.Context, id string) (access.Person, error) {
@@ -37,18 +34,11 @@ func (p unlinkedPeople) Person(ctx context.Context, id string) (access.Person, e
 	return person, err
 }
 
-// forgeSays is what the forge answers about the member who calls, the member
-// "dev" of teamSessions.
 var forgeSays = []struct {
-	name string
-	set  func(*fixture)
-	// code and reason are how a method that needs write access refuses them. The
-	// empty code lets them through.
+	name         string
+	set          func(*fixture)
 	code, reason string
-	// hidden is the code when it acts on a job or an automation that is there
-	// already, which they may not read. It is empty when they may, and are told the
-	// reason.
-	hidden string
+	hidden       string
 }{
 	{"who may write", func(f *fixture) { f.github.SetPermission(2, "write") }, "", "", ""},
 	{"who may only read", func(f *fixture) { f.github.SetPermission(2, "read") }, "permission_denied", "dev may only read it on GitHub, and this needs write access", ""},
@@ -63,8 +53,6 @@ var forgeSays = []struct {
 	}, "unavailable", "GitHub did not say what dev may do there", "unavailable"},
 }
 
-// writeCalls set up what each method that writes needs, and return a call of it
-// that nothing but the caller's permission can refuse.
 var writeCalls = map[string]func(*testing.T, *fixture) map[string]any{
 	"jidoka.v1.JobService.CreateJob": func(t *testing.T, f *fixture) map[string]any {
 		f.connect(t)
@@ -101,7 +89,6 @@ func (f *fixture) saveAutomation(t *testing.T) {
 	}
 }
 
-// failedJob is a job whose run failed, which can be run again or replied to.
 func (f *fixture) failedJob(t *testing.T) string {
 	t.Helper()
 	return f.endRun(t, runnerv1.Completion{State: string(runs.Failed), FailedStep: "work", Error: "it broke"})
@@ -129,10 +116,6 @@ func (f *fixture) endRun(t *testing.T, completion runnerv1.Completion) string {
 	return job.ID
 }
 
-// A method that writes does so only for someone the forge lets write to the
-// repository. Every refusal is in the audit log with its reason, and changes
-// nothing. The answer says why, unless it would tell of something that they may
-// not read.
 func TestAWriteNeedsWriteAccessOnTheForge(t *testing.T) {
 	for _, method := range contractMethods() {
 		name := string(method.FullName())
@@ -144,7 +127,6 @@ func TestAWriteNeedsWriteAccessOnTheForge(t *testing.T) {
 		}
 		setUp := writeCalls[name]
 		if setUp == nil {
-			// No forge is asked about an admin, and nobody else gets this far.
 			if methodAccess(method) != jidokav1.Access_ACCESS_ADMIN {
 				t.Errorf("%s needs write access on the forge, and no test calls it without", name)
 			}
@@ -169,8 +151,6 @@ func TestAWriteNeedsWriteAccessOnTheForge(t *testing.T) {
 	}
 }
 
-// A member's API token may do what the member may. A token made on the host acts
-// for the operator, whom no forge is asked about.
 func TestATokenWritesAsWhoeverMadeIt(t *testing.T) {
 	for _, says := range forgeSays {
 		t.Run("a token of a member "+says.name, func(t *testing.T) {
@@ -206,9 +186,6 @@ func TestATokenWritesAsWhoeverMadeIt(t *testing.T) {
 	})
 }
 
-// checkWrite makes a call and checks the answer and the audit log. If code is
-// empty, they must show that the call was let through. If not, they must show
-// that it was refused with code and reason.
 func (f *fixture) checkWrite(t *testing.T, procedure, token string, cookie *http.Cookie, body map[string]any, code, reason string, audit *bytes.Buffer) {
 	t.Helper()
 	merged, jobs := len(f.github.Merged()), len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs)
@@ -237,9 +214,6 @@ func (f *fixture) checkWrite(t *testing.T, procedure, token string, cookie *http
 	}
 }
 
-// checkHiddenWrite makes a call that acts on a job or an automation the caller may
-// not read. It checks that the answer does not tell that it is there, and that the
-// audit log has why.
 func (f *fixture) checkHiddenWrite(t *testing.T, procedure string, cookie *http.Cookie, body map[string]any, code, reason string, audit *bytes.Buffer) {
 	t.Helper()
 	merged, jobs := len(f.github.Merged()), len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs)
@@ -280,9 +254,6 @@ func decodeField(t *testing.T, body []byte, field string) string {
 	return value
 }
 
-// A pull request merges from Jidoka only when the forge says two things, whichever
-// of the two knows. Its merge state is ready, and no rule of the base branch is
-// unmet.
 func TestAMergeFromJidokaNeedsTheBaseBranchsRulesMet(t *testing.T) {
 	for _, test := range []struct {
 		name string

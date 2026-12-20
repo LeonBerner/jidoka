@@ -19,8 +19,6 @@ import (
 // leakedToken has the shape of a GitHub token and is none.
 var leakedToken = "ghp_" + strings.Repeat("a1", 18)
 
-// guardRepo is a job's workspace: a clone of origin, whose main has a workflow,
-// notes.txt and a file with a token, on the job's branch.
 func guardRepo(t *testing.T) string {
 	t.Helper()
 	origin := filepath.Join(t.TempDir(), "origin.git")
@@ -199,8 +197,6 @@ func TestTheGuardHoldsAChangeThatAddsASecret(t *testing.T) {
 	}
 }
 
-// A step can write the repository's git configuration, so none of it may hide
-// a line from the guard or run a program.
 func TestTheRepositorysGitConfigurationHidesNothingFromTheGuard(t *testing.T) {
 	repo := guardRepo(t)
 	commitFiles(t, repo, map[string]string{"notes.txt": "one\ntwo\nthree\n" + leakedToken + "\n", "go.sum": "x\n"})

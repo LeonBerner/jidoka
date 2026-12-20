@@ -27,7 +27,6 @@ func newKubernetesCommand(options *commandOptions) *cobra.Command {
 	proxy.Flags().StringSliceVar(&allowed, "allow", nil, "exact HTTPS destinations that the operator allows")
 	proxy.Flags().StringArrayVar(&credentials, "credential", nil, "the name of a key of the Secret that the proxy fills in")
 	root.AddCommand(proxy)
-	// The runner runs these in the proxy's Pod, through kubectl exec.
 	root.AddCommand(&cobra.Command{Use: "register", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return kuberunner.Register(cmd.Context(), options.stdin, options.stdout)
 	}})

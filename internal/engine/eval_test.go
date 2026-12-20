@@ -55,7 +55,6 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	}
 	job := newEvalJob(t, e, candidate.Snapshot)
 
-	// Another replica, with another factory and no cache, queues and hands out the run.
 	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
 	other.AutoMerges = autoMerging(true)
 	request := assignRun(t, other)
@@ -73,9 +72,6 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	}
 }
 
-// evalJobWithPR runs an eval job of e until its pull request, number 42 on its
-// branch, is ready. The pull request has checks that pass and a merge gate that
-// allows it.
 func evalJobWithPR(t *testing.T, e *Engine) (jobstore.Job, *forgetest.Pull) {
 	t.Helper()
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
@@ -122,8 +118,6 @@ func TestAnEvalJobsPullRequestIsClosedWithItsBranchAndNeverMerged(t *testing.T) 
 	}
 }
 
-// A person who closes an eval job's pull request first leaves its branch,
-// which Jidoka deletes without a comment.
 func TestAnEvalJobsBranchIsDeletedWhenAPersonClosedItsPullRequest(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 	job, _ := evalJobWithPR(t, e)
@@ -157,9 +151,6 @@ func TestOnlyAnEvalJobsPullRequestIsClosed(t *testing.T) {
 	}
 }
 
-// Only an eval job's merge gate run learns which pull request merged the work
-// of the job it replays. So the agent the eval tries never sees it. A job whose
-// pull request did not merge has none to give.
 func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -205,10 +196,6 @@ func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 	}
 }
 
-// Only an eval job's merge gate run runs held-out tests. So the control plane
-// keeps a holdout from that run alone, because one from the run whose agent the
-// eval tries could be forged. A holdout no jidoka holdout could write is
-// refused.
 func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
@@ -246,7 +233,6 @@ func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	}
 }
 
-// lostSnapshot names a snapshot that was never stored.
 type lostSnapshot struct{}
 
 func (lostSnapshot) Hash() string                        { return "lost" }
@@ -291,7 +277,6 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	job := newEvalJob(t, e, candidate.Snapshot)
 	queueRuns(t, e)
 
-	// Another replica, with no cache, finds the snapshots out of reach.
 	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
 	rename := func(from, to string) {
 		if _, err := db.Pool().ExecContext(t.Context(), "ALTER TABLE "+from+" RENAME TO "+to); err != nil {

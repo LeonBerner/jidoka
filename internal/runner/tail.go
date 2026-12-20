@@ -11,12 +11,6 @@ import (
 
 const tailInterval = 100 * time.Millisecond
 
-// TailLines copies each whole line of a growing event log to out as it
-// appears. open opens the log afresh each time, so a log that is not there yet
-// or cannot be read is tried again. It reads at most MaxEventLogBytes and one
-// more line. It gives up at an open line longer than MaxEventLineBytes, since
-// no event after it can follow it. The function it returns stops the copy
-// after it copies what is left.
 func TailLines(open func() (*os.File, error), out io.Writer) (stop func()) {
 	const limit = MaxEventLogBytes + MaxEventLineBytes
 	var offset int64

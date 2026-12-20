@@ -9,15 +9,11 @@ import (
 )
 
 const (
-	// ExchangeDirectory holds request.json, result.json and runtime/runs/<id>/events.jsonl.
 	ExchangeDirectory = "/exchange"
-	// WorkDirectory holds the isolated per-run workspace and control mounts.
-	WorkDirectory = "/work"
-	HomeDirectory = "/home/agent"
+	WorkDirectory     = "/work"
+	HomeDirectory     = "/home/agent"
 )
 
-// Inside reads request.json from exchange and writes result.json there
-// atomically.
 func Inside(ctx context.Context, exchange, root, home string) error {
 	request, err := runner.ReadRequest(filepath.Join(exchange, "request.json"))
 	if err != nil {

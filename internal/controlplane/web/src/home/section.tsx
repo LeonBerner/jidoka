@@ -25,8 +25,6 @@ export function Rows({ label, children }: { label: string; children: ReactNode }
   return <div role="list" aria-label={label} className="min-w-0 divide-y divide-border-subtle rounded-container border border-border-subtle bg-background-surface">{children}</div>;
 }
 
-// stretched spreads the link over its row, for a row with nothing else to
-// press.
 export function titleLink(stretched = false) {
   return cn("min-w-0 truncate rounded-inner font-medium text-text-primary underline-offset-2 hover:underline", stretched && "after:absolute after:inset-0", focusRing);
 }
@@ -58,7 +56,6 @@ const stateWords: Record<AndonState, string> = {
   cancelled: "text-(--status-cancelled-fg)",
 };
 
-// StateWord goes with the state's icon at the start of the row.
 export function StateWord({ state, children }: { state: AndonState; children: ReactNode }) {
   return <span className={stateWords[state]}>{children}</span>;
 }

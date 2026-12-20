@@ -7,18 +7,12 @@ import (
 	"sync"
 )
 
-// change is what the stores report once a transaction commits, and all a
-// stream needs to know to read the database again.
 type change struct {
-	job string
-	run string // the run of it that changed, or "" for a change to the job itself.
-	// output means the run only sent output, which a job-level stream does not report.
+	job    string
+	run    string
 	output bool
 }
 
-// feed is in memory: the changes of other processes reach it through hear. A
-// watcher is only woken: the database is the truth, so a stream that merges or
-// misses a wake loses nothing.
 type feed struct {
 	mu       sync.Mutex
 	watchers map[*watcher]struct{}
@@ -30,8 +24,6 @@ func newFeed() *feed {
 	return &feed{watchers: map[*watcher]struct{}{}, closed: make(chan struct{})}
 }
 
-// publish never blocks, and it drops nothing: a watcher keeps the distinct
-// changes it did not take yet.
 func (f *feed) publish(c change) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -42,8 +34,6 @@ func (f *feed) publish(c change) {
 	}
 }
 
-// watch subscribes to the changes of one job, or of every job when job is "".
-// The caller must call cancel.
 func (f *feed) watch(job string) (w *watcher, cancel func()) {
 	w = newWatcher(job)
 	f.mu.Lock()
@@ -56,8 +46,6 @@ func (f *feed) watch(job string) (w *watcher, cancel func()) {
 	}
 }
 
-// close ends every stream, so that shutting the server down does not wait on
-// them. It is safe to call twice.
 func (f *feed) close() { f.once.Do(func() { close(f.closed) }) }
 
 type watcher struct {
@@ -65,7 +53,7 @@ type watcher struct {
 
 	mu      sync.Mutex
 	pending map[change]struct{}
-	wake    chan struct{} // holds at most one signal
+	wake    chan struct{}
 }
 
 func newWatcher(job string) *watcher {
@@ -82,7 +70,6 @@ func (w *watcher) add(c change) {
 	}
 }
 
-// take returns the distinct changes since the last take, ordered by job and run.
 func (w *watcher) take() []change {
 	w.mu.Lock()
 	taken := make([]change, 0, len(w.pending))

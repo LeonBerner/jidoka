@@ -25,8 +25,6 @@ func (f *fixture) evalClient() jidokav1connect.EvalServiceClient {
 
 var candidateFiles = map[string]string{"pipelines/default.yaml": "description: The candidate.\nsteps:\n  - name: work\n    run: candidate.sh\n"}
 
-// finishWithChange runs the job to its end, through the runner route, with a run
-// that measured its change from base.
 func (f *fixture) finishWithChange(t *testing.T, jobID, base string) {
 	t.Helper()
 	advance(t, f.server.engine, jobID)
@@ -82,7 +80,6 @@ func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
 	}
 }
 
-// No eval job ended, so neither eval is better.
 func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
 	f := newFixture(t)
 	original := f.assign(t, "eval-original")
@@ -129,8 +126,6 @@ func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
 	}
 }
 
-// finishedJob runs a job of pipeline to done through the store, with a run that
-// measured its change from base.
 func finishedJob(t *testing.T, store *jobstore.Store, key, pipeline, base string) jobstore.Job {
 	t.Helper()
 	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/alpha", Title: "T", Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
@@ -201,7 +196,6 @@ func TestAnEvalOfTheFactoryDirectoryNeedsAChangeItCanTry(t *testing.T) {
 	if got := start(f.evalClient(), &jidokav1.StartEvalRequest{CandidateOnDisk: true, Count: 101}); got != connect.CodeInvalidArgument {
 		t.Errorf("a count over 100 = %v, want invalid argument", got)
 	}
-	// A reload reaches one process, so a process that serves only the API tries no factory directory.
 	api := httptest.NewServer(f.server.handler(RoleAPI))
 	t.Cleanup(api.Close)
 	if got := start(jidokav1connect.NewEvalServiceClient(api.Client(), api.URL+"/api"), onDisk); got != connect.CodeFailedPrecondition {
@@ -212,15 +206,12 @@ func TestAnEvalOfTheFactoryDirectoryNeedsAChangeItCanTry(t *testing.T) {
 		t.Errorf("a factory directory that does not load = %v, want failed precondition", got)
 	}
 
-	// A control plane started without a configuration file has no factory directory to try.
 	plain := newFixture(t)
 	if _, err := plain.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(onDisk), plain.token)); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("no configuration file = %v, want failed precondition", err)
 	}
 }
 
-// TestEveryMethodFollowsTheAccessInTheContract covers that only an admin
-// starts an eval.
 func TestAnEvalNeedsJobsThatAreThere(t *testing.T) {
 	f := newFixture(t)
 	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
@@ -237,7 +228,6 @@ func TestAnEvalNeedsJobsThatAreThere(t *testing.T) {
 	}
 }
 
-// An ordinary job keeps no snapshot, so a blank eval name names no eval.
 func TestABlankEvalNameIsNoEval(t *testing.T) {
 	f := newFixture(t)
 	ordinary := f.assign(t, "ordinary")

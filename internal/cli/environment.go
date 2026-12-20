@@ -11,8 +11,6 @@ import (
 	"syscall"
 )
 
-// environmentFD names the pipe a process started by HideEnvironment reads its
-// environment from.
 const environmentFD = "JIDOKA_ENVIRONMENT_FD"
 
 // shownEnvironment are the variables that stay where other processes can read
@@ -21,18 +19,13 @@ const environmentFD = "JIDOKA_ENVIRONMENT_FD"
 // holds a secret.
 var shownEnvironment = []string{"GODEBUG", "GOGC", "GOMAXPROCS", "GOMEMLIMIT", "GOTRACEBACK", "GORACE", "GOCOVERDIR", "JIDOKA_PROCESS_OWNER"}
 
-// HideEnvironment keeps the environment of a control plane or a runner from
-// the other processes of its user, agents' steps among them. The kernel shows
-// them the environment a process started with, which on macOS the sandbox
-// cannot prevent. So for those commands this process starts over as itself,
-// with the same PID, and takes its environment through a pipe. For any other
-// command it does nothing.
+// The kernel shows other processes of the user the environment a process started with, and on macOS
+// the sandbox cannot prevent it. So this process starts over as itself, with the same PID, and
+// takes its environment through a pipe.
 func HideEnvironment(args []string) error {
 	if descriptor := os.Getenv(environmentFD); descriptor != "" {
 		return takeEnvironment(descriptor)
 	}
-	// A word that only looks like one of these commands costs a restart and
-	// nothing else.
 	if !slices.Contains(args, "start") && !slices.Contains(args, "runner") {
 		return nil
 	}

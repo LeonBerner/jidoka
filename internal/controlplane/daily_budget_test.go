@@ -33,8 +33,6 @@ func dailyBudgetOf(setup *jidokav1.Setup, repository string) *jidokav1.Budget {
 	return nil
 }
 
-// config.yaml sets the daily budget of a project it lists, and Settings that of
-// one added in the app. A scheduled job also gets its automation's.
 func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 	f := newFixture(t)
 	f.listing([]string{"owner/repo"}, map[string]config.Project{"owner/repo": {DailyBudget: &runnerv1.Budget{USD: new(50.0)}}})

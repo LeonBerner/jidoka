@@ -25,11 +25,6 @@ func runPart(pipeline factory.Pipeline, run runstore.Run) (factory.Pipeline, boo
 	return pipeline.MergeGate()
 }
 
-// mergeGateHead is the head of the open pull request number that a job's run
-// left. It applies when the job's pipeline has a merge gate run to judge it. It
-// is empty when the pipeline has none. It is also empty when the forge names no
-// head the merge gate run can check out: the pull request then waits for a
-// person.
 func (e *Engine) mergeGateHead(ctx context.Context, fac *factory.Factory, job jobstore.Job, number int) (string, error) {
 	if fac == nil {
 		return "", nil
@@ -51,16 +46,10 @@ func (e *Engine) mergeGateHead(ctx context.Context, fac *factory.Factory, job jo
 	return pull.HeadSHA, nil
 }
 
-// handedOverShip is the pull request a merge gate run handed over. It has the
-// merge rules of the pipeline's own `jidoka merge` step in place of the ones
-// the run reported. It is held unless it names head, the commit the run was
-// given to judge. It names head no matter what head the run reported. So a
-// commit that a person pushed while the run ran gets neither a merge nor a PR
-// Steward run.
-//
-// It is nil when the run handed nothing over or the pipeline has no merge step.
-// A container runner reports its own result, so only the factory says whether
-// and how a pipeline merges.
+// handedOverShip takes the merge rules from the pipeline's own `jidoka merge`
+// step, because a container runner reports its own result. It names head, not
+// the head the run reported. So a commit pushed while the run ran gets neither
+// a merge nor a PR Steward run.
 func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv1.Ship, head string) *runnerv1.Ship {
 	if reported == nil || fac == nil {
 		return nil
@@ -104,12 +93,8 @@ func mergeGateOf(request runnerv1.Ship) *jobs.MergeGate {
 	}
 }
 
-// replayPR is the number of the pull request that merged the work of the job an
-// eval job replays. Only the eval job's merge gate run gets it, because that
-// run copies the tests the pull request added onto the eval job's work. Any
-// other run gets 0, so the agent an eval tries never learns where the change it
-// is meant to make is. It is 0 when the replayed job's pull request did not
-// merge or the job is gone.
+// replayPR gives 0 to any run but the eval job's merge gate run. So the agent
+// an eval tries never learns where the change it is meant to make is.
 func (e *Engine) replayPR(ctx context.Context, job jobstore.Job, run runstore.Run) (int, error) {
 	if !job.Eval || run.Head == "" {
 		return 0, nil

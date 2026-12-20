@@ -15,13 +15,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// Aged picks the finished runs a retention rule reaches. Those are the runs
-// that ended more than Age ago, unless their job is protected or has a queued
-// or running run.
 type Aged struct {
-	Age time.Duration
-	// ProtectedJobs keep all their runs' data, such as the jobs still working
-	// or waiting at a gate.
+	Age           time.Duration
 	ProtectedJobs []string
 }
 
@@ -31,8 +26,8 @@ type Pruned struct {
 	Progress       int64
 }
 
-// PruneBlobs keeps the runs and their stages. No run resumes from the blobs it
-// deletes, so the caller need not hold the jobs' rows.
+// No run resumes from the blobs that PruneBlobs deletes, so the caller need not
+// hold the jobs' rows.
 func (s *Store) PruneBlobs(ctx context.Context, tx *sql.Tx, aged Aged) (Pruned, error) {
 	protected, err := names(aged.ProtectedJobs)
 	if err != nil {
@@ -53,27 +48,15 @@ func (s *Store) PruneBlobs(ctx context.Context, tx *sql.Tx, aged Aged) (Pruned, 
 	return pruned, err
 }
 
-// CompactedOutputBytes bounds what a step's output keeps once it is compacted.
 const CompactedOutputBytes = 16 << 10
 
 // markerRoom is the part of CompactedOutputBytes left for the line that says
 // how much output was dropped, which is never longer.
 const markerRoom = 128
 
-// CompactOutput compacts the output of up to limit aged runs, inside the
-// caller's transaction tx. It marks each run compacted so no later call reads
-// it again. Process output is most of what a run leaves behind, and the end of
-// a step's output is where it says how it ended. So each step's output becomes
-// one process.output event, in the place of the step's first. The event holds
-// all of the output when it fits in CompactedOutputBytes. Otherwise it holds a
-// line that says how much was dropped, and then as much of its end as fits.
-//
-// A step whose output is one such event already is left as it is, so compacting
-// a run again changes nothing. Every other event stays, so a step still shows
-// where it started and ended.
-//
-// It returns how many runs it took, so the caller can call again while it took
-// limit, and how many of them it changed.
+// CompactOutput keeps the end of each step's output, since that is where the
+// step says how it ended. Compacting a run again changes nothing. The caller
+// calls again while took equals limit.
 func (s *Store) CompactOutput(ctx context.Context, tx *sql.Tx, aged Aged, limit int) (took int, changed int64, err error) {
 	protected, err := names(aged.ProtectedJobs)
 	if err != nil {
@@ -159,13 +142,10 @@ func printed(event runnerv1.RunEvent) ([]byte, bool) {
 }
 
 type stepOutput struct {
-	// events are the sequences of its output events, in order.
 	events []int64
-	// at is the time of its first output event.
-	at string
-	// size is how many bytes it printed, and tail the last of them.
-	size int64
-	tail []byte
+	at     string
+	size   int64
+	tail   []byte
 }
 
 func (o *stepOutput) add(sequence int64, at string, data []byte) {
@@ -223,11 +203,9 @@ type ExpiredCheckpoint struct {
 	JobID string
 }
 
-// ExpiredCheckpoints lists the checkpoints of runs that ended more than age
-// ago, whose job has no queued or running run, inside the caller's transaction
-// tx. It is only where to look. The job's owner says whether a job will still
-// resume from one, after it holds the job's row. The list is stale as soon as
-// it is read. Pass the runs that are still free to DeleteCheckpoints.
+// ExpiredCheckpoints is only where to look: the list is stale as soon as it is
+// read. The job's owner checks each job under its row lock and passes the runs
+// that are still free to DeleteCheckpoints.
 func (s *Store) ExpiredCheckpoints(ctx context.Context, tx *sql.Tx, age time.Duration) ([]ExpiredCheckpoint, error) {
 	rows, err := s.bind(tx).ListExpiredCheckpoints(ctx, sqlitedb.ListExpiredCheckpointsParams{Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(s.now().Add(-age))})
 	if err != nil {

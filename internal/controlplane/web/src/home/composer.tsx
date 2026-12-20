@@ -21,14 +21,10 @@ import { automationName } from "./home";
 
 const promptId = "home-prompt";
 
-// A start that cannot go ahead focuses the first control with an error.
 const fieldID = (key: string) => key === "prompt" ? promptId : `new-job-input-${key.slice("input:".length)}`;
 
 const isSubmitShortcut = (event: KeyboardEvent) => event.key === "Enter" && (event.metaKey || event.ctrlKey);
 
-// ComposerForm starts a job through the same draft as New job. Save as
-// automation keeps the same fields, to run again by hand or on a schedule set
-// later.
 function ComposerForm({ options }: { options: RunOptions }) {
   const draft = useJobDraft(options);
   const { repo, pipeline, harness, model, effort, advisor, prompt, inputs, declaredInputs, onlineHarnesses, errors, pending } = draft;

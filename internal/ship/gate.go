@@ -160,13 +160,9 @@ func isGateApprovalHeading(heading string) bool {
 	return heading == gateHeadingAutoMerge || heading == gateHeadingApprovedOpen
 }
 
-// shouldCommentGate reports whether Merge should post nextComment on a pull
-// request that already has comments. Once the latest visible merge-gate
-// comment approved the PR with the same approval outcome, further approved runs
-// (such as PR Steward conflict-resolution retries) stop commenting. A change in
-// outcome still posts, such as an approval downgraded to human review or a held
-// PR upgraded to approved. Merge skips a duplicate comment for the same commit
-// and outcome.
+// Once the latest visible merge-gate comment approved the PR with the same
+// outcome, further approved runs stop commenting. A change in outcome still
+// posts. A duplicate comment for the same commit and outcome is skipped.
 func shouldCommentGate(comments []forge.PRComment, nextComment, head string) bool {
 	var latestBody, latestHeading string
 	for i := len(comments) - 1; i >= 0; i-- {
@@ -202,8 +198,7 @@ func postedBody(body string) string {
 	return strings.TrimSpace(forge.Mark(strings.ReplaceAll(strings.TrimSpace(body), "\r\n", "\n")))
 }
 
-// GateLabel names the outcome so teams can count gate results weekly. color is
-// hex, without #.
+// color is hex, without #.
 func GateLabel(gate Gate, willAutoMerge bool, autoMergeEnabled bool) (name, color, description string) {
 	switch {
 	case gate.Tripwire:

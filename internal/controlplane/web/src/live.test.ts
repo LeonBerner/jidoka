@@ -8,7 +8,6 @@ import * as c from "./test-fixtures";
 const { IdentityService, InsightsService, JobService, RunnerService, RunService, SetupService, JobState, JobListView, RunState } = c;
 const now = new Date().toISOString();
 
-// A test changes jobs as the control plane would.
 function install(jobs: c.Job[], details: Record<string, c.GetJobResponse> = {}) {
   return mockApi()
     .on(IdentityService.method.getAuthStatus, () => c.authStatus())
@@ -30,7 +29,6 @@ const group = (name: string) => queryAll(`[data-job-group="${name}"] [data-job-r
 const watchJobs = (api: Api) => api.streams(JobService.method.watchJobs);
 const watchJob = (api: Api) => api.streams(JobService.method.watchJob);
 
-// quiet is the time it takes until the app read everything it was told about.
 const quiet = () => new Promise(resolve => setTimeout(resolve, 400));
 
 test("a change to a job reaches the jobs list in a second, with no poll, and the row shows its new state", async () => {
@@ -60,7 +58,6 @@ test("the first message of a stream reads again what the stream covers", async (
   const reads = () => listed(api).length;
   const before = reads();
 
-  // The job started between the list's read and the stream's first message.
   jobs[0] = job("j_1", "Center the toasts", JobState.RUNNING);
   watchJobs(api)[0].push({});
   await eventually(() => expect(group("on_the_line")).toStrictEqual(["running Center the toasts"]));
@@ -77,7 +74,6 @@ test("a burst of changes to one job, heard on both streams, is read once", async
   const reads = () => api.calls(JobService.method.getJob).length;
   const before = reads();
 
-  // The job's own stream and the app's both say so, three times.
   for (let i = 1n; i <= 3n; i++) {
     watchJobs(api)[0].push({ jobId: "j_parent" });
     watchJob(api)[0].push({ seq: i, event: { seq: i, type: "job.updated" } });
@@ -104,7 +100,6 @@ test("a change to a child or a parent reads the job that mentions it, and no oth
   watchJobs(api)[0].push({ jobId: "j_child" });
   await eventually(() => expect(reads("j_parent"), "the parent shows its child's state").toBe(before + 1));
 
-  // A job the page does not mention is not read, no matter how often it changes.
   watchJobs(api)[0].push({ jobId: "j_elsewhere" });
   await quiet();
   expect(reads("j_parent")).toBe(before + 1);
@@ -190,7 +185,6 @@ test("after a stream breaks, the job's stream opens again from the last event it
   await pass(1);
   expect(opened(), "then it carries on from the last event, so none is missed or seen twice").toStrictEqual([{ jobId: "j_1" }, { jobId: "j_1", sinceSeq: "7" }]);
 
-  // A stream that fails before it says anything waits twice as long, and again, up to half a minute.
   const waits: number[] = [];
   for (let attempt = 1; attempt <= 7; attempt++) {
     watchJob(api).at(-1)?.fail("unavailable", "still down");
@@ -206,7 +200,6 @@ test("after a stream breaks, the job's stream opens again from the last event it
   expect(waits, "the pause doubles, and stops at half a minute").toStrictEqual([2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000]);
   expect(opened().every(wire => wire.sinceSeq === undefined || wire.sinceSeq === "7"), "every try starts after the same event").toBe(true);
 
-  // A message that comes through ends the run of failures, and the pause starts over.
   watchJob(api).at(-1)?.push({ seq: 7n });
   await pass(0);
   watchJob(api).at(-1)?.end();

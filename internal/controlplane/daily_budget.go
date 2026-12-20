@@ -16,10 +16,6 @@ import (
 
 var errConfigProjectDailyBudget = errors.New("this repository is listed in config.yaml; set daily_budget under projects there")
 
-// dailyBudgets is what job's project and the automation that started it may
-// spend in a UTC day. As with caps, config.yaml decides for the repositories it
-// lists, and Settings for those added in the web app. An automation that no
-// longer exists has no daily budget.
 func (s *Server) dailyBudgets(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error) {
 	if project, err = s.projectDailyBudget(ctx, job.Repo); err != nil {
 		return nil, nil, err

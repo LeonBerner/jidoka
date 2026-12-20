@@ -397,9 +397,6 @@ func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, actio
 	s.audit(callRequest(ctx, request), action, id, caller.Name, target, "succeeded", append([]slog.Attr{slog.Bool("api", true), slog.String("method", caller.AuthMethod)}, extra...)...)
 }
 
-// A Connect handler is not given the HTTP request itself. callRequest stands
-// in for it with what the session, cookie and audit helpers read: its address,
-// headers and context.
 func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request {
 	r := (&http.Request{Method: request.HTTPMethod(), RemoteAddr: request.Peer().Addr, Header: request.Header()}).WithContext(ctx)
 	if viaTLS, _ := ctx.Value(viaTLSKey{}).(bool); viaTLS {
@@ -408,8 +405,6 @@ func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request 
 	return r
 }
 
-// The job runs from its first step, or from fromStep when the latest run saved
-// a checkpoint to resume from.
 func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, fromStep string, allowHeldPush bool, budget *runnerv1.Budget) (jobstore.Job, error) {
 	if fromStep == "" && allowHeldPush {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
@@ -448,12 +443,8 @@ func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, FromStep: fromStep, AllowHeldPush: allowHeldPush, Budget: budget})
 }
 
-// maxReplyBytes is a few paragraphs, a small part of the log a run reads
-// (jobstore.MaxLogBytes).
 const maxReplyBytes = 4 << 10
 
-// An eval job replays another, so a note from a person would spoil the
-// comparison.
 func (s *Server) replyJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, message string) (jobstore.Job, error) {
 	message = strings.TrimSpace(message)
 	switch {
@@ -493,8 +484,6 @@ func anyRunning(history []runstore.Run) bool {
 	return false
 }
 
-// members names the team members by ID, as mergers does, to say who merged the
-// pull request.
 func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
 	job := &jidokav1.Job{
 		Id:         record.ID,
@@ -557,8 +546,6 @@ func mergedBy(job jobs.Job, members map[string]string) string {
 	return ""
 }
 
-// mergers reads the team only when a member merged one of the pull requests
-// from Jidoka.
 func (s *Server) mergers(ctx context.Context, records ...jobstore.Job) (map[string]string, error) {
 	if !slices.ContainsFunc(records, func(record jobstore.Job) bool { return record.MergedByUser != "" }) {
 		return nil, nil
@@ -570,9 +557,6 @@ func (s *Server) mergers(ctx context.Context, records ...jobstore.Job) (map[stri
 	return memberNames(users), nil
 }
 
-// memberNames names each team member by ID as the API names them: their
-// GitHub login, or their email when they have none. Both are read now, so a
-// member who changed theirs shows the one they have.
 func memberNames(users []identity.User) map[string]string {
 	names := make(map[string]string, len(users))
 	for _, user := range users {
@@ -651,8 +635,7 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 	return message
 }
 
-// toolRepeats are the repeats of a step's agents, at most
-// runnerv1.MaxToolRepeats of each, as the runner's report is untrusted.
+// The runner's report is untrusted.
 func toolRepeats(agents []runnerv1.Agent) []*jidokav1.ToolRepeat {
 	var repeats []*jidokav1.ToolRepeat
 	for _, agent := range agents {
@@ -663,7 +646,6 @@ func toolRepeats(agents []runnerv1.Agent) []*jidokav1.ToolRepeat {
 	return repeats
 }
 
-// Zero is unset.
 func millis(milliseconds int64) *durationpb.Duration {
 	if milliseconds <= 0 {
 		return nil
@@ -693,8 +675,6 @@ func pipelineSteps(steps []stepView) []*jidokav1.PipelineStep {
 	return message
 }
 
-// deliveryMessage gives nil for a row that arrived. A row with a delivery time
-// and an error was dropped as permanent.
 func deliveryMessage(d jobstore.Delivery) *jidokav1.Delivery {
 	givenUp := d.DeliveredAt != nil && d.LastError != ""
 	if d.DeliveredAt != nil && !givenUp {

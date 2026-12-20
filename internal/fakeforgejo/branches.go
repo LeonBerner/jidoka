@@ -36,7 +36,6 @@ func (s *Server) deleteBranch(w http.ResponseWriter, r *http.Request, repo *Repo
 	}
 }
 
-// A repository with no Remote has every branch that was not deleted.
 func (repo *Repo) hasBranch(branch string) bool {
 	if repo.Remote != "" {
 		return repo.revParse(branch) != ""

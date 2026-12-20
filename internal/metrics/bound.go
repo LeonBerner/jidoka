@@ -5,19 +5,10 @@ import (
 	"unicode"
 )
 
-// Other is the value a Bound gives in place of one it does not take.
 const Other = "other"
 
-// maxValueLength is the longest value a Bound takes. A name longer than this
-// is not one an operator wrote to read on a chart.
 const maxValueLength = 64
 
-// Bound caps how many values a label takes. It is for a label whose values
-// come from a factory file or a runner's report rather than from Jidoka's
-// code. It takes the first values it is given, up to its limit, and gives Other
-// for any value after those. So a mistake or a runner that lies cannot add
-// series without end. A value that is empty, too long or holds anything but letters,
-// digits and a few marks is Other too. A Bound is safe for concurrent use.
 type Bound struct {
 	limit int
 	mu    sync.Mutex
@@ -28,7 +19,6 @@ func NewBound(limit int) *Bound {
 	return &Bound{limit: limit, taken: map[string]bool{}}
 }
 
-// Of is value, when the Bound takes it, and otherwise Other.
 func (b *Bound) Of(value string) string {
 	if !plain(value) {
 		return Other
@@ -45,7 +35,6 @@ func (b *Bound) Of(value string) string {
 	return value
 }
 
-// plain says a value is one a chart can show as it is.
 func plain(value string) bool {
 	if value == "" || len(value) > maxValueLength || value == Other {
 		return false

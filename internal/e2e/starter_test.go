@@ -13,8 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// startFromTheWebApp starts a job on repo as the web app does for a member who
-// signed in: with their session's cookie and no token.
 func (s *system) startFromTheWebApp(t *testing.T, member identity.User, repo string) string {
 	t.Helper()
 	secret, _, err := s.people.CreateUserSession(t.Context(), member.ID, "browser", "127.0.0.1")
@@ -34,7 +32,6 @@ func (s *system) startFromTheWebApp(t *testing.T, member identity.User, repo str
 	return response.Msg.Job.Id
 }
 
-// A job a member starts from the web app names, co-credits and assigns them.
 func TestAGitHubPullRequestNamesWhoStartedItsJob(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	ana, err := s.people.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "11", Login: "ana", PrimaryEmail: "ana@personal.example.test", VerifiedEmails: []string{"ana@personal.example.test"}}, "github-id:11", "")
@@ -72,7 +69,6 @@ func TestAForgejoPullRequestNamesWhoStartedItsJob(t *testing.T) {
 	wantCredit(t, app.Remote, job.Branch(), "ana <ana@"+fakeforgejo.NoReplyDomain+">")
 }
 
-// A token made on the host acts for no person, so nothing names one.
 func TestAPullRequestNamesNobodyWhenNoPersonStartedItsJob(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	job := s.waitForState(t, s.runOn(t, "ui-1", "owner/repo"), jobs.Done)
@@ -82,7 +78,6 @@ func TestAPullRequestNamesNobodyWhenNoPersonStartedItsJob(t *testing.T) {
 	wantCredit(t, s.remote, job.Branch(), "")
 }
 
-// wantCredit checks the co-authors of every commit of the branch beyond main.
 func wantCredit(t *testing.T, remote, branch, want string) {
 	t.Helper()
 	commits := strings.Fields(git(t, remote, "rev-list", "main.."+branch))

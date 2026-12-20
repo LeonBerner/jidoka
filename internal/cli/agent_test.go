@@ -97,10 +97,6 @@ func TestAgentListsTheSkillsAfterTheRulesInEveryHarness(t *testing.T) {
 	}
 }
 
-// An agent's context is its instructions, the router skill and the
-// repository's CLAUDE.md and AGENTS.md. jidoka agent records an estimate of it,
-// four bytes a token, with the agent, and a CLAUDE.md linked to AGENTS.md counts
-// once.
 func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
 	control, workspace, bin := t.TempDir(), t.TempDir(), t.TempDir()
 	router := "---\nname: core\ndescription: Read first.\n---\n" + strings.Repeat("Pick a playbook.\n", 50)
@@ -153,9 +149,6 @@ func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
 	}
 }
 
-// A script holds the token that writes, for jidoka push and jidoka pr open. The
-// agent that it starts with jidoka agent gets the one that only reads. Without
-// one, the agent keeps the step's token.
 func TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads(t *testing.T) {
 	for _, test := range []struct {
 		name  string
@@ -283,9 +276,6 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 	}
 }
 
-// TestJidokaAgentHelper lets TestRunnerShellScriptsRespectHarnessAndModelOverrides
-// invoke the real jidoka CLI from inside shell scripts without building a
-// separate binary.
 func TestJidokaAgentHelper(t *testing.T) {
 	if os.Getenv("JIDOKA_TEST_CLI") != "1" {
 		return
@@ -319,7 +309,6 @@ fi
 exec env JIDOKA_TEST_CLI=1 %q -test.run=^TestJidokaAgentHelper$ -- "$@"
 `, testBinary))
 
-	// Fake agy writes review.json when reviewing, as the review agent does.
 	writeBin("agy", fmt.Sprintf(`#!/bin/sh
 model=""
 prev=""
@@ -364,10 +353,9 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		Vars:       map[string]string{"repo": "owner/repo"},
 		Prompt:     "Add feature X.",
 		Files: map[string]string{
-			"agents/review.md":  "---\nharness: claude\n---\nReview the branch.\n",
-			"agents/revise.md":  "---\nharness: claude\n---\nAddress the review.\n",
-			"agents/publish.md": "---\nharness: claude\n---\nOpen a PR.\n",
-			// Shell scripts matching examples/factory/scripts/{review,revise,publish}.sh.
+			"agents/review.md":   "---\nharness: claude\n---\nReview the branch.\n",
+			"agents/revise.md":   "---\nharness: claude\n---\nAddress the review.\n",
+			"agents/publish.md":  "---\nharness: claude\n---\nOpen a PR.\n",
 			"scripts/review.sh":  "#!/bin/sh\nset -e\nrm -f \"$JIDOKA_DIR/review.json\"\njidoka agent review\njidoka verdict\n",
 			"scripts/revise.sh":  "#!/bin/sh\nset -e\n[ \"$(jidoka verdict)\" = revision_needed ] || exit 0\njidoka agent revise\nmv \"$JIDOKA_DIR/review.json\" \"$JIDOKA_DIR/first-review.json\"\njidoka agent review\njidoka verdict\n",
 			"scripts/publish.sh": "#!/bin/sh\nset -e\njidoka push\njidoka agent publish\n",
@@ -470,8 +458,6 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 	}
 }
 
-// named keeps who ran. It checks that each agent says when it started and ended,
-// which the tests that call it do not compare.
 func named(t *testing.T, agents []runnerv1.Agent) []runnerv1.Agent {
 	t.Helper()
 	names := make([]runnerv1.Agent, len(agents))
@@ -484,9 +470,6 @@ func named(t *testing.T, agents []runnerv1.Agent) []runnerv1.Agent {
 	return names
 }
 
-// pathWithoutACP is PATH without the directories that hold claude-agent-acp,
-// so a step runs the fake claude on PATH, not Claude Code through its ACP
-// adapter.
 func pathWithoutACP() string {
 	var kept []string
 	for _, directory := range filepath.SplitList(os.Getenv("PATH")) {

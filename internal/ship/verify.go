@@ -26,8 +26,6 @@ const (
 	// CheckPass means the check's command passed and the check describes
 	// the code it covers.
 	CheckPass Result = "pass"
-	// CheckFail means the check's command failed, or the check could not be
-	// read or run.
 	CheckFail Result = "fail"
 	// CheckDrift means the check's command passed, but code it covers changed
 	// after its sync_commit and the change did not update the check.
@@ -45,8 +43,6 @@ type Verification struct {
 	Checks []CheckReport `json:"checks"`
 }
 
-// Shell runs a check's command in the workspace, from the repository's root,
-// and returns an error when it fails.
 type Shell func(ctx context.Context, command string) error
 
 type VerifyOptions struct {
@@ -152,8 +148,7 @@ func verifyCheck(ctx context.Context, options VerifyOptions, name, base, from, h
 	return CheckReport{Name: name, Result: CheckPass}, true
 }
 
-// driftOf says how check drifted from the code it covers, or "" when it did
-// not. A check drifted when code it covers is not what it was at the check's
+// A check drifted when code it covers is not what it was at the check's
 // sync_commit, and the change did not update the check.
 func driftOf(ctx context.Context, git Git, check FormalCheck, from, head string) (string, error) {
 	updated, err := gitOutput(ctx, git, "diff", "--name-only", from, head, "--", ":(top)"+VerifyDir+"/"+check.Name+"/")
@@ -203,7 +198,6 @@ func changedCovers(ctx context.Context, git Git, from, to string, covers []Cover
 	return changed, nil
 }
 
-// objectAt is "" when the commit has nothing at path.
 func objectAt(ctx context.Context, git Git, commit, path string) string {
 	id, err := gitOutput(ctx, git, "rev-parse", "--verify", "--quiet", commit+":"+path)
 	if err != nil {

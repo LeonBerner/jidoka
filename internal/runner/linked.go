@@ -7,10 +7,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// linkedJobs reads the control file of a trigger step with from: the linked
-// jobs an earlier step asked for. A file that is missing, is not valid or holds
-// more entries than the step allows fails the step. The control plane checks
-// each entry again, since a step wrote it.
 func linkedJobs(control string, step runnerv1.Step) (runnerv1.TriggerRequest, error) {
 	from := step.Trigger.From
 	if !runnerv1.ValidControlFileName(from) {
@@ -30,9 +26,6 @@ func linkedJobs(control string, step runnerv1.Step) (runnerv1.TriggerRequest, er
 	return runnerv1.TriggerRequest{Step: step.Name, Jobs: jobs}, nil
 }
 
-// linkedIntent is what a trigger step with from prints. It holds each job it
-// asks for, and under it the jobs it starts when its pull request opens or
-// merges.
 func linkedIntent(from string, jobs []runnerv1.LinkedJob) string {
 	if len(jobs) == 0 {
 		return fmt.Sprintf("%s lists no jobs, so this step starts none", from)
@@ -61,8 +54,6 @@ func linkedLines(lines []string, jobs []runnerv1.LinkedJob, indent string) []str
 	return lines
 }
 
-// linkedJobFiles are the control files the trigger steps of a run read. A
-// checkpoint keeps them, so that a run resumed after a gate still has them.
 func linkedJobFiles(steps []runnerv1.Step) []string {
 	var files []string
 	for _, step := range steps {

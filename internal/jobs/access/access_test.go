@@ -72,8 +72,6 @@ func newFixture() *fixture {
 	return f
 }
 
-// Everyone who may not write is refused with the reason, and each refusal is
-// told once.
 func TestCheckLetsThroughOnlyWhoMayWrite(t *testing.T) {
 	for _, test := range []struct {
 		name      string
@@ -123,8 +121,6 @@ func TestCheckLetsThroughOnlyWhoMayWrite(t *testing.T) {
 	}
 }
 
-// No answer from the forge is a refusal, and only one that may pass is worth
-// asking again.
 func TestNoAnswerFromTheForgeIsARefusal(t *testing.T) {
 	for kind, transient := range map[forge.ErrorKind]bool{forge.Transient: true, forge.RateLimited: true, forge.Permanent: false, forge.NotFound: false} {
 		f := newFixture()
@@ -166,8 +162,6 @@ func TestSenderIsTheLinkedMemberOrAnAllowedApp(t *testing.T) {
 	}
 }
 
-// A schedule asks every half minute, so its refusal is told once an hour, and
-// what differs is told apart.
 func TestARepeatedRefusalIsToldOnceAnHour(t *testing.T) {
 	f := newFixture()
 	ask := func(target string, repeats bool) {
@@ -188,8 +182,6 @@ func TestARepeatedRefusalIsToldOnceAnHour(t *testing.T) {
 	}
 }
 
-// A person is named by the login their account has now, and nobody is named in
-// place of someone who has none.
 func TestCreditNamesOnlyALinkedMember(t *testing.T) {
 	f := newFixture()
 	f.forge.SetAccount(forge.Account{ID: "1", Login: "writer-renamed"})
@@ -211,7 +203,6 @@ func TestCreditNamesOnlyALinkedMember(t *testing.T) {
 			t.Errorf("%q = %+v, %+v, %v; want nobody", nobody, account, credit, err)
 		}
 	}
-	// The forge no longer has reader's account.
 	if credit, err := f.Credit(t.Context(), jobs.ActsForUser("reader"), "owner/repo"); err != nil || credit != (forge.Identity{}) {
 		t.Errorf("reader = %+v, %v; want nobody", credit, err)
 	}
@@ -220,8 +211,6 @@ func TestCreditNamesOnlyALinkedMember(t *testing.T) {
 	}
 }
 
-// A job whose project has a home repository asks to read it, which needs no
-// write access.
 func TestReadingNeedsOnlyReadAccess(t *testing.T) {
 	f := newFixture()
 	for actsFor, want := range map[jobs.ActsFor]string{

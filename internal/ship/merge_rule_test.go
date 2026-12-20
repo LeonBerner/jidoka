@@ -27,8 +27,6 @@ const (
 	stewardRule = "PR Steward never overwrites a commit a person pushed"
 )
 
-// A head is named for who made it: the review, Jidoka's branch update n, or a
-// person's push n.
 const reviewed = "reviewed"
 
 func updateHead(n int) string { return fmt.Sprintf("update%d", n) }
@@ -70,30 +68,24 @@ func (c checks) list() []forge.Check {
 	return nil
 }
 
-// passedWith reports whether every check in c passed and every check in seen
-// is among them. Each set of names holds the one before it.
 func (c checks) passedWith(seen checks) bool {
 	registered := func(c checks) int { return min(int(c), 2) }
 	return c != testRunning && c != testFailed && registered(c) >= registered(seen)
 }
 
-// pull is the pull request as the fake forge holds it between looks.
 type pull struct {
 	head    string
 	checks  checks
 	merge   forge.MergeState
 	updates int
-	// landing is set from a branch update until the forge shows its head.
 	landing bool
 	// seen are the checks on the head the last branch update replaced.
 	seen    checks
 	pushes  int
 	parents [2]string
-	// patch is the forge's diff of the head against the base.
-	patch string
+	patch   string
 }
 
-// baseHead is the base branch's head, which a branch update merges in.
 const baseHead = "base"
 
 // push has a person push a commit on top of the branch. The commit leaves the
@@ -184,8 +176,8 @@ type mergeCall struct {
 	merged bool
 }
 
-// fakePull is the forge for one look. Diff, Merge and UpdateBranch answer from
-// script, in the order the look calls them, so the search can try each answer.
+// Diff, Merge and UpdateBranch answer from script, in the order the look calls
+// them, so the search can try each answer.
 type fakePull struct {
 	pull
 	script []int
@@ -297,9 +289,6 @@ func (f *fakePull) describe(look Look) string {
 	return text
 }
 
-// node is one state of the search. It holds the pull request and the watch
-// that the control plane keeps. It also holds the time of the look that left
-// them, and how they came about.
 type node struct {
 	pull  pull
 	watch Watch
@@ -336,8 +325,6 @@ type observed struct {
 	trace  []string
 }
 
-// explore looks at the pull request from watch in every state the search
-// reaches, and calls visit with each look. It returns how many looks it took.
 func explore(t *testing.T, watch Watch, visit func(observed)) int {
 	t.Helper()
 	start := node{pull: pull{head: reviewed, merge: forge.MergeReady, patch: codeEdit}, watch: watch, now: watch.Since}
@@ -441,7 +428,6 @@ type root struct{ hold, head string }
 
 var handedOverAt = time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 
-// roots groups the hand-offs by the watch each starts, in a fixed order.
 func roots(all []handOff) ([]root, map[root][]handOff) {
 	byRoot := map[root][]handOff{}
 	for _, h := range all {
@@ -602,8 +588,6 @@ func TestMergeRuleOffersPRStewardOnlyAHeadJidokaMayMerge(t *testing.T) {
 	t.Logf("%d looks", looks)
 }
 
-// The fix run PR Steward queues pushes with Push. A push without force is
-// refused when a person pushed after the run's checkout, so their commit stays.
 func requireAPushWithoutForce(t *testing.T) {
 	t.Helper()
 	var args []string

@@ -24,9 +24,6 @@ import { RunsChart } from "./runs-chart";
 const rangeOptions = ranges.map(days => ({ value: days, label: `${days} days` }));
 const longestRange = ranges[ranges.length - 1];
 
-// useInsights also reads twice the range, to know the days before it. Both are
-// read again when a job changes (live.ts). A change of range or project keeps
-// the last numbers on screen, marked as updating, until the new ones arrive.
 function useInsights(days: Range, project: string) {
   const wide = widerDays(days);
   const options = { placeholderData: keepPreviousData, select: statsView };
@@ -51,7 +48,6 @@ export function InsightsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const [days, setDays] = useState<Range>(firstRange);
   const [project, setProject] = useState("");
   const { stats, view, error, updating, retry, retrying } = useInsights(days, project);
-  // The setup is an admin's to read. Without it the rows leave out auto-merge.
   const setup = useQuery(SetupService.method.getSetup, {}, { enabled: role === UserRole.ADMIN });
   const verdicts = stats ? agreementRows(stats, setup.data?.setup?.projects) : [];
   const loading = !view && !error;
@@ -96,8 +92,6 @@ export function InsightsPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   </div>;
 }
 
-// While they load, each figure keeps its label and holds its place, so the row
-// does not move when they arrive.
 function Figures({ view }: { view?: InsightsView }) {
   const line = "h-(--text-xs--line-height)";
   return <StatGrid label="Figures">
@@ -111,9 +105,6 @@ function Figures({ view }: { view?: InsightsView }) {
   </StatGrid>;
 }
 
-// A workspace with no jobs yet gets the action that starts one. A range or
-// project that matched nothing gets the way back to every project over the
-// longest range.
 function InsightsEmpty({ kind, project, days, canRun, onReset }: { kind: Empty; project: string; days: Range; canRun: boolean; onReset: () => void }) {
   if (kind === "workspace") {
     return <EmptyState title="No jobs yet" figure="jobs"

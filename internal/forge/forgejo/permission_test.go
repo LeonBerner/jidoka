@@ -29,8 +29,6 @@ func TestPermissionNeverAsksWhatOnlyAnAdminMayAsk(t *testing.T) {
 	}
 }
 
-// Issues can be assigned to people who may not write code, and only the
-// teams they are in tell them from those who may.
 func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 	server, app := newServer(t)
 	people := map[string]int64{}
@@ -48,12 +46,9 @@ func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 		app.Collaborators = map[int64]string{people["given"]: "write"}
 		app.Teams = []fakeforgejo.Team{
 			{ID: 1, Name: "Owners", Units: units("owner", "owner", "owner"), Members: in("owner")},
-			// Forgejo sums this team up as read.
 			{ID: 2, Name: "devs", Units: units("write", "read", "read"), Members: in("jidoka", "dev", "lead")},
-			// And this one as write.
 			{ID: 3, Name: "triage", Units: units("none", "write", "none"), Members: in("jidoka", "triager")},
 			{ID: 4, Name: "readers", Units: units("read", "read", "read"), Members: in("jidoka", "reader", "lead")},
-			// No one can be assigned for being in this team, so it is not read.
 			{ID: 5, Name: "wiki", Units: units("none", "read", "none"), Members: in("outsider")},
 		}
 	})
@@ -69,8 +64,6 @@ func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 	}
 }
 
-// A team the bot cannot see into may be why someone can be assigned. So no
-// one who can be assigned counts as a writer until the bot can see into it.
 func TestPermissionFailsWhileATeamThatMattersIsHidden(t *testing.T) {
 	server, app := newServer(t)
 	dev, outsider := server.AddAccount("dev"), server.AddAccount("outsider")
@@ -87,7 +80,6 @@ func TestPermissionFailsWhileATeamThatMattersIsHidden(t *testing.T) {
 	if !forge.IsPermanent(err) || got != "" || !strings.Contains(err.Error(), "team readers: add jidoka to that team on forgejo.test") {
 		t.Fatalf("Permission = %q, %v; want a permanent failure that says how to fix it", got, err)
 	}
-	// Someone issues cannot be assigned to is no writer, whoever is in it.
 	if got, err := permission(outsider); err != nil || got != forge.PermissionRead {
 		t.Fatalf("Permission of an outsider on a public repository = %q, %v; want read", got, err)
 	}

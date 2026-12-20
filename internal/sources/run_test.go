@@ -193,7 +193,6 @@ steps:
 		})
 	}
 
-	// Optional input not inherited by any required downstream input still allows "".
 	tk, created, err := intake.Run(t.Context(), RunRequest{
 		Key:      "empty-notes-ok",
 		Pipeline: "trigger-parent",

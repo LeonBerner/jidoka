@@ -25,7 +25,6 @@ function Glance({ id, title, href, link, loading, error, children }: { id: strin
   </section>;
 }
 
-// title is a fuller form of the value, for a tooltip.
 type FigureRow = [term: ReactNode, value: ReactNode, title?: string];
 
 function Figures({ label, rows }: { label: string; rows: FigureRow[] }) {

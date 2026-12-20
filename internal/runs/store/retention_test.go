@@ -21,9 +21,6 @@ type printingStep struct {
 	chunks []string
 }
 
-// interleaved is a step that prints size bytes of numbered lines in chunks of
-// about 4 KiB. It prints them on stdout and stderr in turn, as a runner reads
-// them off its pipes.
 func interleaved(name, line string, size int) printingStep {
 	var all strings.Builder
 	for i := 0; all.Len() < size; i++ {
@@ -94,8 +91,6 @@ func (f *fixture) events(runID string) []runnerv1.RunEvent {
 	}
 }
 
-// compact compacts the output of up to limit runs that ended a week ago or
-// earlier, and keeps the protected jobs' runs.
 func (f *fixture) compact(limit int, protected ...string) (took int, changed int64) {
 	f.t.Helper()
 	f.tx(func(tx *sql.Tx) (err error) {
@@ -105,8 +100,6 @@ func (f *fixture) compact(limit int, protected ...string) (took int, changed int
 	return took, changed
 }
 
-// stepOutputs is the output events of each step, as a reader groups them: a
-// step's events are the ones between its step.started and the next.
 func stepOutputs(events []runnerv1.RunEvent) map[string][]runnerv1.RunEvent {
 	steps := map[string][]runnerv1.RunEvent{}
 	step := ""
@@ -129,7 +122,6 @@ func decoded(t *testing.T, event runnerv1.RunEvent) string {
 	return string(data)
 }
 
-// lifecycle is every event of a run but its output.
 func lifecycle(events []runnerv1.RunEvent) []runnerv1.RunEvent {
 	var kept []runnerv1.RunEvent
 	for _, event := range events {
@@ -187,7 +179,6 @@ func TestCompactingARunKeepsTheEndOfEachStepsOutput(t *testing.T) {
 			t.Fatalf("%s marker = %q, want %q", step.name, marker, want)
 		}
 	}
-	// lint printed one short event, which is compact already.
 	if got, want := outputs["lint"][0], stepOutputs(before)["lint"][0]; got != want {
 		t.Fatalf("lint's output = %+v, want it untouched: %+v", got, want)
 	}
@@ -220,8 +211,6 @@ func TestCompactingLeavesProtectedBusyAndRecentRunsAlone(t *testing.T) {
 		kept[id] = f.events(id)
 	}
 
-	// A batch of one takes the oldest run, the next batch the other, and then
-	// none is left.
 	for i, want := range []int{1, 1, 0} {
 		if took, _ := f.compact(1, "protected"); took != want {
 			t.Fatalf("batch %d took %d runs, want %d", i, took, want)

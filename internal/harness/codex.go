@@ -10,7 +10,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// Codex runs OpenAI's Codex CLI with codex exec and reads its --json events.
 // Codex has no separate system prompt, so the instructions come first in the
 // message, then the task.
 type Codex struct{}
@@ -42,9 +41,8 @@ type codexEvent struct {
 			Path string `json:"path"`
 			Kind string `json:"kind"`
 		} `json:"changes"`
-		Server string `json:"server"`
-		Tool   string `json:"tool"`
-		// What a call sent and got back, which only repeats.go reads.
+		Server           string          `json:"server"`
+		Tool             string          `json:"tool"`
 		AggregatedOutput string          `json:"aggregated_output"`
 		Arguments        json.RawMessage `json:"arguments"`
 		Result           json.RawMessage `json:"result"`
@@ -68,8 +66,6 @@ func (Codex) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, 
 	return formatCodex(r, w, cwd, meter, time.Now)
 }
 
-// codexToolName names a tool call item, or returns "" for an item that is not
-// one. A tool in an MCP server is named as Claude Code names it.
 func codexToolName(e codexEvent) string {
 	switch e.Item.Type {
 	case "command_execution", "file_change", "web_search":
@@ -80,9 +76,8 @@ func codexToolName(e codexEvent) string {
 	return ""
 }
 
-// codexCall is what a tool call item sent and got back, to find repeated
-// calls. Codex reports no result of a file change or a web search, so their
-// result is nil.
+// Codex reports no result of a file change or a web search, so their result is
+// nil.
 func codexCall(e codexEvent) (input, result any) {
 	switch e.Item.Type {
 	case "command_execution":

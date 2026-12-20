@@ -22,9 +22,8 @@ type Automation struct {
 	Vars   map[string]string
 	Prompt string
 	Cron   *triggers.Cron
-	// Budget caps each of the automation's jobs in place of its pipeline's
-	// budget, unit by unit, and DailyBudget all its runs in a UTC day. Nil caps
-	// nothing.
+	// Budget replaces the pipeline's budget unit by unit. DailyBudget caps all
+	// the automation's runs in a UTC day.
 	Budget      *runnerv1.Budget
 	DailyBudget *runnerv1.Budget
 }

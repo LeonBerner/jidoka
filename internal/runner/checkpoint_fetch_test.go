@@ -14,10 +14,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// serveGitOverHTTPS serves bare as owner/repo.git over HTTPS with git
-// http-backend, to a client that sends basic auth x-access-token:token. It
-// returns the repository as a run names it and a file with the server's
-// certificate for GIT_SSL_CAINFO.
 func serveGitOverHTTPS(t *testing.T, bare, token string) (repository, caFile string) {
 	t.Helper()
 	runTestGit(t, bare, "config", "uploadpack.allowAnySHA1InWant", "true")
@@ -71,9 +67,6 @@ func runWithForgeToken(t *testing.T, request runnerv1.RunRequest, token, caFile 
 	return result, filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")
 }
 
-// pauseThenOrphanBase pauses a run at a gate after a commit on top of the
-// served repository's main. Then it force-pushes main, so the checkpoint's
-// pinned base is on no branch. It returns the checkpoint and its base.
 func pauseThenOrphanBase(t *testing.T, bare, repository, token, caFile string) (*runnerv1.Checkpoint, string) {
 	t.Helper()
 	probe := t.TempDir()

@@ -9,28 +9,21 @@ import (
 
 const MaxEventLineBytes = 1 << 20
 
-// Spool appends the events a run's sandbox writes to the run's events.jsonl,
-// which the runner SDK sends to the control plane. It keeps a line only when
-// it is a whole line of JSON whose sequence follows the last one kept. The
-// control plane refuses a gap for good, and the SDK stops at a line that is
-// not JSON. A step can write into its event log, so every connector writes
-// through a Spool. A line the stream lost leaves the spool behind, and CatchUp
-// fills it from the whole event log.
+// The control plane refuses a gap in the sequence for good, and the SDK stops at
+// a line that is not JSON. A step can write into its event log, so every
+// connector writes through a Spool.
 type Spool struct {
 	file      *os.File
 	lineLimit int
 	fileLimit int64
 	written   int64
 	last      int64
-	// partial is a line that the stream did not end yet.
-	partial []byte
+	partial   []byte
 	// skip drops the bytes up to the next newline: a new stream can start in
 	// the middle of a line.
-	skip bool
-	// behind says an event was lost and CatchUp can still bring it.
+	skip   bool
 	behind bool
-	// full says the spool reached a limit and takes no more.
-	full bool
+	full   bool
 }
 
 func OpenSpool(path string) (*Spool, error) {
@@ -44,7 +37,6 @@ func OpenSpool(path string) (*Spool, error) {
 	return &Spool{file: file, lineLimit: MaxEventLineBytes, fileLimit: MaxEventLogBytes}, nil
 }
 
-// Write takes every byte, so it never fails.
 func (s *Spool) Write(p []byte) (int, error) {
 	taken := len(p)
 	batch := make([]byte, 0, len(p))
@@ -75,15 +67,12 @@ func (s *Spool) Write(p []byte) (int, error) {
 	return taken, nil
 }
 
-// Restart drops a line a broken stream left unfinished.
 func (s *Spool) Restart() {
 	s.partial, s.skip, s.behind = nil, true, true
 }
 
 func (s *Spool) Behind() bool { return s.behind }
 
-// CatchUp appends the events of log, the whole event log in the sandbox, that
-// follow the last event kept.
 func (s *Spool) CatchUp(log []byte) {
 	s.behind = false
 	var batch []byte

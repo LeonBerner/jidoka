@@ -76,9 +76,7 @@ func latestCheckpoint(ctx context.Context, q queries, jobID string) (Resumable, 
 	return Resumable{RunID: latest.ID, Checkpoint: cp}, true, nil
 }
 
-// LatestCheckpoint returns a job's latest run and its saved checkpoint, when
-// that run failed, timed out or waited at a gate and saved one. The bool is
-// false when no new run can resume from it.
+// The bool is false when no new run can resume from the checkpoint.
 func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (Resumable, bool, error) {
 	return latestCheckpoint(ctx, s.pool, jobID)
 }

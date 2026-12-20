@@ -42,8 +42,6 @@ func TestAddTrailerKeepsTheTrailersAMessageHas(t *testing.T) {
 	}
 }
 
-// branchToPush is a clone whose branch has a commit on origin, and then one of
-// the job's, one somebody else made and a merge.
 func branchToPush(t *testing.T) (repo, pushed string) {
 	t.Helper()
 	root := t.TempDir()
@@ -90,8 +88,6 @@ func pushAs(t *testing.T, repo string, starter Starter) string {
 	return log.String()
 }
 
-// Only the job's own commits that the forge does not have yet name the starter.
-// What they change, who made them and when stay the same.
 func TestPushCreditsWhoStartedTheJob(t *testing.T) {
 	repo, pushed := branchToPush(t)
 	facts := func() string {
@@ -139,7 +135,6 @@ func TestPushLeavesCommitsAloneWhenNobodyKnownStartedTheJob(t *testing.T) {
 	}
 }
 
-// A changed commit would lose its signature, so a signed one is pushed as it is.
 func TestPushKeepsASignedCommit(t *testing.T) {
 	repo, _ := branchToPush(t)
 	object := run(t, repo, "cat-file", "commit", "HEAD")

@@ -1,23 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { open, settled, themes, viewports } from "./app.js";
 
-// screens names every route and the fixture state it is shown in. The name is
-// the baseline's file name. themes lists the themes a screen is shot in, dark
-// alone unless given. A standalone screen has no app shell around it. figure
-// marks the screens that show a Hairline figure, empty states and sign-in;
-// every other screen has data, and must show none. click names a button to
-// press first, or several, pressed in turn; tab names the tab to pick after
-// them; shows is a selector the page must then show before it is shot. open
-// names an element to click, such as the summary of a disclosure.
 export const screens = [
-  // The shell is in every shot.
   { name: "home", hash: "#/home", themes },
   { name: "home-palette", hash: "#/home", themes, palette: true },
   { name: "insights", hash: "#/insights", themes },
   { name: "insights-7-days", hash: "#/insights", click: "7 days", shows: "[data-change] >> nth=3", themes },
   { name: "insights-90-days", hash: "#/insights", click: "90 days", themes },
   { name: "jobs", hash: "#/jobs", themes },
-  // Job detail is on the tokens, so every state of it is shot in both themes.
   { name: "job-running", hash: "#/jobs/j_running", themes },
   { name: "job-running-transcript", hash: "#/jobs/j_running", tab: "Transcript", shows: "[data-transcript]", themes },
   { name: "job-queued", hash: "#/jobs/j_queued", themes },
@@ -35,7 +25,6 @@ export const screens = [
   { name: "job-retried-changes", hash: "#/jobs/j_retried", tab: "Changes", click: "Run 2", shows: "[data-patch]", themes },
   { name: "job-cancelled", hash: "#/jobs/j_cancelled", themes },
   { name: "job-long-output", hash: "#/jobs/j_long_output", themes },
-  // A job no runner has taken yet: its empty state, without a figure.
   { name: "job-empty", hash: "#/jobs/j_fresh", themes },
   { name: "pipelines", hash: "#/pipelines", themes },
   { name: "pipelines-detail", hash: "#/pipelines", scenario: "pipelines-detail", themes },
@@ -55,7 +44,6 @@ export const screens = [
   { name: "automations-new", hash: "#/automations", click: "New automation", shows: "#automation-edit-pipeline", themes },
   { name: "automations-confirm", hash: "#/automations", click: "Delete docs-sync", themes },
   { name: "new-job", hash: "#/new", themes },
-  // Start job on an empty form: the error sits on the prompt, which has focus.
   { name: "new-job-invalid", hash: "#/new", click: "Start job", themes },
   { name: "runners", hash: "#/runners", themes },
   { name: "stalled-runners", hash: "#/runners", scenario: "runners-stalled", themes },
@@ -92,7 +80,6 @@ export const screens = [
   { name: "error-home", hash: "#/home", scenario: "error" },
   { name: "error-insights", hash: "#/insights", scenario: "error", themes },
   { name: "error-jobs", hash: "#/jobs", scenario: "error", themes },
-  // A job that fails to load has no title to show, only the error.
   { name: "error-job", hash: "#/jobs/j_gate", scenario: "error", failedJob: true, themes },
   { name: "error-automations", hash: "#/automations", scenario: "error", themes },
   { name: "error-runners", hash: "#/runners", scenario: "error", themes },
@@ -107,7 +94,6 @@ export const screens = [
   { name: "error-pipelines", hash: "#/pipelines", scenario: "error", themes },
   { name: "sign-in", hash: "#/jobs", scenario: "signed-out", signedOut: true, figure: true, themes },
   { name: "sign-in-invite", hash: "#/invite#minv_fixture", scenario: "signed-out-invite", signedOut: true, figure: true, themes },
-  // Every way in turned off: the sign-in screen's empty state.
   { name: "empty-sign-in", hash: "#/sign-in", scenario: "signed-out-closed", signedOut: true, figure: true, themes },
   { name: "error-sign-in", hash: "#/sign-in?error=not_invited", scenario: "signed-out", signedOut: true, figure: true, themes },
   { name: "gallery", hash: "#/gallery", standalone: true, themes },
@@ -167,9 +153,6 @@ for (const theme of themes) {
   }
 }
 
-// horizontalOverflow lists elements that stick out past the right edge of the
-// viewport, which would make a phone scroll sideways, or past the panel the
-// page scrolls in on a desk.
 function horizontalOverflow(page) {
   return page.evaluate(() => {
     return [document.documentElement, document.querySelector(".app-main")].filter(Boolean).flatMap(frame => {

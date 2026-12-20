@@ -99,7 +99,6 @@ def unlink(text, source, target):
         start = max((m.end() for m in SENTENCE_START.finditer(text, 0, match.start())), default=0)
         end = SENTENCE_END.search(text, match.end())
         stop = end.end() if end else len(text)
-        # After a list marker, take the space before the sentence with it too.
         while start > 0 and text[start - 1] == " ":
             start -= 1
         text = text[:start] + text[stop:]

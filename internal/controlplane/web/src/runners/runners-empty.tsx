@@ -17,7 +17,6 @@ function Snippet({ label, code, copyLabel }: { label: ReactNode; code: string; c
   </div>;
 }
 
-// Only an admin can create the runner token, so anyone else is told to ask one.
 export function ConnectRunner({ isAdmin }: { isAdmin: boolean }) {
   const origin = typeof window !== "undefined" ? window.location?.origin : "";
   return <>

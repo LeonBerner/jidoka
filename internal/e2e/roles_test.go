@@ -29,11 +29,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// The control plane runs as three processes on one PostgreSQL database. A
-// runner and a person reach the API. The scheduler runs the job's workflow. A
-// client watches the job on the fan-out. The run that the scheduler queues
-// reaches the runner on the API process. The API process records the end of
-// the run, and the end reaches the client on the fan-out in under a second.
 func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	t.Setenv(config.DatabaseURLEnv, freshPostgresDatabase(t, databasetest.RequirePostgres(t)))
 	release := filepath.Join(t.TempDir(), "release")
@@ -90,8 +85,6 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 		}
 	})
 
-	// Each process serves its own part: the fan-out does not create jobs, and
-	// the scheduler serves no API.
 	for _, c := range []*crashable{fanout, scheduler} {
 		if _, err := c.jobClient().ListJobs(t.Context(), withToken(connect.NewRequest(&jidokav1.ListJobsRequest{}), token)); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodeUnimplemented {
 			t.Fatalf("ListJobs on the %s = %v, want not found", c.role, err)
@@ -128,8 +121,6 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 		if !strings.Contains(scheduler.log.String(), "acquired leader lease") || strings.Contains(api.log.String()+fanout.log.String(), "acquired leader lease") {
 			t.Fatal("a process other than the scheduler took the leader lease")
 		}
-		// Every role serves its metrics. Only the leader reports the queue, and
-		// only the process that committed the claim counts it.
 		for role, address := range scrapes {
 			body := scrapeMetrics(t, address)
 			if leads := strings.Contains(body, "jidoka_runs_queued "); leads != (role == "scheduler") {
@@ -146,8 +137,6 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 
 const metricsToken = "e2e-metrics-token"
 
-// scrapeMetrics reads a process's metrics listener as a scraper does, and
-// checks that it refuses a scrape without the token.
 func scrapeMetrics(t *testing.T, address string) string {
 	t.Helper()
 	get := func(token string) (int, string) {
@@ -176,8 +165,6 @@ func scrapeMetrics(t *testing.T, address string) string {
 	return body
 }
 
-// The processes keep the durable orchestrator's tables in the new database too,
-// so no other test sees them.
 func freshPostgresDatabase(t *testing.T, pgURL string) string {
 	t.Helper()
 	suffix := make([]byte, 8)

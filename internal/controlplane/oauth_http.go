@@ -75,8 +75,6 @@ func pkceS256Challenge(verifier string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// sanitizeReturnTo allows only safe relative paths starting with "/" and
-// rejects protocol-relative ("//"), backslash, and control characters.
 func sanitizeReturnTo(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") {
@@ -103,7 +101,6 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	}
 	returnTo := sanitizeReturnTo(r.URL.Query().Get("return_to"))
 
-	// Preserve any invite_id staged by IdentityService.PrepareInvite.
 	var inviteID string
 	if existing, ok := readOAuthCookie(cfg, r); ok {
 		if prepared, err := s.identity.ConsumeOAuthTransaction(r.Context(), existing); err == nil && prepared.InviteID != "" {
@@ -154,7 +151,6 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("GitHub OAuth is not enabled on this instance"))
 		return
 	}
-	// Always clear the single-use OAuth transaction cookie.
 	cookieSecret, hasCookie := readOAuthCookie(cfg, r)
 	s.setOAuthCookie(w, r, "", -time.Second)
 
@@ -279,9 +275,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 	if tokenBody.Error != "" || tokenBody.AccessToken == "" {
 		return identity.GitHubProfile{}, errors.New("github token exchange returned no access_token")
 	}
-	// Access token is used strictly for the two profile requests below and
-	// immediately discarded when this function returns. It is never stored or
-	// logged.
+	// The access token is never stored or logged.
 	accessToken := tokenBody.AccessToken
 
 	// The email in GET /user is unverified, so it is ignored.
@@ -313,7 +307,6 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 		return identity.GitHubProfile{}, errors.New("github /user missing id or login")
 	}
 
-	// Only verified emails count.
 	var verifiedEmails []string
 	var primaryEmail string
 	emailsReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiBase, "/")+"/user/emails", nil)

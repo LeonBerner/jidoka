@@ -22,7 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// scraped is what GET /metrics on the metrics listener answers.
 func scraped(t *testing.T, s *Server) string {
 	t.Helper()
 	recorder := httptest.NewRecorder()
@@ -33,7 +32,6 @@ func scraped(t *testing.T, s *Server) string {
 	return recorder.Body.String()
 }
 
-// scrapes waits until a scrape has every one of want.
 func scrapes(t *testing.T, s *Server, want ...string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -117,7 +115,6 @@ func TestAStreamIsCountedWhileItIsOpenAndNotTimed(t *testing.T) {
 	stream := f.welcomed(t, f.token, stepsHello)
 	scrapes(t, f.server, `jidoka_streams_open{kind="watch"} 1`, `jidoka_streams_open{kind="runner"} 1`)
 
-	// A stream its caller may not open is never counted as open.
 	refused := openStream(t, f.http.URL, "wrong", stepsHello)
 	if err := refused.end(5 * time.Second); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a runner with a wrong token: %v", err)
@@ -184,8 +181,6 @@ func TestTheLeaderGaugeIsOneOnlyWhileThisProcessLeads(t *testing.T) {
 	scrapes(t, f.server, "jidoka_leader 0\n")
 }
 
-// A webhook that fails once and then takes the notice. The leader reports the
-// row as undelivered until it is sent, and both attempts are counted.
 func TestTheOutboxReportsItsBacklogAndEachAttempt(t *testing.T) {
 	var calls atomic.Int32
 	webhook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -256,7 +251,6 @@ func TestTheMonitoringDocListsEveryMetric(t *testing.T) {
 	}
 }
 
-// exampleMetric is a metric's name as a PromQL expression writes it.
 var exampleMetric = regexp.MustCompile(`\b(?:jidoka|go|process)_[a-z0-9_]*[a-z0-9]\b`)
 
 func TestTheExampleDashboardAndAlertsNameOnlyMetricsJidokaExports(t *testing.T) {
@@ -296,8 +290,6 @@ func TestTheExampleDashboardAndAlertsNameOnlyMetricsJidokaExports(t *testing.T) 
 	}
 }
 
-// exports says name is a metric of exported, or a series a histogram of it
-// writes.
 func exports(exported []string, name string) bool {
 	if slices.Contains(exported, name) {
 		return true

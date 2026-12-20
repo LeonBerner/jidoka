@@ -11,8 +11,6 @@ export function useFigures() {
   return useQuery(InsightsService.method.getStats, { days: factoryDays }, { select: statsView });
 }
 
-// The page is read top to bottom, so it is capped at the page's width and
-// centred.
 export function FactoryPage({ page, title, sub, action, children }: { page: string; title: ReactNode; sub?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return <div data-page={page} className="mx-auto flex w-full max-w-(--size-page) min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -26,7 +24,6 @@ export function FactoryPage({ page, title, sub, action, children }: { page: stri
   </div>;
 }
 
-// A figure that failed to load shows nothing, since the page's error says so.
 export function FigureCell({ value, loading, className }: { value?: string; loading: boolean; className?: string }) {
   return <TableCell data-figure aria-busy={(value === undefined && loading) || undefined} className={cn("text-right whitespace-nowrap", className)}>
     {value ?? (loading && <Skeleton className="ml-auto w-12" />)}

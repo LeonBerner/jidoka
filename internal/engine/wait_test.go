@@ -41,8 +41,6 @@ func waitingJob(t *testing.T, e *Engine) string {
 	return job.ID
 }
 
-// askFree has each online runner with a free slot ask for a run. It reports
-// whether one of them took the job's queued run.
 func askFree(t *testing.T, e *Engine, jobID string) bool {
 	t.Helper()
 	_, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
@@ -80,8 +78,7 @@ func askFree(t *testing.T, e *Engine, jobID string) bool {
 func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 	start := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 	for _, test := range []struct {
-		name string
-		// queue sets the fleet and the factory, and returns the job that waits.
+		name  string
 		queue func(t *testing.T, e *Engine) string
 		want  []WaitReason
 	}{

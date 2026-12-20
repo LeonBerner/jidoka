@@ -1,7 +1,5 @@
-// Package fakeforgejo is a Forgejo server for tests: the part of Forgejo's
-// REST API Jidoka uses, answering as Forgejo does, over state held in memory.
-// A local Git remote, which its clone_url names, may back a repository. Then
-// pull requests read their head and base commits from what steps really pushed.
+// Package fakeforgejo is a Forgejo server for tests: the part of Forgejo's REST
+// API Jidoka uses, answering as Forgejo does, over state held in memory.
 package fakeforgejo
 
 import (
@@ -21,8 +19,8 @@ import (
 	"time"
 )
 
-// Server is a fake Forgejo. Every request must carry Token, except one for a
-// person's profile, which Forgejo shows to anyone unless SignInRequired is set.
+// Every request must carry Token, except one for a person's profile, which
+// Forgejo shows to anyone unless SignInRequired is set.
 type Server struct {
 	*httptest.Server
 	Token string
@@ -32,16 +30,14 @@ type Server struct {
 	// NoJobLogs makes the server answer as Forgejo v15 does, which has no
 	// routes for a run's jobs or a job's log.
 	NoJobLogs bool
-	// MaxResponseItems, when positive, is the most items one page holds, as
-	// Forgejo's MAX_RESPONSE_ITEMS setting is. A page holds 50 otherwise.
-	// Set it through Update while requests may run.
+	// MaxResponseItems is 50 when not positive. Set it through Update while
+	// requests may run.
 	MaxResponseItems int
 	SignInRequired   bool
 
-	mu    sync.Mutex
-	user  User
-	repos map[string]*Repo
-	// accounts are logins by ID.
+	mu       sync.Mutex
+	user     User
+	repos    map[string]*Repo
 	accounts map[int64]string
 	failures []failure
 	calls    []string
@@ -59,35 +55,24 @@ type User struct {
 // Set a Repo's fields before requests reach it, or through Server.Update while
 // they may.
 type Repo struct {
-	ID            int64
-	Owner, Name   string
-	DefaultBranch string
-	// Remote is a local Git repository. When set, clone_url names it and
-	// pull requests read their commits from it.
-	Remote    string
-	Protected bool
-	// RequiredApprovals is how many approvals the default branch's rules want.
+	ID                int64
+	Owner, Name       string
+	DefaultBranch     string
+	Remote            string
+	Protected         bool
 	RequiredApprovals int
 	Admin             bool
 	Private           bool
-	// Collaborators are what accounts were given here, by ID: read, write or
-	// admin.
-	Collaborators map[int64]string
-	// Teams are the teams of the organization that owns the repository. A nil
-	// one means a person owns it.
-	Teams []Team
-	// MergeStyles are the merge styles the repository allows, such as "merge" and
-	// "squash".
-	MergeStyles []string
-	Pulls       []*Pull
-	Issues      map[int]*Issue
-	Labels      []Label
+	Collaborators     map[int64]string
+	Teams             []Team
+	MergeStyles       []string
+	Pulls             []*Pull
+	Issues            map[int]*Issue
+	Labels            []Label
 	// Statuses are the commit statuses by commit SHA. The key "" holds the
 	// statuses of every commit with none of its own.
-	Statuses map[string][]Status
-	Runs     []Run
-	// DeletedBranches are the branches deleted through the API, oldest
-	// first. A repository with no Remote has every other branch.
+	Statuses        map[string][]Status
+	Runs            []Run
 	DeletedBranches []string
 	// CannotAssign means the token's account may not change assignees, so
 	// Forgejo ignores them in an edit without an error.
@@ -96,22 +81,18 @@ type Repo struct {
 }
 
 type Pull struct {
-	Number      int
-	Title, Body string
-	Head, Base  string
-	// Fork means the head branch is in another repository.
+	Number                           int
+	Title, Body                      string
+	Head, Base                       string
 	Fork                             bool
 	Closed                           bool
 	Merged                           bool
 	MergeStyle, MergedHead, MergeSHA string
-	// HeadSHA, BaseSHA and MergeBase stand in for a repository with no
-	// Remote.
-	HeadSHA, BaseSHA, MergeBase string
-	Unmergeable                 bool
-	// Conflicts makes a merge or a branch update fail with a conflict.
-	Conflicts bool
-	Updates   int
-	Diff      string
+	HeadSHA, BaseSHA, MergeBase      string
+	Unmergeable                      bool
+	Conflicts                        bool
+	Updates                          int
+	Diff                             string
 	// Comments are what Jidoka posted on the pull request, and Discussion
 	// what people wrote on it.
 	Comments   []string
@@ -125,20 +106,15 @@ type Pull struct {
 	ChangedAt  time.Time
 }
 
-// An Issue's number is its key in Repo.Issues.
 type Issue struct {
 	Title, Body string
-	// Author is the login of who opened it. Empty stands for an account Forgejo
-	// no longer has.
-	Author   string
-	Closed   bool
-	Labels   []string
-	Comments []Comment
-	// Events are oldest first, as the issue's timeline shows them.
-	Events    []LabelEvent
-	UpdatedAt time.Time
-	// Assignees are logins.
-	Assignees []string
+	Author      string
+	Closed      bool
+	Labels      []string
+	Comments    []Comment
+	Events      []LabelEvent
+	UpdatedAt   time.Time
+	Assignees   []string
 }
 
 type Comment struct {
@@ -148,7 +124,6 @@ type Comment struct {
 	CreatedAt time.Time
 }
 
-// An empty Login stands for an account Forgejo no longer has.
 type LabelEvent struct {
 	Login   string
 	Label   string
@@ -164,10 +139,9 @@ type Label struct {
 }
 
 type Status struct {
-	Context   string `json:"context"`
-	State     string `json:"status"`
-	TargetURL string `json:"target_url"`
-	// Description is a short fixed phrase on a Forgejo Actions job.
+	Context     string `json:"context"`
+	State       string `json:"status"`
+	TargetURL   string `json:"target_url"`
 	Description string `json:"description"`
 }
 
@@ -178,7 +152,6 @@ type failure struct {
 	times        int
 }
 
-// New starts a fake Forgejo that the test closes when it ends.
 func New(t testing.TB, token string, user User) *Server {
 	t.Helper()
 	s := &Server{Token: token, user: user, repos: map[string]*Repo{}, accounts: map[int64]string{UserID(user.Login): user.Login}}
@@ -189,7 +162,6 @@ func New(t testing.TB, token string, user User) *Server {
 
 func (s *Server) APIURL() string { return s.URL + "/api/v1" }
 
-// AddRepo adds a repository with a main default branch that allows merge commits.
 func (s *Server) AddRepo(owner, name string) *Repo {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -206,27 +178,20 @@ func (s *Server) AddRepo(owner, name string) *Repo {
 	return repo
 }
 
-// Update changes server state while requests may run.
 func (s *Server) Update(change func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	change()
 }
 
-// Read reads server state while requests may run.
 func (s *Server) Read(read func()) { s.Update(read) }
 
-// Fail answers the next times requests with status and a Forgejo error
-// message. It matches a request whose method is method and whose path, below
-// the API root, starts with path. An empty message sends no body.
 func (s *Server) Fail(method, path string, status int, message string, times int) {
 	s.Update(func() {
 		s.failures = append(s.failures, failure{method: method, path: path, status: status, message: message, times: times})
 	})
 }
 
-// Calls are the requests made so far, as "METHOD /path?query" below the API
-// root.
 func (s *Server) Calls() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -372,8 +337,6 @@ func (s *Server) getRepo(w http.ResponseWriter, _ *http.Request, repo *Repo) {
 	})
 }
 
-// listPulls filters by state and, like Forgejo after v15, by head branch. It
-// pages by page and limit, newest first.
 func (s *Server) listPulls(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	query := r.URL.Query()
 	var found []map[string]any
@@ -494,9 +457,6 @@ func (s *Server) getCommit(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	writeJSON(w, http.StatusOK, map[string]any{"sha": commits[0], "parents": parents})
 }
 
-// compare counts the commits the head of base...head has that the base
-// lacks, in the repository's Remote, as Forgejo's total_commits does. The
-// base is a branch or a commit.
 func (s *Server) compare(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	base, head, _ := strings.Cut(r.PathValue("basehead"), "...")
 	if branch := repo.revParse(base); branch != "" {
@@ -543,10 +503,6 @@ func (s *Server) getIssue(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	writeError(w, http.StatusNotFound, "The target couldn't be found.")
 }
 
-// listIssues lists issues, never pull requests, as Forgejo does when asked
-// for type=issues. It filters by state, by labels that must all be on the
-// issue, and by since, the time an issue was last updated. It pages by page
-// and limit, newest first.
 func (s *Server) listIssues(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	query := r.URL.Query()
 	if query.Get("type") != "issues" {
@@ -676,7 +632,6 @@ func (s *Server) listComments(w http.ResponseWriter, r *http.Request, repo *Repo
 	writeJSON(w, http.StatusOK, found)
 }
 
-// As Forgejo does, listRepoComments gives comments oldest first.
 func (s *Server) listRepoComments(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	var since time.Time
 	if text := r.URL.Query().Get("since"); text != "" {
@@ -735,8 +690,6 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, repo *Rep
 	writeJSON(w, http.StatusCreated, map[string]any{"id": len(pull.Comments), "body": request.Body})
 }
 
-// AddIssue numbers the issue after every pull request and issue so far, and
-// returns its number.
 func (s *Server) AddIssue(repo *Repo, issue *Issue) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -751,14 +704,10 @@ func (s *Server) AddIssue(repo *Repo, issue *Issue) int {
 	return repo.next
 }
 
-// UserID is the ID of the account with login, as Forgejo gives it in a user's
-// "id". Logins match in any case.
 func UserID(login string) int64 {
 	return int64(crc32.ChecksumIEEE([]byte(strings.ToLower(login)))) + 1
 }
 
-// account is the user Forgejo shows for login. An empty one stands for an
-// account that is gone, and forgejo-actions is Forgejo's own.
 func account(login string) map[string]any {
 	switch login {
 	case "":
@@ -811,8 +760,6 @@ func (repo *Repo) pull(index string) *Pull {
 	return nil
 }
 
-// labelsOn is the labels on an issue or pull request, and the issue when it
-// is one. Both are nil when there is neither.
 func (repo *Repo) labelsOn(index string) (*[]string, *Issue) {
 	if pull := repo.pull(index); pull != nil {
 		return &pull.Labels, nil
@@ -942,7 +889,6 @@ func (repo *Repo) git(args ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
-// gitBytes keeps what git prints byte for byte, such as a file's contents.
 func (repo *Repo) gitBytes(args ...string) ([]byte, error) {
 	return exec.Command("git", append([]string{"--git-dir", repo.Remote}, args...)...).Output()
 }
@@ -983,7 +929,6 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// writeError answers as Forgejo's APIContext.Error does.
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"message": message, "url": "https://forgejo.test/api/swagger"})
 }

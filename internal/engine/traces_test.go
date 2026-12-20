@@ -106,7 +106,6 @@ func TestAnUntracedRunsStepsCarryNoTraceparent(t *testing.T) {
 func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
-	// The run lasts from started to started+10s, and its steps happen inside it.
 	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
 	clock := started
 	e.Store.SetClock(func() time.Time { return clock })

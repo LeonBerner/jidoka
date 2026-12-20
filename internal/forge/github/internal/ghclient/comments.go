@@ -11,9 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// account is an account as GitHub's REST API shows it. It is nil on a review,
-// comment or commit when the account is gone, or when no account has a
-// commit's email.
 type account struct {
 	ID    int64  `json:"id"`
 	Login string `json:"login"`
@@ -31,7 +28,6 @@ func (a *account) neutral() forge.Account {
 	return found
 }
 
-// target is a pointer to a slice of pages.
 func (c *Client) pages(ctx context.Context, repository, operation, endpoint string, target any) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -43,8 +39,7 @@ func (c *Client) pages(ctx context.Context, repository, operation, endpoint stri
 	return decode(operation, output, target)
 }
 
-// reviewState maps a submitted review's state. GitHub says DISMISSED in place
-// of what a dismissed review said.
+// GitHub says DISMISSED in place of what a dismissed review said.
 func reviewState(state string) forge.ReviewState {
 	switch state {
 	case "APPROVED":
@@ -56,8 +51,6 @@ func reviewState(state string) forge.ReviewState {
 	}
 }
 
-// ReviewComments are oldest first. Reviews without a body are left out, and so
-// are pending ones, which only their author can see.
 func (c *Client) ReviewComments(ctx context.Context, repository string, number int) ([]forge.ReviewComment, error) {
 	type review struct {
 		ID          int64      `json:"id"`
@@ -139,7 +132,7 @@ type Commit struct {
 	URL     string
 }
 
-// PullCommits are oldest first. GitHub lists at most 250.
+// GitHub lists at most 250.
 func (c *Client) PullCommits(ctx context.Context, repository string, number int) ([]Commit, error) {
 	var pages [][]struct {
 		SHA    string   `json:"sha"`

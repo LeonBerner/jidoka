@@ -33,10 +33,8 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// latencyIdle is the longest pause before the test creates each job. The test
-// draws a pause at random from it. The pause puts each job at a random point
-// of any cycle the runner waits on, as jobs that arrive on their own would be. It spans the
-// runner's default poll interval, two seconds, once.
+// latencyIdle is the longest random pause before the test creates each job. The pause puts each job
+// at a random point of the runner's two-second poll.
 const latencyIdle = 2 * time.Second
 
 type executed struct {
@@ -44,7 +42,6 @@ type executed struct {
 	at  time.Time
 }
 
-// recordingExecutor runs no step, so the benchmark times only the assignment.
 type recordingExecutor chan executed
 
 func (e recordingExecutor) Execute(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
@@ -52,13 +49,8 @@ func (e recordingExecutor) Execute(_ context.Context, request runnerv1.RunReques
 	return runner.RunResult{State: runner.StateSucceeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do."}}
 }
 
-// BenchmarkAssignLatency measures how long a queued run waits before a runner
-// starts it. It measures from the run's queued_at, as the control plane
-// stamps it, to the moment the runner calls Executor.Execute. It also measures
-// from the return of the CreateJob call, which includes the time the
-// orchestrator takes to queue the run. Jobs go one at a time, each after the
-// last ended, so the number is latency, not throughput. The control plane and
-// the runner run with their production defaults. Only the executor is fake.
+// BenchmarkAssignLatency measures from the run's queued_at to the moment the runner calls
+// Executor.Execute. Jobs go one at a time, so the number is latency, not throughput.
 func BenchmarkAssignLatency(b *testing.B) {
 	executor := make(recordingExecutor, 16)
 	address, token, pool := startLatencySystem(b, executor)
@@ -122,7 +114,6 @@ func runQueuedAt(b *testing.B, pool *sql.DB, runID string) time.Time {
 	return queued
 }
 
-// waitForJobDone lets the next job meet an idle runner and orchestrator.
 func waitForJobDone(b *testing.B, client jidokav1connect.JobServiceClient, token, id string) {
 	b.Helper()
 	deadline := time.Now().Add(time.Minute)
@@ -180,8 +171,6 @@ func (s latencySummary) String() string {
 	return fmt.Sprintf("count=%d min=%s p50=%s p90=%s p95=%s p99=%s max=%s mean=%s", s.count, ms(s.min), ms(s.p50), ms(s.p90), ms(s.p95), ms(s.p99), ms(s.max), ms(s.sum/time.Duration(s.count)))
 }
 
-// startLatencySystem returns the control plane's address, a token for it and the
-// runner, and the database's pool.
 func startLatencySystem(b *testing.B, executor agentrunner.Executor) (string, string, *sql.DB) {
 	b.Helper()
 	root := b.TempDir()

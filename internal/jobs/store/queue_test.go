@@ -97,8 +97,6 @@ func TestRunningJobsShowWhatAJobIsDoing(t *testing.T) {
 	}
 }
 
-// The queue lists each queued run of the harnesses asked for with its job,
-// oldest first, across pages, and leaves out a running run.
 func TestTheQueueListsEachQueuedRunWithItsJob(t *testing.T) {
 	store := openStore(t)
 	previous := claimPage

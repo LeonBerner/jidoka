@@ -2,7 +2,6 @@ import type { ComponentProps } from "react";
 import { ExternalLink } from "lucide-react";
 import { cn, focusRing } from "@/lib/utils";
 
-// A link inside text is ink, underlined, never a hue.
 export function TextLink({ href, external = false, className, children, ...props }: ComponentProps<"a"> & { href: string; external?: boolean }) {
   return <a
     data-slot="text-link"

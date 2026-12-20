@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// The OAuth tests cover the invites a person sends.
 func TestTeamServiceManagesInvitesForAnAdminToken(t *testing.T) {
 	f := newFixture(t)
 	var logs bytes.Buffer
@@ -107,8 +106,6 @@ func TestTeamServiceRefusesWhatItCannotDo(t *testing.T) {
 	}
 }
 
-// The members list says which forges an admin may link: every configured one
-// but GitHub, whose account comes only from signing in.
 func TestAnAdminLinksAndUnlinksAMembersForgejoAccount(t *testing.T) {
 	f, forgejo := newForgejoFixture(t)
 	var logs bytes.Buffer
@@ -193,7 +190,6 @@ func TestAnAdminLinksAndUnlinksAMembersForgejoAccount(t *testing.T) {
 	if _, err := unlink(dev.User.ID, "github.com"); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("unlinking GitHub: %v, want INVALID_ARGUMENT", err)
 	}
-	// An account on a forge since taken out of config.yaml can still go.
 	if _, err := f.identity.LinkForgeAccount(ctx, dev.User.ID, identity.ForgeAccount{Host: "old.example", ID: "9", Login: "dev"}); err != nil {
 		t.Fatal(err)
 	}

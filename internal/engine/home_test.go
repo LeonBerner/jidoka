@@ -17,8 +17,6 @@ import (
 
 var homeCommit, laterHome = strings.Repeat("a", 40), strings.Repeat("b", 40)
 
-// withHome gives owner/repo the home repository owner/home, at homeCommit on a
-// forge whose tokens say what they are for.
 func withHome(e *Engine) *forgetest.Forge {
 	fake := fakeForge(e)
 	onMain(fake, "owner/home", homeCommit, nil)
@@ -72,7 +70,6 @@ func TestARunGetsItsProjectsHomeAtOneCommitWithATokenThatReadsItAlone(t *testing
 	}
 }
 
-// refusesHome lets people write to every repository and not read owner/home.
 type refusesHome struct {
 	fakeAccess
 	refusal *access.Refusal
@@ -85,8 +82,6 @@ func (r *refusesHome) Check(_ context.Context, request access.Request) error {
 	return nil
 }
 
-// Text from the home can end up in what a job writes. So a job for someone who
-// may not read it does not start. A run stops when they may no longer read it.
 func TestNobodyGetsAHomeTheyMayNotRead(t *testing.T) {
 	refusal := &access.Refusal{Request: access.Request{Action: "go on with a job", Repo: "owner/home", Reads: true}, Reason: "alice has no access to it"}
 	e := newEngine(t)
@@ -153,7 +148,6 @@ func TestAStepsFreshTokensIncludeTheHomes(t *testing.T) {
 		t.Fatalf("fresh = %+v, err = %v", fresh, err)
 	}
 
-	// The run keeps the token it has when there is no new one.
 	tokens := fake.StepTokenFunc
 	fake.StepTokenFunc = func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error) {
 		if scope == forge.ScopeReadCode {
@@ -165,7 +159,6 @@ func TestAStepsFreshTokensIncludeTheHomes(t *testing.T) {
 		t.Fatalf("fresh = %+v, err = %v; want the job's token alone", fresh, err)
 	}
 
-	// A home the project no longer has gets no more tokens.
 	fake.StepTokenFunc = tokens
 	e.Home = func(context.Context, string) (string, error) { return "owner/elsewhere", nil }
 	if fresh, err = e.RunToken(t.Context(), run.RunID); err != nil || len(fresh.Read) != 0 {
@@ -173,9 +166,6 @@ func TestAStepsFreshTokensIncludeTheHomes(t *testing.T) {
 	}
 }
 
-// An eval job reads the home as the job it replays did, and nothing when that
-// job had none. A later commit could describe the change it is to make. Neither
-// job's merge gate run gets the home.
 func TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone(t *testing.T) {
 	for _, had := range []bool{true, false} {
 		e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))

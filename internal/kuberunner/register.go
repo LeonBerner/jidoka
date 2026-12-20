@@ -18,9 +18,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// registeredRun is a run the egress proxy holds the credentials of. Its Pod
-// gets pod: placeholders in place of every token and key, and the password
-// that picks them.
 type registeredRun struct {
 	password     string
 	pod          podRequest
@@ -29,10 +26,6 @@ type registeredRun struct {
 
 var errRestartedProxy = errors.New("the egress proxy restarted during the run and lost its credentials and certificate; run the job again")
 
-// newRun is what the egress proxy holds for request for as long as timeout:
-// its forge tokens and, with keys, the credentials in runner.yaml. A token the
-// run came without is the Secret's GH_TOKEN, which only the proxy holds.
-// register sends it.
 func (c Connector) newRun(request runnerv1.RunRequest, keys bool, timeout time.Duration) (registeredRun, error) {
 	run := registeredRun{password: egress.NewPassword()}
 	registration := egress.Registration{Password: run.password, Seconds: deadline(timeout)}
@@ -78,8 +71,6 @@ func (c Connector) newRun(request runnerv1.RunRequest, keys bool, timeout time.D
 	return run, nil
 }
 
-// register registers runs with the egress proxy, in one call to it, and gives
-// each the access its Pod gets.
 func (c Connector) register(ctx context.Context, runs ...*registeredRun) error {
 	proxy, err := url.Parse(c.Config.ProxyURL)
 	if err != nil || proxy.Host == "" {
@@ -111,8 +102,6 @@ func (c Connector) register(ctx context.Context, runs ...*registeredRun) error {
 	return nil
 }
 
-// unregister ends the runs' use of the egress proxy, in one call to it. It
-// returns errRestartedProxy when the proxy no longer knew one.
 func (c Connector) unregister(runs ...registeredRun) error {
 	cleanup, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()

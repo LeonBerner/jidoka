@@ -8,27 +8,20 @@ import (
 	"time"
 )
 
-// started stands for when the process started: the package is initialised
-// as the process starts.
 var started = time.Now()
 
-// CollectRuntime adds the Go runtime's and the process's figures under the
-// names that the Prometheus Go client gives them, go_ and process_. Dashboards
-// for any Go program read those names. They are the adapter's, not a module's,
-// so they are the one exception to the jidoka_ prefix.
+// Dashboards for any Go program read the go_ and process_ names of the
+// Prometheus Go client. They are the one exception to the jidoka_ prefix.
 func (r *Registry) CollectRuntime() {
 	r.add("go_", goRuntime{})
 	r.add("process_", process{})
 }
 
-// runtimeNames are every figure CollectRuntime may write. The process's
-// resident memory and open files come only on Linux.
 var runtimeNames = []string{
 	"go_goroutines", "go_info", "go_memstats_heap_alloc_bytes", "go_memstats_next_gc_bytes", "go_memstats_sys_bytes", "go_threads",
 	"process_cpu_seconds_total", "process_max_fds", "process_open_fds", "process_resident_memory_bytes", "process_start_time_seconds",
 }
 
-// goSamples are read from runtime/metrics, which stops no goroutine.
 var goSamples = []struct{ name, help, key string }{
 	{"go_goroutines", "Number of goroutines that currently exist.", "/sched/goroutines:goroutines"},
 	{"go_memstats_heap_alloc_bytes", "Number of heap bytes allocated and still in use.", "/memory/classes/heap/objects:bytes"},
@@ -69,7 +62,6 @@ func (process) write(w *bytes.Buffer) {
 	}
 }
 
-// figure is one of the process's figures that the system gave.
 type figure struct {
 	name, help, kind string
 	value            float64

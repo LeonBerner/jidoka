@@ -51,8 +51,6 @@ func (e *apiError) Error() string {
 // itself, which has no message.
 var errConflict = errors.New("the branch conflicts with its base")
 
-// do decodes the answer into out, when out is not nil. Its error has a neutral
-// kind.
 func (c *client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
 	answer, err := c.send(ctx, method, path, query, body, "application/json")
 	if err != nil {
@@ -141,16 +139,12 @@ func classify(status int, answer []byte) error {
 	}
 }
 
-// errLongList is what list returns, with the items it read, for a list that
-// goes on past the pages it may read.
+// list returns errLongList with the items it read.
 var errLongList = errors.New("the list is longer than Jidoka reads")
 
-// list reads a list page by page until a page comes back empty, and stops
-// early once done says it has what it needs. A short page does not end the
-// list, for two reasons. A Forgejo may hold fewer items to a page than Jidoka
-// asks for (its MAX_RESPONSE_ITEMS). Forgejo v11 leaves entries out of a
-// timeline page after it cuts the page. With maxPages positive, a list that
-// goes on past maxPages pages returns errLongList.
+// A short page does not end the list, for two reasons. A Forgejo may hold
+// fewer items to a page than Jidoka asks for (its MAX_RESPONSE_ITEMS). Forgejo
+// v11 leaves entries out of a timeline page after it cuts the page.
 func list[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, done func(T) bool) ([]T, error) {
 	query = cloneQuery(query)
 	query.Set("limit", strconv.Itoa(pageSize))
@@ -272,8 +266,7 @@ type (
 		UpdatedAt   time.Time `json:"updated_at"`
 	}
 
-	// note is a comment on a pull request or on a line of its diff. A line of
-	// the diff has its number in Line, or in OldLine when it was removed.
+	// A line of the diff has its number in Line, or in OldLine when it was removed.
 	note struct {
 		ID        int64     `json:"id"`
 		User      user      `json:"user"`
@@ -326,10 +319,8 @@ func (p pull) state() forge.PRState {
 
 func (p pull) fromFork() bool { return p.Head.RepoID != p.Base.RepoID }
 
-// branchPull finds the pull request from branch in the repository itself:
-// the open one, or otherwise the newest. It is nil when there is none.
-// Forgejo after v15 filters by head. An older one sends every pull request,
-// so branchPull checks each one too.
+// Forgejo after v15 filters by head. An older one sends every pull request, so
+// branchPull checks each one too.
 func (c *client) branchPull(ctx context.Context, repo forge.RepoRef, name string) (*pull, error) {
 	mine := func(p pull) bool { return p.Head.Ref == name && !p.fromFork() }
 	for _, state := range []string{"open", "closed"} {
@@ -397,8 +388,7 @@ func (c *client) issue(ctx context.Context, repo forge.RepoRef, number int) (iss
 	return found, err
 }
 
-// assign keeps the people an issue or pull request is assigned to and adds
-// login. Forgejo ignores assignees an account may not set, without an error.
+// Forgejo ignores assignees an account may not set, without an error.
 func (c *client) assign(ctx context.Context, repo forge.RepoRef, number int, login string) error {
 	found, err := c.issue(ctx, repo, number)
 	if err != nil {
@@ -424,8 +414,8 @@ func (c *client) assign(ctx context.Context, repo forge.RepoRef, number int, log
 	return nil
 }
 
-// removeLabel takes a label off an issue or pull request by its ID, since a
-// name may hold a slash. A label that is not there is already off.
+// removeLabel uses the label's ID, since a name may hold a slash. A label that
+// is not there is already off.
 func (c *client) removeLabel(ctx context.Context, repo forge.RepoRef, number int, name string) error {
 	found, err := c.issue(ctx, repo, number)
 	if err != nil {

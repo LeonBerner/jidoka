@@ -1,7 +1,5 @@
 // Package forge is the seam between Jidoka and the code hosts it works on.
-// Every pull request, issue, comment, label, token and web link that the
-// control plane needs goes through a Forge. As a result, nothing outside an
-// adapter knows how a host spells its states or its errors.
+// Nothing outside an adapter knows how a host spells its states or its errors.
 package forge
 
 import (
@@ -119,8 +117,6 @@ type Forge interface {
 }
 
 var (
-	// ErrNoStepToken means the forge mints no tokens, so a run uses the
-	// runner's own credentials.
 	ErrNoStepToken = errors.New("the forge mints no step tokens")
 	ErrNoIdentity  = errors.New("the forge has no bot identity")
 	ErrNoForge     = errors.New("no forge is configured for this host")
@@ -145,8 +141,6 @@ func (fs Forges) Resolve(repo string) (Forge, RepoRef, error) {
 	return f, ref, err
 }
 
-// PRURL links to a pull request, or is empty when repo names no configured
-// forge or number is not a pull request.
 func (fs Forges) PRURL(repo string, number int) string {
 	f, ref, err := fs.Resolve(repo)
 	if err != nil || number <= 0 {
@@ -155,7 +149,6 @@ func (fs Forges) PRURL(repo string, number int) string {
 	return f.PRURL(ref, number)
 }
 
-// IssueURL links to an issue, or is empty when repo names no configured forge.
 func (fs Forges) IssueURL(repo string, number int) string {
 	f, ref, err := fs.Resolve(repo)
 	if err != nil || number <= 0 {
@@ -175,27 +168,21 @@ const (
 type PR struct {
 	Number int
 	// Closed means closed without merging.
-	Closed bool
-	Merged bool
-	// MergeSHA is the commit landed on the base branch when Merged is true.
-	MergeSHA string
-	// ChangedAt is when it merged or closed, if the host said.
+	Closed    bool
+	Merged    bool
+	MergeSHA  string
 	ChangedAt time.Time
-	// OpenedAt is when it was opened, if the host said.
-	OpenedAt time.Time
-	// UpdatedAt is when anything on it last changed, if the host said. Every
-	// text ReviewComments reads moves it.
+	OpenedAt  time.Time
+	// UpdatedAt moves with every text that ReviewComments reads.
 	UpdatedAt time.Time
 }
 
 type MergeState string
 
 const (
-	// MergeReady means nothing stops a merge once checks pass.
 	MergeReady MergeState = "ready"
-	// MergeBlocked means the host may refuse a merge for its own reasons,
-	// such as a required review. Jidoka still asks, so the person reads the
-	// host's answer.
+	// MergeBlocked means the host may refuse a merge for its own reasons. Jidoka
+	// still asks, so the person reads the host's answer.
 	MergeBlocked     MergeState = "blocked"
 	MergeBehind      MergeState = "behind"
 	MergeConflicting MergeState = "conflicting"
@@ -233,8 +220,7 @@ type Review struct {
 }
 
 type Commit struct {
-	SHA string
-	// Login is empty when the forge matched the commit's author to no account.
+	SHA     string
 	Login   string
 	Bot     bool
 	At      time.Time
@@ -251,14 +237,10 @@ type Issue struct {
 type TokenScope string
 
 const (
-	// ScopeJob is what a job needs in its own repository: push, open pull
-	// requests, comment and read checks.
 	ScopeJob TokenScope = "job"
-	// ScopeRead reads what ScopeJob may change, and changes nothing: the code,
-	// pull requests, issues, checks and their logs. A run's agents get it, so
-	// the forge refuses a push or a comment in whatever way an agent makes it.
-	ScopeRead TokenScope = "read"
-	// ScopeReadCode only reads the repository's code.
+	// ScopeRead changes nothing. A run's agents get it, so the forge refuses a
+	// push or a comment in whatever way an agent makes it.
+	ScopeRead     TokenScope = "read"
 	ScopeReadCode TokenScope = "read_code"
 )
 
@@ -278,14 +260,10 @@ type Identity struct {
 	Email string
 }
 
-// OwnApproval is the unmet rule of a pull request whose required approvals are
-// met only with one by the person who started its job.
 const OwnApproval = "it needs an approval by someone other than the person who started the job"
 
-// NeedsOtherApproval reports whether a pull request that meets its rules does so
-// only because starter approved it. by are the IDs of the accounts whose
-// approvals count, and required how many the rules want. At least one is wanted
-// whatever required says, since a forge may not tell.
+// At least one approval is wanted whatever required says, since a forge may
+// not tell.
 func NeedsOtherApproval(by []string, required int, starter Account) bool {
 	others := map[string]bool{}
 	own := false

@@ -14,18 +14,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// Daemon is this machine's runner. It says what it can run, and takes runs
-// from the control plane with the runner SDK, one run per slot.
 type Daemon struct {
-	config   config.Runner
-	token    string
-	executor Executor
-	log      io.Writer
-	// installed is the harnesses a local runner found on PATH at start, or
-	// nil when it did not look.
-	installed []string
-	// heartbeatInterval and eventInterval are zero, the SDK's defaults,
-	// outside tests.
+	config            config.Runner
+	token             string
+	executor          Executor
+	log               io.Writer
+	installed         []string
 	heartbeatInterval time.Duration
 	eventInterval     time.Duration
 }
@@ -38,9 +32,6 @@ type orphanSweeper interface {
 	SweepOrphans(ctx context.Context, log io.Writer) error
 }
 
-// lostRunRecoverer is an executor whose runs can outlive the runner. Lock
-// keeps every other runner off its data directory, and RecoverLost reports and
-// cleans up the runs an earlier runner left there.
 type lostRunRecoverer interface {
 	Lock() (io.Closer, error)
 	RecoverLost(ctx context.Context, report func(context.Context, runnerv1.Completion) error, log io.Writer)
@@ -67,10 +58,6 @@ func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*D
 		fmt.Fprintln(log, "jidoka: warning: steps run as this runner's own user without a sandbox, so a step can read the runner's credentials from its files and its process; turn on sandbox.enabled, or set step_users (SECURITY.md, \"What a step holds\")")
 	}
 	daemon := &Daemon{config: runnerConfig, token: token, executor: executor, log: log}
-	// Steps on a local runner run the harnesses found on this PATH, and the
-	// programs in acp found there. A Docker runner uses configured
-	// docker.harnesses or probes its image. A Kubernetes runner's steps run in
-	// its cluster image, which it cannot see.
 	switch {
 	case runnerConfig.Local():
 		daemon.installed = harness.Installed(exec.LookPath)
@@ -96,9 +83,6 @@ func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*D
 	return daemon, nil
 }
 
-// InstalledHarnesses returns the harnesses discovered at startup and whether
-// discovery ran. It returns (nil, false) for runners such as Kubernetes that
-// cannot inspect their step environment.
 func (d *Daemon) InstalledHarnesses() ([]string, bool) {
 	if d.installed == nil {
 		return nil, false
@@ -106,8 +90,6 @@ func (d *Daemon) InstalledHarnesses() ([]string, bool) {
 	return append([]string(nil), d.installed...), true
 }
 
-// Run deals with what a crashed daemon left behind, then serves every slot
-// until ctx ends.
 func (d *Daemon) Run(ctx context.Context) error {
 	var recoverLost func(context.Context, func(context.Context, runnerv1.Completion) error)
 	if recoverer, ok := d.executor.(lostRunRecoverer); ok {
@@ -141,14 +123,12 @@ func (d *Daemon) Run(ctx context.Context) error {
 
 func (d *Daemon) hello() runnerv1.Hello {
 	return runnerv1.Hello{
-		Harnesses: append(d.config.Harnesses(), d.installed...),
-		Labels:    d.config.Labels,
-		Isolation: d.config.Isolation(),
-		Probed:    d.installed != nil,
-		Kind:      d.config.Kind(),
-		Slots:     d.config.Slots,
-		// The control plane sends a setup only to a runner that keeps the
-		// warm workspace it builds.
+		Harnesses:      append(d.config.Harnesses(), d.installed...),
+		Labels:         d.config.Labels,
+		Isolation:      d.config.Isolation(),
+		Probed:         d.installed != nil,
+		Kind:           d.config.Kind(),
+		Slots:          d.config.Slots,
 		WarmWorkspaces: keepsWarmWorkspaces(d.executor),
 	}
 }

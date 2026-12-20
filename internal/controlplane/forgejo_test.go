@@ -19,8 +19,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// newForgejoFixture is a control plane with a GitHub App installed on
-// owner/repo and a Forgejo at forgejo.test that lists owner/app.
 func newForgejoFixture(t *testing.T) (*fixture, *fakeforgejo.Server) {
 	t.Helper()
 	github := fakegh.Install(t, testConfig().GitHub.Handle)
@@ -56,7 +54,6 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 		t.Fatalf("projects = %v", setup.Projects)
 	}
 
-	// A Forgejo project is checked on Forgejo, not against the GitHub App.
 	added, err := f.addProject(t, "https://forgejo.test/owner/other")
 	if err != nil || len(added.Projects) != 2 || added.Projects[1].Repository != "forgejo.test/owner/other" || added.Projects[1].Problem != "" {
 		t.Fatalf("setup = %v, err = %v", added, err)
@@ -64,7 +61,6 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 	if _, err := f.addProject(t, "forgejo.test/owner/missing"); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("adding a repository Forgejo does not have: err = %v", err)
 	}
-	// A team that hides who may write code stops a project from being added.
 	team := fakeforgejo.Team{ID: 1, Name: "readers", Units: map[string]string{"repo.code": "read", "repo.pulls": "read"}}
 	hidden := forgejo.AddRepo("owner", "hidden")
 	forgejo.Update(func() {

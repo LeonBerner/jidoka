@@ -2,11 +2,8 @@ import { useState, type ComponentProps, type MouseEvent, type ReactNode } from "
 import { ChevronRight } from "lucide-react";
 import { cn, focusRing } from "@/lib/utils";
 
-// Given a title, Disclosure is a section of the page, never a card. Without
-// one, summary is the whole line, such as a job's prompt or a workspace
-// restore. Given open, the caller holds whether it is open. A section's
-// children stay in the page while closed, so find-in-page reaches them. A
-// line's render only while it is open, since what it holds can be a long log.
+// A section's children stay in the page while closed, so find-in-page reaches
+// them. A line's render only while it is open, since it can hold a long log.
 export function Disclosure({ title, summary, open: held, defaultOpen = false, onOpenChange, className, summaryClassName, children, ...props }: Omit<ComponentProps<"details">, "title" | "open" | "onToggle"> & {
   title?: ReactNode;
   summary?: ReactNode;

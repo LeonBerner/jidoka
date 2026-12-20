@@ -10,10 +10,8 @@ import (
 	"time"
 )
 
-// takeSlot waits for one of the machine's n slots and holds it until release. go test runs
-// several packages at once, and each splits its tests. So the slots keep the processes of all
-// of them to n. More processes only slow every test down, and fail those that wait for a
-// deadline.
+// go test runs several packages at once, and each splits its tests. So the slots keep the processes
+// of all of them to n.
 func takeSlot(n int) (release func()) {
 	directory := filepath.Join(os.TempDir(), "jidoka-splittest-slots")
 	if err := os.MkdirAll(directory, 0o700); err != nil {

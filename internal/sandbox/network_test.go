@@ -44,8 +44,6 @@ func accepted(listener net.Listener) bool {
 	}
 }
 
-// The runner's token is denied to steps even under a path they may read. On
-// macOS a read of it fails. On Linux it reads as empty.
 func TestStepsCannotReadTheRunnersToken(t *testing.T) {
 	readable := shortTempDir(t)
 	token := filepath.Join(readable, "runner.token")
@@ -68,11 +66,6 @@ func TestStepsCannotReadTheRunnersToken(t *testing.T) {
 	}
 }
 
-// A step may reach hosts over IP and its run's own sockets, but not a Unix
-// socket elsewhere. There, tmux, an ssh agent or a gpg agent would run
-// commands for it outside the sandbox. On Linux this holds for sockets with a
-// path, not for abstract sockets, which belong to the network namespace the
-// step shares with the host.
 func TestStepsReachIPHostsButNoUnixSocketOutsideTheirRun(t *testing.T) {
 	if _, err := os.Stat("/usr/bin/nc"); err != nil {
 		t.Skipf("no /usr/bin/nc here: %v", err)

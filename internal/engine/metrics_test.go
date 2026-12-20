@@ -20,8 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// recorded is a Meter that keeps what the engine records, by metric name and
-// then its label values, as name{value,value}.
 type recorded struct {
 	mu       sync.Mutex
 	counts   map[string]int

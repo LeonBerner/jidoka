@@ -11,59 +11,35 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// ForgeKindForgejo is the one kind a forges entry may name today.
 const ForgeKindForgejo = forge.KindForgejo
 
-// Forge is one code host besides github.com, from the forges list. Its bot
-// signs in with the access token in the environment variable TokenEnv, never
-// with anything in this file.
 type Forge struct {
-	Host string `yaml:"host"`
-	// Kind is the software the forge runs: forgejo.
-	Kind string `yaml:"kind"`
-	// Handle is the bot account's login.
+	Host   string `yaml:"host"`
+	Kind   string `yaml:"kind"`
 	Handle string `yaml:"handle"`
 	// Repositories are owner/name on Host. Loading stores them as
 	// host/owner/name, the form jobs and projects use.
-	Repositories []string `yaml:"repositories"`
-	// APIURL is the forge's API root. It defaults to https://<host>/api/v1.
-	APIURL   string `yaml:"api_url"`
-	TokenEnv string `yaml:"token_env"`
-	// Token is the bot's token, read from TokenEnv.
-	Token string `yaml:"-"`
-	// ReviewBots are the logins of the review bots whose findings on a job's
-	// pull request may start a fix run. Without any, no bot's do.
-	ReviewBots []string `yaml:"review_bots"`
-	// Issues, when set, takes work from the forge's issues.
-	Issues *ForgeIssues `yaml:"issues"`
+	Repositories []string     `yaml:"repositories"`
+	APIURL       string       `yaml:"api_url"`
+	TokenEnv     string       `yaml:"token_env"`
+	Token        string       `yaml:"-"`
+	ReviewBots   []string     `yaml:"review_bots"`
+	Issues       *ForgeIssues `yaml:"issues"`
 }
 
-// ForgeIssues starts jobs from a forge's open issues that carry a trigger
-// label, like github_issues does on GitHub. Someone the forge lets write to
-// the repository must put the label on.
 type ForgeIssues struct {
-	// Label is the label whose application hands an issue to Jidoka.
-	// Defaults to "jidoka".
-	Label string `yaml:"label"`
-	// InProgressLabel is an optional label on an issue while its job runs.
+	Label           string `yaml:"label"`
 	InProgressLabel string `yaml:"in_progress_label"`
 	// Repositories is a subset of the forge's repositories to watch, stored
 	// as host/owner/name. When omitted, all of them are watched.
-	Repositories []string `yaml:"repositories"`
-	// Pipeline is the pipeline the jobs run. Defaults to
-	// server.default_pipeline.
-	Pipeline string `yaml:"pipeline"`
-	// PollSeconds is how often Jidoka reads the issues. Defaults to 60.
-	PollSeconds int `yaml:"poll_seconds"`
-	// MaxJobsPerHour caps the jobs the issues can start in any hour.
-	// Defaults to 10.
-	MaxJobsPerHour int `yaml:"max_jobs_per_hour"`
+	Repositories   []string `yaml:"repositories"`
+	Pipeline       string   `yaml:"pipeline"`
+	PollSeconds    int      `yaml:"poll_seconds"`
+	MaxJobsPerHour int      `yaml:"max_jobs_per_hour"`
 }
 
 func (i ForgeIssues) PollInterval() time.Duration { return time.Duration(i.PollSeconds) * time.Second }
 
-// Repositories are every repository listed in config.yaml: github.repositories,
-// then each forge's, as host/owner/name.
 func (c Config) Repositories() []string {
 	repositories := append([]string(nil), c.GitHub.Repositories...)
 	for _, listed := range c.Forges {
@@ -72,8 +48,6 @@ func (c Config) Repositories() []string {
 	return repositories
 }
 
-// CommentAccounts are the accounts that matter to the comments on a pull
-// request on host: Jidoka's own login there, and the review bots' logins.
 func (c Config) CommentAccounts(host string) (handle string, reviewBots []string) {
 	if host == forge.GitHubHost {
 		return c.GitHub.Handle, c.GitHub.ReviewBots
@@ -171,8 +145,6 @@ func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, er
 	return entry, nil
 }
 
-// checkReviewBots trims the logins in bots, and refuses one that names no
-// single account, such as a wildcard, or Jidoka's own.
 func checkReviewBots(bots []string, handle string) error {
 	for index, login := range bots {
 		login = strings.TrimSpace(login)
@@ -187,7 +159,6 @@ func checkReviewBots(bots []string, handle string) error {
 	return nil
 }
 
-// Errors from applyForgeIssuesDefaults start with the key they are about.
 func applyForgeIssuesDefaults(issues ForgeIssues, entry Forge) (ForgeIssues, error) {
 	if issues.Label = strings.TrimSpace(issues.Label); issues.Label == "" {
 		issues.Label = defaultGitHubIssuesLabel
@@ -219,7 +190,6 @@ func applyForgeIssuesDefaults(issues ForgeIssues, entry Forge) (ForgeIssues, err
 	watched := make([]string, 0, len(issues.Repositories))
 	for _, text := range issues.Repositories {
 		text = strings.TrimSpace(text)
-		// Bare owner/name means a repository on the forge itself.
 		name := text
 		if !strings.Contains(text, "://") && strings.Count(strings.Trim(text, "/"), "/") == 1 {
 			name = entry.Host + "/" + strings.Trim(text, "/")

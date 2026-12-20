@@ -1,8 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn, focusRing } from "@/lib/utils";
 
-// A Switch says a setting takes effect at once. A Checkbox is part of a form to
-// submit.
 export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
   return <input
     data-slot="checkbox"

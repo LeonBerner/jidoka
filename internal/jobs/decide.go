@@ -10,29 +10,21 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// PatchSaved is what a failed job whose change was saved as a patch tells the
-// person. With it, they can recover the work without paying for the agent again.
 const PatchSaved = "The change is saved as a patch: download it from the job page and apply it with git am."
 
-// Decide is the job state table: the job that job becomes after event at
-// now, and what else must happen. An event the job cannot take in its state
-// returns an *IllegalError. Every event it takes returns an Append first, which
-// writes the event to the job's log.
+// Decide returns an *IllegalError for an event the job cannot take in its
+// state. For every event it takes, the first effect is an Append to the log.
 func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	next, effects, err := transition(job, event, now)
 	if err != nil {
 		return job, nil, err
 	}
 	next.HoldsPlace = holdsPlace(job, next, event, now)
-	// The check a PR Steward run fixes matters only while its turn lasts.
 	if next.State != Working && next.State != Waiting {
 		next.FixingCheck = nil
 	}
 	next = agreement(job, next, event, now)
-	// A reply waits for a run only while the job's turn lasts. A job a person
-	// cancels, or that cannot run, drops it.
 	next.Replied = next.Replied && next.State.InTurn()
-	// What was held matters only while the job waits for a person to look at it.
 	if next.State != Failed {
 		next.PushHeld, next.OverBudget = nil, nil
 	}
@@ -44,11 +36,6 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	return next, append([]Effect{logged(job, next, event, effects)}, effects...), nil
 }
 
-// holdsPlace says whether next holds one of its project's places. A job takes
-// one when a runner claims its run. It keeps it while it works or waits at a
-// gate, so a job's place outlasts the run that took it. A job that waits more
-// than placeHeld for a usage limit to reset gives its place up. It takes one
-// again when a runner claims its next run.
 func holdsPlace(job, next Job, event Event, now time.Time) bool {
 	if next.State != Working && next.State != Waiting {
 		return false
@@ -60,12 +47,8 @@ func holdsPlace(job, next Job, event Event, now time.Time) bool {
 	return started || job.HoldsPlace
 }
 
-// reachesOutside reports an effect that acts on the world outside Jidoka. Such an effect is
-// a linked job (which is real work), a webhook message, a tracker update or a comment on its
-// pull request. An eval job owes none of them.
-//
-// Its trace stays, because it is a record of the job. Its posts stay too. They go in its log,
-// and on an issue only when the job has one. An eval job never has one.
+// An eval job keeps its trace, which is a record of the job. It keeps its posts
+// too, which go only to its log, because an eval job has no issue.
 func reachesOutside(effect Effect) bool {
 	switch effect.(type) {
 	case StartLinked, Notify, Tell, PRComment:
@@ -74,9 +57,7 @@ func reachesOutside(effect Effect) bool {
 	return false
 }
 
-// traces is the spans a traced job owes for event. They are the subtree of a run that ended,
-// and the job's own span when the job moved into a state it ended in. A job run again after
-// it ended sends its job span again, with a later end.
+// A job run again after it ended sends its job span again, with a later end.
 func traces(job, next Job, event Event) []Effect {
 	if job.TraceID == "" {
 		return nil
@@ -91,17 +72,13 @@ func traces(job, next Job, event Event) []Effect {
 	return traced
 }
 
-// OutOfTurn is what the end of a run that was not its job's turn owes. Such a run is one a
-// person cancelled, whose job may already run again. The job takes no event and stays as it is,
-// so a traced job is owed the run's subtree and nothing else.
+// OutOfTurn is for a run that a person cancelled. The job takes no event and
+// stays as it is.
 func OutOfTurn(job Job, run string) []Effect {
 	return traces(job, job, RunEnded{Run: run})
 }
 
-// tells is what the job's issue tracker is owed for a move from job to next: one Tell for
-// each milestone the move reaches. A milestone is told when the job gets to it, so a job
-// that reaches it again, after a rerun, tells it again. The store sends these only for a
-// job that came from a tracker.
+// A job that reaches a milestone again, after a rerun, tells it again.
 func tells(job, next Job, event Event, effects []Effect) []Effect {
 	var told []Effect
 	tell := func(milestone Milestone, text string) {
@@ -185,7 +162,6 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	case Reply:
 		again := RunAgain{By: event.By, ActsFor: event.ActsFor, Touch: TouchReply, Comments: event.Comments}
 		if job.State.InTurn() {
-			// The run goes on, and the job's next run reads the reply.
 			next := job.newTurn()
 			next.Replied = true
 			next.Spent = runnerv1.Spend{}
@@ -314,10 +290,8 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	return illegal(ErrNoChange)
 }
 
-// withNotice adds the webhook message a job that needs a person is owed. A job needs a
-// person when it waits at a gate, failed, or has a pull request that no check watch will
-// merge. Only the events that end a run or a watch call it. So a cancelled job, a merged
-// one and a job a new comment sent back to work say nothing.
+// Only the events that end a run or a watch call withNotice. So a cancelled
+// job, a merged one and a job a new comment sent back to work say nothing.
 func withNotice(next Job, effects []Effect) []Effect {
 	switch {
 	case next.State == Waiting:
@@ -347,8 +321,6 @@ type change struct {
 	triggers    []StartLinked
 }
 
-// A move to working keeps where the next run resumes, unless clearResume is
-// set.
 func move(job Job, c change, now time.Time, clearResume bool) (Job, []Effect) {
 	next := job
 	next.State = c.state
@@ -475,8 +447,6 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 			}
 		}
 	}
-	// A pull request that the pipeline's merge gate run judges waits for it.
-	// One a diagnosis sent back to its watch has had its verdict.
 	judged := c.state == PRReady && e.MergeGateHead != "" && !diagnosed(job, e)
 	if judged {
 		c.state = Working
@@ -508,16 +478,12 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 }
 
 // diagnosed reports a run PR Steward sent to fix a failed check, that ended
-// on its agent's cause with the pull request still open. Then the job goes back
-// to its pull request as the diagnosis says, with nothing pushed.
+// on its agent's cause with the pull request still open.
 func diagnosed(job Job, e RunEnded) bool {
 	return e.Diagnosis != nil && job.FixingCheck != nil && e.Status == runs.Succeeded && e.Refused == "" &&
 		e.OverBudget == nil && e.PR != nil && !e.PR.Closed && !e.PR.Merged
 }
 
-// failed is the kind of failure a run that ended with status, taking its job to
-// state, retries after. The kinds are a lost runner, a run that went over its
-// budget, and a run that failed or timed out.
 func failed(status runs.State, state State, overBudget bool) (Failure, bool) {
 	switch {
 	case status == runs.Interrupted:
@@ -530,11 +496,7 @@ func failed(status runs.State, state State, overBudget bool) (Failure, bool) {
 	return 0, false
 }
 
-// retryRun is the end of a run that failed with failure, as c would end it,
-// when policy lets the job retry. The job works on. Its next run starts as the
-// one that ended did, once the policy's backoff passed. It keeps the checkpoint
-// that run resumed from. It returns false when the job already retried as often
-// as policy allows.
+// retryRun keeps the checkpoint that the run which ended resumed from.
 func retryRun(job Job, c change, failure Failure, policy RetryPolicy, now time.Time) (Job, []Effect, bool) {
 	again, ok := job.retry(failure, policy, now)
 	if !ok {
@@ -660,7 +622,6 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	if e.ActsFor != "" {
 		next.ActsFor = e.ActsFor
 	}
-	// A person's turn starts the job's spend from nothing.
 	next.Spent = runnerv1.Spend{}
 	if e.Budget != nil {
 		next.Budget = e.Budget
@@ -670,8 +631,6 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	next.Retried[ChecksFailed], next.Retried[ReviewRequested] = 0, 0
 	next.Gate, next.RemainingTimeoutMillis = nil, nil
 	next.UpdatedAt = now
-	// A pull request that merged or closed is finished with, so the new run
-	// opens and counts its own. An open one stays, and the new run works on it.
 	if finishedPR(job) {
 		next.PreviousPRNumber = max(job.PreviousPRNumber, job.PRNumber)
 		next.PRNumber, next.MergedAt, next.MergedBy, next.MergedByUser, next.PROpenedAt, next.Reviews = 0, nil, "", "", nil, nil
@@ -695,8 +654,6 @@ func notes(e RunAgain) []Effect {
 	return effects
 }
 
-// runsAgain reports an event that runs a job with no run going again: a person
-// running it again, or replying to it.
 func runsAgain(job Job, event Event) bool {
 	switch e := event.(type) {
 	case RunAgain:
@@ -709,17 +666,12 @@ func runsAgain(job Job, event Event) bool {
 	return false
 }
 
-// readsReply reports whether the run a job goes on to reads a reply. Such a job
-// works on to any run but the merge gate run, or waits at a gate whose
-// approval starts one.
 func readsReply(job Job) bool {
 	return job.State == Working && job.MergeGateHead == "" || job.State == Waiting
 }
 
-// replyRuns is the end of a run that a reply came during, when the job would
-// go on to no run that reads it. Such a job ended, waits in review or waits for
-// its merge gate run. It runs again from its first step instead, as a reply to
-// the job just after the run would make it. That run reads the reply.
+// replyRuns is for a job that would go on to no run that reads the reply. It
+// runs again from its first step instead, so that run reads the reply.
 func replyRuns(ended Job, effects []Effect, now time.Time) (Job, []Effect) {
 	next := runAgain(ended, RunAgain{}, now)
 	next.Replied = false
@@ -736,16 +688,11 @@ func finishedPR(job Job) bool {
 	return job.MergedAt != nil || job.PRState == PRMerged || job.PRState == PRClosed
 }
 
-// watchesPR reports whether Jidoka still follows the job's pull request:
-// it was open when last read, and the job did not run again since.
 func watchesPR(job Job) bool {
 	following := job.State == PRReady || job.State == Failed || job.State == Cancelled
 	return following && (job.PRState == "" || job.PRState == PROpen)
 }
 
-// prSeen records the forge's word on a followed pull request. A pr_ready job
-// ends done once it merges or closes, and a failed one once it merges. A
-// cancelled job stays cancelled.
 func prSeen(job Job, e PRSeen, now time.Time) (Job, []Effect) {
 	next := job
 	if !e.OpenedAt.IsZero() {
@@ -790,9 +737,8 @@ func (j Job) fixes(now time.Time) Job {
 	return j
 }
 
-// prComments does what comments on a job's pull request ask. A person's fix or
-// retry is their turn, as a reply or a rerun is. A bot's fix is a retry, and
-// once those are used up its findings leave the pull request for a person.
+// In prComments, a bot's fix is a retry. Once the retries are used up, the
+// bot's findings leave the pull request for a person.
 func prComments(job Job, e PRComments, now time.Time) (Job, []Effect) {
 	var read []Effect
 	for _, note := range e.Notes {
@@ -863,8 +809,6 @@ func checksSeen(job Job, e ChecksSeen, now time.Time) (Job, []Effect, error) {
 	return next, effects, nil
 }
 
-// maxMessageFindings is how many findings a job's message names. The job page
-// and the step log have the rest.
 const maxMessageFindings = 5
 
 func (h PushHeld) message() string {

@@ -136,7 +136,6 @@ class StepUserTests(unittest.TestCase):
         self.bin.mkdir()
         self.accounts = Path(directory.name) / "accounts"
         self.calls = Path(directory.name) / "calls"
-        # getent finds what groupadd and useradd added to accounts.
         fakes = {
             "getent": 'grep -qx "$1 $2" "$ACCOUNTS"',
             "groupadd": 'echo "groupadd $*" >>"$CALLS"; echo "group ${!#}" >>"$ACCOUNTS"',

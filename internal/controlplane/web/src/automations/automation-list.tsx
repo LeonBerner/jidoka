@@ -15,8 +15,6 @@ export function AutomationHead() {
   </TableHeader>;
 }
 
-// A table from a tablet up, and a stack of rows on a phone, so nothing is wider
-// than the screen.
 export function AutomationList({ automations, ...row }: { automations: Automation[] } & Omit<AutomationRowProps, "automation">) {
   return <>
     <Table label="Automations" className="max-md:hidden">

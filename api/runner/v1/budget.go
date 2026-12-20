@@ -205,8 +205,6 @@ func FormatAmount(unit string, amount float64) string {
 	return formatCount(amount) + " tokens"
 }
 
-// formatCount writes a count of tokens with a k or M suffix and at most one
-// decimal, as in 2.1M or 850k.
 func formatCount(count float64) string {
 	switch {
 	case count >= 1e6:

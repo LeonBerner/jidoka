@@ -8,10 +8,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// A job takes one of its project's places when a runner claims its run. It
-// keeps it through every later run of the same work: its merge gate run and a
-// resume after a gate. It gives the place back when it stops working or waiting.
-// So the next run after a person sends it back to work takes a place again.
 func TestAJobHoldsItsPlaceFromItsClaimedRunUntilItStopsWorking(t *testing.T) {
 	steps := []struct {
 		event Event

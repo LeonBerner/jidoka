@@ -51,8 +51,6 @@ func claimRun(t *testing.T, store *Store, job Job) *Claim {
 	return claim
 }
 
-// dropReports forgets the report entries of a job, so a test that counts a
-// job's entries counts the ones it added.
 func dropReports(t *testing.T, store *Store, jobID string) {
 	t.Helper()
 	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM job_entries WHERE job_id=? AND kind=?`, jobID, EntryReport); err != nil {
@@ -71,8 +69,7 @@ func moveTo(state jobs.State) jobs.Event {
 	return jobstest.EndedAs(state)
 }
 
-// reported is the status a runner reports to take its job to state: a
-// cancelled turn is how a job goes on working.
+// A cancelled turn is how a job goes on working.
 func reported(state jobs.State) runs.State {
 	switch state {
 	case jobs.Working:
@@ -190,8 +187,6 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("create second schedule job: second=%+v created=%v err=%v", second, created, err)
 	}
 
-	// A reply to the pr_ready job cannot run it again while the other works,
-	// and leaves nothing behind.
 	if _, err := store.Reply(ctx, first.ID, "bob", "", []jobs.Comment{{Body: "Please update the tests"}}); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Reply during schedule contention: err=%v, want jobs.ErrStillWorking", err)
 	}
@@ -218,8 +213,6 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	}
 }
 
-// A job keeps how often it retried, and when it retries next, until a person
-// sets it to work again.
 func TestAJobKeepsItsRetriesUntilAPersonReplies(t *testing.T) {
 	store := openStore(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)

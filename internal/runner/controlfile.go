@@ -14,12 +14,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// openControlRoot opens a step's control directory. The runner works in it
-// outside any sandbox, and as root when steps run as another user. A step's
-// leftover processes may still change it at that time. So it opens the
-// directory without following a link, and checks what it opened rather than
-// what the path named a moment before. Through the returned os.Root no link
-// leads out of the directory.
+// The runner works in the control directory outside any sandbox, and as root
+// when steps run as another user. A step's leftover processes may still change
+// it. So it opens the directory without following a link, and checks what it
+// opened rather than what the path named a moment before.
 func openControlRoot(directory string) (*os.Root, error) {
 	before, err := os.Lstat(directory)
 	if err != nil {
@@ -43,10 +41,6 @@ func openControlRoot(directory string) (*os.Root, error) {
 	return root, nil
 }
 
-// readControlBytes reads one file a step left in its control directory, or
-// returns nil when there is none. It opens the file through openControlRoot
-// and checks what it opened. A file over limit bytes, or one that is not a
-// regular file, is an error.
 func readControlBytes(directory, name string, limit int64) ([]byte, error) {
 	root, err := openControlRoot(directory)
 	if err != nil {
@@ -81,10 +75,8 @@ func readControlBytes(directory, name string, limit int64) ([]byte, error) {
 	return body, nil
 }
 
-// writeControlFile writes a new file into a step's control directory, owned
-// by user, or by the runner when user is nil. Whatever a step left at name is
-// removed first and the file is made new, so a link a step planted there is
-// never followed.
+// Whatever a step left at name is removed first, so a link a step planted there
+// is never followed.
 func writeControlFile(directory, name string, body []byte, user *syscall.Credential) error {
 	root, err := openControlRoot(directory)
 	if err != nil {
@@ -114,8 +106,6 @@ func removeControlFile(directory, name string) {
 	}
 }
 
-// runRoute is the route the run's agent left in route.json, read the way
-// every control file is, or nil when it left none.
 func runRoute(control string) *runnerv1.Route {
 	body, err := readControlBytes(control, ship.RouteFile, runnerv1.MaxControlFileBytes)
 	if err != nil {
@@ -128,9 +118,6 @@ func runRoute(control string) *runnerv1.Route {
 	return &route
 }
 
-// runHoldout is the holdout.json jidoka holdout left, or nil when it left none
-// or none that is valid. It is read the way every control file is, and
-// checked by ship.ParseHoldout.
 func runHoldout(control string) *runnerv1.Holdout {
 	body, err := readControlBytes(control, ship.HoldoutFile, runnerv1.MaxControlFileBytes)
 	if err != nil || body == nil {
@@ -143,9 +130,6 @@ func runHoldout(control string) *runnerv1.Holdout {
 	return &holdout
 }
 
-// heldPush is the push-held.json jidoka push left when it held the step's
-// push, or nil when the step left none or none that is valid. It is read the
-// way every control file is, and checked by ship.ParsePushHeld.
 func heldPush(control string) *runnerv1.PushHeld {
 	body, err := readControlBytes(control, runnerv1.PushHeldFile, runnerv1.MaxControlFileBytes)
 	if err != nil || body == nil {
@@ -158,10 +142,6 @@ func heldPush(control string) *runnerv1.PushHeld {
 	return &held
 }
 
-// savedPatch is the change a step saved in the control directory because it
-// could not push it, or nil. The workspace is removed after the run, so this is
-// the only copy. A patch over runnerv1.MaxPatchBytes, or one that is not a
-// regular file, is not kept.
 func savedPatch(control string) []byte {
 	body, err := readControlBytes(control, runnerv1.PatchFile, runnerv1.MaxPatchBytes)
 	if err != nil || len(body) == 0 {
@@ -170,12 +150,6 @@ func savedPatch(control string) []byte {
 	return body
 }
 
-// stepUsage reads what the step's agent reported, which jidoka agent
-// leaves in the control directory. The report holds its tokens and cost, and
-// the agent, harness and model that ran, with their times and tool calls. It removes the
-// file so the next step starts without it. A missing or unreadable file reports
-// none, and agents that cannot be decoded do not cost the step its tokens and cost.
-// It returns the usage limit an agent of the step reported, if any.
 func stepUsage(control string, entry *runnerv1.StageResult) *runnerv1.UsageLimit {
 	body, err := readControlBytes(control, harness.UsageFile, maxUsageFile)
 	removeControlFile(control, harness.UsageFile)
@@ -220,7 +194,6 @@ func finalReport(directory string) (*runnerv1.Report, error) {
 	return &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary}, nil
 }
 
-// A missing file is empty.
 func readControlFile(directory, name string) (string, error) {
 	body, err := readControlBytes(directory, name, maxControlFile)
 	if err != nil {
@@ -229,13 +202,8 @@ func readControlFile(directory, name string) (string, error) {
 	return strings.TrimSpace(string(body)), nil
 }
 
-// causeReader reads the check-cause.json the agent of a run PR Steward sent to
-// fix a failed check left, after each step. It says once in the run's log why
-// a file is not valid, and the run then goes on to fix the check.
 type causeReader struct{ noted bool }
 
-// after returns the cause that ends the run: a valid one that is not a
-// regression. A missing file, an invalid one and a regression return nil.
 func (r *causeReader) after(control string, log *eventLog) *runnerv1.CheckCause {
 	body, err := readControlBytes(control, runnerv1.CheckCauseFile, runnerv1.MaxControlFileBytes)
 	if err == nil && body == nil {
@@ -258,7 +226,6 @@ func (r *causeReader) after(control string, log *eventLog) *runnerv1.CheckCause 
 	return &cause
 }
 
-// causeSummary is the result of a run that a cause ended.
 func causeSummary(check string, cause runnerv1.CheckCause) string {
 	return fmt.Sprintf("Check %q: %s. %s Nothing was pushed.", check, strings.ReplaceAll(cause.Cause, "_", " "), cause.Evidence)
 }

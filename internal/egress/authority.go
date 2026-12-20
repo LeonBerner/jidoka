@@ -17,12 +17,9 @@ import (
 )
 
 const (
-	// authorityLifetime outlasts any runner process, which makes a new
-	// authority each time it starts.
 	authorityLifetime = 10 * 365 * 24 * time.Hour
 	leafLifetime      = 30 * 24 * time.Hour
-	// clockSkew is how far behind a container's clock may be.
-	clockSkew = time.Hour
+	clockSkew         = time.Hour
 )
 
 // The key exists only in this process's memory.
@@ -64,7 +61,6 @@ func withSerial(template *x509.Certificate) *x509.Certificate {
 	return template
 }
 
-// pem is the authority's certificate, which holds nothing secret.
 func (a *authority) pem() []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: a.certificate.Raw})
 }
@@ -106,9 +102,7 @@ func (a *authority) leaf(host string) (*tls.Certificate, error) {
 	return made, nil
 }
 
-// trustedRoots are the roots this process trusts: the file SSL_CERT_FILE
-// names, or nil for the system's. Go itself reads SSL_CERT_FILE on macOS only
-// from Go 1.27.
+// Go reads SSL_CERT_FILE on macOS only from Go 1.27.
 func trustedRoots() (*x509.CertPool, error) {
 	path := os.Getenv("SSL_CERT_FILE")
 	if path == "" {

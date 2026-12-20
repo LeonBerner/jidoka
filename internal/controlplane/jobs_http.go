@@ -45,8 +45,6 @@ func childTriggerOrigin(child jobstore.Job, requestKey string) string {
 	return ""
 }
 
-// held says the child's pull request waits for a person, so a merge step that
-// succeeded was held, not done.
 func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore.Run, started []string, held bool) []childStepView {
 	if len(history) == 0 {
 		if len(pipeline) == 0 {
@@ -59,7 +57,6 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 		return steps
 	}
 
-	// The runs before and after a gate are one logical execution.
 	start := len(history) - 1
 	for start > 0 && history[start].ResumeFromStep != "" && history[start-1].Status == runs.Waiting {
 		start--
@@ -211,8 +208,6 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 	return steps
 }
 
-// childJobs are the jobs the job started and those they started, each after
-// the job that started it, without those the caller may not read.
 func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.ChildJob, error) {
 	children, err := s.linkedJobs(ctx, parentID)
 	if err != nil {
@@ -303,8 +298,6 @@ func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
 	return engine.EffectiveRunsOn(pipeline, job.RunsOn)
 }
 
-// While the job's latest run is queued or running, its factory is the one the
-// run was queued with. So a reload does not change the pipeline drawn for it.
 func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) *factory.Factory {
 	if s.engine != nil && job.State == jobs.Working && len(history) > 0 {
 		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
@@ -314,8 +307,6 @@ func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []
 	return s.state().factory
 }
 
-// The UI draws a job's pipeline from these steps before its first run starts.
-// A pipeline that is gone has none.
 func (s *Server) pipelineStepsForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) []stepView {
 	return pipelineStepsFrom(s.factoryForJob(ctx, job, history), job.Agent, job.Override)
 }
@@ -340,7 +331,6 @@ func pipelineStepIndex(pipeline factory.Pipeline, name string) int {
 	return -1
 }
 
-// truncateUTF8 cuts value to at most limit bytes without splitting a character.
 func truncateUTF8(value string, limit int) string {
 	if len(value) <= limit {
 		return value

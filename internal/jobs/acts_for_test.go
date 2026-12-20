@@ -34,8 +34,6 @@ func TestActsForNamesOneKind(t *testing.T) {
 	}
 }
 
-// Whoever runs a job again is who it acts for from then on. A reply that a run
-// is there to read, an approval and Jidoka's own events leave that as it is.
 func TestAJobActsForWhoeverLastRanIt(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	ann, ben := ActsForUser("ann"), ActsForUser("ben")

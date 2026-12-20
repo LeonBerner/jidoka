@@ -15,9 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// fakeHome is a user's home with the files a harness login and a few things a
-// step must never see. The tests use it as the real home, so they never touch
-// this machine's.
 func fakeHome(t *testing.T) string {
 	t.Helper()
 	home, err := filepath.EvalSymlinks(t.TempDir())
@@ -58,10 +55,8 @@ func loginRunner(t *testing.T, home string, copy ...string) *Local {
 	return local
 }
 
-// sandboxedLoginRunner is loginRunner with sandbox.enabled set. Seeding is the
-// runner package's work and never depends on Seatbelt. So these tests set the
-// flag on a runner whose steps are not confined, and run on every host. The
-// Darwin test runs the real combination.
+// Seeding never depends on Seatbelt, so these tests set sandbox.enabled on a
+// runner whose steps are not confined, and run on every host.
 func sandboxedLoginRunner(t *testing.T, home string, copy ...string) *Local {
 	t.Helper()
 	local := loginRunner(t, home, copy...)
@@ -81,9 +76,6 @@ func look(t *testing.T, local *Local, script string) (runner.RunResult, string) 
 	return result, string(body)
 }
 
-// Without the sandbox a step runs as the user and can read the whole home. So
-// a private home protects nothing: the run gets the real one, and nothing is
-// copied anywhere.
 func TestUnsandboxedLoginRunGetsTheRealHomeAndSeedsNothing(t *testing.T) {
 	home := fakeHome(t)
 	local := loginRunner(t, home)
@@ -198,8 +190,6 @@ func TestLoginRunLeavesTheRealHomeAndLaterRunsAlone(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(home, "ssh-link")); !os.IsNotExist(err) {
 		t.Fatalf("a step wrote into the real home: %v", err)
 	}
-	// The next run starts from the real home again: the credential is the
-	// original, and the links the first run left are gone.
 	result, output := look(t, local, `cat "$HOME/.codex/auth.json"; echo; cat "$HOME/.claude/skills/one/run.sh"; ls -A "$HOME"`)
 	if result.State != runner.StateSucceeded {
 		t.Fatalf("result = %+v\n%s", result, output)
@@ -302,9 +292,6 @@ func replaceWithLink(t *testing.T, path, target string) {
 	}
 }
 
-// A run logs Codex in with the runner's OPENAI_API_KEY, but only into a
-// private home. Without the sandbox the home is the user's own, and a login
-// there would replace their own Codex login.
 func TestUnsandboxedLoginRunLeavesTheUsersCodexLogin(t *testing.T) {
 	home := fakeHome(t)
 	bin := t.TempDir()

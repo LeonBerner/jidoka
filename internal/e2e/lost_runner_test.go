@@ -14,8 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// lingeringFactory adds the pipeline lingering: its first run notes its
-// process in pid and never ends by itself, and a later run ends at once.
 func lingeringFactory(output string) func(t *testing.T, directory string) {
 	return func(t *testing.T, directory string) {
 		writeFile(t, filepath.Join(directory, "pipelines", "lingering.yaml"), fmt.Sprintf(`description: Test.
@@ -32,8 +30,6 @@ steps:
 	}
 }
 
-// startRunnerProcess starts `jidoka runner start`, a process of its own that a
-// test can kill with SIGKILL, and returns its kill.
 func (c *crashable) startRunnerProcess(t *testing.T, runnerPath string) (kill func()) {
 	t.Helper()
 	command := exec.Command(filepath.Join(jidokaBin, "jidoka"), "--config", runnerPath, "runner", "start")
@@ -54,10 +50,6 @@ func (c *crashable) startRunnerProcess(t *testing.T, runnerPath string) (kill fu
 	return kill
 }
 
-// A runner killed in the middle of a run leaves the step running and the job
-// on its lease of ten minutes. Started again, it stops the step, tells the
-// control plane it lost the run, so the job retries at once, and removes the
-// run's files.
 func TestAKilledRunnerRecoversItsRunWhenItStartsAgain(t *testing.T) {
 	output := t.TempDir()
 	chosen := options{factory: lingeringFactory(output)}

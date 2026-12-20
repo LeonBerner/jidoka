@@ -1,7 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// One frame divided by hairlines, not a card per number.
 export function StatGrid({ label, className, children, ...props }: Omit<ComponentProps<"dl">, "aria-label"> & { label: string }) {
   return <dl data-slot="stat-grid" aria-label={label} className={cn(
     "m-0 grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-container border border-border-subtle bg-border-subtle shadow-(--shadow-low) lg:grid-cols-4",
@@ -9,7 +8,6 @@ export function StatGrid({ label, className, children, ...props }: Omit<Componen
   )} {...props}>{children}</dl>;
 }
 
-// detail says what the number is made of.
 export function Stat({ label, value, detail, title, trend, className }: { label: string; value?: ReactNode; detail?: ReactNode; title?: string; trend?: ReactNode; className?: string }) {
   return <div data-slot="stat" title={title} className={cn("flex min-w-0 flex-col gap-1 bg-background-surface p-4", className)}>
     <dt className="text-xs font-medium text-text-secondary">{label}</dt>

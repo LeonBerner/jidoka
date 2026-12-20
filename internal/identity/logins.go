@@ -17,7 +17,6 @@ var (
 	ErrNotInvited   = errors.New("not invited")
 )
 
-// GitHubProfile holds the verified identity returned by GitHub's OAuth APIs.
 type GitHubProfile struct {
 	ID             string
 	Login          string
@@ -45,16 +44,6 @@ func sanitizeAvatarURL(raw string) string {
 	return raw
 }
 
-// ResolveGitHubLogin resolves a verified GitHub OAuth profile inside a single
-// transaction locked on auth_state:
-//  1. Existing user by the immutable ID of their github.com account ->
-//     disabled check or profile refresh, which keeps the account's login
-//     current.
-//  2. One-time bootstrap_admin, which names an account by ID, if
-//     auth_state.bootstrapped_at IS NULL.
-//  3. The pending unexpired invite inviteID, staged when its link was opened,
-//     if it is for this account. Only an invite's link redeems it.
-//  4. Otherwise denied (ErrNotInvited).
 func (s *Store) ResolveGitHubLogin(ctx context.Context, profile GitHubProfile, bootstrapAdmin, inviteID string) (GitHubLoginResult, error) {
 	if strings.TrimSpace(profile.ID) == "" || strings.TrimSpace(profile.Login) == "" {
 		return GitHubLoginResult{}, errors.New("github profile requires id and login")

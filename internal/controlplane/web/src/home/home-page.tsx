@@ -27,9 +27,6 @@ type HomePageProps = {
   onRefresh?: () => unknown;
 };
 
-// The app shell loads the inbox, the setup's problems and the fleet, so the nav
-// count and Needs you never disagree. Home reads the line itself, and the runs
-// of the jobs it shows.
 export function HomePage({ inbox, fleet, setup = noProblems, role = UserRole.ADMIN, onRefresh }: HomePageProps) {
   const line = useQuery(JobService.method.listJobs, lineRequest);
   const now = useNow(Boolean(line.data?.jobs.some(job => job.state === JobState.RUNNING)));

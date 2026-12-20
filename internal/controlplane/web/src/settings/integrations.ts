@@ -3,10 +3,6 @@ import { TokenScope, type Token } from "../gen/jidoka/v1/tokens_pb";
 import { sentence } from "../settings";
 import { isForgeCheck, isProblem } from "../setup";
 
-// The control plane reports facts and warnings. This file decides how each
-// integration stands and which guide each problem points at. So every
-// misconfiguration on screen links to its fix.
-
 export const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/";
 
 export const fixes = {
@@ -24,15 +20,10 @@ export const fixes = {
   forgejoProtection: "https://forgejo.org/docs/latest/user/protection/",
 };
 
-// A problem is an integration that is set up but failing. Only one that is off
-// offers Turn on.
 export type IntegrationState = "connected" | "problem" | "off";
 
-// href is the page or guide its Manage or Turn on opens.
 export type Integration = { name: string; kind: string; does: string; state: IntegrationState; detail: string; href: string };
 
-// standing is off when a check that is not a problem did not pass. An optional
-// check that fails is a feature that is off.
 function standing(checks: SetupCheck[]): IntegrationState {
   if (checks.some(isProblem)) return "problem";
   return checks.length && checks.every(check => check.ok) ? "connected" : "off";
@@ -44,13 +35,8 @@ function found(checks: SetupCheck[], connected: string): string {
   return state === "connected" ? connected : "";
 }
 
-// A bot's token is scoped to run or read jobs over MCP and the API.
 const isBot = (token: Token) => !token.revokedAt && (token.scope === TokenScope.RUN || token.scope === TokenScope.READ);
 
-// GitHub and Linear open their pages under Integrations. Forgejo and
-// OpenTelemetry are set in config.yaml, so theirs open the guide. The control
-// plane always serves MCP. A bot connects with a token of its own, so MCP is
-// connected once a bot has one. Its card opens Tokens.
 export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck[]; tokens?: Token[] }): Integration[] {
   const named = (name: string) => checks.filter(check => check.name === name);
   const github = named("GitHub");
@@ -109,8 +95,6 @@ export function integrationsLine(cards: Pick<Integration, "state">[]): string {
   return problems ? `${line}, ${problems} ${problems === 1 ? "needs" : "need"} you` : line;
 }
 
-// onGitHub is true for owner/name and github.com/owner/name. A host/owner/name
-// on any other host is a Forgejo.
 export function onGitHub(repository: string): boolean {
   const parts = repository.split("/");
   return parts.length < 3 || parts[0] === "github.com";
@@ -118,10 +102,8 @@ export function onGitHub(repository: string): boolean {
 
 export type BranchProblem = { state: "stopped" | "attention"; message: string; href: string; fix: string };
 
-// A repository Jidoka could not read has only that problem. The control plane
-// writes the unprotected-branch warning before the admin one. Any warning it
-// adds later points at the token guide. Warnings are shown as written, since
-// one may start with a branch's name.
+// The control plane writes the unprotected-branch warning before the admin
+// one. Warnings are shown as written, since one may start with a branch's name.
 export function branchProblems(repo: Pick<RepositoryAccess, "repository" | "problem" | "warnings" | "protected" | "admin">, { app = false } = {}): BranchProblem[] {
   const github = onGitHub(repo.repository);
   if (repo.problem) {
@@ -149,7 +131,6 @@ export function githubWarnings(settings: Pick<GetGitHubSettingsResponse, "reposi
   return (settings?.repositories ?? []).filter(repo => repo.problem || repo.warnings.length).length;
 }
 
-// One sentence ends without a stop. Two sentences keep theirs.
 export function githubLine(settings: Pick<GetGitHubSettingsResponse, "app" | "repositories">): string {
   const how = settings.app ? "Runs use short-lived tokens from the GitHub App" : "Runs use each runner’s own GH_TOKEN";
   const count = githubWarnings(settings);

@@ -14,8 +14,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// gpuFactory adds the pipeline gpu: the default pipeline on runners labelled
-// gpu, which waits for one at most timeout. The test's runner has no labels.
 func gpuFactory(timeout time.Duration) func(t *testing.T, directory string) {
 	return func(t *testing.T, directory string) {
 		writeFile(t, filepath.Join(directory, "pipelines", "gpu.yaml"), fmt.Sprintf(`description: The default pipeline on a GPU.
@@ -50,7 +48,6 @@ func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, ru
 	return s, job, queued
 }
 
-// failure is the last message a job posted, which its page shows as why it failed.
 func (s *system) failure(t *testing.T, jobID string) string {
 	t.Helper()
 	entries, err := s.store.Entries(t.Context(), jobID)
@@ -81,9 +78,6 @@ func TestAJobWhoseRunNoRunnerTakesFailsAtItsQueueTimeout(t *testing.T) {
 	}
 }
 
-// A restart of the control plane while a run waits for a runner neither resets
-// nor loses its queue timeout. The job fails when the run was due, not a whole
-// timeout after the restart.
 func TestARestartKeepsTheQueueTimeoutOfAWaitingRun(t *testing.T) {
 	const timeout = 6 * time.Second
 	s, job, queued := startGPUJob(t, timeout)

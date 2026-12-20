@@ -1,5 +1,3 @@
-// What the Insights page shows, worked out from GetStats for a range and for
-// twice the range.
 import { harnessLabel } from "../agents";
 import { agreementOf, formatCount, formatMedianCost, formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, modelLabel, plural, type AgreementFigures, type ModelStats, type StatsView } from "../stats";
 
@@ -11,14 +9,10 @@ export const firstRange: Range = 30;
 // GetStats looks back 90 days at most (maxStatsDays in internal/controlplane).
 const furthestBack = 90;
 
-// widerDays is twice the range, or undefined when that reaches further back
-// than GetStats.
 export function widerDays(days: number): number | undefined {
   return days * 2 <= furthestBack ? days * 2 : undefined;
 }
 
-// Tallies subtract, so the days before a range are its wider range less the
-// range.
 type Tally = {
   // The jobs started in the window that ended so.
   jobsDone: number;
@@ -26,8 +20,6 @@ type Tally = {
   // The runs that ended in the window.
   runsSucceeded: number;
   runsFailed: number;
-  // The pull requests merged in the window, and those of them a person
-  // reviewed.
   merged: number;
   reviewed: number;
   costUsd: number;
@@ -55,8 +47,6 @@ function less(wider: Tally, range: Tally): Tally {
 
 const share = (part: number, whole: number) => (whole > 0 ? part / whole : NaN);
 
-// A figure moves by a share of itself when it is a count or a spend, and by
-// points when it is a share.
 type Kind = "count" | "share" | "spend";
 
 const formats: Record<Kind, (value: number) => string> = { count: formatCount, share: formatPercent, spend: formatUSD };
@@ -107,7 +97,6 @@ const figureSpecs: FigureSpec[] = [
   },
 ];
 
-// When only one side has a number, change says what the other had.
 function change(kind: Kind, now: number, before: number, days: number): string {
   const since = `the ${days} days before`;
   const has = (value: number) => Number.isFinite(value) && (kind === "share" || value > 0);
@@ -120,11 +109,8 @@ function change(kind: Kind, now: number, before: number, days: number): string {
   return `${step > 0 ? "+" : "−"}${size}${unit} on ${since}`;
 }
 
-// change is there once the days before the range are known.
 type Figure = { label: string; title: string; value: string; basis: string; change?: string };
 
-// The days before the range are "none" when twice the range is further back
-// than GetStats looks, or the wider range failed to load.
 type Comparison = "pending" | "known" | "none";
 
 export type ChartDay = { day: string; succeeded: number; failed: number; today: boolean };
@@ -140,11 +126,8 @@ export type ModelRow = {
   stepTime: string;
 };
 
-// autoMerge is undefined for someone who may not see the project's settings.
 export type AgreementRow = AgreementFigures & { project: string; autoMerge?: boolean };
 
-// agreementRows has a row for each project with jobs in the range, by name.
-// settings are the projects' own, which only an admin may read.
 export function agreementRows(stats: StatsView, settings: { repository: string; autoMerge: boolean }[] = []): AgreementRow[] {
   const autoMerge = new Map(settings.map(project => [project.repository.toLowerCase(), project.autoMerge]));
   return stats.byRepository
@@ -152,8 +135,6 @@ export function agreementRows(stats: StatsView, settings: { repository: string; 
     .sort((a, b) => a.project.localeCompare(b.project));
 }
 
-// "workspace" is that no job ran yet. "filtered" is that the range and project
-// matched nothing.
 export type Empty = "workspace" | "filtered";
 
 export type InsightsView = {
@@ -185,9 +166,6 @@ function modelRow(model: ModelStats): ModelRow {
   };
 }
 
-// wider is undefined while it loads and null when there is none to compare
-// with. A wider range for another range or project, as the last one shown while
-// the next loads, is not compared with.
 export function insightsView(stats: StatsView, wider: StatsView | null | undefined): InsightsView {
   const now = tally(stats);
   const paired = wider && wider.days === stats.days * 2 && wider.repository === stats.repository;
@@ -208,10 +186,8 @@ export function insightsView(stats: StatsView, wider: StatsView | null | undefin
   };
 }
 
-// The page holds the figures' places by these while it loads.
 export const figureLabels = figureSpecs.map(spec => spec.label);
 
-// The chosen project stays on offer even when the range holds nothing for it.
 export function projects(stats: Pick<StatsView, "repositories"> | undefined, chosen: string): string[] {
   const names = new Set(stats?.repositories ?? []);
   if (chosen) names.add(chosen);

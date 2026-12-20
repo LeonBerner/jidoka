@@ -14,27 +14,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-// authMethodProxy is how a member signed in through the proxy in front: by the
-// header it sets on each request. No session stands behind it.
 const authMethodProxy = "proxy"
 
-// proxyClaim is who the proxy in front says sent a request. It is every value
-// of auth.proxy.header, on a request that came from a trusted proxy with its
-// secret.
 type proxyClaim []string
 
 type proxyClaimKey struct{}
 
-// proxyHeaders takes auth.proxy.header and Jidoka-Proxy-Secret off every
-// request, so no handler reads either. The header counts only on a request
-// that carries the proxy's secret, and from an address in
-// server.trusted_proxies when that lists any.
-//
-// The address alone proves nothing. Whatever shares it connects from it too.
-// Examples are an agent's step on the same machine, or a peer that the
-// software in front forwards to loopback. A header that counts goes on in the request's
-// context, for authenticateRequest. One from any other sender is dropped and
-// audited, since only someone who went around the proxy sends it.
+// No handler reads the proxy's headers. The address alone proves nothing, since
+// everything that shares it connects from it too, such as an agent's step on the
+// same machine.
 func (s *Server) proxyHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cfg := s.state().config
@@ -63,13 +51,9 @@ func (s *Server) proxyHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// senderRefusal says why a request that names a person in auth.proxy.header
-// did not come from the proxy, or "" when it did. A request from the proxy
-// carries the proxy's secret, once. It also comes from an address in
-// server.trusted_proxies when that lists any. The secret alone proves the
-// proxy. So a proxy on Jidoka's own machine can leave server.trusted_proxies
-// empty, and Jidoka never believes X-Forwarded-For from loopback, which every
-// local process can send.
+// The secret alone proves the proxy. So a proxy on Jidoka's own machine can leave
+// server.trusted_proxies empty, and Jidoka never believes X-Forwarded-For from
+// loopback, which every local process can send.
 func senderRefusal(cfg config.Config, remoteAddr string, secrets []string) string {
 	if trusted := cfg.Server.TrustedProxies; len(trusted) > 0 {
 		peer, err := netip.ParseAddrPort(remoteAddr)
@@ -83,18 +67,12 @@ func senderRefusal(cfg config.Config, remoteAddr string, secrets []string) strin
 	return ""
 }
 
-// sameSecret compares the digests of two secrets, which takes as long
-// whatever was sent.
+// The comparison takes the same time whatever was sent.
 func sameSecret(sent, want string) bool {
 	got, expected := sha256.Sum256([]byte(sent)), sha256.Sum256([]byte(want))
 	return want != "" && subtle.ConstantTimeCompare(got[:], expected[:]) == 1
 }
 
-// proxySignInWarning warns at start when proxy sign-in takes the secret alone
-// while Jidoka listens beyond loopback. That is right for a proxy on this
-// machine. A proxy on another machine should also be named in
-// server.trusted_proxies. Then a leaked secret is not enough from any address
-// that reaches the port.
 func proxySignInWarning(cfg config.Config) string {
 	if !cfg.Auth.Proxy.Enabled() || len(cfg.Server.TrustedProxies) > 0 || isLoopbackListen(cfg.Server.Listen) {
 		return ""
@@ -107,9 +85,8 @@ func proxyClaimIn(r *http.Request) (proxyClaim, bool) {
 	return claim, ok
 }
 
-// proxyRefusal is why Jidoka does not sign in the person the proxy named. It
-// answers every call the person makes, whatever else the call carries, since
-// the proxy's word is final.
+// A proxyRefusal answers every call the person makes, whatever else the call
+// carries.
 type proxyRefusal struct {
 	// reason is for the audit log.
 	reason string
@@ -119,10 +96,9 @@ type proxyRefusal struct {
 
 func (r proxyRefusal) Error() string { return r.text }
 
-// proxyMember is the member the proxy named in claim. A person the proxy names
-// is that member or nobody. One who is not a member, or is turned off, is
-// refused even when the browser also holds a session. On a shared browser, that
-// session can be someone else's. Each refusal is audited.
+// A person who is not a member, or is turned off, is refused even when the
+// browser holds a session. On a shared browser, that session can be someone
+// else's.
 func (s *Server) proxyMember(r *http.Request, claim proxyClaim) (Principal, int, error) {
 	user, refusal, err := s.findProxyMember(r.Context(), s.state().config.Auth, claim)
 	if err != nil {
@@ -147,8 +123,6 @@ func (s *Server) proxyMember(r *http.Request, claim proxyClaim) (Principal, int,
 	}, 0, nil
 }
 
-// findProxyMember looks up the one member claim names by what auth.proxy.match
-// says, and says why it signs in nobody when it does not name one.
 func (s *Server) findProxyMember(ctx context.Context, auth config.Auth, claim proxyClaim) (identity.User, proxyRefusal, error) {
 	proxy := auth.Proxy
 	if len(claim) != 1 {
@@ -179,9 +153,6 @@ func (s *Server) findProxyMember(ctx context.Context, auth config.Auth, claim pr
 	return user, proxyRefusal{}, nil
 }
 
-// notAMember tells a person the proxy signed in as value that no member has
-// it. It also tells them how they become one: an invite, accepted with GitHub.
-// That is how Jidoka learns a member's GitHub user ID and email.
 func notAMember(auth config.Auth, value string) string {
 	text := fmt.Sprintf("The proxy in front of Jidoka signed you in as %s, and no member of this Jidoka has that %s.", value, matchNoun[auth.Proxy.Match])
 	if auth.Proxy.Match == config.MatchEmail {
@@ -197,14 +168,11 @@ func notAMember(auth config.Auth, value string) string {
 	}
 }
 
-// matchNoun is what each match names a member by, as a person reads it.
 var matchNoun = map[config.ProxyMatch]string{
 	config.MatchGitHubID: "GitHub user ID",
 	config.MatchEmail:    "email",
 }
 
-// claimText is the proxy's claim as the audit log and a refusal show it,
-// cut short so a long header cannot flood either.
 func claimText(claim proxyClaim) string {
 	text := ""
 	if len(claim) > 0 {

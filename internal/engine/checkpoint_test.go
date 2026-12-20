@@ -61,7 +61,6 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		t.Fatalf("checkpoint mismatch: %+v", req2.Checkpoint)
 	}
 
-	// A lost runner's automatic retry still carries ResumeFromStep and Checkpoint.
 	complete(t, e, req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 	later(e, time.Minute)
 	queueRuns(t, e)

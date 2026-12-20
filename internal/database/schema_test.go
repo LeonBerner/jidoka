@@ -14,19 +14,16 @@ import (
 )
 
 type schemaShape struct {
-	Columns     map[string]schemaColumn // table.column
-	PrimaryKeys map[string]string       // table: columns
-	Indexes     map[string]string       // name: definition
-	ForeignKeys map[string]string       // table.column: table.column
+	Columns     map[string]schemaColumn
+	PrimaryKeys map[string]string
+	Indexes     map[string]string
+	ForeignKeys map[string]string
 }
 
 type schemaColumn struct {
-	Type    string
-	NotNull bool
-	Default string
-	// Numbered is a column the database numbers on insert: an identity
-	// column on Postgres, an AUTOINCREMENT rowid or a number_<table>_<column>
-	// trigger on SQLite.
+	Type     string
+	NotNull  bool
+	Default  string
 	Numbered bool
 }
 
@@ -267,8 +264,6 @@ func sqliteShape(t *testing.T, db *database.DB) schemaShape {
 	return shape
 }
 
-// postgresDefault matches the cast Postgres adds to a literal default, such
-// as ::text.
 var postgresDefault = regexp.MustCompile(`::[a-z ]+$`)
 
 var emptyBytes = map[string]bool{`X''`: true, `'\x'`: true}

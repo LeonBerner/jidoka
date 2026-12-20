@@ -22,9 +22,6 @@ import (
 // which would fail the run.
 const defaultHoldoutTimeout = 10 * time.Minute
 
-// newHoldoutCommand runs the tests the job an eval job replays added on the
-// eval job's work and writes holdout.json, which the run reports. It exits 0
-// whatever the tests do, so it never changes how the job ends.
 func newHoldoutCommand(options *commandOptions) *cobra.Command {
 	timeout := defaultHoldoutTimeout
 	command := &cobra.Command{
@@ -91,11 +88,7 @@ func newHoldoutCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// holdoutCommand runs args from directory with the held-out files in
-// JIDOKA_HOLDOUT_FILES. It runs them without the step's forge token, since the
-// tests run the eval job's own code. It stops the command after timeout. What
-// it prints goes to the step's log, and its end, with the token masked, to
-// holdout.json.
+// The held-out tests run the eval job's own code, so they never get the step's forge token.
 func holdoutCommand(directory string, args []string, timeout time.Duration, options *commandOptions) ship.HoldoutCommand {
 	return func(ctx context.Context, files []string) (int, string) {
 		ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -130,8 +123,7 @@ func holdoutCommand(directory string, args []string, timeout time.Duration, opti
 	}
 }
 
-// tailBuffer keeps the end of what is written to it, as much as holdout.json
-// keeps. The command's two streams write to it at once.
+// The command's two streams write to a tailBuffer at once.
 type tailBuffer struct {
 	mu   sync.Mutex
 	tail []byte

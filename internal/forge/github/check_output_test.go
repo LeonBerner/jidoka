@@ -89,7 +89,6 @@ func TestCheckOutputOfAnotherAppsCheckIsItsSummaryAndAnnotations(t *testing.T) {
 	}
 }
 
-// What was read before a failure still comes back.
 func TestCheckOutputKeepsTheAnnotationsWhenTheLogIsGone(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetCheckRun(99, nil, map[string]any{"path": "main.go", "start_line": 3, "annotation_level": "failure", "message": "broken"})
@@ -99,8 +98,6 @@ func TestCheckOutputKeepsTheAnnotationsWhenTheLogIsGone(t *testing.T) {
 	}
 }
 
-// Steps that share a second are told apart by the lines that start them, and a
-// script's own group that looks like one hides nothing.
 func TestCheckOutputTellsStepsInOneSecondApart(t *testing.T) {
 	step := func(name, conclusion string) map[string]any {
 		return map[string]any{"name": name, "conclusion": conclusion, "started_at": "2026-12-17T00:12:04Z", "completed_at": "2026-12-17T00:12:04Z"}

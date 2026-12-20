@@ -7,8 +7,6 @@ import type { QueueWait } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/lib/utils";
 import { clockTime, waitRows } from "./wait";
 
-// A reason a person has to clear carries the attention lamp, and one that
-// clears by itself the queued one.
 function Reasons({ wait, compact }: { wait?: QueueWait; compact: boolean }) {
   const rows = waitRows(wait);
   if (!rows.length) return <p data-wait-clear className={cn("text-pretty text-text-primary", compact ? "text-sm" : "text-base")}>Nothing holds it back. A runner takes it within seconds.</p>;
@@ -23,7 +21,6 @@ function Reasons({ wait, compact }: { wait?: QueueWait; compact: boolean }) {
   </ul>;
 }
 
-// Only a run with a queue timeout has a time it fails at.
 function failsAtLine(wait?: QueueWait): string {
   const at = clockTime(wait?.failsAt);
   return at ? `If no runner takes it by ${at}, the job fails` : "";

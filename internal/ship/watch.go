@@ -30,7 +30,6 @@ func isTransient(ctx context.Context, err error) bool {
 	return ctx.Err() != nil || forge.IsTransient(err)
 }
 
-// Watch is what the control plane keeps about a pull request between looks.
 type Watch struct {
 	// Hold says why the pull request must stay open once its checks pass, or
 	// is empty when it may merge.
@@ -55,18 +54,13 @@ type Watch struct {
 	// or the one the last branch update made. A commit pushed after that
 	// leaves the pull request for a person. It is empty only on a held watch,
 	// since a hand-off that names no head is held (ErrNoHead).
-	Head string `json:"head,omitempty"`
-	// BaseBranch is the pull request's custom target base branch, or empty
-	// when targeting the repository's default branch.
-	BaseBranch string `json:"base_branch,omitempty"`
-	// UnknownSince is when LookOnce first waited on the forge reporting
-	// MergeUnknown after checks passed.
+	Head         string    `json:"head,omitempty"`
+	BaseBranch   string    `json:"base_branch,omitempty"`
 	UnknownSince time.Time `json:"unknown_since,omitzero"`
 	// Rerun is a check to run again at Head, or the one run again until its
 	// new result shows.
-	Rerun *Rerun `json:"rerun,omitempty"`
-	// Reruns counts the checks run again at Head.
-	Reruns int `json:"reruns,omitempty"`
+	Rerun  *Rerun `json:"rerun,omitempty"`
+	Reruns int    `json:"reruns,omitempty"`
 }
 
 // ErrNoHead holds a handed-over pull request that names no head commit, so
@@ -82,71 +76,56 @@ func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 }
 
 const (
-	// Waiting means look again later, with Look.Watch.
-	Waiting  = "waiting"
-	Merged   = "merged"
-	LeftOpen = "left_open"
-	// CheckFailed means a check failed, which fails the job.
+	Waiting     = "waiting"
+	Merged      = "merged"
+	LeftOpen    = "left_open"
 	CheckFailed = "check_failed"
-	// Settled means a person merged or closed the pull request, which the
-	// pull request watcher records.
-	Settled = "settled"
+	Settled     = "settled"
 )
 
-// Reasons PR Steward may requeue a job to shepherd its pull request back to green.
 const (
 	StewardCheckFailed   = "check_failed"
 	StewardMergeConflict = "merge_conflict"
 )
 
-// Steward describes a pull request problem that PR Steward can attempt to fix
-// automatically by requeueing the job on the same branch.
 type Steward struct {
 	Reason string
-	// Check is the failed check's name when Reason is StewardCheckFailed.
-	Check string
-	// Link is empty when the forge gave the check none.
+	Check  string
 	Link   string
 	Detail string
 	PRURL  string
 }
 
 type Look struct {
-	Outcome string
-	// Watch is what to keep for the next look, when Outcome equals Waiting.
-	Watch Watch
-	// MergeSHA is the commit SHA landed on the base branch when Outcome is Merged.
+	Outcome  string
+	Watch    Watch
 	MergeSHA string
 	// Message tells the person what happened, or is empty when the run's own
 	// result already said it.
 	Message string
 	Log     string
-	// Steward is set when the failing check or merge conflict can be retried
-	// automatically by PR Steward. It is nil for outcomes that require a
-	// person, such as unreviewed commits pushed after the review, missing
-	// human approval, or auto-merge being off.
+	// Steward is nil for outcomes that require a person, such as unreviewed
+	// commits pushed after the review, missing human approval, or auto-merge being
+	// off.
 	Steward *Steward
 }
 
-// LookOnce looks at the pull request once and does what its checks call for.
-// It never waits: a check still running returns Waiting, and the control plane
-// looks again later. A failed check is CheckFailed whether or not the pull
-// request may merge, so a pull request left for a person never hides one.
+// LookOnce never waits: a check still running returns Waiting. A failed check
+// is CheckFailed whether or not the pull request may merge, so a pull request
+// left for a person never hides one.
 //
-// A passing pull request merges when the watch has no hold. The merge names the
-// head commit whose checks passed, so the forge refuses any other. Only the head
-// the review saw, or the one Jidoka's own branch update made from it, may merge.
-// A commit pushed after that leaves the pull request for a person.
+// The merge names the head commit whose checks passed, so the forge refuses any
+// other. Only the head the review saw, or the one Jidoka's own branch update
+// made from it, may merge.
 //
-// LookOnce updates a branch behind its base, and its new head's checks must
-// pass in turn. The first new head after an update counts as the update's only
-// on two conditions. Its parents must be the old head and a commit on the base
-// branch. The pull request's diff must also make the edits that it made at the
-// old head.
+// The first new head after a branch update counts as the update's only on two
+// conditions. Its parents must be the old head and a commit on the base branch.
+// The pull request's diff must also make the edits that it made at the old
+// head.
 //
-// LookOnce can return a non-nil error after it normalizes the watch, such as
-// when it adopts a branch update's new head. Then Look.Outcome equals Waiting
-// with the updated Watch, so the caller persists it before it retries.
+// LookOnce can return a non-nil error after it normalizes the watch. Then
+// Look.Outcome equals Waiting with the updated Watch, so the caller persists it
+// before it retries.
 func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) (Look, error) {
 	pr, err := pull.Read(ctx)
 	if err != nil {
@@ -359,9 +338,8 @@ func baseBehindMessage(baseBranch string) string {
 	return "the branch fell behind the base branch three times"
 }
 
-// fromUpdate reports whether head is the merge commit that a branch update
-// made from old. The parents of such a commit are old and a commit on the base
-// branch, and nothing else.
+// The parents of a branch update's merge commit are old and a commit on the
+// base branch, and nothing else.
 func fromUpdate(ctx context.Context, pull forge.Pull, head, old string) (bool, error) {
 	parents, err := pull.Parents(ctx, head)
 	if err != nil {

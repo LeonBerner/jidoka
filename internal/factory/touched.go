@@ -9,13 +9,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// Touched names the candidate's pipelines that a change from live touches,
-// sorted. These are the pipelines whose jobs could run differently, and so the
-// ones an eval replays. A pipeline is touched when it is new or its resolved
-// definition differs. It is also touched when an agent one of its steps runs
-// differs, or a script one of its steps names differs. Any agent may read
-// prompts/, skills/ and projects/, so a change there touches every pipeline
-// with an agent step. A change to automations alone touches none.
+// Any agent may read prompts/, skills/ and projects/, so Touched counts a
+// change there against every pipeline with an agent step.
 func Touched(live, candidate *Factory) []string {
 	shared := sharedFilesDiffer(live, candidate)
 	var touched []string
@@ -41,8 +36,6 @@ func sharedFilesDiffer(live, candidate *Factory) bool {
 	return false
 }
 
-// Each side is asked which agents and scripts a step uses, since a script
-// either side has can name an agent.
 func stepsTouched(live, candidate *Factory, pipeline Pipeline, shared bool) bool {
 	for _, step := range pipeline.Steps {
 		if shared && len(candidate.stepResolvedAgents(step)) > 0 {
@@ -105,8 +98,6 @@ func retryPolicyEqual(a, b RetryPolicy) bool {
 	return sameValue(a.Retries, b.Retries) && sameValue(a.Backoff, b.Backoff)
 }
 
-// pushGuardsEqual tells a list that is left out, which takes the default, from
-// an empty one, which protects nothing.
 func pushGuardsEqual(a, b PushGuard) bool {
 	return (a.Protect == nil) == (b.Protect == nil) && slices.Equal(a.Protect, b.Protect) &&
 		slices.Equal(a.Allow, b.Allow) &&

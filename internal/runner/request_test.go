@@ -24,7 +24,6 @@ func TestRunTokenPrefersTheRunsOwnToken(t *testing.T) {
 	}
 }
 
-// runnerEnv is a runner's environment, as RunTokens reads it.
 func runnerEnv(values map[string]string) func(string) string {
 	return func(name string) string { return values[name] }
 }
@@ -46,10 +45,6 @@ func TestTheRunnersTokenReadsOnlyGitHubRepositories(t *testing.T) {
 	}
 }
 
-// The agents of a run get the token the control plane made for them. The
-// agents of a run on the runner's own GH_TOKEN get the runner's
-// JIDOKA_READ_TOKEN. A runner's
-// token that only reads never stands beside a token it did not pair with.
 func TestAgentsGetATokenThatOnlyReads(t *testing.T) {
 	both := runnerEnv(map[string]string{"GH_TOKEN": "runner's", "JIDOKA_READ_TOKEN": "runner's read"})
 	for _, test := range []struct {
@@ -71,9 +66,6 @@ func TestAgentsGetATokenThatOnlyReads(t *testing.T) {
 	}
 }
 
-// Steps in a home repository are told which projects they may read and which
-// were left out. Only the home repository needs a commit, and no name that is
-// not a repository reaches a step.
 func TestStepsAreToldOfTheProjectsTheyMayRead(t *testing.T) {
 	commit := strings.Repeat("a", 40)
 	request := runnerv1.RunRequest{
@@ -103,11 +95,6 @@ func TestStepsAreToldOfTheProjectsTheyMayRead(t *testing.T) {
 	}
 }
 
-// Steps are told of the run's siblings as JSON. They are told of none with an
-// empty value over any of the runner's own, since jidoka checkout --read
-// --branch trusts it.
-// A sibling whose branch is not its own job's, which git would get as an
-// argument, stops the run.
 func TestStepsAreToldOfTheSiblings(t *testing.T) {
 	sibling := runnerv1.Sibling{JobID: "j_00112233445566aa", Repository: "acme/payments", Title: "Return it", State: "waiting", PullRequest: 9, PullRequestState: "open", Branch: "jidoka/j_00112233445566aa"}
 	told, err := siblingsEnvironment([]runnerv1.Sibling{sibling})

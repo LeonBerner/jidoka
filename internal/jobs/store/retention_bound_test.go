@@ -16,12 +16,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// heldBytes is how many bytes a job holds in the tables that grow with what its
-// runs print and what its gates say. These are its runs' activity events,
-// patches, progress and checkpoints, and its log's facts and snapshots. With
-// jobID "" it is every job's. The rows of the job itself, its runs, steps and
-// entries do not grow with either. They are kept for the job's life, and are
-// left out: the newest snapshot, which is counted, holds the job's row.
 func heldBytes(t *testing.T, store *Store, jobID string) int64 {
 	t.Helper()
 	var held int64
@@ -46,11 +40,6 @@ func heldBytes(t *testing.T, store *Store, jobID string) int64 {
 	return held
 }
 
-// busyJob runs a job the way a busy factory does. Its first run prints across
-// three steps and stops at a gate whose details are 60 KiB. A person approves,
-// and a second run prints as much again across three more steps and ends the
-// job done, with a patch. Each step prints perStep bytes on stdout and stderr in
-// turn, 4 KiB at a time.
 func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 	t.Helper()
 	ctx := t.Context()
@@ -112,17 +101,9 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 	return job
 }
 
-// TestRetentionKeepsTheDatabaseBounded is the measure of done of issue #84: the
-// database stays bounded while a factory keeps busy. It runs 60 days of jobs on
-// a fake clock, twice the longest window. It applies the default retention at
-// the start of each day as the leader does every hour. The retention compacts
-// output after 7 days, and empties the rest of the runs' blobs and the
-// snapshots after 30.
-//
-// Three busy jobs run each day. Two print 20 KiB a step, 120 KiB a job, more than
-// the 16 KiB a compacted step keeps, and one prints twice as much. Once a job is
-// past every window, what it holds must not depend on how much it printed. From
-// then on the database must grow by that residual a job and nothing more.
+// This test is the measure of done of issue #84. It runs 60 days, twice the
+// longest window. Each step prints more than the 16 KiB that a compacted step
+// keeps.
 func TestRetentionKeepsTheDatabaseBounded(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -138,8 +119,6 @@ func TestRetentionKeepsTheDatabaseBounded(t *testing.T) {
 		full int64
 	}
 	var made []madeJob
-	// held is what every job holds at the start of day 30 and of day 60. pages
-	// is how many pages of the SQLite file are in use at those times.
 	held, pages := map[int]int64{}, map[int]int64{}
 	var unbounded int64
 	for day := range days {
@@ -189,9 +168,6 @@ func TestRetentionKeepsTheDatabaseBounded(t *testing.T) {
 		t.Logf("the SQLite file had %d and %d pages of 4 KiB in use after 30 and 60 days", pages[30], pages[60])
 	}
 
-	// What an old job leaves is its log: the facts of its six events and one
-	// snapshot of its row. That is under 1% of what it held when it ended. A job
-	// that printed twice as much leaves the same.
 	residual := residuals[false]
 	if residuals[true] != residual || residual*100 > fulls[false] {
 		t.Fatalf("an old job holds %d bytes (%d when twice as loud) of the %d it held when it ended", residual, residuals[true], fulls[false])
@@ -210,8 +186,8 @@ func TestRetentionKeepsTheDatabaseBounded(t *testing.T) {
 	}
 }
 
-// sqlitePagesInUse is how many pages of the SQLite file hold data. The file
-// keeps the pages that retention frees and writes new rows into them.
+// The SQLite file keeps the pages that retention frees and writes new rows into
+// them, so its size does not show what retention freed.
 func sqlitePagesInUse(t *testing.T, store *Store) int64 {
 	t.Helper()
 	var pages, free int64

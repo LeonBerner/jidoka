@@ -12,8 +12,6 @@ import (
 	"time"
 )
 
-// ProbeNetwork runs in the init container, before any container that runs a
-// step starts. address is the egress proxy's URL, with the run's password.
 func ProbeNetwork(ctx context.Context, address string) error {
 	api := net.JoinHostPort(os.Getenv("KUBERNETES_SERVICE_HOST"), "443")
 	if os.Getenv("KUBERNETES_SERVICE_HOST") == "" {
@@ -32,7 +30,6 @@ func ProbeNetwork(ctx context.Context, address string) error {
 	}
 	password, _ := proxy.User.Password()
 	authorization := base64.StdEncoding.EncodeToString([]byte(proxy.User.Username() + ":" + password))
-	// The first forge's host must be reachable, or no run can clone.
 	allowed := forgeHosts[0]
 	for _, host := range []string{"example.com", allowed} {
 		connection, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", proxy.Host)

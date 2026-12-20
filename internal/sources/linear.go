@@ -21,9 +21,8 @@ const LinearEndpoint = "https://api.linear.app/graphql"
 const (
 	// linearPage and linearHistory keep one query well inside Linear's
 	// complexity limit.
-	linearPage    = 25
-	linearHistory = 20
-	// maxLinearPages bounds one poll. Anything left is read on the next one.
+	linearPage      = 25
+	linearHistory   = 20
 	maxLinearPages  = 8
 	maxLinearAnswer = 4 << 20
 	// maxReplyPages bounds one read of replies. Replies are read whole or not
@@ -31,25 +30,18 @@ const (
 	maxReplyPages = 40
 )
 
-// An issue is given to the Jidoka app when the app is its delegate or its
-// assignee. With a delegate, Linear hands work to an agent while a person stays
-// the assignee. Older workspaces still make the app the assignee.
 type Linear struct {
-	Token string
-	// Credentials, when set, replace Token.
+	Token       string
 	Credentials *LinearCredentials
-	// AppUserID is the app's Linear user. Issues delegated or assigned to it
-	// are work, in any team. TrackerRules decide where each one runs.
-	AppUserID string
-	Endpoint  string
-	Client    *http.Client
+	AppUserID   string
+	Endpoint    string
+	Client      *http.Client
 }
 
 var _ tracker.Tracker = (*Linear)(nil)
 
 func (l *Linear) Name() string { return "linear" }
 
-// Scope is empty: Jidoka takes work from one Linear workspace.
 func (l *Linear) Scope() string { return "" }
 
 func (l *Linear) Unrouted(reason string) string {
@@ -58,17 +50,15 @@ func (l *Linear) Unrouted(reason string) string {
 }
 
 type linearIssue struct {
-	ID          string    `json:"id"`
-	Identifier  string    `json:"identifier"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	URL         string    `json:"url"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
-	// Creator is who created the issue. It is nil for issues Linear made
-	// itself, such as from an integration with no user.
-	Creator *linearUser `json:"creator"`
-	Team    struct {
+	ID          string      `json:"id"`
+	Identifier  string      `json:"identifier"`
+	Title       string      `json:"title"`
+	Description string      `json:"description"`
+	URL         string      `json:"url"`
+	CreatedAt   time.Time   `json:"createdAt"`
+	UpdatedAt   time.Time   `json:"updatedAt"`
+	Creator     *linearUser `json:"creator"`
+	Team        struct {
 		Key string `json:"key"`
 	} `json:"team"`
 	Project *struct {
@@ -82,9 +72,7 @@ type linearIssue struct {
 		} `json:"nodes"`
 	} `json:"labels"`
 	History struct {
-		Nodes []linearChange `json:"nodes"`
-		// HasNextPage is whether Linear left out older history: the query reads
-		// at most linearHistory entries.
+		Nodes    []linearChange `json:"nodes"`
 		PageInfo struct {
 			HasNextPage bool `json:"hasNextPage"`
 		} `json:"pageInfo"`
@@ -110,11 +98,7 @@ func (issue linearIssue) history() (history []linearChange, cut, ok bool) {
 	return history, cut, !cut || newestFirst
 }
 
-// labelledBy finds who put the label with this ID on the issue: the actor of
-// the latest history entry that added or removed it. That is no one for a
-// removal or for an entry with no actor. A label no entry mentions was on the
-// issue when it was created, so its creator put it on. When Linear left some
-// history out, a label no entry read mentions was put on by someone unknown.
+// When Linear left some history out, a label no entry read mentions was put on by someone unknown.
 func (issue linearIssue) labelledBy(label string) string {
 	history, cut, ok := issue.history()
 	if !ok {
@@ -203,13 +187,8 @@ func (l *Linear) assignment(issue linearIssue) tracker.Assignment {
 	return assignment
 }
 
-// givenBy finds who gave the issue to the app, and when. That is the actor of
-// the latest history entry that delegated or assigned it to the app. An entry with
-// no actor, such as one an integration or a Linear automation made, leaves who
-// gave it unknown. An issue given to the app as it was created often has no
-// such entry, because Linear folds the delegation into the creation. Then it is
-// whoever created the issue. A cut history never falls back to the creator,
-// because the entry that gave the issue may be among those left out.
+// An entry with no actor leaves who gave the issue unknown. A cut history never falls back to the
+// creator, because the entry that gave the issue may be among those left out.
 func (l *Linear) givenBy(issue linearIssue) (string, time.Time) {
 	history, cut, ok := issue.history()
 	if !ok {
@@ -231,11 +210,8 @@ func (l *Linear) givenBy(issue linearIssue) (string, time.Time) {
 	return "", time.Time{}
 }
 
-// Comment posts body on an issue as the app. With a key, the comment's ID is
-// derived from it, so Linear refuses a second create of the same comment. The
-// attempt then reads the comment back: one that exists was created by an earlier
-// attempt, which makes this one a success. An attempt whose answer was lost finds
-// its own comment the same way.
+// With a key, the comment's ID comes from it, so Linear refuses a second create of the same
+// comment. The attempt then reads the comment back, and one that exists counts as a success.
 func (l *Linear) Comment(ctx context.Context, issue, body, key string) error {
 	var answer struct {
 		CommentCreate struct {
@@ -280,12 +256,8 @@ func (l *Linear) hasComment(ctx context.Context, id string) bool {
 	return err == nil && answer.Comment.ID == id
 }
 
-// Start moves an issue to its team's In Progress state, or the first started
-// state if the team has none by that name. It also says Jidoka is on it. An issue
-// already in a started state, such as In Review on a rerun, stays where it is,
-// as Linear asks of agents. One in a completed or canceled state is moved.
-// Only a person who runs the job again starts it there, and a job whose issue
-// is not started is cancelled.
+// An issue already in a started state, such as In Review on a rerun, stays where it is, as Linear
+// asks of agents.
 func (l *Linear) Start(ctx context.Context, issue, key string) error {
 	current, states, err := l.teamStates(ctx, issue)
 	if err != nil {
@@ -305,7 +277,6 @@ func (l *Linear) Start(ctx context.Context, issue, key string) error {
 
 const acknowledgement = "Jidoka is working on this. It will comment here with the pull request, or with what it found if no change is needed."
 
-// A team with no started state named In Review keeps the issue where it is.
 func (l *Linear) Review(ctx context.Context, issue, comment, key string) error {
 	_, states, err := l.teamStates(ctx, issue)
 	if err != nil {
@@ -352,7 +323,7 @@ func (l *Linear) Return(ctx context.Context, issue, comment, key string) error {
 	return l.Comment(ctx, issue, comment, key)
 }
 
-// Replies are oldest first. Only those on an issue with a job are used.
+// Replies are oldest first.
 func (l *Linear) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
 	window := fmt.Sprintf("gt: %s", quote(since.UTC().Format(time.RFC3339Nano)))
 	if !until.IsZero() {
@@ -489,7 +460,6 @@ func (l *Linear) teamStates(ctx context.Context, issue string) (string, []linear
 	return answer.Issue.State.Type, answer.Issue.Team.States.Nodes, nil
 }
 
-// pickState falls back to the first state of that type on the team's board.
 func pickState(states []linearState, kind, name string) (string, bool) {
 	var first *linearState
 	for i, state := range states {

@@ -4,8 +4,6 @@ import { cn } from "@/lib/utils";
 import { HarnessMark } from "./harness-mark";
 import { agentSummary, agentTitle, type AgentChoice } from "./agents";
 
-// Inside a step of the same name, the agent's name is left out. A compact badge,
-// inside a pipeline node, says "default" where the mark already names the harness.
 export function AgentBadge({ agent, step = "", compact = false }: {
   agent: AgentChoice & Pick<AgentRef, "name">;
   step?: string;

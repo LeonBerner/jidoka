@@ -344,7 +344,6 @@ func TestTripwireFindingsCatchesEveryWayJSTestsSkip(t *testing.T) {
 	}
 }
 
-// node:test's options count only in JS and TS test files.
 func TestTripwireFindingsLeavesLookalikesOfJSSkips(t *testing.T) {
 	cases := []struct {
 		path string

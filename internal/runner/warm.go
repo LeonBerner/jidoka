@@ -30,25 +30,14 @@ const (
 	warmLockPoll    = 50 * time.Millisecond
 )
 
-// WarmStore keeps a runner's warm workspaces in
-// <data_directory>/warm/<scope>/<project>/<key>/: the workspace/ and home/ a
-// project's setup left, under the key the control plane gave it. The scope is
-// the runner's image, or a fixed name, so a new image starts over.
-//
-// A key is absent, being built, or ready. A build holds its project's lock,
-// so two runs build a key once, and renames its directory into place whole. A
-// ready warm workspace never changes. A run copies it under a shared lock,
-// and a removal waits for none: it skips one in use.
+// A ready warm workspace never changes. A run copies it under a shared lock, and
+// a removal skips one in use.
 type WarmStore struct {
 	root      string
 	directory string
 	cloner    WarmCloner
 }
 
-// OpenWarmStore opens the warm workspaces of scope under dataDirectory. It
-// sweeps what no run can use: the builds and removals a stopped runner left,
-// and every other scope. Its directories let a step user pass through to the
-// build it runs, and a ready warm workspace is the runner's alone.
 func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStore, error) {
 	root := filepath.Join(dataDirectory, "warm")
 	store := &WarmStore{root: root, directory: filepath.Join(root, digest(scope)), cloner: WarmCloner{Environment: slices.Clone(environment)}}
@@ -67,15 +56,11 @@ func OpenWarmStore(dataDirectory, scope string, environment []string) (*WarmStor
 	return store, nil
 }
 
-// CloneFrom makes the store's builds clone remote wherever they would clone
-// url. Tests stand a local Git remote in for a forge with it.
 func (s *WarmStore) CloneFrom(url, remote string) { s.cloner.CloneFrom(url, remote) }
 
 func (s *WarmStore) Directory() string { return s.root }
 
-// Size is how many bytes the files of the store take, before the file
-// system shares any blocks between copies. A file that a running runner
-// removes as it is counted does not count.
+// Size counts the bytes before the file system shares any blocks between copies.
 func (s *WarmStore) Size() (int64, error) {
 	var size int64
 	err := filepath.WalkDir(s.root, func(_ string, entry fs.DirEntry, err error) error {
@@ -94,42 +79,26 @@ func (s *WarmStore) Size() (int64, error) {
 }
 
 type WarmBuild struct {
-	// Token clones the run's repository: the placeholder that Access has the
-	// egress proxy fill in.
-	Token  string
-	Access *egress.Access
-	// Secrets are the values no file of a warm workspace may hold: the run's
-	// token and those of the variables runner.yaml passes to steps.
+	Token   string
+	Access  *egress.Access
 	Secrets []string
-	// User owns the build's workspace and home while its setup runs, and the
-	// run's copy of them. Nil is the runner's own user. Once the setup ends,
-	// the build's are the runner's.
-	User *syscall.Credential
-	// Setup runs setup, a run of one step, with root as its directory, in
-	// the kind's own isolation and with none of the run's secrets. root holds
-	// workspace/, with the clone, and home/. root itself stays the runner's.
+	User    *syscall.Credential
+	// Setup runs with none of the run's secrets, and root itself stays the runner's.
 	Setup func(ctx context.Context, root string, setup runnerv1.RunRequest) RunResult
 }
 
 type WarmStart struct {
-	Outcome runnerv1.WarmOutcome
-	Key     string
-	// Branch and Commit are what its clone was built at, when it has one.
+	Outcome        runnerv1.WarmOutcome
+	Key            string
 	Branch, Commit string
 	Took           time.Duration
-	// Reason says why a cold run started empty.
-	Reason string
+	Reason         string
 }
 
-// Cold is how the run starts when it gets no warm workspace after all: empty,
-// for reason, which shows none of secrets.
 func (w WarmStart) Cold(reason string, secrets ...string) WarmStart {
 	return WarmStart{Key: w.Key, Outcome: runnerv1.WarmCold, Reason: runnerv1.MaskSecrets(reason, secrets...)}
 }
 
-// Line is what a run shows of how it started. It comes first in its first
-// step's output, such as "Warm workspace 3f2a91c from main@1a2b3c4 (built in 2m10s)".
-// It is empty for a run without Warm.
 func (w WarmStart) Line() string {
 	key := w.Key[:min(7, len(w.Key))]
 	switch w.Outcome {
@@ -148,12 +117,8 @@ func (w WarmStart) Line() string {
 	return line + " (kept from an earlier run)"
 }
 
-// Start gives a run whose request has Warm the workspace and home its warm
-// workspace left, in root's workspace/ and home/. It makes them and gives
-// them to build.User. It builds the warm workspace with build first when the
-// store has none for the key.
-// It never fails the run: a run whose warm workspace cannot be built or
-// copied starts with both empty, and is cold. A nil store keeps none.
+// Start never fails the run: a run whose warm workspace cannot be built or
+// copied starts cold.
 func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root string, build WarmBuild) WarmStart {
 	warm := request.Warm
 	if warm == nil {
@@ -192,7 +157,6 @@ func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root
 		}
 	}
 	if outcome == runnerv1.WarmCold {
-		// The run starts empty, whatever a copy left.
 		for _, target := range targets {
 			_ = EmptyDirectory(target)
 		}
@@ -202,8 +166,6 @@ func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root
 	return start
 }
 
-// copyReady copies the ready warm workspace at entry into targets. It
-// returns no outcome when there is none.
 func (s *WarmStore) copyReady(ctx context.Context, entry string, targets []string) (runnerv1.WarmOutcome, WarmMeta, string) {
 	held, err := lockDirectory(ctx, entry, syscall.LOCK_SH)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -233,9 +195,6 @@ func (s *WarmStore) copyReady(ctx context.Context, entry string, targets []strin
 	return runnerv1.WarmHit, meta, ""
 }
 
-// buildOnce builds the warm workspace at entry under its project's lock and
-// copies it into targets. A run that waited while another built the same key
-// copies what that one built.
 func (s *WarmStore) buildOnce(ctx context.Context, request runnerv1.RunRequest, project, entry string, targets []string, build WarmBuild) (runnerv1.WarmOutcome, WarmMeta, string) {
 	held, err := lockDirectory(ctx, project, syscall.LOCK_EX)
 	if err != nil {
@@ -248,7 +207,6 @@ func (s *WarmStore) buildOnce(ctx context.Context, request runnerv1.RunRequest, 
 	if reason := s.build(ctx, request, project, entry, build); reason != "" {
 		return runnerv1.WarmCold, WarmMeta{}, reason
 	}
-	// One warm workspace per project: the key just built replaces the rest.
 	others, _ := os.ReadDir(project)
 	for _, other := range others {
 		if path := filepath.Join(project, other.Name()); path != entry {
@@ -262,9 +220,6 @@ func (s *WarmStore) buildOnce(ctx context.Context, request runnerv1.RunRequest, 
 	return outcome, meta, reason
 }
 
-// build makes the warm workspace at entry. It clones the run's repository at
-// Warm.Commit, runs the setup, checks what it left and renames it into place.
-// It returns why it kept nothing, or "".
 func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, project, entry string, build WarmBuild) string {
 	temporary, err := os.MkdirTemp(project, warmBuildPrefix)
 	if err != nil {
@@ -345,9 +300,6 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 	return ""
 }
 
-// sweep removes what no run can use: in this scope, the builds and removals
-// a stopped runner left, and every other scope whole. It skips what a live
-// runner holds, for a later sweep.
 func (s *WarmStore) sweep() {
 	scopes, _ := os.ReadDir(s.root)
 	for _, scope := range scopes {
@@ -381,8 +333,7 @@ func (s *WarmStore) sweep() {
 	}
 }
 
-// removeWarm removes the warm workspace at path unless a run copies it now.
-// It moves it aside first, so no run ever finds half of it.
+// It moves the workspace aside first, so no run ever finds half of it.
 func removeWarm(path string) {
 	held, ok := tryLockDirectory(path, syscall.LOCK_EX)
 	if !ok {
@@ -399,9 +350,8 @@ func removeWarm(path string) {
 	}
 }
 
-// lockDirectory opens directory and flocks it, waiting while ctx lasts. Each
-// open file has a lock of its own. So it excludes the runs of this runner
-// and of any other runner on the same data directory alike.
+// Each open file has a lock of its own. So the lock excludes the runs of this
+// runner and of any other runner on the same data directory alike.
 func lockDirectory(ctx context.Context, directory string, how int) (*os.File, error) {
 	for {
 		held, ok, err := lockNow(directory, how)
@@ -437,7 +387,6 @@ func lockNow(directory string, how int) (*os.File, bool, error) {
 	return nil, false, err
 }
 
-// stillNamed reports whether path still names the directory held is open on.
 func stillNamed(held *os.File, path string) bool {
 	opened, err := held.Stat()
 	if err != nil {
@@ -447,9 +396,6 @@ func stillNamed(held *os.File, path string) bool {
 	return err == nil && os.SameFile(opened, named)
 }
 
-// copyTree copies what from holds into to, keeping links as links and each
-// file's mode and times. Each file is a clone where the file system can make
-// one: cp -c on macOS and cp --reflink=auto on Linux.
 func copyTree(ctx context.Context, from, to string) error { return copyPath(ctx, from+"/.", to) }
 
 func copyPath(ctx context.Context, from, to string) error {
@@ -473,8 +419,8 @@ func copyPath(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// CopyEntries copies what from holds into the directory to, as copyTree does.
-// It changes nothing of to itself, which may be a volume another user owns.
+// CopyEntries changes nothing of to itself, which may be a volume another user
+// owns.
 func CopyEntries(ctx context.Context, from, to string) error {
 	entries, err := os.ReadDir(from)
 	if err != nil {
@@ -488,7 +434,6 @@ func CopyEntries(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// EmptyDirectory removes everything in directory, and keeps it.
 func EmptyDirectory(directory string) error {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
@@ -502,7 +447,6 @@ func EmptyDirectory(directory string) error {
 	return nil
 }
 
-// digest names a directory after text, which may hold any character.
 func digest(text string) string {
 	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:16])

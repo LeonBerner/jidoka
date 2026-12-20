@@ -9,13 +9,8 @@ import (
 	"strings"
 )
 
-// directive matches a comment that is an instruction to a tool, not prose.
 var directive = regexp.MustCompile(`^(go:|nolint|lint:|export |line |\+build|eslint|prettier|@ts-|istanbul|shellcheck|noqa|type:|pragma|#region|#endregion|biome-)`)
 
-// checkComments returns where the comments in code break the rules of
-// docs/writing.md that a program can check. It reads Go, proto, TypeScript,
-// shell and Python files that people write. Code in a comment is not prose:
-// an indented line of a Go doc comment is code, as go doc shows it.
 func checkComments(files map[string][]byte) []string {
 	var problems []string
 	add := func(file string, line int, format string, args ...any) {
@@ -29,11 +24,6 @@ func checkComments(files map[string][]byte) []string {
 	return problems
 }
 
-// commentText returns the comments of a code file as Markdown. Each comment
-// stays on its line of the file, and every other line is blank. A comment that
-// follows code on its line becomes a list item of its own. As a result, the
-// comments on the fields of a struct do not join into one sentence. It reports
-// false for a file that is not code that people write.
 func commentText(file string, src []byte) (string, bool) {
 	if skipped(file) || isBinary(src) || strings.Contains("/"+file, "/testdata/") {
 		return "", false
@@ -60,7 +50,7 @@ func goComments(src []byte, lines []string) {
 	f := fset.AddFile("", fset.Base(), len(src))
 	var s scanner.Scanner
 	s.Init(f, src, nil, scanner.ScanComments)
-	lastCode := 0 // the line of the last token that is not a comment
+	lastCode := 0
 	for {
 		pos, tok, lit := s.Scan()
 		if tok == token.EOF {
@@ -83,9 +73,6 @@ func goComments(src []byte, lines []string) {
 	}
 }
 
-// slashComments puts the // and /* */ comments of a proto or TypeScript file
-// into lines. A // inside a string is not a comment: a line counts as code up
-// to the first // that no open quote holds.
 func slashComments(src string, lines []string) {
 	inBlock := false
 	for i, raw := range strings.Split(src, "\n") {
@@ -119,9 +106,6 @@ func slashComments(src string, lines []string) {
 	}
 }
 
-// commentStart returns where a // or /* comment starts on a line of code, or
-// -1. It skips what a quote holds, and a character after a backslash, as in
-// the regular expression /^https?:\/\//.
 func commentStart(line string) int {
 	var quote byte
 	for i := 0; i+1 < len(line); i++ {
@@ -142,9 +126,7 @@ func commentStart(line string) int {
 	return -1
 }
 
-// hashComments puts the # comments of a shell or Python file into lines. Only
-// a comment on a line of its own counts, because a # after code can be part
-// of the code.
+// Only a # comment on a line of its own counts, because a # after code can be part of the code.
 func hashComments(src string, lines []string) {
 	for i, raw := range strings.Split(src, "\n") {
 		text := strings.TrimSpace(raw)
@@ -155,9 +137,6 @@ func hashComments(src string, lines []string) {
 	}
 }
 
-// put sets the line of a comment to its text as Markdown. It leaves out a tool
-// directive and an indented line, which is code. It keeps an indented list
-// item, and makes a trailing comment a list item.
 func put(lines []string, line int, text string, trailing bool) {
 	if line < 1 || line > len(lines) {
 		return

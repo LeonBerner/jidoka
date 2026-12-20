@@ -2,8 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import { andon, type AndonState } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 
-// An icon standing alone on a surface is the one place a state's solid colour
-// is drawn, at 3:1 or better.
 const tones: Record<AndonState, string> = {
   stopped: "text-(--status-stopped)",
   attention: "text-(--status-attention)",
@@ -13,9 +11,6 @@ const tones: Record<AndonState, string> = {
   cancelled: "text-(--status-cancelled)",
 };
 
-// StatusIcon is for where a word beside it says the state. label names the
-// state for a screen reader when nothing beside the icon does. icon replaces
-// the state's own, as a step that was skipped shows a dash.
 export function StatusIcon({ state, icon, label, className }: { state: AndonState; icon?: LucideIcon; label?: string; className?: string }) {
   const meaning = andon[state];
   const Icon = icon || meaning.icon;

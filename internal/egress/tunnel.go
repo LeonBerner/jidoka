@@ -30,7 +30,6 @@ var reservedNetworks = func() []netip.Prefix {
 	return networks
 }()
 
-// PublicAddress excludes internal, metadata, multicast and reserved networks.
 func PublicAddress(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
@@ -47,8 +46,6 @@ func refuseDial(w http.ResponseWriter, err error) {
 	http.Error(w, err.Error(), status)
 }
 
-// splice answers a CONNECT and copies bytes both ways until either side
-// closes or ctx ends. It closes upstream.
 func splice(ctx context.Context, w http.ResponseWriter, upstream net.Conn) {
 	defer upstream.Close()
 	client, buffered, err := accept(w)
@@ -71,9 +68,6 @@ func splice(ctx context.Context, w http.ResponseWriter, upstream net.Conn) {
 	<-done
 }
 
-// accept takes over a CONNECT's connection and tells the client it is open.
-// The client's bytes are read from the returned reader, which holds any it
-// sent early.
 func accept(w http.ResponseWriter) (net.Conn, *bufio.Reader, error) {
 	client, buffered, err := http.NewResponseController(w).Hijack()
 	if err != nil {
@@ -87,9 +81,8 @@ func accept(w http.ResponseWriter) (net.Conn, *bufio.Reader, error) {
 	return client, buffered.Reader, nil
 }
 
-// dialPublic connects to address, whose host must resolve only to public
-// addresses. It connects to one it checked, so a second lookup cannot answer
-// with another.
+// dialPublic connects to the address it checked, so a second lookup cannot give
+// another.
 func dialPublic(ctx context.Context, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
@@ -157,7 +150,6 @@ func dialThrough(ctx context.Context, proxy *url.URL, address string) (net.Conn,
 	return &earlyConn{Conn: conn, reader: reader}, nil
 }
 
-// earlyConn is a connection some of whose bytes are already in reader.
 type earlyConn struct {
 	net.Conn
 	reader *bufio.Reader

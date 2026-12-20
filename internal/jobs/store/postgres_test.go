@@ -70,10 +70,6 @@ func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
 	}
 }
 
-// A claim that meets a job another transaction holds takes the next queued run
-// and does not wait. The run it passed over is claimed once the job is free.
-// SQLite runs one transaction at a time, so only PostgreSQL can hold a job
-// while a claim runs.
 func TestAClaimPassesOverAJobAnotherTransactionHolds(t *testing.T) {
 	databasetest.RequirePostgres(t)
 	store := openStore(t)

@@ -1,8 +1,6 @@
-// Package access decides whether the forge lets whoever a job acts for have
-// Jidoka write to a repository, or read one for them. It also decides which
-// repositories a person may read. Every path that makes Jidoka act, or shows what
-// it did, asks it. It fails closed: nobody known, no linked account and no answer
-// from the forge are all a no.
+// Package access decides what the forge lets whoever a job acts for do. It
+// fails closed: nobody known, no linked account and no answer from the forge are
+// all a no.
 package access
 
 import (
@@ -18,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// ErrNoPerson is what People returns for someone who is not a team member.
 var ErrNoPerson = errors.New("no such team member")
 
 type Person struct {
@@ -29,31 +26,24 @@ type Person struct {
 	// MayStartJobs says their role lets them start jobs, and that they are not
 	// turned off.
 	MayStartJobs bool
-	// Accounts are their linked accounts by forge host.
-	Accounts map[string]forge.Account
+	Accounts     map[string]forge.Account
 }
 
 type People interface {
 	Person(ctx context.Context, id string) (Person, error)
-	// Holder is the member linked to the account with that ID on host.
 	Holder(ctx context.Context, host, accountID string) (Person, error)
 }
 
-// Request asks whether ActsFor may have Jidoka do Action in Repo.
 type Request struct {
 	ActsFor jobs.ActsFor
 	Repo    string
-	// Reads asks only whether they may read Repo, for a job in another repository
-	// that reads it.
+	// Reads asks only whether they may read Repo, not write to it.
 	Reads bool
 	// Action is what Jidoka would do, as it reads after "Jidoka will not", such
 	// as "start a job".
 	Action string
-	// Target is what it would be done to, for the audit log: a job's ID, an
-	// automation or an issue. Empty is the repository.
 	Target string
-	// Repeats says the request comes again and again until it is let through, as
-	// a schedule's does. So the audit log has one refusal an hour and not each.
+	// Repeats gives the audit log one refusal an hour, not each one.
 	Repeats bool
 	// Quiet says nobody asked Jidoka for anything yet, only whether they could, so
 	// a refusal stays out of the audit log.
@@ -62,10 +52,8 @@ type Request struct {
 
 type Refusal struct {
 	Request
-	// Who is whom the refusal is about, as the audit log names them.
-	Who    string
-	Reason string
-	// Transient says nobody could answer now, so asking again may work.
+	Who       string
+	Reason    string
 	Transient bool
 	err       error
 }
@@ -83,7 +71,6 @@ func (r *Refusal) Unwrap() error { return r.err }
 // the answer was no.
 func (r *Refusal) Unanswered() bool { return r.err != nil }
 
-// Refused is err's refusal, or nil when err is not one.
 func Refused(err error) *Refusal {
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
@@ -92,37 +79,28 @@ func Refused(err error) *Refusal {
 	return nil
 }
 
-// Permanent reports whether err refuses for a reason asking again does not
-// change.
 func Permanent(err error) bool {
 	refusal := Refused(err)
 	return refusal != nil && !refusal.Transient
 }
 
-// repeatQuiet is how long a repeated refusal is kept out of the audit log.
 const repeatQuiet = time.Hour
 
 type Checker struct {
 	People People
-	// Forges are the forges as they are configured now.
 	Forges func() forge.Forges
 	// Apps are the account IDs of the apps whose labels start jobs on a host. No
 	// other app's do.
-	Apps func(host string) []string
-	// Refused hears of each refusal, for the audit log.
+	Apps    func(host string) []string
 	Refused func(ctx context.Context, refusal *Refusal)
-	// Unread hears, at most once an hour for each repository, that the forge did
-	// not say who may read it, so it was hidden.
-	Unread func(repo string, err error)
-	// Now is the clock, time.Now when nil.
-	Now func() time.Time
+	Unread  func(repo string, err error)
+	Now     func() time.Time
 
 	mu   sync.Mutex
 	said map[string]time.Time
 }
 
-// Check returns nil when the request is let through, and a *Refusal, which the
-// audit log then has, when it is not.
+// Check refuses with a *Refusal.
 func (c *Checker) Check(ctx context.Context, request Request) error {
 	refusal := c.judge(ctx, request)
 	if refusal == nil {
@@ -131,10 +109,8 @@ func (c *Checker) Check(ctx context.Context, request Request) error {
 	return c.refuse(ctx, request, refusal)
 }
 
-// Sender is whom a job acts for when the account with accountID on host asked
-// for it, by a label or a reply. That is the team member linked to it, or the
-// app, when it is one whose labels start jobs. Anyone else is refused. It does
-// not ask what they may do. Check does.
+// Sender refuses anyone who is not a linked team member or an app whose labels
+// start jobs. It does not ask what they may do: Check does.
 func (c *Checker) Sender(ctx context.Context, host, accountID string, app bool, request Request) (jobs.ActsFor, error) {
 	who := "account " + accountID + " on " + host
 	switch {
@@ -157,9 +133,7 @@ func (c *Checker) Sender(ctx context.Context, host, accountID string, app bool, 
 	return jobs.ActsForUser(person.ID), nil
 }
 
-// Account is the linked account, on repo's forge, of the team member actsFor is.
-// It is empty for anyone else and for a member with none there. Its login may be
-// an old one.
+// The login of the account that Account returns may be an old one.
 func (c *Checker) Account(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Account, error) {
 	id, ok := actsFor.User()
 	if !ok {
@@ -176,8 +150,6 @@ func (c *Checker) Account(ctx context.Context, actsFor jobs.ActsFor, repo string
 	return person.Accounts[ref.Host], err
 }
 
-// Credit is how commits and pull requests in repo name the team member actsFor
-// is, as Account finds them and the forge names them now. It is empty for nobody.
 func (c *Checker) Credit(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Identity, error) {
 	account, err := c.Account(ctx, actsFor, repo)
 	if err != nil || account.ID == "" {
@@ -194,8 +166,7 @@ func (c *Checker) Credit(ctx context.Context, actsFor jobs.ActsFor, repo string)
 	return credit, err
 }
 
-// MayWrite reports whether an account may write to repo's code, whether or not
-// it belongs to a team member. No answer is an error, never a no.
+// For MayWrite, no answer is an error, never a no.
 func (c *Checker) MayWrite(ctx context.Context, repo string, account forge.Account) (bool, error) {
 	if account.ID == "" {
 		return false, nil
@@ -249,9 +220,6 @@ func (c *Checker) judge(ctx context.Context, request Request) *Refusal {
 	return c.judgeAccount(ctx, person, request.Repo, request.Reads)
 }
 
-// judgeAccount refuses a person whose own account on repo's forge may not write
-// to it. When reads is set, it refuses one that may not even read it. It also
-// refuses a person who has no account there.
 func (c *Checker) judgeAccount(ctx context.Context, person Person, repo string, reads bool) *Refusal {
 	needs := "write"
 	if reads {
@@ -278,8 +246,6 @@ func (c *Checker) judgeAccount(ctx context.Context, person Person, repo string, 
 	}
 }
 
-// unanswered refuses because nobody could say. It may work later unless the
-// forge refused for good.
 func unanswered(who, what string, err error) *Refusal {
 	return &Refusal{Who: who, Reason: what + ": " + strings.TrimSpace(err.Error()), Transient: !forge.IsPermanent(err), err: err}
 }
@@ -295,8 +261,7 @@ func (c *Checker) refuse(ctx context.Context, request Request, refusal *Refusal)
 	return refusal
 }
 
-// first reports whether nobody said a repeated refusal for a while. A
-// forge that fails twice rarely words it alike, so the reason is left out.
+// A forge that fails twice rarely words it alike, so first leaves the reason out.
 func (c *Checker) first(refusal *Refusal) bool {
 	return c.firstOf(refusal.Action, refusal.Target, refusal.Repo, refusal.Who, fmt.Sprint(refusal.Transient))
 }

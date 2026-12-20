@@ -4,7 +4,6 @@ import type { JobStateName } from "../jobs";
 import type { AndonState } from "@/components/ui/status";
 import { stepTime, type RunOutcome, type StepStateName, type StepView } from "../step-log";
 
-// A job whose pull request merged is done and says Merged with git-merge.
 export function jobAndon(state: JobStateName, job?: Pick<Job, "pullRequest">): { state: AndonState; label: string; icon?: LucideIcon } {
   switch (state) {
     case "failed": return { state: "stopped", label: "Failed" };
@@ -42,8 +41,6 @@ export function stepAndon(state: StepStateName): { state: AndonState; icon?: Luc
 
 export const stepWords: Record<StepStateName, string> = { succeeded: "Passed", approved: "Approved", held: "Held", waiting: "Waiting", running: "Running", failed: "Failed", denied: "Denied", timed_out: "Timed out", cancelled: "Cancelled", skipped: "Skipped", pending: "Pending", unknown: "" };
 
-// stepStatusText says how long the step took or ran so far. When time says
-// nothing, it says the step's state in a word.
 export function stepStatusText(step: Pick<StepView, "state" | "kind" | "resumed" | "startedAt" | "durationMillis">, now: number, fallbackToWord = false): string {
   if (step.state === "approved") return "Approved";
   if (step.state === "denied") return "Denied";
@@ -57,8 +54,6 @@ export function stepStatusText(step: Pick<StepView, "state" | "kind" | "resumed"
   return timed || (fallbackToWord ? stepWords[step.state] : "");
 }
 
-// stepTone is the state's text colour for a state a person should see, and
-// tertiary for a plain duration.
 export function stepTone(state: StepStateName): string {
   const { state: andon } = stepAndon(state);
   if (andon === "stopped" || andon === "attention") return `text-(--status-${andon}-fg)`;

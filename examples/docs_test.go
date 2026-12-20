@@ -400,7 +400,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	if trigger := acrossRepos.Steps[4].Trigger; trigger == nil || trigger.From != "jobs.json" || !slices.Equal(trigger.Pipelines, []string{"default"}) {
 		t.Fatalf("plan-across-repos start-work trigger = %+v, want from jobs.json with pipelines [default]", trigger)
 	}
-	// The plan's job opens no pull request of its own: each linked job opens one.
 	if acrossRepos.MergeGateRun != "" || slices.ContainsFunc(acrossRepos.Steps, func(step runnerv1.Step) bool {
 		_, merges := runnerv1.ParseMergeStep(step.Run)
 		return merges || strings.Contains(step.Run, "publish") || strings.Contains(step.Run, "pr open")
@@ -631,11 +630,6 @@ func itoa(n int) string {
 	return string(buf[i:])
 }
 
-// Docker gives a container that asks for no address any free one in its
-// network's --ip-range, or in the whole subnet without one. The container
-// example in docs/remote-access.md trusts the proxy's address. So Docker must
-// never give that address to Jidoka's container. The steps in that container
-// connect from its own address and could then name any address.
 func TestTheContainerExampleTrustsAnAddressNoOtherContainerGets(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "remote-access.md"))
 	if err != nil {

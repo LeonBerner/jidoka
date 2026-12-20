@@ -23,7 +23,6 @@ import (
 )
 
 const (
-	// childEnv marks a process Main started, which runs its share of the tests itself.
 	childEnv = "JIDOKA_SPLITTEST_CHILD"
 	// ProcessesEnv sets how many processes Main runs at once on this machine, for all the
 	// packages go test runs together. 1 runs each package's tests in its own process.
@@ -70,7 +69,6 @@ func processCount() int {
 	return runtime.GOMAXPROCS(0)
 }
 
-// splittable reports whether the flags leave nothing that needs one process.
 func splittable() bool {
 	for _, name := range []string{"test.list", "test.bench", "test.fuzz", "test.cpuprofile", "test.memprofile", "test.blockprofile", "test.mutexprofile", "test.trace", "test.coverprofile"} {
 		if f := flag.Lookup(name); f != nil && f.Value.String() != "" {
@@ -81,7 +79,6 @@ func splittable() bool {
 	return run == nil || !strings.Contains(run.Value.String(), "/")
 }
 
-// list returns the top-level tests -run selects, in the order the binary has them.
 func list() ([]string, error) {
 	pattern := "."
 	if run := flag.Lookup("test.run"); run != nil && run.Value.String() != "" {
@@ -105,7 +102,6 @@ func list() ([]string, error) {
 	return tests, nil
 }
 
-// passFlags are the flags this process was given, for each child, but for those Main sets.
 func passFlags() []string {
 	var args []string
 	flag.Visit(func(f *flag.Flag) {
@@ -188,8 +184,6 @@ func run(tests []string, processes int) int {
 // prints the one status line for all the processes.
 var statusLine = regexp.MustCompile(`^\x16?(PASS|FAIL|testing: warning: no tests to run)\n?$`)
 
-// runGroup runs one group's tests in a child process and returns what it printed, less its
-// status line, and whether it passed.
 func runGroup(tests []string, args []string, logFile string) ([]byte, bool) {
 	quoted := make([]string, len(tests))
 	for i, test := range tests {

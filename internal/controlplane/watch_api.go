@@ -16,22 +16,12 @@ import (
 )
 
 const (
-	// watchBatchInterval is the shortest time between two batches a stream sends.
-	// So a burst of changes is one batch, and a page that reads again after each
-	// one is not flooded.
 	watchBatchInterval = 250 * time.Millisecond
-	// watchKeepalive is the longest a watch stays quiet. A proxy or tunnel may
-	// close a response that sends nothing for a while. Cloudflare does so after
-	// about two minutes. So a watch that sent nothing for this long sends a
-	// heartbeat.
-	watchKeepalive = 30 * time.Second
-	// defaultSendTimeout is how long one message of a stream may take to reach
-	// its client. A stream lives as long as its client reads it, and a client
-	// that stops reading is dropped.
+	// A proxy or tunnel can close a response that sends nothing for a while.
+	// Cloudflare does so after about two minutes.
+	watchKeepalive     = 30 * time.Second
 	defaultSendTimeout = 30 * time.Second
-	// watchEventPage is how many events WatchJob reads at a time, so a client
-	// that replays a long log never holds it all in memory.
-	watchEventPage = 200
+	watchEventPage     = 200
 )
 
 type streamKey struct{}
@@ -41,9 +31,8 @@ type streamWriter struct {
 	timeout    time.Duration
 }
 
-// outliveTimeouts lets a stream live past the server's read and write timeouts,
-// which bound a unary call and would end a stream after two minutes. Each
-// message gets its own write deadline instead (see send).
+// The server's timeouts bound a unary call and would end a stream after two
+// minutes. Each message gets its own write deadline instead (see send).
 func (s *Server) outliveTimeouts(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		controller := http.NewResponseController(w)
@@ -54,11 +43,8 @@ func (s *Server) outliveTimeouts(next http.Handler) http.Handler {
 	})
 }
 
-// send writes one message to a stream, which Connect flushes at once. The client
-// gets the server's send timeout to take it. The deadline ends with the write.
 // On HTTP/2 a deadline that passes resets the stream even while it sends
-// nothing. So a deadline left set would end a stream that is quiet for that
-// long.
+// nothing. So send clears the deadline after the write.
 func send[Message any](ctx context.Context, stream interface{ Send(*Message) error }, message *Message) error {
 	writer, ok := ctx.Value(streamKey{}).(streamWriter)
 	if !ok {
@@ -74,8 +60,8 @@ type watchStream[Message any] struct {
 	ctx       context.Context
 	stream    interface{ Send(*Message) error }
 	heartbeat func() *Message
-	closed    <-chan struct{} // the feed's, closed when the server shuts down
-	quiet     *time.Timer     // fires once the stream sent nothing for watchKeepalive
+	closed    <-chan struct{}
+	quiet     *time.Timer
 }
 
 func newWatchStream[Message any](ctx context.Context, f *feed, stream interface{ Send(*Message) error }, heartbeat func() *Message) *watchStream[Message] {
@@ -87,13 +73,7 @@ func (o *watchStream[Message]) send(message *Message) error {
 	return send(o.ctx, o.stream, message)
 }
 
-// follow calls onBatch with the changes the watcher takes each time it is
-// woken, at most once per watchBatchInterval. It goes on until the client
-// leaves, the server shuts down, the caller may no longer watch, or onBatch or
-// a heartbeat fails.
 func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) error {
-	// pause waits for a wake or a timer, and a nil channel never fires. A
-	// stream quiet for watchKeepalive sends its heartbeat meanwhile.
 	pause := func(wake <-chan struct{}, timer <-chan time.Time) error {
 		for {
 			select {
@@ -102,9 +82,8 @@ func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) 
 			case <-o.closed:
 				return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
 			case <-o.quiet.C:
-				// A heartbeat keeps the stream open past a proxy's idle timeout. So the
-				// client no longer reconnects and signs in again, and the caller must
-				// still be allowed to watch.
+				// A heartbeat keeps the stream open past a proxy's idle timeout, so the caller
+				// must still be allowed to watch.
 				if err := recheck(o.ctx); err != nil {
 					return err
 				}
@@ -178,9 +157,8 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 
 func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.WatchJobRequest], stream *connect.ServerStream[jidokav1.WatchJobResponse]) error {
 	s, jobID := a.server, request.Msg.JobId
-	// Subscribe before reading anything. The database is the truth and the feed
-	// only a wake-up. So a change that commits after this point is either read
-	// below or wakes the loop, and none is lost.
+	// Subscribe before reading anything. Then a change that commits after this
+	// point is read below or wakes the loop.
 	w, cancel := s.feed.watch(jobID)
 	defer cancel()
 	if _, err := s.readableJob(ctx, jobID); err != nil {
@@ -223,8 +201,6 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 		return err
 	}
 	return out.follow(w, func(batch []change) error {
-		// Since the last batch, the caller may no longer have access, or the job
-		// may be deleted.
 		if _, err := s.readableJob(ctx, jobID); err != nil {
 			return err
 		}

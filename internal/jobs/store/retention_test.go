@@ -55,7 +55,6 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				store := openStore(t)
 				job, run1, run2 := setupResumedRun(t, store, "api:cleanup:"+tc.name)
-				// Create a sibling job with an active failed checkpoint to ensure isolation.
 				sibling := createJob(t, store, "api:sibling:"+tc.name)
 				sibClaim := claimRun(t, store, sibling)
 				if _, _, err := store.CompleteRun(ctx, runstore.Completion{
@@ -95,7 +94,6 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, err := store.ApproveGate(ctx, job.ID, "alice", "go", "implement", ""); err != nil {
 			t.Fatal(err)
 		}
-		// Checkpoint must still exist while resumed run is queued/running.
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
 		resumed, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0)
@@ -108,7 +106,6 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
-		// Interrupted resumed run preserves gate checkpoint for automatic retry.
 		if _, _, err := store.CompleteRun(ctx, runstore.Completion{
 			RunID:  resumed.ID,
 			Status: runs.Cancelled,
@@ -304,7 +301,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 			ended.Gate = &jobs.Pause{Step: gate.Step, Message: gate.Message}
 		case jobs.Cancelled:
 			ended = jobstest.EndedAs(jobs.Failed)
-			// Cancelling the job stops its running run, which then ends cancelled.
 			if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
 				t.Fatalf("Cancel(%s): %v", key, err)
 			}
@@ -327,8 +323,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	}
 
 	// Day 0: jobs that are past every default window at day 31. The done job gets a
-	// checkpoint directly, as one left over from before a finished job dropped its own
-	// at once.
+	// checkpoint directly, as one left over from before a finished job dropped its own.
 	oldDone, oldDoneRun := populateRunBlobs(t, "old-done", runs.Succeeded, jobs.Done, false, nil)
 	if _, err := store.q().ExecContext(ctx, `INSERT INTO run_checkpoints(run,failed_step,head_sha,base_ref,base_sha,patch,worktree,control_files) VALUES(?,?,?,?,?,?,?,?)`,
 		oldDoneRun, "work", "abc", "main", "base", []byte("legacy-cp"), []byte(nil), ""); err != nil {
@@ -471,8 +466,6 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		t.Fatalf("second ApplyRetention = (%+v, %v), want zero", res2, err)
 	}
 
-	// These windows also reach what the mid-age and recent failed runs still
-	// held.
 	res3, err := store.ApplyRetention(ctx, Retention{
 		Blobs:       2 * 24 * time.Hour,
 		Checkpoints: 24 * time.Hour,
@@ -524,8 +517,6 @@ func TestRetentionEmptiesOldSnapshotsButEachJobsNewest(t *testing.T) {
 	if want := int64(len(logs[finished.ID]) - 1); err != nil || expired.Snapshots != want {
 		t.Fatalf("ApplyRetention = (%+v, %v), want %d snapshots emptied", expired, err, want)
 	}
-	// The finished job keeps every fact of its log, gapless, and the snapshot of
-	// its newest event only.
 	got, err := store.pool.ListJobEvents(ctx, finished.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -537,7 +528,6 @@ func TestRetentionEmptiesOldSnapshotsButEachJobsNewest(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("finished job's log = %+v\nwant %+v", got, want)
 	}
-	// The job in review is protected, and the recent job is younger than the window.
 	for _, job := range []Job{inReview, recent} {
 		if got, err := store.pool.ListJobEvents(ctx, job.ID); err != nil || !slices.Equal(got, logs[job.ID]) {
 			t.Fatalf("log of %s changed: %v", job.ID, err)

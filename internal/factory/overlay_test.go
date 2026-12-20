@@ -10,9 +10,6 @@ func skillFile(name, description string) string {
 	return "---\nname: " + name + "\ndescription: " + description + "\n---\nWork carefully.\n"
 }
 
-// withOverlays is a valid factory with a shared prompt and skill. It has a
-// project on GitHub that overlays both and adds its own, and a project on
-// another forge that adds a prompt.
 func withOverlays() map[string]string {
 	files := validFactory()
 	files["prompts/rules.md"] = "Shared rules.\n"

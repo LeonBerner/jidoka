@@ -32,8 +32,6 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   expect(document.querySelectorAll('[data-slot="skeleton"]').length > 5).toBeTruthy();
   expect(document.querySelector("#token")).toBe(null);
 
-  // Once the session is known but not yet who it is, the shell skeleton stays. A person who is signed in
-  // never sees the sign-in screen flash by.
   await act(async () => authStatus.resolve(c.authStatus()));
   await eventually(() => expect(api.calls(IdentityService.method.getMe), "who it is is asked for").toHaveLength(1));
   expect(booting()?.textContent || "").toMatch(/Loading Jidoka/);
@@ -142,8 +140,6 @@ test("Job detail and step log render layout-matched skeletons during cold loads"
   expect(query("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden")).toBe("true");
   expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length).toBe(4);
 
-  // The run has no steps yet, so its planned ones show, and the log holds its place
-  // while the events load.
   await act(async () => detail.resolve(c.getJob({
     job: c.job({ id: "j_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
     steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
@@ -268,8 +264,6 @@ test("Automations renders list skeleton and shows option loading + retryable err
   expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null);
   await click(query('[role="dialog"] button[aria-label="Close"]'));
 
-  // The choices are asked for again and fail: the dialog starts from the cached
-  // ones, with no loading status, and still shows the error.
   failOptions = true;
   editorOptions = deferred<void>();
   await click(query('button[aria-label="Run nightly-audit"]'));
@@ -299,7 +293,6 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
     .on(IdentityService.method.signOut, () => { signedIn = false; return {}; });
   const whenSignedIn = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, handler: Handler<I, O>) =>
     api.on(method, (request, call) => (signedIn ? handler(request, call) : connectFailure("unauthenticated", "unauthorized")));
-  // The three lists answer only when released, one request at a time.
   const hold = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, answer: () => MessageInitShape<O>) =>
     whenSignedIn(method, () => new Promise<MessageInitShape<O>>(resolve => {
       pending.set(method.name, [...(pending.get(method.name) ?? []), () => resolve(answer())]);
@@ -342,7 +335,6 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/));
   expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy();
 
-  // Requests are held, so what shows is what the cache holds.
   sessionAgent = "Chrome v2";
   await navigate("#/settings/account");
   expect(document.querySelector("h1")?.textContent).toBe("My account");
@@ -364,7 +356,6 @@ test("Settings Account and Team show skeletons on cold load, preserve cached dat
   await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  // Signing out clears the query cache, so Team loads cold on the next sign-in.
   await click(query('button[aria-label="Sign out"]'));
   await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
   await setValue(query<HTMLInputElement>("#token"), "good");

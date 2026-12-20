@@ -204,7 +204,6 @@ func TestResumedRunWithAReplyMidRunClearsCheckpointFields(t *testing.T) {
 		t.Fatalf("updated.State = %q, want %q", updated.State, jobs.Working)
 	}
 
-	// The follow-up run must not inherit the stale checkpoint fields from run1.
 	run3, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil {
 		t.Fatal(err)

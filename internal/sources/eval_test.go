@@ -22,11 +22,9 @@ import (
 
 var (
 	evalBase = strings.Repeat("d", 40)
-	// mergeSHA is the merge commit a replayed on_merge job was started for.
 	mergeSHA = strings.Repeat("9", 40)
 )
 
-// evalCandidate stands in for a candidate factory's stored snapshot.
 type evalCandidate string
 
 func (c evalCandidate) Hash() string                      { return string(c) }
@@ -40,14 +38,11 @@ func newEvalIntake(t *testing.T) *Intake {
 	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, Pipelines: candidateFactory("default").Pipeline}
 }
 
-// finishedJob is a job of the default pipeline with one ended run that measured its change from
-// base.
 func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
 	t.Helper()
 	return finishedJobOf(t, intake, key, "default", base)
 }
 
-// A run with no base measured no change.
 func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) jobstore.Job {
 	t.Helper()
 	job, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
@@ -190,9 +185,6 @@ func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	}
 }
 
-// A candidate tries other steps and prompts, never other runners. Its pipeline
-// must ask for at least the isolation and every runs_on label of the current
-// factory's pipeline of that name.
 func TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot(t *testing.T) {
 	intake := newEvalIntake(t)
 	original := finishedJob(t, intake, "api:original", evalBase)

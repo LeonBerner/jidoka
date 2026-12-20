@@ -17,7 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
-// maxPartial bounds the unfinished line kept between output events.
 const (
 	maxAction  = 200
 	maxPartial = 4 << 10
@@ -62,7 +61,6 @@ func storableText(text string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\x00", "")
 }
 
-// lastAction skips a line that a TEXT column cannot hold as it is.
 func lastAction(text string) string {
 	found := ""
 	for _, line := range strings.Split(text, "\n") {
@@ -101,9 +99,6 @@ func saveProgress(ctx context.Context, q queries, runID string, p liveProgress) 
 	})
 }
 
-// CurrentStep is the step that the job's run in state `running` is on. It is
-// empty when no run is in state `running`, or when that run did not start a
-// step yet.
 func (s *Store) CurrentStep(ctx context.Context, jobID string) (string, error) {
 	step, err := s.pool.GetCurrentStep(ctx, sqlitedb.GetCurrentStepParams{JobID: jobID, Status: string(runs.Running)})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -112,14 +107,12 @@ func (s *Store) CurrentStep(ctx context.Context, jobID string) (string, error) {
 	return step, err
 }
 
-// Progress is where a run is, or got to before it ended.
 type Progress struct {
 	Step          string
 	StepStartedAt *time.Time
 	Action        string
 }
 
-// Progress returns the zero value when the store recorded none yet.
 func (s *Store) Progress(ctx context.Context, runID string) (Progress, error) {
 	row, err := s.pool.GetProgress(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -156,8 +149,6 @@ func (s *Store) StartedSteps(ctx context.Context, runID string) ([]string, error
 	return steps, nil
 }
 
-// StepAt returns the step name that was active at sequence atSeq (inclusive),
-// or empty when no step started by then.
 func (s *Store) StepAt(ctx context.Context, runID string, atSeq int64) (string, error) {
 	if atSeq <= 0 {
 		return "", nil

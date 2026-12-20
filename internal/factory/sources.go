@@ -16,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// Every run carries the factory's files, so they share one size limit.
 const maxFactoryFiles = 4 << 20
 
 var (
@@ -24,22 +23,13 @@ var (
 	errFilesTooBig = fmt.Errorf("agents, prompts, scripts, skills and project overlays must add up to less than %d MiB", maxFactoryFiles>>20)
 )
 
-// A sourceKind is a directory of factory files. Named kinds hold one
-// definition per file and report problems under their label. The rest are
-// files that steps read, reported by path.
 type sourceKind struct {
-	// file is the one file of a kind that is a file at the factory's top,
-	// which has no directory.
 	file      string
 	directory string
-	// pattern matches the name of each file in directory. A nested kind has
-	// none: its files are at any depth in the folders in directory.
-	pattern string
-	nested  bool
-	label   string
-	// carried files go into every run's control directory, so together
-	// they stay under maxFactoryFiles.
-	carried bool
+	pattern   string
+	nested    bool
+	label     string
+	carried   bool
 }
 
 func (k sourceKind) named() bool { return k.label != "" }
@@ -151,9 +141,7 @@ func Load(directory string) (*Factory, error) {
 	return factory, nil
 }
 
-// FromSources rebuilds a factory from the Sources of one that was loaded, with
-// the same validation as Load. It carries no Updates, which only a directory
-// can tell.
+// FromSources carries no Updates, which only a directory can tell.
 func FromSources(sources map[string]string) (*Factory, error) {
 	factory, err := parse(sources)
 	if errors.Is(err, errNoPipelines) {
@@ -162,9 +150,6 @@ func FromSources(sources map[string]string) (*Factory, error) {
 	return factory, err
 }
 
-// ReadSources reads a factory directory's files by path, refusing anything
-// that is not a regular file under the size limit. It does not parse them, so
-// a caller can compare files that do not load yet with the loaded Sources.
 func ReadSources(directory string) (map[string]string, error) {
 	sources := map[string]string{}
 	total := 0
@@ -221,7 +206,6 @@ func readFile(path string) (string, error) {
 	return string(body), err
 }
 
-// parse touches no disk.
 func parse(sources map[string]string) (*Factory, error) {
 	if err := checkSources(sources); err != nil {
 		return nil, err
@@ -241,8 +225,6 @@ func parse(sources map[string]string) (*Factory, error) {
 		factory.Agents[name] = agent
 		return nil
 	})
-	// A pipeline names its agents, so it is checked only once every agent
-	// parses: one problem would cause the next.
 	problems := []error{agentsProblem}
 	if agentsProblem == nil {
 		rawPipelines := map[string]rawPipeline{}
@@ -315,9 +297,6 @@ func parse(sources map[string]string) (*Factory, error) {
 	return factory, nil
 }
 
-// checkSources refuses a path no directory of a factory holds, and a file over
-// the size limit readFile enforces. Load never produces either, so only a
-// stored snapshot can.
 func checkSources(sources map[string]string) error {
 	for path, body := range sources {
 		if len(body) > maxFileBytes {
@@ -334,8 +313,6 @@ func checkSources(sources map[string]string) error {
 	return nil
 }
 
-// eachSource visits one kind's files in name order, the way a directory read
-// would, and reports every file's problem under its path.
 func eachSource(sources map[string]string, kind sourceKind, visit func(name, body string) error) error {
 	var paths []string
 	for path := range sources {

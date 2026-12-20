@@ -1,9 +1,3 @@
-// The browser gate: screenshots and DOM checks in Playwright, then Hallmark's
-// sloplint against the same build. `node e2e/gate.js --update` rewrites the
-// screenshot baselines and the docs screenshots instead of comparing.
-// `--no-screenshots` runs every check but the screenshot comparison, which is
-// what CI requires; CI compares screenshots in a separate, advisory step.
-//
 // Baselines are Linux Chromium renders. Anywhere else the gate runs itself in
 // the Playwright image pinned below, so a Mac renders what CI renders.
 import { spawnSync } from "node:child_process";
@@ -34,7 +28,6 @@ if (update && playwright === 0) copyDocsScreenshots();
 const sloplint = await lint({ update });
 process.exit(playwright || sloplint);
 
-// docs/screenshots/readonly-ui/ shows some of the baselines.
 function copyDocsScreenshots() {
   const docs = new URL("../../../../docs/screenshots/readonly-ui/", import.meta.url);
   mkdirSync(docs, { recursive: true });

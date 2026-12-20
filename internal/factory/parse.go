@@ -274,12 +274,8 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	return pipeline, nil
 }
 
-// DefaultLinkedJobsMax is how many entries a trigger step with from allows
-// when it sets no max.
 const DefaultLinkedJobsMax = 10
 
-// checkLinked holds a trigger step with from to its rules. Such a step names
-// the pipelines its entries may ask for, and leaves pipeline and vars to them.
 func checkLinked(trigger rawTriggerYAML) error {
 	linked := trigger.linked
 	if linked.from == "" {

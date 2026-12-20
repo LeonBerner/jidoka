@@ -33,14 +33,10 @@ const tickInterval = time.Second
 
 var ErrInvalidCompletion = errors.New("invalid run completion")
 
-// ErrPermanentTrigger marks a trigger delivery error that cannot succeed on
-// retry, such as an invalid or deleted pipeline. The outbox logs such an error
-// and drops it, and does not retry it indefinitely.
 var ErrPermanentTrigger = errors.New("permanent trigger failure")
 
 func BotEmail(handle string) string { return handle + "@users.noreply.github.com" }
 
-// TriggerRequest asks for a linked child job, from a parent run's trigger step or on_merge rule.
 type TriggerRequest struct {
 	Key         string
 	Pipeline    string
@@ -53,9 +49,7 @@ type TriggerRequest struct {
 	SourceURL   string
 	By          string
 	ActsFor     jobs.ActsFor
-	// Later are the linked jobs the child starts when its pull request opens
-	// or merges.
-	Later jobstore.Later
+	Later       jobstore.Later
 }
 
 // TriggerStarter is idempotent: the same Key gives the job the first call made.
@@ -68,103 +62,46 @@ type Options struct {
 	Fleet      *fleet.Store
 	Factory    *factory.Factory
 	RunTimeout time.Duration
-	// QueueTimeout is how long a run may wait for a runner before it fails its
-	// job, for a pipeline whose queue_timeout does not say. Zero waits without
-	// limit.
+	// Zero waits without limit.
 	QueueTimeout time.Duration
 	Handle       string
-	// StewardRetries is how many times PR Steward automatically requeues a job
-	// on the same branch. PR Steward requeues it when its pull request fails CI
-	// or hits a merge conflict. It applies to a pipeline whose retry: block
-	// does not say. Zero disables automatic steward retries for those
-	// pipelines.
+	// Zero turns off automatic PR Steward retries.
 	StewardRetries int
-	// Forges reach the code hosts. They find each job's pull request, and watch
-	// and merge it. They read who reviewed it and post messages. They give runs
-	// their tokens and git identity. Without them, no pull request is tracked
-	// or merged and runs use the runner's own credentials.
-	Forges forge.Forges
-	// NotifyWebhook, when set, is the URL that the engine posts a job to when
-	// the job does one of these:
-	//   - It pauses at an approval gate.
-	//   - It opens a pull request that waits for a person.
-	//   - It fails.
-	NotifyWebhook string
-	// WebhookClient posts to NotifyWebhook. Without one, a client that gives
-	// up after ten seconds does.
-	WebhookClient *http.Client
-	Trigger       TriggerStarter
-	// Trackers lists the issue trackers that are configured now, so a reload that
-	// changes them applies to the next delivery. Without it, no tracker is told anything.
-	Trackers func() []tracker.Tracker
-	// ProjectCaps says how many of each project's jobs may run at once, read
-	// at each claim so a change applies to the next one. Without it, no project
-	// has a cap.
-	ProjectCaps func(context.Context) (jobstore.ProjectCaps, error)
-	// DailyBudgets is what job's project, and the automation that started it,
-	// may spend in a UTC day. The engine reads it as each run starts, so a
-	// change applies to the next one. Nil caps nothing. Without it, nothing has
-	// a daily budget.
-	DailyBudgets func(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error)
-	// Home is the home repository of repo's project, or empty when it has none.
-	// The engine reads it as each run starts, so a change applies to the next
-	// one. Without it, no project has one.
-	Home func(ctx context.Context, repo string) (string, error)
-	// Projects are the projects that name repo as their home repository now, in
-	// order, which a run in repo may read. Without it, no repository is a home.
-	Projects func(ctx context.Context, repo string) ([]string, error)
-	// AutoMerges says whether the control plane may merge the pull requests of
-	// a project's jobs. It is read at each claim, hand-off and look, so turning
-	// it off stops a pull request that already waits for its checks. It reaches
-	// every step as JIDOKA_AUTO_MERGE, and a pull request merges only when it
-	// is true, whatever a step says. Without it, no project auto-merges.
-	AutoMerges func(ctx context.Context, repo string) (bool, error)
-	// Traces, when set, receives the spans of traced jobs, which the outbox hands it. Without
-	// one, a traced job's trace rows wait (ADR 0011).
-	Traces SpanExporter
-	// Lessons keeps the lessons a lessons pass reads and decides. Without it,
-	// a lessons pass reads no corrections and records nothing.
-	Lessons *lessonstore.Store
-	// MayStartJobs reports whether the person with a forge login may start
-	// jobs, so their corrections count. Without it, none count.
+	Forges         forge.Forges
+	NotifyWebhook  string
+	WebhookClient  *http.Client
+	Trigger        TriggerStarter
+	Trackers       func() []tracker.Tracker
+	ProjectCaps    func(context.Context) (jobstore.ProjectCaps, error)
+	DailyBudgets   func(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error)
+	Home           func(ctx context.Context, repo string) (string, error)
+	Projects       func(ctx context.Context, repo string) ([]string, error)
+	// AutoMerges is read at each claim, hand-off and look, so turning it off
+	// stops a pull request that already waits for its checks.
+	AutoMerges   func(ctx context.Context, repo string) (bool, error)
+	Traces       SpanExporter
+	Lessons      *lessonstore.Store
 	MayStartJobs func(ctx context.Context, login string) (bool, error)
-	// Writer says whom a comment on a pull request of repo counts as, by the
-	// account that wrote it. When commands is set the comment gives jobID's job a
-	// command, so a refusal goes in the audit log. An error means it cannot tell now, so nothing is
-	// done about any comment until a later look. Without it, no comment counts.
+	// An error from Writer stops work on every comment until a later look.
 	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
-	// Access says whether the forge lets whoever a job acts for write to its
-	// repository. Without it, nobody is refused, as in tests of other things.
+	// Without Access, nobody is refused.
 	Access     Access
 	PublicURL  string
 	PRInterval time.Duration
-	// Clock tells the time the outbox worker claims and retries rows by. Without one,
-	// the time of day does.
-	Clock func() time.Time
-	// Metrics records the claims, the lost runs and the outbox's attempts, and
-	// the work Store commits, which New has Store tell it. Without it, nothing
-	// is recorded.
-	Metrics metrics.Meter
-	Log     io.Writer
+	Clock      func() time.Time
+	Metrics    metrics.Meter
+	Log        io.Writer
 }
 
 type Engine struct {
 	Options
-	mu sync.RWMutex
-	// current is the config new runs are queued with. It is derived from the
-	// factory and run settings in Options, so currentConfig rebuilds it when
-	// they change, and Reload only has to change them.
-	current  *runConfig
-	configs  configCache
-	now      func() time.Time
-	measured measured
-	// wake asks the delivery loop to look for due rows now, instead of at its next tick.
-	wake chan struct{}
-	// recheck is the longest a job's workflow waits before Advance looks at
-	// the job again, so a job whose wake was lost still moves.
-	recheck time.Duration
-	// jobChanged, when set, hears of each job the engine changed outside the
-	// job's workflow, so the durable orchestrator wakes the workflow.
+	mu          sync.RWMutex
+	current     *runConfig
+	configs     configCache
+	now         func() time.Time
+	measured    measured
+	wake        chan struct{}
+	recheck     time.Duration
 	jobChanged  func(jobID string)
 	comments    commentReads
 	warm        warmReads
@@ -185,8 +122,8 @@ func New(options Options) *Engine {
 	return &Engine{Options: options, now: now, measured: measure(options.Metrics), recheck: LeaseDuration, wake: make(chan struct{}, 1), warmTimeout: warmReadTimeout}
 }
 
-// autoMerges says whether the control plane may merge job's pull request. An
-// eval job's never merges, whatever its project's setting is.
+// An eval job's pull request never merges, whatever autoMerges reads for its
+// project.
 func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
 	if job.Eval || e.AutoMerges == nil {
 		return false, nil
@@ -217,9 +154,8 @@ func (e *Engine) currentFactory() *factory.Factory {
 	return e.currentConfig().factory
 }
 
-// Reload swaps the factory and settings that runs queued from now on use.
-// Runs already queued keep the ones they were queued with, and their queue
-// timeout. Forges and steward retries are live: they apply to every run at once.
+// Runs already queued keep the factory and settings they were queued with.
+// Forges and steward retries are live: they apply to every run at once.
 func (e *Engine) Reload(loaded *factory.Factory, runTimeout, queueTimeout time.Duration, handle string, stewardRetries int, forges forge.Forges) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -231,8 +167,7 @@ func (e *Engine) Reload(loaded *factory.Factory, runTimeout, queueTimeout time.D
 	e.Forges = forges
 }
 
-// serve delivers the outbox, and expires lost leases every second, until ctx
-// ends. Delivery has its own loop, so a slow target cannot delay leases.
+// In serve, delivery has its own loop, so a slow target cannot delay leases.
 func (e *Engine) serve(ctx context.Context) {
 	delivered := make(chan struct{})
 	go func() { e.runDeliveries(ctx); close(delivered) }()
@@ -251,8 +186,6 @@ func (e *Engine) serve(ctx context.Context) {
 	}
 }
 
-// advance queues no run before the backoff of the retry that the job waits for
-// ends. queueRun is its one caller.
 func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	if _, waits := e.waitsToRetry(job); waits {
 		return nil
@@ -275,7 +208,7 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	if err := e.collectLessons(ctx, pipeline, job); err != nil {
 		return err
 	}
-	// The job can leave working between the listing and here. Then there is nothing to run.
+	// The job can leave working between the listing and here.
 	var snapshot jobstore.Snapshot
 	if cfg.hash != "" {
 		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
@@ -290,25 +223,15 @@ func missingPipelineMessage(pipeline string) string {
 	return fmt.Sprintf("Pipeline %q is not in the factory.", pipeline)
 }
 
-// EffectiveRunsOn returns the host labels a job requires: the pipeline's
-// runs_on and the job's own, sorted. A job's labels only add to its
-// pipeline's, so whoever starts a job cannot move it to runners the pipeline
-// does not name.
+// A job's labels only add to its pipeline's, so whoever starts a job cannot
+// move it to runners the pipeline does not name.
 func EffectiveRunsOn(pipeline factory.Pipeline, jobRunsOn []string) []string {
 	labels := slices.Concat(pipeline.RunsOn, jobRunsOn)
 	slices.Sort(labels)
 	return slices.Compact(labels)
 }
 
-// Assign gives the runner the oldest queued run it can take, as its hello
-// describes it. It returns nil when there is no work.
-//
-// Every runner only claims jobs whose effective runs_on labels it advertises.
-// An empty runs_on matches any runner. The pipeline of the job must need no
-// more isolation than the runner gives. A probed runner, one that said which
-// harnesses it has, also gets only jobs whose pipeline's agents it can run.
 func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
-	// Many queued runs share a snapshot, so each is resolved once per call.
 	type resolved struct {
 		cfg      *runConfig
 		fallback error
@@ -642,9 +565,8 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		onMergeTriggers = e.resolveOnMerge(ctx, runFac, loadedJob, pr.MergeSHA)
 	}
 	if pr != nil && !pr.Merged && !pr.Closed && runStatus == runs.Succeeded && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
-		// The jobs that start when the pull request opens go with the run that
-		// opened it. A later run with the pull request still open asks for
-		// them again, and their source keys start each once.
+		// A later run with the pull request still open asks for these again,
+		// and their source keys start each once.
 		stepTriggers = append(stepTriggers, e.laterTriggers(ctx, runFac, loadedJob, nil)...)
 	}
 	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
@@ -725,9 +647,8 @@ func pipelineStepIndex(steps []runnerv1.Step, name string) int {
 	return -1
 }
 
-// resolveTriggers are the linked jobs a run's trigger steps start, or the step
-// whose jobs are refused, when none of them may start. A report that does not
-// match the pipeline is ignored, as a runner's mistake.
+// resolveTriggers ignores a report that does not match the pipeline, as a
+// runner's mistake.
 func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
 	if len(triggers) == 0 {
 		return nil, nil, nil
@@ -832,7 +753,6 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	return pending, nil, nil
 }
 
-// jobURL is empty when there is no public URL.
 func (e *Engine) jobURL(jobID string) string {
 	if base := strings.TrimRight(strings.TrimSpace(e.PublicURL), "/"); base != "" {
 		return base + "/#/jobs/" + url.PathEscape(jobID)
@@ -900,7 +820,6 @@ func (e *Engine) cannotRun(ctx context.Context, jobID, reason string) error {
 	return err
 }
 
-// refuse ends a claimed run before it starts, failing its job with reason.
 func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
 	job, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
 	if moved {
@@ -922,9 +841,8 @@ func sentence(text string) string {
 	return text + "."
 }
 
-// reached labels a run's report with what its pull request reached when the
-// run ended. A step that opens or merges a pull request reports no change,
-// because only the control plane can see what became of it.
+// A step that opens or merges a pull request reports no change, because only
+// the control plane can see what became of it.
 func reached(report *runnerv1.Report, pr *forge.PR) *runnerv1.Report {
 	if report == nil || report.Outcome != runnerv1.OutcomeNoChange || pr == nil {
 		return report
@@ -939,8 +857,8 @@ func reached(report *runnerv1.Report, pr *forge.PR) *runnerv1.Report {
 	return &labelled
 }
 
-// findPR looks up the job's PR after an agent run. An error is returned to
-// the runner, which retries, so a passing GitHub failure cannot lose a report.
+// findPR returns an error to the runner, which retries, so a passing forge
+// failure cannot lose a report.
 func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if e.forges() == nil {
 		return nil, nil
@@ -960,17 +878,14 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if err != nil || pr == nil {
 		return nil, err
 	}
-	// Every run of a job reuses the same branch. A rerun or reply can clear an
-	// already-merged or closed PR. Then ignore that historical PR, and any
-	// older one, unless it is currently attached or open again.
+	// Every run of a job reuses the same branch, so an older merged or closed
+	// pull request can still be found on it.
 	if (pr.Closed || pr.Merged) && pr.Number != job.PRNumber && pr.Number <= job.PreviousPRNumber {
 		return nil, nil
 	}
 	return pr, nil
 }
 
-// readReviews reads the reviews of a run's merged pull request up to mergedAt.
-// Nil means they were not read.
 func (e *Engine) readReviews(ctx context.Context, runID string, number int, mergedAt time.Time) (*jobs.Reviews, error) {
 	if e.forges() == nil {
 		return nil, nil

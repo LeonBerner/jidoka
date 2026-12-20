@@ -43,8 +43,6 @@ import { PRChip } from "./pr-chip";
 import { RiskBadge } from "./risk-badge";
 import { Source } from "./source-mark";
 
-// Nothing links to the gallery. The screenshot gate shoots it in dark and light.
-
 const variants = ["primary", "secondary", "ghost", "destructive"] as const;
 const sizes = ["sm", "md", "lg"] as const;
 const pullRequest = (state: PullRequestState) => create(JobSchema, { pullRequest: { number: 412, url: "https://github.com/acme/api/pull/412", state } });
@@ -358,7 +356,6 @@ function States() {
   </Section>;
 }
 
-// A product screen shows one Hairline figure at most.
 function Drawings() {
   return <Section title="Hairline figures">
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">

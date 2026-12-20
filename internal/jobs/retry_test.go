@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// decide returns the effects without the log's append.
 func decide(t *testing.T, job Job, event Event, at time.Time) (Job, []Effect) {
 	t.Helper()
 	next, effects, err := Decide(job, event, at)
@@ -102,8 +101,6 @@ func TestAFailedRunIsRetriedWithBackoffThenTheJobFails(t *testing.T) {
 	}
 }
 
-// A retry runs the same run again: one that resumed after a gate resumes there
-// again, from the same checkpoint, with the same timeout left.
 func TestARetryStartsWhereTheFailedRunStarted(t *testing.T) {
 	job := Job{State: Working, ResumeFromStep: "implement", ResumeCheckpointRun: "run_1", RemainingTimeoutMillis: millis(60_000), UpdatedAt: t0}
 	failed := RunEnded{Run: "run_2", Status: runs.Failed, Reason: "exit status 1", Retry: RetryPolicies{RunFailed: {Retries: 1}}}
@@ -123,8 +120,6 @@ func TestATimedOutRunIsRetried(t *testing.T) {
 	}
 }
 
-// Only a run that failed or timed out retries. These do not retry: a run the
-// control plane refused, one that reported a failure, or an automation's at a gate.
 func TestOnlyARunThatFailedRetries(t *testing.T) {
 	policy := RetryPolicies{RunFailed: {Retries: 2}}
 	for name, test := range map[string]struct {
@@ -144,8 +139,6 @@ func TestOnlyARunThatFailedRetries(t *testing.T) {
 	}
 }
 
-// A person's turn, and PR Steward's, counts lost runners and failed runs from
-// zero and starts at once. Only running the job again counts PR Steward's from zero.
 func TestAPersonsTurnCountsRetriesFromZero(t *testing.T) {
 	retried := Retries{RunnerLost: 2, RunFailed: 1, ChecksFailed: 1}
 	waitingToRetry := Job{State: Working, Retried: retried, RetryAt: at(now.Add(time.Minute)), UpdatedAt: t0}
@@ -203,8 +196,6 @@ func TestARetryWaitsLongerEachTimeUpToAnHour(t *testing.T) {
 	}
 }
 
-// The same change would be held again, so a held push goes to a person at once
-// even where failed runs retry. The test records the person who lets it through.
 func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 	policy := RetryPolicies{RunFailed: {Retries: 2, Backoff: time.Minute}}
 	held := &PushHeld{Step: "publish", Findings: []string{"a", "b", "c", "d", "e", "f", "g"}}
@@ -244,14 +235,11 @@ func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 	if retried.State != Working || retried.PushAllowedBy != "ana" {
 		t.Fatalf("after a retry: job = %+v", retried)
 	}
-	// A run again without a word about the push has it checked again.
 	if fresh, _ := decide(t, job, RunAgain{By: "ana", Touch: TouchRerun, FromStep: "publish", CheckpointRun: "run_1"}, now); fresh.PushAllowedBy != "" {
 		t.Fatalf("job = %+v", fresh)
 	}
 }
 
-// A run over budget fails its job, whatever retries its pipeline allows, and
-// leaves the retries it counted as they were.
 func TestARunOverBudgetIsNeverRetried(t *testing.T) {
 	job := Job{State: Working, UpdatedAt: t0}
 	over := &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000, Step: "implement"}
@@ -265,9 +253,6 @@ func TestARunOverBudgetIsNeverRetried(t *testing.T) {
 	}
 }
 
-// What a job spends adds up over its retries and PR Steward's runs, and a
-// person's turn starts it afresh. A run that ends after a reply keeps the spend
-// counted since the reply.
 func TestAJobsSpendCountsUntilAPersonsTurn(t *testing.T) {
 	spent := func(tokens int64) runnerv1.Spend { return runnerv1.Spend{Tokens: tokens, USD: float64(tokens) / 4} }
 	job := Job{State: Working, UpdatedAt: t0}

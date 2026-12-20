@@ -77,7 +77,6 @@ spec:
       containers:
         - name: jidoka
           image: jidoka-control-plane
-          # config.yaml and the factory directory live on the state volume.
           env:
             - name: GH_TOKEN
               valueFrom:

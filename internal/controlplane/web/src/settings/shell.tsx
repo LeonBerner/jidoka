@@ -25,8 +25,6 @@ const pages: Record<string, ComponentType<PageProps>> = {
   account: AccountPage,
 };
 
-// On a phone or a narrow window, a topic is a tab along the top. On a wide one,
-// it is a row in a side list. The current one is never marked by a hue.
 const topic = cn(
   "flex h-(--size-hit-target) shrink-0 items-center gap-2 border-b-2 border-transparent text-base text-text-secondary -mb-px",
   "hover:text-text-primary aria-[current=page]:border-accent aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
@@ -36,8 +34,6 @@ const topic = cn(
   focusRing,
 );
 
-// A page under a topic, such as GitHub under Integrations, keeps its topic
-// current.
 function SettingsNav({ topics, current }: { topics: Page[]; current: string }) {
   const list = useRef<HTMLDivElement>(null);
   // The current topic scrolls into view now, and again once the web fonts
@@ -60,7 +56,6 @@ function SettingsNav({ topics, current }: { topics: Page[]; current: string }) {
   </nav>;
 }
 
-// The page is the one the address names, or the role's own default.
 export function SettingsPage({ page, me, role = UserRole.ADMIN }: { page: string; me?: GetMeResponse; role?: UserRole }) {
   const current = resolveSettingsPage(page, role);
   const Body = pages[current] ?? AccountPage;

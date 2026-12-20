@@ -7,15 +7,11 @@ import (
 	"strconv"
 )
 
-// Team is an organization's team with access to a repository. Units are what
-// it may do to each part of the repository, such as repo.code: none, read,
-// write, admin or owner.
 type Team struct {
-	ID    int64             `json:"id"`
-	Name  string            `json:"name"`
-	Units map[string]string `json:"units_map"`
-	// Members are account IDs.
-	Members []int64 `json:"-"`
+	ID      int64             `json:"id"`
+	Name    string            `json:"name"`
+	Units   map[string]string `json:"units_map"`
+	Members []int64           `json:"-"`
 }
 
 var modes = []string{"", "none", "read", "write", "admin", "owner"}

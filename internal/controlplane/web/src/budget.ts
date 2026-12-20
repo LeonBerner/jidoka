@@ -1,12 +1,9 @@
 import type { Budget } from "@/gen/jidoka/v1/jobs_pb";
 
-// A budget as a form edits it: a field per unit, empty when the unit is unset.
 export type BudgetFields = { tokens: string; usd: string };
 
 export type BudgetInit = { tokens?: bigint; usd?: number };
 
-// toBudget reads a budget's fields, of which one at least is set. A field left
-// empty leaves that unit unset. It says what is wrong with a field it cannot read.
 export function toBudget(tokens: string, usd: string): { budget?: BudgetInit; problem?: string } {
   const budget: BudgetInit = {};
   if (tokens.trim()) {
@@ -22,7 +19,6 @@ export function toBudget(tokens: string, usd: string): { budget?: BudgetInit; pr
   return { budget };
 }
 
-// readOptionalBudget is toBudget, but both fields empty is no budget.
 export function readOptionalBudget(fields: BudgetFields): { budget?: BudgetInit; problem?: string } {
   if (!fields.tokens.trim() && !fields.usd.trim()) return {};
   return toBudget(fields.tokens, fields.usd);

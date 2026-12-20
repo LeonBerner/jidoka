@@ -89,8 +89,6 @@ test("a malformed job route opens the list", () => {
   expect(routeFromHash("#/jobs/%E0%A4%A")).toStrictEqual({ view: "jobs", jobID: "" });
 });
 
-// The addresses the app keeps, and where each lands. An address may move, but
-// only through redirectFor.
 const addresses: [string, Route][] = [
   ["", { view: "home", jobID: "" }],
   ["#/", { view: "home", jobID: "" }],

@@ -17,16 +17,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
-// workspaceGit runs git on the host against a run's workspace. Steps can write
-// anything into the workspace's .git, so a setting there must never make the
-// runner start a program. Every command turns off hooks, fsmonitor, filters,
-// diff and merge drivers, credential helpers, pagers, signing and transports
-// that run commands. It is the only way runner code runs git. See
-// TestOnlyWorkspaceGitRunsGit.
-//
-// With a sandbox, git runs inside it as the steps do, so whatever these
-// settings miss stays confined. Git runs as the steps' user too, so it trusts
-// the repository a step made and owns what it writes there.
+// Steps can write anything into the workspace's .git, so a setting there must
+// never make the runner start a program. workspaceGit is the only way runner
+// code runs git (TestOnlyWorkspaceGitRunsGit).
 type workspaceGit struct {
 	dir string
 	env []string
@@ -37,8 +30,6 @@ type workspaceGit struct {
 	user    *syscall.Credential
 }
 
-// staticGitOverrides turn off every program git would run from a setting
-// whose name is fixed.
 var staticGitOverrides = [][2]string{
 	{"core.fsmonitor", "false"},
 	{"core.hooksPath", os.DevNull},
@@ -65,10 +56,7 @@ var staticGitOverrides = [][2]string{
 	{"protocol.https.allow", "always"},
 }
 
-// openWorkspaceGit prepares git for the workspace's directory. It reads the
-// names of the repository's settings, which runs nothing. With them it turns
-// off the drivers, hooks and helpers the repository defines under names of
-// its own.
+// Reading the names of the repository's settings runs nothing.
 func openWorkspaceGit(ctx context.Context, workspace Workspace) workspaceGit {
 	git := workspaceGit{dir: workspace.Directory, env: workspaceGitEnv(checkpointGitEnv(workspace.Environment)), config: staticGitOverrides, sandbox: workspace.Sandbox, user: workspace.User}
 	names, err := git.output(ctx, "config", "--null", "--name-only", "--list")
@@ -79,8 +67,6 @@ func openWorkspaceGit(ctx context.Context, workspace Workspace) workspaceGit {
 	return git
 }
 
-// namedGitOverrides turns off each program a repository names in a setting
-// with a subsection, such as filter.<driver>.clean or hook.<name>.command.
 // Git runs no empty command: it skips an empty filter and fails on an empty
 // driver.
 func namedGitOverrides(names []string) [][2]string {
@@ -122,9 +108,8 @@ func namedGitOverrides(names []string) [][2]string {
 	return overrides
 }
 
-// workspaceGitEnv is base with no system or global config, no prompt, and
-// the runner's own PATH. The step's PATH starts with $JIDOKA_DIR/scripts,
-// which a step can write.
+// The step's PATH starts with $JIDOKA_DIR/scripts, which a step can write, so
+// git gets the runner's own PATH.
 func workspaceGitEnv(base []string) []string {
 	env := slices.DeleteFunc(slices.Clone(base), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
@@ -148,14 +133,9 @@ func workspaceGitEnv(base []string) []string {
 	return env
 }
 
-// HardenedGitEnvironment is environment for a git in a step that must run no
-// program the repository names. jidoka push is such a step: it holds the
-// token that writes, and an agent may write the repository's .git before it
-// runs. Hooks, fsmonitor, filters, drivers, helpers, pagers, signing and
-// transports that run commands are off, as for the runner's own git. names
-// are the names of the repository's settings, which git config --name-only
-// --list gives without running anything. The step's own command-line config,
-// such as the forge's credential helper, comes after the overrides, so it
+// HardenedGitEnvironment is for a git in a step that must run no program the
+// repository names. jidoka push is such a step, as it holds the token that
+// writes. The step's own command-line config comes after the overrides, so it
 // still applies.
 func HardenedGitEnvironment(environment []string, names []string) []string {
 	var own [][2]string
@@ -189,8 +169,6 @@ func configEnv(config [][2]string) []string {
 	return env
 }
 
-// tempDir is where git may keep scratch files: the steps' TMPDIR, which a
-// sandbox lets git write, or the runner's own.
 func (g workspaceGit) tempDir() string {
 	for _, entry := range slices.Backward(g.env) {
 		if value, ok := strings.CutPrefix(entry, "TMPDIR="); ok && value != "" {
@@ -205,11 +183,8 @@ func (g workspaceGit) withEnv(extra ...string) workspaceGit {
 	return g
 }
 
-// withForge returns git with the forge's credential helper for repo after
-// every override. So git sends the step's forge token over https to repo's
-// own host and path and nowhere else. The helper is Jidoka's, never one the
-// repository names, and it reads the token from JIDOKA_FORGE_TOKEN. Git runs
-// a credential helper only when it talks to a remote.
+// The helper comes after every override, so git sends the step's forge token
+// over https to repo's own host and path and nowhere else.
 func (g workspaceGit) withForge(repo forge.RepoRef) workspaceGit {
 	g.config = slices.Concat(g.config, forgeauth.GitSettings(repo))
 	return g
@@ -227,7 +202,6 @@ func (g workspaceGit) command(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// output returns git's trimmed stdout, or its stderr as the error.
 func (g workspaceGit) output(ctx context.Context, args ...string) (string, error) {
 	var stdout bytes.Buffer
 	if err := g.runCommand(ctx, nil, &stdout, args...); err != nil {
@@ -236,7 +210,6 @@ func (g workspaceGit) output(ctx context.Context, args ...string) (string, error
 	return strings.TrimSpace(stdout.String()), nil
 }
 
-// boundedBuffer keeps at most limit bytes and fails the write that passes it.
 type boundedBuffer struct {
 	limit    int
 	buf      bytes.Buffer
@@ -251,7 +224,6 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
-// outputLimited returns errCheckpointTooLarge once stdout passes limit bytes.
 func (g workspaceGit) outputLimited(ctx context.Context, limit int, args ...string) ([]byte, error) {
 	stdout := &boundedBuffer{limit: limit}
 	err := g.runCommand(ctx, nil, stdout, args...)
@@ -268,7 +240,6 @@ func (g workspaceGit) run(ctx context.Context, input []byte, args ...string) err
 	return g.runCommand(ctx, input, nil, args...)
 }
 
-// Only a failure to run git at all is an error.
 func (g workspaceGit) exitCode(ctx context.Context, args ...string) (int, string, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := g.command(ctx, args...)

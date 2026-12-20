@@ -284,7 +284,6 @@ inputs:
 	if err != nil {
 		t.Fatalf("Load() unexpected error: %v", err)
 	}
-	// default has no directly required inputs, so it remains a valid default_pipeline.
 	if err := loaded.Validate("default", []string{"owner/repo"}); err != nil {
 		t.Fatalf("Validate(default) unexpected error: %v", err)
 	}
@@ -313,26 +312,22 @@ inputs:
 		}
 	}
 
-	// Optional input with default: "" that is NOT required downstream still accepts "".
 	def, _ := loaded.Pipeline("default")
 	resolved, err := def.ResolveVars(map[string]string{"notes": ""})
 	if err != nil || resolved["environment"] != "staging" || resolved["notes"] != "" {
 		t.Fatalf("default.ResolveVars(notes=\"\") = %v, %v", resolved, err)
 	}
 
-	// Explicit trigger vars override decouples parent input from downstream requirement.
 	explicit, _ := loaded.Pipeline("explicit-override")
 	if resolved, err := explicit.ResolveVars(map[string]string{"environment": ""}); err != nil || resolved["environment"] != "" {
 		t.Fatalf("explicit-override.ResolveVars(environment=\"\") = %v, %v", resolved, err)
 	}
 
-	// Clearing on_merge via extends removes the inherited non-empty requirement.
 	cleared, _ := loaded.Pipeline("child-cleared")
 	if resolved, err := cleared.ResolveVars(map[string]string{"environment": ""}); err != nil || resolved["environment"] != "" {
 		t.Fatalf("child-cleared.ResolveVars(environment=\"\") = %v, %v", resolved, err)
 	}
 
-	// File automation setting empty string for an inherited required input is rejected by Validate.
 	autoDir := writeFiles(t, map[string]string{
 		"pipelines/deploy.yaml":  "description: Deploy.\ninputs:\n  environment:\n    description: Env\n  region:\n    description: Region\nsteps:\n  - name: deploy\n    run: true\n",
 		"pipelines/default.yaml": "description: Default.\ninputs:\n  environment:\n    default: staging\n  region:\n    default: us-east-1\nsteps:\n  - name: kick\n    trigger: deploy\n",
@@ -346,8 +341,6 @@ inputs:
 		t.Fatalf("Validate(autoDir) err = %v, want vars must not be empty for environment and region", err)
 	}
 
-	// A child pipeline that overrides an empty base default to non-empty and adds a trigger is
-	// valid. The base pipeline without triggers still allows empty values.
 	overrideDir := writeFiles(t, map[string]string{
 		"pipelines/deploy.yaml": "description: Deploy.\ninputs:\n  environment:\n    description: Env\nsteps:\n  - name: deploy\n    run: true\n",
 		"pipelines/base.yaml":   "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",

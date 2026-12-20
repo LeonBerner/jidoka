@@ -42,9 +42,6 @@ type JobViewProps = {
   retrying?: boolean;
 };
 
-// A decision waiting on a person, or why the job stopped, comes before the step
-// panel, and on a phone before the runs. What the page does to the job, such as
-// cancelling it, is read back by the page that loaded it, through the cache.
 export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
   const { job, history, runs, figures, steps: planned, wait, children, deliveries } = detail;
   const [choice, setChoice] = useState(firstChoice);
@@ -72,13 +69,9 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const overBudget = state === "failed" ? job.overBudget : undefined;
   const queued = waitLine(wait);
   const replies = repliesByRun(history);
-  // A reply that a running or paused job did not read waits for its next run.
   const latestView = views.at(-1);
   const unread = latestView && (state === "running" || state === "waiting") ? replies.get("") ?? [] : [];
   const nextRunAfter = state === "waiting" ? "After the gate" : `After ${latestView ? runLabel(latestView).toLowerCase() : "this run"}`;
-  // A picked step shows at the top of the step panel. When that top is off
-  // screen or low on it, as under the runs on a phone, the panel comes into
-  // view. Otherwise the pick would change nothing a person can see.
   const showPanel = () => requestAnimationFrame(() => {
     const top = stepColumn.current?.getBoundingClientRect().top ?? 0;
     if (top < 0 || top > window.innerHeight / 2) stepColumn.current?.scrollIntoView?.({ block: "start" });
@@ -149,10 +142,6 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   </div>;
 }
 
-// The job is cached under its ID, so these things hold:
-//   - a reply for a job that someone left never shows under another
-//   - a return to a job shows what it last said at once
-//   - anything that changes the job, here or on another screen, asks for it again
 export function JobPage({ jobID, role = UserRole.ADMIN }: { jobID: string; role?: UserRole }) {
   useLiveJob(jobID);
   const answer = useJob(jobID);

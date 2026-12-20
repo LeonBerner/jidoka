@@ -1,9 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { cn, focusRing, pressable } from "@/lib/utils";
 
-// The chosen option is lifted onto the surface in medium weight, so it never
-// rests on colour alone. Each button's hit area reaches the 44px a finger
-// needs. An option marked mono, such as a step name, is set in the code face.
 export function SegmentedControl<V extends string | number>({ label, options, value, onChange, className }: {
   label: string;
   options: readonly { value: V; label: string; count?: number; icon?: LucideIcon; mono?: boolean }[];

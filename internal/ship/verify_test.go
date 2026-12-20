@@ -21,8 +21,6 @@ type Store struct{}
 func (s *Store) mark() int { return 3 }
 `
 
-// stateCommand is the command of the check verifyRepo commits: it passes
-// while engine/state.txt says safe.
 const stateCommand = "grep -qx safe engine/state.txt"
 
 func writeCheck(t *testing.T, repo, name, command, syncCommit string, covers ...string) {
@@ -35,11 +33,6 @@ func writeCheck(t *testing.T, repo, name, command, syncCommit string, covers ...
 		"\ncovers:\n  - "+strings.Join(covers, "\n  - ")+"\nsync_commit: "+syncCommit+"\n---\nProperty: the state stays safe.\n")
 }
 
-// verifyRepo makes a repository whose main branch has engine/outbox.go,
-// engine/state.txt, and the formal check outbox-delivery. The check covers
-// claim in the one and all of the other. It was in sync at the commit before
-// it. verifyRepo lets base add to main, then checks out the job branch and lets
-// change shape it. It returns the repository and the check's sync commit.
 func verifyRepo(t *testing.T, base, change func(repo string)) (string, string) {
 	t.Helper()
 	repo := t.TempDir()
@@ -67,8 +60,6 @@ func verifyRepo(t *testing.T, base, change func(repo string)) (string, string) {
 	return repo, synced
 }
 
-// verifyIn also returns the commands Verify ran. It fails the test when
-// verify.json does not say what Verify returned.
 func verifyIn(t *testing.T, repo string) (Verification, []string) {
 	t.Helper()
 	control := t.TempDir()
@@ -199,7 +190,6 @@ func TestVerifyTakesTheChecksFromTheBaseBranch(t *testing.T) {
 	}
 }
 
-// Nothing says what an unreadable check covers.
 func TestVerifyFailsACheckTheBaseBranchCannotRead(t *testing.T) {
 	repo, _ := verifyRepo(t, func(repo string) {
 		folder := filepath.Join(repo, VerifyDir, "broken")

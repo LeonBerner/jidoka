@@ -17,8 +17,6 @@ func capAt(e *Engine, limit int) {
 	}
 }
 
-// A merge gate run goes before an older run of another job of the project,
-// which waits for the place.
 func TestAMergeGateRunOfAJobAtItsProjectsCapIsClaimed(t *testing.T) {
 	e := newMergingEngine(t)
 	capAt(e, 1)

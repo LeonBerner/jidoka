@@ -24,8 +24,6 @@ var (
 	allowedHostPattern  = regexp.MustCompile(`^(\*\.)?[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`)
 )
 
-// Docker is operator-owned configuration for running each job in an ephemeral,
-// hardened Docker container.
 type Docker struct {
 	Image   string `yaml:"image"`
 	Runtime string `yaml:"runtime"`

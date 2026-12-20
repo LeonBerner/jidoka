@@ -44,8 +44,6 @@ func TestLoadRunnerRejectsABadLogin(t *testing.T) {
 	}
 }
 
-// Without the sandbox a login run uses the real home, so there is no private
-// home to copy into. A setting that does nothing would mislead.
 func TestLoadRunnerRejectsLoginCopyWithoutTheSandbox(t *testing.T) {
 	for _, host := range []string{"darwin", "linux"} {
 		onHost(t, host)

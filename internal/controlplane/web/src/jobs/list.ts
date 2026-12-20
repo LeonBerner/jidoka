@@ -1,5 +1,3 @@
-// The views, filters and groups of the Jobs list are each a table. So a new one
-// is a row here and not a branch in the screen.
 import { JobState, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/lib/timestamp";
 import { jobState, orderSources, sourceLabel, stateLabels, type JobStateName } from "../jobs";
@@ -23,8 +21,6 @@ export function groupOf(job: Job): GroupId {
 
 type Order = (a: Job, b: Job) => number;
 
-// A job at a gate stayed as it is since the wait began. Any other job stayed as
-// it is since its last change.
 const since = (job: Job) => timestampMillis(job.state === JobState.WAITING ? job.gate?.waitingSince ?? job.updatedAt : job.updatedAt) || 0;
 const created = (job: Job) => timestampMillis(job.createdAt) || 0;
 const byId: Order = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -34,8 +30,6 @@ const longestWaiting: Order = (a, b) => since(a) - since(b) || byId(a, b);
 const latest: Order = (a, b) => since(b) - since(a) || byId(a, b);
 const nextOnTheLine: Order = (a, b) => (lineRank[jobState(a)] ?? 0) - (lineRank[jobState(b)] ?? 0) || created(a) - created(b) || byId(a, b);
 
-// What waits on a person leads, the longest wait first. Work on the line runs
-// first, then waits for CI, then for a runner, each the oldest first.
 export const groups: readonly { id: GroupId; label: string; order: Order }[] = [
   { id: "needs_person", label: "Needs a person", order: longestWaiting },
   { id: "failed", label: "Failed", order: latest },
@@ -45,14 +39,12 @@ export const groups: readonly { id: GroupId; label: string; order: Order }[] = [
 
 export type Group = { id: GroupId; label: string; jobs: Job[] };
 
-// groupJobs leaves out a group with no job.
 export function groupJobs(jobs: Job[]): Group[] {
   return groups
     .map(({ id, label, order }) => ({ id, label, jobs: jobs.filter(job => groupOf(job) === id).sort(order) }))
     .filter(group => group.jobs.length > 0);
 }
 
-// me is who looks.
 export type ViewContext = { me: string };
 
 type View = { id: string; label: string; matches: (job: Job, context: ViewContext) => boolean };
@@ -74,18 +66,14 @@ function viewOf(id: ViewId): View {
   return views.find(view => view.id === id) ?? views[0];
 }
 
-// In the order of the groups the states fall in.
 const stateOrder: JobStateName[] = ["waiting", "needs_you", "failed", "running", "waiting_for_ci", "queued", "done", "cancelled"];
 
 type Facet = {
   id: string;
   label: string;
-  // The label of the choice that filters nothing.
   any: string;
   valueOf: (job: Job) => string;
-  // What a value reads as, when it is not the value itself.
   name?: (value: string) => string;
-  // The order the values are offered in, when it is not alphabetical.
   order?: (values: string[]) => string[];
 };
 
@@ -100,7 +88,6 @@ export const facets = [
 
 export type FacetId = (typeof facets)[number]["id"];
 
-// A facet left out keeps every job.
 export type Filters = Partial<Record<FacetId, string>>;
 
 export function matchesFilters(job: Job, filters: Filters): boolean {
@@ -117,7 +104,6 @@ function sameFilters(a: Filters, b: Filters): boolean {
 
 export type Option = { value: string; label: string };
 
-// The chosen value stays on offer even when no job has it any more.
 export function facetOptions(jobs: Job[], id: FacetId, chosen = ""): Option[] {
   const facet: Facet = facets.find(item => item.id === id) ?? facets[0];
   const values = [...new Set([...jobs.map(facet.valueOf), chosen].filter(Boolean))];
@@ -133,10 +119,8 @@ export function matchesState(job: Job, { view, filters }: ListState, context: Vi
   return viewOf(view).matches(job, context) && matchesFilters(job, filters);
 }
 
-// count is how many jobs choosing the tab shows.
 export type Tab = { id: string; label: string; count: number; saved: boolean };
 
-// A view keeps the filters that are set. A saved view brings its own.
 export function stateOfTab(id: string, state: ListState, saved: SavedView[]): ListState {
   const view = saved.find(item => item.id === id);
   if (view) return { view: view.view, filters: view.filters };
@@ -151,8 +135,6 @@ export function tabsOf(jobs: Job[], state: ListState, saved: SavedView[], contex
   ];
 }
 
-// currentTab is the saved view with this view and these filters, or else the
-// view.
 export function currentTab(state: ListState, saved: SavedView[]): string {
   return saved.find(view => view.view === state.view && sameFilters(view.filters, state.filters))?.id ?? state.view;
 }
@@ -167,13 +149,9 @@ export function suggestedLabel({ view, filters }: ListState): string {
   return [...(view === "all" ? [] : [viewOf(view).label]), ...values].join(", ");
 }
 
-// How many jobs that ended the list shows at first, how many more each Show
-// older jobs adds, and the most the API sends.
 export const endedPage = 50;
 export const endedMost = 200;
 
-// Kept is the list as a person left it during a visit. ended is how many jobs
-// that ended they asked to see.
 export type Kept = ListState & { selected: string; ended: number };
 
 export const freshList: Kept = { view: "all", filters: {}, selected: "", ended: endedPage };
@@ -201,7 +179,6 @@ function filtersOf(value: unknown): Filters {
 
 const viewIdOf = (value: unknown): ViewId => (typeof value === "string" && viewIds.has(value) ? value as ViewId : "all");
 
-// parseKept keeps what is well formed and starts afresh on the rest.
 export function parseKept(text: string | null): Kept {
   const value = readJson(text);
   if (!isRecord(value)) return freshList;
@@ -214,7 +191,6 @@ export function parseKept(text: string | null): Kept {
   };
 }
 
-// A saved view that is not well formed, or has no filter, is dropped.
 export function parseSavedViews(text: string | null): SavedView[] {
   const value = readJson(text);
   if (!Array.isArray(value)) return [];

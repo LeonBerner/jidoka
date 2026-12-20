@@ -1,8 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-// A skeleton does not shimmer: nothing animates but a running job. The region
-// that owns it sets aria-busy. A skeleton is hidden from screen readers.
 const shapes: Record<"text" | "title" | "control" | "row" | "block", string> = {
   text: "h-(--text-sm--line-height) w-full",
   title: "h-(--text-lg--line-height) w-1/3",

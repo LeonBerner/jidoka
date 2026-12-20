@@ -15,7 +15,6 @@ type Git func(ctx context.Context, stdout io.Writer, args ...string) (stderr str
 
 type PushOptions struct {
 	Git Git
-	// Log gets git's own output, so the step log shows all of it.
 	Log io.Writer
 	// Patch is where a push that is rejected or held saves the change, so it is
 	// not lost with the workspace. Empty saves nothing.
@@ -24,8 +23,7 @@ type PushOptions struct {
 	// Guard checks the change first. Nil checks nothing, which only a test of
 	// the push itself does.
 	Guard *Guard
-	// Held is where a push the guard held leaves its findings, for the runner.
-	Held string
+	Held  string
 	// AllowedBy is who let the held push through. The guard still runs and
 	// logs what it finds, and then the change is pushed.
 	AllowedBy string
@@ -35,11 +33,8 @@ type PushOptions struct {
 	Committer string
 }
 
-// maxReason caps how much of git's answer a rejection carries.
 const maxReason = 500
 
-// PushRejectedError means the push failed, so the job's work never reached
-// GitHub. Reason is what git said about it.
 type PushRejectedError struct{ Reason string }
 
 func (err *PushRejectedError) Error() string {
@@ -113,13 +108,10 @@ func keepPatch(ctx context.Context, options PushOptions, log io.Writer) {
 	}
 }
 
-// savePatch writes the commits beyond the base branch to options.Patch, as
-// git format-patch, for git am. format-patch skips merge commits. So when the
-// branch has one, the patch is instead one commit of everything the branch
-// changed since it forked from the base branch. The branch has a merge commit,
-// for example, where the job merged the base branch in to resolve a conflict.
-// A patch that could not be made in full is removed, so a partial one is never
-// taken for the change.
+// format-patch skips merge commits. So when the branch has one, the patch is
+// instead one commit of everything the branch changed since it forked from the
+// base branch. A patch that could not be made in full is removed, so a partial
+// one is never taken for the change.
 func savePatch(ctx context.Context, options PushOptions, log io.Writer) (err error) {
 	commits := options.Base + "..HEAD"
 	merges, err := gitOutput(ctx, options.Git, "rev-list", "--merges", "--count", commits)
@@ -154,11 +146,9 @@ func savePatch(ctx context.Context, options PushOptions, log io.Writer) (err err
 	return nil
 }
 
-// squash makes one commit, on no branch, whose parent is where HEAD forked
-// from base and whose tree is HEAD's. So the commit holds every change on the
-// branch, merge resolutions included. It returns the range of that one commit.
-// Its message is the messages of the branch's own commits, oldest first. Its
-// author and committer are HEAD's author, so it needs no identity configured.
+// squash makes one commit whose parent is where HEAD forked from base and whose
+// tree is HEAD's. So merge resolutions are in it. Its author and
+// committer are HEAD's author, so it needs no identity configured.
 func squash(ctx context.Context, git Git, base string) (string, error) {
 	fork, err := gitOutput(ctx, git, "merge-base", base, "HEAD")
 	if err != nil {
@@ -202,9 +192,8 @@ func firstLine(stderr string, err error) string {
 	return err.Error()
 }
 
-// pushReason picks the lines of git's answer that say why the push failed. It
-// picks each refused ref, with the reason GitHub gave, and what the remote said.
-// git's closing "failed to push some refs" says nothing new, so it is left out.
+// git's closing "failed to push some refs" says nothing new, so pushReason
+// leaves it out.
 func pushReason(stderr string, err error) string {
 	var refused, said []string
 	for line := range strings.Lines(stderr) {

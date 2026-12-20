@@ -22,7 +22,6 @@ export function EvalState({ shown }: { shown: Pick<Eval, "jobs" | "ended"> }) {
   return isRunning(shown) ? <StatusBadge state="running" /> : <StatusBadge state="done">Finished</StatusBadge>;
 }
 
-// A measure's name wraps on a phone, so the four columns fit its width.
 function Comparison({ rows }: { rows: ComparisonRow[] }) {
   return <Table label="Live factory and candidate" data-eval-comparison>
     <TableHeader className="static">

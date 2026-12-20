@@ -8,8 +8,6 @@ import (
 	"connectrpc.com/connect"
 )
 
-// errInternal is all a caller reads of a failure on the control plane's own
-// side, such as in its database. What went wrong goes to the log.
 var errInternal = errors.New("internal error")
 
 func (s *Server) internal(path string, err error) error {
@@ -17,10 +15,6 @@ func (s *Server) internal(path string, err error) error {
 	return errInternal
 }
 
-// hideInternalErrors answers a call whose handler failed with an internal or
-// unknown error with errInternal, and logs the error instead. Every other code
-// carries a message meant for the caller and passes unchanged. A call whose
-// caller is gone reads nothing, so its error is not logged.
 func (s *Server) hideInternalErrors() connect.Option {
 	hide := func(ctx context.Context, procedure string, err error) error {
 		if err == nil || ctx.Err() != nil {

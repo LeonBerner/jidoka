@@ -9,8 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
-// runs lists the snapshots that queued or running runs hold, as the run data
-// would.
 type runs []string
 
 func (r runs) SnapshotsInUse(context.Context, *sql.Tx) ([]string, error) { return r, nil }

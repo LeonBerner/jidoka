@@ -27,7 +27,6 @@ function MergeLine({ spec }: { spec: PipelineTrigger }) {
 
 const list = "m-0 flex list-none flex-col gap-2 p-0";
 
-// A pipeline whose file says none of this has no section.
 export function PipelineMeta({ pipeline }: { pipeline: Pipeline }) {
   const { runsOn, onMerge } = pipeline;
   const inputs = pipelineInputs(pipeline);

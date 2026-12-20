@@ -20,7 +20,6 @@ const (
 
 var ErrLastAdmin = errors.New("cannot demote or disable the last active admin")
 
-// A role RoleToScope does not know gets ScopeNone, which allows nothing.
 func RoleToScope(role string) string {
 	switch role {
 	case UserRoleAdmin:
@@ -34,9 +33,6 @@ func RoleToScope(role string) string {
 	}
 }
 
-// mayHold reports whether a person with role may own a token with tokenRole
-// and scope. Only admins make tokens, so an admin may own any. Anyone else may
-// own only an operator token that can do no more than their role allows.
 func mayHold(role, tokenRole, scope string) bool {
 	if role == UserRoleAdmin {
 		return true
@@ -62,10 +58,8 @@ func ValidUserRole(role string) bool {
 }
 
 type User struct {
-	ID   string `json:"id"`
-	Role string `json:"role"`
-	// Accounts are the person's forge accounts, github.com first, then by
-	// host. Everyone has a github.com account, which they sign in with.
+	ID         string         `json:"id"`
+	Role       string         `json:"role"`
 	Accounts   []ForgeAccount `json:"accounts"`
 	Email      string         `json:"email"`
 	Name       string         `json:"name"`
@@ -77,8 +71,6 @@ type User struct {
 	UpdatedAt  time.Time      `json:"updated_at,omitempty"`
 }
 
-// MayStartJobs reports whether the team member with that ID may start jobs
-// now: they exist, are not disabled, and have a role that allows it.
 func (s *Store) MayStartJobs(ctx context.Context, id string) (bool, error) {
 	row, err := s.pool.GetUser(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -90,13 +82,10 @@ func (s *Store) MayStartJobs(ctx context.Context, id string) (bool, error) {
 	return userFrom(row).MayStartJobs(), nil
 }
 
-// MayStartJobs reports whether the person is not disabled and has a role that
-// may start jobs.
 func (u User) MayStartJobs() bool {
 	return u.DisabledAt == nil && AllowsScope(RoleOperator, RoleToScope(u.Role), ScopeRun)
 }
 
-// userFrom leaves out the user's accounts.
 func userFrom(row sqlitedb.User) User {
 	return User{
 		ID:         row.ID,
@@ -111,7 +100,6 @@ func userFrom(row sqlitedb.User) User {
 	}
 }
 
-// ListUsers returns active users first, then the oldest first.
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := s.pool.ListUsers(ctx)
 	if err != nil {
@@ -135,7 +123,6 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	return users, nil
 }
 
-// FindUserByIDOrLogin matches an ID exactly and a GitHub login in any case.
 func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User, error) {
 	key := strings.TrimPrefix(strings.TrimSpace(idOrLogin), "@")
 	if key == "" {
@@ -148,8 +135,6 @@ func (s *Store) FindUserByIDOrLogin(ctx context.Context, idOrLogin string) (User
 	return withAccounts(ctx, s.pool, userFrom(row))
 }
 
-// ErrSeveralUsers means more than one active member has the email asked for,
-// so it names nobody.
 var ErrSeveralUsers = errors.New("more than one member has this email")
 
 func (s *Store) UserByAccount(ctx context.Context, host, id string) (User, error) {
@@ -168,11 +153,8 @@ func (s *Store) UserByID(ctx context.Context, id string) (User, error) {
 	return withAccounts(ctx, s.pool, userFrom(row))
 }
 
-// UserByEmail returns the active member whose email is address, as GitHub
-// verified it when they last signed in with GitHub. When no active member
-// holds it, UserByEmail returns one who is turned off, so the caller can say
-// so. Two active members can hold one address, since GitHub lets an address
-// move between accounts. Then UserByEmail returns ErrSeveralUsers.
+// When no active member holds the address, UserByEmail returns a member who is
+// turned off, so the caller must check.
 func (s *Store) UserByEmail(ctx context.Context, address string) (User, error) {
 	address = lowerEmail(address)
 	if address == "" {
@@ -191,11 +173,8 @@ func (s *Store) UserByEmail(ctx context.Context, address string) (User, error) {
 	return withAccounts(ctx, s.pool, userFrom(rows[0]))
 }
 
-// lowerEmail is address without the spaces around it and with its ASCII
-// letters in lower case. Every email is stored this way, so the queries
-// compare emails exactly. It leaves other letters as they are. strings.ToLower
-// turns İ (U+0130) into i and the Kelvin sign into k, so one address would
-// stand for another.
+// strings.ToLower turns İ (U+0130) into i and the Kelvin sign into k, so one
+// address would stand for another.
 func lowerEmail(address string) string {
 	lowered := []byte(strings.TrimSpace(address))
 	for i, c := range lowered {
@@ -206,10 +185,6 @@ func lowerEmail(address string) string {
 	return string(lowered)
 }
 
-// UpdateUser runs in one transaction that holds auth_state. It returns
-// ErrLastAdmin rather than leave no active admin. Disabling a user revokes their
-// sessions, the tokens they own, and all pending invites for their GitHub account
-// or email.
 func (s *Store) UpdateUser(ctx context.Context, id string, role *string, disabled *bool) (User, error) {
 	if role == nil && disabled == nil {
 		return User{}, errors.New("specify role or disabled")

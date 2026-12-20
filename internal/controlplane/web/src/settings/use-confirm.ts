@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UserRole } from "../gen/jidoka/v1/identity_pb";
 
-// key is the control that asked. The rest is what the answer would change: the
-// role a member would take, or the forge an account is on.
 export type Question = { key: string; role?: UserRole; host?: string };
 
-// useConfirm holds in place the one question that a page asks. Keep, or Escape,
-// puts the focus back on the control that asked it. An answered question lets
-// the page decide.
 export function useConfirm() {
   const [asking, setAsking] = useState<Question | null>(null);
   const triggers = useRef(new Map<string, HTMLElement>());

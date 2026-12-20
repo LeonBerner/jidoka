@@ -1,5 +1,3 @@
-// What the Automations page knows about an automation. Pure, so the dialogs only
-// render it.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { AutomationSpec, AutomationSpecSchema, RunAutomationRequestSchema } from "@/gen/jidoka/v1/automations_pb";
@@ -22,8 +20,6 @@ effort: high              # optional; how hard the model thinks
 ---
 Review open pull requests and report any that are ready to merge.`;
 
-// A run has no name to give and no schedule to set, and its dialog leaves those
-// alone.
 export type AutomationForm = {
   name: string;
   repository: string;
@@ -37,14 +33,11 @@ export type AutomationForm = {
   timezone: string;
   inputs: Record<string, string>;
   prompt: string;
-  // budget caps each job the automation starts, and dailyBudget all its runs
-  // in a UTC day. Empty fields cap nothing.
+  // dailyBudget caps all its runs in a UTC day.
   budget: BudgetFields;
   dailyBudget: BudgetFields;
 };
 
-// inputs is unset until the pipeline is known to declare some, so a run sends none
-// of its own before.
 export type RunForm = Pick<AutomationForm, "prompt" | "repository" | "baseBranch" | "pipeline" | "harness" | "model" | "effort" | "advisor"> & { inputs?: Record<string, string> };
 
 export function formatNextDue(value: Timestamp | undefined, now = Date.now()): string {
@@ -80,8 +73,6 @@ export function isPromptEdited(current: string | undefined, saved: string | unde
   return (current ?? "").trim() !== (saved ?? "").trim();
 }
 
-// Until the pipeline's declared inputs are known, normalizeInputs keeps what the
-// form has.
 function normalizeInputs(inputs: Record<string, string> | undefined, declared?: DeclaredInput[]): Record<string, string> {
   if (declared) return Object.fromEntries(declared.map(item => [item.name, inputs && Object.hasOwn(inputs, item.name) ? inputs[item.name] : item.default ?? ""]));
   return { ...inputs };
@@ -115,9 +106,7 @@ export function canSaveAutomation(form: Pick<AutomationForm, "name" | "repositor
   return declared.every(item => !item.required || form.inputs[item.name]?.trim());
 }
 
-// The timezone is empty without a schedule, and UTC when a schedule names none.
-// runsOn is not edited in the form, but saving must not drop it. declared is set
-// once the pipeline is known.
+// runsOn is not edited in the form, but saving must not drop it.
 export function automationSpec(form: AutomationForm, { pipelineInputs: declared, runsOn = [] }: { pipelineInputs?: DeclaredInput[]; runsOn?: string[] } = {}): MessageInitShape<typeof AutomationSpecSchema> {
   const schedule = form.schedule.trim();
   return {
@@ -138,8 +127,6 @@ export function automationSpec(form: AutomationForm, { pipelineInputs: declared,
   };
 }
 
-// runAutomationRequest overrides only what the form changed, so a run left as saved
-// is the saved automation as it is.
 export function runAutomationRequest(name: string, current: RunForm, saved: AutomationSpec | undefined, declared: DeclaredInput[] = []): MessageInitShape<typeof RunAutomationRequestSchema> {
   const request: MessageInitShape<typeof RunAutomationRequestSchema> = { name };
   const prompt = current.prompt.trim();

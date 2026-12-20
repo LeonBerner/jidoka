@@ -11,10 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// A worker that dies after it sent a message and before it recorded the delivery leaves the
-// row claimed. These tests end the pass's context from inside the send. So the target took
-// the message, and the record that would follow fails, as when the process is gone.
-
 func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 	e := newEngine(t)
 	job := newIssueJob(t, e)
@@ -38,13 +34,11 @@ func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 		t.Fatalf("row = %+v, want it still owed", row)
 	}
 
-	// A worker that starts at once finds the row held by the one that died.
 	deliver(t, e)
 	if posts != 1 {
 		t.Fatalf("posts = %d, want 1 while the claim of the dead worker holds", posts)
 	}
 
-	// Once the claim runs out, a fresh worker posts it again, and then it is done.
 	now = now.Add(deliveryHold + time.Second)
 	deliver(t, e)
 	now = now.Add(time.Hour)

@@ -14,10 +14,6 @@ type protoEnum interface {
 	String() string
 }
 
-// A value that the contract adds to an enum needs a name in the table that maps
-// stored names to values. Without one, the value would be sent as the fallback:
-// a state that is wrong and that no test sees. This fails when a table misses a
-// value, and when a name does not go to its value and back.
 func checkTable[E protoEnum, N ~string](t *testing.T, table names[N, E]) {
 	t.Helper()
 	var zero E

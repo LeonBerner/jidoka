@@ -98,7 +98,6 @@ func TestSpoolSeeksAcknowledgedPrefix(t *testing.T) {
 	if err := events.flush(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	// An already acknowledged prefix is not read or parsed again.
 	file, _ := os.OpenFile(path, os.O_RDWR|os.O_APPEND, 0o600)
 	_, _ = file.WriteString("{\"sequence\":2,\"type\":\"run.completed\"}\n")
 	file.Close()
@@ -201,7 +200,6 @@ func TestSpoolStreamFinishesInFlightFlushOnStop(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("stopEvents did not return")
 	}
-	// Stopping is idempotent.
 	stopEvents()
 
 	if err := events.flush(t.Context()); err != nil {

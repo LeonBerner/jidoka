@@ -33,20 +33,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// The fake cluster of the Kubernetes runner's tests: a kubectl whose Pods are
-// processes on this machine, and an image registry.
-
-// jobPath is the directory that stands for the Pod of a Job, whose name the
-// Pod shares. It holds the Pod's volumes.
 func jobPath(state, job string) string { return filepath.Join(state, "jobs", job) }
 
-// fakeEgressHost is the egress proxy's name in the cluster. The fake has no
-// DNS, so a Pod gets the proxy's address in its place.
+// The fake has no DNS, so a Pod gets the proxy's address in place of this name.
 const fakeEgressHost = "jidoka-egress:3128"
 
-// fakeEgress serves the cluster's egress proxy, which holds the Secret's
-// GH_TOKEN. kubectl exec reaches its registrations, and the steps the proxy,
-// at the addresses in the cluster's egress file.
 func fakeEgress(t *testing.T, state string) {
 	t.Helper()
 	held := map[string]func() (string, error){}
@@ -78,8 +69,6 @@ func fakeEgress(t *testing.T, state string) {
 	}
 }
 
-// fakeKubectl answers kubectl as a cluster would. The cluster is the
-// directory that --context names, so each test has one of its own.
 func fakeKubectl(args []string) int {
 	var state string
 	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
@@ -94,8 +83,6 @@ func fakeKubectl(args []string) int {
 	}
 	line := strings.Join(args, " ")
 	fail := func(message string) int { fmt.Fprintln(os.Stderr, message); return 1 }
-	// pod is the directory of the Pod an exec names, and volume maps a path
-	// inside it to the one that stands for it.
 	var pod string
 	addresses, err := os.ReadFile(filepath.Join(state, "egress"))
 	if err != nil {
@@ -233,8 +220,6 @@ type fakeJobContainer struct {
 	} `json:"env"`
 }
 
-// credentials are the variables the manifest gives the container from the
-// cluster's Secrets.
 func (c fakeJobContainer) credentials(state string) ([]string, error) {
 	var given []string
 	read := func(name string) ([]string, error) {
@@ -268,7 +253,6 @@ func startFakeJob(state string) error {
 		return err
 	}
 	directory := jobPath(state, job.Metadata.Name)
-	// The init container leaves an empty directory for the workspace.
 	for _, volume := range []string{"exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory} {
 		if err := os.MkdirAll(filepath.Join(directory, volume), 0o700); err != nil {
 			return err
@@ -311,9 +295,6 @@ func stopFakeJob(directory string) {
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
 }
 
-// fakePod runs the containers of a Pod one after another, each a process with
-// only the credentials the manifest gives it. The first copies the warm
-// workspace of the image it runs, when the manifest has one.
 func fakePod() int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
@@ -373,8 +354,6 @@ func runFakePod(ctx context.Context, state, directory string) error {
 	return nil
 }
 
-// unpackWarmImage pulls the image and unpacks its last layer into directory,
-// where it stands for the image's file system.
 func unpackWarmImage(reference, directory string) error {
 	parsed, err := name.ParseReference(reference)
 	if err != nil {
@@ -421,8 +400,6 @@ func fakeContainer() int {
 	return 0
 }
 
-// fakeRegistry is an image registry that holds a runner image for this
-// machine's architecture. It returns the registry's host and the image.
 func fakeRegistry(t *testing.T) (host, image string) {
 	t.Helper()
 	server := httptest.NewServer(registry.New(registry.Logger(log.New(io.Discard, "", 0))))

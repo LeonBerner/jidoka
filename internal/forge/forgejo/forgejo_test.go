@@ -45,8 +45,6 @@ func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 	if err != nil || found == nil || found.Number != open.Number || found.Closed || found.Merged || found.OpenedAt.IsZero() {
 		t.Fatalf("FindPR = %+v, %v; want the open #%d", found, err, open.Number)
 	}
-	// Every lookup names the branch, so a Forgejo that filters by head
-	// sends back only its pull requests.
 	for _, call := range server.Calls() {
 		if strings.HasPrefix(call, "GET /repos/owner/app/pulls?") && !strings.Contains(call, "head=jidoka%2Fj_1") {
 			t.Errorf("call %q does not filter by head", call)
@@ -59,8 +57,6 @@ func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 	}
 }
 
-// A Forgejo that ignores the head filter sends every pull request, page by
-// page. FindPR still finds the branch's own.
 func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 	server, app := newServer(t)
 	mine := server.AddPull(app, "jidoka/j_1", "main")
@@ -92,10 +88,7 @@ func TestPullRequestMapsMergeability(t *testing.T) {
 	}{
 		{"clean and up to date", false, "base", forge.MergeReady},
 		{"clean and behind", false, "older", forge.MergeBehind},
-		// Only a branch behind its base can conflict with it, and updating
-		// the branch says whether it does.
 		{"unmergeable and behind", true, "older", forge.MergeBehind},
-		// Forgejo did not finish its check, or the pull request is a draft.
 		{"unmergeable and up to date", true, "base", forge.MergeUnknown},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -200,7 +193,6 @@ func TestMergeRefusals(t *testing.T) {
 	}{
 		{"head moved", func(*fakeforgejo.Repo, *fakeforgejo.Pull) {}, "older", forge.Permanent, "head out of date"},
 		{"conflict", func(_ *fakeforgejo.Repo, pull *fakeforgejo.Pull) { pull.Conflicts = true }, "head", forge.Conflict, "the branch conflicts with its base"},
-		// Forgejo is still checking whether the branch merges.
 		{"not mergeable yet", func(_ *fakeforgejo.Repo, pull *fakeforgejo.Pull) { pull.Unmergeable = true }, "head", forge.Transient, "Please try again later"},
 		{"no style allowed", func(app *fakeforgejo.Repo, _ *fakeforgejo.Pull) { app.MergeStyles = nil }, "head", forge.Permanent, "owner/app allows no merge style Jidoka can use"},
 	} {
@@ -216,8 +208,6 @@ func TestMergeRefusals(t *testing.T) {
 	}
 }
 
-// Forgejo merges before it deletes the branch, and refuses the request when
-// it cannot delete it. The merge stands.
 func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	server, app := newServer(t)
 	pull := server.AddPull(app, "jidoka/j_1", "main")
@@ -228,8 +218,6 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	}
 }
 
-// A branch update merges the base in, whatever style the repository updates
-// branches with by default. So its head merges the old head with the base.
 func TestUpdateBranchMergesTheBase(t *testing.T) {
 	server, app := newServer(t)
 	pull := server.AddPull(app, "jidoka/j_1", "main")
@@ -268,8 +256,6 @@ func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 	}
 }
 
-// Forgejo says when a review was started, keeps a reply in the review it
-// answers, and keeps what a dismissed review said.
 func TestReviewCommentsReadForgejosReviewsAsTheyWerePosted(t *testing.T) {
 	server, app := newServer(t)
 	pull := server.AddPull(app, "jidoka/j_1", "main")
@@ -346,7 +332,6 @@ func TestStepTokenIdentityAndEndpoint(t *testing.T) {
 	if got, err := host.StepToken(t.Context(), repo, forge.ScopeJob); err != nil || got != token {
 		t.Fatalf("StepToken = %q, %v", got, err)
 	}
-	// Forgejo cannot narrow the bot's token, so it has none that only reads.
 	if got, err := host.StepToken(t.Context(), repo, forge.ScopeRead); got != "" || !errors.Is(err, forge.ErrNoStepToken) {
 		t.Fatalf("StepToken(ScopeRead) = %q, %v; want ErrNoStepToken", got, err)
 	}
@@ -372,8 +357,6 @@ func TestIdentityRefusesATokenOfAnotherAccount(t *testing.T) {
 	}
 }
 
-// A user without an email address, or one who hides it, still commits with
-// an address Forgejo links to the account.
 func TestIdentityFallsBackToANoReplyAddress(t *testing.T) {
 	server := fakeforgejo.New(t, token, fakeforgejo.User{Login: "jidoka"})
 	identity, err := newForge(server).Identity(t.Context())
@@ -433,15 +416,12 @@ func TestPullDiffReadsThePullRequestsDiffWhole(t *testing.T) {
 	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err != nil || got != want {
 		t.Fatalf("PullDiff = %q, %v", got, err)
 	}
-	// A diff over the read limit is an error, never a truncated diff.
 	server.Update(func() { pull.Diff = strings.Repeat("+x\n", maxResponseBytes/3+1) })
 	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err == nil {
 		t.Fatalf("PullDiff of an oversized diff = %d bytes, nil error", len(got))
 	}
 }
 
-// Only the starter's own approval is looked at, since Forgejo refuses a merge
-// its other rules hold back.
 func TestUnmetRulesLeaveOutTheStartersOwnApproval(t *testing.T) {
 	starter := forge.Account{ID: strconv.FormatInt(fakeforgejo.UserID("ana"), 10), Login: "ana"}
 	approved := func(login string) fakeforgejo.Review { return fakeforgejo.Review{Login: login, State: "APPROVED"} }

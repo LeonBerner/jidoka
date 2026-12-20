@@ -8,16 +8,12 @@ import { formatDuration } from "../jobs";
 // A runner sends a heartbeat every 30 seconds while it runs work.
 const onlineWindowMillis = 90_000;
 
-// A runner with more slots than this shows its idle ones as one box that
-// counts them. So a cluster of 32 slots stays a card and not a column.
 const slotsShownOneByOne = 4;
 
 export type RunnerState = "busy" | "online" | "offline";
 
-// hidden is how many slots hold jobs of repositories the reader may not read.
 export type Slot = { job: RunnerJob } | { idle: number } | { hidden: number };
 
-// Each kind of fact is named for a screen reader, as runner.yaml spells it.
 export type Fact = [name: "kind" | "isolation" | "labels", value: string];
 
 export type RunnerCard = {
@@ -42,7 +38,6 @@ export function runnerConfigSnippet(origin?: string) {
 
 export const runnerStartCommand = "jidoka runner start";
 
-// runnerHarnesses leaves out the steps every runner runs.
 export function runnerHarnesses(runner: Runner) {
   return runner.harnesses.filter(name => name !== "steps");
 }
@@ -51,14 +46,11 @@ export function runnerOnline(runner: Runner, now = Date.now()) {
   return now - timestampMillis(runner.lastContact) < onlineWindowMillis;
 }
 
-// A runner is busy while it holds a job, online while it asks for work with
-// nothing to do, and offline once it stops answering.
 export function runnerState(runner: Runner, now = Date.now()): RunnerState {
   if (!runnerOnline(runner, now)) return "offline";
   return heldBy(runner) ? "busy" : "online";
 }
 
-// heldBy counts the jobs the reader may not read too.
 function heldBy(runner: Runner) {
   return runner.jobs.length + runner.hiddenJobs;
 }
@@ -89,7 +81,6 @@ export function elapsed(since: Timestamp | undefined, now = Date.now()) {
   return formatDuration(Math.max(0, now - timestampMillis(since)));
 }
 
-// Runs wait when no runner has a free slot for them.
 export function queueLine(queue: RunQueue | undefined, now = Date.now()) {
   if (!queue?.waiting) return "";
   const wait = queue.oldestQueuedAt ? elapsed(queue.oldestQueuedAt, now) : "";
@@ -97,8 +88,6 @@ export function queueLine(queue: RunQueue | undefined, now = Date.now()) {
   return `${queue.waiting} runs are waiting for a runner${wait ? `, the oldest for ${wait}` : ""}`;
 }
 
-// harnessWaits says which queued runs no online runner can take, because none
-// has the harnesses, host labels or isolation they require.
 export function harnessWaits(queue: RunQueue | undefined) {
   return (queue?.blocked ?? []).map(wait =>
     `${wait.waiting === 1 ? "1 run is" : `${wait.waiting} runs are`} waiting for a runner with ${runnerNeeds(wait.harnesses, wait.labels, wait.isolation)}`);
@@ -112,8 +101,6 @@ export function missingLabels(queue: RunQueue | undefined) {
   return [...new Set((queue?.blocked ?? []).flatMap(wait => wait.labels))];
 }
 
-// No online runner has the label. jobs are the queued ones that need it, the
-// oldest first.
 export type LabelWait = { label: string; jobs: Job[] };
 
 // queued is newest first, as ListJobs sorts it.
@@ -146,13 +133,10 @@ export function blockedLine(queue: RunQueue | undefined) {
   return `${waits.join(". ")}. No online runner has ${missing === 1 ? "it" : "them"}.`;
 }
 
-// A runner can be removed while it is out of contact and holds no job. One
-// that asks for work again comes back.
 export function removable(runner: Runner, now = Date.now()) {
   return !runnerOnline(runner, now) && !heldBy(runner);
 }
 
-// Waiting runs cannot start while no runner makes contact.
 export function stalled(runners: Runner[], queue: RunQueue | undefined, now = Date.now()) {
   return Boolean(queue?.waiting) && !runners.some(runner => runnerOnline(runner, now));
 }
@@ -161,7 +145,6 @@ export function slotLine(busy: number, slots: number) {
   return `${busy} of ${slots} ${slots === 1 ? "slot" : "slots"} busy`;
 }
 
-// What the runners in contact can hold, and what they hold now.
 export function fleet(runners: Runner[], now = Date.now()) {
   const online = runners.filter(runner => runnerOnline(runner, now));
   return {

@@ -16,37 +16,27 @@ import (
 	"syscall"
 )
 
-// containerEngines are where Docker Desktop, OrbStack, Colima, Lima, Rancher
-// Desktop and Podman keep their sockets and state, relative to the user's
-// home. A step that reached one could start a container outside the sandbox.
+// A step that reached a container engine could start a container outside the sandbox.
 var containerEngines = []string{
 	".docker", ".orbstack", ".colima", ".lima", ".rd",
 	".local/share/containers", ".config/containers",
 	"Library/Containers/com.docker.docker", "Library/Group Containers/group.com.docker",
 }
 
-// Policy is what one sandboxed process may touch beyond the fixed rules of
-// its backend. Every path is canonical: Seatbelt sees /private/tmp, never
-// /tmp.
+// Every path of a Policy is canonical: Seatbelt sees /private/tmp, never /tmp.
 type Policy struct {
-	Read []string
-	// Write lists paths that can also be read.
+	Read  []string
 	Write []string
 	// ReadOnly lists paths that can be read but not written, even under
 	// Write.
 	ReadOnly []string
-	// Pinned lists directories that cannot be removed or renamed, though
-	// what is in them can change. So no read-only path below one can be
-	// moved away and replaced.
+	// Pinned directories cannot be removed or renamed, so no read-only path below one can be moved
+	// away and replaced.
 	Pinned []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
 	Deny []string
-	// Tag marks every Seatbelt denial in the unified log, so a watch finds
-	// this policy's denials among every other process's.
-	Tag string
+	Tag  string
 
-	// backend enforces the policy, with launcher, the absolute path of its
-	// program.
 	backend  *backend
 	launcher string
 }
@@ -55,8 +45,6 @@ func (p Policy) Wrap(command []string) []string {
 	return p.backend.wrap(p.launcher, p, command)
 }
 
-// Protecting is the policy with more read-only paths under root, the run's own
-// directory, which must exist. The directories above them are pinned.
 func (p Policy) Protecting(root string, paths []string) Policy {
 	p.ReadOnly = slices.Concat(p.ReadOnly, paths)
 	p.Pinned = slices.Clone(p.Pinned)
@@ -68,26 +56,15 @@ func (p Policy) Protecting(root string, paths []string) Policy {
 	return p
 }
 
-// Watch records what the policy denies from now until the returned stop is
-// called. stop(false) discards what was recorded and returns "". stop(true)
-// returns text naming what was denied, for the output of a process that
-// failed, or "" when there is nothing to name.
 func (p Policy) Watch() (stop func(explain bool) string) {
 	return p.backend.watch(p)
 }
 
 type backend struct {
-	// launcher finds the program that applies a policy, by absolute path.
-	// It fails when it cannot sandbox this process's children that run as
-	// user, or as this process's user when user is nil.
 	launcher    func(user *syscall.Credential) (string, error)
 	systemPaths func() []string
-	// hostEngines are the container-engine sockets outside the home.
 	hostEngines []string
-	// shims stand in for system programs, first on a run's PATH.
-	shims map[string][]byte
-	// environment is what a run's steps need set beside TMPDIR, given the
-	// run's temporary directory.
+	shims       map[string][]byte
 	environment func(temporary string) map[string]string
 	wrap        func(launcher string, policy Policy, command []string) []string
 	watch       func(policy Policy) (stop func(explain bool) string)
@@ -96,18 +73,14 @@ type backend struct {
 var backends = map[string]backend{"darwin": seatbelt, "linux": bubblewrap}
 
 type Options struct {
-	// Read and Write are the extra canonical paths from runner.yaml.
 	Read  []string
 	Write []string
-	// Home is the user's real home. Steps cannot read it, and its container
-	// engines are denied even when Read or Write would allow them.
+	// The container engines in Home are denied even when Read or Write would allow them.
 	Home string
 	// Protect lists the runner's own secrets, such as its token file and
 	// data directory. No PATH entry that holds one becomes readable.
 	Protect []string
-	// User, when set, is the OS user steps run as, so New checks that the
-	// launcher can sandbox that user's processes.
-	User *syscall.Credential
+	User    *syscall.Credential
 }
 
 type Sandbox struct {
@@ -118,12 +91,9 @@ type Sandbox struct {
 	write    []string
 	deny     []string
 	protect  []string
-	// user is the OS user steps run as, or nil for the runner's own.
-	user *syscall.Credential
+	user     *syscall.Credential
 }
 
-// New checks that this process can sandbox its children and works out what
-// every run may read.
 func New(options Options) (*Sandbox, error) {
 	host, ok := backends[runtime.GOOS]
 	if !ok {
@@ -169,12 +139,7 @@ func New(options Options) (*Sandbox, error) {
 	return sandbox, nil
 }
 
-// Prepare makes the run's private temporary directory and the backend's
-// shims under root, and returns the policy for the run's steps and their
-// environment. root is the run's own directory. Its steps may write all of it
-// but readOnly and the shims. The shims come first on PATH and stand in for
-// programs. A read-only path that does not exist yet is made an empty
-// directory, so no step can make it.
+// A read-only path that does not exist yet is made an empty directory, so no step can make it.
 func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, []string, error) {
 	root, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -232,12 +197,9 @@ func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, 
 	return policy, environment, nil
 }
 
-// readable is what a run's steps may read. It is the system, the extra read
-// paths, every PATH entry and the install root of each program linked from
-// one. A PATH entry can never open the user's home or the run's own data
-// directory: those would expose every other file and every other run. When
-// steps run as another user, it leaves out what that user cannot reach.
-// bwrap, which runs as that user, cannot mount it, and no step could use it.
+// A PATH entry can never open the user's home or the run's own data directory: those would expose
+// every other file and every other run. When steps run as another user, bwrap runs as that user and
+// cannot mount what that user cannot reach.
 func (s *Sandbox) readable(root string, path []string) []string {
 	exposes := func(directory string) bool {
 		return within(s.home, directory) || within(root, directory) ||
@@ -274,9 +236,8 @@ func (s *Sandbox) readable(root string, path []string) []string {
 	return readable
 }
 
-// reachable reports whether user may search every directory above path. The
-// owner's bits apply to the owner, and the group's to its group, even where
-// the bits for others would allow more.
+// The owner's bits apply to the owner, and the group's to its group, even where the bits for others
+// would allow more.
 func reachable(path string, user *syscall.Credential) bool {
 	for directory := filepath.Dir(path); ; directory = filepath.Dir(directory) {
 		info, err := os.Stat(directory)
@@ -300,7 +261,6 @@ func reachable(path string, user *syscall.Credential) bool {
 	}
 }
 
-// pinned are root and every directory between it and a read-only path in it.
 func pinned(root string, readOnly []string) []string {
 	found := []string{root}
 	for _, path := range readOnly {
@@ -316,8 +276,6 @@ func pinned(root string, readOnly []string) []string {
 	return found
 }
 
-// canonicalPath resolves path's symlinks, or makes it absolute when it does
-// not exist yet.
 func canonicalPath(path string) string {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		return resolved
@@ -328,8 +286,6 @@ func canonicalPath(path string) string {
 	return path
 }
 
-// installRoot is the directory a linked program was installed into: the
-// directory holding it, or for a program in a bin directory, the one above.
 func installRoot(program string) string {
 	directory := filepath.Dir(program)
 	if filepath.Base(directory) == "bin" {

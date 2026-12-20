@@ -29,8 +29,6 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	if got := factory.Needs(pipeline); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
 	}
-	// An acp agent needs a runner that offers its program, and one switched to
-	// a native harness needs that harness.
 	open := Pipeline{Steps: []runnerv1.Step{{Name: "open", Run: "jidoka agent open"}}}
 	if got := factory.Needs(open); !slices.Equal(got, []string{"acp:opencode"}) {
 		t.Fatalf("needs = %v", got)
@@ -112,7 +110,6 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 		t.Fatalf("revise agents = %+v", reviseAgents)
 	}
 
-	// Step override beats pipeline override, which beats agent file front matter.
 	cross := Pipeline{
 		Override: harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
 		Steps: []runnerv1.Step{
@@ -128,11 +125,9 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	if got := loaded.StepAgents(cross.EffectiveStep(cross.Steps[1])); len(got) != 1 || got[0].Harness != "claude" || got[0].Model != "opus" {
 		t.Fatalf("step review = %+v", got)
 	}
-	// Step overrides harness back to claude without model -> keeps review.md's claude model (sonnet), not pipeline's neon model.
 	if got := loaded.StepAgents(cross.EffectiveStep(cross.Steps[2])); len(got) != 1 || got[0].Harness != "claude" || got[0].Model != "sonnet" {
 		t.Fatalf("step default-claude = %+v", got)
 	}
-	// Step overrides harness to codex without model -> clears both pipeline's neon model and review.md's claude model.
 	if got := loaded.StepAgents(cross.EffectiveStep(cross.Steps[3])); len(got) != 1 || got[0].Harness != "codex" || got[0].Model != "" {
 		t.Fatalf("step default-codex = %+v", got)
 	}
@@ -159,8 +154,6 @@ func TestStepScriptsReturnsReferencedScriptsInOrderWithoutCommentsOrDuplicates(t
 	}
 }
 
-// An agent on a harness that does not take an option stops the factory, or
-// the job that asks for it. This is so whichever layer the option comes from.
 func TestAnOptionItsAgentsHarnessDoesNotTakeIsRefused(t *testing.T) {
 	sources := func(pipeline, automation string) map[string]string {
 		files := map[string]string{

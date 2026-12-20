@@ -27,7 +27,6 @@ func withToken[T any](request *connect.Request[T], token string) *connect.Reques
 	return request
 }
 
-// codeOf is zero when there is no error.
 func codeOf(err error) connect.Code {
 	if err == nil {
 		return 0
@@ -53,8 +52,6 @@ func (f *fixture) removeRunner(t *testing.T, name, token string) (*jidokav1.Remo
 	return response.Msg, nil
 }
 
-// A method with no access in the contract is closed, never open. This fails the
-// build of the contract, so the closed method is found before anyone calls it.
 func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
 	methods := contractMethods()
 	if len(methods) == 0 {
@@ -121,18 +118,12 @@ func procedureOf(method protoreflect.MethodDescriptor) string {
 	return "/api/" + string(method.Parent().FullName()) + "/" + string(method.Name())
 }
 
-// publicAnswers is what a method the contract makes public says to every caller,
-// on a plain fixture. A public method is never refused for having no
-// credentials, so each has an answer of its own.
 var publicAnswers = map[string]connect.Code{
 	"jidoka.v1.IdentityService.GetAuthStatus": 0,
 	"jidoka.v1.IdentityService.SignIn":        connect.CodeUnauthenticated,
 	"jidoka.v1.IdentityService.PrepareInvite": connect.CodeNotFound,
 }
 
-// The test calls each method with an empty request. So a caller that is let
-// in meets the method's own validation, and one that is not meets the refusal
-// first.
 func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 	f := newFixture(t)
 	// The public methods are limited by address, which a table of callers passes.
@@ -142,10 +133,8 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 	type caller struct {
 		name, token string
 		cookie      *http.Cookie
-		// holds is the most access the caller has, and refused the code it is
-		// refused with for a method that needs more.
-		holds   jidokav1.Access
-		refused connect.Code
+		holds       jidokav1.Access
+		refused     connect.Code
 	}
 	callers := []caller{
 		{name: "no token", refused: connect.CodeUnauthenticated},
@@ -187,8 +176,6 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 				}
 			case jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_RUN, jidokav1.Access_ACCESS_ADMIN:
 				allowed := c.holds >= access
-				// A call about browser sessions is let in by a token and then told
-				// to come as a browser.
 				letIn := got != connect.CodeUnauthenticated && (got != connect.CodePermissionDenied || strings.Contains(reply.Message, "browser sessions"))
 				if allowed != letIn || (!allowed && got != c.refused) {
 					t.Errorf("%s (%v) as %s = %v %q, want let in = %v, refusal %v", method.FullName(), access, c.name, got, reply.Message, allowed, c.refused)
@@ -208,13 +195,11 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 			t.Errorf("%s is in publicAnswers and not in the contract", name)
 		}
 	}
-	// SignOut, called last, ended each session.
 	if _, err := f.me("", viewer); codeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("GetMe after a viewer signed out: %v", err)
 	}
 }
 
-// curl calls a procedure with JSON: a read as a GET, and a change as a POST.
 func TestProceduresAnswerPlainJSON(t *testing.T) {
 	f := newFixture(t)
 	f.queueRun(t)
@@ -250,8 +235,6 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 		{"an unknown service", http.MethodPost, "/api/jidoka.v1.NoService/ListRunners", http.StatusNotFound},
 		{"a descriptor that is no method", http.MethodPost, "/api/jidoka.v1.Runner/ListRunners", http.StatusNotFound},
 		{"the route a job took an answer on", http.MethodPost, "/jidoka/jobs/j_1/input", http.StatusNotFound},
-		// Connect serves a GET only for a method with no side effects, so a
-		// cookie cannot change anything from a link or an image.
 		{"a GET of a method with side effects", http.MethodGet, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D", http.StatusMethodNotAllowed},
 	} {
 		response := f.call(t, test.method, test.path, f.token, nil)
@@ -261,9 +244,6 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 	}
 }
 
-// A signed-in browser's POST must come from this site. A cookie alone does not
-// authorize a call from another origin, as it does not on any other route. That
-// holds for every method that changes something, not only the runner ones.
 func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 	f := newFixture(t)
 	cookie := f.signInCookie(t, f.token)

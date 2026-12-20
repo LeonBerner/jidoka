@@ -1,7 +1,4 @@
-// Package lessonstore keeps lessons between lessons passes: the evidence each
-// pass read, the lessons a pass put it in, and which merged jobs were read. It
-// owns the lessons, lesson_evidence and lesson_reads tables, and records what
-// lessons.Plan decides without deciding anything itself.
+// Package lessonstore keeps lessons between lessons passes.
 package lessonstore
 
 import (
@@ -15,9 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/lessons/store/internal/sqlitedb"
 )
 
-// The statements are written once in queries/shared.sql and generated for
-// each engine by sqlc. postgresdb aliases sqlitedb's types, so one interface
-// fits both.
 type (
 	queries = sqlitedb.Querier
 	conn    = sqlitedb.DBTX
@@ -45,8 +39,6 @@ func New(db *database.DB) *Store {
 
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
-// Read is one merged job a pass reads, named by when it merged, so a job run
-// again that merges again is read again.
 type Read struct {
 	JobID    string
 	MergedAt time.Time
@@ -88,8 +80,6 @@ func (s *Store) ReadSince(ctx context.Context, since time.Time) (int, error) {
 	return len(rows), err
 }
 
-// Keep stores the evidence read from one merged job and marks the job read,
-// in one transaction. Evidence read before stays as it was, in its lesson.
 func (s *Store) Keep(ctx context.Context, read Read, evidence []lessons.Evidence) error {
 	return s.db.InTx(ctx, func(tx *sql.Tx) error {
 		q := s.bind(tx)
@@ -106,9 +96,6 @@ func (s *Store) Keep(ctx context.Context, read Read, evidence []lessons.Evidence
 	})
 }
 
-// Input is what the next pass starts from. It returns the evidence that no
-// lesson holds, from since on. It also returns the candidates and rejected
-// lessons with all their evidence.
 func (s *Store) Input(ctx context.Context, since time.Time) ([]lessons.Evidence, []lessons.Lesson, error) {
 	rows, err := s.pool.ListFreeEvidence(ctx, database.Stamp(since))
 	if err != nil {
@@ -129,7 +116,6 @@ func (s *Store) Input(ctx context.Context, since time.Time) ([]lessons.Evidence,
 	return free, held, nil
 }
 
-// Lessons come by ID, with their evidence oldest first.
 func (s *Store) Lessons(ctx context.Context, state lessons.State) ([]lessons.Lesson, error) {
 	rows, err := s.pool.ListLessons(ctx, string(state))
 	if err != nil {
@@ -160,9 +146,7 @@ func (s *Store) Lessons(ctx context.Context, state lessons.State) ([]lessons.Les
 	return found, nil
 }
 
-// Apply records what a pass decided, in one transaction: each lesson the
-// plan changed, in its state, holding its evidence. Applying the same plan
-// again changes nothing.
+// Applying the same plan again changes nothing.
 func (s *Store) Apply(ctx context.Context, plan lessons.PassPlan) error {
 	now := database.Stamp(s.now())
 	return s.db.InTx(ctx, func(tx *sql.Tx) error {
@@ -189,7 +173,6 @@ func (s *Store) Apply(ctx context.Context, plan lessons.PassPlan) error {
 	})
 }
 
-// Settle moves a lesson to state to, only while it is still in from.
 func (s *Store) Settle(ctx context.Context, id string, from, to lessons.State) error {
 	return s.pool.SettleLesson(ctx, sqlitedb.SettleLessonParams{ID: id, FromState: string(from), State: string(to), UpdatedAt: database.Stamp(s.now())})
 }
@@ -201,8 +184,6 @@ func evidenceFrom(row sqlitedb.LessonEvidence) lessons.Evidence {
 	}
 }
 
-// stamp reads a time stored by database.Stamp in a column that is never
-// NULL.
 func stamp(value string) time.Time {
 	if at := database.ParseTime(sql.NullString{String: value, Valid: true}); at != nil {
 		return *at

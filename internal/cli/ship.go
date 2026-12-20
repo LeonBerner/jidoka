@@ -23,9 +23,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// newMergeCommand hands the job's pull request to the control plane, which
-// merges it when the rules allow. The rules are code, so no agent decides
-// whether a change merges.
 func newMergeCommand(options *commandOptions) *cobra.Command {
 	var withoutReview bool
 	var requireGate bool
@@ -81,9 +78,6 @@ func handoff() io.Writer {
 	return os.NewFile(uintptr(fd), "handoff")
 }
 
-// newPushCommand checks the change and pushes the job's branch. A push that is
-// held or that the forge rejects fails the step with the reason. So a job whose
-// work never reached the forge fails.
 func newPushCommand(options *commandOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "push",
@@ -130,8 +124,6 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 	}
 }
 
-// pushGuard is the guard the step's environment asks for: the pipeline's
-// policy, or the defaults when the runner gave none, and the step's secrets.
 func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 	guard := &ship.Guard{Git: runGit, Base: base, Policy: ship.DefaultPushGuard()}
 	if written := os.Getenv(runnerv1.PushGuardEnv); written != "" {
@@ -162,8 +154,6 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 	return guard, nil
 }
 
-// stepSecrets are the variables of the step that hold a secret: the forge
-// token's, and the ones in the runner's env list.
 func stepSecrets() []ship.Secret {
 	var secrets []ship.Secret
 	for _, name := range slices.Concat(tokenVariables(), strings.Split(os.Getenv(runnerv1.SecretNamesEnv), ",")) {
@@ -182,8 +172,6 @@ func secretValues(secrets []ship.Secret) []string {
 	return values
 }
 
-// maxScannerOutput is how much of the end of a scanner's output the step log
-// shows.
 const maxScannerOutput = 16 << 10
 
 func newVerdictCommand(options *commandOptions) *cobra.Command {
@@ -206,8 +194,6 @@ func newVerdictCommand(options *commandOptions) *cobra.Command {
 	}
 }
 
-// The --tripwire checks are code on the git diff, so they can force human_review
-// (high risk) regardless of what the LLM judge returned.
 func newGateCommand(options *commandOptions) *cobra.Command {
 	var tripwire bool
 	var base string
@@ -248,8 +234,6 @@ func newGateCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// newCheckCommand runs the checks the repository declares. A failed check fails
-// the step, so a change that fails them is never pushed.
 func newCheckCommand(options *commandOptions) *cobra.Command {
 	var base string
 	command := &cobra.Command{
@@ -301,7 +285,6 @@ func newCheckCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// checkWaitDelay is how long a check's output may stay open once it ended.
 var checkWaitDelay = 10 * time.Second
 
 func repositoryCheck(directory string) ship.CheckCommand {
@@ -324,9 +307,6 @@ func repositoryCheck(directory string) ship.CheckCommand {
 	}
 }
 
-// newVerifyCommand runs the formal checks the change touches and writes
-// verify.json, which jidoka merge reads. A check that fails or drifted holds
-// the pull request, so no agent decides whether a broken property merges.
 func newVerifyCommand(options *commandOptions) *cobra.Command {
 	var base string
 	command := &cobra.Command{
@@ -383,17 +363,14 @@ func checkShell(directory string, options *commandOptions) ship.Shell {
 	}
 }
 
-// tokenlessShell is command, to run with sh. A formal check and a repository
-// check run the change's own code, and a scanner reads it. None needs the forge,
-// so none gets the step's token.
+// A formal check, a repository check and a scanner run or read the change's own code, so none gets
+// the step's token.
 func tokenlessShell(ctx context.Context, command string) *exec.Cmd {
 	shell := exec.CommandContext(ctx, "sh", "-c", command)
 	shell.Env = withoutForgeToken(os.Environ())
 	return shell
 }
 
-// tokenVariables are the step's variables that hold a forge token: the job's own
-// or one that reads another repository.
 func tokenVariables() []string {
 	var names []string
 	for _, variable := range os.Environ() {
@@ -404,8 +381,6 @@ func tokenVariables() []string {
 	return names
 }
 
-// withoutForgeToken is environment without the variables that hold one of the
-// step's forge tokens, for a command that runs the change's own code.
 func withoutForgeToken(environment []string) []string {
 	kept := []string{}
 	for _, variable := range environment {
@@ -425,7 +400,6 @@ func controlDirectory(command string) (string, error) {
 	return control, nil
 }
 
-// workspaceHead is empty outside a repository.
 func workspaceHead(ctx context.Context) string {
 	var head bytes.Buffer
 	if _, err := runGit(ctx, &head, "rev-parse", "--verify", "HEAD"); err != nil {
@@ -434,10 +408,8 @@ func workspaceHead(ctx context.Context) string {
 	return strings.TrimSpace(head.String())
 }
 
-// hardenedGit runs git with the step's token that writes. It runs no program
-// that the repository's settings name, such as a pre-push hook, because an
-// agent may write those settings. It reads the names of the settings once,
-// which runs nothing.
+// An agent may write the repository's settings, so hardenedGit runs no program that they name, such
+// as a pre-push hook.
 func hardenedGit(ctx context.Context) ship.Git {
 	var names bytes.Buffer
 	_, _ = runGit(ctx, &names, "config", "--null", "--name-only", "--list")
@@ -457,7 +429,6 @@ func runGit(ctx context.Context, stdout io.Writer, args ...string) (string, erro
 	return runGitWith(ctx, nil, stdout, args...)
 }
 
-// runGitWith returns what git wrote to stderr.
 func runGitWith(ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) (string, error) {
 	var stderr bytes.Buffer
 	command := exec.CommandContext(ctx, "git", args...)

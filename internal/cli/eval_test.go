@@ -20,8 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 )
 
-// The totals are the control plane's, each a fraction of its own side's jobs,
-// not a sum of the rows printed.
 func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
 	cost := func(amount float64) *float64 { return &amount }
 	report := &jidokav1.GetEvalResponse{
@@ -70,8 +68,6 @@ func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
 	}
 }
 
-// A dry run checks the candidate as jidoka eval start does. It reaches no
-// control plane, so a script can prove that the factories it builds load.
 func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 	candidate := filepath.Join(t.TempDir(), "factory")
 	if err := os.CopyFS(candidate, os.DirFS("../../examples/factory")); err != nil {
@@ -115,9 +111,6 @@ func TestAnEvalIsGoingWhileAnEvalJobIsQueuedOrRunning(t *testing.T) {
 	}
 }
 
-// A wait of hours outlasts a control plane that is slow or down for a moment.
-// After the control plane answers once, the command asks again for a look that
-// it does not answer.
 func TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer(t *testing.T) {
 	plane := serveEvalLooks(t, evalGoingLook, unavailableLook, hungLook, evalDoneLook)
 
@@ -134,9 +127,6 @@ func TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer(t *testing.T) {
 	}
 }
 
-// A first look that fails is more likely a wrong URL or token than a busy
-// control plane. A refusal does not change if the command asks again. So both
-// end the wait at once.
 func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
 	refusedLook := func(context.Context) (*jidokav1.GetEvalResponse, error) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an operator token is needed"))
@@ -188,7 +178,6 @@ func unavailableLook(context.Context) (*jidokav1.GetEvalResponse, error) {
 	return nil, connect.NewError(connect.CodeUnavailable, errors.New("restarting"))
 }
 
-// hungLook answers only after the command stops its wait for it.
 func hungLook(ctx context.Context) (*jidokav1.GetEvalResponse, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -210,9 +199,6 @@ func (s *evalLooks) GetEval(ctx context.Context, _ *connect.Request[jidokav1.Get
 	return connect.NewResponse(report), nil
 }
 
-// serveEvalLooks serves EvalService as a control plane does, answering each
-// GetEval with the next of looks and every later one with the last. A wait
-// asks it again at once and gives up on a call within a moment.
 func serveEvalLooks(t *testing.T, looks ...evalLook) *evalLooks {
 	interval, timeout := evalPollInterval, operatorCallTimeout
 	evalPollInterval, operatorCallTimeout = time.Millisecond, 250*time.Millisecond

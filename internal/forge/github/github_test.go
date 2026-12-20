@@ -172,8 +172,6 @@ func TestIssueReadsAnIssueAndAMissingOneIsNotFound(t *testing.T) {
 	}
 }
 
-// GitHub forgets what a dismissed review said, and may name no review for a
-// comment on the diff.
 func TestReviewCommentsOfADismissedOrUnknownReviewTakeNoSide(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	alice := map[string]any{"id": 5, "login": "alice", "type": "User"}
@@ -225,8 +223,6 @@ func TestURLs(t *testing.T) {
 	}
 }
 
-// GitHub is asked whether a permission changed, which it does not count
-// against the rate limit, once the answer is a minute old.
 func TestPermissionAsksGitHubWhetherItChanged(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetAccount(5, "alice")
@@ -252,7 +248,6 @@ func TestPermissionAsksGitHubWhetherItChanged(t *testing.T) {
 	want(forge.PermissionNone, 3)
 }
 
-// On a public repository GitHub is asked only whether it has the account.
 func TestReadsSkipsThePermissionOnAPublicRepository(t *testing.T) {
 	for _, private := range []bool{false, true} {
 		github := fakegh.Install(t, "bot")
@@ -271,8 +266,6 @@ func TestReadsSkipsThePermissionOnAPublicRepository(t *testing.T) {
 	}
 }
 
-// The rules a pull request does not meet are read apart from its merge state.
-// A failure to read either is an error, never "none".
 func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 	check := func(name, bucket string) map[string]string { return map[string]string{"name": name, "bucket": bucket} }
 	for _, test := range []struct {
@@ -323,8 +316,6 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 	}
 }
 
-// ship leaves a pull request open when its diff cannot be read, unless the error
-// is transient. One over the limit must not be, or ship would ask for it forever.
 func TestPullDiffOverTheLimitIsAPermanentError(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	host := New(nil)

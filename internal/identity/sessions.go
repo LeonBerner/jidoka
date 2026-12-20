@@ -15,9 +15,7 @@ import (
 const (
 	SessionPrefix = "mses_"
 
-	// SessionIdleTTL starts again each time the session is used.
-	SessionIdleTTL = 7 * 24 * time.Hour
-	// SessionAbsoluteTTL ends a session no matter how much the user uses it.
+	SessionIdleTTL        = 7 * 24 * time.Hour
 	SessionAbsoluteTTL    = 30 * 24 * time.Hour
 	sessionPruneRetention = 30 * 24 * time.Hour
 
@@ -54,7 +52,6 @@ type SessionAuth struct {
 	AvatarURL   string
 }
 
-// CreateTokenSession returns the cookie secret (mses_<64 hex>) once.
 func (s *Store) CreateTokenSession(ctx context.Context, tokenID, userAgent, ipAddress string) (string, Session, error) {
 	if strings.TrimSpace(tokenID) == "" {
 		return "", Session{}, errors.New("token ID is required")
@@ -62,7 +59,6 @@ func (s *Store) CreateTokenSession(ctx context.Context, tokenID, userAgent, ipAd
 	return s.createSession(ctx, Session{AuthMethod: AuthMethodToken, TokenID: tokenID}, userAgent, ipAddress)
 }
 
-// CreateUserSession returns the cookie secret (mses_<64 hex>) once.
 func (s *Store) CreateUserSession(ctx context.Context, userID, userAgent, ipAddress string) (string, Session, error) {
 	if strings.TrimSpace(userID) == "" {
 		return "", Session{}, errors.New("user ID is required")
@@ -107,9 +103,8 @@ func (s *Store) createSession(ctx context.Context, session Session, userAgent, i
 	return secret, session, nil
 }
 
-// AuthenticateSession reads the owning token or user each time, so a revoked
-// token, a disabled user or a changed role takes effect at once. It updates
-// last_seen_at and idle_expires_at at most once per minute.
+// AuthenticateSession reads the owning token or user each time, so a revoke, a
+// disabled user or a changed role takes effect at once.
 func (s *Store) AuthenticateSession(ctx context.Context, secret string) (SessionAuth, error) {
 	if !strings.HasPrefix(secret, SessionPrefix) {
 		return SessionAuth{}, ErrNotFound
@@ -176,8 +171,6 @@ func (s *Store) RevokeSession(ctx context.Context, sessionID string) error {
 	return nil
 }
 
-// RevokeSessionForOwner takes the userID for a GitHub session, or the tokenID for
-// a token session.
 func (s *Store) RevokeSessionForOwner(ctx context.Context, sessionID, userID, tokenID string) error {
 	var (
 		revoked int64
@@ -208,7 +201,6 @@ func (s *Store) ListActiveSessionsForToken(ctx context.Context, tokenID string) 
 	}
 	sessions := make([]Session, 0, len(rows))
 	for _, row := range rows {
-		// The two list queries select the same columns, so one struct converts to the other.
 		sessions = append(sessions, sessionFrom(sqlitedb.ListLiveSessionsOfUserRow(row)))
 	}
 	return sessions, nil
@@ -241,9 +233,6 @@ func sessionFrom(row sqlitedb.ListLiveSessionsOfUserRow) Session {
 	}
 }
 
-// PruneExpiredAuth removes expired OAuth transactions, the sign-in limits that
-// are paid off, aged expired/revoked sessions, and expired tokens with their
-// sessions.
 func (s *Store) PruneExpiredAuth(ctx context.Context) error {
 	now := s.now().UTC()
 	oldStamp := database.Stamp(now.Add(-sessionPruneRetention))

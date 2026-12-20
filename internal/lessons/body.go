@@ -18,11 +18,9 @@ func Title(plan PassPlan) string {
 	return "Propose " + strings.Join(parts, " and ") + " from people's corrections"
 }
 
-// Body is the pull request's body for a pass's plan. Go writes all of it from
-// the plan. Every quote, the text people wrote, sits in a fenced block longer
-// than any run of backticks in it. So no quote can close its fence and reach
-// the body as markdown. A statement, the one text an agent wrote, is one line
-// with markdown's and HTML's special characters escaped.
+// Body puts every quote in a fenced block longer than any run of backticks in
+// it, so no quote can close its fence. It escapes each statement, the one text
+// an agent wrote, to one line of plain text.
 func Body(plan PassPlan) string {
 	var b strings.Builder
 	b.WriteString("## Why\n\nPeople made the same correction on several merged jobs. Each lesson below cites every piece of its evidence. ")
@@ -57,9 +55,6 @@ var changePhrases = map[Change]string{
 	Sharpen: "Sharper words for a stated rule",
 }
 
-// Brief is what the lessons-write agent reads: each change the pass plans,
-// with the folder it goes in and its evidence. It is empty when the pass
-// plans none.
 func Brief(plan PassPlan) string {
 	if len(plan.Proposed) == 0 && len(plan.Removals) == 0 {
 		return ""
@@ -97,8 +92,6 @@ func cite(evidence Evidence) string {
 	return line
 }
 
-// fence puts text in a fenced block whose fence is longer than any run of
-// backticks in it.
 func fence(text string) string {
 	longest, run := 0, 0
 	for _, r := range text {
@@ -115,14 +108,10 @@ func fence(text string) string {
 
 func code(text string) string { return "`" + strings.ReplaceAll(text, "`", "") + "`" }
 
-// escaper makes text read as itself in markdown: no link, tag, emphasis,
-// heading or mention.
 var escaper = strings.NewReplacer(`\`, `\\`, "`", "\\`", "*", `\*`, "_", `\_`, "[", `\[`, "]", `\]`, "<", "&lt;", ">", "&gt;", "#", `\#`, "|", `\|`, "~", `\~`, "!", `\!`, "@", "@\u200b")
 
 func escape(text string) string { return escaper.Replace(text) }
 
-// safeURL is an http or https link as a markdown link target can hold it, or
-// empty for anything else.
 func safeURL(text string) string {
 	parsed, err := url.Parse(text)
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {

@@ -18,9 +18,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// setupPath is where a repository keeps its setup. Jidoka reads it only at
-// the tip of the default branch, so no job's branch chooses the setup its
-// run starts from.
+// Jidoka reads setupPath only at the tip of the default branch, so no job's
+// branch chooses the setup its run starts from.
 const setupPath = ".jidoka/setup.yaml"
 
 const warmReadTimeout = 5 * time.Second
@@ -29,13 +28,9 @@ const maxKeyFiles = 32
 
 type setup struct {
 	run string
-	// key lists the files, by path in the repository, whose content decides when the warm workspace
-	// is stale.
 	key []string
 }
 
-// parseSetup refuses a key it does not know, an empty run, and a key path that is not a clean path
-// inside the repository.
 func parseSetup(body []byte) (setup, error) {
 	var file struct {
 		Run string   `yaml:"run"`
@@ -58,10 +53,8 @@ func parseSetup(body []byte) (setup, error) {
 	return setup{run: file.Run, key: file.Key}, nil
 }
 
-// warmKey names the warm workspace a setup builds. It is the hex SHA-256 of the
-// repository, the setup file and each key file's path and blob ID, by path. A
-// key file the commit lacks has an empty blob ID, so adding it changes the key.
-// Each part goes in after its length, so no two inputs hash the same bytes.
+// warmKey writes each part after its length, so no two inputs hash the same
+// bytes.
 func warmKey(repo forge.RepoRef, file []byte, key []string, blobs map[string]string) string {
 	hash := sha256.New()
 	write := func(part string) {
@@ -77,14 +70,11 @@ func warmKey(repo forge.RepoRef, file []byte, key []string, blobs map[string]str
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
-// warmReads remembers the Warm each repository's setup gave at the last tip
-// of its default branch read, since what a commit holds never changes.
 type warmReads struct {
 	mu   sync.Mutex
 	tips map[string]warmTip
 }
 
-// warm is nil for a setup that does not parse.
 type warmTip struct {
 	commit string
 	warm   *runnerv1.Warm
@@ -113,11 +103,7 @@ func (r *warmReads) remember(repo forge.RepoRef, commit string, warm *runnerv1.W
 	r.tips[repo.String()] = warmTip{commit: commit, warm: warm}
 }
 
-// warmFor is the Warm a run of repo starts from on a runner that keeps warm
-// workspaces. It is its project's setup at the tip of the default branch. It is
-// nil for a repository with no setup. It is also nil when the read fails, takes
-// longer than warmTimeout or finds a setup that does not parse, which is
-// logged. A run never waits for a warm workspace, and is never refused for one.
+// A run never waits for warmFor, and is never refused for a warm workspace.
 func (e *Engine) warmFor(ctx context.Context, runID, repo string) *runnerv1.Warm {
 	forges := e.forges()
 	if forges == nil {

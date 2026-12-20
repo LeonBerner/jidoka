@@ -17,13 +17,9 @@ import (
 
 const maxLogBytes = 4 << 20
 
-// actionsJobLink is the link of a check that is a GitHub Actions job. The job
-// and its check run have the same ID.
+// The job and its check run have the same ID.
 var actionsJobLink = regexp.MustCompile(`^https://github\.com/([^/]+/[^/]+)/actions/runs/[0-9]+/job/([0-9]+)(?:[?#]|$)`)
 
-// CheckOutput reads the annotations of the check with that name and link on a
-// pull request's head. It adds the failed step's log of a GitHub Actions job,
-// and what any other app's check says of itself. A commit status has no output.
 func (c *Client) CheckOutput(ctx context.Context, repository string, number int, name, link string) (forge.CheckOutput, error) {
 	var output forge.CheckOutput
 	job := actionsJobLink.FindStringSubmatch(link)
@@ -54,9 +50,6 @@ func (c *Client) CheckOutput(ctx context.Context, repository string, number int,
 	return output, err
 }
 
-// RerunJob runs the GitHub Actions job a check's link names again, at the
-// same commit. A check that is no Actions job of repository is
-// forge.ErrCannotRerun.
 func (c *Client) RerunJob(ctx context.Context, repository, link string) error {
 	job := actionsJobLink.FindStringSubmatch(link)
 	if job == nil || !strings.EqualFold(job[1], repository) {
@@ -109,7 +102,6 @@ func (c *Client) checkRun(ctx context.Context, repository string, number int, na
 	return checkRun{}, forge.ErrNoCheckOutput
 }
 
-// maxAnnotationPages bounds the search for failures among a check's warnings.
 const maxAnnotationPages = 10
 
 func (c *Client) annotations(ctx context.Context, repository, checkRunID string) ([]forge.Annotation, error) {
@@ -179,8 +171,8 @@ func (c *Client) readFailedStep(ctx context.Context, repository, jobID string, o
 	return nil
 }
 
-// tailBuffer keeps the last maxLogBytes written to it. The buffer is not
-// embedded, because io.Copy would then write through its ReadFrom.
+// The buffer is not embedded, because io.Copy would then write through its
+// ReadFrom.
 type tailBuffer struct {
 	kept bytes.Buffer
 	cut  bool
@@ -195,7 +187,6 @@ func (b *tailBuffer) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// jobLog reads the end of a job's log, and whether its start was cut off.
 func (c *Client) jobLog(ctx context.Context, repository, endpoint string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -221,11 +212,10 @@ func (c *Client) jobLog(ctx context.Context, repository, endpoint string) (strin
 	return strings.TrimPrefix(text, "\ufeff"), log.cut, nil
 }
 
-// stepLines is the part of a job's log that the step at failed printed, or empty
-// when no line is from its time. The log does not say which step a line is from.
-// GitHub tells a step's times to the second. So the seconds a step shares
-// with its neighbors are cut where the runner starts a step or the cleanup. A
-// script can print such a line too, so when in doubt a neighbor's lines stay.
+// The log does not say which step a line is from, and GitHub tells a step's
+// times only to the second. So the seconds a step shares with its neighbors
+// are cut where the runner starts a step or the cleanup. A script can print
+// such a line too, so when in doubt a neighbor's lines stay.
 func stepLines(log string, steps []jobStep, failed int) string {
 	step := steps[failed]
 	// Each step that started in the same second before this one has a line that

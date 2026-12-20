@@ -24,8 +24,6 @@ function Repository({ automation }: { automation: Automation }) {
   </div>;
 }
 
-// What the agents run on shows only where the automation picks it instead of
-// the pipeline.
 function Pipeline({ automation }: { automation: Automation }) {
   const { harness, model, effort, advisor } = automation.spec ?? {};
   const choices = [model, ...agentOptions({ effort, advisor })].filter(Boolean).join(" · ");
@@ -55,7 +53,6 @@ export function AutomationRow({ automation, now, canRun, onRun, onEdit, onDelete
   </TableRow>;
 }
 
-// AutomationItem is AutomationRow on a phone.
 export function AutomationItem({ automation, now, canRun, onRun, onEdit, onDelete }: AutomationRowProps) {
   return <li data-automation={automation.name} data-source={automation.editable ? "saved" : "file"} className="flex flex-col gap-2 border-b border-border-subtle px-3 py-3 text-sm last:border-b-0">
     <Name automation={automation} />

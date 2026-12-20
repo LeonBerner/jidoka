@@ -11,9 +11,6 @@ import (
 
 const module = "github.com/LeonBerner/jidoka/"
 
-// shared is the kernel both sides build on: the runner protocol, the Forge
-// port, agent files, configuration, GitHub App tokens and merge-gate logic. It
-// may import only itself.
 var shared = []string{
 	"api/runner/v1",
 	"internal/forge",
@@ -23,11 +20,8 @@ var shared = []string{
 	"internal/ship",
 }
 
-// runnerSDK is a runner's side of the runner protocol, which any runner
-// written in Go may build on.
 const runnerSDK = "api/runner/sdk"
 
-// runnerSide runs steps. It shares only the kernel with the control plane.
 var runnerSide = []string{
 	"internal/runner/...",
 	"internal/agentrunner/...",
@@ -38,14 +32,11 @@ var runnerSide = []string{
 	"internal/egress/...",
 }
 
-// cores are the lifecycles as pure state machines: decide(state, event) →
-// (state, effects), with no I/O.
 var cores = []string{
 	"internal/jobs",
 	"internal/runs",
 }
 
-// controlPlane decides and records. It shares only the kernel with runners.
 var controlPlane = []string{
 	"internal/jobs",
 	"internal/runs",
@@ -66,7 +57,6 @@ var controlPlane = []string{
 	"internal/lessons/...",
 }
 
-// adapters each reach one outside system through a port.
 var adapters = []string{
 	"internal/forge/github/...",
 	"internal/forge/forgejo/...",
@@ -220,17 +210,12 @@ func TestImportsFollowTheDependencyRule(t *testing.T) {
 	}
 }
 
-// metricsLibraries are the metrics libraries that only an adapter of the
-// metrics port may import, so a module never records but through the port.
 var metricsLibraries = libraryRule{
 	libraries: []string{"github.com/prometheus/", "go.opentelemetry.io/otel/metric", "go.opentelemetry.io/otel/sdk/metric"},
 	only:      []string{"internal/metrics/..."},
 	why:       "a module records through the metrics port, and only its adapters may use a metrics library",
 }
 
-// Test files are left out: a test may reach across layers to set up what it
-// checks. The graph holds the imports from this module, and libraries every
-// other import.
 func importGraph(t *testing.T) (graph, libraries map[string][]string) {
 	t.Helper()
 	command := exec.Command("go", "list", "-json=ImportPath,Imports", module+"...")

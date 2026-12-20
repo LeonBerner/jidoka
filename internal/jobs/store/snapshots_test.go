@@ -13,9 +13,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// openStoreWithFactory opens the factory beside the jobs on one database, as
-// the control plane does. The factory keeps the snapshots that runs are queued
-// with. It asks the runs store and the jobs store which of them are still used.
 func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	t.Helper()
 	db := databasetest.Open(t)
@@ -52,7 +49,6 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 	if err != nil || first.FactorySnapshot != "abc" {
 		t.Fatalf("first = %+v, %v", first, err)
 	}
-	// Queueing under the same hash keeps what is stored.
 	if _, err := store.QueueRun(t.Context(), createJob(t, store, "second").ID, "claude", saved.ForRun("abc", []byte("other")), 0); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +103,6 @@ func TestPruningFactorySnapshotsKeepsWhatRunsStillNeed(t *testing.T) {
 	queueSnapshotRun(t, store, saved, "reused-1", "reused", true, true)
 
 	setClock(now.Add(2 * factory.SnapshotGrace))
-	// A later queue marks a snapshot as used again, and a new one is fresh.
 	queueSnapshotRun(t, store, saved, "reused-2", "reused", true, true)
 	queueSnapshotRun(t, store, saved, "recent", "recent", true, true)
 

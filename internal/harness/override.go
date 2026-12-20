@@ -7,20 +7,16 @@ import (
 	"strings"
 )
 
-// Override is what a pipeline, a step, a job or an automation sets in place of
-// an agent file's own choice. An empty field leaves the choice as it is.
+// An empty field leaves the agent file's choice as it is.
 type Override struct {
 	Harness string `json:"harness,omitempty"`
 	Model   string `json:"model,omitempty"`
-	// Effort is how hard the model thinks, as one of the harness's levels.
-	Effort string `json:"effort,omitempty"`
-	// Advisor is a second model the agent may consult.
+	Effort  string `json:"effort,omitempty"`
 	Advisor string `json:"advisor,omitempty"`
 }
 
-// MergeOverride applies over on top of base. Switching to a different harness
-// clears what over does not name itself. So a model, effort or advisor of the
-// previous harness is not passed to the new one.
+// Switching to a different harness clears what over does not name itself. So a
+// model, effort or advisor of the previous harness is not passed to the new one.
 func MergeOverride(base, over Override) Override {
 	if over.Harness != "" && over.Harness != base.Harness {
 		return over
@@ -46,10 +42,7 @@ func TrimOverride(over Override) Override {
 	}
 }
 
-// ValidateOverride checks what over says by itself. An override cannot switch
-// to acp, as it has no command to give. One that names no harness can be
-// checked against a harness's options only once it meets an agent, which
-// Agent.Override does.
+// An override cannot switch to acp, as it has no command to give.
 func ValidateOverride(over Override) error {
 	if over.Harness != "" {
 		spec, known := specOf(over.Harness)
@@ -82,12 +75,9 @@ func validateOptions(choice Override) error {
 	return nil
 }
 
-// modelName is what a model may be called: letters, digits and . _ : / -, as
-// in claude-opus-4.5 or openai/gpt-5:latest.
 var modelName = regexp.MustCompile(`^[A-Za-z0-9._:/-]+$`)
 
-// validateModel checks that model, the value of key, is empty or a plain model
-// name. A harness passes it as an argument of its own after a flag. So it
+// A harness passes the model as an argument of its own after a flag. So it
 // never starts with - and never holds spaces or shell characters.
 func validateModel(key, model string) error {
 	if model == "" {
@@ -99,10 +89,8 @@ func validateModel(key, model string) error {
 	return nil
 }
 
-// effortName is what a level may be called. An acp agent names its own.
 var effortName = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 
-// validateForm checks how choice is written, whatever harness runs it.
 func validateForm(choice Override) error {
 	if err := validateModel("model", choice.Model); err != nil {
 		return err
@@ -113,9 +101,7 @@ func validateForm(choice Override) error {
 	return validateModel("advisor", choice.Advisor)
 }
 
-// Override returns a copy of the agent with over applied, when the harness it
-// ends up on takes the options it ends up with. Switching to a different
-// harness also clears the agent file's custom command.
+// Switching to a different harness also clears the agent file's custom command.
 func (a Agent) Override(over Override) (Agent, error) {
 	if err := ValidateOverride(over); err != nil {
 		return Agent{}, err

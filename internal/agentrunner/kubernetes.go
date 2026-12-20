@@ -10,9 +10,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// Kubernetes runs each agent in its own gVisor Job. Credentials live in one
-// Secret that the cluster's egress proxy and the Jobs read, so this process
-// never holds them.
+// Credentials live in one Secret that the cluster's egress proxy and the Jobs
+// read, so this process never holds them.
 type Kubernetes struct {
 	connector     kuberunner.Connector
 	dataDirectory string

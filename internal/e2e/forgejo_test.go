@@ -196,8 +196,6 @@ forges:
 	}
 }
 
-// linkForgejoMember makes a member of Jidoka's team of the person with a login on
-// the fake Forgejo.
 func (s *system) linkForgejoMember(t *testing.T, login string) identity.User {
 	t.Helper()
 	ctx := t.Context()

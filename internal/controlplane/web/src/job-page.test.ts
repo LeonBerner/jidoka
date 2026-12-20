@@ -93,7 +93,6 @@ test("a job with three runs shows all three, and the picked step's log and its r
   await click(stepRow("test", query("[data-run='2']")));
   expect(query("[data-step-panel] [data-log]").textContent).toBe("ok\n");
 
-  // The patch is read only once Changes opens.
   expect(api.calls(RunService.method.getRunPatch)).toHaveLength(0);
   await selectTab("Changes");
   await eventually(() => query("[data-patch]"));
@@ -101,7 +100,6 @@ test("a job with three runs shows all three, and the picked step's log and its r
   expect(query("[data-patch]").textContent).toBe(patch);
   expect(query("[data-patch-stat]").textContent, "the files and lines it changes, not git's signature").toBe("1 file+2−1");
 
-  // The tab stays as the person picks another run.
   await click(stepRow("publish", query("[data-run='3']")));
   expect(query("[data-changes-none]").textContent).toBe("A run’s change shows here when it couldn’t push it. What this job pushed is in pull request #12 (opens in a new tab).");
   await click(query('[data-run-line="1"]'));

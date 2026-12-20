@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// bootstrap_admin names the first admin's GitHub account by its ID, so the
-// account that holds that ID becomes admin, whatever its login.
 func TestTheBootstrapAdminIsTheAccountWithItsID(t *testing.T) {
 	store := openStore(t)
 	if _, err := store.ResolveGitHubLogin(t.Context(), GitHubProfile{ID: "999", Login: "octocat"}, "github-id:101", ""); !errors.Is(err, ErrNotInvited) {

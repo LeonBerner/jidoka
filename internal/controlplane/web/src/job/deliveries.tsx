@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { useNow } from "../display";
 import { formatCountdown } from "./gate-panel";
 
-// A kind the API adds still shows, as its name.
 const kindWords: Record<string, string> = {
   trigger: "Start the child job",
   message: "Comment on the issue",
@@ -19,7 +18,6 @@ const kindWords: Record<string, string> = {
 
 const deliveryWhat = (kind: string) => kindWords[kind] ?? kind;
 
-// A delivery that was not tried yet is normal and brief.
 const isTrouble = (delivery: Delivery) => delivery.givenUp || delivery.attempts > 0;
 
 const attemptsWords = (attempts: number) => attempts === 1 ? "1 attempt" : `${attempts} attempts`;

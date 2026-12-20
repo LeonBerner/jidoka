@@ -8,8 +8,7 @@ import { Isolation, job, JobService, JobState, runner, runQueue, UserRole } from
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
 
-// seen is what an element shows on screen, without what only a screen reader
-// hears. The gap around a dot is the layout's, so it is written as a space.
+// The gap around a dot is the layout's, so it is written as a space.
 function seen(element: Element) {
   const copy = element.cloneNode(true) as Element;
   for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
@@ -144,7 +143,6 @@ test("a label no online runner has names the label and links the queued jobs tha
     "1 run is waiting for a runner with Codex and labels arm64 and macos",
   ]);
   const api = mockApi().on(JobService.method.listJobs, () => ({ jobs: [
-    // Newest first, as ListJobs sorts them.
     job({ id: "j_new", title: "Render the docs", runsOn: ["linux", "gpu"] }),
     job({ id: "j_mid", title: "Fit the curve", runsOn: ["gpu"] }),
     job({ id: "j_mac", title: "Sign the app", runsOn: ["macos"] }),

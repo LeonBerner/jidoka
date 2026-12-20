@@ -23,10 +23,8 @@ const icons: Record<NavPage, LucideIcon> = {
 const labels = Object.fromEntries(navigation.map(item => [item.page, item.label])) as Record<NavPage, string>;
 const groups = [...new Set<NavGroup>(navigation.map(item => item.group))].filter(group => group !== "settings");
 
-// The element the page scrolls in on a desk.
 const pageId = "page";
 
-// On a desk the page scrolls in its panel, and on a phone the document scrolls.
 export function scrollPageToTop() {
   const page = document.getElementById(pageId);
   if (page) page.scrollTop = 0;
@@ -66,8 +64,6 @@ type ShellProps = {
   handle?: string;
   avatar?: string;
   onOpenPalette: () => void;
-  // signOut is unset for a person that the proxy in front signed in. There is
-  // no session here to end, so they sign out at the proxy.
   signOut?: SignOut;
 };
 
@@ -79,7 +75,6 @@ function Keys({ keys }: { keys: string[] }) {
   return <span className="flex gap-1" aria-hidden="true">{keys.map(key => <Kbd key={key}>{key}</Kbd>)}</span>;
 }
 
-// Hidden from a screen reader, since the link around it says what it counts.
 function InboxCount({ count, className }: { count: number; className?: string }) {
   if (!count) return null;
   return <span data-inbox-count aria-hidden="true" className={cn("inline-flex h-4 min-w-4 items-center justify-center rounded-inner bg-(--status-attention-tint) px-1 text-xs font-medium tabular-nums text-(--status-attention-fg)", className)}>{count}</span>;
@@ -110,8 +105,6 @@ function NavGroupList({ group, ...link }: Pick<ShellProps, "active" | "role" | "
   </div>;
 }
 
-// Beside New job it is the icon and its keys. Alone, for a viewer, it takes the row
-// and says Search.
 function SearchButton({ alone, onOpenPalette }: { alone: boolean; onOpenPalette: () => void }) {
   const keys = <Keys keys={shortcutKeys("palette")} />;
   if (alone) return <button type="button" onClick={onOpenPalette} aria-keyshortcuts="Meta+K Control+K" className={cn(sidebarButton, "flex-1")}>
@@ -204,7 +197,6 @@ function TopStrip({ crumbs, sidebarOpen, onToggleSidebar }: { crumbs: Crumb[]; s
   </header>;
 }
 
-// PhoneTopBar holds what a phone's bottom bar has no room for.
 function PhoneTopBar({ active, role, onOpenPalette, signOut }: Omit<ShellProps, "inboxCount" | "handle" | "avatar">) {
   return <header className="z-30 flex h-(--size-row-touch) max-md:sticky max-md:top-0 items-center gap-1 border-b border-border-subtle bg-background-sunken px-2 md:hidden">
     <a href={navHref("home", role)} className={cn("mr-auto flex h-(--size-hit-target) items-center rounded-element px-2 text-text-primary", focusRing)}>
@@ -247,13 +239,8 @@ function PhoneBar({ active, role, inboxCount }: Pick<ShellProps, "active" | "rol
 
 const phoneBarSpace = "pb-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] md:pb-0";
 
-// On a desk the shell holds still at the height of the window, and the page scrolls
-// in its panel. On a phone the document scrolls between the two bars.
 const frame = "flex min-h-dvh flex-col bg-background-sunken md:h-dvh md:flex-row md:overflow-hidden";
 
-// panel is the page's one raised surface. On a desk it is inset from the top
-// strip, the right and the bottom, and from the left once the sidebar hides.
-// On a phone it runs edge to edge.
 const panel = "min-w-0 flex-1 bg-background-surface md:min-h-0 md:overflow-y-auto md:rounded-container md:border md:border-border-subtle md:shadow-(--shadow-low)";
 
 export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount"> & Partial<Pick<ShellProps, "inboxCount">> & { crumbs: Crumb[]; children?: ReactNode }) {

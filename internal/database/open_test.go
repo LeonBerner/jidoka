@@ -57,8 +57,7 @@ func TestOpenRefusesADatabaseAheadOfItsMigrations(t *testing.T) {
 
 func TestSQLiteFilesAreReadableOnlyByTheirOwner(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		// leftover makes the files before Open, readable by anyone.
+		name     string
 		leftover bool
 	}{
 		{name: "a new database"},

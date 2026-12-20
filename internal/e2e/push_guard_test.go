@@ -13,10 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// A change to a CI workflow would run with the repository's secrets as soon as
-// it is pushed. So the push is held, and the forge never sees the branch. A
-// person who looked at it runs the job again from publish and allows it. The
-// merge gate run's tripwire still leaves the pull request to a person.
 func TestAWorkflowChangeIsHeldUntilAPersonAllowsThePush(t *testing.T) {
 	s := startWith(t, options{claude: func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + `cat > /dev/null
@@ -54,8 +50,6 @@ git commit --quiet -m 'change the workflow'
 	}
 }
 
-// A pipeline's own scanner judges the change too, with no forge token in
-// reach, and one that finds something holds the push.
 func TestAPipelinesScannerHoldsAPush(t *testing.T) {
 	saw := filepath.Join(t.TempDir(), "saw")
 	s := startWith(t, options{claude: claudeScript, factory: func(t *testing.T, directory string) {

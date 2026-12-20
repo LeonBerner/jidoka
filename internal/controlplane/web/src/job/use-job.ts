@@ -8,8 +8,6 @@ import { pollEvery } from "../query";
 const queuedPollMillis = 2000;
 const pollQueued = pollEvery(queuedPollMillis);
 
-// The page and the preview share the answer. A runner taking a queued job shows
-// at once, through the job's streams.
 export function useJob(jobId: string) {
   return useQuery(JobService.method.getJob, jobId ? { jobId } : skipToken, {
     refetchInterval: query => jobState(query.state.data?.job) === "queued" && pollQueued(query),

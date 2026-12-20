@@ -50,8 +50,6 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	}
 }
 
-// newCheckoutCommand clones the job's repository into the current directory,
-// or brings the clone of it a warm workspace holds up to date.
 func newCheckoutCommand(options *commandOptions) *cobra.Command {
 	var read, all bool
 	var branch string
@@ -138,9 +136,8 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 	return checkout
 }
 
-// checkoutHome clones the project's home repository, when the run has one, so
-// steps can read what several projects share. A run never goes on without it: an
-// agent that misses the shared rules looks like one that ignored them.
+// A run never goes on without the home: an agent that misses the shared rules looks like one that
+// ignored them.
 func checkoutHome(ctx context.Context) error {
 	name := os.Getenv(runnerv1.HomeRepoEnv)
 	if name == "" {
@@ -160,12 +157,7 @@ func checkoutHome(ctx context.Context) error {
 	return nil
 }
 
-// cloneAt leaves commit of repo in directory, without its history and on no
-// branch, or the tip of its default branch when commit is empty. git gets the
-// token for repo from the step's credential helper. cloneAt renames the clone
-// into place whole. So a clone that is there already is complete, such as when
-// a step checks out again. cloneAt keeps it when it is at commit or commit is
-// empty.
+// cloneAt renames the clone into place whole, so a clone that is there already is complete.
 func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) error {
 	if err := runnerv1.ValidateBaseSHA(commit); err != nil {
 		return err
@@ -173,9 +165,6 @@ func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) 
 	return cloneRef(ctx, repo, commit, directory)
 }
 
-// cloneRef is cloneAt for wanted, a commit, a branch or empty for the tip of the
-// default branch. The caller checked it. A clone that is there already is
-// kept unless wanted is a commit it is not at.
 func cloneRef(ctx context.Context, repo forge.RepoRef, wanted, directory string) error {
 	commit := ""
 	if runnerv1.ValidateBaseSHA(wanted) == nil {
@@ -218,12 +207,8 @@ func cloneRef(ctx context.Context, repo forge.RepoRef, wanted, directory string)
 	return os.Rename(partial, directory)
 }
 
-// endAt leaves the clone with base and the history before it, as the
-// repository was when base was the tip of its default branch. The branch the
-// clone is on, origin's and origin/HEAD point at base, and so does baseBranch
-// on origin when it is set. jobBranch on origin stays, since only the job's
-// runs push to it. Every other ref goes, every reflog is emptied and every
-// object no ref reaches is removed.
+// endAt leaves the clone as the repository was when base was the tip of its default branch. So an
+// eval job's agent cannot see later history.
 func endAt(ctx context.Context, base, baseBranch, jobBranch string) error {
 	git := func(stdin string, args ...string) (string, error) {
 		var stdout strings.Builder
@@ -233,7 +218,6 @@ func endAt(ctx context.Context, base, baseBranch, jobBranch string) error {
 		return strings.TrimSpace(stdout.String()), nil
 	}
 	if _, err := git("", "cat-file", "-e", base+"^{commit}"); err != nil {
-		// No branch reaches base any more, such as after a force-push.
 		if _, err := git("", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", base); err != nil {
 			return err
 		}
@@ -386,8 +370,6 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	return pr
 }
 
-// jobStarter is who started the job, which the runner tells only when they have
-// an account on the job's forge.
 func jobStarter() ship.Starter {
 	return ship.Starter{Login: os.Getenv(runnerv1.StartedByEnv), Email: os.Getenv(runnerv1.StartedByEmailEnv), From: os.Getenv(runnerv1.StartedFromEnv)}
 }
@@ -402,8 +384,6 @@ func readBody(path string, options *commandOptions) (string, error) {
 	return string(body), err
 }
 
-// A clone records the repository's default branch as origin/HEAD.
-// originDefaultBranch is empty when it is not known.
 func originDefaultBranch(command *cobra.Command) string {
 	var stdout strings.Builder
 	if _, err := runGit(command.Context(), &stdout, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err != nil {

@@ -15,12 +15,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// TrackerName is the job source of jobs from Forgejo issues, on any
-// Forgejo.
 const TrackerName = "forgejo"
 
 const (
-	// maxIssuePages bounds the issues read from one repository in one poll.
 	maxIssuePages = 8
 	// maxTimelinePages bounds an issue's timeline. A longer one fails closed.
 	maxTimelinePages = 20
@@ -29,18 +26,16 @@ const (
 	maxReplyPages = 40
 )
 
-// NewIssues assigns each issue it starts to the server's handle. names remembers
-// each label's name, since Forgejo's timeline shows a label by its current name,
-// even for an event from before a rename. It sets the options' Name, Server,
-// Assignee and Connect.
+// Forgejo's timeline shows a label by its current name, even for an event from
+// before a rename, so names remembers each label's name. NewIssues sets the
+// options' Name, Server, Assignee and Connect.
 func NewIssues(server Options, names tracker.LabelNames, options labeltracker.Options) (*labeltracker.Tracker, error) {
 	options.Name, options.Server, options.Assignee = TrackerName, server.Host, server.Handle
 	options.Connect = "List the repository in the `issues.repositories` of the forge for " + server.Host + " in Jidoka's config, then hand the issue to Jidoka again."
 	return labeltracker.New(issues{host: server.Host, client: newClient(server.APIURL, server.Token), names: names}, options)
 }
 
-// issues is one Forgejo's issues as a labeltracker.Host. A label's key is
-// its ID.
+// A label's key is its ID.
 type issues struct {
 	host   string
 	client *client
@@ -65,8 +60,8 @@ type (
 	}
 )
 
-// id is the user's numeric ID, which is who they are: a login can be renamed
-// and then taken by someone else. It is empty for no user.
+// A login can be renamed and then taken by someone else, so a user is known by
+// their numeric ID.
 func (u *user) id() string {
 	if u == nil || u.ID <= 0 {
 		return ""
@@ -74,8 +69,7 @@ func (u *user) id() string {
 	return strconv.FormatInt(u.ID, 10)
 }
 
-// neutral is the user by that ID, and nobody for no user. Forgejo has no apps
-// that label or comment as themselves.
+// Forgejo has no apps that label or comment as themselves.
 func (u *user) neutral() tracker.User { return tracker.User{ID: u.id()} }
 
 func (found issue) neutral() labeltracker.Issue {
@@ -109,8 +103,7 @@ func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, name string, s
 	return labelled, nil
 }
 
-// NamedAt records the names repo's labels have now and returns when each
-// took its name, by label ID.
+// NamedAt also records the names repo's labels have now.
 func (h issues) NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error) {
 	found, err := list[label](ctx, h.client, repoPath(repo)+"/labels", nil, 0, nil)
 	if err != nil {

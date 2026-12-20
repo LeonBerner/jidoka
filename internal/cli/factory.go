@@ -53,7 +53,6 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-// When the factory does not load, the error names each problem on its own line.
 func checkFactory(directory string, jidokaConfig config.Config, output io.Writer) error {
 	loaded, err := factory.LoadFor(directory, jidokaConfig)
 	if err != nil {

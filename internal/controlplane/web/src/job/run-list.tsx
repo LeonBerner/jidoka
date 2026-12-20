@@ -10,8 +10,6 @@ import { latestAction, noStepsNote, runContext, runDuration, runSpend, shortSha,
 import { runEnding, runLabel, type Ending, type RunEntry, type Selection } from "./runs";
 import { runAndon, stepAndon, stepStatusText, stepTone } from "./states";
 
-// The words take the state's text colour where a person should look, and the
-// secondary ink otherwise.
 const tones: Partial<Record<RunOutcome, string>> = {
   failed: "text-(--status-stopped-fg)",
   denied: "text-(--status-stopped-fg)",
@@ -24,7 +22,6 @@ function EndingWords({ ending }: { ending: Ending }) {
   return <>{ending.words}{ending.step && <> <Code>{ending.step}</Code></>}</>;
 }
 
-// A step of a job with no run yet has no onPick and is only listed.
 function StepRow({ step, now, selected = false, onPick }: { step: StepView; now: number; selected?: boolean; onPick?: () => void }) {
   const { state, icon } = stepAndon(step.state);
   const agent = step.agents?.[0];
@@ -38,8 +35,6 @@ function StepRow({ step, now, selected = false, onPick }: { step: StepView; now:
     <span data-step-time className={cn("text-xs whitespace-nowrap tabular-nums", stepTone(step.state))}>{stepStatusText(step, now, true)}</span>
   </>;
   const grid = "grid h-(--size-row-compact) w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-element px-2 text-left text-sm max-sm:h-(--size-row-touch)";
-  // A hairline joins each step's icon to the next, from the icon to the row's
-  // edge. So the steps read as a timeline at either row height.
   return <li
     data-step={step.name}
     data-state={step.state}
@@ -55,7 +50,6 @@ function StepRow({ step, now, selected = false, onPick }: { step: StepView; now:
   </li>;
 }
 
-// A long reply is cut short here. History has all of it.
 function Replies({ entries, label }: { entries: HistoryEntry[]; label: string }) {
   return <ul data-replies aria-label={label} className="m-0 flex list-none flex-col gap-1 p-0">
     {entries.map(entry => <li key={String(entry.id)} className="flex min-w-0 items-start gap-2 text-xs">
@@ -67,8 +61,6 @@ function Replies({ entries, label }: { entries: HistoryEntry[]; label: string })
   </ul>;
 }
 
-// NextRun is for the replies that a running or paused job did not read yet. It
-// starts once the current run ends, or its gate is approved.
 export function NextRun({ replies, after }: { replies: HistoryEntry[]; after: string }) {
   return <section data-next-run aria-labelledby="next-run" className="flex min-w-0 flex-col gap-2 px-2">
     <header className="flex min-w-0 items-baseline justify-between gap-3">
@@ -144,9 +136,6 @@ function RunLine({ view, onOpen }: { view: RunView; onOpen: () => void }) {
   </button>;
 }
 
-// A line gives way to its open run, so the keyboard moves on to the step it
-// opens on. An open run shows the replies it read, and a queued run the replies
-// it will read.
 export function RunList({ entries, loaded, replies, ...props }: {
   entries: RunEntry[];
   replies: Map<string, HistoryEntry[]>;

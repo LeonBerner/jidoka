@@ -22,15 +22,13 @@ const (
 	completeRequestTimeout = 90 * time.Second
 )
 
-// link carries a daemon's messages to the control plane and the answers back.
 // A Cancel in any answer goes to the stop function the link was made with.
 type link interface {
-	// next asks for a run for one free slot and waits for it. It returns nil
-	// when none came while it waited, and the slot asks again.
+	// next returns nil when no run came while it waited.
 	next(ctx context.Context) (*runnerv1.RunRequest, error)
 	heartbeat(ctx context.Context, runID string) error
-	// sendEvents sends a run's next events and returns the sequence of the last
-	// event that the control plane stored.
+	// sendEvents returns the sequence of the last event that the control plane
+	// stored.
 	sendEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error)
 	complete(ctx context.Context, completion runnerv1.Completion) error
 }
@@ -60,11 +58,8 @@ func newClient(base, token string) *client {
 	}
 }
 
-// transport is the link a daemon uses. It reaches the control plane over a
-// stream. Until a stream works for the first time, a failed one makes it ask
-// whether the control plane answers a plain exchange. A control plane that
-// does is one that a stream cannot reach, such as behind a proxy that speaks
-// only HTTP/1.1. The transport reaches it by long poll from then on.
+// transport falls back to long poll when a stream never worked but a plain
+// exchange does, such as behind a proxy that speaks only HTTP/1.1.
 type transport struct {
 	stream    *stream
 	poll      *longPoll
@@ -75,7 +70,6 @@ type transport struct {
 	fallback bool
 }
 
-// pick returns the link a call goes over, and opens a stream if it needs one.
 func (t *transport) pick(ctx context.Context) (link, error) {
 	t.mu.Lock()
 	fallback := t.fallback
@@ -102,8 +96,6 @@ func (t *transport) pick(ctx context.Context) (link, error) {
 	return t.poll, nil
 }
 
-// next asks for a run once the control plane answers. After an ask failed, it
-// first waits with the other slots until the control plane answers again.
 func (t *transport) next(ctx context.Context) (*runnerv1.RunRequest, error) {
 	answered, err := t.reconnect.wait(ctx, t.reach)
 	if err != nil {
@@ -120,8 +112,6 @@ func (t *transport) next(ctx context.Context) (*runnerv1.RunRequest, error) {
 	return request, err
 }
 
-// reach checks that the control plane answers, without asking for a run. It
-// opens a stream, or sends an exchange with no messages in the fallback.
 func (t *transport) reach(ctx context.Context) error {
 	l, err := t.pick(ctx)
 	if poll, ok := l.(*longPoll); ok {
@@ -154,36 +144,26 @@ func (t *transport) complete(ctx context.Context, completion runnerv1.Completion
 	return l.complete(ctx, completion)
 }
 
-// reconnect is the wait that a runner's slots share after an ask for a run
-// failed. While it lasts, one slot at a time waits out a step and tries to
-// reach the control plane, and the others wait for it. So the runner tries
-// once per step, for any number of slots. The step doubles from first up to
-// limit. Each wait is a random time in the upper half of its step, and the
-// first answer ends the wait.
+// reconnect lets one slot at a time try to reach the control plane, so the
+// runner tries once per step for any number of slots.
 type reconnect struct {
 	first, limit time.Duration
 	// Tests replace sleep.
 	sleep func(context.Context, time.Duration)
-	// turn holds one token, which the slot that waits and tries takes.
-	turn chan struct{}
+	turn  chan struct{}
 
 	mu sync.Mutex
 	// answered is closed while the control plane answers. A failed ask swaps
 	// in an open one, which the next answer closes.
 	answered chan struct{}
-	// step bounds the wait before the next try. It is zero before the first
-	// try, which does not wait.
-	step time.Duration
+	step     time.Duration
 }
 
 func newReconnect(first, limit time.Duration) *reconnect {
 	return &reconnect{first: first, limit: limit, sleep: sleep, turn: make(chan struct{}, 1), answered: make(chan struct{})}
 }
 
-// wait returns once the control plane answered, with the answer to pass to
-// lost if the ask that follows fails. Until then, the slot whose turn it is
-// waits out the step and tries to reach the control plane. Then wait returns
-// why that try failed.
+// wait returns the answer to pass to lost if the ask that follows fails.
 func (r *reconnect) wait(ctx context.Context, try func(context.Context) error) (chan struct{}, error) {
 	select {
 	case r.turn <- struct{}{}:
@@ -214,9 +194,8 @@ func (r *reconnect) wait(ctx context.Context, try func(context.Context) error) (
 	return answered, nil
 }
 
-// lost starts the wait after a failed ask that followed answered. An ask that
-// followed an older answer changes nothing, because a slot reached the
-// control plane after that answer.
+// An ask that followed an older answer changes nothing, because a slot
+// reached the control plane after that answer.
 func (r *reconnect) lost(answered chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -249,8 +228,6 @@ func (b bearer) RoundTrip(request *http.Request) (*http.Response, error) {
 	return b.next.RoundTrip(request)
 }
 
-// refusal is an Ack that says the control plane did not record what it
-// answers.
 type refusal struct{ ack runnerv1.Ack }
 
 func (r *refusal) Error() string {
@@ -264,19 +241,11 @@ func acknowledged(ack runnerv1.Ack) (runnerv1.Ack, error) {
 	return ack, nil
 }
 
-// refusedForGood reports whether the control plane refused a message and said
-// sending it again cannot help.
 func refusedForGood(err error) bool {
 	var refused *refusal
 	return errors.As(err, &refused) && !refused.ack.Retry
 }
 
-// retryable reports whether a call may succeed later. That is so in these
-// cases:
-//   - The control plane was out of reach, timed out or failed on its side.
-//   - The control plane refused a message that it said may succeed if sent
-//     again.
-//   - The stream ended before an answer came.
 func retryable(err error) bool {
 	var ended *streamEnded
 	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &ended) {

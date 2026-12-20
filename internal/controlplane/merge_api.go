@@ -35,19 +35,12 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 	return connect.NewResponse(&jidokav1.MergePullRequestResponse{Job: job}), nil
 }
 
-// mergePullRequest merges the pull request of a job that waits for a person.
-// It merges with Jidoka's token, at the head the merge gate judged, and records
-// that by, who is actsFor, merged it.
-//
-// The forge must let them write to the repository. It must also say that the
-// pull request meets the base branch's rules. Jidoka's own account may be let
-// past them, and the person who merges is not. An approval by whoever started
-// the job counts for none of them, since they had the change made.
-//
-// It decides nothing about the job. The job's workflow sees the merge and ends
-// the job, as after a merge on the forge. So reviews, on_merge triggers and
-// lessons work as they do then. It keeps nothing between calls, so any api
-// replica answers it (ADR 0018).
+// The forge must let actsFor write to the repository and say that the pull
+// request meets the base branch's rules. Jidoka's own account can bypass a rule,
+// and the person who merges cannot. An approval by whoever started the job does
+// not count, since they had the change made.
+// The job's workflow sees the merge and ends the job. It keeps nothing between
+// calls, so any api replica answers it (ADR 0018).
 func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
 	job, err := s.writableJob(ctx, id, actsFor, "merge a pull request")
 	if err != nil {
@@ -90,8 +83,6 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jo
 	return s.orchestrator.Signal(ctx, id, orchestrator.Merged{By: by, User: user, Login: credit.Name, Number: job.PRNumber, Head: head})
 }
 
-// starterAccount is the account, on the forge of a job's repository, of the
-// person who started it.
 func (s *Server) starterAccount(ctx context.Context, job jobstore.Job) (forge.Account, error) {
 	starter, err := s.store.StartedBy(ctx, job.ID)
 	if err != nil {
@@ -100,10 +91,9 @@ func (s *Server) starterAccount(ctx context.Context, job jobstore.Job) (forge.Ac
 	return s.access.Account(ctx, starter, job.Repo)
 }
 
-// rulesMet refuses a pull request the base branch's rules hold back, such as for
-// a required review or check. rulesMet asks the forge twice, by its merge state
-// and by the rules it says are not met. The reason is that a forge need not say
-// whether its merge state leaves out a rule the account that asks may bypass.
+// rulesMet asks the forge for its merge state and for the rules that are not
+// met. A forge need not say whether its merge state leaves out a rule that the
+// account that asks can bypass.
 func rulesMet(ctx context.Context, pull forge.Pull, pr forge.PullRequest, starter forge.Account) error {
 	refuse := func(why string) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("pull request #%d cannot merge yet: %s", pr.Number, why))
@@ -129,10 +119,6 @@ func rulesMet(ctx context.Context, pull forge.Pull, pr forge.PullRequest, starte
 	return nil
 }
 
-// judgedHead is the commit a person may merge a job's pull request at: the head
-// the job's last merge gate run judged. The watch of a held pull request names
-// the same head, but only while its checks run. A pull request that does not
-// wait for a person, or that no merge gate judged, is refused.
 func (s *Server) judgedHead(ctx context.Context, job jobstore.Job) (string, error) {
 	refuse := func(format string, args ...any) (string, error) {
 		return "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(format, args...))
@@ -159,10 +145,6 @@ func (s *Server) judgedHead(ctx context.Context, job jobstore.Job) (string, erro
 	return refuse("the merge gate did not judge pull request #%d, so merge it on the forge", job.PRNumber)
 }
 
-// forgeRefusal is a forge's failure to do what was asked, as the API answers
-// it. It is UNAVAILABLE when asking again may work. Otherwise it is
-// FAILED_PRECONDITION with the forge's reason, such as a required review or a
-// branch protection rule.
 func forgeRefusal(pull forge.Pull, asked string, err error) error {
 	if forge.IsTransient(err) {
 		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s could not be reached %s, so try again: %w", pull.Name(), asked, err))
@@ -170,11 +152,6 @@ func forgeRefusal(pull forge.Pull, asked string, err error) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s refused %s: %w", pull.Name(), asked, err))
 }
 
-// holdOf is why a job's pull request waits for a person, or "" when it does
-// not wait for one. It is the last thing Jidoka said on the job when it left
-// the pull request open. The run that handed the pull request over said it, or
-// a later look at its checks. A run's report starts with its outcome, which
-// is cut.
 func holdOf(job jobstore.Job, entries []jobstore.Entry) string {
 	if job.State != jobs.PRReady || isWaitingForCI(job) {
 		return ""

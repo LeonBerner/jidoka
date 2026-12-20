@@ -14,8 +14,6 @@ import { useSetup } from "./use-setup";
 
 const card = "flex min-w-0 flex-col gap-3 rounded-container border border-border-subtle bg-background-surface p-4";
 
-// Connected and a problem are states, and an integration that is not set up is
-// neutral, since nothing is wrong.
 function Standing({ state }: { state: IntegrationState }) {
   if (state === "connected") return <StatusBadge state="done">Connected</StatusBadge>;
   if (state === "problem") return <StatusBadge state="attention">Needs you</StatusBadge>;

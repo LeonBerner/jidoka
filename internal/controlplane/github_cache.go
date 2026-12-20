@@ -25,13 +25,8 @@ type cachedAccess struct {
 	expires time.Time
 }
 
-// githubLookupCache keeps only successful answers, so installing the GitHub
-// App or recovering from a transient error shows up immediately.
-//
-// Each process keeps its own. That is safe with many replicas. An answer is
-// at most githubCacheTTL old on any of them, as it is for a change made on
-// GitHub. The projects it is asked about are read from the database on each
-// request. The invalidations only make this process's next answer fresh.
+// githubLookupCache keeps only successful answers, so an install of the GitHub App
+// or the end of a transient error shows at once.
 type githubLookupCache struct {
 	mu        sync.Mutex
 	gen       uint64

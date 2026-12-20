@@ -9,10 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// leavingClaude is the fake claude for the merge gate run's test. The implement
-// step commits, records the commit and its control directory, and leaves a file
-// in the control directory and one in the workspace. The merge gate records
-// what its own run sees before it approves.
 func leavingClaude(output string) string {
 	return `#!/bin/sh
 case "$*" in

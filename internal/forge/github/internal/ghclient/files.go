@@ -7,9 +7,6 @@ import (
 	"strings"
 )
 
-// graphql names the repository as $owner and $name, takes the query's other
-// string variables from fields ("key=value"), and decodes the answer's data into
-// target.
 func (c *Client) graphql(ctx context.Context, repository, operation, query string, fields []string, target any) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -32,8 +29,7 @@ func (c *Client) graphql(ctx context.Context, repository, operation, query strin
 	return decode(operation, answer.Data, target)
 }
 
-// Blobs reads the commit and the blob IDs in one query. A path with no file there
-// is left out of blobs, and commit is empty when ref names no commit.
+// commit is empty when ref names no commit.
 func (c *Client) Blobs(ctx context.Context, repository, ref string, paths []string) (commit string, blobs map[string]string, err error) {
 	const operation = "read blobs"
 	query := strings.Builder{}

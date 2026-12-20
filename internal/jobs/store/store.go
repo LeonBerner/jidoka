@@ -1,7 +1,5 @@
-// Package jobstore stores jobs and their log, and records what the job and run lifecycles decide.
-// The tables `jobs` and `human_touches` are projections of the job event log (projection.go). A
-// job's runs live in the runs store. The transactions that change a job and its runs together are
-// here, and take the job's row before the run's.
+// Package jobstore stores jobs and their log. Its transactions take the job's row before the
+// run's.
 package jobstore
 
 import (
@@ -52,31 +50,21 @@ func New(db *database.DB, runs *runstore.Store) *Store {
 	return &Store{db: db, runs: runs, bind: bind, pool: bind(db.Pool()), now: time.Now}
 }
 
-// SetClock replaces the store's clock, and its runs store's, so that one clock
-// governs a test. Tests use it.
 func (s *Store) SetClock(now func() time.Time) {
 	s.now = now
 	s.runs.SetClock(now)
 }
 
-// OnChange calls hook after a transaction commits a change to a job's event
-// log, a run's lifecycle or a job's deletion. It gives the job's ID and the
-// run's, or "" when no run changed. A transaction that rolls back calls it
-// never. hook runs on the committing goroutine, so it must return quickly. Set
-// it before the store is used, because it does not synchronise.
+// OnChange sets a hook that runs on the committing goroutine, so it must return
+// quickly. Set it before the store is used, because it does not synchronise.
 func (s *Store) OnChange(hook func(job, run string)) { s.onChange = hook }
 
-// SetTracing makes each job the store creates from now on a traced job. Such a job gets a random
-// trace ID, and owes spans to the outbox (ADR 0011). A job made while tracing is off is never
-// traced. Set it before the store is used, because it does not synchronise.
+// A job made while tracing is off is never traced (ADR 0011). Set it before the store is used,
+// because it does not synchronise.
 func (s *Store) SetTracing(on bool) { s.tracing = on }
 
 type change struct{ job, run string }
 
-// transaction is one database transaction. The job statements run on it
-// through the embedded queries, and the runs store takes Tx, the transaction
-// itself. changes collects what OnChange reports once the transaction commits,
-// and committed what else runs then.
 type transaction struct {
 	queries
 	Tx        *sql.Tx

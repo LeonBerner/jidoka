@@ -20,7 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
-// What a trace must never carry: each is text a person, a pipeline or an agent supplied.
 const (
 	secretPrompt = "PROMPT-SECRET-8f3a"
 	secretInput  = "INPUT-SECRET-41c2"
@@ -72,7 +71,6 @@ func (c *collector) received() []*tracepb.Span {
 	return append([]*tracepb.Span(nil), c.spans...)
 }
 
-// named is the spans with a name, newest last.
 func named(spans []*tracepb.Span, name string) []*tracepb.Span {
 	var found []*tracepb.Span
 	for _, span := range spans {
@@ -98,8 +96,6 @@ func attrs(span *tracepb.Span) map[string]any {
 	return found
 }
 
-// tracedPipeline extends the default pipeline with an input, so a job can carry a value that a
-// trace must not.
 func tracedPipeline(t *testing.T, directory string) {
 	t.Helper()
 	writeFile(t, directory+"/pipelines/traced.yaml", `description: The default steps, with one input.
@@ -111,7 +107,6 @@ inputs:
 `, 0o600)
 }
 
-// tracingClaude is the fake claude, with output and tool input that a trace must never carry.
 func tracingClaude(output string) string {
 	script := claudeScript(output)
 	plain := `echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git commit"}}]}}'`
@@ -242,8 +237,6 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 		}
 	})
 
-	// The control plane puts the traceparent on each step of the run request, and the runner
-	// sets it as TRACEPARENT. The span it names is the step's span in the trace above.
 	t.Run("a step's environment names its span", func(t *testing.T) {
 		want := "TRACEPARENT=" + traces.TraceParent(trace, trace.StepSpan(runID, 1))
 		if environment := s.read(t, "env"); !strings.Contains(environment, want) {

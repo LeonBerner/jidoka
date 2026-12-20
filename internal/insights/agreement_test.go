@@ -9,8 +9,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// The merge gate's verdicts are counted for the repository of the jobs created
-// in the range, and only once a person answered them.
 func TestStatsCountHowOftenPeopleAgreedWithTheMergeGate(t *testing.T) {
 	store := openStore(t)
 	today := time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)

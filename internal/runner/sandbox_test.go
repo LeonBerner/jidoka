@@ -10,14 +10,9 @@ import (
 	"time"
 )
 
-// prefixSandbox stands in for a real sandbox: it runs the command through
-// env, which sets a variable the command can see. Its watch reports denied
-// when a failed process asks what was denied.
 type prefixSandbox struct {
-	got    []string
-	denied string
-	// watches counts started watches, stops the stopped ones and explains
-	// those asked to explain a failure.
+	got                      []string
+	denied                   string
 	watches, stops, explains int
 }
 
@@ -99,8 +94,6 @@ func TestExecuteAppendsWhatTheSandboxDeniedAFailedProcess(t *testing.T) {
 	if recorded := outputFor(t, readEvents(t, result.EventsPath), "stderr"); recorded != "cannot read\n"+denied {
 		t.Fatalf("recorded stderr = %q", recorded)
 	}
-	// The live stream ends with the process's own last line, which a failed
-	// step's error quotes.
 	if stderr.String() != "cannot read\n" {
 		t.Fatalf("live stderr = %q", stderr.String())
 	}

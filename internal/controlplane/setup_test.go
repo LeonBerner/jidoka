@@ -200,14 +200,12 @@ func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
 		t.Fatalf("agents = %+v", check(setup, "Agents"))
 	}
-	// A runner that looked and found no agents can run none of them.
 	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if setup := f.getSetup(t, false); check(setup, "Agents").Ok {
 		t.Fatalf("a probed runner with no agents passed: %+v", check(setup, "Agents"))
 	}
-	// One that never looked, from an older Jidoka, is taken to run anything.
 	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +521,6 @@ func TestSetupCachesIdentityAndInstallationsUntilTTLAndRefresh(t *testing.T) {
 		t.Fatalf("after TTL expiry: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Transient Identity errors are never cached and evict stale cached identity.
 	app.setBroken(true)
 	setup = f.getSetup(t, true)
 	if check(setup, "GitHub").Ok {

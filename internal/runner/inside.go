@@ -27,9 +27,8 @@ const MaxResultBytes = 1<<20 + 3*runnerv1.MaxPatchBytes
 
 var ErrOutputLimit = errors.New("sandbox output limit exceeded")
 
-// LimitedWriter takes the first Remaining bytes written to it and refuses every later write.
-// So a connector reads a bounded amount from the command that reaches its sandbox. Exceeded says it
-// refused one, even when the command then failed or died of a broken pipe.
+// Exceeded says that the writer refused a write, even when the command then
+// failed or died of a broken pipe.
 type LimitedWriter struct {
 	Writer    io.Writer
 	Remaining int
@@ -66,8 +65,6 @@ func ReadRequest(path string) (runnerv1.RunRequest, error) {
 	return request, nil
 }
 
-// WriteResult writes result to path as JSON through a temporary file it
-// renames, so whoever reads path sees the whole result or none of it.
 func WriteResult(path string, result RunResult) error {
 	body, err := json.Marshal(result)
 	if err != nil {
@@ -92,24 +89,12 @@ func WriteResult(path string, result RunResult) error {
 	return nil
 }
 
-// AccessEnv carries a run's egress.Access, as JSON, from the runner into its container. No step
-// gets it: PrepareWorkspace turns it into the variables tools read.
 const AccessEnv = "JIDOKA_EGRESS"
 
-// WarmEnv carries a run's WarmStart.Line from the runner into its container or sandbox, where
-// RunInside shows it. No step gets it.
 const WarmEnv = "JIDOKA_WARM"
 
-// ReadTokensEnv carries what stands in for the token of each repository in the
-// request's Read from the runner into its container or sandbox. It holds one
-// to a line, in its order. No step gets it: PrepareWorkspace gives each a
-// variable of its own.
 const ReadTokensEnv = "JIDOKA_READ_TOKENS"
 
-// RunInside runs request inside a container sandbox: its workspace in root, its private home in
-// home and its event log under runtime. The steps get the container's environment and, without a
-// token of the run's own, its GH_TOKEN. A run that names no repository needs no token, such as
-// the setup of a warm workspace.
 func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) RunResult {
 	failure := func(err error) RunResult {
 		state := StateFailed
@@ -161,9 +146,8 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 	return RunSteps(ctx, request, workspace, runtime)
 }
 
-// insideToken is the container's GH_TOKEN, which stands in for the run's
-// token when it came without one. Its own JIDOKA_READ_TOKEN is no agents'
-// token: the runner outside passes that as forgeauth.AgentTokenEnv.
+// The container's own JIDOKA_READ_TOKEN is no agents' token: the runner outside
+// passes that as forgeauth.AgentTokenEnv.
 func insideToken(name string) string {
 	if name == config.GitHubTokenEnv {
 		return os.Getenv(name)
@@ -171,7 +155,6 @@ func insideToken(name string) string {
 	return ""
 }
 
-// insideAccess returns nil when AccessEnv is not set.
 func insideAccess() (*egress.Access, error) {
 	encoded := os.Getenv(AccessEnv)
 	if encoded == "" {
@@ -184,9 +167,7 @@ func insideAccess() (*egress.Access, error) {
 	return &access, nil
 }
 
-// insideEnvironment is the container's environment, less what PrepareWorkspace sets itself, the
-// Kubernetes service addresses, the agents' token, WarmEnv, AccessEnv and ReadTokensEnv. Every variable of a Kubernetes Secret reaches the
-// steps.
+// Every variable of a Kubernetes Secret reaches the steps.
 func insideEnvironment(environ []string) []string {
 	kept := []string{}
 	for _, entry := range sanitizedEnvironment(environ) {

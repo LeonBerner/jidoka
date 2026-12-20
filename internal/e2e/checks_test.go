@@ -9,8 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// checkedClaude is the fake claude whose implement step commits a state the
-// repository's check refuses, and whose fix-checks step runs fix.
 func checkedClaude(fix string) func(output string) string {
 	return func(output string) string {
 		return "#!/bin/sh\n" + `case "$*" in
@@ -40,15 +38,12 @@ func seedRepositoryChecks(t *testing.T, remote, declared string) {
 	git(t, seed, "push", "--quiet", "origin", "main")
 }
 
-// A change that fails the repository's checks gets one round to fix them, and
-// is pushed only when the second run passes.
 func TestRepositoryChecksRunBeforeThePush(t *testing.T) {
 	const declared = "checks:\n  - name: state\n    command: echo the state is $(cat state.txt); grep -qx safe state.txt\n"
 	for _, test := range []struct {
 		name, declared, fix string
-		// failure is in the job's result, or empty when the branch is pushed.
-		failure string
-		fixes   int
+		failure             string
+		fixes               int
 	}{
 		{"a fix that works", declared, "echo safe > state.txt; git commit --quiet --all -m 'fix the state'", "", 1},
 		{"a fix that does not work", declared, "git commit --quiet --allow-empty -m 'try'", "1 of 1 repository checks failed: state", 1},

@@ -13,7 +13,6 @@ import { active, buttonNamed, click, deferred, eventually, focus, found, press, 
 const listPipelines = `/api/${PipelineService.typeName}/${PipelineService.method.listPipelines.name}`;
 const getStats = `/api/${InsightsService.typeName}/${InsightsService.method.getStats.name}`;
 
-// A call to a path in held waits until its promise settles.
 async function mount(page: ReactElement, scenario: string, held: Record<string, Promise<Response>> = {}) {
   let fixtures = loadScenario(scenario);
   vi.stubGlobal("fetch", async (url: RequestInfo | URL, options: RequestInit = {}) => {

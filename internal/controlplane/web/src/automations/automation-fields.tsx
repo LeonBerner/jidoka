@@ -57,7 +57,6 @@ function PipelineInputs({ prefix, inputs, values, onChange, onShortcut, pending 
   </fieldset>;
 }
 
-// BudgetInputs edits a budget's two units. Both empty caps nothing.
 function BudgetInputs({ id, legend, hint, value, onChange, pending }: { id: string; legend: string; hint: string; value: BudgetFields; onChange: (value: BudgetFields) => void; pending: boolean }) {
   const problem = readOptionalBudget(value).problem;
   return <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-budget-fields={id}>
@@ -81,8 +80,6 @@ function EditedForThisRun({ onReset, pending }: { onReset: () => void; pending: 
   </span>;
 }
 
-// The hint says the schedule back in words when it can, so a person sees what
-// they typed mean what they meant.
 function scheduleHint(schedule: string) {
   if (!schedule.trim()) return "Leave blank to run it by hand";
   return describeCron(schedule) || "Five fields: minute, hour, day of month, month, day of week";
@@ -100,8 +97,6 @@ type AutomationFieldsProps = {
   edited?: boolean;
 };
 
-// flow is from useAutomationForm. edited says a run's prompt is not the saved
-// one.
 export function AutomationFields({ mode, creating = false, flow, onlineHarnesses, pending, onShortcut, nameRef, promptRef, edited = false }: AutomationFieldsProps) {
   const { form, options, loading, set, setInput, choosePipeline, chooseHarness, inputs, reset } = flow;
   const prefix = `automation-${mode}`;

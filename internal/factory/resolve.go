@@ -96,9 +96,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			}
 		}
 		merged.override = harness.MergeOverride(base.override, current.override)
-		// A switch of the pipeline harness invalidates inherited step overrides
-		// that name no harness. So the new harness gets no model, effort or
-		// advisor of the previous harness.
+		// A new harness gets no model, effort or advisor of the previous one.
 		harnessChanged := current.override.Harness != "" && current.override.Harness != base.override.Harness
 		baseStepNames := make(map[string]bool, len(merged.steps))
 		for i, step := range merged.steps {
@@ -151,8 +149,6 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.budget = nil
 					}
 				case override.trigger != nil:
-					// A trigger with from replaces the step's trigger whole, and so does one that
-					// replaces a trigger with from.
 					if existing.trigger != nil && (existing.trigger.linked.from != "" || override.trigger.linked.from != "") {
 						existing.trigger = cloneRawTrigger(override.trigger)
 					} else if existing.trigger != nil {

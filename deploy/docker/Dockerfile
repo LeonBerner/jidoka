@@ -9,8 +9,6 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-
 
 FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS target-toolchain
 
-# The runner image, ghcr.io/leonberner/jidoka-runner: what a Docker or
-# Kubernetes runner runs each run in. Build it with --target runner.
 FROM node:22.22.2-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e AS runner
 ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl python3 build-essential procps && rm -rf /var/lib/apt/lists/*
@@ -41,11 +39,8 @@ WORKDIR /source
 ENTRYPOINT ["jidoka"]
 CMD ["inside", "run"]
 
-# The runner image with Chromium for Playwright and its system libraries,
-# ghcr.io/leonberner/jidoka-runner-browser: what a runner labeled browser runs
-# frontend jobs in. Build it with --target runner-browser. PLAYWRIGHT_VERSION is
-# the @playwright/test version in internal/controlplane/web/package.json, whose
-# browsers a step's Playwright looks for in PLAYWRIGHT_BROWSERS_PATH.
+# PLAYWRIGHT_VERSION is the @playwright/test version in
+# internal/controlplane/web/package.json.
 FROM runner AS runner-browser
 ARG PLAYWRIGHT_VERSION=1.65.2
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
@@ -54,13 +49,8 @@ RUN HOME=/root npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps 
     && rm -rf /root/.npm /tmp/* /var/lib/apt/lists/*
 USER 1000:1000
 
-# Jidoka in one container, ghcr.io/leonberner/jidoka: the control plane runs as
-# jidoka (UID 7331) and owns /data, and a local runner runs as root and starts
-# the steps of each run as a step user of its own. The entrypoint creates them
-# at start, one for each slot: jidoka-step-1 (UID 2001) to jidoka-step-N. The
-# runner image's node user (UID 1000) and its /source are removed, so no other
-# account is left for a step. No program in it is setuid, so a step has no way
-# back to another user. See docs/docker.md.
+# The node user and /source are removed, so no account but the step users is
+# left for a step. No program in the image is setuid. See docs/docker.md.
 FROM runner
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends tini bubblewrap && rm -rf /var/lib/apt/lists/* \

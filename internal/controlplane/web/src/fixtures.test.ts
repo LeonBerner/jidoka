@@ -1,8 +1,3 @@
-// The browser fixtures stand in for the control plane, so they must say what the
-// control plane's contract says. This test reads every request key and response
-// body for the services through the generated schemas. They refuse a field that
-// the contract does not have. So a renamed field in api/jidoka/v1 fails here, not
-// as a blank screen in the browser.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";

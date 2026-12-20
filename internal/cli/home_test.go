@@ -27,9 +27,6 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 	}
 }
 
-// homeControl is a control directory with an agent, rules, the factory's core
-// skill and a job's prompt. It is for a run of owner/repo whose home is
-// acme/home, cloned with files. The environment says so.
 func homeControl(t *testing.T, files map[string]string) (control, home string) {
 	t.Helper()
 	control = t.TempDir()
@@ -93,8 +90,6 @@ func TestAgentNamesTheHomeAndItsDocsAtTheTop(t *testing.T) {
 	}
 }
 
-// A home with more docs than the limit lists its top folders, each with how many
-// docs it holds, and never the text of any.
 func TestAgentListsTheFoldersOfAHomeWithManyDocs(t *testing.T) {
 	files := map[string]string{"AGENTS.md": "Read the wiki.\n", "README.md": "# Home\n"}
 	for index := range maxHomeDocs {
@@ -200,10 +195,6 @@ func TestAgentWithoutAHomeClone(t *testing.T) {
 	}
 }
 
-// The context that jidoka agent records counts the home's AGENTS.md, and a
-// CLAUDE.md that is another file. It also counts the list of docs and the
-// index in the system prompt. It does not count docs that the agent opens
-// itself.
 func TestAgentCountsTheHomesInstructionsInItsContext(t *testing.T) {
 	control, home := homeControl(t, map[string]string{
 		"AGENTS.md":        strings.Repeat("Shared rule.\n", 100),

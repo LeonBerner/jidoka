@@ -11,8 +11,6 @@ import { recentJobsRequest } from "./jobs";
 import { filterCommands, paletteCommands, type PaletteCommand } from "./palette";
 import { errorText } from "./query";
 
-// The palette only goes places: a gate is decided on its job's page, never from
-// here. It is an ARIA combobox over a listbox.
 type CommandPaletteProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -56,8 +54,6 @@ function announce(count: number, query: string) {
 function Palette({ role, inbox, onClose }: Omit<CommandPaletteProps, "open" | "onOpenChange"> & { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  // The jobs it finds are the ones changed last. They show from the cache when
-  // the palette opened before, and the palette asks for them again each time it opens.
   const recent = useQuery(JobService.method.listJobs, recentJobsRequest(100));
   const jobs = recent.data?.jobs ?? [];
   const jobsFailed = Boolean(errorText(recent.error));

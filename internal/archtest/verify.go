@@ -12,11 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// checkFormalChecks reports each folder under ship.VerifyDir whose SKILL.md does not parse as
-// jidoka verify parses it. It also reports each path that a check covers and git does not track.
-// It reports each covered symbol that is not a top-level declaration of its Go file. A cover that
-// is gone would never drift, so the check would stop running on the code it was written for. The
-// rule reads sync_commit only for its form: CI's shallow clone has no older commit to look up.
+// The rule reads sync_commit only for its form: CI's shallow clone has no older commit to look up.
 func checkFormalChecks(files map[string][]byte) []string {
 	var problems []string
 	folders := map[string]bool{}
@@ -46,7 +42,6 @@ func checkFormalChecks(files map[string][]byte) []string {
 	return problems
 }
 
-// checkCovered returns "" for a cover with nothing wrong.
 func checkCovered(files map[string][]byte, cover ship.Cover) string {
 	content, tracked := files[cover.Path]
 	for name := range files {
@@ -70,7 +65,6 @@ func checkCovered(files map[string][]byte, cover ship.Cover) string {
 	return ""
 }
 
-// declares takes a method as Type.Method or Method.
 func declares(file *ast.File, symbol string) bool {
 	for _, declaration := range file.Decls {
 		switch declaration := declaration.(type) {
@@ -96,7 +90,6 @@ func declares(file *ast.File, symbol string) bool {
 	return false
 }
 
-// receiverOf names the type a method is declared on, or "" for a function.
 func receiverOf(function *ast.FuncDecl) string {
 	if function.Recv == nil || len(function.Recv.List) == 0 {
 		return ""

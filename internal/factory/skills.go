@@ -12,15 +12,11 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// A Skill is what the front matter of a SKILL.md says: the name a harness
-// installs the skill by, and when to read it. The name is its folder's.
 type Skill struct {
 	Name        string
 	Description string
 }
 
-// ParseSkill returns the description on one line, and leaves any key but name
-// and description to the harness.
 func ParseSkill(body string) (Skill, error) {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	end := -1
@@ -48,21 +44,13 @@ func ParseSkill(body string) (Skill, error) {
 }
 
 var (
-	// link matches an inline Markdown link or image and captures its target,
-	// without an optional quoted title.
-	link = regexp.MustCompile(`\[[^\]]*\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)`)
-	// codeSpan matches inline code, where a link is only text.
+	link     = regexp.MustCompile(`\[[^\]]*\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)`)
 	codeSpan = regexp.MustCompile("``.*?``|`[^`]*`")
-	// scheme matches a target that is a URL, not a path.
-	scheme = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
+	scheme   = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
 )
 
-// CheckSkills reports what stops the skills among files, bodies by path, from
-// working. Only paths in skills/ count, and each folder there is a skill. A
-// skill needs a SKILL.md that ParseSkill reads, named after its folder. A
-// relative link in a Markdown file must lead to a file, or a folder above
-// one, in skills/. A run carries only that folder, and a harness installs
-// only it. Each problem names its skill, or its file when it is in none.
+// CheckSkills refuses a relative link that leaves skills/, because a run
+// carries only that folder.
 func CheckSkills(files map[string]string) []error {
 	var paths []string
 	inside := map[string]bool{".": true}
@@ -104,7 +92,6 @@ func CheckSkills(files map[string]string) []error {
 	return problems
 }
 
-// Links in code are only text, so they are left alone.
 func checkLinks(relative, body string, inside map[string]bool) []error {
 	var problems []error
 	fenced := false

@@ -31,97 +31,55 @@ const ActionPrefix = "▸ "
 // maxLine bounds a line of agent output. A tool result can hold a whole file.
 const maxLine = 16 << 20
 
-// Usage is what a run reported spending. Tokens counts input, output and
-// cache tokens together.
+// Tokens counts input, output and cache tokens together.
 type Usage struct {
-	Tokens int64   `json:"tokens"`
-	Cost   float64 `json:"cost"`
-	// CostUnknown is true when an agent spent tokens but its harness reports
-	// no cost, so Cost leaves part of the spend out.
-	CostUnknown bool `json:"cost_unknown,omitempty"`
-	// Model is the model the harness said it started with. It fills in the
-	// model of an agent that left the choice to its harness.
-	Model  string           `json:"-"`
-	Agents []runnerv1.Agent `json:"agents,omitempty"`
-	// UsageLimit is the usage limit that stopped an agent of the step, when
-	// one did. Run then exits runnerv1.ExitUsageLimit.
-	UsageLimit *runnerv1.UsageLimit `json:"usage_limit,omitempty"`
+	Tokens      int64                `json:"tokens"`
+	Cost        float64              `json:"cost"`
+	CostUnknown bool                 `json:"cost_unknown,omitempty"`
+	Model       string               `json:"-"`
+	Agents      []runnerv1.Agent     `json:"agents,omitempty"`
+	UsageLimit  *runnerv1.UsageLimit `json:"usage_limit,omitempty"`
 
-	// What one agent reported, for addUsage to put on the step's last agent.
-	// A formatter sets Input, Output, CachedInput, Tools, ToolsDropped and
-	// Repeats, and Run sets EndedAt. Input and Output are nil when the harness
-	// reports no split. CachedInput counts the input tokens read from the
-	// provider's cache, which Input includes, and is nil when the harness
-	// reports none apart.
+	// Input and Output are nil when the harness reports no split. CachedInput counts
+	// the input tokens read from the provider's cache, which Input includes.
 	Input, Output *int64                `json:"-"`
 	CachedInput   *int64                `json:"-"`
 	Tools         []runnerv1.ToolCall   `json:"-"`
 	ToolsDropped  int                   `json:"-"`
 	Repeats       []runnerv1.ToolRepeat `json:"-"`
 	EndedAt       time.Time             `json:"-"`
-	// Unfinished names the background work the harness stopped, or left
-	// running, after the agent ended its turn. A run whose agent exits 0
-	// with work unfinished fails, as its turn may rest on that work.
+	// A run whose agent exits 0 with work unfinished fails, as its turn may rest on
+	// that work.
 	Unfinished []string `json:"-"`
 }
 
 type Request struct {
-	// System is the agent's instructions: Jidoka's rules and the agent
-	// file's prompt.
-	System string
-	// Prompt is the job's prompt, which other people wrote.
-	Prompt string
-	// Model is the model to ask for, Effort how hard it thinks and Advisor
-	// the model it may consult. Empty means the harness's default.
+	System  string
+	Prompt  string
 	Model   string
 	Effort  string
 	Advisor string
 }
 
 type Harness interface {
-	// Command is the agent's argv and what to send on its stdin.
 	Command(Request) (args []string, stdin string)
-	// Format copies the agent's output from r to w as readable lines, and
-	// returns the usage it reported, if any. It calls meter, when set, with
-	// what the agent has spent so far each time the stream says.
 	Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error)
 }
 
-// Spec is a harness an agent file may name. Every check of a harness name
-// reads specs.
 type Spec struct {
-	// Name is what an agent file's harness: says.
-	Name string
-	// Title names the harness in the first line of its log. The web app
-	// names it the same. An acp agent's title is "<program> (ACP)".
-	Title string
-	// CommandRequired says the agent file must give command:, the program
-	// that runs the agent and its arguments. Only acp needs one.
+	Name            string
+	Title           string
 	CommandRequired bool
-	// line is the harness's own command line and the formatter of its
-	// stream. Its program has the harness's name. acp has none: it runs
-	// whatever program its file names through the ACP client.
-	line Harness
-	// env is what the harness's program runs with, on top of the runner's
-	// environment: on its command line and through its adapter.
-	env []string
-	// efforts are the levels effort: may take, weakest first. A harness with
-	// none has no such setting, unless effortFromAgent says the agent names
-	// its levels once its session starts.
+	line            Harness
+	env             []string
+	// efforts are weakest first.
 	efforts         []string
 	effortFromAgent bool
-	// effortEnv is the variable that, set on the runner, wins over the effort
-	// Jidoka asks for.
-	effortEnv string
-	// advisor says the harness can consult a second model.
-	advisor bool
-	// noCost says the harness never reports what an agent cost, so only a
-	// price can hold it to a budget in dollars.
-	noCost bool
+	effortEnv       string
+	advisor         bool
+	noCost          bool
 }
 
-// effortOverridden is the line a step's log gets when the runner's environment
-// sets another effort than the one asked for, or "".
 func (s Spec) effortOverridden(effort string, getenv func(string) string) string {
 	if effort == "" || s.effortEnv == "" {
 		return ""
@@ -150,8 +108,6 @@ func lookup(name string) (Spec, bool) {
 	return specs[at], true
 }
 
-// specOf is lookup for the harness an agent has once its file is read, which
-// is acp:<program> for an acp agent.
 func specOf(name string) (Spec, bool) {
 	if _, acp := ACPProgram(name); acp {
 		name = "acp"
@@ -159,22 +115,14 @@ func specOf(name string) (Spec, bool) {
 	return lookup(name)
 }
 
-// acpPrefix starts the harness name an acp agent has once its file is read,
-// acp:<program>, which Factory.Needs lists and a runner offers.
 const acpPrefix = "acp:"
 
 func ACPHarness(program string) string { return acpPrefix + program }
 
-// ACPProgram returns the program an acp agent's harness name names, and
-// whether name is one.
 func ACPProgram(name string) (string, bool) { return strings.CutPrefix(name, acpPrefix) }
 
-// programName is what an acp agent's program may be called where a runner
-// offers it: a plain name it finds on PATH.
 var programName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// ValidateRunnerHarness checks a harness a runner may offer: one in Names,
-// or acp:<program> with a plain program name.
 func ValidateRunnerHarness(name string) error {
 	program, acp := ACPProgram(name)
 	switch {
@@ -192,8 +140,6 @@ func title(name string) string {
 	return spec.Title
 }
 
-// Title names a harness as people read it, such as Claude Code. It names an
-// acp agent by its program, and a harness Jidoka does not know by its name.
 func Title(name string) string {
 	if program, acp := ACPProgram(name); acp {
 		return program
@@ -204,9 +150,7 @@ func Title(name string) string {
 	return name
 }
 
-// startLine is the first line of an agent's log, which the web app's
-// transcript reads. It says what runs the agent, then the model when it is
-// known.
+// The web app's transcript reads this line.
 func startLine(title, model string) string {
 	if model == "" {
 		return title + " started"
@@ -214,8 +158,6 @@ func startLine(title, model string) string {
 	return title + " started with " + model
 }
 
-// Installed lists the harnesses whose program lookPath finds, sorted. Each
-// harness's program has the harness's name.
 func Installed(lookPath func(string) (string, error)) []string {
 	installed := []string{}
 	for _, name := range Names() {
@@ -226,8 +168,6 @@ func Installed(lookPath func(string) (string, error)) []string {
 	return installed
 }
 
-// Names lists the harnesses whose program has the harness's name, sorted:
-// the ones a runner looks for. acp is not one.
 func Names() []string {
 	names := make([]string, 0, len(specs))
 	for _, spec := range specs {
@@ -238,9 +178,6 @@ func Names() []string {
 	return names
 }
 
-// eachLine calls handle for each line of r, and copies a line it does not
-// handle to w. handle returns the lines to write and whether it knew the line.
-// Links to files in cwd, in the lines handle writes, become paths in cwd.
 func eachLine(r io.Reader, w io.Writer, cwd string, handle func(line string) ([]string, bool)) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 64<<10), maxLine)
@@ -279,13 +216,8 @@ func relative(cwd, file string) string {
 	return file
 }
 
-// fileLink finds a file:// URL. It ends at a space or at a character that
-// closes a link in Markdown, HTML or quotes.
 var fileLink = regexp.MustCompile("file://[^\\s()<>\\[\\]\"'`]+")
 
-// unlinkFiles turns file:// links to files in cwd into paths in cwd. An
-// agent's links point at the runner's workspace, which a reader of the log
-// cannot open. Other links, and file:// inside another URL, stay as they are.
 func unlinkFiles(cwd, text string) string {
 	cwd = filepath.Clean(cwd)
 	if cwd == "." || cwd == "/" || !strings.Contains(text, "file://") {
@@ -298,7 +230,6 @@ func unlinkFiles(cwd, text string) string {
 		if start > 0 && !isLinkBoundary(text[start-1]) {
 			continue
 		}
-		// Punctuation that ends a sentence is not part of the path.
 		link := strings.TrimRight(text[start:end], ".,;:!?")
 		file := strings.TrimPrefix(link, "file://")
 		var path string
@@ -321,18 +252,13 @@ func unlinkFiles(cwd, text string) string {
 	return out.String()
 }
 
-// isLinkBoundary says whether a link can start after b. That is a space or
-// punctuation that opens a link, not a letter or a slash of another URL.
 func isLinkBoundary(b byte) bool {
 	return strings.IndexByte(" \t\n([<\"'`*_", b) >= 0
 }
 
-// UsageFile is where Run leaves the usage, in the run's control directory.
-// The runner reads it after the step and adds it to the step's result.
+// The runner reads UsageFile after the step and adds it to the step's result.
 const UsageFile = "usage.json"
 
-// plus is u with more spent in the same agent: every count added, and the cost
-// unknown when either's is.
 func (u Usage) plus(more Usage) *Usage {
 	sum := u
 	sum.Tokens += more.Tokens
@@ -354,8 +280,6 @@ func (u Usage) plus(more Usage) *Usage {
 	return &sum
 }
 
-// addUsage adds usage to what earlier agents in the same step left at path,
-// so a step that runs two agents reports both.
 func addUsage(path string, usage Usage) {
 	earlier := readUsage(path)
 	earlier.Tokens += usage.Tokens
@@ -376,9 +300,6 @@ func addUsage(path string, usage Usage) {
 	writeUsage(path, earlier)
 }
 
-// recordAgent adds the agent about to run to the step's usage file, before it
-// starts. So a step shows what ran it even when the agent fails or reports no
-// usage. A step that runs two agents lists both.
 func recordAgent(path string, agent runnerv1.Agent, now func() time.Time) {
 	agent.StartedAt = now().UTC()
 	usage := readUsage(path)
@@ -386,8 +307,6 @@ func recordAgent(path string, agent runnerv1.Agent, now func() time.Time) {
 	writeUsage(path, usage)
 }
 
-// withModel notes the model a harness started with on its usage, making the
-// usage when the agent stopped before reporting any.
 func withModel(usage *Usage, model string) *Usage {
 	if model == "" {
 		return usage
@@ -415,9 +334,7 @@ func writeUsage(path string, usage Usage) {
 
 type Formatter func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error)
 
-// Meter is told what an agent has spent so far, while it runs: its tokens,
-// and its cost when the harness reports one. Each call gives the whole
-// total, not what was added.
+// Each call gives the whole total, not what was added.
 type Meter func(Usage)
 
 func metered(meter Meter, usage *Usage) {
@@ -426,18 +343,13 @@ func metered(meter Meter, usage *Usage) {
 	}
 }
 
-// Run starts command with stdin, formats its stdout onto stdout, and passes
-// its stderr through. It adds the reported usage to usagePath, when the agent
-// reported any and usagePath is set. It returns the command's exit code, with
-// two exceptions. It returns runnerv1.ExitUsageLimit when a usage limit
-// stopped the agent, whatever it exited with. It returns 1 when it exited 0
-// with background work unfinished.
+// Run returns runnerv1.ExitUsageLimit when a usage limit stopped the agent,
+// whatever it exited with, and 1 when it exited 0 with background work
+// unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
 	return run(ctx, format, command, nil, stdin, stdout, stderr, usagePath, nil, nil, time.Now)
 }
 
-// run is Run with env added to the runner's environment, pricing an agent
-// whose harness reports no cost by prices.
 func run(ctx context.Context, format Formatter, command, env []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, meter Meter, now func() time.Time) (int, error) {
 	if len(command) == 0 {
 		return 2, errors.New("name the agent command after --")
@@ -481,10 +393,6 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 	return 0, nil
 }
 
-// recordEnd adds what an agent reported to usagePath, when it is set, and
-// stamps the agent's end. An agent that reported nothing still ended, when
-// the step recorded it. An agent whose harness reported no cost is priced
-// by prices.
 func recordEnd(usagePath string, usage *Usage, prices []runnerv1.Price, now func() time.Time) {
 	if usagePath == "" {
 		return
@@ -505,10 +413,7 @@ func recordEnd(usagePath string, usage *Usage, prices []runnerv1.Price, now func
 	addUsage(usagePath, *usage)
 }
 
-// price puts a cost on usage when its harness reported none, from the price
-// of the first of models that prices has. The harness's own cost always
-// stands. Usage with no split of input and output tokens, or a model with no
-// price, keeps its cost unknown.
+// The harness's own cost always stands.
 func price(usage *Usage, prices []runnerv1.Price, models []string) {
 	if !usage.CostUnknown || usage.Input == nil || usage.Output == nil {
 		return

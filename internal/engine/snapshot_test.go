@@ -19,7 +19,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// shipPipeline pauses at a gate, so a completion shows which pipeline resolved it.
 const shipPipeline = `description: Ship it.
 steps:
   - name: checkout
@@ -50,8 +49,6 @@ func loadSources(t *testing.T, files map[string]string) *factory.Factory {
 	return loaded
 }
 
-// restartedOn is a fresh engine over e's store, the way a control plane
-// restart or a second replica sees it.
 func restartedOn(e *Engine, loaded *factory.Factory, runTimeout time.Duration, handle string) *Engine {
 	return New(Options{Store: e.Store, Runs: e.Runs, Snapshots: e.Snapshots, Factory: loaded, RunTimeout: runTimeout, Handle: handle})
 }
@@ -95,8 +92,6 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	}
 }
 
-// A queued run is priced as the factory was when it was queued, so a reload
-// never reprices it.
 func TestAQueuedRunKeepsItsPricesAcrossAReload(t *testing.T) {
 	priced := func(input string) map[string]string {
 		files := sourcesWith(quickPipeline, "rules")
@@ -165,7 +160,6 @@ func TestARunKeepsTheSkillsItWasQueuedWith(t *testing.T) {
 func TestARunWithoutASnapshotUsesTheCurrentFactory(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	job := newJob(t, e, jobstore.NewJob{})
-	// A run queued before snapshots existed has no hash.
 	if _, err := e.Store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -295,16 +289,12 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 	}
 }
 
-// Two replicas on different factories share a store. One prunes snapshots
-// between the other's queues, and the later runs still resolve their own.
 func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	first := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
 	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two")
 
 	early := newJob(t, first, jobstore.NewJob{Source: "early"})
 	queueRuns(t, first)
-	// The run ends, so nothing refers to the first replica's snapshot, and
-	// the grace period passes.
 	if _, err := first.Store.Cancel(t.Context(), early.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +303,6 @@ func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 		t.Fatalf("pruned %d, err = %v, want the first replica's snapshot", deleted, err)
 	}
 
-	// The first replica queues again, though it saved nothing since.
 	late := newJob(t, first, jobstore.NewJob{Source: "late"})
 	queueRuns(t, first)
 	if deleted, err := second.PruneSnapshots(t.Context()); err != nil || deleted != 0 {

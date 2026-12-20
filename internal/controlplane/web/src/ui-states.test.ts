@@ -362,8 +362,6 @@ test("Sign Out button disables and shows spinner while signing out", async () =>
   await eventually(() => expect(document.querySelector("[data-sign-in]")).toBeTruthy());
 });
 
-// A person that the proxy in front signed in has no session here. The proxy
-// signs them in again on the next request, so they sign out at the proxy.
 test("a person the proxy signed in is offered no Sign out", async () => {
   mockApi()
     .on(c.IdentityService.method.getAuthStatus, () => c.authStatus())
@@ -475,8 +473,6 @@ test("AccountPage retries failed session loads and locks sibling sign-out button
   await eventually(() => expect(buttons[0].disabled).toBe(false));
 });
 
-// A page that held a list from an earlier visit, and fails to refresh it, offers Retry. These two tests
-// are about what a Retry in flight does when something else settles the list under it.
 async function tokensWithAFailedRefresh(retry: ReturnType<typeof deferred<c.ListTokensResponse | Response>>) {
   const baseToken = c.apiToken({ name: "bot", role: c.TokenRole.OPERATOR, prefix: "mch_abc", createdAt: "2026-11-20T00:00:00Z" });
   let tokenGetCalls = 0;
@@ -491,7 +487,6 @@ async function tokensWithAFailedRefresh(retry: ReturnType<typeof deferred<c.List
 
   visit("#/settings/tokens");
 
-  // First mount puts the tokens in the cache.
   await render(React.createElement(TokensPage));
   await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
   await unmount();
@@ -508,7 +503,6 @@ test("a write that answers with the list settles a Retry in flight, and the stal
   expect(retryBtn.disabled).toBe(true);
   expect(retryBtn.textContent).toMatch(/Retrying/);
 
-  // The write's answer is the list as it is now, so the retry it overtakes is cancelled.
   await click(query('[aria-label="Regenerate bot"]'));
   const regenGroup = query('[aria-label="Regenerate bot?"]');
   await click(buttonNamed("Regenerate token", regenGroup));

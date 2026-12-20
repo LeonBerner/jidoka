@@ -10,16 +10,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// JobsWithOpenPRs lists the jobs whose pull request was open when Jidoka last
-// looked, including failed and cancelled jobs.
+// JobsWithOpenPRs includes failed and cancelled jobs.
 func (s *Store) JobsWithOpenPRs(ctx context.Context) ([]Job, error) {
 	return toJobs(s.pool.ListOpenPRJobs(ctx, sqlitedb.ListOpenPRJobsParams{
 		PrReady: string(jobs.PRReady), Failed: string(jobs.Failed), Cancelled: string(jobs.Cancelled), PrOpen: string(jobs.PROpen),
 	}))
 }
 
-// HasOpenPR reports whether JobsWithOpenPRs lists the job: it is pr_ready,
-// failed or cancelled, and its pull request was open when Jidoka last looked.
 func (t Job) HasOpenPR() bool {
 	switch t.State {
 	case jobs.PRReady, jobs.Failed, jobs.Cancelled:
@@ -28,8 +25,6 @@ func (t Job) HasOpenPR() bool {
 	return false
 }
 
-// LiveJobs lists the IDs of the jobs an orchestrator still moves: those
-// working, those waiting at a gate, and those JobsWithOpenPRs lists.
 func (s *Store) LiveJobs(ctx context.Context) ([]string, error) {
 	var live []Job
 	for _, state := range []jobs.State{jobs.Working, jobs.Waiting} {
@@ -51,31 +46,17 @@ func (s *Store) LiveJobs(ctx context.Context) ([]string, error) {
 }
 
 type PRUpdate struct {
-	Number int
-	State  jobs.PRState
-	// At is when the pull request merged or closed, or now while it is open.
-	At time.Time
-	// OpenedAt is when the pull request was opened. Zero means GitHub did not say.
-	OpenedAt time.Time
-	// Reviews, when set, are the people's reviews. Jidoka reads them once,
-	// when the pull request merges.
-	Reviews *jobs.Reviews
-	// PeopleCommits, when set, counts the commits people added after the merge
-	// gate's verdict. Jidoka reads them once, when the pull request merges.
+	Number        int
+	State         jobs.PRState
+	At            time.Time
+	OpenedAt      time.Time
+	Reviews       *jobs.Reviews
 	PeopleCommits *int
-	// Triggers, when set on a jobs.PRMerged update for a non-cancelled job, are
-	// persisted in the same transaction for durable child-job creation.
-	Triggers []Trigger
+	Triggers      []Trigger
 }
 
-// SetPRState records what the forge says about a job's pull request. listed
-// is the job as JobsWithOpenPRs returned it. A job that changed since it was
-// listed is left alone, such as one cancelled or run again meanwhile. Every
-// new pull request result sets pr_state_at, so it marks the generation.
-//
-// It returns the job as it now stands, and false when the job changed, so
-// the caller acts on nothing it listed. The job returned carries any new
-// pr_state_at, so a later SetShipping matches it.
+// SetPRState leaves alone a job that changed since it was listed. The job it
+// returns carries any new pr_state_at, so a later SetShipping matches it.
 func (s *Store) SetPRState(ctx context.Context, listed Job, update PRUpdate) (Job, bool, error) {
 	event := jobs.PRSeen{
 		Listed: listed.Generation(), Number: update.Number, State: update.State, At: update.At, OpenedAt: update.OpenedAt,
@@ -84,10 +65,7 @@ func (s *Store) SetPRState(ctx context.Context, listed Job, update PRUpdate) (Jo
 	return s.watch(ctx, listed.ID, event, linked{onMerge: update.Triggers}, true)
 }
 
-// watch records what jobs.Decide makes of an event from the pull request
-// watcher. It returns the job as it now stands. It returns false when the job
-// could not take the event, as when it changed since it was listed. With
-// unchanged, an event that changes nothing still counts as taken.
+// With unchanged, watch counts an event that changes nothing as taken.
 func (s *Store) watch(ctx context.Context, jobID string, event jobs.Event, with linked, unchanged bool) (Job, bool, error) {
 	var current Job
 	var taken bool
@@ -112,27 +90,15 @@ func (s *Store) watch(ctx context.Context, jobID string, event jobs.Event, with 
 }
 
 type Shipped struct {
-	// Shipping is what to keep for the next look, or empty when the wait is
-	// over.
 	Shipping string
-	// Merged ends the job done, with its pull request merged at At.
-	Merged bool
-	// Failed ends the job failed, because a check failed.
-	Failed bool
-	At     time.Time
-	// Message, when set, tells the person what happened.
-	Message string
-	// Reviews, when set, are the people's reviews of a pull request that merged.
-	Reviews *jobs.Reviews
-	// Triggers, when set on a Merged update, are persisted in the same
-	// transaction for durable child-job creation.
+	Merged   bool
+	Failed   bool
+	At       time.Time
+	Message  string
+	Reviews  *jobs.Reviews
 	Triggers []Trigger
 }
 
-// SetShipping records a look at the pull request of a job that waits for its
-// checks. listed is the job as JobsWithOpenPRs returned it. A job that has
-// changed since, such as one that ran again meanwhile, is left alone, as in
-// SetPRState. It returns the updated job and true if the job changed.
 func (s *Store) SetShipping(ctx context.Context, listed Job, shipped Shipped) (Job, bool, error) {
 	event := jobs.ChecksSeen{
 		Listed: listed.Generation(), Watch: shipped.Shipping, Merged: shipped.Merged, Failed: shipped.Failed, At: shipped.At,
@@ -141,33 +107,20 @@ func (s *Store) SetShipping(ctx context.Context, listed Job, shipped Shipped) (J
 	return s.watch(ctx, listed.ID, event, linked{onMerge: shipped.Triggers}, false)
 }
 
-// RecordMerge records that by, acting for the team member user, merged the
-// job's pull request, number, from Jidoka at head. It also comments on the
-// pull request that they did. It moves nothing: the job moves when Jidoka sees
-// the merge, as after a merge on the forge. It returns jobs.ErrNotItsPR when
-// the job's pull request is another.
+// RecordMerge moves nothing: the job moves when Jidoka sees the merge, as after
+// a merge on the forge.
 func (s *Store) RecordMerge(ctx context.Context, jobID, by, user, login string, number int, head string) (Job, error) {
 	event := jobs.Merged{By: strings.TrimSpace(by), User: user, Login: login, Number: number, Head: head}
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
 }
 
 type StewardRequeueRequest struct {
-	Retry jobs.RetryPolicy
-	// Prompt is the system timeline and follow-up instructions entry added as
-	// EntryCI so the next run sees what failed and how to fix it.
+	Retry  jobs.RetryPolicy
 	Prompt string
-	// Check is the failed check the run is sent to fix, or nil for a merge
-	// conflict.
-	Check *jobs.FixingCheck
+	Check  *jobs.FixingCheck
 }
 
-// StewardRequeue returns the job to working on the same branch, without recording
-// a human touch (jobs.TouchRerun). It returns false without modifying the job in
-// these cases:
-//   - The job changed since listed.
-//   - The job already has an active run.
-//   - The job already retried as often as request.Retry allows.
-//   - Another job for the same schedule is currently working.
+// StewardRequeue records no human touch.
 func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardRequeueRequest) (Job, bool, error) {
 	var current Job
 	var requeued bool
@@ -202,11 +155,7 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardR
 	return current, requeued, nil
 }
 
-// ActOnPRComments records comments on listed's pull request and does what they
-// ask. It fills in whether the job is busy. It returns false when the job
-// changed since listed. Then the job stays unchanged and the comments stay to
-// be read. It returns jobs.ErrStillWorking or jobs.ErrIssueTaken when the job
-// cannot run again yet.
+// When ActOnPRComments returns false, the comments stay to be read.
 func (s *Store) ActOnPRComments(ctx context.Context, listed Job, event jobs.PRComments) (Job, bool, error) {
 	event.Listed = listed.Generation()
 	job, err := s.applyLocked(ctx, listed.ID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
@@ -233,10 +182,9 @@ func (s *Store) ActOnPRComments(ctx context.Context, listed Job, event jobs.PRCo
 	return listed, false, err
 }
 
-// StillShipping reports whether listed is still waiting to ship on the same
-// pull request generation. It lets the control plane re-check right before a
-// GitHub merge or branch update. So GitHub does not mutate a job that was
-// cancelled or rerun while the checks were fetched.
+// The control plane calls StillShipping right before a merge or a branch
+// update. So the forge does not change a job that was cancelled or run again
+// while the checks were fetched.
 func (s *Store) StillShipping(ctx context.Context, listed Job) (bool, error) {
 	var ok bool
 	err := s.inTx(ctx, func(tx transaction) error {

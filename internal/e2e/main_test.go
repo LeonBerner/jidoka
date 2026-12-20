@@ -11,12 +11,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/splittest"
 )
 
-// jidokaBin holds a jidoka built from this tree, which steps run as jidoka,
-// so a step that calls jidoka agent-log runs the real command.
 var jidokaBin string
 
 func TestMain(m *testing.M) {
-	// A step runs this binary as a harness that never ends by itself.
 	if os.Getenv("JIDOKA_TEST_ROLE") == "linger" {
 		time.Sleep(10 * time.Minute)
 		os.Exit(0)
@@ -37,7 +34,6 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 	}
-	// The processes splittest starts run the binary this one built.
 	if jidokaBin = os.Getenv(jidokaBinEnv); jidokaBin != "" {
 		os.Exit(splittest.Main(m))
 	}
@@ -62,5 +58,4 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// jidokaBinEnv names jidokaBin to the processes splittest starts.
 const jidokaBinEnv = "JIDOKA_E2E_BIN"

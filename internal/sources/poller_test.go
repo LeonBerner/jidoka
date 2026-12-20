@@ -18,24 +18,17 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// fakeTracker is a tracker held in memory. A test of the Poller sets what it answers and reads
-// back what it was told, with no tracker's API in between. Adapter tests check what a real
-// tracker sends and reads.
 type fakeTracker struct {
 	scope       string
 	assignments []tracker.Assignment
 	replies     []tracker.Reply
-	// A start moves an issue into progress.
-	states map[string]tracker.IssueState
-	// told is what each issue was told, in order: "start", "finish", or a write's name and text.
-	told       map[string][]string
-	sinces     []time.Time
-	failReads  int
-	failStarts int
-	refused    map[string]bool
-	// maxReplies fails a read of replies with ErrTooManyReplies when more fall in its window.
-	// Zero has no limit.
-	maxReplies int
+	states      map[string]tracker.IssueState
+	told        map[string][]string
+	sinces      []time.Time
+	failReads   int
+	failStarts  int
+	refused     map[string]bool
+	maxReplies  int
 }
 
 var _ tracker.Tracker = (*fakeTracker)(nil)
@@ -125,7 +118,6 @@ func (f *fakeTracker) tell(issue, what string) error {
 	return nil
 }
 
-// An issue given again keeps the rest of what it has.
 func (f *fakeTracker) assign(id, team, actor string, at time.Time) {
 	f.states[id] = tracker.IssueState{Assigned: true}
 	for index := range f.assignments {
@@ -163,17 +155,15 @@ func (f *fakeTracker) comments(id string) []string {
 }
 
 type polling struct {
-	poller *Poller
-	store  *jobstore.Store
-	now    time.Time
-	log    *bytes.Buffer
-	engine *engine.Engine
-	// A test sets tracker or linear, whichever the poller reads.
+	poller  *Poller
+	store   *jobstore.Store
+	now     time.Time
+	log     *bytes.Buffer
+	engine  *engine.Engine
 	tracker *fakeTracker
 	linear  *fakeLinear
 }
 
-// pollingWith lets octo start jobs, and team ENG work in owner/repo.
 func pollingWith(t *testing.T, tr tracker.Tracker) *polling {
 	t.Helper()
 	intake, _ := newIntake(t)
@@ -231,7 +221,6 @@ func (p *polling) jobs(t *testing.T) []jobstore.Job {
 	return listed
 }
 
-// startedBy polls until one job runs on issue a1, which octo gave Jidoka with give.
 func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) jobstore.Job {
 	t.Helper()
 	p.poll(t)
@@ -254,8 +243,6 @@ func (p *polling) state(t *testing.T, id string) jobs.State {
 	return job.State
 }
 
-// startedOnce checks that the jobs are those of issues, each told once that it started, and that
-// the fake tracker's cursor is at at.
 func (p *polling) startedOnce(t *testing.T, at time.Time, issues ...string) {
 	t.Helper()
 	var titles, want []string
@@ -365,7 +352,6 @@ func TestATransientErrorDoesNotSkipSameTimestampAssignments(t *testing.T) {
 	p.poller.Intake.Pipelines = func(name string) (factory.Pipeline, bool) {
 		calls++
 		if calls == 2 {
-			// A transient store or context failure while handling the second assignment.
 			cancel()
 		}
 		return basePipelines(name)
@@ -390,7 +376,6 @@ func TestSameTimestampUnroutedAssignmentDoesNotDuplicateCommentOnRetry(t *testin
 	p.tracker.assign("busy", "ENG", "octo", p.now)
 	p.poll(t)
 
-	// The tracker lists "lost" first, and the hourly cap holds "ready".
 	p.now = p.now.Add(time.Minute)
 	shared := p.now
 	p.tracker.assign("lost", "OPS", "octo", shared)
@@ -508,7 +493,6 @@ func TestAPollerWatchesOnlyTheJobsOfItsScope(t *testing.T) {
 	p.tracker.assign("a.test/1", "ENG", "octo", p.now)
 	other.assign("b.test/1", "ENG", "octo", p.now)
 	pollBoth()
-	// Each tracker knows only its own issue, so a poller that read the other's would cancel it.
 	pollBoth()
 	other.states["b.test/1"] = tracker.IssueState{Assigned: true}
 	pollBoth()
@@ -655,8 +639,6 @@ func (r *refusingReplies) Signal(ctx context.Context, jobID string, signal orche
 	return r.Orchestrator.Signal(ctx, jobID, signal)
 }
 
-// A reply to a job whose issue another job holds waits for a later poll, as one to a job that is
-// still running does.
 func TestRepliesWaitWhileAnotherJobHoldsTheIssue(t *testing.T) {
 	for name, refusal := range map[string]error{
 		"still working": jobs.ErrStillWorking,
@@ -724,14 +706,11 @@ func TestAJobIsNotCancelledBeforeItsIssueReachedInProgress(t *testing.T) {
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.tracker.assign("a1", "ENG", "octo", p.now)
-	// The start fails when it is delivered, and is tried again later.
 	p.poll(t)
 	job := p.jobs(t)[0]
 	if told := p.tracker.told["a1"]; len(told) != 0 {
 		t.Fatalf("told = %q, want the failed start to leave the issue", told)
 	}
-	// The issue is not in progress, because the start failed. That is not a person moving
-	// it, so the job keeps going.
 	p.poll(t)
 	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("state = %q", got)

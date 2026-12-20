@@ -19,7 +19,6 @@ function SessionRow({ session, busyID, confirm, onRevoke }: SessionsProps & { se
   const revoking = busyID === session.id;
   const key = `revoke:${session.id}`;
   const locked = Boolean(busyID || confirm.asking);
-  // Revoking the session this page runs in signs you out, so it asks first.
   const revoke = () => (session.current ? confirm.ask(key) : onRevoke(session));
   const lastSeen = <Stamp at={session.lastSeenAt}>{relativeTime(session.lastSeenAt)}</Stamp>;
 

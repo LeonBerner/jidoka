@@ -35,14 +35,10 @@ type Principal struct {
 	ViaCookie   bool
 }
 
-// browser is false for a program that sent a token in the Authorization
-// header.
 func (p Principal) browser() bool {
 	return p.ViaCookie || p.AuthMethod == authMethodProxy
 }
 
-// The token belongs to the caller's user: the user signed in, or the owner of
-// the token used.
 func (p Principal) maker() identity.Maker {
 	return identity.Maker{UserID: p.UserID, TokenID: p.TokenID}
 }
@@ -71,13 +67,10 @@ func sessionCookieName(cfg config.Config, r *http.Request) string {
 	return sessionCookie
 }
 
-// publicAuthActive reports whether public-instance hardening rules (such as
-// rejecting legacy RoleAll tokens) are active.
 func publicAuthActive(cfg config.Config) bool {
 	return cfg.Auth.GitHub.Enabled || isPublicNonLoopback(cfg.Server.PublicURL)
 }
 
-// Requests with a Bearer header never fall back to session cookies.
 func hasBearerHeader(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
 }
@@ -177,8 +170,6 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 	}, 0, nil
 }
 
-// authorize returns the HTTP status to refuse with, and why, when the caller
-// does not hold at least wantScope.
 func authorize(p Principal, wantScope string) (int, error) {
 	if p.Kind == "token" {
 		if !identity.Allows(p.TokenRole, identity.RoleOperator) {
@@ -199,9 +190,6 @@ func authorize(p Principal, wantScope string) (int, error) {
 	return 0, nil
 }
 
-// csrfMiddleware enforces Go stdlib net/http.CrossOriginProtection (plus
-// explicit Origin: null rejection) on all non-safe requests that are not
-// strictly authenticated via Authorization: Bearer.
 func (s *Server) csrfMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {

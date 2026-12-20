@@ -27,8 +27,6 @@ func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jido
 	if days < 1 || days > maxStatsDays {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("days must be a whole number from 1 to 90"))
 	}
-	// The answer also names every repository to choose from, whichever one it is
-	// for.
 	readable, err := a.server.readableJobRepos(ctx, "")
 	if err != nil {
 		return nil, apiError(err)
@@ -62,7 +60,6 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 	}), nil
 }
 
-// nil means nothing was measured.
 func measured(milliseconds *int64) *durationpb.Duration {
 	if milliseconds == nil {
 		return nil

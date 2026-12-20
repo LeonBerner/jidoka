@@ -16,16 +16,10 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// maxLinkedJobs bounds the linked jobs one job's page lists.
 const maxLinkedJobs = 200
 
-// checksReadTimeout bounds asking the forge how the linked jobs' pull requests'
-// checks stand, so a slow forge leaves them out and the page still loads.
 const checksReadTimeout = 3 * time.Second
 
-// linkedJobs are the jobs parentID started and the jobs they started in turn,
-// each after the job that started it. It leaves out those the caller may not
-// read, and the jobs those started.
 func (s *Server) linkedJobs(ctx context.Context, parentID string) ([]jobstore.Job, error) {
 	var found []jobstore.Job
 	parents := []string{parentID}
@@ -56,7 +50,6 @@ func (s *Server) linkedJobs(ctx context.Context, parentID string) ([]jobstore.Jo
 			}
 		}
 	}
-	// Each child after the job that started it, in the order they started.
 	ordered := make([]jobstore.Job, 0, len(found))
 	var add func(parent string)
 	add = func(parent string) {
@@ -71,7 +64,6 @@ func (s *Server) linkedJobs(ctx context.Context, parentID string) ([]jobstore.Jo
 	return ordered, nil
 }
 
-// pullRequestMessage is the job's pull request, or nil before it has one.
 func (s *Server) pullRequestMessage(record jobstore.Job, members map[string]string) *jidokav1.PullRequest {
 	if record.PRNumber <= 0 {
 		return nil
@@ -86,9 +78,6 @@ func (s *Server) pullRequestMessage(record jobstore.Job, members map[string]stri
 	}
 }
 
-// laterJobs are the entries the child's plan listed under it that have not
-// started, each with why it never will once that is certain. startedKeys are
-// the request keys of the jobs the child started.
 func (s *Server) laterJobs(ctx context.Context, child jobstore.Job, startedKeys map[string]bool) ([]*jidokav1.LaterJob, error) {
 	if child.Later.IsZero() {
 		return nil, nil
@@ -113,10 +102,6 @@ func (s *Server) laterJobs(ctx context.Context, child jobstore.Job, startedKeys 
 	return later, nil
 }
 
-// willNotStart says why a job of the child will never start, or is empty while
-// it may. The child starts that job when its pull request opens (on_pr) or
-// merges (on_merge).
-// owes says one of the child's linked jobs is still to start.
 func willNotStart(child jobstore.Job, when string, owes bool) string {
 	opened := child.PRNumber > 0
 	ended := child.State == jobs.Done || child.State == jobs.Failed || child.State == jobs.Cancelled
@@ -137,9 +122,6 @@ func willNotStart(child jobstore.Job, when string, owes bool) string {
 	return ""
 }
 
-// addChecks says how the checks of each open pull request stand, as the forge
-// tells within checksReadTimeout. One the forge does not answer for is left
-// without.
 func (s *Server) addChecks(ctx context.Context, records []jobstore.Job, views []*jidokav1.ChildJob) {
 	forges := s.state().forges
 	if forges == nil {
@@ -182,8 +164,6 @@ func checksSummary(checks []forge.Check) *jidokav1.ChecksSummary {
 	return summary
 }
 
-// gateTriggers are the jobs the trigger steps after the gate the job waits at
-// would start, as the gate's checkpoint holds them.
 func (s *Server) gateTriggers(ctx context.Context, record jobstore.Job) ([]*jidokav1.GateTrigger, error) {
 	if record.State != jobs.Waiting {
 		return nil, nil

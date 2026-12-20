@@ -36,8 +36,6 @@ export function TokensPage() {
   const loaded = Boolean(tokens.tokens);
   const loading = !loaded && !tokens.loadError;
 
-  // Closing the form or putting the secret away gives the focus back to New
-  // token, since the control the keyboard was on is gone.
   useEffect(() => {
     if (!refocus.current || creating) return;
     refocus.current = false;

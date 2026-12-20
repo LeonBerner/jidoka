@@ -45,8 +45,6 @@ func TestLinearProjectsAndTeamsMustNameConnectedRepositories(t *testing.T) {
 	}
 }
 
-// A repository added in Settings → Projects lives in the store, not in
-// config.yaml, and Linear may route issues to it all the same.
 func TestLinearMayNameARepositoryAddedInTheWebApp(t *testing.T) {
 	intake := linearIntake(t, "owner/jidoka", "owner/airtime")
 	if err := intake.FactoryStore.AddProject(t.Context(), "owner/slip", "octo"); err != nil {

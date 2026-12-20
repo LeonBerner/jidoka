@@ -1,21 +1,14 @@
 #!/bin/bash
-# Starts Jidoka in one container. The control plane runs as jidoka and owns
-# /data. The runner runs as root and reads its token from /data. It starts the
-# steps of each run as a step user of its own, jidoka-step-1 to jidoka-step-N
-# for N slots. A step user can read neither.
-#
 # When either process exits, the script stops the other and the container
-# exits, so Docker's restart policy starts both again. docs/docker.md describes
-# the variables.
+# exits, so Docker's restart policy starts both again.
 set -euo pipefail
 
 jidoka=/usr/local/bin/jidoka
 data=/data
 runner_config=/etc/jidoka/runner.yaml
 
-# The agents' credentials, each with the hosts that may receive it. The runner
-# keeps each one that is set, and a step sees a placeholder. Codex sends its
-# key to chatgpt.com as well as to the API.
+# The runner keeps each credential that is set, and a step sees a placeholder.
+# Codex sends its key to chatgpt.com as well as to the API.
 credentials=(CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY)
 declare -A credential_hosts=(
 	[CLAUDE_CODE_OAUTH_TOKEN]=api.anthropic.com
@@ -28,9 +21,6 @@ fail() {
 	exit 1
 }
 
-# step_variables sets variables to the names in JIDOKA_RUNNER_ENV. Each of
-# these names must be set, and a step gets its value. It sets kept to each
-# agent credential that is set and is not one of them.
 step_variables() {
 	local name names
 	variables=()
@@ -56,9 +46,6 @@ step_users() {
 	done
 }
 
-# acp_programs sets programs to the names in JIDOKA_RUNNER_ACP. These are the
-# programs that speak the Agent Client Protocol the runner offers. An image
-# built on this one installs them.
 acp_programs() {
 	local name names
 	programs=()
@@ -70,7 +57,6 @@ acp_programs() {
 	done
 }
 
-# A restarted container keeps the users it created before.
 create_step_users() {
 	local index id
 	for index in "${!users[@]}"; do
@@ -104,9 +90,8 @@ runner_yaml() {
 	esac
 }
 
-# control_plane_command sets as_jidoka to the command that runs jidoka as the
-# control plane's user, without the variables only the runner gets. It is one
-# command, so started in the background its PID is the control plane's.
+# control_plane_command is one command, so started in the background its PID
+# is the control plane's.
 control_plane_command() {
 	local name
 	as_jidoka=(env)
@@ -116,15 +101,12 @@ control_plane_command() {
 	as_jidoka+=(/usr/local/sbin/jidoka)
 }
 
-# runner_command sets as_runner to the command that runs jidoka as the runner,
-# as root, without JIDOKA_PROXY_SECRET. Only the control plane checks the
-# secret, and with it anyone could sign in as any member through the proxy.
+# The runner runs without JIDOKA_PROXY_SECRET. Only the control plane checks
+# the secret, and with it anyone could sign in as any member through the proxy.
 runner_command() {
 	as_runner=(env -u JIDOKA_PROXY_SECRET HOME=/root "$jidoka")
 }
 
-# A start that finds no runner token, the last file init writes,
-# runs it again, and init keeps the files that exist.
 prepare_data() {
 	chown jidoka:jidoka "$data"
 	chmod 0700 "$data"

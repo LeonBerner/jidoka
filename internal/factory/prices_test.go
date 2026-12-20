@@ -19,8 +19,6 @@ prices:
     output: 0
 `
 
-// prices.yaml is a source of the factory, so a run's snapshot holds it and a
-// reload never reprices a queued run.
 func TestPricesLoadIntoTheFactoryAndItsSources(t *testing.T) {
 	files := validFactory()
 	files["prices.yaml"] = pricesYAML

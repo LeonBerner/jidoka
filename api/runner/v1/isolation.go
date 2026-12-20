@@ -25,7 +25,7 @@ const (
 	IsolationMicroVM
 )
 
-// isolationNames names each level, weakest first, as YAML and the wire write it.
+// isolationNames lists each level weakest first.
 var isolationNames = [...]string{
 	IsolationNone:      "none",
 	IsolationProcess:   "process",

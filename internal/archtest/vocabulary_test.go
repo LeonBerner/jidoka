@@ -10,9 +10,6 @@ import (
 	"testing"
 )
 
-// allowedWords lists where the old names may stay. An ADR names the code it
-// replaced, and a changelog is a log of the past. Everything else says job or
-// pipeline.
 var allowedWords = []exemption{
 	{path: "docs/adr/0001-modular-monolith.md", line: "`internal/" + banned[0] + "s` owns", why: "the context names the package this ADR splits up"},
 	{path: "docs/adr/0001-modular-monolith.md", line: "`" + banned[0] + "s` decides part of", why: "the context names the package this ADR splits up"},
@@ -31,15 +28,11 @@ func TestTheOldNamesStayOutOfTheRepository(t *testing.T) {
 	}
 }
 
-// trackedFiles reads each file git tracks, by slash path from the module root.
-//
-// It also opens the git index. Go caches a passing test keyed on the files the
-// test opened. A file that is added or removed changes the index, but it changes
-// nothing else that the test opens. So without the index, a cached pass would
-// hide a new file with an old name in it.
+// trackedFiles also opens the git index. Go caches a passing test keyed on the files the test
+// opened, and only the index changes when a file is added or removed.
 func trackedFiles(t *testing.T) map[string][]byte {
 	t.Helper()
-	gitDir := strings.TrimSpace(git(t, "rev-parse", "--absolute-git-dir")) // a file named .git in a worktree
+	gitDir := strings.TrimSpace(git(t, "rev-parse", "--absolute-git-dir"))
 	if _, err := os.ReadFile(filepath.Join(gitDir, "index")); err != nil {
 		t.Fatalf("read the git index: %v", err)
 	}
@@ -50,7 +43,7 @@ func trackedFiles(t *testing.T) map[string][]byte {
 		}
 		content, err := os.ReadFile("../../" + name)
 		if errors.Is(err, fs.ErrNotExist) {
-			continue // tracked, but deleted in this working tree
+			continue
 		}
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)

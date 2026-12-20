@@ -41,7 +41,6 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 		if _, _, err := store.CompleteRun(ctx, completion, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
 			t.Fatalf("CompleteRun: %v", err)
 		}
-		// Rerun once to record a human touch, then settle into finalState.
 		if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
 			t.Fatalf("Rerun: %v", err)
 		}

@@ -119,7 +119,6 @@ func validateInitOptions(opts initOptions, handleChanged bool) (initOptions, err
 	return cleaned, nil
 }
 
-// The configuration and factory belong in git, and the state directory does not.
 func initializeJidoka(ctx context.Context, rawDirectory string, initOpts initOptions, output io.Writer) error {
 	directory, err := filepath.Abs(rawDirectory)
 	if err != nil {
@@ -278,8 +277,6 @@ func initConfigStepNote(opts initOptions) string {
 	}
 }
 
-// ignoreStateDirectory adds the state directory to .gitignore, so the database
-// and tokens are never committed with the configuration.
 func ignoreStateDirectory(directory string, output io.Writer) error {
 	path := filepath.Join(directory, gitignoreFile)
 	body, err := os.ReadFile(path)
@@ -303,8 +300,6 @@ func ignoreStateDirectory(directory string, output io.Writer) error {
 	return nil
 }
 
-// installFactory never replaces the team's files. It records the hashes of the
-// shipped ones in factory/manifest.yaml.
 func installFactory(directory string, output io.Writer) error {
 	factoryDir := filepath.Join(directory, starterFactory)
 	if err := ensureDirectory(factoryDir); err != nil {
@@ -333,7 +328,6 @@ func installFactory(directory string, output io.Writer) error {
 		if err := installFile(directory, installRel, body, output); err != nil {
 			return err
 		}
-		// Scripts are executable, so they can be run by hand too.
 		if strings.HasPrefix(rel, "scripts/") {
 			return os.Chmod(filepath.Join(directory, filepath.FromSlash(installRel)), 0o700)
 		}
@@ -413,8 +407,6 @@ func installFile(root, name string, body []byte, output io.Writer) error {
 	return nil
 }
 
-// ensureStateDirectory makes the state directory, or makes the one that is
-// already there private, since it holds the database and tokens.
 func ensureStateDirectory(path string, output io.Writer) error {
 	if err := ensureDirectory(path); err != nil {
 		return err

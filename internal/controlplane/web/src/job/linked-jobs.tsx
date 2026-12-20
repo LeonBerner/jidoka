@@ -76,7 +76,6 @@ function LinkedJob({ child, parentTitle, showRepo, depth }: { child: ChildJob; p
 export function LinkedJobs({ parentId, children, parentTitle, jobId = "", parentRepo = "" }: { parentId: string; children: ChildJob[]; parentTitle: string; jobId?: string; parentRepo?: string }) {
   if (!parentId && !children.length) return null;
   const count = workCount(children);
-  // Work across repositories names each job's repository, its own included.
   const showRepo = children.some(child => child.repo && child.repo !== parentRepo);
   return <section data-linked aria-labelledby="linked-jobs" className="flex min-w-0 flex-col gap-1">
     <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-2">

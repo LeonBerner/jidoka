@@ -10,37 +10,23 @@ import (
 	"syscall"
 )
 
-// HomeSeed is where a run's private home gets its logins from. The runner
-// copies from the user's real home once, before the first step and outside
-// any sandbox. Nothing is ever copied back, and no step gets the real home.
+// Nothing is ever copied back, and no step gets the real home.
 type HomeSeed struct {
 	From string
-	// Copy lists paths below From that are copied in as well as the login
-	// files every harness needs. Each is a regular file or a directory of
-	// them.
 	Copy []string
 }
 
-// loginFiles are the only files copied without being asked for, relative to
-// the home. A harness that keeps its login elsewhere has none here. Claude
-// Code and agy keep it in the macOS keychain, and take a token from the
-// runner's environment instead (docs/credentials.md).
+// Claude Code and agy keep their logins in the macOS keychain, and take a token
+// from the runner's environment instead (docs/credentials.md).
 var loginFiles = []string{
-	// Codex: $CODEX_HOME/auth.json, with CODEX_HOME defaulting to ~/.codex.
 	".codex/auth.json",
-	// Pi: <agent dir>/auth.json, with the agent directory defaulting to ~/.pi/agent.
 	".pi/agent/auth.json",
 }
 
-// maxSeedBytes caps what one run copies, so a path listed by mistake, such as
-// a whole library directory, fails fast instead of filling the disk.
 const maxSeedBytes = 64 << 20
 
-// seedHome copies the login files and the listed paths into home. A login
-// file that is missing is skipped, since a user has the harnesses they use. A
-// listed path that is missing is an error. seedHome refuses a symbolic link,
-// or anything that is neither a regular file nor a directory, at any depth.
-// The runner copies contents and never follows a link out of the home.
+// seedHome refuses a symbolic link, or anything that is neither a regular file
+// nor a directory, at any depth. It never follows a link out of the home.
 func seedHome(seed HomeSeed, home string) error {
 	from, err := filepath.EvalSymlinks(seed.From)
 	if err != nil {
@@ -63,8 +49,6 @@ func seedHome(seed HomeSeed, home string) error {
 	return nil
 }
 
-// copyFromHome copies from/relative to to/relative. Every part of the path
-// below from must be a real directory, and the last a file or directory.
 func copyFromHome(from, to, relative string, budget *int64) error {
 	source := from
 	var info os.FileInfo
@@ -110,10 +94,9 @@ func copyEntry(source, target string, info os.FileInfo, budget *int64) error {
 	}
 }
 
-// copyFile copies one file's contents. It opens source without following a
-// link and checks that it opened the file it looked at, so a swap in between
-// is refused. The copy is private to the run's user, and keeps only the
-// owner's execute bit, which skills' scripts need.
+// It opens source without following a link and checks that it opened the file
+// it looked at, so a swap in between is refused. The copy keeps only the owner's
+// execute bit, which skills' scripts need.
 func copyFile(source, target string, info os.FileInfo, budget *int64) error {
 	in, err := os.OpenFile(source, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {

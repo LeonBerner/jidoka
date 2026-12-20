@@ -244,8 +244,6 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 	}
 }
 
-// A run takes the automation's effort and advisor, replaces or clears the ones
-// it names, and drops both with their harness.
 func TestARunOverridesItsAutomationsEffortAndAdvisor(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	saved := harness.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
@@ -296,8 +294,6 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The first poll seeds the cursor. If the project is removed before the next
-	// due occurrence, the removal must block both scheduled polls and manual runs.
 	c.poll(t)
 	if removed, err := c.saved.RemoveProject(t.Context(), "owner/dynamic", func([]factory.Project) error { return nil }); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)
@@ -318,8 +314,6 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	}
 }
 
-// Each job an automation starts gets its budget, and its status shows both of
-// its budgets.
 func TestAnAutomationsJobsGetItsBudget(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	budget, daily := &runnerv1.Budget{Tokens: new(int64(300_000))}, &runnerv1.Budget{USD: new(20.0)}

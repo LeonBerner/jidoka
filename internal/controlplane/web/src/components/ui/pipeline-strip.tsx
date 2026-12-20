@@ -8,19 +8,12 @@ const edges: Partial<Record<AndonState, string>> = {
   running: "border-(--status-running)",
 };
 
-// The strip scrolls sideways before it ever widens the page.
 export function PipelineStrip({ label, className, children, ...props }: Omit<ComponentProps<"section">, "aria-label"> & { label: string }) {
   return <section data-pipeline aria-label={label} className={cn("relative min-w-0 overflow-x-auto", className)} {...props}>
     <ol className="flex w-max min-w-full items-stretch gap-2 p-px">{children}</ol>
   </section>;
 }
 
-// A node is a button when it opens something and a plain tile when it does not
-// (disabled). The other props are these:
-//   - edge colours the border for a step that stopped, waits or runs.
-//   - selected is the step whose dialog is open.
-//   - dashed is a step that did not run.
-// The rest of the props go to the list item, such as the step's data-state.
 export function PipelineNode({ glyph, name, nameClassName, meta, metaClassName, footer, label, edge, dashed = false, selected = false, popup, disabled = false, onClick, ...props }: Omit<ComponentProps<"li">, "className" | "onClick" | "children"> & {
   glyph: ReactNode;
   name: ReactNode;

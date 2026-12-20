@@ -23,9 +23,6 @@ func waitDeadline(t *testing.T) time.Time {
 	return time.Now().Add(10 * time.Minute)
 }
 
-// stateReached says whether a job in state reached want. It returns an
-// error when the job ended in another final state, since it will not
-// move again without a person.
 func stateReached(state, want jobs.State) (bool, error) {
 	if state == want {
 		return true, nil

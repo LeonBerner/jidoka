@@ -13,16 +13,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/metrics"
 )
 
-// requestBuckets reach from a read the database answers at once to a slow
-// call. The slow call waits on a forge, or it is an Exchange that waits for a
-// run.
 var requestBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
 
-// ingestBuckets reach from a commit to the seconds a busy database can hold
-// one back. docs/slo.md gives event delivery as a whole 3 s.
 var ingestBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
 
-// The kinds of stream a process holds open.
 const (
 	streamWatch  = "watch"
 	streamRunner = "runner"
@@ -30,14 +24,11 @@ const (
 
 var streamKinds = []string{streamWatch, streamRunner}
 
-// Outcomes of a batch of a run's events.
 const (
 	ingestStored  = "stored"
 	ingestRefused = "refused"
 )
 
-// served is what each control-plane process records of its own work, which
-// it reports whatever its role and whether it leads.
 type served struct {
 	requests metrics.Histogram
 	ingest   metrics.Histogram
@@ -90,7 +81,6 @@ func (s *served) leading(holds bool) {
 	s.leader.Set(metrics.Value{Value: value})
 }
 
-// counted counts the stream next serves as open while it runs.
 func (s *Server) counted(kind string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.served.streamOpened(kind, 1)
@@ -99,17 +89,13 @@ func (s *Server) counted(kind string, next http.Handler) http.Handler {
 	})
 }
 
-// procedure names a method as Connect does, such as
-// jidoka.v1.JobService/ListJobs. It comes from the contract, so a path can
-// never make a new one.
+// The name comes from the contract, so a request path cannot add a series.
 func procedure(method protoreflect.MethodDescriptor) string {
 	return string(method.Parent().FullName()) + "/" + string(method.Name())
 }
 
 type callCodeKey struct{}
 
-// callCode is where a call's Connect code is kept for timed to read. The
-// interceptor sets it, or the check that refuses the call before Connect.
 type callCode struct {
 	mu   sync.Mutex
 	code string
@@ -127,17 +113,12 @@ func (c *callCode) get() string {
 	return c.code
 }
 
-// refusedWith keeps the code a call is refused with before Connect sees it.
 func refusedWith(ctx context.Context, status int) {
 	if code, ok := ctx.Value(callCodeKey{}).(*callCode); ok {
 		code.set(connectCode(status).String())
 	}
 }
 
-// timed records how long a unary call took and the code it ended with. A
-// call that Connect refused before its handler ran has no code from the
-// handler and counts as unknown. An example is a call whose body does not
-// parse.
 func (s *Server) timed(method string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		code := &callCode{}
@@ -151,7 +132,6 @@ func (s *Server) timed(method string, next http.Handler) http.Handler {
 	})
 }
 
-// callCodes is the interceptor that tells timed a unary call's code.
 func callCodes() connect.Option {
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
@@ -168,9 +148,6 @@ func callCodes() connect.Option {
 	}))
 }
 
-// measurePool reports the database pool of this process. The figures are the
-// pool's own counts, read at each scrape without a query. DBOS keeps a pool
-// of its own, which they leave out.
 func measurePool(meter metrics.Meter, pool *sql.DB) {
 	if pool == nil {
 		return

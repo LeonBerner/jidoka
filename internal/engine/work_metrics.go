@@ -21,48 +21,31 @@ const (
 	maxRepositories = 200
 )
 
-// runBuckets reach from a run that fails at once to the longest run timeout.
 var runBuckets = []float64{10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 2 * 3600, 4 * 3600, 8 * 3600}
 
-// stepBuckets reach from a shell step that takes a second to an agent's hours.
 var stepBuckets = []float64{1, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 2 * 3600}
 
-// gateBuckets reach from a gate a person approves at once to one that waits
-// for days.
 var gateBuckets = []float64{60, 300, 900, 3600, 4 * 3600, 12 * 3600, 24 * 3600, 3 * 24 * 3600, 7 * 24 * 3600}
 
-// Reasons a run was retried, the reason label of jidoka_run_retries_total.
 var retryReasons = map[jobs.Failure]string{
 	jobs.RunnerLost: "runner_lost",
 	jobs.RunFailed:  "run_failed",
 	jobs.UsageLimit: "usage_limit",
 }
 
-// Reasons PR Steward sent a job to work again, the reason label of
-// jidoka_steward_runs_total.
 const (
 	stewardFailedCheck = "failed_check"
 	stewardConflict    = "conflict"
 	stewardReview      = "review"
 )
 
-// Outcomes of a gate a job stopped waiting at that no decision ended.
 const (
 	gateCancelled = "cancelled"
 	gateOther     = "other"
 )
 
-// workMetrics is what the engine records about the work as the jobs store
-// commits it:
-//   - each run that a runner held and that ended
-//   - its steps and the tokens its agents used
-//   - each retry
-//   - each run PR Steward sends to fix a pull request
-//   - each gate a job stops waiting at
-//
-// It is the store's jobstore.Observer, so it counts what any process commits.
-// That includes a gate that a person approves through the API. It never counts
-// a report the store refuses.
+// workMetrics is the store's jobstore.Observer, so it counts what any process
+// commits.
 type workMetrics struct {
 	runs      metrics.Histogram
 	ended     metrics.Counter
@@ -111,8 +94,6 @@ func measureWork(meter metrics.Meter) *workMetrics {
 	}
 }
 
-// RunEnded records a run a runner held that ended, its steps and its agents'
-// tokens.
 func (w *workMetrics) RunEnded(job jobstore.Job, run runstore.Run, stages []runnerv1.StageResult) {
 	pipeline, outcome := w.pipelines.Of(job.Agent), string(run.Status)
 	w.ended.Inc(pipeline, w.repos.Of(job.Repo), outcome)
@@ -140,8 +121,6 @@ func (w *workMetrics) RunEnded(job jobstore.Job, run runstore.Run, stages []runn
 	}
 }
 
-// stepOutcome is a step's state as its runner reported it, when it is one a
-// step ends in, and otherwise metrics.Other.
 func stepOutcome(state string) string {
 	switch runs.State(state) {
 	case runs.Succeeded, runs.Failed, runs.TimedOut, runs.Cancelled, runs.Waiting:
@@ -150,8 +129,6 @@ func stepOutcome(state string) string {
 	return metrics.Other
 }
 
-// Moved records what a job's move did: a retry, a run PR Steward sent, or
-// the end of a wait at a gate.
 func (w *workMetrics) Moved(stored jobstore.Job, next jobs.Job, now time.Time) {
 	pipeline, job := w.pipelines.Of(stored.Agent), stored.Job
 	for failure, reason := range retryReasons {
@@ -174,8 +151,6 @@ func (w *workMetrics) Moved(stored jobstore.Job, next jobs.Job, now time.Time) {
 	}
 }
 
-// gateOutcome is how a job's wait at a gate ended: the gate's decision, or a
-// cancel.
 func gateOutcome(next jobs.Job) string {
 	switch {
 	case next.Gate != nil && next.Gate.Decision != "":

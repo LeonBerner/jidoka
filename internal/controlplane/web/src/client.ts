@@ -1,6 +1,3 @@
-// The one Connect transport to the control plane's API. Every call the app makes
-// goes through it, by way of the query client in query.tsx. So the types it
-// reads are the ones generated from api/jidoka/v1.
 import { Code, ConnectError, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
@@ -27,8 +24,6 @@ export const transport: Transport = {
   unary: (...call) => connectTransport.unary(...call).catch(signedOutOnUnauthenticated),
 };
 
-// describeError gives the server's own words, without the "[code]" a Connect error
-// puts in front of them.
 export function describeError(failure: unknown): string {
   if (failure instanceof ConnectError) return failure.rawMessage;
   return failure instanceof Error ? failure.message : String(failure);

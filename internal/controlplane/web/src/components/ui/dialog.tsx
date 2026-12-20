@@ -3,10 +3,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn, focusRing } from "@/lib/utils";
 
-// A dialog is the last answer, after an edit in place. Focus goes back to
-// whatever had it when the dialog opened. That is the trigger. For a dialog
-// that a screen opens by state, it is the button that was pressed. Radix itself
-// only knows a trigger.
+// Focus goes back to whatever had it when the dialog opened. Radix itself only
+// knows a trigger.
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;

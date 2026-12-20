@@ -15,35 +15,17 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Agent is one agent file, factory/agents/<name>.md: YAML front matter that
-// picks the harness, model, effort and advisor, then the agent's prompt.
-//
-//	---
-//	harness: codex
-//	model: gpt-5-codex
-//	effort: high
-//	---
-//	Review the change on this branch...
 type Agent struct {
 	Name    string
 	Harness string
-	// Model is the model to ask for. Empty means the harness's default.
-	Model string
-	// Effort is how hard the model thinks, as one of the harness's levels,
-	// and Advisor a second model the agent may consult. Empty leaves each to
-	// the harness.
+	Model   string
 	Effort  string
 	Advisor string
-	// Program replaces the harness's program, such as a full path. The
-	// arguments stay the harness's own. Its key in the file is command.
-	// An acp agent's command is its program, then Args, split on spaces
-	// with no shell, and its Harness is acp:<the program's base name>.
+	// Program's key in the agent file is command.
 	Program string
 	Args    []string
 	Prompt  string
-	// Prices price what the agent spent when its harness reports no cost,
-	// and Budget is what the step it runs in may still spend. No agent file
-	// sets them: jidoka agent takes them from the run.
+	// No agent file sets Prices or Budget: jidoka agent takes them from the run.
 	Prices []runnerv1.Price
 	Budget *runnerv1.Budget
 }
@@ -106,16 +88,6 @@ func ParseAgent(name, body string) (Agent, error) {
 	return agent, nil
 }
 
-// Run runs the agent for one turn on system, its instructions, and prompt,
-// the task, and returns its exit code. An acp agent's program runs through
-// the ACP client.
-//
-// A harness with an ACP adapter runs through it when lookPath finds the
-// adapter and the agent file names no command. Otherwise the harness's
-// command line runs, with its output formatted. When usagePath is set, Run
-// records the agent in the step's usage file before it starts. The
-// record holds contextTokens, the caller's estimate of what it put into the
-// agent's context. When the agent ends, Run adds what the agent reported.
 func (a Agent) Run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error)) (int, error) {
 	return a.run(ctx, system, prompt, contextTokens, stdout, stderr, usagePath, lookPath, time.Now)
 }
@@ -159,7 +131,6 @@ func (a Agent) runTurn(ctx context.Context, spec Spec, system, prompt string, st
 	if adapter, ok := acpAdapters[a.Harness]; ok && a.Program == "" {
 		if program, err := lookPath(adapter.program); err == nil {
 			adapter.harness = a.Harness
-			// A harness's program has the harness's name.
 			executable, _ := lookPath(a.Harness)
 			return runACP(ctx, adapter, program, executable, turn, stdout, stderr, usagePath, a.Prices, meter, now)
 		}
@@ -168,8 +139,6 @@ func (a Agent) runTurn(ctx context.Context, spec Spec, system, prompt string, st
 	return run(ctx, spec.line.Format, args, env, strings.NewReader(stdin), stdout, stderr, usagePath, a.Prices, meter, now)
 }
 
-// command is the agent's argv, stdin and the environment it adds, for one
-// turn on its harness's own command line.
 func (a Agent) command(turn Request) ([]string, string, []string) {
 	spec, _ := lookup(a.Harness)
 	args, stdin := spec.line.Command(turn)

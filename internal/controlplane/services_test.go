@@ -32,8 +32,6 @@ func hasAll(t *testing.T, body string, want ...string) {
 	}
 }
 
-// The GitHub forge goes through gh, here fakegh: one call it answers and one
-// it fails.
 func TestAForgeCallIsTimedByTheForgesKindTheOperationAndTheOutcome(t *testing.T) {
 	f := metricsFixture(t)
 	repo := forge.RepoRef{Host: forge.GitHubHost, Owner: "owner", Name: "repo"}
@@ -59,8 +57,6 @@ func TestAForgeCallIsTimedByTheForgesKindTheOperationAndTheOutcome(t *testing.T)
 	}
 }
 
-// A Forgejo is named by its kind and never by the host config.yaml gives it,
-// and a reload measures the forges it makes too.
 func TestAForgeIsNamedByItsKindAndNeverItsHost(t *testing.T) {
 	f := metricsFixture(t)
 	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -79,7 +75,6 @@ func TestAForgeIsNamedByItsKindAndNeverItsHost(t *testing.T) {
 	}
 }
 
-// downTracker answers States and fails everything else.
 type downTracker struct{}
 
 var errTrackerDown = errors.New("tracker down")

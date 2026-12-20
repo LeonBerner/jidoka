@@ -12,7 +12,6 @@ var (
 	holds  = MergeGate{Decision: "human_review", Risk: "high"}
 )
 
-// judged ends a merge gate run with verdict, leaving the pull request open.
 func judged(t *testing.T, job Job, verdict MergeGate) Job {
 	t.Helper()
 	job, _ = decide(t, job, with(succeeded(runnerv1.OutcomeNoChange, "Judged it."), func(e *RunEnded) {
@@ -87,8 +86,6 @@ func TestWhatAPersonDoesWithAPullRequestSettlesItsVerdict(t *testing.T) {
 	}
 }
 
-// needsShipping reports an event only a job that waits to merge takes, which an
-// eval job never does.
 func needsShipping(event Event) bool {
 	switch event.(type) {
 	case ChecksSeen, StewardRequeue:
@@ -97,8 +94,6 @@ func needsShipping(event Event) bool {
 	return false
 }
 
-// The merge a person makes from Jidoka settles the verdict, so seeing that merge
-// on the forge counts nothing more.
 func TestAMergeFromJidokaCountsOnce(t *testing.T) {
 	job := judged(t, Job{State: Working, UpdatedAt: t0}, allows)
 	job, _ = decide(t, job, Merged{By: "ana", Number: 7, Head: "abc123"}, now)
@@ -108,8 +103,6 @@ func TestAMergeFromJidokaCountsOnce(t *testing.T) {
 	}
 }
 
-// Each verdict is counted, so a job a person sent back counts again for the
-// verdict its next change gets.
 func TestAJobCountsEveryVerdictAPersonAnswered(t *testing.T) {
 	job := judged(t, Job{State: Working, UpdatedAt: t0}, allows)
 	job, _ = decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "Rename it."}}}, now)
@@ -120,8 +113,6 @@ func TestAJobCountsEveryVerdictAPersonAnswered(t *testing.T) {
 	}
 }
 
-// A cancelled job's pull request stays open, so what happens to it later is
-// still an answer.
 func TestAVerdictOutlivesACancel(t *testing.T) {
 	job := judged(t, Job{State: Working, UpdatedAt: t0}, holds)
 	job, _ = decide(t, job, Cancel{By: "ana"}, now)

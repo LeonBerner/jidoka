@@ -1,6 +1,5 @@
-// Package forgejo is the Forgejo forge. It drives a Forgejo server through
-// its REST API with the bot account's access token. It is the only package
-// that knows Forgejo's states and error answers.
+// Package forgejo is the Forgejo forge, driven through its REST API with the
+// bot account's access token.
 package forgejo
 
 import (
@@ -19,17 +18,13 @@ import (
 )
 
 type Options struct {
-	// Host is the host name that repositories are named by.
-	Host string
-	// APIURL is the API root, such as https://git.example.com/api/v1.
+	Host   string
 	APIURL string
 	Token  string
 	// Handle is the bot account's login, which the token must belong to.
 	Handle string
 }
 
-// Forge is one Forgejo server. Runs' steps get the bot's own token, which
-// does not expire, and commit as the bot.
 type Forge struct {
 	options     Options
 	client      *client
@@ -92,7 +87,6 @@ func mergeState(found pull) forge.MergeState {
 	}
 }
 
-// Forgejo Actions and other CI report as commit statuses on the head commit.
 func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Check, error) {
 	statuses, err := f.client.headStatuses(ctx, repo, number)
 	if err != nil {
@@ -105,9 +99,8 @@ func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]f
 	return checks, nil
 }
 
-// checkState reads a commit status. A warning neither holds a merge nor
-// fails the job, like GitHub's neutral, and a state Jidoka does not know
-// reads as skipped.
+// A warning neither holds a merge nor fails the job, like GitHub's neutral, and
+// a state Jidoka does not know reads as skipped.
 func checkState(status string) forge.CheckState {
 	switch status {
 	case "success", "warning":
@@ -251,7 +244,6 @@ func (f *Forge) Parents(ctx context.Context, repo forge.RepoRef, sha string) ([]
 	return parents, nil
 }
 
-// The base holds the commit when the commit has nothing the base lacks.
 func (f *Forge) OnBase(ctx context.Context, repo forge.RepoRef, number int, sha string) (bool, error) {
 	found, err := f.client.pull(ctx, repo, number)
 	if err != nil {
@@ -270,8 +262,6 @@ func (f *Forge) OnBase(ctx context.Context, repo forge.RepoRef, number int, sha 
 	return *comparison.TotalCommits == 0, nil
 }
 
-// PullDiff reads the pull request's .diff, which Forgejo computes against the
-// merge base like the pull request's own Files tab.
 func (f *Forge) PullDiff(ctx context.Context, repo forge.RepoRef, number int) (string, error) {
 	diff, err := f.client.send(ctx, http.MethodGet, fmt.Sprintf("%s/pulls/%d.diff", repoPath(repo), number), nil, nil, "text/plain")
 	return string(diff), err
@@ -370,7 +360,6 @@ func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number i
 	return comments, nil
 }
 
-// ghostID is the ID Forgejo shows for an account that is gone.
 const ghostID = -1
 
 // Forgejo's own accounts, such as forgejo-actions, have a negative ID, which is
@@ -382,8 +371,7 @@ func (f *Forge) author(u user) forge.Account {
 	return forge.Account{ID: u.id(), Login: u.Login, Bot: u.ID < 0 || f.isBot(u.Login)}
 }
 
-// PullCommits are oldest first. Forgejo adds files and signature checks unless
-// asked not to.
+// Forgejo adds files and signature checks unless asked not to.
 func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
 	query := url.Values{"verification": {"false"}, "files": {"false"}}
 	found, err := list[commit](ctx, f.client, fmt.Sprintf("%s/pulls/%d/commits", repoPath(repo), number), query, 0, nil)
@@ -400,7 +388,6 @@ func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int)
 	return commits, nil
 }
 
-// Forgejo has no bot accounts, so only Jidoka's own login is one.
 func (f *Forge) isBot(login string) bool { return strings.EqualFold(login, f.options.Handle) }
 
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
@@ -490,7 +477,6 @@ func (f *Forge) StepToken(_ context.Context, _ forge.RepoRef, scope forge.TokenS
 	return f.options.Token, nil
 }
 
-// ReadToken is the bot's own token too.
 func (f *Forge) ReadToken(context.Context, []forge.RepoRef) (string, error) {
 	return f.options.Token, nil
 }

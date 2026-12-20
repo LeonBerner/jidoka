@@ -1,9 +1,5 @@
-// Package insights measures what Jidoka did: the figures the dashboard, the
-// ledger and each job's page show. It owns no table. It reads facts about jobs
-// from the jobs store and facts about runs from the runs store. Each store
-// answers about its own tables only. This package joins the facts by job ID. So
-// the jobs and the runs can change how they store things without this package
-// knowing.
+// Package insights measures what Jidoka did. It owns no table, and joins the
+// facts of the jobs store and the runs store by job ID.
 package insights
 
 import (
@@ -23,5 +19,4 @@ func New(jobs *jobstore.Store, runs *runstore.Store) *Insights {
 	return &Insights{jobs: jobs, runs: runs, now: time.Now}
 }
 
-// SetClock replaces the clock that decides which days are the last days.
 func (in *Insights) SetClock(now func() time.Time) { in.now = now }

@@ -28,8 +28,7 @@ type fakeGitHubOAuth struct {
 	user         map[string]any
 	emails       []map[string]any
 	lastVerifier string
-	// accounts are GitHub's users by login, as /users/<login> answers.
-	accounts map[string]int64
+	accounts     map[string]int64
 }
 
 func (fg *fakeGitHubOAuth) account(id int64, login string) {
@@ -114,7 +113,6 @@ func (fg *fakeGitHubOAuth) setIdentity(id int64, login, name, avatar string, ema
 	fg.accounts[strings.ToLower(login)] = id
 }
 
-// The cookie stages the invite for the next GitHub sign-in.
 func (of *oauthFixture) prepareInvite(t *testing.T, secret string) *http.Cookie {
 	t.Helper()
 	recorder := of.call(t, http.MethodPost, identityProcedure("PrepareInvite"), "", map[string]string{"token": secret})
@@ -150,11 +148,9 @@ func TestAnInviteNeedsItsLinkAndTheAccountItNamed(t *testing.T) {
 	if location := signIn(42, "alice", nil); location != "/#/sign-in?error=not_invited" {
 		t.Fatalf("alice signed in without her invite's link: %q", location)
 	}
-	// Someone else holds the login now, and has the link.
 	if location := signIn(99, "alice", of.prepareInvite(t, secret)); location != "/#/sign-in?error=not_invited" {
 		t.Fatalf("another account with the invited login redeemed the invite: %q", location)
 	}
-	// The invited account renamed itself, and still redeems it.
 	if location := signIn(42, "alice-renamed", of.prepareInvite(t, secret)); location != "/" {
 		t.Fatalf("the invited account could not redeem its invite: %q", location)
 	}
@@ -262,8 +258,6 @@ func TestFailClosedPublicStartupValidation(t *testing.T) {
 		t.Fatalf("explicit allow_token_only_public failed: %v", err)
 	}
 
-	// A public address must be HTTPS, or tokens and sessions cross the
-	// internet in the clear.
 	cfg.Server.PublicURL = "http://jidoka.example.com"
 	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "https://") {
 		t.Fatalf("a public http:// address started: %v", err)
@@ -314,8 +308,6 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("GetMe accounts = %v, want the github.com account signed in with", accounts)
 	}
 
-	// A workspace token may have the admin's name. Changing it leaves the admin's
-	// own session cookie alone.
 	if _, err := of.identity.CreateToken(t.Context(), "OctoCat", identity.RoleOperator); err != nil {
 		t.Fatal(err)
 	}
@@ -328,14 +320,10 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("OAuth admin RevokeToken touched cookie: status=%d cookies=%v", revRec.Code, revRec.Result().Cookies())
 	}
 
-	// The admin renamed their handle, and an attacker registered the old one
-	// under another github_id. The admin still signs in, by github_id, and the
-	// attacker does not: the bootstrap never arms again.
 	of.gh.setIdentity(101, "octo-new", "Octo Cat", "https://avatars.githubusercontent.com/u/101", []map[string]any{
 		{"email": "octo@example.com", "primary": true, "verified": true},
 	})
 	resp, adminCookie2 := of.doOAuthLogin(t, "//evil.example/steal", nil)
-	// Open redirect return_to="//evil.example/steal" must sanitize to "/".
 	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/" || adminCookie2 == nil {
 		t.Fatalf("renamed admin login / open redirect = %d loc=%q", resp.StatusCode, resp.Header.Get("Location"))
 	}
@@ -371,7 +359,6 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("prepare invite did not set the oauth cookie: %+v", prepCookie)
 	}
 
-	// Bob's copy of the invited email is unverified.
 	of.gh.setIdentity(202, "bob", "Bob", "https://avatars.githubusercontent.com/u/202", []map[string]any{
 		{"email": "alice@team.example", "primary": true, "verified": false},
 	})
@@ -410,7 +397,6 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	if rec := of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": otherID}, aliceCookie); rec.Code != http.StatusNotFound {
 		t.Fatalf("cross-user session revoke = %d, want 404", rec.Code)
 	}
-	// The session revoked is not the one in use, so the cookie stays.
 	revoked := of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": otherID}, adminCookie2)
 	if revoked.Code != http.StatusOK || findCookie(revoked.Result()) != nil {
 		t.Fatalf("own session revoke = %d, cookies = %v, want 200 and no cookie", revoked.Code, revoked.Result().Cookies())
@@ -477,8 +463,6 @@ func TestOAuthCallbackRejectsReplayAndStateMismatch(t *testing.T) {
 		}
 	}
 
-	// A wrong state also consumes the transaction, so a replay with the right one
-	// fails too.
 	badReq := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=c1&state=wrong-state", nil)
 	badReq.Host = "jidoka.example.com"
 	badReq.AddCookie(oauthC)
@@ -498,9 +482,6 @@ func TestOAuthCallbackRejectsReplayAndStateMismatch(t *testing.T) {
 	}
 }
 
-// GitHub sign-in stores a verified email with only A to Z lowered. So an
-// address written with a lookalike letter, such as the Kelvin sign, never
-// becomes the plain address another person holds.
 func TestGitHubSignInKeepsAnEmailsOtherLetters(t *testing.T) {
 	of := newOAuthFixture(t, "github-id:101")
 	of.gh.setIdentity(101, "OctoCat", "Octo Cat", "https://avatars.githubusercontent.com/u/101", []map[string]any{

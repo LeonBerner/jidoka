@@ -131,7 +131,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatalf("ApproveGate while working = %v, want jobs.ErrNotWaiting", err)
 	}
 
-	// A lost runner before the gate counts a retry.
 	claim0 := claimRun(t, store, job)
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working), nil, nil); err != nil {
 		t.Fatal(err)
@@ -353,7 +352,6 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 			t.Fatalf("second job for waiting schedule = (%+v, %v, %v), want existing %s", dup, created, err, first.ID)
 		}
 
-		// A pr_ready job on the same schedule cannot return to working on a reply while another waits.
 		prReq := request("sched:pr")
 		prReq.Source = "schedule:deploy-pr"
 		prJob, _, err := store.CreateJob(ctx, prReq)
@@ -491,8 +489,6 @@ func TestWaitingJobCountsOnTheBoard(t *testing.T) {
 	if page.Counts != wantCounts {
 		t.Fatalf("board counts = %+v, want %+v", page.Counts, wantCounts)
 	}
-	// The two finished jobs are the done and the failed one. The limit leaves the
-	// active jobs alone.
 	if page.DoneTotal == nil || *page.DoneTotal != 2 {
 		t.Fatalf("DoneTotal = %v, want 2", page.DoneTotal)
 	}

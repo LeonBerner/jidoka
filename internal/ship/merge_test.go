@@ -16,8 +16,6 @@ import (
 
 var testRepo = forge.RepoRef{Host: forge.GitHubHost, Owner: "o", Name: "r"}
 
-// An empty state means the branch has no pull request, and head defaults to
-// sha1.
 func stepForge(state forge.PRState, head string, comments ...forge.PRComment) *forgetest.Step {
 	if state == "" {
 		return &forgetest.Step{}
@@ -139,7 +137,6 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 	}
 }
 
-// Earlier reviews are told to the reviewer. They never stand in for the review.
 func TestMergeReadsNoEarlierReview(t *testing.T) {
 	for review, want := range map[string]string{
 		"": ErrNoReview.Error(),
@@ -219,8 +216,6 @@ func TestMergeFailsWhenGitHubCannotBeRead(t *testing.T) {
 	}
 }
 
-// The control plane applies the project's own auto-merge, so a step cannot merge
-// what the settings forbid.
 func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 	for _, test := range []struct {
 		autoMerge bool
@@ -242,7 +237,6 @@ func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 	}
 }
 
-// Only the runner can open a hand-off, and it opens one only for a merge step.
 func TestMergeWithoutAHandoffFails(t *testing.T) {
 	directory := control(t, accepted)
 	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/j_1", AutoMerge: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo})

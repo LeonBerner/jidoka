@@ -5,10 +5,8 @@ import { JobService, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 
 type JobDetails = { details: Map<string, GetJobResponse>; loading: Set<string> };
 
-// useJobDetails reads GetJob under the job page's key and with its structural
-// sharing. So a job opened from Home shows at once, and live.ts refreshes both
-// when it changes. A job whose read failed is in neither details nor
-// loading, so its row shows what the list already says.
+// useJobDetails reads GetJob under the job page's key, so a job opened from
+// Home shows at once.
 export function useJobDetails(ids: string[]): JobDetails {
   const transport = useTransport();
   const key = ids.join("\n");

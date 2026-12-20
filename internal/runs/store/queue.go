@@ -13,15 +13,12 @@ import (
 )
 
 type NewRun struct {
-	JobID   string
-	Harness string
-	// ResumeFromStep and CheckpointRunID say where the run starts, when it
-	// resumes an earlier run's checkpoint. Empty starts afresh.
+	JobID           string
+	Harness         string
 	ResumeFromStep  string
 	CheckpointRunID string
 	FactorySnapshot string
-	// Head makes the run a merge gate run, which judges this pull request
-	// head. Empty for every other run.
+	// Head makes the run a merge gate run, which judges this pull request head.
 	Head string
 	// QueueTimeout is how long the run may wait for a runner before it fails
 	// its job. Zero waits without limit.
@@ -60,7 +57,6 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 	return get(ctx, queries, id)
 }
 
-// Queued returns the oldest runs first.
 func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset int) ([]Run, error) {
 	wanted, err := names(harnesses)
 	if err != nil {
@@ -203,13 +199,10 @@ func (s *Store) StopForJob(ctx context.Context, tx *sql.Tx, jobID string, now ti
 type Queue struct {
 	Waiting int
 	Oldest  *time.Time
-	// Blocked is the waiting runs no online runner can take, because none
-	// has the harnesses, host labels or isolation they need. The control
-	// plane fills it in.
+	// The control plane fills in Blocked, not the store.
 	Blocked []HarnessWait
 }
 
-// Isolation is IsolationNone when the runs do not wait for it.
 type HarnessWait struct {
 	Harnesses []string
 	Labels    []string
@@ -237,7 +230,6 @@ type RunningRun struct {
 	Action        string
 }
 
-// Running returns the oldest runs first.
 func (s *Store) Running(ctx context.Context) ([]RunningRun, error) {
 	rows, err := s.pool.ListRunning(ctx, string(runs.Running))
 	if err != nil {
@@ -263,25 +255,19 @@ func (s *Store) Running(ctx context.Context) ([]RunningRun, error) {
 	return running, nil
 }
 
-// RunningOn implements fleet.Runs.
 func (s *Store) RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, error) {
 	running, err := s.bind(tx).CountRunningOn(ctx, sqlitedb.CountRunningOnParams{Runner: runner, Status: string(runs.Running)})
 	return int(running), err
 }
 
-// ActiveSnapshots lists hashes. The jobs store reports them to the factory's
-// prunes, with the snapshots its eval jobs keep.
 func (s *Store) ActiveSnapshots(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	return s.bind(tx).ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
 }
 
-// SetHome records the home repository a run gets, before its runner has it.
 func (s *Store) SetHome(ctx context.Context, runID string, home Home) error {
 	return s.pool.SetRunHome(ctx, sqlitedb.SetRunHomeParams{HomeRepo: home.Repo, HomeSha: home.SHA, ID: runID})
 }
 
-// FirstHome is the home repository the oldest of a job's runs that had one got,
-// or empty when none did.
 func (s *Store) FirstHome(ctx context.Context, jobID string) (Home, error) {
 	row, err := s.pool.GetFirstRunHome(ctx, jobID)
 	if errors.Is(err, sql.ErrNoRows) {

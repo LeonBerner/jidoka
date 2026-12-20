@@ -13,9 +13,7 @@ import (
 type testFilePattern struct {
 	name, folder string
 	script       bool
-	// tripwire says the tripwire reads the lines a change adds to such a
-	// file for tests it newly skips.
-	tripwire bool
+	tripwire     bool
 	// heldOut says an eval holds such a file out of its eval jobs. Their merge
 	// gate run copies it from the pull request of the job they replay
 	// (Holdout). An eval does not hold out a kind of file that also holds the
@@ -24,8 +22,6 @@ type testFilePattern struct {
 	heldOut bool
 }
 
-// testFilePatterns say what a test file is, once, for the tripwire and for an
-// eval's held-out tests.
 var testFilePatterns = []testFilePattern{
 	{name: "*_test.go", tripwire: true, heldOut: true},
 	{folder: "testdata", heldOut: true},

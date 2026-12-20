@@ -1,7 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// value is a share, 0 to 1. A share is not a state, so the bar is ink, never a
-// status hue.
+// value is a share, 0 to 1.
 export function Meter({ value, label, title, className }: { value: number; label: string; title?: string; className?: string }) {
   const share = Math.min(Math.max(value, 0), 1);
   return <span data-slot="meter" title={title} className={cn("inline-flex items-center justify-end gap-2 tabular-nums", className)}>

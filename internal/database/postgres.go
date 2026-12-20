@@ -53,9 +53,8 @@ func openPostgres(dsn string) (*DB, error) {
 	if err := requireVerifiedTLS(cfg); err != nil {
 		return nil, fmt.Errorf("postgres database URL (%s): %w", redacted, err)
 	}
-	// QueryExecModeExec uses unnamed extended-protocol statements, avoiding
-	// prepared-statement collisions behind PgBouncer/Neon transaction poolers
-	// while preserving typed BYTEA binding.
+	// Unnamed statements avoid prepared-statement collisions behind PgBouncer and
+	// Neon transaction poolers.
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 
 	db := stdlib.OpenDB(*cfg)
@@ -81,11 +80,8 @@ func openPostgres(dsn string) (*DB, error) {
 	return &DB{sql: db, engine: Postgres, postgres: cfg}, nil
 }
 
-// requireVerifiedTLS refuses a connection to a host on the network unless TLS
-// checks the server's certificate, as sslmode=verify-full or verify-ca do. A
-// Unix socket or a loopback address never leaves the machine, so it may go
-// without. Every host is checked, including the fallbacks pgx tries next, which
-// is how sslmode=prefer and allow fall back to no TLS.
+// pgx also tries fallback hosts, which is how sslmode=prefer and allow fall back
+// to no TLS. So every host is checked.
 func requireVerifiedTLS(cfg *pgx.ConnConfig) error {
 	targets := []*pgconn.FallbackConfig{{Host: cfg.Host, TLSConfig: cfg.TLSConfig}}
 	targets = append(targets, cfg.Fallbacks...)

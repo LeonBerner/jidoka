@@ -5,9 +5,8 @@ import (
 	"time"
 )
 
-// Agreement counts how often the merge gate's verdict on a job's pull request
-// matched what a person then did with it. It leaves out a verdict no person
-// answered, such as one on a pull request Jidoka merged.
+// Agreement leaves out a verdict that no person answered, such as one on a pull
+// request that Jidoka merged.
 type Agreement struct {
 	// Agreed counts the verdicts a person bore out: they merged what it would
 	// merge, or changed or closed what it held.
@@ -19,11 +18,9 @@ type Agreement struct {
 	TooStrict int
 }
 
-// answer is what a person did with a pull request the merge gate judged.
 type answer int
 
 const (
-	// noAnswer leaves the verdict waiting for one.
 	noAnswer answer = iota
 	// neverAnswered ends the wait with nothing learned: Jidoka merged or
 	// changed the pull request, or nobody can tell who changed it.
@@ -32,9 +29,7 @@ const (
 	changedOrClosed
 )
 
-// agreement settles the verdict that job waits on when event answers it, and
-// starts the wait for the verdict a merge gate run ends with. One verdict waits
-// at a time, and the first answer settles it.
+// One verdict waits at a time, and the first answer settles it.
 func agreement(job, next Job, event Event, now time.Time) Job {
 	if job.MergeGateAt != nil {
 		given := answerTo(job, next, event)
@@ -57,8 +52,8 @@ func agreement(job, next Job, event Event, now time.Time) Job {
 	return next
 }
 
-// answerTo says what event tells of the verdict job waits on. A cancel answers
-// nothing: the pull request stays open, and what happens to it later does.
+// A cancel answers nothing: the pull request stays open, and what happens to it
+// later is the answer.
 func answerTo(job, next Job, event Event) answer {
 	if runsAgain(job, event) {
 		return changedOrClosed

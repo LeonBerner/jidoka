@@ -255,8 +255,6 @@ func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	}
 }
 
-// requiredInputPipelines are pipelines by the inputs they declare, each with
-// its default, or nil for an input a job must be given.
 var requiredInputPipelines = map[string]map[string]*string{
 	"default":  {"notes": new("")},
 	"optional": {"notes": new(""), "region": new("us-east-1")},
@@ -264,10 +262,6 @@ var requiredInputPipelines = map[string]map[string]*string{
 	"multi":    {"target": nil, "environment": nil, "notes": new("")},
 }
 
-// requiredInputCases are the pipelines github_issues could start, and the
-// required inputs Jidoka refuses each for, or none. An issue gives no inputs,
-// so the pipeline it starts may need none. The pipeline is
-// github_issues.pipeline, or server.default_pipeline when that is empty.
 var requiredInputCases = []struct {
 	name                      string
 	pipeline, defaultPipeline string
@@ -308,15 +302,12 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 		if pollerErr == nil || !strings.Contains(pollerErr.Error(), "github_issues.pipeline") || !strings.Contains(pollerErr.Error(), test.refused) {
 			t.Errorf("%s: githubIssuesPoller = %v, want it to say %s", test.name, pollerErr, test.refused)
 		}
-		// New refuses a default pipeline for being one before github_issues looks at it.
 		if newErr == nil || !strings.Contains(newErr.Error(), test.refused) || (test.pipeline != "" && !strings.Contains(newErr.Error(), "github_issues.pipeline")) {
 			t.Errorf("%s: New = %v, want it to say %s", test.name, newErr, test.refused)
 		}
 	}
 }
 
-// A reload refuses each pipeline githubIssuesPoller refuses, and the one that
-// is on stays on. So does a factory that gives the pipeline on a required input.
 func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
 	rf := newReloadFixture(t)
@@ -357,7 +348,6 @@ func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 		}
 	}
 
-	// The default pipeline, which is on, gains a required input.
 	rf.writeConfig(t, "github_issues: {}\n")
 	writePipeline("default", map[string]*string{"env": nil})
 	if status, _, message := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(message, `"default" declares required inputs (env)`) {
@@ -384,19 +374,16 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	if poller == nil {
 		t.Fatal("expected active githubIssues poller")
 	}
-	// The engine tells the trackers that are on, so a reload that turns one on reaches it.
 	if got := rf.server.engine.Trackers(); len(got) != 1 || got[0] != poller.Tracker {
 		t.Fatalf("the engine's trackers = %v, want the github issues tracker", got)
 	}
 
-	// Swap only the tracker implementation so we can drive Poll directly against the live poller.
 	recorder := &fakeTracker{}
 	poller.Tracker = recorder
 	if err := poller.Poll(t.Context()); err != nil {
 		t.Fatalf("initial poll: %v", err)
 	}
 
-	// An admin, whom GitHub is not asked about, labels the issues.
 	if _, err := rf.server.identity.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "583231", Login: "octocat"}, "github-id:583231", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -434,8 +421,6 @@ steps:
 	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
 		t.Fatalf("factory reload failed: %d %q", status, errMsg)
 	}
-	// Poller pointer stays the same because github_issues config did not change,
-	// yet its live Intake lookup must immediately see spec-and-build.
 	if got := rf.server.state().githubIssues; got != poller {
 		t.Fatal("expected same poller instance when only factory pipelines changed")
 	}

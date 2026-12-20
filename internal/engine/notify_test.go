@@ -38,7 +38,6 @@ type webhookSpy struct {
 	mu     sync.Mutex
 	posts  []recordedPost
 	status int
-	// onPost, when set, runs after a post is recorded and before the server answers.
 	onPost func()
 }
 
@@ -96,7 +95,6 @@ func deliverOn(t *testing.T, e *Engine, ctx context.Context) {
 	}
 }
 
-// notices are the webhook messages a job's outbox holds, delivered or not, oldest first.
 func notices(t *testing.T, e *Engine, jobID string) []jobstore.Notice {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
@@ -117,7 +115,6 @@ func notices(t *testing.T, e *Engine, jobID string) []jobstore.Notice {
 	return notices
 }
 
-// newPrivateJob is a job whose request no notification may carry.
 func newPrivateJob(t *testing.T, e *Engine, title string) jobstore.Job {
 	t.Helper()
 	return newJob(t, e, jobstore.NewJob{Title: title, Body: "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()"})
@@ -481,7 +478,6 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 			t.Fatalf("row = %+v", row)
 		}
 
-		// Not due yet, so another pass posts nothing. Once due, it posts again.
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 1 {
 			t.Fatalf("posts = %d before the retry is due, want 1", len(posts))

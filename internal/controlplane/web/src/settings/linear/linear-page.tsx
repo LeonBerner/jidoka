@@ -21,7 +21,6 @@ function LinearSkeleton() {
   </div>;
 }
 
-// The page is read only: config.yaml and the environment set it.
 export function LinearPage() {
   const query = useQuery(SetupService.method.getLinearSettings);
   const { retry, retrying } = useRetry(query.refetch);

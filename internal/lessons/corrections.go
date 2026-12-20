@@ -11,19 +11,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// maxQuote caps a quote, so one long comment cannot crowd out the rest.
 const maxQuote = 2000
 
-// JobFacts is what Jidoka knows of one merged job, beside what its forge
-// says.
 type JobFacts struct {
 	JobID    string
 	Repo     string
 	PRURL    string
 	MergedAt time.Time
 	Replies  []Note
-	// Runs are the job's runs, oldest first, without its merge gate runs,
-	// which judge a change and make none.
+	// Runs are oldest first, without the merge gate runs.
 	Runs        []Run
 	StewardRuns int
 }
@@ -36,19 +32,11 @@ type Note struct {
 
 type Run struct {
 	QueuedAt time.Time
-	// Failed names the step a failed run failed at, with its error.
-	Failed string
+	Failed   string
 }
 
-// Corrections is the evidence one merged job gives. A comment or reply counts
-// only when a commit or a run followed it before the merge. So a remark that
-// changed nothing counts for nothing. A person's own commit on the branch
-// counts as it is.
-//
-// Bots, Jidoka's own account and people who may not start jobs count for
-// nothing. Replies count without asking mayStart, because only someone who
-// may start jobs can reply to one. The runs' struggle, when they had any, is
-// one more piece of evidence.
+// Corrections asks mayStart only about comments, because only someone who may
+// start jobs can reply to one.
 func Corrections(job JobFacts, comments []forge.ReviewComment, commits []forge.Commit, mayStart func(login string) bool) []Evidence {
 	followed := func(at time.Time) bool {
 		changed := func(then time.Time) bool { return then.After(at) && !then.After(job.MergedAt) }
@@ -105,7 +93,6 @@ func Corrections(job JobFacts, comments []forge.ReviewComment, commits []forge.C
 	return found
 }
 
-// struggled is empty when the job's runs went through nothing worth saying.
 func struggled(job JobFacts) string {
 	var lines []string
 	for _, run := range job.Runs {

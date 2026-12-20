@@ -49,16 +49,13 @@ type RunOverrides struct {
 type Schedule struct {
 	Store        *jobstore.Store
 	FactoryStore *factory.Store
-	// MayStart reports whether the user with that ID may start jobs now. An
-	// automation saved in the web app starts jobs on its schedule only while the
-	// user it acts for may.
-	MayStart    func(ctx context.Context, userID string) (bool, error)
-	Intake      *Intake
-	Automations []factory.Automation
-	Log         io.Writer
-	Interval    time.Duration
-	now         func() time.Time
-	mu          sync.RWMutex
+	MayStart     func(ctx context.Context, userID string) (bool, error)
+	Intake       *Intake
+	Automations  []factory.Automation
+	Log          io.Writer
+	Interval     time.Duration
+	now          func() time.Time
+	mu           sync.RWMutex
 }
 
 func (s *Schedule) SetAutomations(automations []factory.Automation) {
@@ -86,9 +83,7 @@ func (s *Schedule) HasFileAutomation(name string) bool {
 
 type resolvedAutomation struct {
 	factory.Automation
-	editable bool
-	// createdBy is the ID of the user a saved automation acts for, who saved it
-	// last, and empty for one that acts for no one.
+	editable  bool
 	createdBy string
 }
 
@@ -183,9 +178,6 @@ func (s *Schedule) base(ctx context.Context, automation factory.Automation) (tim
 	return s.Store.Cursor(ctx, scheduleCursor, automation.Name)
 }
 
-// Poll starts a job for each scheduled automation that is due. Manual-only
-// automations (Cron == nil) and paused ones are skipped. An automation whose
-// last job is still active starts nothing, and stays due until it ends.
 func (s *Schedule) Poll(ctx context.Context) error {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
@@ -207,8 +199,6 @@ func (s *Schedule) Poll(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-// paused reports whether an automation's schedule starts no jobs, because the
-// user it acts for may not start them now.
 func (s *Schedule) paused(ctx context.Context, automation resolvedAutomation) (bool, error) {
 	if automation.createdBy == "" {
 		return false, nil
@@ -238,9 +228,6 @@ func (s *Schedule) poll(ctx context.Context, automation resolvedAutomation) erro
 	return err
 }
 
-// actsFor is who the automation's scheduled jobs act for. That is whoever saved
-// it last, or the operator for an automation in the factory's files. It is also
-// the operator for one saved with a token made on the host.
 func (a resolvedAutomation) actsFor() jobs.ActsFor {
 	if a.createdBy == "" {
 		return jobs.ActsForOperator
@@ -336,9 +323,7 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	})
 }
 
-// Overrides apply to this run only, which acts for actsFor, who by is. If the
-// automation's last job is still active, RunNow returns that job. The bool
-// reports whether this call created one.
+// If the automation's last job is still active, RunNow returns that job.
 func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.ActsFor, overrides RunOverrides) (jobstore.Job, bool, error) {
 	automation, err := s.Automation(ctx, name)
 	if err != nil {
@@ -347,7 +332,6 @@ func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.Act
 	return s.create(ctx, automation, by, actsFor, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
 }
 
-// Automation is the automation with that name, from a file or saved.
 func (s *Schedule) Automation(ctx context.Context, name string) (factory.Automation, error) {
 	all, err := s.allAutomations(ctx)
 	if err != nil {
@@ -373,22 +357,18 @@ type AutomationStatus struct {
 	Agent      string `json:"agent"`
 	Pipeline   string `json:"pipeline"`
 	harness.Override
-	RunsOn   []string          `json:"runs_on,omitempty"`
-	Vars     map[string]string `json:"vars,omitempty"`
-	Schedule string            `json:"schedule"`
-	Timezone string            `json:"timezone"`
-	NextDue  *time.Time        `json:"next_due,omitempty"`
-	Prompt   string            `json:"prompt"`
-	Editable bool              `json:"editable"`
-	// CreatedBy is the ID of the user a saved automation acts for.
-	CreatedBy string `json:"created_by,omitempty"`
-	// Paused says the schedule starts no jobs while that user may not start
-	// them. A paused automation has no NextDue.
-	Paused  bool     `json:"paused,omitempty"`
-	LastJob *LastJob `json:"last_job,omitempty"`
-	// Budget and DailyBudget are as on factory.Automation.
-	Budget      *runnerv1.Budget `json:"budget,omitempty"`
-	DailyBudget *runnerv1.Budget `json:"daily_budget,omitempty"`
+	RunsOn      []string          `json:"runs_on,omitempty"`
+	Vars        map[string]string `json:"vars,omitempty"`
+	Schedule    string            `json:"schedule"`
+	Timezone    string            `json:"timezone"`
+	NextDue     *time.Time        `json:"next_due,omitempty"`
+	Prompt      string            `json:"prompt"`
+	Editable    bool              `json:"editable"`
+	CreatedBy   string            `json:"created_by,omitempty"`
+	Paused      bool              `json:"paused,omitempty"`
+	LastJob     *LastJob          `json:"last_job,omitempty"`
+	Budget      *runnerv1.Budget  `json:"budget,omitempty"`
+	DailyBudget *runnerv1.Budget  `json:"daily_budget,omitempty"`
 }
 
 func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {

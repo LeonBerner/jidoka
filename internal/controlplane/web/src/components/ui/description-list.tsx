@@ -5,10 +5,6 @@ type Layout = "columns" | "inline" | "rows";
 
 const LayoutContext = createContext<Layout>("columns");
 
-// The inline layout sets each term over its value and lets the facts wrap in a
-// row. It is for the facts under a job's title, which an operator scans across
-// instead of down. The rows layout rules each fact off from the next, for a
-// page of settings whose values carry a hint each.
 export function DescriptionList({ label, layout = "columns", className, ...props }: Omit<ComponentProps<"dl">, "aria-label"> & { label: string; layout?: Layout }) {
   return <LayoutContext.Provider value={layout}>
     <dl

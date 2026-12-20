@@ -24,23 +24,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// fakeHosts is a model API and a forge on one HTTPS address, which this
-// process's SSL_CERT_FILE trusts.
 type fakeHosts struct {
-	address string
-	// keys is each key the model API was sent, and tokens each password the
-	// forge was.
-	keys, tokens chan string
-	repository   string
-	// home is acme/home, which only homeToken reads and nobody writes to. It does
-	// nothing on repository.
+	address          string
+	keys, tokens     chan string
+	repository       string
 	home, homeCommit string
-	// projects are acme/storefront, acme/payments and acme/secret, by name. One
-	// token, projectsToken, reads the first two and nothing else, nobody writes to
-	// them, and no token of a run reads acme/secret.
-	projects map[string]string
-	// answered, when set, runs after the model API reads a key.
-	answered func()
+	projects         map[string]string
+	answered         func()
 }
 
 func newFakeHosts(t *testing.T) *fakeHosts {
@@ -86,7 +76,6 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 		}
 		fmt.Fprintf(w, "you sent %s", r.Header.Get("X-Api-Key"))
 	})
-	// readOnly serves a repository to the one token that reads it, and to no push.
 	readOnly := func(name, token string) {
 		mux.HandleFunc("/acme/"+name+".git/", func(w http.ResponseWriter, r *http.Request) {
 			_, password, ok := r.BasicAuth()
@@ -143,13 +132,9 @@ func newFakeHosts(t *testing.T) *fakeHosts {
 const (
 	homeToken     = "home-token-81be"
 	projectsToken = "projects-token-3c7a"
-	// agentToken reads owner/repo and pushes nothing, as the token the control
-	// plane makes for a run's agents does.
-	agentToken = "agent-token-6e91"
+	agentToken    = "agent-token-6e91"
 )
 
-// The kinds of runner that keep credentials from their steps. A Kubernetes
-// runner gives its to the step (SECURITY.md).
 var keepers = map[string]func(t *testing.T, runnerConfig config.Runner) Executor{
 	"local": func(t *testing.T, runnerConfig config.Runner) Executor {
 		local, err := NewLocal(runnerConfig, io.Discard)
@@ -191,7 +176,6 @@ func TestStepsUseCredentialsTheyCannotRead(t *testing.T) {
 				}
 			}
 			save(firstKey)
-			// The key changes after its first use.
 			hosts.answered = func() { save(secondKey) }
 			executor := build(t, config.Runner{DataDirectory: data, Slots: 1, Credentials: []config.Credential{{Name: "MODEL_KEY", Hosts: []string{hosts.address}, File: keyFile}}})
 			// The fake hosts are on a loopback address, which a container
@@ -276,9 +260,6 @@ func printedBySteps(t *testing.T, data, runID string) map[string]string {
 	return printed
 }
 
-// A run that came with a forge token starts each step with a new one from the
-// control plane. It keeps the one it has when the control plane has none to
-// give.
 func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 	hosts := newFakeHosts(t)
 	asked := 0
@@ -312,8 +293,6 @@ func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 	}
 }
 
-// A step starts only when the control plane says the job may go on. So a step
-// that it refuses never runs, with or without a token of its own.
 func TestAStepTheControlPlaneRefusesDoesNotRun(t *testing.T) {
 	asked := 0
 	refresh := connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, func(context.Context, *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
@@ -335,7 +314,6 @@ func TestAStepTheControlPlaneRefusesDoesNotRun(t *testing.T) {
 	}
 }
 
-// The setup check runs without the control plane, so it asks for no leave.
 func TestTheCheckAsksTheControlPlaneNothing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
 		t.Errorf("the check called %s", request.URL.Path)
@@ -354,7 +332,6 @@ func TestTheCheckAsksTheControlPlaneNothing(t *testing.T) {
 	}
 }
 
-// No answer is asked for again, and then is a refusal too.
 func TestAStepWaitsForAnAnswerAndThenDoesNotStart(t *testing.T) {
 	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("the forge is down"))
 	waits := []time.Duration{time.Millisecond, time.Millisecond}
@@ -395,9 +372,6 @@ func TestARunnerThatCannotReadACredentialDoesNotStart(t *testing.T) {
 	}
 }
 
-// Every runner kind gives a run two tokens the forge tells apart. Steps clone the
-// home repository, push to the job's own and cannot push to the home. Neither
-// token shows in what they print.
 func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 	const token = "forge-token-5d20"
 	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
@@ -448,11 +422,6 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 	}
 }
 
-// Every runner kind lets a run in a home repository read the private projects
-// that name it, with the one token their owner has. Steps clone two of
-// them and can push to neither. They get no credential for a third repository of
-// the same owner that does not name the home. The steps are told which they may
-// read and which were left out, and the token shows in nothing they print.
 func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
 	const token = "forge-token-5d20"
 	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
@@ -509,9 +478,6 @@ for name in storefront payments; do if git push "` + at + `$name.git" HEAD:refs/
 	}
 }
 
-// A linked job reads the branch of a sibling whose pull request is open with
-// the token that reads the sibling's project. It cannot push to it. Steps are
-// told of the sibling.
 func TestALinkedJobReadsASiblingsBranchAndCannotPushToIt(t *testing.T) {
 	const branch = "jidoka/j_00112233445566aa"
 	hosts := newFakeHosts(t)
@@ -553,8 +519,6 @@ echo "told $JIDOKA_SIBLINGS"`},
 	}
 }
 
-// A refreshed token to read the home goes to the proxy, as the run's own does.
-// One the control plane leaves out stays as it was.
 func TestTheProxySendsTheFreshTokenForTheHome(t *testing.T) {
 	hosts := newFakeHosts(t)
 	asked := 0
@@ -577,14 +541,10 @@ func TestTheProxySendsTheFreshTokenForTheHome(t *testing.T) {
 	}
 }
 
-// An agent: step gets the token that only reads, so the forge refuses its push
-// by any means, and it can still fetch. The steps around it keep the
-// token that writes, as jidoka push needs.
 func TestAnAgentReadsTheRepositoryAndCannotPushToIt(t *testing.T) {
 	const token = "forge-token-5d20"
 	hosts := newFakeHosts(t)
 	data := t.TempDir()
-	// The agent is what jidoka agent would start: it fetches, then tries to push.
 	agent := filepath.Join(t.TempDir(), "jidoka")
 	if err := os.WriteFile(agent, []byte("#!/bin/sh\nexport NO_PROXY= no_proxy=\ngit fetch --quiet origin main && echo fetched\nif git push origin HEAD:refs/heads/by-agent 2>&1; then echo \"the agent pushed\"; exit 1; fi\n"), 0o700); err != nil {
 		t.Fatal(err)

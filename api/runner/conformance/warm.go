@@ -8,9 +8,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// The cases of warm workspaces. Each sends setups without a repository, so a
-// runner builds a warm workspace from its setup alone.
-
 // startWarm starts the runner, and skips the case unless its hello says
 // warm_workspaces: "The control plane sets a run's `warm` only for such a
 // runner."
@@ -37,8 +34,6 @@ func (c *check) expect(what string, completion runnerv1.Completion, want runnerv
 	}
 }
 
-// warmRun is a run of steps with no repository that starts from the warm
-// workspace setup leaves under key.
 func warmRun(key, setup string, steps ...runnerv1.Step) runnerv1.RunRequest {
 	run := newRun(steps...)
 	run.Repository = ""
@@ -52,8 +47,6 @@ func newWarmKey() string {
 	return hex.EncodeToString(random)
 }
 
-// countSetup counts its builds in the home and leaves ready in the
-// workspace.
 const countSetup = `echo 1 >> "$HOME/count"; touch ready`
 
 // "A run with `warm` starts from a copy of the warm workspace for `key`",

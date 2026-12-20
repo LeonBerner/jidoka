@@ -20,12 +20,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// A run carries agents/, prompts/ and scripts/ up to 4 MiB together, so a
-// StartEval request, which carries a whole factory, gets twice that.
+// A run carries up to 4 MiB of agents/, prompts/ and scripts/, and a StartEval
+// request carries a whole factory.
 const maxEvalRequestBytes = 8 << 20
 
-// role is the part of the control plane the process runs. Only a process that
-// runs all of it tries its own factory directory, as only it can reload one.
 type evalAPI struct {
 	server *Server
 	role   Role
@@ -44,7 +42,6 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 		if files, err = a.candidateOnDisk(request.Msg); err != nil {
 			return nil, err
 		}
-		// The files are the control plane's own, so the caller cannot fix them in the request.
 		invalid = connect.CodeFailedPrecondition
 	}
 	candidate, err := s.engine.Candidate(files)
@@ -79,8 +76,6 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 	return connect.NewResponse(response), nil
 }
 
-// The files on disk differ from the loaded factory's by the changes not yet
-// reloaded.
 func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string]string, error) {
 	if len(request.FactoryFiles) > 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send factory_files or set candidate_on_disk, not both"))
@@ -214,7 +209,6 @@ var (
 	}
 )
 
-// evalMessage is an eval without its rows.
 func evalMessage(report insights.EvalReport) *jidokav1.Eval {
 	totals := func(side insights.EvalTotals) *jidokav1.EvalTotals {
 		return &jidokav1.EvalTotals{

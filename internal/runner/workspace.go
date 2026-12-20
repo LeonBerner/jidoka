@@ -42,76 +42,43 @@ type WorkspaceOptions struct {
 	Request     runnerv1.RunRequest
 	Root        string
 	GitHubToken string
-	// AgentToken is what the run's agents get in place of GitHubToken, which
-	// only reads, or empty when they keep GitHubToken.
-	AgentToken string
-	// ReadTokens is what steps read each repository in Request.Read with, in its
-	// order.
-	ReadTokens []string
-	// Environment is the base environment: the allowlist, the runner's env and
-	// the placeholders of its credentials.
+	AgentToken  string
+	ReadTokens  []string
 	Environment []string
-	// Access, when set, is how the steps reach HTTPS hosts through the runner's
-	// egress proxy, which puts the credentials in.
-	Access *egress.Access
-	// SecretNames are the variables of Environment whose values run output
-	// and reports never show, besides the forge token.
+	Access      *egress.Access
 	SecretNames []string
-	// Home is the steps' home, private to the run unless SharedHome.
-	Home string
-	// SharedHome says Home is the user's own, as in a login run without the
-	// sandbox. The runner then writes no login into it, so the user's own
-	// Codex login stays as it is.
+	Home        string
+	// With SharedHome, the runner writes no login into Home, so the user's own Codex
+	// login stays as it is.
 	SharedHome bool
-	// Seed, when set, copies the user's logins into Home before any step runs.
-	Seed *HomeSeed
+	Seed       *HomeSeed
 	// Jidoka is the program steps run as jidoka. Empty is this process's own
 	// executable.
 	Jidoka string
 }
 
-// Workspace is an empty directory, the control directory beside it and the
-// complete environment of the steps. The control directory holds prompt.md,
-// the factory's agents/, prompts/ and scripts/, and bin/, which holds only
-// jidoka. A step can leave result.md there. bin/ and then scripts/ come first
-// on PATH, so a step runs jidoka and a script by name. It is outside the
-// workspace, so a clone into the workspace never commits it.
+// The control directory is outside the workspace, so a clone into the workspace
+// never commits it.
 type Workspace struct {
 	Directory   string
 	Control     string
 	Environment []string
-	// SecretNames are the variables whose values run output and reports
-	// never show: the forge tokens' and WorkspaceOptions.SecretNames.
 	SecretNames []string
-	// ReadOnly are the paths in the control directory a sandbox must keep
-	// steps from changing: the factory's files and bin/. A step that could
-	// change them could stand in for jidoka merge or the merge gate.
+	// A step that could change these paths could stand in for jidoka merge or the
+	// merge gate.
 	ReadOnly []string
-	// Sandbox, when set, confines every step.
-	Sandbox Sandbox
-	// User, when set, is the OS user every step and the git on the workspace
-	// run as. It must own the run's directory: see Chown.
+	Sandbox  Sandbox
+	// User must own the run's directory: see Chown.
 	User *syscall.Credential
-	// RefreshToken, when set, gets the run a new token for its repository,
-	// which the egress proxy then sends. It runs before each step, so no step
-	// outlives the hour a GitHub App token lasts. The control plane first checks
-	// that whoever the job acts for may still write to the repository. A step
-	// that it returns an error for does not run.
+	// RefreshToken runs before each step, so no step outlives the hour a GitHub App
+	// token lasts. A step that it returns an error for does not run.
 	RefreshToken func(ctx context.Context) error
-	// Protect, when set, is the sandbox with more paths in the control directory
-	// that steps cannot change. The clones of the repositories the run may read
-	// are such paths after a step makes them.
-	Protect func(paths []string) Sandbox
-	// Secrets, when set, are the values the egress proxy sent for the run,
-	// which run output and reports never show.
-	Secrets func() []string
-	Owners  *OwnerRecord
-	// Warm says how the run's workspace started, in the line its first step
-	// shows first (WarmStart.Line), or is empty.
-	Warm string
+	Protect      func(paths []string) Sandbox
+	Secrets      func() []string
+	Owners       *OwnerRecord
+	Warm         string
 }
 
-// Nothing is cloned: checking out a repository is a step like any other.
 func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	request := options.Request
 	if err := os.MkdirAll(options.Home, 0o700); err != nil {
@@ -170,10 +137,9 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	return workspace, nil
 }
 
-// Chown gives path, and everything below it, to user. It changes no link's
-// target, and does nothing when user is nil. It works deepest first. So a
-// directory stays the runner's until all it holds is given away. Once user
-// owns a directory, its steps could swap what is inside for a link.
+// Chown works deepest first, so a directory stays the runner's until all it
+// holds is given away. Once user owns a directory, its steps could swap what is
+// inside for a link.
 func Chown(path string, user *syscall.Credential) error {
 	if user == nil {
 		return nil
@@ -193,11 +159,8 @@ func Chown(path string, user *syscall.Credential) error {
 	return nil
 }
 
-// RemoveAll removes path and all it holds, as os.RemoveAll does. It also
-// removes what a step left in a directory it made read-only, as Go's module
-// cache does.
-// It makes each directory below path writable first, through a root no link
-// leads out of, so it changes the mode of nothing outside path.
+// RemoveAll makes each directory below path writable first, through a root no
+// link leads out of, so it changes the mode of nothing outside path.
 func RemoveAll(path string) error {
 	if os.RemoveAll(path) == nil {
 		return nil
@@ -234,9 +197,6 @@ func writeFiles(control string, files map[string]string) error {
 	return nil
 }
 
-// linkJidoka makes bin/jidoka in the control directory run jidoka, or this
-// process's own executable when jidoka is empty. So a step runs the real
-// jidoka whether or not it is installed on PATH.
 func linkJidoka(control, jidoka string) error {
 	if jidoka == "" {
 		executable, err := os.Executable()
@@ -252,10 +212,8 @@ func linkJidoka(control, jidoka string) error {
 	return os.Symlink(jidoka, filepath.Join(bin, "jidoka"))
 }
 
-// withScriptsOnPath puts bin/ and then the factory's scripts first on PATH.
-// bin/ holds only jidoka, so no script and no PATH entry a step can write
-// stands in for it. When a key is listed twice, a process sees the last
-// value.
+// bin/ holds only jidoka, so no script and no PATH entry a step can write stands
+// in for it.
 func withScriptsOnPath(environment []string, control string) []string {
 	path := defaultPath
 	for _, entry := range environment {
@@ -391,10 +349,6 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	return environment, nil
 }
 
-// readEnvironment is what the credential helper needs to read each repository in
-// request.Read, with tokens in the same order. It also holds the variables that
-// tell steps where the home repository is. They also tell which projects a run
-// in their home may read, and which were left out.
 func readEnvironment(request runnerv1.RunRequest, tokens []string, control string) ([]forgeauth.Readable, []string, error) {
 	if len(tokens) != len(request.Read) {
 		return nil, nil, fmt.Errorf("%d tokens for the %d repositories the run may read", len(tokens), len(request.Read))
@@ -432,9 +386,8 @@ func readEnvironment(request runnerv1.RunRequest, tokens []string, control strin
 	return read, told, nil
 }
 
-// siblingsEnvironment is the value of SiblingsEnv: the request's siblings as
-// JSON, or empty when it has none. Set even then, over any value of the
-// runner's own, since jidoka checkout --read --branch trusts it.
+// The value is set even when it is empty, over any value of the runner's own,
+// since jidoka checkout --read --branch trusts it.
 func siblingsEnvironment(siblings []runnerv1.Sibling) (string, error) {
 	if len(siblings) == 0 {
 		return "", nil
@@ -451,10 +404,8 @@ func siblingsEnvironment(siblings []runnerv1.Sibling) (string, error) {
 	return string(encoded), err
 }
 
-// protectClones has the sandbox keep later steps from changing two kinds of
-// clone. These are each clone that a step made of a repository the run may
-// read, and each clone of a sibling's branch. jidoka checkout renames a
-// clone into place whole, so one that is there is finished.
+// jidoka checkout renames a clone into place whole, so a clone that is there is
+// finished.
 func (w *Workspace) protectClones(read []runnerv1.ReadRepository, siblings []runnerv1.Sibling) {
 	if w.Protect == nil {
 		return
@@ -480,10 +431,6 @@ func (w *Workspace) protectClones(read []runnerv1.ReadRepository, siblings []run
 	}
 }
 
-// RunSteps runs the steps of a request in order in a prepared workspace. Each
-// step is a new process, and only the workspace carries over. The run ends at
-// the first step that exits non-zero or times out. No step can wait for a
-// person. The run timeout covers all steps together.
 func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Workspace, dataDirectory string) RunResult {
 	if !runnerv1.ValidRunID(request.RunID) {
 		return RunResult{State: StateFailed, Error: fmt.Sprintf("invalid run ID %q", request.RunID)}
@@ -504,8 +451,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	log.opening = workspace.Warm
 
 	output := RunResult{State: StateSucceeded}
-	// secrets are every secret a step got or the egress proxy sent for it, the
-	// forge tokens included, which the run's report never shows.
 	secrets := workspace.secretValues()
 	results := make([]runnerv1.StageResult, len(request.Steps))
 	for index, step := range request.Steps {
@@ -670,7 +615,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		var result Result
 		var shipped *runnerv1.Ship
 		err := refused
-		// A run that ended while it asked ends as runStep says.
 		if refused == nil || ctx.Err() != nil {
 			result, shipped, err = runStep(ctx, request, step, spend.left(step), merges, workspace, dataDirectory, log, time.Until(deadline), stderr)
 		}
@@ -685,7 +629,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		limit := stepUsage(workspace.Control, entry)
 		reviews.stepEnded(step.Name)
 		if over := spend.add(step, entry); over != nil && (result.State == StateSucceeded || result.State == StateFailed) {
-			// Whatever way the step ended, what it spent ends the run.
 			result.State, entry.State = StateFailed, string(StateFailed)
 			err = errors.New(overBudgetError(*over))
 			output.OverBudget = over
@@ -696,7 +639,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			if err != nil {
 				entry.Error = err.Error()
 			}
-			// A failed step's own last word on stderr is usually why it failed.
 			if said := stderr.String(); said != "" && result.State == StateFailed {
 				entry.Error = strings.TrimPrefix(entry.Error+": "+said, ": ")
 			}
@@ -712,8 +654,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				if request.HeadSHA == "" && canCheckpointStep(request.Steps, index) {
 					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name, linkedJobFiles(request.Steps)...)
 					if cpErr != nil {
-						// The workspace is deleted after the run, so without a
-						// checkpoint every earlier step's work is gone.
 						entry.Error = strings.TrimPrefix(entry.Error+"; no checkpoint saved, so this run cannot resume: "+cpErr.Error(), "; ")
 					}
 					output.Checkpoint = cp
@@ -781,16 +721,6 @@ func (w Workspace) secretValues() []string {
 	return values
 }
 
-// maskResult masks secrets in what a run reports to people. These are:
-//   - its error and each step's error
-//   - its summary and its gate details
-//   - a lessons pass's groups
-//   - what its agent wrote in its route and its check cause
-//   - its held-out tests' command and output
-//   - why its push was held
-//
-// It also drops a usage limit that names a secret. Its reviews come masked
-// from reviewLog.report, which cuts them too.
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
@@ -831,11 +761,6 @@ func maskResult(result *RunResult, secrets []string) {
 	}
 }
 
-// stepOverrideEnvironment builds a step's environment from the workspace base.
-// It replaces any inherited JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT,
-// JIDOKA_ADVISOR or TRACEPARENT with the step's own, or omits them when
-// unset. TRACEPARENT is the step's span in its job's trace, so a tool that
-// traces itself joins it.
 func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	own := []struct{ name, value string }{
 		{"JIDOKA_HARNESS", step.Harness},
@@ -861,17 +786,13 @@ func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	return env
 }
 
-// agentStep reports whether a step's whole command is jidoka agent <name>, as
-// a pipeline's agent: step is. Other steps may call jidoka agent too, but also
-// push or open a pull request, which needs the forge token. There jidoka agent
-// gives its agent the token that only reads.
+// Other steps may call jidoka agent too, but also push or open a pull request,
+// which needs the forge token.
 func agentStep(run string) bool {
 	words := strings.Fields(run)
 	return len(words) == 3 && words[0] == "jidoka" && words[1] == "agent"
 }
 
-// runStep runs one command step. A merge step, whose whole command is jidoka
-// merge, also returns the pull request it handed over, if any.
 func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Step, budget *runnerv1.Budget, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *runnerv1.Ship, error) {
 	if remaining <= 0 {
 		return Result{State: StateTimedOut}, nil, errors.New("the run timed out before this step started")
@@ -950,8 +871,6 @@ const (
 	lastLineShown = 300
 )
 
-// lastLine keeps the end of what a step writes, so a failed step's error can
-// carry the last line it wrote.
 type lastLine struct {
 	mu   sync.Mutex
 	tail []byte
@@ -967,8 +886,7 @@ func (l *lastLine) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// String is the last line that is not blank, or "" when there is none. A long
-// line keeps its end, where a message usually says what went wrong.
+// A long line keeps its end, where a message usually says what went wrong.
 func (l *lastLine) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

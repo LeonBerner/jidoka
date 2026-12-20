@@ -35,8 +35,8 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	}
 }
 
-// ENG-132: a run cancelled while running is only told to stop at its next
-// heartbeat. Running the job again before then must not revive it.
+// ENG-132: a cancelled run stops only at its next heartbeat, so a rerun before
+// then must not revive it.
 func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:cancel-rerun")
@@ -140,8 +140,6 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	}
 }
 
-// issueJobs makes job A, ended as failed, and job B on the same issue in state
-// held, or on another issue when other is set.
 func issueJobs(t *testing.T, store *Store, held jobs.State, other bool) (a, b Job) {
 	t.Helper()
 	first := request("api:issue-a")
