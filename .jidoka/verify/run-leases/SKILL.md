@@ -7,7 +7,7 @@ covers:
   - internal/engine/leases.go
   - internal/engine/advance.go#queueRun
   - internal/engine/engine.go#advance
-  - internal/engine/engine.go#Assign
+  - internal/engine/assign.go#AssignMany
   - internal/engine/credentials.go#Heartbeat
   - internal/engine/engine.go#Complete
   - internal/engine/retry.go#defaultRetry
@@ -16,8 +16,9 @@ covers:
   - internal/controlplane/runner_protocol.go#complete
   - internal/jobs/store/run.go#AwaitsRun
   - internal/jobs/store/run.go#QueueRun
-  - internal/jobs/store/run.go#ClaimRun
+  - internal/jobs/store/run.go#ClaimRuns
   - internal/jobs/store/run.go#claim
+  - internal/jobs/store/run.go#claimOne
   - internal/jobs/store/run.go#RenewLease
   - internal/jobs/store/run.go#CompleteRun
   - internal/jobs/store/run.go#ExpireLease
@@ -38,7 +39,7 @@ covers:
   - internal/runs/store/complete.go#Finish
   - internal/runs/store/jobs.go#ActiveCount
   - internal/runs/store/queries/shared.sql
-sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
+sync_commit: 34d916bd33d3174eee56f01ac57f203bbb66a5a1
 ---
 
 # Run leases
@@ -70,7 +71,7 @@ explores 140,702 distinct states in about 7 seconds with two workers.
   used its retries.
 - **Two runners never hold the same run.** A runner holds a run while the run is running and was
   handed to it (`runs.runner`). `OneRunnerPerRun` says the control plane hands a run to one runner
-  at most, ever: a claim takes a run only while it is queued (`ClaimRun`'s `AND status = 'queued'`),
+  at most, ever: a claim takes a run only while it is queued (`runs.Claim`'s `AND status = 'queued'`),
   and no run is queued again. `OnlyTheHolderIsHeard` says it renews a lease or records a completion
   only for the runner that holds the run: `Server.ownedRun` checks the runner, and `LockRunning`
   checks that the run is running. So a runner whose run was ended as lost, because it crashed or
@@ -111,7 +112,10 @@ explores 140,702 distinct states in about 7 seconds with two workers.
   left out: it restarts the count at the run that is going, as `NewTurn` restarts it at the next.
   A cancel comes only while the job works: a cancel in review or at a gate ends a turn with no run,
   as a settled turn does.
-- **A project's cap never holds a claim back.** `ClaimRun` passes over a run of a job that holds
+- **A claim takes one run.** `ClaimRuns` claims several in one transaction, but each of a
+  different job, each under its own job's lock and through the same `runs.Claim`, so for the one
+  job the model has, a batch claim is a claim.
+- **A project's cap never holds a claim back.** `ClaimRuns` passes over a run of a job that holds
   no place while its project's places are taken, and the run stays queued. The model lets every
   claim through, so it covers every order the cap allows, and each property is an invariant, which
   holds on any subset of those orders.

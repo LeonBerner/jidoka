@@ -94,19 +94,35 @@ var claimPage = 50
 // ClaimRun gives the oldest queued run for these harnesses that accept allows,
 // given the run and its job, to a runner, and marks waiting input as read by
 // it. A nil accept allows every run. It returns nil when no such run is queued.
+// It is ClaimRuns for one run.
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool, caps ProjectCaps) (*Claim, error) {
+	claims, err := s.ClaimRuns(ctx, runner, harnesses, leaseUntil, accept, caps, 1)
+	if err != nil || len(claims) == 0 {
+		return nil, err
+	}
+	return &claims[0], nil
+}
+
+// ClaimRuns gives a runner up to most of the oldest queued runs for these
+// harnesses that accept allows, given the run and its job, in one transaction,
+// and marks waiting input as read by each. A nil accept allows every run. It
+// returns none when no such run is queued, and may return fewer than most
+// while more are: the caller asks again for the rest.
 //
 // A run of a job that holds no place is claimed only while its project has a
 // free place under caps, and the job takes one. The places a project's jobs
 // hold are counted under a lock on them, so the claims of two of its jobs at
-// once never both take its last place.
+// once never both take its last place. A claim takes the places of at most one
+// project, since that is the one lock it waits for, so two claims never wait
+// for each other.
 //
-// Claims made at once take different runs. A claim locks the first job of the
-// page that no other transaction holds, so none waits behind another, and
-// whichever claim comes next takes a run it passed over. A run another claim
-// took after the page was read means the page is stale, so the claim reads the
-// queue again.
-func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool, caps ProjectCaps) (*Claim, error) {
-	if len(harnesses) == 0 {
+// Claims made at once take different runs. A claim locks the jobs of the page
+// that no other transaction holds, so none waits behind another, and whichever
+// claim comes next takes a run it passed over. A run another claim took after
+// the page was read is passed over too, and when the claim took none for that
+// reason the page is stale, so it reads the queue again.
+func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool, caps ProjectCaps, most int) ([]Claim, error) {
+	if len(harnesses) == 0 || most < 1 {
 		return nil, nil
 	}
 	// Page through the queue, so runs this runner cannot take never hide a
@@ -121,14 +137,14 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 		if err != nil {
 			return nil, err
 		}
-		claim, err := s.claimFrom(ctx, candidates, runner, leaseUntil, caps)
+		claims, err := s.claim(ctx, candidates, runner, leaseUntil, caps, most)
 		switch {
 		case errors.Is(err, errAllHeld):
 		case errors.Is(err, runstore.ErrContended):
 			offset = 0
 			continue
 		default:
-			return claim, err
+			return claims, err
 		}
 		if len(queued) < claimPage {
 			return nil, nil
@@ -167,85 +183,110 @@ func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func
 	return allowed, nil
 }
 
-// claimFrom gives runner the first of candidates it may take. When the
-// project of the one it locked has no free place, it leaves out that run and
-// the runs of the project's jobs that hold no place, and tries the rest.
-func (s *Store) claimFrom(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps) (*Claim, error) {
-	for {
-		claim, err := s.claim(ctx, candidates, runner, leaseUntil, caps)
-		var full projectFull
-		if !errors.As(err, &full) {
-			return claim, err
-		}
-		candidates = slices.DeleteFunc(candidates, func(c candidate) bool {
-			return c.job.ID == full.job || !c.job.HoldsPlace && strings.EqualFold(c.job.Repo, full.repo)
-		})
-	}
-}
-
 var errAllHeld = errors.New("every job held by another transaction")
 
-// claim gives runner the first of candidates whose job no other transaction
-// holds. It returns errAllHeld when there is none, projectFull when that job's
-// project has no free place for it, and runstore.ErrContended when the run it
-// locked is no longer queued.
-func (s *Store) claim(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps) (*Claim, error) {
-	if len(candidates) == 0 {
-		return nil, errAllHeld
-	}
-	ids := make([]string, len(candidates))
-	for i, c := range candidates {
-		ids[i] = c.run.JobID
-	}
-	var claim *Claim
+// claim gives runner up to most of candidates, in their order, whose jobs no
+// other transaction holds, in one transaction. It passes over a job whose
+// project has no free place, with the runs of that project's jobs that hold
+// no place, and a job that needs the places of another project than the one
+// it already counted. It returns errAllHeld when it claimed nothing, and
+// runstore.ErrContended when it claimed nothing because a run it locked was no
+// longer queued.
+func (s *Store) claim(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps, most int) ([]Claim, error) {
+	var claims []Claim
 	err := s.inTx(ctx, func(tx transaction) error {
-		// Global lock order: jobs FOR UPDATE, then the project's places, then runs.
-		locked, err := toJob(tx.LockJobToClaim(ctx, names(ids)))
-		if errors.Is(err, ErrNotFound) {
-			return errAllHeld
-		}
-		if err != nil {
-			return err
-		}
-		if err = makeRoom(ctx, tx, locked, caps); err != nil {
-			return err
-		}
-		candidate := candidates[slices.Index(ids, locked.ID)].run
-		now := s.now()
-		if err = s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
-			return err
-		}
-		tx.changed(candidate.JobID, candidate.ID)
-		// The job moves from queued to running, so it has changed, and takes one
-		// of its project's places. A job that is no longer working has not, and
-		// still hands over the run.
-		job, err := s.decide(ctx, tx, locked, jobs.RunStarted{Run: candidate.ID}, linked{}, now)
-		var illegal *jobs.IllegalError
-		if err != nil && !errors.As(err, &illegal) {
-			return err
-		}
-		// Every other run reads the whole log, and its entries name it. A merge gate
-		// run only judges the pull request, so a reply that waits stays unread, as
-		// jobs.Decide keeps it, and the job runs from its first step again after it.
-		if candidate.Kind == runstore.KindAgent && candidate.Head == "" {
-			if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
-				Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
-			}); err != nil {
+		claims = nil
+		left := slices.Clone(candidates)
+		counted, contended := "", false
+		for len(claims) < most && len(left) > 0 {
+			ids := make([]string, len(left))
+			for i, c := range left {
+				ids[i] = c.run.JobID
+			}
+			// Global lock order: jobs FOR UPDATE, then the project's places, then runs.
+			// Locking a job never waits, so a batch may lock one after a run.
+			locked, err := toJob(tx.LockJobToClaim(ctx, names(ids)))
+			if errors.Is(err, ErrNotFound) {
+				break
+			}
+			if err != nil {
 				return err
 			}
+			index := slices.Index(ids, locked.ID)
+			run := left[index].run
+			left = slices.Delete(left, index, index+1)
+			if _, capped := caps.Of(locked.Repo); capped && !locked.HoldsPlace {
+				if counted != "" && !strings.EqualFold(counted, locked.Repo) {
+					continue
+				}
+				err := makeRoom(ctx, tx, locked, caps)
+				var full projectFull
+				if errors.As(err, &full) {
+					left = slices.DeleteFunc(left, func(c candidate) bool {
+						return !c.job.HoldsPlace && strings.EqualFold(c.job.Repo, full.repo)
+					})
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				counted = locked.Repo
+			}
+			claim, err := s.claimOne(ctx, tx, locked, run, runner, leaseUntil)
+			if errors.Is(err, runstore.ErrContended) {
+				contended = true
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			claims = append(claims, claim)
 		}
-		run, err := s.runs.GetTx(ctx, tx.Tx, candidate.ID)
-		if err != nil {
-			return err
+		switch {
+		case len(claims) > 0:
+			return nil
+		case contended:
+			return runstore.ErrContended
 		}
-		entries, err := loadEntries(ctx, tx, candidate.JobID)
-		if err != nil {
-			return err
-		}
-		claim = &Claim{Run: run, Job: job, Entries: entries}
-		return nil
+		return errAllHeld
 	})
-	return claim, err
+	return claims, err
+}
+
+// claimOne gives runner candidate, a queued run of locked, a job tx holds.
+func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candidate runstore.Run, runner string, leaseUntil time.Time) (Claim, error) {
+	now := s.now()
+	if err := s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
+		return Claim{}, err
+	}
+	tx.changed(candidate.JobID, candidate.ID)
+	// The job moves from queued to running, so it has changed, and takes one
+	// of its project's places. A job that is no longer working has not, and
+	// still hands over the run.
+	job, err := s.decide(ctx, tx, locked, jobs.RunStarted{Run: candidate.ID}, linked{}, now)
+	var illegal *jobs.IllegalError
+	if err != nil && !errors.As(err, &illegal) {
+		return Claim{}, err
+	}
+	// Every other run reads the whole log, and its entries name it. A merge gate
+	// run only judges the pull request, so a reply that waits stays unread, as
+	// jobs.Decide keeps it, and the job runs from its first step again after it.
+	if candidate.Kind == runstore.KindAgent && candidate.Head == "" {
+		if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
+			Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
+		}); err != nil {
+			return Claim{}, err
+		}
+	}
+	run, err := s.runs.GetTx(ctx, tx.Tx, candidate.ID)
+	if err != nil {
+		return Claim{}, err
+	}
+	entries, err := loadEntries(ctx, tx, candidate.JobID)
+	if err != nil {
+		return Claim{}, err
+	}
+	return Claim{Run: run, Job: job, Entries: entries}, nil
 }
 
 // TimeOutQueue ends a queued run whose queue timeout passed by now before any

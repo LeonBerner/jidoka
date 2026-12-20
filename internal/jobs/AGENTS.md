@@ -89,10 +89,15 @@ A job's lifecycle, and the store that records it.
 - A job holds one of its project's places (`Job.HoldsPlace`) from the `RunStarted` of a claim
   until it leaves working and waiting, so its retries, its resume after a gate and its merge
   gate run belong to the place it took (`place_test.go`). A job that waits more than an hour for a
-  usage limit gives its place up, and its next claim takes one again. `ClaimRun` counts the places after it
+  usage limit gives its place up, and its next claim takes one again. `ClaimRuns` counts the places after it
   locks the job, under `LockPlaces`, so claims at once never take more than the cap
-  (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`), and `WaitsForPlace` makes the same test for
+  (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`,
+  `TestBatchClaimsAtOnceTakeEachRunOnceAndKeepTheCap`), and `WaitsForPlace` makes the same test for
   the job page (`places_test.go`).
+- `ClaimRuns` gives a runner several runs in one transaction. Locking a job never waits
+  (`SKIP LOCKED`), so the one lock a claim waits for is a project's places, and it takes those of
+  one project at most: two claims never wait for each other
+  (`TestAClaimTakesThePlacesOfOneProjectAtMost`). `ClaimRun` is `ClaimRuns` for one run.
 - Every accepted `Decide` returns exactly one `Append`, first, and the store writes it after the
   other effects, in the transaction that saves the job. `job_events` is append-only and each
   job's `seq` has no gap: the store appends only while it holds the job's row. The bodies and

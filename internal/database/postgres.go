@@ -19,7 +19,6 @@ const (
 	DatabaseMaxOpenConnsEnv = "DATABASE_MAX_OPEN_CONNS"
 
 	defaultPostgresMaxOpenConns    = 8
-	defaultPostgresMaxIdleConns    = 2
 	minPostgresMaxOpenConns        = 1
 	maxPostgresMaxOpenConns        = 100
 	defaultPostgresConnMaxIdleTime = 5 * time.Minute
@@ -60,8 +59,10 @@ func openPostgres(dsn string) (*DB, error) {
 
 	db := stdlib.OpenDB(*cfg)
 	db.SetMaxOpenConns(maxOpen)
-	maxIdle := min(defaultPostgresMaxIdleConns, maxOpen)
-	db.SetMaxIdleConns(maxIdle)
+	// A connection given back while every idle slot is full is closed, so under
+	// a burst a pool with fewer idle slots than open connections keeps opening
+	// new ones. Connections idle for long still close (ConnMaxIdleTime).
+	db.SetMaxIdleConns(maxOpen)
 	db.SetConnMaxIdleTime(defaultPostgresConnMaxIdleTime)
 	db.SetConnMaxLifetime(defaultPostgresConnMaxLifetime)
 
