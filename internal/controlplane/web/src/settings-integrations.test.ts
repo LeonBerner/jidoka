@@ -67,7 +67,7 @@ test("Manage and Turn on open the integration's page, or the guide to the settin
     ["Forgejo", "https://github.com/LeonBerner/jidoka/blob/main/docs/forgejo.md#set-it-up"],
     ["Linear", "#/settings/integrations/linear"],
     ["MCP", "#/settings/tokens"],
-    ["OpenTelemetry", "https://github.com/LeonBerner/jidoka/blob/main/docs/configuration.md#job-traces"],
+    ["OpenTelemetry", "https://github.com/LeonBerner/jidoka/blob/main/docs/monitoring.md#turn-on-job-traces"],
   ]);
 });
 

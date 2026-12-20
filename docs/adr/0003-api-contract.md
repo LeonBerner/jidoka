@@ -7,13 +7,13 @@
 ## Context
 
 [ADR 0001](0001-modular-monolith.md) says "one contract": `api/` defines the runner protocol
-and the public API once, and a generator writes the handlers, MCP tools and the TypeScript
-client from it. Today that is only true of the runner protocol.
+and the public API once. A generator writes the handlers, MCP tools and the TypeScript client
+from it. Today that is only true of the runner protocol.
 
 The public API is hand-written HTTP handlers in `internal/controlplane`, each with its own
 JSON shapes, and a hand-written `fetch` wrapper in the web app. The same actions exist as
 `/api/v1/tickets/*`, `/jidoka/jobs/*` and MCP tools. Nothing fails when a handler renames a
-field that the web app reads. The screen breaks at runtime. A table of `requireScope` calls in
+field that the web app reads. The screen breaks at run time. A table of `requireScope` calls in
 `server.go` decides which role can call a route, away from the route's types.
 
 ## Decision
@@ -40,11 +40,11 @@ Define the API in protobuf and serve it with Connect.
   ([ADR 0002](0002-no-backward-compatibility.md)). The runner wire routes, `/mcp`, the OAuth
   redirects and `/healthz` stay as they are.
 - **Reads are GET.** The control plane also serves a method with
-  `idempotency_level = NO_SIDE_EFFECTS` as a GET, and the web client uses it. So reads are
-  cacheable, and fixtures can key on the URL. Connect refuses a GET for any other method. So a
-  cookie-authenticated request that changes state is always a POST with a JSON body, which a
-  browser cannot send cross-origin without a preflight. The CSRF check in front of the API
-  stays.
+  `idempotency_level = NO_SIDE_EFFECTS` as a GET, and the web client uses it. Reads are
+  therefore cacheable, and fixtures can key on the URL.
+- **Writes are POST.** Connect refuses a GET for any other method. A cookie-authenticated
+  request that changes state is therefore always a POST with a JSON body. A browser cannot
+  send that cross-origin without a preflight. The CSRF check in front of the API stays.
 - **Errors.** Handlers return Connect errors with a code, such as `not_found` or
   `failed_precondition`. The web client turns `unauthenticated` into the signed-out state.
 - **Types.** Closed sets are enums, times are `google.protobuf.Timestamp`, and an integer

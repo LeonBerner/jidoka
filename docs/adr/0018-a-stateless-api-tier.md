@@ -16,7 +16,7 @@ Two parts of request handling held state in memory:
 - The limit on attempts to sign in was a token bucket per address in each process. With three
   replicas, an address got three buckets, so the limit tripled.
 - Each process caches the GitHub lookups behind `GetSetup` and the GitHub settings for 30
-  seconds. `AddProject` and `RemoveProject` clear the entries of their repository, but only in
+  seconds. `AddProject` and `RemoveProject` clear the entries of their repository, only in
   the process that served them.
 
 The rest of the state in memory does not change an answer. Sign-in, OAuth, sessions, invites
@@ -32,12 +32,12 @@ each process can get for itself.
   takes an attempt and records whether it was within the limit, so two replicas never both
   spend the last attempt. A full bucket is the same as no row, and the auth prune deletes it.
 - The GitHub lookup cache stays in each process. Every answer in it is at most 30 seconds old
-  on every replica, as it already was for a change made on GitHub. Each request reads the
-  projects that the cache answers for from the database. Clearing it after `AddProject` only makes the
-  next answer of the same replica fresh at once.
+  on every replica, as it already was for a change made on GitHub. Each request reads from the
+  database the projects that the cache answers for. When `AddProject` clears the cache, only the
+  next answer of the same replica becomes fresh at once.
 - `JIDOKA_E2E_API_REPLICAS=3` runs every e2e test that `startWith` builds on a fresh PostgreSQL
   database, as one `scheduler` and three `api` processes. A proxy in front of them sends each
-  request to the next replica in turn, over HTTP/2 without TLS, so the runner's stream goes
+  request to the next replica in turn. It speaks HTTP/2 without TLS, so the runner's stream goes
   through it. CI runs the whole suite in this mode in the PostgreSQL job.
 
 ## Consequences
@@ -51,4 +51,5 @@ each process can get for itself.
   `TestTheSignInLimitHoldsAcrossTheAPIProcesses` spreads sign-in attempts across the replicas.
   Both fail when someone reverts the fix that they prove.
 - A new piece of state in memory on the request path needs the same test: does a request to
-  another replica answer the same? If not, it belongs in the database.
+  another replica answer the same? If it does not, the state belongs in the database.
+

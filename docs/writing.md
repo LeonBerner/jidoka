@@ -56,8 +56,10 @@ comments. Text in the web app follows the [voice rules](design-system.md#voice) 
 - Do not use a numbered list for anything that is not steps. Use a bullet list for three or
   more options, conditions or facts of the same kind.
 - Put a warning before the step that it protects, not after it.
-- Use bold only for the term that a sentence defines, and for the label at the start of a list
-  item. Do not use bold for emphasis.
+- Do not use bold for emphasis. Use bold only for these:
+  - the term that a sentence defines
+  - the label at the start of a list item
+  - a label of the web app that the reader looks for, such as **New job**
 - Use a table for facts that have the same fields, such as settings with a type and a default.
 
 ## The shape of a page
@@ -115,6 +117,7 @@ after `implement`. `review` runs the shipped `review.sh` on a second model famil
 that a person writes. It fails on each of these in prose:
 
 - a semicolon, a dash, a contraction or a filler word
+- a sentence that starts with "So" or "But"
 - a sentence of more than 25 words
 - a paragraph or a list item of more than six sentences
 - a numbered step of more than three sentences

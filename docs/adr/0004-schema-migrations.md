@@ -33,25 +33,25 @@ history for both engines.
   goose holds a session advisory lock, so one replica migrates at a time.
 - **The baseline.** Version 32, `00032_schema.sql`, is the whole schema. On 2026-12-15 it
   replaced versions 1 to 32, and a dump of each engine's schema matched before and
-  after. It keeps the number of the last version that it replaced. So a database that
-  those versions built opens unchanged, and a fresh one gets the same schema in one step. The
-  next change is `00033`. A database at an older version has no upgrade path: delete
-  it and start fresh ([ADR 0002](0002-no-backward-compatibility.md)).
-  `Open` refuses a database whose version is past the newest migration that it has. A
-  newer Jidoka made that database, this build does not know its schema, and Jidoka never
-  migrates down.
+  after. It keeps the number of the last version that it replaced, so a database that
+  those versions built opens unchanged. A fresh database gets the same schema in one step.
+  The next change is `00033`.
+- **Old and new databases.** A database at an older version has no upgrade path: delete
+  it and start fresh ([ADR 0002](0002-no-backward-compatibility.md)). `Open` refuses a
+  database whose version is past the newest migration that it has. A newer Jidoka made that
+  database, and this build does not know its schema. Jidoka never migrates down.
 - **Adding a change.** Add `NNNNN_name.sql` to both folders, with `-- +goose Up`.
   Write no `Down` section: Jidoka never migrates down.
 
 ## Alternatives
 
 - **Atlas.** Atlas diffs a declared schema against a live database and plans the
-  change. That needs its CLI and a scratch database at development time, and its
+  change. Atlas needs its CLI and a scratch database at development time. Its
   declarative mode hides the SQL that a reviewer needs to read. Jidoka's changes are small
   and additive, so plain SQL files are enough.
 - **A hand-written runner.** That is what `postgres.go` was. goose already handles
-  version tracking, statement splitting and locking, so there is nothing to gain by
-  keeping our own.
+  version tracking, statement splitting and locking, so Jidoka gains nothing from a
+  runner of its own.
 
 ## Consequences
 

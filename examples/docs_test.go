@@ -158,9 +158,9 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	root := repoRoot(t)
 
-	raw, err := os.ReadFile(filepath.Join(root, "docs", "factory.md"))
+	raw, err := os.ReadFile(filepath.Join(root, "docs", "pipelines.md"))
 	if err != nil {
-		t.Fatalf("read docs/factory.md: %v", err)
+		t.Fatalf("read docs/pipelines.md: %v", err)
 	}
 	doc := string(raw)
 
@@ -448,15 +448,15 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		})
 	}
 
-	galleryDoc, err := os.ReadFile(filepath.Join(root, "docs", "pipelines.md"))
+	galleryDoc, err := os.ReadFile(filepath.Join(root, "docs", "recipes.md"))
 	if err != nil {
-		t.Fatalf("read docs/pipelines.md: %v", err)
+		t.Fatalf("read docs/recipes.md: %v", err)
 	}
 	docText := string(galleryDoc)
 	for _, path := range pipelineFiles {
 		ref := "../examples/pipelines/" + filepath.Base(path)
 		if !strings.Contains(docText, ref) {
-			t.Errorf("docs/pipelines.md does not link gallery pipeline %s", ref)
+			t.Errorf("docs/recipes.md does not link gallery pipeline %s", ref)
 		}
 	}
 }
@@ -465,7 +465,7 @@ func extractYAMLBlockAfterHeading(t *testing.T, doc, heading string) string {
 	t.Helper()
 	_, after, ok := strings.Cut(doc, heading)
 	if !ok {
-		t.Fatalf("heading %q not found in docs/factory.md", heading)
+		t.Fatalf("heading %q not found in docs/pipelines.md", heading)
 	}
 	_, block, ok := strings.Cut(after, "```yaml\n")
 	if !ok {

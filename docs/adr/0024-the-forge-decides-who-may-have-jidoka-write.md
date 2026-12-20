@@ -7,7 +7,7 @@
 
 Jidoka pushes, opens pull requests and merges with one account of its own, which can write to every
 repository it works on. A team member who could only read a repository could start a job there,
-approve its gate and merge its pull request. So Jidoka lent its write access to anyone on the team.
+approve its gate and merge its pull request. Jidoka lent its write access to anyone on the team.
 GitHub and Forgejo issues kept a second list of people, `allowed_users`, that nobody updated when
 someone lost access on the forge.
 
@@ -22,10 +22,10 @@ someone lost access on the forge.
 
 ## Decision
 
-- **Every job acts for someone** (`jobs.ActsFor`): a team member, an app whose labels are allowed,
-  a tracker whose users have no forge account, or the operator. It is an ID, never a login. A rerun
-  or a reply changes it to whoever asked. A comment on the pull request that has the job run again
-  does the same, and a linked job takes its parent's.
+- **Every job acts for someone** (`jobs.ActsFor`). That is a team member, an app whose labels are
+  allowed, a tracker whose users have no forge account, or the operator. It is an ID, never a
+  login. A rerun or a reply changes it to whoever asked. A comment on the pull request that has
+  the job run again does the same, and a linked job takes its parent's.
 - **One check, `access.Checker` in `internal/jobs/access`, answers for every path.** It fails
   closed: an unknown person, no linked account and no answer are refusals. The engine asks it in
   `Start` and `Signal`, which every job source and the API go through, so a new source cannot skip
@@ -36,8 +36,11 @@ someone lost access on the forge.
   - at each heartbeat
   - in `guardedPull` before a merge.
 - **Each RPC declares `(jidoka.v1.forge_permission)`** next to `(jidoka.v1.access)`. A test refuses
-  an RPC without one. It calls each RPC that writes as four members: one who can write, one who
-  cannot, one with no linked account, and one about whom the forge does not answer.
+  an RPC without one. The test calls each RPC that writes as four members:
+  - one who can write
+  - one who cannot
+  - one with no linked account
+  - one about whom the forge does not answer.
 - **A label covers what its sender read.** An issue whose text may have changed since starts
   nothing, unless its author can write too.
 - **Jidoka keeps the starter apart from who a job acts for.** The job's first event records the
@@ -63,7 +66,8 @@ someone lost access on the forge.
 - Forgejo does not say when an issue's text changed, so a label there starts a job only on an issue
   whose author can write.
 - While the forge is down, members start nothing and Jidoka merges nothing.
-- Docker and Kubernetes runners ask for no token between steps, so their runs stop at the next
-  heartbeat after a refusal, not before the next step.
+- Docker and Kubernetes runners ask for no token between steps. After a refusal, their runs stop
+  at the next heartbeat, not before the next step.
+
 - No job checks out someone else's pull request head. A job source that does must also check the
   head's author or the fork's owner with `Checker.MayWrite`.

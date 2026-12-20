@@ -1,6 +1,6 @@
 # Example Prometheus alert rules for Jidoka's control plane. They are an
 # example to adapt, not a part of Jidoka: nothing in Jidoka reads them.
-# docs/configuration.md#metrics lists the metrics they read.
+# docs/monitoring.md#metrics lists the metrics they read.
 #
 # The rules assume the scrape job is named jidoka, as in the example scrape
 # configuration in docs/configuration.md. Change job="jidoka" if yours differs.

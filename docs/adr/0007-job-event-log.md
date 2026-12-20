@@ -6,8 +6,8 @@
 
 ## Context
 
-A job's columns hold only its latest state. A second gate overwrites the first, a new merge
-gate judgment overwrites the old one, and running a job again lets go of its finished pull
+A job's columns hold only its latest state. A second gate overwrites the first, and a new merge
+gate judgment overwrites the old one. When a job runs again, it lets go of its finished pull
 request. Nothing records how a job got where it is, so the dashboard, an audit and a replay
 all have to guess.
 
@@ -28,19 +28,19 @@ transaction took the job's row `FOR UPDATE` before it decided. The primary
 key turns a missed lock into an error and never a gap or a duplicate. A sequence object
 would leave holes on rollback.
 
-A body records what the job columns overwrite. It leaves out text that already lives in
-`job_entries`: reports, comments and input bodies.
+A body records what a later change overwrites in the job columns. It leaves out text that already
+lives in `job_entries`: reports, comments and input bodies.
 
 ### Why `run_activity_events` stays a separate stream
 
 The log records decisions about a job. Run activity is evidence of a run. The runner assigns
-its sequence and the control plane replays it idempotently. It is high-volume raw step
-output, up to 128 KiB an event. It belongs to one run, and it has its own retention.
+its sequence, and the control plane replays it idempotently. It is raw step output in high
+volume, up to 128 KiB an event. It belongs to one run, and it has its own retention.
 In the job log, it would drown the decisions and tie two retention policies together.
 
 ### Versioning
 
-- Nothing updates or deletes a row, except when its whole job is deleted. (Amended by
+- Nothing updates or deletes a row, except when Jidoka deletes its whole job. (Amended by
   [ADR 0012](0012-retention-by-kind-of-data.md): its facts never change, and retention can empty
   its snapshot, which ADR 0009 added as the store's cache.)
 - A new optional field keeps the version. If you remove or rename a field, or change its

@@ -20,6 +20,10 @@ const (
 // words a language model reaches for when it has nothing exact to say.
 var filler = regexp.MustCompile(`(?i)\b(delve[sd]?|leverag(e|es|ed|ing)|robust(ly|ness)?|seamless(ly)?|utili[sz](e|es|ed|ing|ation)|meticulous(ly)?|intricate|tapestry|testament|pivotal|crucial(ly)?|additionally|furthermore|moreover|effortless(ly)?|in order to|it is worth noting|note that|this (section|document)|the following)\b`)
 
+// joiner matches a sentence that starts with "So" or "But" to join it to the
+// one before.
+var joiner = regexp.MustCompile(`^(\*\*[^*]*\*\*\s*)?(So|But)\b`)
+
 // contraction matches a contraction. A possessive such as "the job's" is not
 // one.
 var contraction = regexp.MustCompile(`(?i)\b(\w+n['’]t|(it|that|there|what|who|here|let)['’]s|\w+['’](re|ll|ve|d))\b`)
@@ -84,6 +88,9 @@ func checkProse(files map[string][]byte) []string {
 			for _, s := range p.sentences {
 				if n := len(strings.Fields(s.text)); n > maxWords {
 					add(file, s.line, "has a sentence of %d words, over %d (%s): split it", n, maxWords, abbreviate(s.text))
+				}
+				if m := joiner.FindStringSubmatch(s.text); m != nil {
+					add(file, s.line, "starts a sentence with %q (%s): join it to the sentence before, or say why in words", m[2], abbreviate(s.text))
 				}
 			}
 			switch n := len(p.sentences); {

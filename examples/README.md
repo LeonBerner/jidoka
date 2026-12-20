@@ -1,47 +1,59 @@
 # Examples
 
-`jidoka init [directory]` copies these files to the current directory, or the one named:
+These files are a working control plane, runner and factory to start from.
+`jidoka init [directory]` copies them to the current directory, or to the directory that you
+name. The `merge-policies/` and `pipelines/` folders hold templates and recipes that you copy by
+hand.
 
-- `config.yaml` configures the control plane.
-- `runner.yaml` configures a local runner.
-- `factory/agents/` holds the agents (`implement`, `fix-checks`, `review`, `revise`,
-  `publish`, and `merge-gate`). Each file names its harness (`agy`, `claude`, `codex`, or `pi`),
-  an optional model, and the agent's prompt.
-- `factory/prompts/` holds shared prompts (`rules.md` for every agent, and `merge-policy.md`
-  for `merge-gate`).
-- `factory/scripts/` holds shell scripts on `PATH`.
-- `factory/pipelines/default.yaml` is the default pipeline: `checkout`, `implement`, `check`,
-  `publish`, `merge-gate`, and `merge`. `check` runs the
-  [repository checks](../docs/factory.md#repository-checks) in `.jidoka/checks.yaml` before the
-  pipeline pushes anything. When the project's `auto_merge` is on, low-risk approved pull requests
-  merge once their checks pass. (`review`, `revise`, and their scripts also ship in `factory/` for
-  opt-in review pipelines such as `pipelines/cross-model-review.yaml`.) You can run the same steps
-  on another harness or model without copying agents or scripts. To do this, add a pipeline with
-  `extends: default` and pipeline-level or per-step `harness:` and `model:` overrides:
+## Files that `jidoka init` installs
 
-  ```yaml
-  description: Default steps on Antigravity (Gemini 4 Neon).
-  extends: default
-  harness: agy
-  model: gemini-4-neon-high
-  ```
+| Path | What it holds |
+| --- | --- |
+| `config.yaml` | The configuration of the control plane. |
+| `runner.yaml` | The configuration of a local runner. |
+| `factory/agents/` | The agents: `implement`, `fix-checks`, `review`, `revise`, `publish`, and `merge-gate`. Each file names its harness (`agy`, `claude`, `codex`, or `pi`), an optional model, and the agent's prompt. |
+| `factory/prompts/` | Shared prompts: `rules.md` for every agent, and `merge-policy.md` for `merge-gate`. |
+| `factory/scripts/` | Shell scripts that steps find on `PATH`. |
+| `factory/pipelines/default.yaml` | The default pipeline: `checkout`, `implement`, `check`, `publish`, `merge-gate`, and `merge`. |
+| `factory/pipelines/formal-verify.yaml` | The default pipeline with a `verify` step before `merge`. |
+| `factory/pipelines/lessons.yaml` | The lessons pass, with its agents `lessons-group` and `lessons-write` and `scripts/lessons-write.sh`. |
 
-- `factory/pipelines/formal-verify.yaml` is the default pipeline with a `verify` step before
-  `merge`. It runs the repository's [formal checks](../docs/factory.md#formal-checks) in
-  `.jidoka/verify/` that the change touches. When one fails or drifted, it leaves the pull request
-  open for a person. In a repository with no formal checks, it merges as `default` does.
+`review`, `revise`, and their scripts also ship in `factory/`. Review pipelines that you opt in
+to use them, such as `pipelines/cross-model-review.yaml`.
 
-- `factory/pipelines/lessons.yaml` is the lessons pass, with its agents `lessons-group` and
-  `lessons-write` and `scripts/lessons-write.sh`. It groups the corrections people made on merged
-  jobs into lessons. It proposes the ones that qualify in one pull request on the factory, and a
-  person merges or closes that pull request. It runs only when an automation starts it:
-  [`automations/lessons.md`](automations/lessons.md) runs it weekly once you set its `repo`. See
-  [Lessons from corrections](../docs/factory.md#lessons-from-corrections).
+## Files that you copy by hand
 
-`merge-policies/` holds starter `.jidoka/merge-policy.md` templates (`conservative`,
-`balanced`, `fast-startup`, and `strict-fintech`). See [Merge policies](../docs/merge-policies.md).
+| Path | What it holds |
+| --- | --- |
+| `automations/lessons.md` | An automation that runs the lessons pass weekly, once you set its `repo`. |
+| `merge-policies/` | Starter `.jidoka/merge-policy.md` templates: `conservative`, `balanced`, `fast-startup`, and `strict-fintech`. See [Merge policies](../docs/merging.md#choose-a-merge-policy). |
+| `pipelines/` | Pipeline recipes to copy: cross-model review, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, and PR-only observe mode. See [Pipeline recipes](../docs/recipes.md). |
 
-`pipelines/` holds copy-paste pipeline recipes (cross-model review, spec with approval gate,
-`on_merge` staged deploy, parameterized `inputs` with `trigger`, and PR-only observe mode).
-`jidoka init` does not install them. Copy the ones you want into `factory/pipelines/` and run
-`jidoka reload`. See [Pipeline recipes](../docs/pipelines.md).
+`jidoka init` does not install the recipes in `pipelines/`. Copy the ones that you want into
+`factory/pipelines/`, and run `jidoka reload`.
+
+## Run the default steps on another harness
+
+To run the same steps on another harness or model, add a pipeline with `extends: default`. Give it
+`harness:` and `model:` overrides for the pipeline or for each step. You copy no agent or script:
+
+```yaml
+description: Default steps on Antigravity (Gemini 4 Neon).
+extends: default
+harness: agy
+model: gemini-4-neon-high
+```
+
+## How the shipped pipelines work
+
+- **`default`**: The `check` step runs the [repository checks](../docs/merging.md#repository-checks)
+  in `.jidoka/checks.yaml` before the pipeline pushes anything. When the project's `auto_merge` is
+  on, approved pull requests of low risk merge once their checks pass.
+- **`formal-verify`**: The `verify` step runs the repository's
+  [formal checks](../docs/merging.md#formal-checks) in `.jidoka/verify/` that the change touches.
+  When one fails or drifted, the pipeline leaves the pull request open for a person. In a
+  repository with no formal checks, the pipeline merges as `default` does.
+- **`lessons`**: The lessons pass groups the corrections that people made on merged jobs into
+  lessons. It proposes the lessons that qualify in one pull request on the factory, and a person
+  merges or closes that pull request. It runs only when an automation starts it. See
+  [Lessons from corrections](../docs/lessons.md).

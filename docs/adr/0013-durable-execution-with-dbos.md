@@ -9,12 +9,12 @@
 Jidoka writes its own waits, retries and timers. A gate's timeout is `gate_timeout_at`, and
 `Engine.Tick` sweeps it. `engine.CheckPRs` polls CI and merges, and `sources.Poller` polls issues.
 Each loop runs only in the process that holds the 45 s lease in `leader_leases`. The state they
-need is in the database, so they survive a restart. But each one is a loop over rows, and
+need is in the database, so they survive a restart. Each one is still a loop over rows, and
 nothing ties a job's steps together in one place.
 
 Since [#86](https://github.com/LeonBerner/jidoka/issues/86), every module starts, signals and
-cancels a job through the `Orchestrator` port (`internal/orchestrator`). So a durable
-workflow engine can take the engine's place behind it. The engine must keep
+cancels a job through the `Orchestrator` port (`internal/orchestrator`). A durable
+workflow engine can therefore take the engine's place behind it. The engine must keep
 `jidoka start` working as one binary with SQLite.
 
 ## Options
@@ -35,9 +35,9 @@ rule of one binary, so the spike tested only DBOS and River.
 
 ## The spike
 
-The spike ran one path on each engine, on SQLite and on PostgreSQL 17. A gate waits with a
-6 s timeout. The script kills the process with `SIGKILL`, and a new process starts. Then either
-the timeout or an approval ends the gate. The code, the script and every number are on the branch
+The spike ran one path on each engine, on SQLite and on PostgreSQL 17. A gate waits with a 6 s
+timeout. The script kills the process with `SIGKILL`, and a new process starts. Then either the
+timeout or an approval ends the gate. The code, the script and every number are on the branch
 [`spike/88-durable-engine`](https://github.com/LeonBerner/jidoka/tree/spike/88-durable-engine/spike/durable),
 in [`RESULTS.md`](https://github.com/LeonBerner/jidoka/blob/spike/88-durable-engine/spike/durable/RESULTS.md).
 The table below comes from 24 runs, three of each case.
@@ -83,13 +83,14 @@ DBOS Transact Go is Jidoka's durable execution engine. It becomes the adapter be
   leaves a gate waiting forever after an upgrade. The constant changes only together with a
   fresh database ([ADR 0002](0002-no-backward-compatibility.md)).
 - **One executor, on the leader.** Open-source DBOS recovers only the workflows of its own
-  `ExecutorID`. Recovering another executor's workflows needs DBOS Conductor or Transact
+  `ExecutorID`. To recover the workflows of another executor, DBOS needs Conductor or Transact
   Enterprise. Jidoka runs workflows only in the process that holds `leader_leases`, with one
-  fixed `ExecutorID`. The other replicas start and signal workflows with a DBOS client. A
-  new leader launches DBOS with the same `ExecutorID` and so recovers the workflows of the
-  one before it. An old leader that loses the lease stops DBOS before the lease runs out. The
-  spike did not test this handover. The first change that uses DBOS must test it.
-- **No paid features.** Jidoka does not use Conductor or Transact Enterprise. That means no
+  fixed `ExecutorID`. The other replicas start and signal workflows with a DBOS client.
+- **The leader handover.** A new leader launches DBOS with the same `ExecutorID`, so it
+  recovers the workflows of the leader before it. An old leader that loses the lease stops
+  DBOS before the lease runs out. The spike did not test this handover. The first change that
+  uses DBOS must test it.
+- **No paid features.** Jidoka does not use Conductor or Transact Enterprise. It uses no
   `SuspendMode`, `AutoUpgrade` or `Sharding`. Without `SuspendMode`, each waiting job holds one
   goroutine on the leader.
 - **DBOS migrates its own tables.** They are outside the goose history in

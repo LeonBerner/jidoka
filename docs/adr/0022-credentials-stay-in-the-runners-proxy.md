@@ -7,8 +7,9 @@
 
 A step's agent reads text that outsiders can write, such as issues, comments and repository files.
 That text can steer the agent. Until now every step held its forge token and the model keys in
-`env` as ordinary variables. So a steered agent could print, commit or send them. Masking hides an
+`env` as ordinary variables. A steered agent could print, commit or send them. Masking hides an
 accident, not a step that wants a secret out.
+
 
 A tool needs a credential only in the requests it sends to one or two hosts. If something outside
 the step puts it there, the step never has to hold it.
@@ -37,19 +38,21 @@ tools that we tried.
   network on Linux, and on `127.0.0.1` behind `host.docker.internal` on macOS. `docker.proxy_url`
   is gone, and `docker.allowed_hosts` does what an operator's own proxy was for.
 - **A Kubernetes runner's credentials stay in the cluster's egress proxy**, `jidoka-egress`, which
-  mounts their keys of the Secret. One proxy serves every run. So it cannot hold a run's forge
+  mounts their keys of the Secret. One proxy serves every run, so it cannot hold a run's forge
   token, and a key's placeholder is the same in every run. The network policy says who can use the
   proxy. Its certificate authority lives in memory, so a restart cuts off the runs that are going.
-  A Secret that kept the authority's key would avoid that, and leave a key to steal. (Amended by
-  [ADR 0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md). The runner
-  registers each run with the proxy. The proxy then holds the run's forge token, and fills in the
-  run's credentials only for that run, with placeholders of its own.)
+  A Secret that kept the authority's key would avoid that, and leave a key to steal.
+- **Amended by
+  [ADR 0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md).** The
+  runner registers each run with the cluster's proxy. The proxy then holds the run's forge token.
+  It fills in the run's credentials only for that run, with placeholders of its own.
 - **It reads only the hosts a credential is bound to.** Every other connection is a tunnel it
   cannot see into.
 - **The runner hides its own environment.** On macOS any process of the same user, a sandboxed
-  step included, can read the environment that a process started with. No Seatbelt rule stops it.
-  So `jidoka start` and `jidoka runner` pass their environment to themselves through a pipe and
-  start over without it.
+  step included, can read the environment that a process started with. No Seatbelt rule stops
+  it, so `jidoka start` and `jidoka runner` pass their environment to themselves through a pipe
+  and start over without it.
+
 
 ## Consequences
 

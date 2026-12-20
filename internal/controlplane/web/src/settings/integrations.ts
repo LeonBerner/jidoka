@@ -97,7 +97,7 @@ export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck
       does: "Sends each job to your collector as one trace",
       state: standing(traces),
       detail: "",
-      href: `${docs}configuration.md#job-traces`,
+      href: `${docs}monitoring.md#turn-on-job-traces`,
     },
   ];
 }

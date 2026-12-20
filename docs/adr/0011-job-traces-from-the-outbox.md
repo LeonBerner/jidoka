@@ -32,10 +32,10 @@ job                                   created → done, failed or cancelled
 
 - **Trace ID.** 16 random bytes. Jidoka stores them on the job as `trace_id` when it creates the
   job. A job created while tracing is off has no trace ID, and Jidoka never traces it.
-- **Span IDs.** Derived, not random: the first 8 bytes of SHA-256 over the trace ID and the
-  span's path. The path is `job`, `run/<run id>`, `run/<run id>/step/<position>`,
-  `…/agent/<n>` or `…/tool/<n>`. The control plane can name a step's span before the step runs,
-  and a retried export sends the same IDs.
+- **Span IDs.** Jidoka derives them, and they are not random. A span ID is the first 8 bytes of
+  SHA-256 over the trace ID and the span's path. The path is `job`, `run/<run id>`,
+  `run/<run id>/step/<position>`, `…/agent/<n>` or `…/tool/<n>`. The control plane can name a step's span
+  before the step runs, and a retried export sends the same IDs.
 - **When spans are sent.** `jobs.Decide` returns a `Trace` effect, which becomes a `trace`
   outbox row. There is one row when a run ends (the run's whole subtree). There is one more when
   the job moves to `done`, `failed` or `cancelled` (the job span, ending at that move). A job
@@ -44,18 +44,19 @@ job                                   created → done, failed or cancelled
   follow the OpenTelemetry GenAI semantic conventions: `gen_ai.operation.name`
   (`invoke_agent`, `execute_tool`), `gen_ai.agent.name`, `gen_ai.provider.name`,
   `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` and
-  `gen_ai.tool.name`. Jidoka's own are under `jidoka.*`. A prompt, a report, agent output, a
-  tool's input or output, a gate's message or details, an error's text, a pipeline var and a
-  secret are never attributes. A failed span says only its state.
+  `gen_ai.tool.name`. Jidoka's own are under `jidoka.*`.
+- **No content in attributes.** Some values are never attributes: a prompt, a report, agent
+  output, a tool's input or output, and a gate's message or details. An error's text, a
+  pipeline var and a secret are never attributes either. A failed span says only its state.
 - **Trace context to runners.** Each step in a traced run carries its span's W3C
   `traceparent` (`runnerv1.Step.TraceParent`). The runner sets it as `TRACEPARENT` in the
   step's environment, so a tool that traces itself joins the job's trace.
 - **Evidence from the runner.** `jidoka agent` records each agent's start, end, input and output
   tokens and tool calls (names and times only) in `usage.json`. The runner returns them in
   `runnerv1.StageResult.Agents`, with each step's `StartedAt`.
-- **Configuration.** Off by default. `telemetry.otlp_endpoint` in `config.yaml` turns it on.
-  Headers such as an API key come from the standard `OTEL_EXPORTER_OTLP_HEADERS` variable,
-  never from `config.yaml`.
+- **Configuration.** Tracing is off by default. `telemetry.otlp_endpoint` in `config.yaml` turns it
+  on. Headers such as an API key come from the standard `OTEL_EXPORTER_OTLP_HEADERS` variable, never
+  from `config.yaml`.
 
 ### Alternatives
 
@@ -69,8 +70,8 @@ job                                   created → done, failed or cancelled
 ## Consequences
 
 - A collector that is down delays spans and loses none. Rows retry with the outbox's backoff.
-- OTLP has no idempotency key. A crash between sending and marking a row sends its spans again,
-  with the same IDs.
+- OTLP has no idempotency key. A crash between the send and the mark on a row sends its spans
+  again, with the same IDs.
 - The exporter posts the OTLP `TracesData` message with `net/http`. Only
   `go.opentelemetry.io/proto/otlp`'s message packages join the binary. The OpenTelemetry
   exporter would also link the collector's gRPC service and add about 8 MB, a 23% larger binary.

@@ -8,17 +8,21 @@
 
 Jidoka sends each job as one trace, after the fact ([ADR 0011](0011-job-traces-from-the-outbox.md)),
 and emits no metrics. Insights shows product figures, only in the web app. Nobody can tell from
-outside whether work is flowing: how many runs wait and for how long, how full the runners are,
-and how many runs are lost. [docs/slo.md](../slo.md) sets an objective for claim latency that only
-the load harness measures.
+outside whether work is flowing. Nobody outside sees these figures:
+
+- how many runs wait, and for how long
+- how full the runners are
+- how many runs are lost.
+
+[docs/slo.md](../slo.md) sets an objective for claim latency that only the load harness measures.
 
 The control plane runs as several processes ([ADR 0016](0016-control-plane-roles.md)). Each keeps
 its own counters, and only the leader can speak for the whole database.
 
 ## Decision
 
-- **Metrics are scraped, and traces stay pushed.** The control plane is a long-running server.
-  So a scraper gets a liveness signal for free, and an operator can check the endpoint with
+- **Metrics are scraped, and traces stay pushed.** The control plane is a long-running server, so
+  a scraper gets a liveness signal for free, and an operator can check the endpoint with
   `curl`. The control plane serves the Prometheus text format, which Prometheus and most other
   collectors and agents read. Traces are discrete events that the outbox retries, so ADR 0011
   stands.
@@ -43,10 +47,11 @@ its own counters, and only the leader can speak for the whole database.
   picks the adapter. OTLP push can be a second adapter.
 - **Bounded labels.** `metrics.Check` allows only the labels in one list. Each label has few
   values, and Jidoka's code fixes them. A label is never a job ID, run ID, branch, user, error
-  text or text that a model wrote. Some values come from an operator or a runner: a pipeline, a
-  step, a harness, a model or a repository. Such a value goes through a `metrics.Bound`, which
-  reports any value past its first few as `other`. Only a counter carries a repository. The
-  buckets of a histogram for each repository would be too many series.
+  text or text that a model wrote.
+- **Values from outside go through a bound.** Some values come from an operator or a runner: a
+  pipeline, a step, a harness, a model or a repository. Such a value goes through a
+  `metrics.Bound`, which reports any value past its first few as `other`. Only a counter carries
+  a repository, because the buckets of a histogram for each repository would be too many series.
 - **The adapter writes the text format itself.** It needs counters, gauges set whole and
   histograms with fixed buckets, a few hundred lines. We measured the Prometheus Go client on
   `linux/amd64`, stripped. It would add 412 KB (1.3%) to the binary, so size does not decide it.
@@ -59,9 +64,9 @@ its own counters, and only the leader can speak for the whole database.
 - **OTLP push to a collector.** It needs a collector that every process can reach, and it gives
   no liveness signal. An operator cannot read it with `curl`. It stays possible as a second
   adapter of the same port.
-- **Serve `/metrics` on the main listener.** It would publish activity on the public port. And it
-  would pass through the hostname checks, the session and the CSRF guard that Jidoka built for
-  people.
+- **Serve `/metrics` on the main listener.** It would publish activity on the public port. It
+  would also pass through the hostname checks, the session and the CSRF guard that Jidoka built
+  for people.
 - **Every scheduler reports the gauges.** Two replicas would double every sum, and a dashboard
   would need to know which one leads.
 
@@ -88,8 +93,9 @@ above and adds these:
   They belong to the adapter, not to a module, so they are the one exception to the `jidoka_`
   prefix.
 - **Services are measured at their ports.** The control plane wraps each `forge.Forge`,
-  `tracker.Tracker` and span exporter where it builds them. So the wrappers measure a new
+  `tracker.Tracker` and span exporter where it builds them, so the wrappers measure a new
   adapter under the same names. A wrapper that embeds nothing stops compiling when a port grows a
+
   method. A forge carries the name of its kind, and never of its host, which config.yaml sets.
 - **No remaining rate limit.** `gh` prints no response headers unless each call asks for them. A
   GitHub App has one budget for each installation, and Forgejo sends none. Instead, the wrappers

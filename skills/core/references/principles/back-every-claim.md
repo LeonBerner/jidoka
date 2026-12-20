@@ -5,7 +5,7 @@ cannot back.
 
 | Claim | Evidence |
 | --- | --- |
-| How the code behaves | A file and line, or a test you ran |
+| How the code behaves | A file and line, or a test that you ran |
 | What happened | The command and its output |
 | Why it was built this way | The commit, pull request or design note |
 | A number | How you measured it, and what limits it |

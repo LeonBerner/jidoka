@@ -1,8 +1,15 @@
 # Architecture decisions
 
-Each record says what Jidoka decided and why. Read the records before you change how Jidoka
-is structured. To change a decision, write a new record that supersedes the old one, and
-mark the old one superseded. Do not edit or delete the old record.
+Each record says what Jidoka decided and why. Read the records before you change the structure
+of Jidoka.
+
+## Change a decision
+
+1. Write a new record that supersedes the old one. Name it `NNNN-short-title.md` with the next
+   number.
+2. Mark the old record superseded. Do not edit or delete the old record in any other way.
+
+## Records
 
 | Record | Decision |
 | --- | --- |
@@ -31,9 +38,7 @@ mark the old one superseded. Do not edit or delete the old record.
 | [0023](0023-warm-workspaces-on-kubernetes-are-images.md) | A Kubernetes runner keeps warm workspaces as images in the operator's registry, pushed by the runner and copied by an init container |
 | [0024](0024-the-forge-decides-who-may-have-jidoka-write.md) | The forge decides who may have Jidoka write: every job acts for someone, and one check asks the forge about them before Jidoka starts, approves, pushes or merges |
 | [0025](0025-a-review-is-told-what-earlier-reviews-found.md) | Each run reports its reviews, and later runs of the job, the merge gate run included, get them as claims to check. The merge still reads only the review that its own run wrote |
-| [0026](0026-one-repository-per-job-and-a-home-repository.md) | A job keeps one repository: work across repositories is linked jobs, the operator names a project's home repository in `config.yaml`, other repositories are read-only, and a trigger may choose its linked jobs at run time |
-| [0027](0027-the-forge-decides-who-may-read-a-repositorys-jobs.md) | The forge decides who may read a repository's jobs: each read asks which repositories the caller's account may read, by answers kept for an hour, and the store's queries take that set |
+| [0026](0026-one-repository-per-job-and-a-home-repository.md) | A job keeps one repository: work across repositories is linked jobs, the operator names a project's home repository in `config.yaml`, other repositories are read-only, and a trigger can choose its linked jobs at run time |
+| [0027](0027-the-forge-decides-who-may-read-a-repositorys-jobs.md) | The forge decides who may read a repository's jobs: each read asks which repositories the caller's account can read, by answers kept for an hour, and the store's queries take that set |
 | [0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md) | A Kubernetes runner registers each run's password, tokens and keys with the cluster's egress proxy before its Job starts, so no step there holds a forge token |
 | [0029](0029-metrics-are-scraped-from-a-listener-of-their-own.md) | Each control-plane process serves Prometheus metrics on a listener of its own behind an optional token, modules record through a `Meter` port, and only the leader reports the queue and the fleet |
-
-Name a new record `NNNN-short-title.md` with the next number.

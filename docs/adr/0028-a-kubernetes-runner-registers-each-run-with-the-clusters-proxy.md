@@ -25,10 +25,10 @@ Pod that reached the proxy could also use every key it held.
 
 - **The runner registers each run, and each build of a warm workspace, with the proxy** before its
   Job starts. It registers a random password, and each credential with a random placeholder, its
-  hosts and its value. The run's forge token and the token of each repository it reads go with their
-  values. A token the run came without is the Secret's `GH_TOKEN`, and a key in `credentials` is one
-  of the Secret's keys. The proxy mounts both and the runner names them, so the runner still never
-  reads the Secret.
+  hosts and its value. The run's forge token and the token of each repository that it reads go
+  with their values. A token that the run came without is the Secret's `GH_TOKEN`, and a key in
+  `credentials` is one of the Secret's keys. The proxy mounts both and the runner names them, so
+  the runner still never reads the Secret.
 - **Only the runner registers.** The proxy takes registrations on `127.0.0.1:3129` in its own Pod,
   which the runner reaches with `kubectl exec deploy/jidoka-egress -- jidoka kubernetes register`.
   A step reaches only port 3128.
@@ -51,5 +51,7 @@ Pod that reached the proxy could also use every key it held.
   can use nothing.
 - The runner's role needs `pods/exec` on the proxy's Pod, which it has for its Jobs already. That
   Pod mounts the Secret, which the role could read anyway.
-- A run still keeps the GitHub App token it started with. The runner could now refresh it in the
-  proxy during the run, and the limit that refuses a run longer than its token could then go.
+- A run still keeps the GitHub App token that it started with. The runner could now refresh the
+  token in the proxy during the run. The limit that refuses a run longer than its token could then
+  go.
+

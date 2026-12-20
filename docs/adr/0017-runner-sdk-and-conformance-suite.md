@@ -7,22 +7,24 @@
 ## Context
 
 [ADR 0015](0015-runner-protocol-over-one-stream.md) made the runner protocol one Connect
-service with a spec, [docs/runner-protocol.md](../runner-protocol.md). So anyone can write a
-runner in any language. The runner's side of the protocol lived in `internal/agentrunner`,
-which no code outside this module can import. The only tests of the wire were the tests of
-that package, against its own fake control plane. Someone who wrote a runner had nothing to
-check it against. And the spec could drift from what Jidoka's runner did, and no test would
-fail.
+service with a spec, [docs/runner-protocol.md](../runner-protocol.md), so anyone can write a
+runner in any language.
+
+The runner's side of the protocol lived in `internal/agentrunner`, which no code outside this
+module can import. The only tests of the wire were the tests of that package, against its own
+fake control plane. Someone who wrote a runner had nothing to check it against. The spec could
+also drift from what Jidoka's runner did, and no test would fail.
 
 ## Decision
 
 - **A Go SDK in `api/runner/sdk`.** The runner's side of the protocol moved there from
-  `internal/agentrunner`. This is the stream and the long-poll fallback, the slots, the lease,
-  the event spool and the retries of a completion. `Run(ctx, Config, Executor)` is the runner's
-  whole loop. An `Executor` runs one run and returns its `runnerv1.Completion`, and `EventLog`
-  appends a run's events to the spool. The SDK imports only `api/runner/v1`. Jidoka's local,
-  Docker and Kubernetes runners run on it, and so does `api/runner/sdk/example`, a runner of
-  under 150 lines.
+  `internal/agentrunner`. That side is the stream and the long-poll fallback, the slots, the
+  lease, the event spool and the retries of a completion. The SDK imports only `api/runner/v1`.
+- **One loop and two interfaces.** `Run(ctx, Config, Executor)` is the runner's whole loop. An
+  `Executor` runs one run and returns its `runnerv1.Completion`, and `EventLog` appends a run's
+  events to the spool. Jidoka's local, Docker and Kubernetes runners run on the SDK, and so does
+  `api/runner/sdk/example`, a runner of under 150 lines.
+
 - **One conformance suite in `api/runner/conformance`.** It is a Go package, as
   `testing/fstest` is. `Run(t, Options, start)` serves a fresh control plane for each case,
   over a stream or by `Exchange` only. It calls `start` to launch the runner under test, in
@@ -42,17 +44,19 @@ fail.
 
 ## Alternatives considered
 
-- **The SDK under `internal/`.** Its exported names would stay ours alone to change. But no
-  runner outside this module could use it. And the behavior that the spec describes would
-  live in a package that others can only read.
+- **The SDK under `internal/`.** Its exported names would stay ours alone to change, but no
+  runner outside this module could use it. The behavior that the spec describes would also live
+  in a package that others can only read.
 - **A separate repository or Go module.** A versioned module suits a protocol with outside
   users. Jidoka has none yet, and changes the protocol together with its runners
-  ([ADR 0002](0002-no-backward-compatibility.md)). So a second module would need a release for
-  every change to the wire. `api/` is already the part of this module that others use, so the
+  ([ADR 0002](0002-no-backward-compatibility.md)). A second module would therefore need a
+  release for every change to the wire. `api/` is already the part of this module that others
+  use, so the
   SDK lives beside the types that it speaks.
-- **A suite of the wire alone, with no SDK.** It would check other people's runners. But
-  Jidoka's runners would keep a private client. And anyone who writes a runner in Go would
+- **A suite of the wire alone, with no SDK.** It would check other people's runners, but
+  Jidoka's runners would keep a private client. Anyone who writes a runner in Go would also
   write the stream, the fallback and the spool again.
+
 
 ## Consequences
 

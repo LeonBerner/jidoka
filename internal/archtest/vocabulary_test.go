@@ -15,7 +15,7 @@ import (
 // pipeline.
 var allowedWords = []exemption{
 	{path: "docs/adr/0001-modular-monolith.md", line: "`internal/" + banned[0] + "s` owns", why: "the context names the package this ADR splits up"},
-	{path: "docs/adr/0001-modular-monolith.md", line: "decided partly in `" + banned[0] + "s`", why: "the context names the package this ADR splits up"},
+	{path: "docs/adr/0001-modular-monolith.md", line: "`" + banned[0] + "s` decides part of", why: "the context names the package this ADR splits up"},
 	{path: "docs/adr/0001-modular-monolith.md", line: "/api/v1/" + banned[0] + "s/", why: "the context names the old route this ADR replaces"},
 	{path: "docs/adr/0001-modular-monolith.md", line: "`" + banned[0] + "` and `" + banned[1] + "` are renamed", why: "the consequence says which names the rename retires"},
 	{path: "docs/adr/0003-api-contract.md", line: "/api/v1/" + banned[0] + "s/", why: "the context names the old route this ADR replaces"},

@@ -7,16 +7,17 @@
 ## Context
 
 The web app polled. The board, the inbox and a job asked again every 2 to 10 seconds. A running
-job's output asked again every 2 seconds. So a change took up to 10 seconds to show, and an idle
-tab still cost a request every few seconds. Since [ADR 0007](0007-job-event-log.md), every
-change to a job appends an event to a gapless log for that job. So the control plane knows when a
-job changes and in what order.
+job's output asked again every 2 seconds. A change took up to 10 seconds to show, and an idle
+tab still cost a request every few seconds.
+
+Since [ADR 0007](0007-job-event-log.md), every change to a job appends an event to a gapless
+log for that job. The control plane knows when a job changes and in what order.
 
 ## Decision
 
 Two server-streaming procedures in the contract, `api/jidoka/v1/jobs.proto`, carry changes.
 The same protobuf as the rest of the API types them. The same Connect handlers and access
-checks serve them. Plain SSE was not needed: Connect streams over HTTP/1.1 and
+checks serve them. Jidoka did not need plain SSE: Connect streams over HTTP/1.1 and
 HTTP/2, and Connect-Web reads them in the browser with `fetch`.
 
 - **`WatchJob(job_id, since_seq)`** sends the job's events after `since_seq`, in order and
@@ -33,18 +34,22 @@ HTTP/2, and Connect-Web reads them in the browser with `fetch`.
 The stores call a hook after a transaction commits, never on rollback. The jobs store calls
 it for each appended event, each run queued, claimed or completed, and each deleted job. The
 runs store calls it when a run's output grows. The control plane fans the hooks out to the
-open streams in memory. The database stays the source of truth. A stream rereads the log
-after each wake-up, so two changes that arrive as one wake-up lose nothing. A stream sends at
-most one batch every 250 ms, so a burst of output costs a client at most four refreshes a
-second.
+open streams in memory.
+
+The database stays the source of truth. A stream reads the log again after each wake-up, so
+two changes that arrive as one wake-up lose nothing. A stream sends at most one batch every
+250 ms, so a burst of output costs a client at most four refreshes a second.
 
 In the web app, one `WatchJobs` stream serves the whole signed-in app. It refreshes the job
 list, the board, the inbox, the stats and every cached job that names the changed job. The
-job page adds one `WatchJob` stream for its job and the output of its runs. Both streams
-close while the tab is hidden. A browser allows six HTTP/1.1 connections to one host across
-all its tabs. `jidoka start` serves HTTP/1.1 on localhost, so hidden tabs must not hold
-connections. The job, board, inbox, run output and dashboard queries no longer poll. The
-fleet, automations and setup still poll, because a job change does not tell them anything.
+job page adds one `WatchJob` stream for its job and the output of its runs.
+
+Both streams close while the tab is hidden. A browser allows six HTTP/1.1 connections to one
+host across all its tabs. `jidoka start` serves HTTP/1.1 on localhost, so hidden tabs must
+not hold connections.
+
+The job, board, inbox, run output and dashboard queries no longer poll. The fleet,
+automations and setup still poll, because a job change does not tell them anything.
 
 ## Consequences
 
@@ -52,7 +57,7 @@ fleet, automations and setup still poll, because a job change does not tell them
 - The streams are in-memory fan-out, so they rely on one control-plane process. SQLite runs in
   one process, and Cloud Run runs `--max-instances=1`. During a rolling deploy, two revisions
   overlap briefly, and a stream on one revision does not hear commits on the other. The stream
-  catches up when it reconnects. Splitting the control plane into several processes (Phase D
+  catches up when it reconnects. A control plane split into several processes (Phase D
   of #67) needs a fan-out between them, such as PostgreSQL `LISTEN`/`NOTIFY`.
 - A parent's page shows a child's steps from the child's runs. Those steps move when the
   child's run is queued, starts or ends, not with each line of the child's output.

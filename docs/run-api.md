@@ -1,34 +1,25 @@
 # Run API
 
-Any system can start and follow a job with a few HTTP calls: a tracker, a webhook, a cron job or `curl`.
-Jidoka defines the API once, in [`api/jidoka/v1/`](../api/jidoka/v1), as protobuf services that it serves over
-[Connect](https://connectrpc.com/docs/protocol/). Connect speaks plain HTTP and JSON, so you need no
-client library. The `.proto` files are the full reference: every field says what it means and when it is empty.
+The run API lets any system start and follow jobs with a few HTTP calls: a tracker, a webhook, a
+cron job or `curl`. The API is defined once, in [`api/jidoka/v1/`](../api/jidoka/v1), as protobuf
+services served over [Connect](https://connectrpc.com/docs/protocol/). Connect speaks plain HTTP
+and JSON, so you need no client library. The `.proto` files are the full reference: every field
+says what it means and when it is empty.
 
-Every call needs a token from `jidoka token create`. Send it as `Authorization: Bearer $JIDOKA_TOKEN`.
+## Make a call
 
-## Call a procedure
-
-A procedure is at `$JIDOKA_URL/api/jidoka.v1.<Service>/<Method>`.
-
-- A call that changes something is a `POST` with `Content-Type: application/json` and the request message as the body.
-- A call that only reads is also a `GET`, with the message in the `message` query parameter.
-
-The JSON is [protobuf JSON](https://protobuf.dev/programming-guides/json/): field names in `camelCase`, enums as their names
-(`"JOB_STATE_WAITING"`), times as RFC 3339 text and durations as seconds, such as `"12.5s"`.
-A call that fails answers with an HTTP status and `{"code": "...", "message": "..."}`. The codes you will meet:
-
-| Code | HTTP status | Meaning |
-| --- | --- | --- |
-| `unauthenticated` | 401 | No valid token or session |
-| `permission_denied` | 403 | The token's scope or role cannot do this. Starting, stopping and deciding jobs needs `run` scope. Deleting needs a full-scope token. `read` tokens and `viewer` users can only read. Or the forge account linked to the token's owner cannot write to the repository |
-| `invalid_argument` | 400 | The request is not valid: a missing key, a repository that is not connected, an unknown pipeline, a missing or undeclared pipeline input |
-| `not_found` | 404 | No job, run or automation has that ID or name, or it is of a repository that the forge account linked to the token's owner cannot read |
-| `failed_precondition` | 400 | The job is not in a state that allows this, such as cancelling a job that ended |
+1. Create a token with `jidoka token create`. Its scope decides what it can do, as
+   [Access](#access) says.
+2. Set `JIDOKA_URL` to the control plane's address and `JIDOKA_TOKEN` to the token. The examples
+   on this page use both.
+3. Send the request to `$JIDOKA_URL/api/jidoka.v1.<Service>/<Method>`, with
+   `Authorization: Bearer $JIDOKA_TOKEN`. [Requests and answers](#requests-and-answers) gives
+   the format.
 
 ## Start a job
 
-`jidoka.v1.JobService/CreateJob` starts a job on a connected repository, either from a prompt or from an issue.
+`jidoka.v1.JobService/CreateJob` starts a job on a connected repository, from a prompt or from
+an issue. [CreateJob fields](#createjob-fields) lists what the request can hold.
 
 ```sh
 curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
@@ -54,20 +45,8 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
 }
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `key` | Your ID for the request, at most 200 bytes. Retrying with the same key and the same kind of work (a `prompt` or an `issue_number`) returns the same job, so retries are safe |
-| `repository` | A connected repository (in `github.repositories`, or added on Settings → Projects), as `owner/name` |
-| `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`, which clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when the project's `auto_merge` is on |
-| `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
-| `inputs` | Optional. String values for the [pipeline's inputs](factory.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input. Name the repository in `repository` |
-| `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |
-| `effort`, `advisor` | Optional. Run them at this [effort, or with this advisor](factory.md#effort-and-advisor), in place of the pipeline's. One that an agent's harness does not take is `invalid_argument` |
-| `runsOn` | Optional. Runner labels (such as `["macos", "arm64"]`) a runner must advertise to take the job's runs, on top of the pipeline's `runs_on` |
-| `title` | Optional. The job's title. Without one, the first line of the prompt, or the issue's title |
-| `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one. A job on an issue opens a pull request that ends with `Closes #<issue>`, so the forge links the issue and closes it when the pull request merges into the default branch |
-
-The response is the job, and whether this call created it. A repeated key answers with the first job and `created` false.
+The response is the job, and whether this call created it. A repeated key answers with the first
+job and `created` false.
 
 <!-- jidoka.v1.JobService/CreateJob response -->
 ```json
@@ -88,12 +67,10 @@ The response is the job, and whether this call created it. A repeated key answer
 }
 ```
 
-## Follow jobs
+## Find jobs
 
-`jidoka.v1.JobService/ListJobs` lists jobs, newest first. All its fields are optional filters: `repository`,
-`source` (`"linear"`, `"api"`, `"schedule"`, ...), `states`, `sort` (`JOB_SORT_UPDATED` for the job that changed last),
-`limit` (at most 200) and `offset`. `view` set to `JOB_LIST_VIEW_BOARD` answers with every job that has not
-ended plus the most recent ended ones, as the web app's Jobs list does.
+`jidoka.v1.JobService/ListJobs` lists jobs, newest first. Every field of its request is an
+optional filter, as [ListJobs filters](#listjobs-filters) says.
 
 ```sh
 curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
@@ -140,8 +117,11 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
 }
 ```
 
-`jidoka.v1.JobService/GetJob` returns one job with everything about it. That is its history, its runs with the
-result of each step, the jobs it started (`children`), the pipeline's steps and what keeps a queued run from starting.
+## Read a job
+
+`jidoka.v1.JobService/GetJob` returns one job with everything about it. That is its history, its
+runs with the result of each step, and the jobs it started (`children`). It also gives the
+pipeline's steps, and what keeps a queued run from starting.
 
 ```sh
 curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
@@ -208,32 +188,18 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
 }
 ```
 
-Jidoka checks each open pull request on the job's branch every minute, so `pullRequest.state` changes
-within about a minute of a merge or close. It stops checking once the pull request has merged or closed.
+[Job states](#job-states) says what each `state` means, and [Job sources](#job-sources) says what
+each `source` means.
 
-| `state` | Meaning |
-| --- | --- |
-| `JOB_STATE_QUEUED` | Waiting for a runner |
-| `JOB_STATE_RUNNING` | A runner holds it |
-| `JOB_STATE_WAITING` | Paused at a human [approval gate](factory.md#approval-gates). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
-| `JOB_STATE_PR_READY` | It opened a pull request that has not merged. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person must |
-| `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed, and `pullRequest.mergedBy` who merged it: `jidoka`, or the GitHub login of the team member who merged it from Jidoka, or their email when they have no login. Jidoka keeps the member's ID and reads their login when asked, so a renamed account shows its new login. A merge on the forge, or from Jidoka with a token that acts for no team member, leaves it empty |
-| `JOB_STATE_FAILED` | It could not finish |
-| `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
+## Read a run's output
 
-`source` says where a job came from:
+`jidoka.v1.RunService/ListRunEvents` returns what a run printed and did, up to 128 events at a
+time. Output is in `data`, as base64 text in JSON. Take the run ID from the `runs` of
+`JobService/GetJob`.
 
-- `web`: the web app.
-- `api`: a call with a token, such as `curl`.
-- `mcp`: a bot that calls the [MCP endpoint](mcp.md).
-- `schedule`: an automation.
-- `trigger`: a child job that a [`trigger:` step or `on_merge`](factory.md#triggers-and-on_merge) started.
-- An issue tracker, such as `github` ([GitHub Issues](github-issues.md)) or `linear` ([Linear](linear.md)).
-
-### Follow a run
-
-`jidoka.v1.RunService/ListRunEvents` returns what a run printed and did, up to 128 events at a time. Pass the
-`nextCursor` of one page as `afterCursor` of the next until a page comes back empty. Output is in `data`, as base64 text in JSON.
+1. Call `ListRunEvents` with the run ID and `afterCursor` 0.
+2. Pass the `nextCursor` of each page as the `afterCursor` of the next call. Stop when a page
+   comes back empty.
 
 <!-- jidoka.v1.RunService/ListRunEvents request -->
 ```json
@@ -251,9 +217,10 @@ within about a minute of a merge or close. It stops checking once the pull reque
 }
 ```
 
-`jidoka.v1.RunService/GetRunOutput` returns the same output as text. It decodes the output, joins it, and splits it by the
-step that printed it. `step` keeps one step's output. `maxBytes` caps a page (32768 by default, 131072 at most).
-While `hasMore` is true, call it again with `nextCursor`. Take the run ID from the `runs` of `JobService/GetJob`.
+`jidoka.v1.RunService/GetRunOutput` returns the same output as text. It decodes the output, joins
+it, and splits it by the step that printed it. `step` keeps the output of one step. `maxBytes`
+caps a page: 32768 by default, and 131072 at most. While `hasMore` is true, call it again with
+`nextCursor`.
 
 <!-- jidoka.v1.RunService/GetRunOutput request -->
 ```json
@@ -272,8 +239,10 @@ While `hasMore` is true, call it again with `nextCursor`. Take the run ID from t
 }
 ```
 
-A run that could not push its change saves it as a patch (`hasPatch` on the run).
-`jidoka.v1.RunService/GetRunPatch` returns it, ready for `git am`.
+## Apply a saved patch
+
+A run that could not push its change saves it as a patch, and the run has `hasPatch`.
+`jidoka.v1.RunService/GetRunPatch` returns the patch, ready for `git am`.
 
 <!-- jidoka.v1.RunService/GetRunPatch request -->
 ```json
@@ -285,30 +254,25 @@ A run that could not push its change saves it as a patch (`hasPatch` on the run)
 {"patch": "RnJvbSA3ZjNhMQo=", "fileName": "j_cc205867de0efc0e.patch"}
 ```
 
+To apply the patch to your clone, run this in it:
+
 ```sh
 curl -sS "$JIDOKA_URL/api/jidoka.v1.RunService/GetRunPatch" \
   -H "Authorization: Bearer $JIDOKA_TOKEN" -H "Content-Type: application/json" \
   -d '{"runId": "r_5d2b1e90"}' | jq -r .patch | base64 -d | git am
 ```
 
-### Watch jobs live
+## Watch one job live
 
-Two procedures stream changes as they happen, so a client does not need to ask again and again. They are Connect
-server streams: a `POST` with `Content-Type: application/connect+json`, and a body of one framed message. Each frame is one
-flag byte, the message length as four big-endian bytes, then the JSON. The answer is a sequence of the same frames.
-The last frame has flag `2`, and its JSON holds an `error` if the stream failed. A Connect client library frames and reads
-them for you. A stream can end at any time, such as when a proxy closes it. Open it again to carry on.
+`jidoka.v1.JobService/WatchJob` streams one job's event log, and names each of its runs that
+changes. It is a server stream, as [Streams](#streams) says.
 
-`jidoka.v1.JobService/WatchJob` streams one job's event log and names each of its runs that changes. It sends every
-event after `sinceSeq` in order, each once, then each new one as Jidoka records it. Leave `sinceSeq` out to start from
-now, or send `0` for the whole log. A `sinceSeq` past the end of the log is `INVALID_ARGUMENT`. If someone deletes the
-job while you watch, the stream ends with `NOT_FOUND`. The first message has no `event` and no `runId`. Its `seq` is
-where the stream starts.
-Keep the `seq` of the last message you read, and pass it as `sinceSeq` when you open the stream again, so you miss no
-event and see none twice. A message with a `runId` says that run was queued, started, ended or printed more: read its
-output with `ListRunEvents`. A stream that has sent nothing for 30 seconds sends a heartbeat, a message with
-`heartbeat` set to `true`, so that a proxy does not close it as idle. A heartbeat names no change, and its `seq` is
-the same as the last message's.
+1. Open the stream with the job's ID. Leave `sinceSeq` out to start from now, or send `0` for the
+   whole log.
+2. Keep the `seq` of the last message that you read.
+3. When the stream ends, open it again with that `seq` as `sinceSeq`. You then miss no event and
+   see none twice.
+4. When a message has a `runId`, read that run's new output with `ListRunEvents`.
 
 ```sh
 printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api/jidoka.v1.JobService/WatchJob" \
@@ -335,10 +299,15 @@ printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api
 }
 ```
 
-`jidoka.v1.JobService/WatchJobs` streams the ID of each job that changes: a new job, a new event, a run queued,
-started or ended, or a deleted job. It does not stream a run's output. The first message is empty and says the stream
-is watching: read the jobs you show after it, and you miss no change. Several changes to one job close together can come
-as one message. A stream that has sent nothing for 30 seconds sends `{"heartbeat": true}`, which names no change.
+## Watch every job live
+
+`jidoka.v1.JobService/WatchJobs` streams the ID of each job that changes. It does not stream a
+run's output.
+
+1. Open the stream with an empty request.
+2. Wait for the first message, which is empty and says that the stream is watching.
+3. Read the jobs that you show. You then miss no change.
+4. When a message names a job, read that job again.
 
 <!-- jidoka.v1.JobService/WatchJobs request -->
 ```json
@@ -350,14 +319,14 @@ as one message. A stream that has sent nothing for 30 seconds sends `{"heartbeat
 {"jobId": "j_cc205867de0efc0e"}
 ```
 
-## Decide and stop jobs
+## Decide a gate
 
-Steps run headless without mid-step Q&A. A job pauses only at an explicit `gate:` step in its pipeline.
+A job pauses only at a `gate:` step in its pipeline, because steps run headless and never stop
+to ask a question. `jidoka.v1.JobService/ApproveGate` lets a job that waits at a gate carry on
+from the step after the gate. `jidoka.v1.JobService/DenyGate` ends the job.
 
-`jidoka.v1.JobService/ApproveGate` lets a job paused at a gate carry on from the step after it.
-`jidoka.v1.JobService/DenyGate` ends it. Both take an optional `reason` (trimmed, at most 1024 bytes) that Jidoka shows
-beside the decision. Both answer with the job. They fail with `failed_precondition` when the job is not
-`JOB_STATE_WAITING`, or, for approval, when the gate's step has left the pipeline.
+Both take an optional `reason`, which the web app shows beside the decision. Jidoka trims it, and
+it can hold at most 1024 bytes. Both answer with the job.
 
 ```sh
 curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
@@ -386,19 +355,14 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
-`jidoka.v1.JobService/MergePullRequest` merges a job's pull request that waits for a person (`JOB_STATE_PR_READY`
-without `pullRequest.waitsForChecks`), when the merge gate judged it. Jidoka merges with its own token, at the head
-commit the merge gate judged, so the forge's rules apply to it as to any merge Jidoka makes. The job's history and a
-comment on the pull request say who merged it, and so does `pullRequest.mergedBy`. The answer is the job still in
-review. The job ends `JOB_STATE_DONE` once Jidoka sees the merge, as after a merge on the forge. `GetJob` says in `hold`
-why the pull request waits. The call fails with `failed_precondition` when:
+Both fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`. `ApproveGate` also
+fails so when the gate's step has left the pipeline.
 
-- the pull request does not wait for a person
-- no merge gate judged it
-- someone pushed commits after the merge gate judged it
-- the forge refuses the merge. Its reason follows.
+## Merge a held pull request
 
-It fails with `unavailable` when Jidoka cannot reach the forge.
+`jidoka.v1.JobService/MergePullRequest` merges a job's pull request that waits for a person. Such
+a job is `JOB_STATE_PR_READY` without `pullRequest.waitsForChecks`, and a merge gate judged its
+pull request. The `hold` of `GetJob` says why the pull request waits.
 
 <!-- jidoka.v1.JobService/MergePullRequest request -->
 ```json
@@ -410,8 +374,24 @@ It fails with `unavailable` when Jidoka cannot reach the forge.
 {"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "repository": "owner/name", "pipeline": "default", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
 ```
 
-`jidoka.v1.JobService/CancelJob` stops a job that has not ended, or that holds a pull request for review. The pull request stays open.
-It fails with `failed_precondition` for a job that ended.
+Jidoka merges with its own token, at the head commit that the merge gate judged. The forge's
+rules apply to this merge as to any merge that Jidoka makes. The job's history, a comment on the
+pull request and `pullRequest.mergedBy` say who merged it.
+
+The answer is the job, still in review. The job ends `JOB_STATE_DONE` once Jidoka sees the merge,
+as after a merge on the forge. The call fails with `failed_precondition` in these cases, and with
+`unavailable` when Jidoka cannot reach the forge:
+
+- The pull request does not wait for a person.
+- No merge gate judged it.
+- Someone pushed commits after the merge gate judged it.
+- The forge refuses the merge. Its reason follows the code.
+
+## Cancel a job
+
+`jidoka.v1.JobService/CancelJob` stops a job that has not ended, or a job that holds a pull
+request for review. The pull request stays open. The call fails with `failed_precondition` for a
+job that ended.
 
 <!-- jidoka.v1.JobService/CancelJob request -->
 ```json
@@ -423,13 +403,19 @@ It fails with `failed_precondition` for a job that ended.
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
-`jidoka.v1.JobService/RerunJob` runs a job that ended again, on the same branch. With `fromStep` it carries on from
-that step of the latest run, in the workspace the run saved when it failed. The failed run has `hasCheckpoint`. The
-step must come after `checkout` and not after the step that failed. A job whose push the
-[push guard](factory.md#push-guard) held has a `heldPush` with the `step` and its `findings`. With that step as
-`fromStep` and `allowHeldPush` set, the run pushes the change, and the job records who allowed it. Where the push guard
-held no push, `allowHeldPush` fails with `invalid_argument`. The call fails with `failed_precondition` while the job is
-`JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or `JOB_STATE_WAITING`.
+## Run a job again
+
+`jidoka.v1.JobService/RerunJob` runs a job that ended again, on the same branch. It fails with
+`failed_precondition` while the job is `JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or
+`JOB_STATE_WAITING`.
+
+- **From a step.** With `fromStep`, the run carries on from that step of the latest run. It
+  starts in the workspace that the run saved when it failed, and the failed run has
+  `hasCheckpoint`. The step must come after `checkout`, and not after the step that failed.
+- **With a held push.** A job whose push the [push guard](merging.md#push-guard) held has a
+  `heldPush`, with the `step` and its `findings`. Send that step as `fromStep` and set
+  `allowHeldPush`. The run then pushes the change, and the job records who allowed it.
+- **Without a held push.** `allowHeldPush` fails with `invalid_argument` where no push was held.
 
 <!-- jidoka.v1.JobService/RerunJob request -->
 ```json
@@ -441,11 +427,18 @@ held no push, `allowHeldPush` fails with `invalid_argument`. The call fails with
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
-`jidoka.v1.JobService/ReplyJob` adds a note from the caller to a job's log, which the job's next run reads. It never
-stops a run. A job with no run going runs again at once, on the same branch. A job that is `JOB_STATE_QUEUED`,
-`JOB_STATE_RUNNING` or `JOB_STATE_WAITING` keeps the note for its next run, and when the run that is going ends, the job
-runs again instead of ending. Several notes sent during one run lead to one more run. It fails with `invalid_argument`
-for an empty message or one over 4096 bytes, and with `failed_precondition` for an eval job.
+## Reply to a job
+
+`jidoka.v1.JobService/ReplyJob` adds a note from the caller to a job's log, and the job's next
+run reads it. A reply never stops a run.
+
+- A job with no run going runs again at once, on the same branch.
+- A job that is `JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or `JOB_STATE_WAITING` keeps the note for
+  its next run. When the run that is going ends, the job runs again instead of ending.
+- Several notes sent during one run lead to one more run.
+
+The call fails with `invalid_argument` for an empty message or one over 4096 bytes. It fails with
+`failed_precondition` for an eval job.
 
 <!-- jidoka.v1.JobService/ReplyJob request -->
 ```json
@@ -457,7 +450,10 @@ for an empty message or one over 4096 bytes, and with `failed_precondition` for 
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
-`jidoka.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It needs a full-scope token.
+## Delete a job
+
+`jidoka.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It
+needs a full-scope token.
 
 <!-- jidoka.v1.JobService/DeleteJob request -->
 ```json
@@ -469,9 +465,156 @@ for an empty message or one over 4096 bytes, and with `failed_precondition` for 
 {}
 ```
 
-## Keep these examples true
+## Requests and answers
+
+A procedure is at `$JIDOKA_URL/api/jidoka.v1.<Service>/<Method>`.
+
+| Call | Method | Message |
+| --- | --- | --- |
+| A call that changes something | `POST`, with `Content-Type: application/json` | The request message, as the body |
+| A call that only reads | `POST` as above, or `GET` | For a `GET`, the request message in the `message` query parameter |
+
+The JSON is [protobuf JSON](https://protobuf.dev/programming-guides/json/):
+
+- Field names are in `camelCase`.
+- Enums are their names, such as `"JOB_STATE_WAITING"`.
+- Times are RFC 3339 text.
+- Durations are seconds, such as `"12.5s"`.
+
+## Errors
+
+A call that fails answers with an HTTP status and `{"code": "...", "message": "..."}`. These are
+the codes that you will meet:
+
+| Code | HTTP status | Meaning |
+| --- | --- | --- |
+| `unauthenticated` | 401 | No valid token or session |
+| `permission_denied` | 403 | The token's scope or role cannot do this, as [Access](#access) says. Or the forge account linked to the token's owner cannot write to the repository |
+| `invalid_argument` | 400 | The request is not valid: a missing key, a repository that is not connected, an unknown pipeline, or a missing or undeclared pipeline input |
+| `not_found` | 404 | No job, run or automation has that ID or name. Or it is of a repository that the forge account linked to the token's owner cannot read |
+| `failed_precondition` | 400 | The job is not in a state that allows this, such as cancelling a job that ended |
+
+## Access
+
+Every call needs a token from `jidoka token create`, sent as
+`Authorization: Bearer $JIDOKA_TOKEN`, or the web app's sign-in cookie.
+
+| Token or user | What it can do |
+| --- | --- |
+| `read` token, or a `viewer` user | Read only |
+| `run` token | Read, and start, stop and decide jobs |
+| Full-scope token | Everything, deleting jobs included |
+
+Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except these:
+
+- `GET /healthz`
+- `IdentityService/GetAuthStatus`
+- `GET /auth/github/start` and `GET /auth/github/callback`
+- `IdentityService/PrepareInvite` and `IdentityService/SignIn`
+- the web app's static assets
+
+## CreateJob fields
+
+| Field | Meaning |
+| --- | --- |
+| `key` | Your ID for the request, at most 200 bytes. A retry with the same key and the same kind of work (a `prompt` or an `issue_number`) returns the same job, so retries are safe |
+| `repository` | A connected repository, as `owner/name`. It is in `github.repositories`, or added on Settings → Projects |
+| `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`. That pipeline clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when the project's `auto_merge` is on |
+| `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
+| `inputs` | Optional. String values for the [pipeline's inputs](pipelines.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input: name the repository in `repository` |
+| `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |
+| `effort`, `advisor` | Optional. Run them at this [effort, or with this advisor](agents.md#effort-and-advisor), in place of the pipeline's. One that an agent's harness does not take is `invalid_argument` |
+| `runsOn` | Optional. Runner labels, such as `["macos", "arm64"]`, that a runner must advertise to take the job's runs. They add to the pipeline's `runs_on` |
+| `title` | Optional. The job's title. Without one, the first line of the prompt, or the issue's title |
+| `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one. A job on an issue opens a pull request that ends with `Closes #<issue>`. The forge then links the issue, and closes it when the pull request merges into the default branch |
+
+## ListJobs filters
+
+| Field | Meaning |
+| --- | --- |
+| `repository` | Only jobs of this repository |
+| `source` | Only jobs from this source, such as `"linear"`, `"api"` or `"schedule"` |
+| `states` | Only jobs in these states |
+| `sort` | `JOB_SORT_UPDATED` puts the job that changed last first |
+| `limit`, `offset` | A page of the list. `limit` is at most 200 |
+| `view` | `JOB_LIST_VIEW_BOARD` answers with every job that has not ended, and the most recent ended ones, as the web app's Jobs list does |
+
+## Job states
+
+| `state` | Meaning |
+| --- | --- |
+| `JOB_STATE_QUEUED` | Waiting for a runner |
+| `JOB_STATE_RUNNING` | A runner holds it |
+| `JOB_STATE_WAITING` | Paused at a human [approval gate](pipelines.md#pause-a-job-for-approval). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
+| `JOB_STATE_PR_READY` | It opened a pull request that has not merged. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person has to |
+| `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed. `pullRequest.mergedBy` says who merged it, as [Who merged a pull request](#who-merged-a-pull-request) says |
+| `JOB_STATE_FAILED` | It could not finish |
+| `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
+
+## Job sources
+
+`source` says where a job came from.
+
+| `source` | Where the job came from |
+| --- | --- |
+| `web` | The web app |
+| `api` | A call with a token, such as `curl` |
+| `mcp` | A bot that calls the [MCP endpoint](mcp.md) |
+| `schedule` | An automation |
+| `trigger` | A [`trigger:` step or `on_merge`](pipelines.md#triggers-and-on_merge) that started a child job |
+| `github`, `linear` | An issue tracker, such as [GitHub Issues](github-issues.md) or [Linear](linear.md) |
+
+## How it works
+
+### Pull request state
+
+Jidoka checks each open pull request on the job's branch every minute, so `pullRequest.state`
+changes within about a minute of a merge or a close. Jidoka stops checking once the pull request
+has merged or closed.
+
+### Who merged a pull request
+
+`pullRequest.mergedBy` is `jidoka` when Jidoka merged by itself. When a team member merged the
+pull request from Jidoka, it is their GitHub login, or their email when they have no login. Jidoka
+keeps the member's ID and reads their login when asked, so a renamed account shows its new login.
+A merge on the forge leaves it empty. A merge from Jidoka with a token that acts for no team
+member leaves it empty too.
+
+### Streams
+
+`WatchJob` and `WatchJobs` stream changes as they happen, so a client does not have to ask again
+and again. They are Connect server streams:
+
+- The request is a `POST` with `Content-Type: application/connect+json`, and a body of one framed
+  message.
+- Each frame is one flag byte, the message length as four big-endian bytes, then the JSON.
+- The answer is a sequence of the same frames. A frame with flag `2` ends it, and its JSON holds
+  an `error` if the stream failed.
+- A Connect client library frames and reads the messages for you.
+- A stream can end at any time, such as when a proxy closes it. Open it again to carry on.
+
+A stream that has sent nothing for 30 seconds sends a heartbeat, `{"heartbeat": true}`, so that a
+proxy does not close it as idle. A heartbeat names no change.
+
+### What WatchJob sends
+
+`WatchJob` sends every event after `sinceSeq` in order, each once, then each new event as Jidoka
+writes it. The first message has no `event` and no `runId`, and its `seq` is where the stream
+starts. A message with a `runId` says that the run was queued, started, ended or printed more. A
+heartbeat's `seq` is the same as the last message's.
+
+A `sinceSeq` past the end of the log is `INVALID_ARGUMENT`. A job that someone deletes while you
+watch ends the stream with `NOT_FOUND`.
+
+### What WatchJobs sends
+
+`WatchJobs` names a job when it is new, gets a new event, or is deleted. It also names a job when
+one of its runs is queued, started or ended. Several changes to one job close together can come
+as one message.
+
+## Keep the examples true
 
 `internal/controlplane/run_api_docs_test.go` reads this page. Every JSON block that follows a
-`<!-- jidoka.v1.Service/Method request -->` or `response` comment must parse strictly into that method's message, with
-no unknown field. Every method of `JobService` and `RunService` must have both. Renaming a field in the
-`.proto` files fails that test until this page follows.
+`<!-- jidoka.v1.Service/Method request -->` or `response` comment must parse strictly into that
+method's message, with no unknown field. Every method of `JobService` and `RunService` must have
+both. If you rename a field in the `.proto` files, that test fails until this page follows.

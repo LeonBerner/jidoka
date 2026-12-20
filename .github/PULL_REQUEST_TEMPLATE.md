@@ -1,19 +1,19 @@
 ## Problem
 
-<!-- What problem does this pull request solve? Link an issue when one exists. -->
+<!-- Say what problem this pull request solves. Link an issue if one exists. -->
 
 ## Changes
 
-<!-- Summarize the smallest important changes. -->
+<!-- List the most important changes, in short. -->
 
 ## Verification
 
-<!-- List the exact commands and manual checks you ran. -->
+<!-- List the exact commands and the manual checks that you ran. -->
 
 ## Risks
 
-<!-- Name any security, compatibility, migration or operational risks. Write "None" when there are none. -->
+<!-- Name each security, compatibility, migration or operational risk. If there is none, write "None". -->
 
-- [ ] The change is focused and has no unrelated cleanup.
-- [ ] Tests and documentation cover the changed behavior.
-- [ ] Logs, fixtures and screenshots contain no secrets or private repository data.
+- [ ] The change has one focus and no unrelated cleanup.
+- [ ] Tests and documentation cover the behavior that changed.
+- [ ] Logs, fixtures and screenshots contain no secrets and no data from private repositories.

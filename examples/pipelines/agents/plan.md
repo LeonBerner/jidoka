@@ -10,7 +10,7 @@ prompt and the repository, change no repository file, and write the plan to
 piece. A person reviews the pull request commit by commit.
 
 The prompt already says what to build, so do not decide that again. Decide
-how to cut the work. The prompt is the job's log: the request first, then any
+only how to cut the work. The prompt is the job's log: the request first, then any
 replies. When there are replies, plan the newest reply on top of the work that
 is already on this branch.
 
@@ -30,7 +30,7 @@ What it changes, the files it touches, and the check that proves it.
 
 List the pieces in build order. Each piece:
 
-- is small enough for a person to review in a few minutes
+- is small enough that a person can review it in a few minutes
 - leaves the code building and its tests passing
 - depends only on the pieces before it
 

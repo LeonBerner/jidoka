@@ -13,9 +13,9 @@ parallel steps and graph syntax. [ADR 0013](0013-durable-execution-with-dbos.md)
 job a DBOS workflow. A durable engine makes branching look cheap, so this record decides on
 purpose whether pipelines gain conditions or fan-out.
 
-The workflow does not run steps. Its one step, `advanceJob` (`internal/engine/advance.go`),
-reads the job and acts on what the job waits for: a run, a person at a gate, or an open pull
-request. A runner gets every step of the pipeline in one `RunRequest`
+The workflow does not run steps. Its one step is `advanceJob` (`internal/engine/advance.go`).
+That step reads the job and acts on what the job waits for: a run, a person at a gate, or an
+open pull request. A runner gets every step of the pipeline in one `RunRequest`
 (`api/runner/v1/request.go`) and runs them one after another in one workspace. A branch inside
 a run would be runner code and a change to the runner protocol. It would not use DBOS at all.
 
@@ -27,8 +27,9 @@ Jidoka already has conditions, loops and fan-out. None of them sit in the list o
   `exit 0` when it has none. `publish.sh` pushes nothing when the branch has no commits.
   `merge-gate.sh` skips the merge gate when there are no commits or the review was not
   accepted. `revise.sh` runs no agent unless the review's verdict is `revision_needed`.
-  `jidoka merge` hands the pull request to the control plane, which merges it only when
-  `github.auto_merge` is on, the merge gate approved it and its checks passed.
+- **Conditions in the control plane.** `jidoka merge` hands the pull request to the control
+  plane. The control plane merges it only when `github.auto_merge` is on, the merge gate
+  approved it and its checks passed.
 - **A person at a gate.** A `gate:` step pauses the job. Approve resumes it from a checkpoint,
   and Deny cancels it.
 - **Loops across runs.** A retry policy runs the job again after a lost runner or a failed
@@ -71,13 +72,13 @@ one line at the top of a script, and it reads a file an earlier step wrote.
 | Job page and traces | No change | A condition can skip a step | The list of steps becomes a graph, and `run_stages` rows and step spans lose their single position | The parent's page shows what it waits for |
 | Uses DBOS | No | No. The runner evaluates it. | No. The runner runs it. | Yes. The parent's workflow waits for its children. |
 
-An `if:` has to read the workspace, because that is where an earlier step left its verdict. So
-it is a shell test the runner runs before the step. That is what
+An `if:` has to read the workspace, because that is where an earlier step left its verdict. It
+would be a shell test that the runner runs before the step. That is what
 `[ "$(jidoka verdict)" = revision_needed ] || exit 0` in `revise.sh` already is. The one thing
 `if:` would add is that the job page shows the step as skipped, not succeeded.
 
-Parallel steps in one workspace means two agents writing one git tree and one branch at once.
-Giving each its own workspace makes each a separate run, and a separate run with its own branch
+With parallel steps in one workspace, two agents write one git tree and one branch at once.
+If each step gets its own workspace, each is a separate run. A separate run with its own branch
 is a linked job.
 
 Jidoka runs headless steps that end in a pull request. A job is one branch and at most one pull
@@ -114,8 +115,8 @@ no graph syntax inside a pipeline.
 
 Write a record that supersedes this one when a real factory shows one of these:
 
-- Two steps in one pipeline that read nothing the other writes, where running them one after
-  the other costs time that a team has measured. Weigh two linked jobs first.
+- Two steps in one pipeline that read nothing the other writes. A team has also measured the
+  time that a run of one after the other costs. Weigh two linked jobs first.
 - A parent that must act on its linked jobs' results, such as a release that waits for deploys
   to several regions. That is a wait in the parent's workflow, not a branch in its steps.
 - A trigger that must depend on what a step found, which a check in the linked pipeline cannot

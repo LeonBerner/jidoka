@@ -15,7 +15,7 @@ func TestCheckProseReportsEachRule(t *testing.T) {
 	long := strings.Repeat("word ", maxWords) + "word."
 	files := map[string][]byte{
 		"docs/guide.md": []byte("# Guide\n\nRun it; then stop.\nIt stops — always.\nWe leverage it.\nIt's done, as \"Can't\" says.\n\n" + long + "\n\n" +
-			strings.Repeat("A sentence. ", maxSentences+1) + "\n\n1. Run it. It runs. It ends. It stops.\n"),
+			strings.Repeat("A sentence. ", maxSentences+1) + "\n\n1. Run it. It runs. It ends. It stops.\n\nIt fails. So retry it.\n"),
 	}
 	problems := checkProse(files)
 	want := []string{
@@ -26,6 +26,7 @@ func TestCheckProseReportsEachRule(t *testing.T) {
 		"docs/guide.md:8 has a sentence of 26 words",
 		"docs/guide.md:10 has a paragraph of 7 sentences",
 		"docs/guide.md:12 has a step of 4 sentences",
+		"docs/guide.md:14 starts a sentence with \"So\"",
 	}
 	if len(problems) != len(want) {
 		t.Fatalf("got %d problems, want %d:\n%s", len(problems), len(want), strings.Join(problems, "\n"))

@@ -7,8 +7,11 @@
 
 A runner keeps a project's warm workspace and starts each run from a copy of it (#361). Local and
 Docker runners keep it on their own disk. A Kubernetes runner's Jobs run on any node, and the
-runner process shares no disk with them. The warm workspace must live where every node can read
-it, where no run can change it, and where a cluster needs nothing special to use it.
+runner process shares no disk with them. The warm workspace must therefore meet three needs:
+
+- Every node can read it.
+- No run can change it.
+- A cluster needs nothing special to use it.
 
 ## Decision
 
@@ -19,8 +22,8 @@ it, where no run can change it, and where a cluster needs nothing special to use
   registry, so it needs no disk for it.
 - **An init container of its own runs the image and copies it** into the run's `emptyDir` volumes,
   before anything secret is in the Pod. The container that proves the network is locked down keeps
-  the pinned runner image, and so does the agent container. So if someone replaced the image, it
-  runs neither the proof nor the program that holds the run's credentials.
+  the pinned runner image, and so does the agent container. If someone replaced the image, it
+  therefore runs neither the proof nor the program that holds the run's credentials.
 - **`go-containerregistry` speaks to the registry.** It signs in from the Docker configuration,
   shares layers within a registry, and streams a layer. Its in-memory registry serves the tests.
 - **The registry decides how long to keep an image.** The runner deletes none, because another
@@ -32,7 +35,7 @@ it, where no run can change it, and where a cluster needs nothing special to use
   mount at once, or CSI clones, which many clusters lack. It pulls nothing over the network.
 - **The runner streams its own copy into every Pod.** It needs no registry, but each run would send
   the whole warm workspace through the Kubernetes API server.
-- **An image volume.** It mounts the image without running it. But it needs a recent Kubernetes,
+- **An image volume.** It mounts the image without running it, but it needs a recent Kubernetes
   and support in the container runtime under gVisor.
 
 ## Consequences
@@ -42,6 +45,7 @@ it, where no run can change it, and where a cluster needs nothing special to use
 - An image is for one architecture, so its runs go to nodes of that architecture.
 - The setup shares the cluster's egress proxy with the runs
   ([ADR 0022](0022-credentials-stay-in-the-runners-proxy.md)), and that proxy cannot tell them
-  apart. A setup can work out a credential's placeholder and use the credential at its hosts. But
+  apart. A setup can work out a credential's placeholder and use the credential at its hosts, but
   it never sees the credential's value.
+
 - Whoever can push to the repository chooses what a project's runs start from.

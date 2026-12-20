@@ -69,12 +69,15 @@ A factory runs it by naming it in a job or by setting `default_pipeline: formal-
 `jidoka merge` reads `verify.json` only when the run wrote one, so `default` holds no merge for a
 formal check. In a repository with no formal checks, `formal-verify` merges as `default` does.
 
-The epic moves the step into `default` after S4 (#206). That condition is met. Four checks of
-Jidoka's own code pass in CI, each fails on every mutant in its `mutants/` folder, and
-`jidoka verify` drifted, passed and failed on probe changes as intended (#243). The step has not
-moved yet. Moving it is a change of its own, which adds `verify` to `default` and updates
-`docs/factory.md` and the tests that list the shipped pipelines. Until that change lands, a
-factory opts in.
+The epic moves the step into `default` after S4 (#206), and that condition is met:
+
+- Four checks of Jidoka's own code pass in CI.
+- Each check fails on every mutant in its `mutants/` folder.
+- `jidoka verify` drifted, passed and failed on probe changes as intended (#243).
+
+The step has not moved yet. The move is a change of its own. It adds `verify` to `default`, and
+updates `docs/factory.md` and the tests that list the shipped pipelines. Until that change
+lands, a factory opts in.
 
 The move does not close the limits listed under [Consequences](#consequences). They hold for
 `formal-verify` today in the same way.
@@ -83,9 +86,9 @@ The move does not close the limits listed under [Consequences](#consequences). T
 
 A check calls the real code when the code is a function that a test can call with every input
 inside a bound. A check is a TLA+ model when the property depends on how processes interleave,
-which a Go test cannot enumerate. A Go check cannot drift from the code it calls. A person must
-update a model by hand with the code. So Jidoka keeps TLA+ to the parts where processes run at
-once.
+which a Go test cannot enumerate. A Go check cannot drift from the code that it calls, but a
+person must update a model by hand with the code. Jidoka therefore keeps TLA+ to the parts where
+processes run at once.
 
 | Check | Tool | What it searches |
 | --- | --- | --- |
@@ -98,9 +101,10 @@ The merge rule was not in the epic's decision. It follows the same rule, because
 the hand-off are functions that a test can call with every answer the forge can give.
 
 Every check proves that it can fail. `just verify-mutants` applies each patch in a check's
-`mutants/` folder to a temporary worktree and expects the check to fail with the name of the
+`mutants/` folder to a temporary worktree. It expects the check to fail with the name of the
 property that the patch breaks. A check with no mutants fails. `scripts/tlc.sh` fails when TLC
 prints no coverage or an action never ran, so a model that cannot reach a state passes nothing.
+
 Each TLA+ check's `SKILL.md` lists where its model departs from the code. The Formal checks CI
 job runs `just verify-mutants`, and the `check` job needs it.
 
@@ -114,20 +118,21 @@ and `NoLateTrackerRow`.
 
 The `core` skill is the only router. An agent reads it first and takes one of two modes:
 
-- **Implement mode.** The agent takes the first row of the playbook table that fits the work:
-  investigation, authoring a skill, formal verification, bug fix, performance, refactoring or
-  feature. It reports the playbook and why, the principles that changed a decision, and the
-  checks it ran.
+- **Implement mode.** The agent takes the first row of the playbook table that fits the work.
+  The rows are investigation, authoring a skill, formal verification, bug fix, performance,
+  refactoring and feature. The agent reports the playbook and why, the principles that changed a
+  decision, and the checks it ran.
 - **Review mode.** The agent judges a change and changes nothing. It follows no playbook. It
   looks for what the change breaks outside the diff and says how far it tested each fact that
   the change's safety rests on.
 
 `agents/implement.md` reads the router and writes `route.json`. Text in the prompt cannot pick a
 playbook or skip its steps. `agents/review.md` reads the router in review mode.
-`agents/merge-gate.md` and `agents/publish.md` do not read it. The merge gate rates risk against
-the team's merge policy, and publish opens a pull request. Neither does a kind of work that a
-playbook describes. `agents/revise.md` does not read it either, because in a review pipeline it
-would overwrite the route that implement wrote.
+
+`agents/merge-gate.md` and `agents/publish.md` do not read the router. The merge gate rates risk
+against the team's merge policy, and publish opens a pull request. Neither does a kind of work
+that a playbook describes. `agents/revise.md` does not read the router either, because in a
+review pipeline it would overwrite the route that implement wrote.
 
 A separate review router would repeat the principle index and add a second line to every
 session's context. One router also gives #207 one thing to measure.
@@ -144,8 +149,9 @@ fix (#239). Jidoka measured both, with one run each.
   shows as not valid in the route until Jidoka ships it.
 - `skills` is a data-only package that `internal/factory` can import, like `examples`.
   `jidoka factory upgrade` keeps a team's edited skill, like any factory file.
-- With `formal-verify`, every change to code a check covers goes to a person. It drifts unless it
-  updates its check, and an update to the check trips the tripwire (#240).
+- With `formal-verify`, every change to code that a check covers goes to a person. The change
+  drifts unless it updates its check, and an update to the check trips the tripwire (#240).
+
 - The tripwire covers only a check's folder. Jidoka's own Go checks keep their tests in
   `internal/` and their commands in the `Justfile`. A change that weakens one of those files and
   touches no covered code neither drifts nor trips the tripwire. The `trusted:` list from #205

@@ -1,76 +1,117 @@
 # Releasing to GKE
 
-`deploy/kubernetes/deploy.py` updates a running GKE installation to new, digest-pinned
-control-plane and runner images. It takes a backup first, and it verifies the release before
-it starts work again.
+`deploy/kubernetes/deploy.py` updates a running GKE installation to new control-plane and runner
+images, pinned by digest. It takes a backup first, and it checks the release before work starts
+again.
 
-```sh
-python3 deploy/kubernetes/deploy.py \
-  --context <kube-context> \
-  --control-plane <registry>/control-plane@sha256:<digest> \
-  --runner <registry>/runner@sha256:<digest> \
-  --revision <full git commit SHA>
-```
+## Prepare the first deployment
 
-The script accepts only digest-pinned images. By default, the disk snapshot is a Kubernetes
-VolumeSnapshot, which needs you to apply this snapshot class once:
+`deploy.py` only updates images, so the installation must exist before the first release.
 
-```yaml
-apiVersion: snapshot.storage.k8s.io/v1
-kind: VolumeSnapshotClass
-metadata:
-  name: jidoka-state-retain
-driver: pd.csi.storage.gke.io
-deletionPolicy: Retain
-```
+1. Apply `deploy/kubernetes/control-plane-gke` once.
+2. Create the Secrets that [Runners](../runners.md#run-the-runner-in-the-cluster) lists.
+3. Put `config.yaml` and the factory directory on the state volume.
+4. In `config.yaml`, set `listen` to a Pod address, such as `0.0.0.0:7341`.
+5. Also set `server.public_url` or `auth.allow_token_only_public: true`. A Pod address is not
+   loopback, so without one of them the control plane refuses to start.
+6. Unless you will use `--snapshot-backend gcloud`, apply this snapshot class once:
 
-Add `--snapshot-backend gcloud` to take the snapshot with your existing Google Cloud access
-instead. That mode needs no snapshot class, and it verifies that the snapshot is `READY`.
+   ```yaml
+   apiVersion: snapshot.storage.k8s.io/v1
+   kind: VolumeSnapshotClass
+   metadata:
+     name: jidoka-state-retain
+   driver: pd.csi.storage.gke.io
+   deletionPolicy: Retain
+   ```
 
-## What it does
+## Release new images
 
-1. Refuses to start while runs are queued or running, or while Jobs remain. Retry when the
-   installation is idle.
-2. Stops the runner, then the one Recreate control plane, and waits for their Pods. It never
-   forces deletion.
-3. Mounts the existing PVC in a temporary non-root Pod with no service-account token, and
-   makes an integrity-checked SQLite backup under
-   `/var/lib/jidoka/deployments/<release>/`.
-4. Creates a retained disk snapshot of the whole runtime and waits for `readyToUse=true`
-   before changing anything.
-5. Updates the agent image in the runner's ConfigMap, removes the temporary Pod, and rolls out
-   the proxy and control plane.
-6. Checks that `/healthz` reports this release and that saved jobs survived, then starts
-   the runner.
+1. Wait until no run is queued or running. A deployment that is busy fails before it stops the
+   app.
+2. Run `deploy.py` with the new images, pinned by digest:
 
-It writes a release record (`release.json` by default, set with `--output`). The record holds
-the source revision, the current and previous digests, the snapshot name and the count of
-preserved jobs. Snapshots use `Retain`, so you must manage them separately for cost and
-retention. The SQLite copy on the same disk is useful for recovery, but it is not the
-independent backup. The completed disk snapshot is the independent backup.
+   ```sh
+   python3 deploy/kubernetes/deploy.py \
+     --context <kube-context> \
+     --control-plane <registry>/control-plane@sha256:<digest> \
+     --runner <registry>/runner@sha256:<digest> \
+     --revision <full git commit SHA>
+   ```
 
-## First deployment
+3. Keep the release record that it writes. Later updates and rollbacks need its digests.
 
-`deploy.py` only updates images. Before the first release, apply
-`deploy/kubernetes/control-plane-gke` once and create the Secrets listed in
-[Runners](../runners.md#running-the-runner-in-the-cluster). Put `config.yaml` and the factory
-directory on the state volume, with `listen` on a Pod address such as `0.0.0.0:7341`. A Pod
-address is not loopback, so `config.yaml` also needs `server.public_url` or
-`auth.allow_token_only_public: true`, or the control plane refuses to start.
+To take the snapshot with your existing Google Cloud access instead, add
+`--snapshot-backend gcloud`. That mode needs no snapshot class, and it checks that the snapshot is
+`READY`.
 
-## Failure and rollback
+## Reach the web app
 
-A deployment that is busy fails before it stops the app. Retry when the installation is idle.
-A failure after shutdown leaves the owner stopped. The script does not automatically run an
-older binary against changed state. Inspect the error, the Deployment, the temporary Pod and the
-snapshot. Never start a second owner or discard unpublished work to repair a release.
+There is no public ingress.
 
-The snapshot and the release record identify the previous image and state. After a database
-migration, it is unsafe to restore an older image without the matching state. When you need a
-state rollback, use a restored PVC. Do not delete the live PVC as a rollback step.
+1. Open an authenticated Kubernetes port-forward to port 7341.
 
-`deploy.py` patches the live image digests. The checked-in GKE overlay is the bootstrap
-baseline, not a release ledger that is kept up to date. If you apply that overlay again, it can
-roll the app back. Use the digests in the release record for later updates.
+## Roll back
 
-There is no public ingress. Use an authenticated Kubernetes port-forward to port 7341.
+Restoring an older image without the matching state is unsafe after a database migration. Never
+delete the live PVC as a rollback step.
+
+1. Read the previous image digests and the snapshot name in the release record.
+2. If the rollback needs the old state too, use a PVC restored from the snapshot.
+
+## Options
+
+| Option | Value |
+| --- | --- |
+| `--context` | The kube context. Required |
+| `--control-plane` | The control-plane image, pinned by digest. Required |
+| `--runner` | The runner image, pinned by digest. Required |
+| `--revision` | The full git commit SHA of the release. Required |
+| `--output` | Where to write the release record. The default is `release.json` |
+| `--snapshot-backend` | `kubernetes` takes a Kubernetes VolumeSnapshot, and is the default. `gcloud` takes a disk snapshot with your Google Cloud access |
+
+`deploy.py` accepts only images pinned by digest.
+
+## Release record
+
+`deploy.py` writes the release record to the file that `--output` names. It also writes a copy
+next to the SQLite backup. The record holds:
+
+- the source revision
+- the current and the previous image digests
+- the snapshot name
+- the number of saved jobs that the release kept
+
+## How it works
+
+`deploy.py` does these things, in this order:
+
+- **Check that the installation is idle.** It refuses to start while runs are queued or running,
+  or while runner Jobs remain.
+- **Stop the app.** It stops the runner, then the one control plane, which uses the Recreate
+  strategy. It waits for their Pods to go, and it never forces a deletion.
+- **Back up the database.** It mounts the existing PVC in a temporary Pod that runs as a user
+  other than root, with no service account token. It makes an SQLite backup under
+  `/var/lib/jidoka/deployments/<release>/`, and checks the integrity of the backup.
+- **Snapshot the disk.** It creates a retained snapshot of the whole runtime disk. It waits for
+  `readyToUse=true` before it changes anything.
+- **Update the images.** It removes the temporary Pod and updates the agent image in the runner's
+  ConfigMap. Then it rolls out the egress proxy and the control plane.
+- **Check the release.** It checks that `/healthz` reports this release and that the saved jobs
+  survived. Then it starts the runner.
+
+The snapshot is the backup that does not depend on the disk. The SQLite copy is on the same disk.
+It helps with recovery, but it is not an independent backup.
+
+`deploy.py` patches the image digests of the live installation. The checked-in GKE overlay is the
+baseline for the first deployment. It is not a record of the releases since then. Reapplying that
+overlay can roll the app back, so use the digests in the release record for later updates.
+
+## Limits
+
+- Snapshots use `Retain`. Manage them yourself for cost and retention.
+- A failure after the app stops leaves the app stopped. `deploy.py` does not start an older binary
+  against state that may have changed. Inspect the error, the Deployment, the temporary Pod and
+  the snapshot.
+- To repair a release, never start a second control plane, and never discard work that is not
+  published.

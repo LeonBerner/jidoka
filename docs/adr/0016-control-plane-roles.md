@@ -37,14 +37,14 @@ process runs. `all` is the default, so a self-hosted control plane is one proces
 
 Every role listens on `server.listen`, so each process answers a health check. The `api`
 role also serves the streams. A deployment of `api` and `scheduler` is complete.
-`fanout` is an extra tier that a proxy sends the stream paths to.
+`fanout` is an extra tier, and a proxy sends the stream paths to it.
 
 On PostgreSQL, the processes share changes over one `LISTEN`/`NOTIFY` channel,
-`database.Channel`. A process hears its own changes in memory, as before. It also sends
-them on the channel, many to a notification, and it hears the changes of the other
-processes from the channel. A notification names the process that sent it, so a process
-ignores its own. The channel name holds the schema, so deployments and tests that share a
-database in different schemas do not hear each other.
+`database.Channel`. A process hears its own changes in memory, as before. It also sends its
+changes on the channel, many to a notification, and it hears the changes of the other processes
+there. A notification names the process that sent it, so a process ignores its own. The channel
+name holds the schema. Deployments and tests that share a database in different schemas
+therefore do not hear each other.
 
 A change is still only a wake-up. The database is the truth, and a stream reads it again
 when it wakes. A notification can get lost while the listening connection reconnects. That
@@ -57,9 +57,10 @@ host runs the database.
 ## Consequences
 
 - The `api` and `fanout` roles scale to many replicas. The `scheduler` role can run more than
-  one replica. But only the lease holder works, and the others wait to take over.
-- This decision closes the fan-out between processes that ADR 0008 left open. During a rolling deploy on
-  PostgreSQL, a stream on one revision now hears commits on the other.
+  one replica, but only the lease holder works, and the others wait to take over.
+- This decision closes the fan-out between processes that ADR 0008 left open. During a rolling
+  deploy on PostgreSQL, a stream on one revision now hears commits on the other.
+
 - Each change on PostgreSQL costs one `pg_notify` call. A goroutine sends it after the commit,
   and batches the changes made since its last send.
 - `jidoka reload` reloads the process it reaches. With split roles, restart the processes

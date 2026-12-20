@@ -113,7 +113,7 @@ func TestSetupSaysWhetherJobsAreTraced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := traces(server); got.Ok || got.Required || got.Warning || !strings.Contains(got.Fix, "telemetry.otlp_endpoint") || !strings.HasSuffix(got.Link, "configuration.md#job-traces") {
+	if got := traces(server); got.Ok || got.Required || got.Warning || !strings.Contains(got.Fix, "telemetry.otlp_endpoint") || !strings.HasSuffix(got.Link, "monitoring.md#turn-on-job-traces") {
 		t.Errorf("with no endpoint, the check = %+v", got)
 	}
 

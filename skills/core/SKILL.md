@@ -37,7 +37,8 @@ When no row fits:
 - Any other change to code: Feature.
 
 The work can turn into another kind part way, such as when you find a bug during a refactoring.
-Then finish the step you are on, and do that part with its own playbook, as a change of its own.
+If it does, finish the step that you are on. Then do that part with its own playbook, as a change
+of its own.
 
 ## Principles
 
@@ -57,31 +58,46 @@ Each line is the whole index. Open the file only when its trigger fires.
 
 ## Review mode
 
-You judge a change someone else made. Change nothing, and follow no playbook.
+In review mode you judge a change that someone else made. Change nothing, and follow no playbook.
 
-1. **Learn what it is for.** Read the task, then the diff, then the code around it.
-2. **Run the project's checks.** A check you did not run has not passed.
-3. **Look past the diff.** Find what the change breaks somewhere else. Listing its callers is not
-   the job, because a search finds them. Look where a search stops:
-   - data another program reads, such as a file format, a column or an API response
+1. Read the task, then the diff, then the code around it. This tells you what the change is for.
+2. Run the project's checks. A check that you did not run has not passed.
+3. Look past the diff for what the change breaks somewhere else. A search finds the callers, so
+   do not stop at a list of them. Look where a search stops:
+   - data that another program reads, such as a file format, a column or an API response
    - code that runs later or elsewhere, such as a retry, a cleanup or a scheduled job
    - a default whose meaning changed.
-4. **Test the facts it rests on.** Most changes are safe because of one or two facts, such as
-   "this runs only while the lock is held". For each fact, say how far you got:
-   1. Claimed: you said so.
-   2. Pointed: a file and line show it.
-   3. Ruled out: you walked through the bad case and it cannot happen.
-   4. Ran: a test or script that fails if the fact is wrong passed.
+4. Name the facts that the change rests on. Most changes are safe because of one or two facts,
+   such as "this runs only while the lock is held".
+5. Test each fact, and say how far you got on the [evidence scale](#evidence-scale). Take the
+   one or two facts that everything depends on as far as "ran".
+6. If the task reports a bug and the change fixes nothing, reproduce the bug on real input. Do
+   not accept "nothing to change" before you do.
+7. Write each finding with its file and line, what breaks and the fix. Say whether it has one
+   clear fix, or needs a person to judge what the product should do.
+8. List what you checked and cleared, apart from the findings.
 
-   Take the one or two facts everything depends on as far as "ran".
-5. **Doubt "nothing to change".** When the task reports a bug and the change fixes nothing,
-   reproduce the bug on real input before you accept that.
-6. **Write each finding** with its file and line, what breaks and the fix. Say whether it has one
-   clear fix or needs a person to judge what the product should do. Block only on wrong
-   behavior, a missing test for changed behavior, a broken check, a security problem, or work
-   the task asked for that is missing. A comment that only restates the code is a finding whose
-   fix is to delete it, never a reason to block. List what you checked and cleared apart from the
-   findings.
+### Evidence scale
+
+| Level | What it means |
+| --- | --- |
+| Claimed | You said so. |
+| Pointed | A file and line show it. |
+| Ruled out | You walked through the bad case, and it cannot happen. |
+| Ran | A test or script that fails if the fact is wrong passed. |
+
+### What blocks a change
+
+Block only on one of these:
+
+- wrong behavior
+- a missing test for changed behavior
+- a broken check
+- a security problem
+- work that the task asked for and that is missing.
+
+A comment that only restates the code is a finding, and its fix is to delete the comment. It is
+never a reason to block.
 
 ## Rules that hold everywhere
 
@@ -101,5 +117,5 @@ When you finish, report:
 - each principle that changed a decision
 - each check you ran, as its command.
 
-Your environment says where the report goes. In review mode, report your findings and the facts you tested
-instead.
+Your environment says where the report goes. In review mode, report your findings and the facts
+that you tested instead.

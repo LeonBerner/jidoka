@@ -14,8 +14,8 @@ Jidoka sent messages to other systems four ways, each with its own code:
   failure.
 - Tracker reports compared each job's state with `tracker_reports` on every poll.
 
-A crash between sending and recording sent a message twice. A crash before sending could lose
-one.
+A crash between the send and the record sent a message twice. A crash before the send could
+lose one.
 
 ## Decision
 
@@ -27,15 +27,16 @@ key that is unique and deterministic. The store builds the key from the job, the
 the kind and the effect's position. For a trigger, the key is the child's source key.
 
 One worker in `internal/engine` delivers due rows. The leader runs it every second, and the
-store's `OnChange` hook wakes it after each commit. It claims rows by moving `next_attempt_at`
-forward in one conditional update, so two processes never send one row at once. A success sets
-`delivered_at`. A failure counts the attempt and keeps `last_error`. The worker then retries
-after a backoff that doubles from 1 second up to 1 hour. A failure that the target calls
-permanent ends the row and keeps the error.
+store's `OnChange` hook wakes it after each commit. To claim rows, it moves `next_attempt_at`
+forward in one conditional update, so two processes never send one row at once.
+
+A success sets `delivered_at`. A failure counts the attempt and keeps `last_error`. The worker
+then retries after a backoff that doubles from 1 second up to 1 hour. A failure that the target
+calls permanent ends the row and keeps the error.
 
 The key is the idempotency key wherever the target takes one:
 
-| Kind | Target | After a crash between sending and recording |
+| Kind | Target | After a crash between the send and the record |
 | --- | --- | --- |
 | `trigger` | the intake, keyed by the child's source key | no duplicate |
 | `webhook` | the `notify.webhook` URL, with `Idempotency-Key` | at most one duplicate, unless the receiver honors the key |
@@ -52,5 +53,5 @@ show failed deliveries.
   `next_attempt_at`.
 - When a shutdown cuts off a send, the worker sends it again once its claim runs out, after at
   most two minutes.
-- Delivered rows stay until their job is deleted. Retention for the event log (#84) can cover
+- Delivered rows stay until Jidoka deletes their job. Retention for the event log (#84) can cover
   them too.

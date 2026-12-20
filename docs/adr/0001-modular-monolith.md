@@ -15,7 +15,7 @@ The inside does not scale as well:
 
 - `internal/tickets` owns about 25 tables and most of the domain: jobs, runs, leases,
   identity, stats, automations and checkpoints. Most features change it.
-- A job's lifecycle is decided partly in `tickets` and partly in `engine`, with states as
+- `tickets` decides part of a job's lifecycle and `engine` decides the rest. The states are
   plain strings.
 - The same actions are written three times: `/api/v1/tickets/*`, `/jidoka/jobs/*` and MCP.
 - The control plane imports the runner's execution package for its wire types, and the
@@ -51,30 +51,34 @@ of #67 ends at the layout below. Today's packages move there one issue at a time
   generation makes the HTTP handlers, MCP tools and the TypeScript client from it.
 - **The dependency rule.** Transports and adapters depend on the domain. The domain
   depends only on its own ports and the contract. The control plane and runners share only
-  the contract. Only `cmd/jidoka` wires everything together. Today the two sides share a
+  the contract, and only `cmd/jidoka` wires everything together. Today the two sides share a
   wider kernel (the runner protocol in `api/runner/v1`, the Forge port, agent files,
   configuration, GitHub App tokens and merge-gate logic). Later issues narrow it.
 
 `internal/archtest` checks the dependency rule against the real import graph and
 fails on any import that breaks it. It has no list of exceptions.
 
-Later phases build on this one: an append-only event log (B), durable execution behind
-an Orchestrator port (C), and separate control-plane roles with an open runner protocol
-(D). Each phase keeps `jidoka start` on SQLite working.
+Later phases build on this one:
+
+- **B:** an append-only event log.
+- **C:** durable execution behind an Orchestrator port.
+- **D:** separate control-plane roles with an open runner protocol.
+
+Each phase keeps `jidoka start` on SQLite working.
 
 ## Alternatives considered
 
 - **Clean or onion architecture.** The same idea with more layers. It adds mapping code
   and indirection without separating anything this design does not.
 - **Vertical slices.** Each feature lives in one place, from handler to SQL. A slice is
-  fast to add. But a job, its runs and its steps share one lifecycle that every feature
-  touches, so the slices would share most of their code anyway.
+  fast to add, but a job, its runs and its steps share one lifecycle. Every feature touches
+  that lifecycle, so the slices would share most of their code anyway.
 - **Separate services now.** An API service, a scheduler and runners as separate
   deployments. It costs every self-hoster a distributed system before there is load
   that needs one. Phase D keeps it possible as roles of the same binary.
 - **A durable workflow engine now.** Temporal, Restate or DBOS would replace the
-  hand-rolled waits and retries. But a choice of one before the state machine is pure
-  would couple the domain to it. Phase C decides this with an ADR of its own.
+  hand-rolled waits and retries. If Jidoka chose one before the state machine is pure, the
+  domain would depend on it. Phase C decides this with an ADR of its own.
 
 ## Consequences
 
