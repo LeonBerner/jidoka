@@ -19,15 +19,15 @@ docker run -d --name jidoka \
   ghcr.io/leonberner/jidoka
 ```
 
-The port is published on `127.0.0.1` only, so nothing else on your network reaches it. Create a
-token to sign in with. It prints once:
+The command publishes the port on `127.0.0.1` only, so nothing else on your network reaches it.
+Create a token to sign in with. It prints once:
 
 ```sh
 docker exec jidoka jidoka token create me
 ```
 
 Open `http://localhost:7331` and sign in. Then set the bot's GitHub login and the repositories
-jobs may work on, as in [Change the configuration](#change-the-configuration), and run:
+that jobs may work on, as in [Change the configuration](#change-the-configuration), and run:
 
 ```sh
 docker exec jidoka jidoka reload
@@ -43,10 +43,11 @@ docker build -f deploy/docker/Dockerfile -t jidoka .
 ## What it runs
 
 The first start runs `jidoka init` in `/data`, with `listen: 0.0.0.0:7331` and
-`public_url: http://localhost:7331`. A request that names any other host gets 421, and a browser
-is sent on to `localhost`, so the DNS rebinding protection stays on. To open it from your phone or
-another computer, put a VPN, tunnel or reverse proxy of your choice in front and set the variables
-below; [Reach Jidoka from another device](remote-access.md) says what it must do.
+`public_url: http://localhost:7331`. A request that names any other host gets 421, and Jidoka
+sends a browser on to `localhost`, so the DNS rebinding protection stays on. To open Jidoka from
+your phone or another computer, put a VPN, tunnel or reverse proxy of your choice in front. Then
+set the variables below. [Reach Jidoka from another device](remote-access.md) says what the
+VPN, tunnel or proxy must do.
 
 Every start writes the runner's `runner.yaml` from the container's environment. There is no
 `runner.yaml` to edit.
@@ -76,36 +77,36 @@ The runner never gets `JIDOKA_PROXY_SECRET`, and `JIDOKA_RUNNER_ENV` cannot name
 
 The container creates the step users when it starts, `jidoka-step-1` to `jidoka-step-N` for
 `JIDOKA_SLOTS=N`. A run takes a step user that no other running run holds, and its steps run as
-that user. Before the run starts and again when it ends, the runner kills every process of that
-user, so nothing a run leaves behind runs beside the next run on that user.
+that user. Before the run starts, and again when it ends, the runner kills every process of
+that user. So nothing that a run leaves behind runs beside the next run on that user.
 
-The runner runs as root because it starts each step as a step user, stops it and removes what it
-wrote, and only root can do all three for another user. Starting a step as a step user drops
-every privilege, and no program in the image is setuid, so a step cannot become another user.
+The runner runs as root. It starts each step as a step user, stops it and removes what it wrote,
+and only root can do all three for another user. A step that starts as a step user loses every
+privilege, and no program in the image is setuid. So a step cannot become another user.
 
 A step cannot:
 
 - read `/data`, so it cannot read the configuration, the database or any token, the runner's
-  included;
-- read the environment of the runner or the control plane, or signal either;
-- change the factory in `/data`, which every later run gets its files from;
+  included
+- read the environment of the runner or the control plane, or signal either
+- change the factory in `/data`, which every later run gets its files from
 - act on another run that goes at the same time: read or change its run, its private `TMPDIR`
-  included, read its environment, or signal or trace its processes.
+  included, read its environment, or signal or trace its processes
 
 A step can:
 
 - share the container's network with the other runs and the control plane, reach any host, and
-  reach the control plane's API on `127.0.0.1:7331`, which still asks for a token;
+  reach the control plane's API on `127.0.0.1:7331`, which still asks for a token
 - connect to the control plane from `127.0.0.1` and from the container's own address, so
-  `JIDOKA_TRUSTED_PROXIES` must name neither ([Trust only your proxy](remote-access.md#trust-only-your-proxy));
-- see every process's command line, and use all of the container's CPU and memory;
-- read a file another run left in `/tmp`, when a tool wrote it there rather than to `TMPDIR`
-  and did not make it private.
+  `JIDOKA_TRUSTED_PROXIES` must name neither ([Trust only your proxy](remote-access.md#trust-only-your-proxy))
+- see every process's command line, and use all of the container's CPU and memory
+- read a file that another run left in `/tmp`, when a tool wrote it there and not to `TMPDIR`,
+  and did not make it private
 
 Steps share the container while they run. The runner reports isolation `none` (or `process` with
-[the sandbox](#the-sandbox)), because the container holds the control plane and every run, so a
-pipeline with `isolation: container` or stronger does not run here. For repositories you do not
-trust, or for a team, use a [Docker runner](runners.md#docker-runner) with gVisor or a
+[the sandbox](#the-sandbox)), because the container holds the control plane and every run. So a
+pipeline with `isolation: container` or stronger does not run here. For repositories that you do
+not trust, or for a team, use a [Docker runner](runners.md#docker-runner) with gVisor or a
 [Kubernetes runner](runners.md#kubernetes-runner), which give each run its own container or pod.
 
 ## Change the configuration
@@ -139,29 +140,29 @@ Keep two things in mind:
 
 Each job that opens a pull request takes two runs, one after the other: the implement run and the
 [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md). A job holds one slot at a
-time, and the runner takes queued runs in the order they were queued. With one slot, a job's merge
-gate run waits behind every run queued before it, such as another job's implement run. With two,
-two jobs never wait on each other. So `JIDOKA_SLOTS` is 2 unless you set it.
+time, and the runner takes queued runs in the order that they were queued. With one slot, a job's
+merge gate run waits behind every run queued before it, such as another job's implement run. With
+two slots, two jobs never wait on each other. So `JIDOKA_SLOTS` is 2 unless you set it.
 
-Measured in this image with two jobs queued together. Each job ran two runs of 20 seconds, split
-by a gate that was approved the moment it was reached, as a merge gate run is queued the moment its
-implement run ends:
+We measured this in this image with two jobs queued together. Each job ran two runs of 20
+seconds. A gate split the two runs, and the gate was approved the moment the job reached it. In
+the same way, Jidoka queues a merge gate run the moment its implement run ends:
 
 | `JIDOKA_SLOTS` | The later first run waited | Each second run waited | First run's start to last run's end |
 | --- | --- | --- | --- |
 | 2 | 0 s | 1 s | 42 s |
 | 1 | 20 s, for the other job's first run | 19 s and 21 s, for the other job's run | 81 s |
 
-Each slot runs an agent and whatever it builds, so raise `JIDOKA_SLOTS` only on a machine with room
-for more.
+Each slot runs an agent and whatever it builds. So raise `JIDOKA_SLOTS` only on a machine with
+room for more.
 
 ## The sandbox
 
 On Linux, a local runner can run each step under bubblewrap, which hides everything but the step's
-own run. Docker's default security settings stop bubblewrap: it needs user namespaces, which
-Docker's seccomp profile refuses, and a fresh `/proc`, which Docker's AppArmor profile and its
-masked paths refuse. Measured with Docker 29.5 on Ubuntu 24.04 (kernel 6.8, AppArmor on), running
-the runner's own bubblewrap check as UID 1000:
+own run. Docker's default security settings stop bubblewrap. Bubblewrap needs user namespaces,
+which Docker's seccomp profile refuses. It also needs a fresh `/proc`, which Docker's AppArmor
+profile and its masked paths refuse. We measured this with Docker 29.5 on Ubuntu 24.04 (kernel
+6.8, AppArmor on), with the runner's own bubblewrap check as UID 1000:
 
 | `docker run` options | bubblewrap |
 | --- | --- |
@@ -173,8 +174,8 @@ the runner's own bubblewrap check as UID 1000:
 | `--cap-add SYS_ADMIN --security-opt apparmor=unconfined --security-opt systempaths=unconfined` | pivot_root: Operation not permitted |
 | `--privileged` | Works |
 
-So steps run without the sandbox unless you turn it on, and the separate users above keep them
-from `/data` and the runner's token. The three options that let bubblewrap work turn off Docker's
+So steps run without the sandbox unless you turn it on. The separate users above keep them from
+`/data` and the runner's token. The three options that let bubblewrap work turn off Docker's
 system call filter, its AppArmor profile and its masked `/proc` for the whole container. A step
 then has more of your machine's kernel to attack, in return for a wall between runs inside the
 container. To make that trade, add the options and `JIDOKA_SANDBOX=true`:
@@ -198,10 +199,10 @@ step finds no `/data` at all. If bubblewrap cannot run, the runner refuses to st
 stops, and `docker logs jidoka` says why. [Sandboxing local runs](runners.md#sandboxing-local-runs)
 lists what a sandboxed step can read and write.
 
-A runner's first contact sets the strongest isolation its token may claim, so a runner that
-started without the sandbox is refused when it comes back with it. To turn the sandbox on for a
-volume that has run without it, remove the runner's token before you start the new container. The
-next start makes a new one:
+A runner's first contact sets the strongest isolation that its token may claim. So the control
+plane refuses a runner that started without the sandbox when it comes back with it. To turn the
+sandbox on for a volume that has run without it, remove the runner's token before you start the
+new container. The next start makes a new token:
 
 ```sh
 docker exec jidoka rm /data/.jidoka/runner.token
@@ -210,11 +211,11 @@ docker exec jidoka rm /data/.jidoka/runner.token
 ## Stop, restart and upgrade
 
 `docker stop jidoka` stops the runner first, which stops its steps, and then the control plane.
-With a run going it took one second here. `--stop-timeout 90` leaves room before Docker kills what
-is left. A run that was going is marked interrupted when the container starts again, and its job
-starts again from the first step.
+With a run going, it took one second here. `--stop-timeout 90` leaves room before Docker kills
+what is left. When the container starts again, Jidoka marks a run that was going as interrupted,
+and its job starts again from the first step.
 
-If either process exits on its own, the other is stopped and the container exits. The restart
+If either process exits on its own, the container stops the other one and exits. The restart
 policy then starts both again.
 
 Stop the container before you remove it. After `docker rm -f`, which kills it, the next control

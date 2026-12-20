@@ -8,4 +8,4 @@ ends in a check you run. Start the next step only when that check passes.
 - Run the check after each step, even when a tool made the edits.
 - Order the steps so the history proves itself: the failing test before the fix, the deletion
   before the new shape, the baseline before the change.
-- Commit each passing step on its own, so any one can be reviewed or reverted alone.
+- Commit each passing step on its own, so that someone can review or revert any one alone.

@@ -6,43 +6,43 @@
 
 ## Context
 
-The web app polled. The board, the inbox and a job asked again every 2 to 10 seconds, and a
-running job's output every 2 seconds, so a change took up to 10 seconds to show and an idle
+The web app polled. The board, the inbox and a job asked again every 2 to 10 seconds. A running
+job's output asked again every 2 seconds. So a change took up to 10 seconds to show, and an idle
 tab still cost a request every few seconds. Since [ADR 0007](0007-job-event-log.md), every
-change to a job appends an event to a gapless per-job log, so the control plane knows when a
+change to a job appends an event to a gapless log for that job. So the control plane knows when a
 job changes and in what order.
 
 ## Decision
 
 Two server-streaming procedures in the contract, `api/jidoka/v1/jobs.proto`, carry changes.
-They are typed by the same protobuf as the rest of the API and served by the same Connect
-handlers and access checks. Plain SSE was not needed: Connect streams over HTTP/1.1 and
+The same protobuf as the rest of the API types them. The same Connect handlers and access
+checks serve them. Plain SSE was not needed: Connect streams over HTTP/1.1 and
 HTTP/2, and Connect-Web reads them in the browser with `fetch`.
 
 - **`WatchJob(job_id, since_seq)`** sends the job's events after `since_seq`, in order and
   each once, then every new one. It also names a run each time the run is queued, starts,
   ends or sends output. A client that reconnects with the `seq` of the last message it read
-  misses no event and sees none twice. The per-job `seq` makes this exact: ADR 0007 numbers a
+  misses no event and sees none twice. The per-job `seq` makes this exact. ADR 0007 numbers a
   job's events under the job's row lock, so they commit in `seq` order.
 - **`WatchJobs`** sends the ID of each job that changes. The jobs share no ordered sequence,
   and a global sequence on PostgreSQL commits out of order, so `WatchJobs` has no cursor.
   Its first message says the stream is watching. A client reads its jobs again after that
-  message and misses no change. The UI only uses a change to refresh queries, so a repeated
+  message and misses no change. The UI uses a change only to refresh queries, so a repeated
   change costs a request and never shows wrong data.
 
 The stores call a hook after a transaction commits, never on rollback. The jobs store calls
 it for each appended event, each run queued, claimed or completed, and each deleted job. The
 runs store calls it when a run's output grows. The control plane fans the hooks out to the
-open streams in memory. The database stays the source of truth: a stream rereads the log
+open streams in memory. The database stays the source of truth. A stream rereads the log
 after each wake-up, so two changes that arrive as one wake-up lose nothing. A stream sends at
 most one batch every 250 ms, so a burst of output costs a client at most four refreshes a
 second.
 
-In the web app, one `WatchJobs` stream serves the whole signed-in app and refreshes the job
+In the web app, one `WatchJobs` stream serves the whole signed-in app. It refreshes the job
 list, the board, the inbox, the stats and every cached job that names the changed job. The
 job page adds one `WatchJob` stream for its job and the output of its runs. Both streams
 close while the tab is hidden. A browser allows six HTTP/1.1 connections to one host across
-all its tabs, and `jidoka start` serves HTTP/1.1 on localhost, so hidden tabs must not hold
+all its tabs. `jidoka start` serves HTTP/1.1 on localhost, so hidden tabs must not hold
 connections. The job, board, inbox, run output and dashboard queries no longer poll. The
 fleet, automations and setup still poll, because a job change does not tell them anything.
 

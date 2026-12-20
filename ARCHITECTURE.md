@@ -1,9 +1,9 @@
 # Architecture
 
-Jidoka has one Go control plane with an embedded React UI written in TypeScript, and any number of runners. The UI talks
-to the control plane through a TypeScript client generated from the public API contract in
-`api/jidoka/v1` ([ADR 0003](docs/adr/0003-api-contract.md)); runners dial out with the runner
-protocol in `api/runner/v1`.
+Jidoka has one Go control plane with an embedded React UI written in TypeScript, and any number of
+runners. The UI talks to the control plane through a TypeScript client. That client is generated
+from the public API contract in `api/jidoka/v1` ([ADR 0003](docs/adr/0003-api-contract.md)).
+Runners dial out with the runner protocol in `api/runner/v1`.
 
 ## Words we use
 
@@ -11,32 +11,36 @@ protocol in `api/runner/v1`.
 
 - **Job:** one piece of work with one pipeline and one branch (`jidoka/<job id>`).
 - **Run:** one attempt to execute a job on a runner, from the first step to the last or to a
-  gate. A job can have more than one run when it is retried, rerun, replied to, or resumed.
+  gate. A job can have more than one run when Jidoka retries it, or when someone reruns it,
+  replies to it or resumes it.
 - **Step:** one entry in a pipeline (a shell command, an agent, a gate or a trigger), run in
   order during a run.
 - **Runner:** a daemon that asks the control plane for runs and executes their steps.
 - **Forge:** a code host, such as GitHub. The control plane reaches every pull request, check,
   merge, review, comment, label, issue, step token and web link through the `forge.Forge`
-  interface (`internal/forge`). A repository is named by a `RepoRef` (host, owner, name),
-  stored as `owner/name` on github.com and `host/owner/name` elsewhere, and `forge.Forges`
-  finds the forge for its host. Inside a run, steps reach the job's forge through `jidoka`
-  commands (`checkout`, `push`, `pr open`, `merge`), which use `forge.Step`, the per-pull-request
-  part of a forge, with the step's own token. The adapters are GitHub (`internal/forge/github`,
-  through `gh`) and Forgejo (`internal/forge/forgejo`, its REST API); `forges:` in `config.yaml`
-  names each Forgejo, and a run tells its runner the forge's kind and API root.
+  interface (`internal/forge`). A `RepoRef` (host, owner, name) names a repository. Jidoka stores
+  it as `owner/name` on github.com and `host/owner/name` elsewhere, and `forge.Forges` finds the
+  forge for its host. Inside a run, steps reach the job's forge through `jidoka` commands
+  (`checkout`, `push`, `pr open`, `merge`). These commands use `forge.Step`, the part of a forge
+  for one pull request, with the step's own token. The adapters are GitHub
+  (`internal/forge/github`, through `gh`) and Forgejo (`internal/forge/forgejo`, its REST API).
+  `forges:` in `config.yaml` names each Forgejo, and a run tells its runner the forge's kind and
+  API root.
 
 ## Control plane and UI
 
 The control plane stores jobs, runs, automations, users, tokens, and pipelines in SQLite or
 PostgreSQL (`DATABASE_URL`). It never runs a step. Runners dial out to the control plane, so a
-runner behind a firewall needs no inbound route. When several control-plane processes share one
-database, a `leader_leases` table ensures only one of them runs the job workflows and the
-background loops, during rolling deploys too (see [The leader and the roles](#the-leader-and-the-roles)).
+runner behind a firewall needs no inbound route. Several control-plane processes can share one
+database. Then a `leader_leases` table makes sure that only one of them runs the job workflows and
+the background loops, during rolling deploys too
+(see [The leader and the roles](#the-leader-and-the-roles)).
 Both engines take their schema from one migration history in `internal/database/migrations/`
 ([ADR 0004](docs/adr/0004-schema-migrations.md)).
 
 The web app's pages are **Home**, **Jobs**, **Pipelines**, **Agents**, **Automations**,
-**Evals**, **Runners**, **Insights** and **Settings**. Edits to `config.yaml` or `factory/` apply live with `jidoka reload`.
+**Evals**, **Runners**, **Insights** and **Settings**. Edits to `config.yaml` or `factory/` apply
+live with `jidoka reload`.
 
 ```mermaid
 flowchart LR
@@ -71,26 +75,27 @@ flowchart LR
    does what the job waits for: queue a run, time out a queued run or a gate, or look at the pull
    request ([`internal/engine`](internal/engine/AGENTS.md)).
 4. **Run.** A runner holds one Connect stream to the control plane, the
-   [runner protocol](docs/runner-protocol.md), and gets a run only when it has the labels,
-   harnesses and isolation the pipeline needs. It runs the steps in order in one workspace, and
-   a 10-minute lease renewed by heartbeats lets a lost runner's run move to another
-   ([Runners](docs/runners.md)).
-5. **Ship.** In a pipeline with a merge gate run, such as the default, a run that ends with an
-   open pull request is followed by the merge gate run, at the pull request's head in a fresh
-   workspace ([ADR 0019](docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). The job's
-   workflow then watches the pull request. It merges only when the project's `auto_merge` is on, the
-   merge gate approved the change as `low` risk and every check passes. **PR Steward** queues a
-   fix run when a check fails, the branch conflicts or a reviewer asks for changes on the pull
-   request ([Factory files](docs/factory.md#pr-steward)).
-6. **Tell.** What Jidoka sends outside itself (a tracker update, an issue comment, the
-   `notify.webhook` post, trace spans, a child job) is an `outbox` row written with the event
-   that causes it, and the engine delivers it
+   [runner protocol](docs/runner-protocol.md). It gets a run only when it has the labels,
+   harnesses and isolation that the pipeline needs. It runs the steps in order in one workspace.
+   Heartbeats renew a 10-minute lease, and that lease lets a lost runner's run move to another
+   runner ([Runners](docs/runners.md)).
+5. **Ship.** Some pipelines have a merge gate run, such as the default pipeline. In such a
+   pipeline, when a run ends with an open pull request, the merge gate run comes next. It runs at
+   the pull request's head in a fresh workspace
+   ([ADR 0019](docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). The job's workflow then
+   watches the pull request. It merges only when the project's `auto_merge` is on, the merge gate
+   approved the change as `low` risk and every check passes. **PR Steward** queues a fix run when
+   a check fails, the branch conflicts or a reviewer asks for changes on the pull request
+   ([Factory files](docs/factory.md#pr-steward)).
+6. **Tell.** Some things go outside Jidoka: a tracker update, an issue comment, the
+   `notify.webhook` post, trace spans and a child job. Each is an `outbox` row, which Jidoka
+   writes with the event that causes it. The engine delivers the row
    ([ADR 0010](docs/adr/0010-transactional-outbox.md)).
 
 | State | Meaning |
 | --- | --- |
 | `working` | A run is queued or running |
-| `waiting` | Paused at a human approval gate with a saved checkpoint; runner slot is free until approved, denied, cancelled, or timed out |
+| `waiting` | Paused at a human approval gate with a saved checkpoint. The runner slot is free until someone approves, denies or cancels the job, or the gate times out |
 | `pr_ready` | A pull request is open and no run is active |
 | `done` | Finished with no open pull request |
 | `failed` | A step failed after its retries, a gate checkpoint could not be saved, an automation hit a gate without a timeout, the pipeline is gone, no runner took its run within the queue timeout, or the runner was lost once more than its retries allow |
@@ -101,7 +106,7 @@ state against every event, including the moves a job cannot make.
 
 ## The leader and the roles
 
-When several control-plane processes share one database, the one that holds the
+Several control-plane processes can share one database. Then the process that holds the
 `control-plane` lease in `leader_leases` runs the job workflows, the outbox worker, the
 automation schedules, the tracker pollers and the pruning. Every other process serves the API
 and wakes workflows through a DBOS client. `jidoka start --role` runs one part of the control
@@ -117,8 +122,9 @@ plane in a process ([ADR 0016](docs/adr/0016-control-plane-roles.md)).
 
 ## Packages
 
-The packages are being regrouped into domain modules ([ADR 0001](docs/adr/0001-modular-monolith.md)).
-Their imports must follow its dependency rule, which `internal/archtest` checks.
+The project is regrouping the packages into domain modules
+([ADR 0001](docs/adr/0001-modular-monolith.md)). Their imports must follow the ADR's dependency
+rule, which `internal/archtest` checks.
 
 ```text
 api/jidoka/v1          the public API as protobuf, with its generated Go messages, Connect handlers and MCP tool list (ADR 0003)

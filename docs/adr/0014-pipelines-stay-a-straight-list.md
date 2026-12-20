@@ -32,12 +32,12 @@ Jidoka already has conditions, loops and fan-out. None of them sit in the list o
 - **A person at a gate.** A `gate:` step pauses the job. Approve resumes it from a checkpoint,
   and Deny cancels it.
 - **Loops across runs.** A retry policy runs the job again after a lost runner or a failed
-  run, and PR Steward queues a fix run when the pull request's checks fail. Each is a new run
-  of the same steps.
+  run. PR Steward queues a fix run when the pull request's checks fail. Each is a new run of the
+  same steps.
 - **Fan-out across jobs.** A `trigger:` step and an `on_merge:` rule start linked jobs.
   `on_merge:` takes a list, so one merge can start several. Each linked job has its own
   workspace, branch, runner labels, timeout and workflow. The factory rejects unknown targets
-  and cycles at load, after `extends` is expanded (`internal/factory/triggers.go`). A step's
+  and cycles at load, after it expands `extends` (`internal/factory/triggers.go`). A step's
   trigger starts its linked job only when the run succeeds or pauses at a gate.
 
 ### What the factories need
@@ -68,7 +68,7 @@ one line at the top of a script, and it reads a file an earlier step wrote.
 | Runner protocol | No change | A condition language the runner evaluates over the workspace | Processes at once, interleaved event logs, and a rule for the other steps when one fails | No change |
 | Workspace and branch | One of each per job | One of each per job | One workspace and one branch that two agents write at once | One of each per job |
 | Checkpoints and resume from a step | No change | Resume must know which earlier steps a condition skipped | A checkpoint taken while another step writes, and resume from a step that ran beside others | No change |
-| Job page and traces | No change | A step can be skipped by a condition | The list of steps becomes a graph, and `run_stages` rows and step spans lose their single position | The parent's page shows what it waits for |
+| Job page and traces | No change | A condition can skip a step | The list of steps becomes a graph, and `run_stages` rows and step spans lose their single position | The parent's page shows what it waits for |
 | Uses DBOS | No | No. The runner evaluates it. | No. The runner runs it. | Yes. The parent's workflow waits for its children. |
 
 An `if:` has to read the workspace, because that is where an earlier step left its verdict. So

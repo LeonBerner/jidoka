@@ -5,11 +5,11 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
 ## Owns
 
 - `internal/database`: `Open`, the goose migrations in `migrations/sqlite` and
-  `migrations/postgres`, `InTx` and `InTxReadOnly`, `Stamp`, leader election over the
-  `leader_leases` table, the one table it owns, and `Channel`, which carries short messages
+  `migrations/postgres`, `InTx` and `InTxReadOnly`, and `Stamp`. It also owns leader election
+  over the `leader_leases` table, the one table it owns. `Channel` carries short messages
   between processes over PostgreSQL `LISTEN`/`NOTIFY`.
 - `internal/database/databasetest`: fresh migrated databases for tests. On SQLite each is a copy
-  of a `Template` that the test process migrates once, since a migration under the race
+  of a `Template` that the test process migrates once, because a migration under the race
   detector takes most of a second. `Open` still checks the copy's migrations.
 
 ## Invariants
@@ -22,15 +22,15 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
   `-- +goose Up` section
   ([ADR 0004](../../docs/adr/0004-schema-migrations.md)).
   `TestEnginesShareOneMigrationHistory` and `TestEnginesShareOneSchema` check it.
-- `Open` migrates before it returns. On PostgreSQL one replica migrates at a time, under an
-  advisory lock. It refuses a database at a version past its newest migration, which a newer
-  Jidoka made (`TestOpenRefusesADatabaseAheadOfItsMigrations`).
+- `Open` migrates before it returns. On PostgreSQL, one replica migrates at a time, under an
+  advisory lock. `Open` refuses a database at a version past its newest migration, because a
+  newer Jidoka made that database (`TestOpenRefusesADatabaseAheadOfItsMigrations`).
 - A SQLite database and its `-wal` and `-shm` files are readable only by their owner (mode
   0600), whether `Open` makes them or finds them
   (`TestSQLiteFilesAreReadableOnlyByTheirOwner`).
 - `Open` refuses a PostgreSQL host on the network unless TLS checks the server's certificate
-  (`sslmode=verify-full` or `verify-ca`), for every host pgx may try. A Unix socket or a
-  loopback address may go without (`TestPostgresRefusesARemoteHostWithoutVerifiedTLS`).
+  (`sslmode=verify-full` or `verify-ca`), for every host that pgx can try. A Unix socket or a
+  loopback address can go without (`TestPostgresRefusesARemoteHostWithoutVerifiedTLS`).
 - Every module stores a time with `Stamp`, so stored times compare correctly as text.
 - A `Channel`'s name holds the schema, so processes in different schemas of one database do
   not hear each other. `DB.Channel` is nil on SQLite. `Listen` returns once it listens.
@@ -38,5 +38,5 @@ Opens SQLite or PostgreSQL, migrates the schema, and hands every module a pool a
 
 ## Tests
 
-- `go test ./internal/database` (contract, on SQLite; set `TEST_POSTGRES_URL` for PostgreSQL,
-  which `TestEnginesShareOneSchema` needs)
+- `go test ./internal/database` (contract, on SQLite). Set `TEST_POSTGRES_URL` for PostgreSQL,
+  which `TestEnginesShareOneSchema` needs.

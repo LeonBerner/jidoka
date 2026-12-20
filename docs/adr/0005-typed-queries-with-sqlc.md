@@ -12,10 +12,10 @@ by string concatenation. Nothing checked a query against the schema until a test
 a column that changed type broke at run time.
 
 [sqlc](https://sqlc.dev) checks queries against the schema and generates typed Go for them.
-It reads the goose migrations from [ADR 0004](0004-schema-migrations.md) as the schema. Its
-limit is that one `sql:` block has one engine
+It reads the goose migrations from [ADR 0004](0004-schema-migrations.md) as the schema. It has
+one limit: one `sql:` block has one engine
 ([sqlc discussion #465](https://github.com/sqlc-dev/sqlc/discussions/465), still open in
-v1.31.1), so SQLite and PostgreSQL need two blocks and two generated packages. River, the
+v1.31.1). So SQLite and PostgreSQL need two blocks and two generated packages. River, the
 closest prior art (Go, sqlc, both engines), keeps its queries and generated code once per
 driver.
 
@@ -25,7 +25,7 @@ A prototype settled the open questions before this decision.
   `sqlc.narg(...)`.
 - The Go it generated for the two engines was byte-identical except for the package name and
   the placeholders inside the SQL constants (`?1` against `$1`).
-- The only type difference was `int32` against `int64` in models of tables no query returns.
+- The only type difference was `int32` against `int64` in models of tables that no query returns.
   `omit_unused_structs` drops them.
 - modernc v1.63.0 bundles SQLite 3.54.1.
 
@@ -36,9 +36,12 @@ Write each query once, generate it for both engines, and share the generated typ
 - **One query file, plus a file per engine.** A module keeps `queries/shared.sql` with every
   query that reads the same on both engines. `queries/sqlite.sql` and `queries/postgres.sql`
   hold only the queries whose SQL must differ, under the same names and with the same Go
-  signatures. Today that is one query in identity, the read that locks a token row, one in
-  fleet, the read that locks a runner row, and one in the runs store, the read that locks a
-  run row. Each ends in `FOR UPDATE` on PostgreSQL. SQLite locks the whole database for a
+  signatures. Today these are:
+  - one query in identity, the read that locks a token row
+  - one in fleet, the read that locks a runner row
+  - one in the runs store, the read that locks a run row
+
+  Each ends in `FOR UPDATE` on PostgreSQL. SQLite locks the whole database for a
   writing transaction, so it has no row locks. The runs store has six more, which take a
   list (see Dynamic queries). The jobs store has fifteen: two reads that lock job rows, one of
   which takes a list, and thirteen more that take a list. The factory has two: the read that
@@ -49,47 +52,53 @@ Write each query once, generate it for both engines, and share the generated typ
   `internal/<module>/internal/sqlitedb` and `internal/<module>/internal/postgresdb`, with
   `sql_package: database/sql`, `emit_interface` and `omit_unused_structs`. The packages are
   inside the module, so only the module can import them. The runs store is the module
-  `internal/runs/store`, one level down so that `internal/runs` stays a pure lifecycle, and
-  its packages are `internal/runs/store/internal/{sqlitedb,postgresdb}`. The jobs store is the
-  module `internal/jobs/store` in the same way, and the database package's leader leases are
-  generated into `internal/database/internal/{sqlitedb,postgresdb}`.
+  `internal/runs/store`. It sits one level down so that `internal/runs` stays a pure lifecycle.
+  Its packages are `internal/runs/store/internal/{sqlitedb,postgresdb}`. The jobs store is the
+  module `internal/jobs/store` in the same way. sqlc generates the queries for the leader leases
+  of the database package into `internal/database/internal/{sqlitedb,postgresdb}`.
 - **One set of types.** After sqlc runs, `internal/tools/sqlcshare` rewrites each struct in
   the `postgresdb` package into an alias of the `sqlitedb` struct of the same name
-  (`type User = sqlitedb.User`). It does that only after checking with `go/ast` that the two
-  structs are field-for-field identical, and fails naming the type when they are not. It also
+  (`type User = sqlitedb.User`). It does that only after it checks with `go/ast` that the two
+  structs are identical field for field. When they are not, it fails and names the type. It also
   writes `var _ sqlitedb.Querier = (*Queries)(nil)`, so the compiler proves both packages
   fit one interface. The tool is a build step: it is in no binary, and nothing imports it.
-  The jobs store's statements return whole rows of the `jobs` table, so its PostgreSQL block
-  carries `overrides` that read an `INTEGER` as 64 bits, as SQLite does, and the identity
-  column `jobs.seq` as never NULL. Without them `Job` would differ between the engines.
+  The statements of the jobs store return whole rows of the `jobs` table. So its PostgreSQL
+  block carries `overrides`. These read an `INTEGER` as 64 bits, as SQLite does, and they read
+  the identity column `jobs.seq` as never NULL. Without them, `Job` would differ between the
+  engines.
 - **The store never branches on the engine.** `identity.New` picks the engine once from
   `database.DB.Engine()` and keeps a constructor for the generated queries. A store method
   calls the `queries` interface, which is `sqlitedb.Querier` under a local name, and does not
   know which engine answers. `DBTX` has the same method set in both packages, so
   `postgresdb.New` accepts the same pool or transaction as `sqlitedb.New`.
 - **Transactions are not rebound.** `database.DB.Pool` and `InTx` hand the generated
-  code the pool and the transaction itself, and `InTxReadOnly` hands out one that sees a
-  single snapshot and cannot write. The placeholders sqlc wrote (`?1` or `$1`) reach the
+  code the pool and the transaction itself. `InTxReadOnly` hands out a transaction that sees
+  a single snapshot and cannot write. The placeholders that sqlc wrote (`?1` or `$1`) reach the
   driver unchanged.
 - **Dynamic queries.** Identity and fleet have none. Where a later module needs an optional
   filter, it uses `sqlc.narg` with `COALESCE` or `CASE`. A list of any length is one JSON
-  array argument, which each engine unpacks with its own function in its engine file:
+  array argument. Each engine unpacks it with its own function in its engine file:
   `json_each` on SQLite and `jsonb_array_elements_text` on PostgreSQL. The runs store takes
-  the harnesses a runner can run and the jobs and runs a prune keeps that way, and both
-  stores take the jobs the insights module asks about, so the list's length meets no limit
-  on bound parameters, and `sqlc.slice`, which PostgreSQL lacks, is not needed. The jobs store filters its list and its board that way: the states a job
-  may be in, which can include `running` and `queued`, and the jobs that have a run running
-  are two JSON arrays, and an empty repo or origin matches all. Six statements repeat the
-  filter in each engine file, because sqlc has no way to share a condition between queries.
-  A query that cannot be expressed that way stays hand-written as a small, documented
-  exception in its module, and the module's ADR or issue says which. No module has one.
+  these lists that way:
+  - the harnesses that a runner can run
+  - the jobs and runs that a prune keeps
+
+  Both stores take the jobs that the insights module asks about in the same way. So the
+  length of the list meets no limit on bound parameters. And the stores do not need
+  `sqlc.slice`, which PostgreSQL lacks. The jobs store filters its list and its board that
+  way. The states that a job can be in are one JSON array, and they can include `running` and
+  `queued`. The jobs that have a run running are a second JSON array. An empty repo or origin
+  matches all. Six statements repeat the filter in each engine file, because sqlc has no way
+  to share a condition between queries. If a query cannot use these forms, it stays
+  hand-written as a small, documented exception in its module. The module's ADR or issue says
+  which query it is. No module has one.
 - **The insights module runs no SQL.** The stats, the ledger and a job's figures once joined
   the job tables to the run tables in one statement each. That would have put a query that
   spans two modules into generated code. `internal/insights` owns no table. The jobs store
-  and the runs store each answer about their own tables, with queries generated in their
-  own `queries/`, bounded by the same time window as the dashboard, and insights joins the
-  answers in Go by job ID (`jobstore.Facts`, `runstore.EndedRun`). Archtest keeps it from
-  importing the database package.
+  and the runs store each answer about their own tables. They use queries that sqlc generates
+  from their own `queries/`, and the same time window as the dashboard bounds them. Insights
+  joins the answers in Go by job ID (`jobstore.Facts`, `runstore.EndedRun`). Archtest keeps
+  insights from importing the database package.
 - **Generated code is committed and checked.** `scripts/generate.sh` deletes the generated
   directories, runs `sqlc generate` pinned to one version, then runs `sqlcshare`. CI runs the
   script and fails when `git diff` or untracked files show a difference under
@@ -98,39 +107,40 @@ Write each query once, generate it for both engines, and share the generated typ
 ## Alternatives
 
 - **Hand-written adapters per engine, as River does.** Each module would carry two copies of
-  every query and a hand-written type for each row. That repeats the work the two engines
-  share, and nothing makes the two copies agree.
+  every query and a hand-written type for each row. That repeats the work that the two
+  engines share, and nothing makes the two copies agree.
 - **One generated package with a run-time rebind.** sqlc would generate once for SQLite and
   `dialect.go` would rewrite `?` for PostgreSQL. That keeps the dialect shim, which is now
-  deleted, and it cannot express `FOR UPDATE`, which needs a different query.
+  gone. It also cannot express `FOR UPDATE`, which needs a different query.
 - **A full query file per engine.** sqlc would take two copies of every query. The prototype
-  showed the generated Go is the same, so the only thing the copies add is drift.
+  showed that the generated Go is the same, so the only thing that the copies add is drift.
 
 ## Consequences
 
-- A query is written once. The compiler fails when an engine's package no longer fits the
-  interface, and `sqlcshare` fails when the engines' row types diverge. Adding an engine-only
-  query without its twin fails the same way.
-- Each later module adds two blocks to `sqlc.yaml` and a `queries/` directory, and the same
+- A developer writes a query once. The compiler fails when an engine's package no longer fits
+  the interface. `sqlcshare` fails when the row types of the engines diverge. A query for one
+  engine without its twin fails the same way.
+- Each later module adds two blocks to `sqlc.yaml` and a `queries/` directory. The same
   `scripts/generate.sh` and CI check cover it.
-- `dialect.go`, `database.Q`, `Engine.Rebind` and the `Querier` interface are deleted.
-  Production code runs only statements that sqlc generated, on the pool or a transaction, and
-  nothing rewrites a placeholder on the way to the driver. `grep -rn 'ExecContext\|QueryContext\|QueryRowContext' internal`
-  finds the generated packages and test support only: `databasetest` creates and drops each
-  test's PostgreSQL schema, and `databasetest.SQL` lets a test set up or check a table with a
-  raw statement that writes `?` for each parameter.
-- A dashboard filtered to one repository still loads the runs of every repository in its
-  window and drops the others in Go, because a run's repository is a fact about its job and
-  the runs store knows no job. The window bounds what it loads.
-- Every store takes a transaction as a `*sql.Tx`: the `fleet.Runs` and `factory.Runs` ports,
+- This change deletes `dialect.go`, `database.Q`, `Engine.Rebind` and the `Querier` interface.
+  Production code runs only statements that sqlc generated, on the pool or a transaction.
+  Nothing rewrites a placeholder on the way to the driver.
+  `grep -rn 'ExecContext\|QueryContext\|QueryRowContext' internal` finds only the generated
+  packages and test support. `databasetest` creates and drops the PostgreSQL schema of each
+  test. `databasetest.SQL` lets a test set up or check a table with a raw statement that
+  writes `?` for each parameter.
+- A dashboard that shows one repository still loads the runs of every repository in its
+  window, and drops the others in Go. A run's repository is a fact about its job, and the runs
+  store knows no job. The window bounds what the dashboard loads.
+- Every store takes a transaction as a `*sql.Tx`. The `fleet.Runs` and `factory.Runs` ports,
   which the runs store implements, `identity.Runners` and `jobstore.Snapshot` all do. The
   jobs store opens its transactions with `InTx`, binds its own generated queries to the
   `*sql.Tx`, and hands the runs store the same `*sql.Tx`.
 - sqlc leaves a named argument as plain text in some places on SQLite: in the `WHERE` of an
-  `ON CONFLICT` clause, and in a `CASE` on the left of an `IN`. PostgreSQL does rewrite it,
-  so `sqlcshare` fails on the two engines' different parameters. Write the statement another
+  `ON CONFLICT` clause, and in a `CASE` on the left of an `IN`. PostgreSQL does rewrite it.
+  So `sqlcshare` fails on the different parameters of the two engines. Write the statement another
   way, as the leader leases do with two statements, `TakeLease` and `CreateLease`.
 - A column that sqlc reads as nullable takes a `sql.NullString`, even when a query always
   sets it. Identity wraps those values in one helper, `orNull`.
-- A schema change needs `scripts/generate.sh` as well as the two migration files, and CI
-  fails until the generated code is committed.
+- A schema change needs `scripts/generate.sh` as well as the two migration files. CI fails
+  until someone commits the generated code.

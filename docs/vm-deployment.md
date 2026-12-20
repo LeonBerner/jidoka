@@ -4,13 +4,13 @@ A VM can host the control plane and a runner, or only a runner. Run each as its 
 unprivileged account on a trusted Linux VM: `jidoka` for the control plane and
 `jidoka-runner` for the runner. Without the [sandbox](#sandbox-the-runners-steps), an agent
 can read anything its account can, so a separate account keeps the control plane's database,
-environment and GitHub App key out of its reach. Nothing on the VM needs to be reachable from the internet:
-the control plane listens on `127.0.0.1`, you reach the UI over SSH, and Jidoka polls
-GitHub and Linear rather than taking webhooks.
+environment and GitHub App key out of its reach. Nothing on the VM must be reachable from the
+internet. The control plane listens on `127.0.0.1`, and you reach the UI over SSH. Jidoka polls
+GitHub and Linear and takes no webhooks.
 
 ## Set up with the script
 
-As root, on Ubuntu or Debian, replacing `v0.7.0` with the published release tag you want:<!-- x-release-please-version -->
+As root, on Ubuntu or Debian, run this with the published release tag you want in place of `v0.7.0`:<!-- x-release-please-version -->
 
 <!-- x-release-please-start-version -->
 ```sh
@@ -22,7 +22,7 @@ It installs Jidoka, Git, the GitHub CLI, and Claude Code and Codex for the `jido
 user. It runs `jidoka init` as the `jidoka` user in `/home/jidoka`, moves `runner.yaml` and the
 runner's token to `/home/jidoka-runner`, and installs the hardened systemd services, which run
 from those directories. It prints the remaining steps. To keep the config in git, make
-`/home/jidoka` a checkout of your repository before running the script; `init` keeps files
+`/home/jidoka` a checkout of your repository before you run the script. `init` keeps files
 that exist.
 
 ## Or build from source
@@ -63,17 +63,20 @@ systemctl restart jidoka-control-plane jidoka-runner
 
 As the `jidoka` user (`su - jidoka`), in `/home/jidoka`:
 
-1.  In `config.yaml`, set `github.handle` and list the repositories jobs may work on in
+1.  In `config.yaml`, set `github.handle`. List the repositories that jobs can work on in
     `github.repositories`.
 2.  Set up a [GitHub App](github-app.md), so each run gets a token for its own repository
     that lasts an hour. Put its key at `/home/jidoka/.jidoka/github-app.pem` and add
     `github.app` to `config.yaml`.
 3.  As the `jidoka-runner` user (`su - jidoka-runner`), in `/home/jidoka-runner`, choose
     how the agent signs in. Each step runs in the [sandbox](#sandbox-the-runners-steps) with
-    a private home, where a Claude login saved in `~/.claude` does not reach. Keep
-    `ANTHROPIC_API_KEY` in `credentials` and put the key in `/etc/jidoka/runner.env`, or, for a
-    Claude subscription, run `/opt/jidoka-agents/.local/bin/claude setup-token` and name
-    `CLAUDE_CODE_OAUTH_TOKEN` there instead. The runner keeps it from the steps. See [Credentials](credentials.md).
+    a private home, where a Claude login saved in `~/.claude` does not reach. Choose one:
+    - Keep `ANTHROPIC_API_KEY` in `credentials` and put the key in `/etc/jidoka/runner.env`.
+    - For a Claude subscription, run `/opt/jidoka-agents/.local/bin/claude setup-token`, and
+      name `CLAUDE_CODE_OAUTH_TOKEN` in `credentials` in place of `ANTHROPIC_API_KEY`. Put the
+      token in `/etc/jidoka/runner.env`.
+
+    The runner keeps the credential from the steps. See [Credentials](credentials.md).
 
 Then, as root, start the runner and check both services:
 
@@ -83,9 +86,9 @@ systemctl enable --now jidoka-runner
 systemctl status jidoka-control-plane jidoka-runner
 ```
 
-Later edits to `config.yaml` (repositories, automations, GitHub Issues, Linear mapping,
-a project's `auto_merge`, `github.steward_retries`) or files under `factory/` can be applied live
-without restarting the control plane or interrupting running jobs:
+You can apply later edits to files under `factory/` live, and to these parts of `config.yaml`:
+repositories, automations, GitHub Issues, Linear mapping, a project's `auto_merge` and
+`github.steward_retries`. This does not restart the control plane or interrupt running jobs:
 
 ```sh
 su - jidoka -c 'cd && jidoka reload'
@@ -93,12 +96,12 @@ su - jidoka -c 'cd && jidoka reload'
 
 Changes to `server.listen`, `server.public_url`, `server.trusted_proxies`,
 `server.database`, `server.tls_cert`, `server.tls_key`, `auth.*`, `notify.webhook`, or
-`/etc/jidoka/*.env` still require a service restart (`jidoka reload` names any setting
-that needs one).
+`/etc/jidoka/*.env` still need a service restart. `jidoka reload` names any setting
+that needs one.
 
 ## Credentials
 
-Secrets go in two files that only root can read. systemd passes them to the services.
+Put secrets in two files that only root can read. systemd passes them to the services.
 Neither needs a GitHub token when a GitHub App is set.
 
 | File | Holds |
@@ -117,8 +120,8 @@ read and write. The script:
 - installs bubblewrap and, on Ubuntu 23.10 and later, the AppArmor profile that lets bwrap
   create user namespaces ([What bubblewrap needs on Linux](runners.md#what-bubblewrap-needs-on-linux)),
 - runs `jidoka init --sandbox`, which sets `sandbox.enabled: true` in `runner.yaml`,
-- installs Claude Code and Codex as root under `/opt/jidoka-agents`, which the runner's user
-  can run but not change, so no job can replace what a later one runs.
+- installs Claude Code and Codex as root under `/opt/jidoka-agents`. The runner's user can run
+  them but not change them, so no job can replace what a later one runs.
 
 The runner's unit leaves out the systemd settings that would stop bwrap from mounting `/proc`
 for a step. If bwrap cannot sandbox a step, the runner refuses to start, and
@@ -164,25 +167,33 @@ Open `http://127.0.0.1:7331` and sign in with the token.
   `journalctl -u jidoka-control-plane -f` follows the control plane.
 
 For a first real job, select **New job**, pick a repository and give it a small prompt, such
-as adding a section to the README. The job page shows each step as it runs, and the job
-ends with a pull request, which merges once its checks pass when the project's `auto_merge` is on, and otherwise waits for a person. If it fails, the page shows which step failed and why.
+as adding a section to the README. The job page shows each step as it runs. The job ends with a
+pull request. When the project's `auto_merge` is on, the pull request merges once its checks
+pass. Otherwise it waits for a person. If the job fails, the page shows which step failed and
+why.
 
 ## Give an existing runner its own user
 
 An install from before the runner had its own user runs both services as `jidoka`. Run the
-setup script again from a release that has `jidoka-runner` (the script installs the units
-from the release you name): it creates `jidoka-runner`, installs Claude Code
-and Codex under `/opt/jidoka-agents`, moves `runner.yaml` and the runner's token, removes the
-old `/usr/local/bin/claude` and `codex` links, and installs the hardened services. A
-`runner.yaml` it moves keeps its own `sandbox` setting, so add `sandbox: {enabled: true}` to
-it, give the runner a credential as in [Configure it](#configure-it), and restart the runner. Remove `/home/jidoka/.claude` and `/home/jidoka/.codex` once nothing
-uses them.
+setup script again from a release that has `jidoka-runner`. The script installs the units from
+the release you name. It:
+
+- creates `jidoka-runner`
+- installs Claude Code and Codex under `/opt/jidoka-agents`
+- moves `runner.yaml` and the runner's token
+- removes the old `/usr/local/bin/claude` and `codex` links
+- installs the hardened services.
+
+A `runner.yaml` that the script moves keeps its own `sandbox` setting. So add
+`sandbox: {enabled: true}` to it, give the runner a credential as in
+[Configure it](#configure-it), and restart the runner. Remove `/home/jidoka/.claude` and
+`/home/jidoka/.codex` once nothing uses them.
 
 ## A runner on another machine
 
 Set `listen` to a private address on the control plane, and create a token for the runner.
 Without `public_url`, the control plane also needs `auth.allow_token_only_public: true` to start
-there, since it then answers to any name. [Reach Jidoka from another device](remote-access.md)
+there, because it then answers to any name. [Reach Jidoka from another device](remote-access.md)
 puts HTTPS in front instead.
 On the other machine, set `control_plane` and `token_file` in `runner.yaml`. See
 [Runners](runners.md). The runner dials out, so it needs no inbound route.
@@ -196,7 +207,8 @@ cp -p /usr/local/bin/jidoka /usr/local/bin/jidoka.previous
 jidoka update
 ```
 
-If you are installing a binary you built yourself instead of a GitHub release, copy it in place with the same owner and mode:
+If you install a binary you built yourself instead of a GitHub release, copy it in place with
+the same owner and mode:
 
 ```sh
 cp -p /usr/local/bin/jidoka /usr/local/bin/jidoka.previous

@@ -11,11 +11,11 @@ Make one change per lesson, in its folder and nowhere else:
 
 - `factory/` holds a shared lesson: `factory/prompts/rules.md` for a rule, and
   `factory/skills/` for a skill.
-- `factory/projects/<repo>/` is a project's overlay and holds a lesson for that
-  project only: `factory/projects/<repo>/prompts/rules.md` for a rule, which
-  Jidoka adds after the shared rules for that project's jobs, and
-  `factory/projects/<repo>/skills/` for a skill. Create the files when they are
-  not there yet.
+- `factory/projects/<repo>/` is a project's overlay. It holds a lesson for that
+  project only: `factory/projects/<repo>/prompts/rules.md` for a rule, and
+  `factory/projects/<repo>/skills/` for a skill. Jidoka adds that rules file
+  after the shared rules for that project's jobs. If the files are not there
+  yet, create them.
 
 - A `rule` adds one line, in the voice of the rules around it. Never rewrite,
   reorder or regenerate the file: add or edit only the lines the lesson needs.
@@ -24,10 +24,10 @@ Make one change per lesson, in its folder and nowhere else:
   where the factory keeps its checks, and a rule line only when no check can.
 - A `sharpen` rewrites the line that already states the lesson, and only that
   line.
-- A removal takes out the one line it names.
+- A removal removes the one line it names.
 
-Keep every change as small as the lesson allows: what the factory says is read
-by every agent on every job, so each line costs context.
+Keep every change as small as the lesson allows. Every agent on every job reads
+what the factory says, so each line costs context.
 
 Change nothing outside `factory/`, and never push, open a pull request or
 merge. The next step commits what you changed under `factory/` and opens the

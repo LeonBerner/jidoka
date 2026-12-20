@@ -30,19 +30,19 @@ credentials:
 | Key | Meaning |
 | --- | --- |
 | `name` | The variable a step sees, with a placeholder in it. It cannot be in `env` too |
-| `hosts` | The HTTPS hosts that may receive the value, each with an optional port. No wildcards |
+| `hosts` | The HTTPS hosts that can receive the value, each with an optional port. No wildcards |
 | `file` | A file that holds the value, which is one line. The runner reads it at each use, so a new key applies to the next request. Without it, the value is the runner's own variable `name`. A Kubernetes runner has no `file`: the value is the Secret's key `name` |
 
 The runner serves a proxy to its steps and sets the variables tools find it by. It ends TLS for the
-hosts a credential is bound to, with a certificate authority of its own that only steps trust, puts
-the value in place of the placeholder and sends the request on. It tunnels every other connection
-without reading it. The forge token works the same way on its own, bound to the forge's hosts, so
-it needs no entry.
+hosts a credential is bound to, with a certificate authority of its own that only steps trust. It
+puts the value in place of the placeholder and sends the request on. It tunnels every other
+connection without reading it. The forge token works the same way on its own, bound to the forge's
+hosts, so it needs no entry.
 
 On a Kubernetes runner the cluster's egress proxy does this instead. It holds the keys of the
-Secret, and the runner registers each run with it before the run's Job starts: a password, the run's
-forge token, and a placeholder of the run's own for each token and key. So a Kubernetes run's
-placeholders work for that run alone, as a local or Docker run's do.
+Secret. The runner registers each run with it before the run's Job starts. It registers a password,
+the run's forge token, and a placeholder of the run's own for each token and key. So a Kubernetes
+run's placeholders work for that run alone, as a local or Docker run's do.
 
 - A request that carries a placeholder to a bound host of another credential gets a 403, and the
   runner's log names the host.
@@ -66,7 +66,7 @@ placeholders work for that run alone, as a local or Docker run's do.
 ### Which tools work behind the proxy
 
 Each tool ran with only a placeholder behind a test proxy that answered as the vendor's API. So
-this shows what each tool sends and accepts. No run with a real key has been made for this page.
+this shows what each tool sends and accepts. Nobody has made a run with a real key for this page.
 
 | Tool | Versions | Works | Header with the key |
 | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ this shows what each tool sends and accepts. No run with a real key has been mad
 
 All of them ran on Linux in the runner image. Claude Code, `git` and `gh` ran on macOS too.
 
-Two kinds of tool do not work with a placeholder, so their key has to go in `env`:
+Two kinds of tool do not work with a placeholder, so their key must go in `env`:
 
 - One that checks the key's format before it sends it, or signs requests with the key.
 - One that ignores `HTTPS_PROXY`, or does not trust the certificates in `SSL_CERT_FILE`,
@@ -104,17 +104,18 @@ push that changes `.github/workflows/` without it. Add the scope with
 
 Use a token limited to the repositories the bot works on. Fine-grained tokens do
 not report OAuth scopes, so they produce no scope warning. A missing warning is
-not a check of their repository permissions. The token value is never printed,
+not a check of their repository permissions. Jidoka never prints the token value,
 and the warning does not stop the runner. If GitHub cannot report scopes, the
 runner continues without a scope warning. Kubernetes runners use the token in
-their Secret, which only the egress proxy holds, so this local token check does not apply to them.
+their Secret, which only the egress proxy holds. So this local token check does
+not apply to them.
 
 ### Which token an agent gets
 
-A step that pushes or opens a pull request needs a token that writes, and an agent does not: it
+A step that pushes or opens a pull request needs a token that writes. An agent does not. It
 reads issues, pull requests, checks and the repository, and Jidoka's own commands do the writing.
 So each run has two tokens for its repository, and an agent gets the one that only reads. The
-forge then refuses a push, a comment or a merge whatever command the agent makes it with, and
+forge then refuses a push, a comment or a merge whatever command the agent makes it with.
 `git fetch`, `gh pr view`, `gh pr diff`, `gh pr checks`, `gh run view --log-failed` and
 `gh issue view` keep working.
 
@@ -129,21 +130,21 @@ Where the token that only reads comes from:
 
 | Forge | The token that only reads |
 | --- | --- |
-| GitHub, with a [GitHub App](github-app.md) | One made for the run, with `contents`, `pull_requests`, `issues`, `checks`, `statuses` and `actions` at `read`. It lasts an hour, and is refreshed as the run's is |
+| GitHub, with a [GitHub App](github-app.md) | One made for the run, with `contents`, `pull_requests`, `issues`, `checks`, `statuses` and `actions` at `read`. It lasts an hour, and Jidoka refreshes it as it refreshes the run's |
 | GitHub, without an app | The runner's `JIDOKA_READ_TOKEN`, a token you make that only reads the repositories the bot works on. Jidoka cannot narrow a `GH_TOKEN`. Without one, agents keep `GH_TOKEN` and the runner warns when it starts. A Kubernetes runner has no such setting |
 | [Forgejo](forgejo.md) | None: Forgejo cannot narrow the bot's token, so agents keep it |
 
-Steps get the token that only reads as `JIDOKA_FORGE_AGENT_TOKEN`, a placeholder on a local,
-Docker or Kubernetes runner, and `jidoka agent` puts it in `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and
-`GITHUB_TOKEN` before it starts the agent. An agent that cannot push also cannot open the pull
-request, so the shipped `publish.sh` opens it from what `agents/publish.md` writes.
+Steps get the token that only reads as `JIDOKA_FORGE_AGENT_TOKEN`. On a local, Docker or
+Kubernetes runner, that is a placeholder. `jidoka agent` puts it in `JIDOKA_FORGE_TOKEN`,
+`GH_TOKEN` and `GITHUB_TOKEN` before it starts the agent. An agent that cannot push also cannot open
+the pull request, so the shipped `publish.sh` opens it from what `agents/publish.md` writes.
 
 This stops an agent's own push. It does not stop all of them:
 
-- **A script holds the token that writes while its agent runs.** An agent may be able to read it
-  from that process, such as from `/proc` on Linux or with `ps` on macOS.
+- **A script holds the token that writes while its agent runs.** An agent may read it from that
+  process: from `/proc` on Linux, or with `ps` on macOS.
 - **A later step runs what an agent left.** An agent can change a script, a build file or a check
-  in the workspace that a later step runs with the token that writes. `jidoka push` itself runs no
+  in the workspace. A later step may run it with the token that writes. `jidoka push` itself runs no
   hook, filter, fsmonitor or other program the repository's `.git` names.
 - **A local runner without the sandbox** gives steps the user's own `gh` login and SSH keys.
 
@@ -165,14 +166,14 @@ Local, Docker and Kubernetes runners keep both tokens from steps, with a placeho
 
 A run of a job in a home repository can read
 [the projects that name it](factory.md#the-projects-of-a-home-repository), and the same table holds
-for them. With a GitHub App, one token is made for all the projects of one owner: it has
+for them. With a GitHub App, Jidoka makes one token for all the projects of one owner. It has
 `contents: read` on those repositories and nothing else. `git` still gets it only for those
 repositories.
 
 A [linked job of work planned in a home repository](factory.md#the-other-linked-jobs-of-the-same-work)
-gets the same tokens for the home's other projects, and reads the open branches of the work's other
-linked jobs with them. It can push to none of them. An ordinary job in a project, a merge gate run and
-an eval job get no token for any project.
+gets the same tokens for the home's other projects. It reads the open branches of the work's other
+linked jobs with them. It can push to none of them. An ordinary job in a project, a merge gate run
+and an eval job get no token for any project.
 
 ## Which credential to use
 
@@ -204,14 +205,14 @@ What a step gets depends on the [sandbox](runners.md#sandboxing-local-runs).
 
 - **Without the sandbox**, a step runs as the OS user and can already read and write the whole
   home. It gets the real `HOME`, `USER` and `LOGNAME`, so git, `gh`, `ssh` and Claude Code's
-  keychain login work as they do in your terminal. Nothing is copied, and
+  keychain login work as they do in your terminal. The runner copies nothing, and
   `login.copy` is an error.
 - **With `sandbox.enabled: true`**, the sandbox hides your real home, so steps get a private
   `HOME`, as in every other mode, and the runner seeds it. Before the first step it copies the
-  files below into it, outside the sandbox. It copies contents only, and it refuses a source that
-  is a symbolic link or not a regular file, so a link in your home never leads a copy somewhere
-  else. A step that edits a copy changes only its own run. Nothing is ever copied back to your
-  home. The rest of this section is about this case.
+  files below into it, outside the sandbox. It copies contents only. It refuses a source that is
+  a symbolic link or not a regular file, so a link in your home never leads a copy somewhere
+  else. A step that edits a copy changes only its own run. The runner never copies anything back
+  to your home. The rest of this section is about this case.
 
 | Harness | Copied from your home | Otherwise | Source |
 | --- | --- | --- | --- |
@@ -222,11 +223,11 @@ What a step gets depends on the [sandbox](runners.md#sandboxing-local-runs).
 
 Codex keeps its login in `auth.json` only when `cli_auth_credentials_store` is `file`, which
 is its default. If you set it to `keyring` or `auto`, the login may be in the keychain and
-nothing is copied. A login file that is missing is skipped. With `OPENAI_API_KEY` in `credentials` as
-well, the run's copy of `auth.json` is replaced by a login with the key, since `codex exec`
-reads no key from its environment. A login run without the sandbox uses your own home, so the
-runner logs nothing in there, and Codex uses your own login. The `agy` row is from its
-documentation, since no login run here used `agy`.
+the runner copies nothing. The runner skips a login file that is missing. With `OPENAI_API_KEY`
+in `credentials` as well, the runner replaces the run's copy of `auth.json` with a login with the
+key, since `codex exec` reads no key from its environment. A login run without the sandbox uses your
+own home, so the runner logs nothing in there, and Codex uses your own login. The `agy` row is from
+its documentation, since no login run here used `agy`.
 
 ### Create the Claude token
 
@@ -255,8 +256,8 @@ It needs a Pro, Max, Ultra, Team or Enterprise plan. Create a new one before the
 ### Copy more files
 
 With the sandbox, `login.copy` lists more paths below your home, as a block instead of `true`.
-Nothing else is copied. The default is an empty list. Without the sandbox there is no private
-home to copy into, so `runner.yaml` is rejected when it sets `login.copy`.
+The runner copies nothing else. The default is an empty list. Without the sandbox there is no
+private home to copy into, so the runner rejects a `runner.yaml` that sets `login.copy`.
 
 ```yaml
 login:
@@ -278,23 +279,23 @@ directly, so a refresh in a run updates them for your own CLI too.
 
 The runner never copies a file back. A copy-back would let a prompt-injected step plant a
 login for another account in your home, and your own CLI would then sign in to it. So a login
-a step refreshes is deleted with the run, and relying on a login file that rotates costs this:
+that a step refreshes goes away with the run. A login file that rotates costs this:
 
 - **Codex.** It refreshes its tokens before a run continues when `last_refresh` is more than
-  about 8 days old, and again after a `401`, and it writes them to `auth.json`
+  about 8 days old. It refreshes them again after a `401`, and it writes them to `auth.json`
   ([CI/CD authentication](https://learn.chatgpt.com/docs/auth/ci-cd-auth)). OpenAI lists
   another machine or job rotating the token first as a reason a refresh fails, so treat the
   refresh token as single use (inference). The run's refresh then spends the refresh token
   in your real `~/.codex/auth.json`, and your own `codex` and every later run probably need
   `codex login` again. OpenAI calls an API key the right way to authenticate automation. Use
-  `OPENAI_API_KEY` in `credentials`, and the runner logs Codex in with it, since `codex exec` reads no
-  key from its environment. If you
-  keep the ChatGPT login, use `slots: 1`, so two runs never refresh one login together, and use
-  `codex` on that machine often enough that `last_refresh` stays recent.
+  `OPENAI_API_KEY` in `credentials`, and the runner logs Codex in with it, since `codex exec`
+  reads no key from its environment. If you keep the ChatGPT login, use `slots: 1`, so two runs
+  never refresh one login together. Also use `codex` on that machine often enough that
+  `last_refresh` stays recent.
 - **Pi.** It saves refreshed OAuth credentials with `AuthStorage.modify` in `auth.json`. Whether
   the provider invalidates the old refresh token depends on the provider, so treat it like
   Codex (inference). Use the provider's API key variable in `credentials` instead.
-- **Claude Code and `agy`.** Nothing is copied, so nothing is refreshed.
+- **Claude Code and `agy`.** The runner copies nothing, so nothing refreshes.
 
-No Codex or Pi refresh has been run on a logged-in Mac for this page, so how often one
-happens in practice is not measured.
+Nobody has run a Codex or Pi refresh on a logged-in Mac for this page. So nobody has measured
+how often one happens in practice.

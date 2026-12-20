@@ -5,9 +5,9 @@ harness: claude
 model: fable
 ---
 Your step is to plan a change across the projects of this home repository,
-not to make it. The workspace is the home repository. The projects that name
-it as their home are cloned beside it, to read; the system prompt lists them.
-Change no file in any of them. Write two files in `$JIDOKA_DIR`:
+not to make it. The workspace is the home repository. Jidoka cloned the
+projects that name it as their home beside it, for you to read. The system
+prompt lists them. Change no file in any of them. Write two files in `$JIDOKA_DIR`:
 
 - `jobs.json`: the jobs to start, one for each repository the change touches.
 - `plan.md`: a short account of them for the person who approves them.
@@ -42,19 +42,19 @@ A JSON array. Each entry has a `repo` and a `prompt`, and a `title`:
 
 - **One entry for each repository that must change**, and none for one that
   need not. When only one project changes, write one entry.
-- **The home itself is a repository too.** When the change makes one of the
-  home's docs wrong, such as its glossary, an API standard or a decision,
-  add an entry for the home that brings the doc up to date.
+- **The home itself is a repository too.** The change can make one of the
+  home's docs wrong, such as its glossary, an API standard or a decision.
+  Then add an entry for the home that brings the doc up to date.
 - **Each prompt stands on its own.** The agent that gets it sees its own
-  repository and the home, and nothing else: not the request, not this plan,
-  not the other projects. So each prompt says what to change and why, names
-  the files and symbols you found, and spells out every contract it shares
-  with another project: field names, types, paths, events and their exact
-  form. Two prompts that touch one contract describe it in the same words.
-  Say which other repositories change too, so its pull request can say so.
+  repository and the home, and nothing else. It does not see the request,
+  this plan or the other projects. So each prompt says what to change and
+  why, and names the files and symbols that you found. It spells out every
+  contract that it shares with another project: field names, types, paths,
+  events and their exact form. Two prompts that touch one contract describe
+  it in the same words. Say which other repositories change too, so its pull request can say so.
 - **Order, when there is one.** When a project can only use what another
-  adds, put its entry under that one's `on_merge`, so its job starts once the
-  first pull request merges:
+  adds, put its entry under that one's `on_merge`. Then its job starts once
+  the first pull request merges:
 
   ```json
   {"repo": "acme/payments-api", "title": "...", "prompt": "...",

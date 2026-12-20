@@ -6,17 +6,18 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
 
 - `api/jidoka/v1`: the public API as protobuf ([ADR 0003](../docs/adr/0003-api-contract.md)),
   with the generated Go messages, the Connect handlers in `jidokav1connect` and the MCP tool
-  list in `jidokav1mcp`. The TypeScript client in `internal/controlplane/web/src/gen` is
-  generated from it too.
+  list in `jidokav1mcp`. `just generate` also generates the TypeScript client in
+  `internal/controlplane/web/src/gen` from it.
 - `api/events/v1`: the job event log, one plain Go struct per event type and the stored
   record ([ADR 0007](../docs/adr/0007-job-event-log.md)).
 - `api/runner/v1`: the runner protocol, every payload between the control plane and runners,
-  and the rules both sides apply, such as what a merge step is. It is plain Go, carried by
-  Connect with `runnerv1.Codec`, a JSON codec ([ADR 0015](../docs/adr/0015-runner-protocol-over-one-stream.md)).
+  and the rules that both sides apply, such as what a merge step is. It is plain Go. Connect
+  carries it with `runnerv1.Codec`, a JSON codec
+  ([ADR 0015](../docs/adr/0015-runner-protocol-over-one-stream.md)).
   [docs/runner-protocol.md](../docs/runner-protocol.md) is its spec. Change the spec with the types.
 - `api/runner/sdk`: a runner's side of the protocol in Go. `Run` holds one stream
-  (`stream.go`), or a long poll (`longpoll.go`) when the control plane answers but a stream
-  cannot reach it, and an `Executor` runs each run. Jidoka's runners in `internal/agentrunner`
+  (`stream.go`). When the control plane answers but a stream cannot reach it, `Run` holds a long
+  poll (`longpoll.go`) instead. An `Executor` runs each run. Jidoka's runners in `internal/agentrunner`
   run on it, and `sdk/example` is a small runner on it.
 - `api/runner/conformance`: the suite every runner passes. `Run` plays a control plane for
   each case (`plane.go`) and checks what the runner sends against the spec (`conformance.go`).
@@ -40,14 +41,15 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
 - The spec, the types and the suite change together. Each case of the suite quotes the sentence
   of [docs/runner-protocol.md](../docs/runner-protocol.md) it checks, so a rule the suite checks
   is one the spec states.
-- A case of what a runner may leave out, such as warm workspaces, runs only for a runner whose
-  hello says it offers it, and skips for the rest.
-- Every runner passes the suite: the example (`example_test.go`) and the local, Docker and Kubernetes
-  runners (`TestProtocolConformance` in `internal/agentrunner`). A behavior of the
-  protocol is tested there, not in one runner's own tests
+- A case for a feature that a runner can leave out, such as warm workspaces, runs only for a
+  runner whose hello says that it offers the feature. The case skips for the rest.
+- Every runner passes the suite: the example (`example_test.go`) and the local, Docker and
+  Kubernetes runners (`TestProtocolConformance` in `internal/agentrunner`). Test a behavior of the
+  protocol there, not in one runner's own tests
   ([ADR 0017](../docs/adr/0017-runner-sdk-and-conformance-suite.md)).
-- The SDK's report outlives a stopping `Run`. A Cancel from the control plane, in a heartbeat
-  answer or pushed on the stream, stops the run; an unreachable control plane does not.
+- The SDK's report outlives a stopping `Run`. A Cancel from the control plane stops the run,
+  whether it comes in a heartbeat answer or is pushed on the stream. An unreachable control plane
+  does not stop the run.
 - `Config.Recover` runs before the first ask for a run, and its report goes the way every other
   completion does. A run the control plane refuses for good counts as reported
   (`TestALostRunCountsAsReportedOnlyWhenTheControlPlaneAnswered`).

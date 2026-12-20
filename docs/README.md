@@ -47,4 +47,5 @@ Start with the [quick start](../README.md#quick-start).
 | [Runner protocol](runner-protocol.md) | Write a runner with the Go runner SDK, check it with the conformance suite, or debug how a runner talks to the control plane |
 | [Design system](design-system.md) | Build web app screens with the tokens, the components, and the mark |
 | [Glossary](../GLOSSARY.md) | Look up the words Jidoka uses |
+| [Writing](writing.md) | Write docs, comments and pull requests in short, plain sentences |
 | [Examples](../examples/README.md) | See the files that `jidoka init` installs |

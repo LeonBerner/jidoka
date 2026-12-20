@@ -1,17 +1,17 @@
 # Reach Jidoka from another device
 
-The control plane answers on one port, `7331`, and by default only to the machine it runs on. To
-decide a gate from your phone or open a job from another computer, put something in front of
-that port: a private network such as a mesh VPN, a tunnel, or a reverse proxy. Jidoka has no
-plugin for any of them and relies on none. You choose one, tell Jidoka how it is reached, and
-run the checks below to confirm the setup is safe.
+The control plane answers on one port, `7331`, and by default only to the machine that it runs on.
+To decide a gate from your phone or to open a job from another computer, put something in front of
+that port. It can be a private network such as a mesh VPN, a tunnel, or a reverse proxy. Jidoka has
+no plugin for any of them and relies on none. Choose one, tell Jidoka how people reach it, and run
+the checks below to confirm that the setup is safe.
 
 ## Tell Jidoka how it is reached
 
-Set these in `config.yaml`, or in the environment, which is the easier place in a container,
-since `/data/config.yaml` needs no edit. While a variable is set, the matching key in
-`config.yaml` is ignored. The control plane reads them when it starts, so restart it after a
-change.
+Set these in `config.yaml`, or in the environment. The environment is the easier place in a
+container, because `/data/config.yaml` then needs no edit. While a variable is set, Jidoka
+ignores the matching key in `config.yaml`. The control plane reads them when it starts, so
+restart it after a change.
 
 | Setting | Environment | Set it to |
 | --- | --- | --- |
@@ -23,10 +23,10 @@ change.
 
 The control plane refuses to start when:
 
-- `public_url` is not loopback and not `https://`;
-- `public_url` is not loopback and neither GitHub sign-in nor `allow_token_only_public` is on; or
+- `public_url` is not loopback and not `https://`.
+- `public_url` is not loopback, and neither GitHub sign-in nor `allow_token_only_public` is on.
 - `listen` is not loopback and `public_url` is not set, unless `allow_token_only_public` is on.
-  Without `public_url` it cannot tell its own name from another, so it would answer to any.
+  Without `public_url`, it cannot tell its own name from another, so it would answer to any.
 
 Which sign-in fits depends on who can reach the address:
 
@@ -37,10 +37,10 @@ Which sign-in fits depends on who can reach the address:
 | A reverse proxy on a server, or a tunnel without a sign-in | Anyone | GitHub |
 
 A proxy that asks you to sign in first, such as a zero trust gateway, adds a layer. Jidoka still
-asks who you are, because its roles decide what you may do, unless the proxy tells it: see
-[Sign people in at the proxy](#sign-people-in-at-the-proxy). Runners, the CLI and MCP clients
-cannot pass a sign-in page in a browser, so let them through with the gateway's machine
-credentials, not by exempting a path.
+asks who you are, because its roles decide what you may do. The exception is when the proxy tells
+Jidoka who you are: see [Sign people in at the proxy](#sign-people-in-at-the-proxy). Runners, the
+CLI and MCP clients cannot pass a sign-in page in a browser. So let them through with the
+gateway's machine credentials, not by exempting a path.
 
 ## What the thing in front must do
 
@@ -48,28 +48,28 @@ Anything that does these five things works:
 
 1. **Serve HTTPS with a certificate your devices trust, for the name in `public_url`.** A
    self-signed certificate makes every device warn, unless you install your own certificate
-   authority on each of them.
+   authority on each device.
 2. **Forward requests to Jidoka with the Host of `public_url` or of `localhost`.** Jidoka answers
-   only to those names, so a page whose URL names another host cannot be used to reach it (DNS
-   rebinding). A request under another name gets `421 Misdirected Request`, except that a
-   control plane listening on all addresses, as in the Docker image, sends a browser on to
+   only to those names. So nobody can use a page whose URL names another host to reach it (DNS
+   rebinding). A request under another name gets `421 Misdirected Request`. The exception is a
+   control plane that listens on all addresses, as in the Docker image. It sends a browser on to
    `public_url`.
 3. **Pass a response on while it is still open.** The job pages update through responses that stay
    open as long as the page does. A proxy that holds a response back until it ends leaves the pages
-   stale. Each of these responses sends a message at least every 30 seconds, so a proxy that
+   stale. Each of these responses sends a message at least every 30 seconds. So a proxy that
    closes an idle response after a longer timeout leaves it open. When a proxy closes one anyway,
-   the web app opens it again, waiting up to 30 seconds between tries.
+   the web app opens it again, and waits up to 30 seconds between tries.
 4. **Append the address it saw to `X-Forwarded-For`.** The sign-in limit and the audit log count
-   by the address of the person, which Jidoka reads from that header, but only on a request from
-   an address in `trusted_proxies`. It reads the header from the right, passes over each entry
-   that is in `trusted_proxies`, and takes the first entry that is not. Any other request counts as
-   the address that sent it, and the log names each of the first eight such senders once. A proxy
-   that passes on the header it got without appending lets anyone name any address, so trust one
-   only after check 4.
+   by the address of the person. Jidoka reads that address from the header, but only on a request
+   from an address in `trusted_proxies`. It reads the header from the right, passes over each
+   entry that is in `trusted_proxies`, and takes the first entry that is not. Any other request
+   counts as the address that sent it, and the log names each of the first eight such senders
+   once. A proxy that passes on the header it got without appending lets anyone name any address.
+   So trust a proxy only after check 4.
 5. **Be the only way in.** A request that reaches Jidoka's port without passing through the proxy
    skips the proxy's HTTPS. If it arrives from an address in `trusted_proxies`, it can also name
-   any address in `X-Forwarded-For`. Listening on `127.0.0.1` is not always enough: software in
-   front that shares Jidoka's network can forward its own address's port to loopback, so a peer
+   any address in `X-Forwarded-For`. To listen on `127.0.0.1` is not always enough. Software in
+   front that shares Jidoka's network can forward its own address's port to loopback. Then a peer
    arrives from `127.0.0.1` like the proxy does. Check 2 below tells you.
 
 ## Trust only your proxy
@@ -79,8 +79,8 @@ Anything that connects to Jidoka from a trusted address can write any entry, so 
 address. It can then spend the sign-in attempts of a person's address and lock them out, or hide
 behind another address in the audit log.
 
-So list an address only if code you do not trust cannot connect from it. Agent steps are such code,
-and these are the ways they share an address with a proxy:
+So list an address only if code that you do not trust cannot connect from it. Agent steps are such
+code, and these are the ways that they share an address with a proxy:
 
 - The steps of a runner with isolation `none` or `process` share its machine's network. On the
   proxy's machine, they connect from `127.0.0.1` like the proxy does.
@@ -92,8 +92,8 @@ and these are the ways they share an address with a proxy:
   with Colima.
 
 Instead, give the proxy an address of its own. Run it in a container with a fixed address on a
-Docker network of its own, and keep that address out of the network's `--ip-range`, so Docker
-gives it to no other container. Trust that address alone, as in [In a container](#in-a-container).
+Docker network of its own. Keep that address out of the network's `--ip-range`, so Docker gives
+it to no other container. Trust that address alone, as in [In a container](#in-a-container).
 Or leave `trusted_proxies` empty. Every request then counts as the proxy's address, so everyone
 shares one sign-in limit, and the audit log names the proxy.
 
@@ -120,11 +120,11 @@ any VPN, tunnel or proxy, and each one fails when the matching point above does 
 4. **Addresses.** Sign in, then find the `auth.login.succeeded` line in the control plane's log.
    Its `peer` is the address that connected to Jidoka. With `trusted_proxies` empty, its `ip` is
    that address too, and everyone shares one sign-in limit. That setup is safe, and the check
-   ends there. `peer` is not always the proxy's own address: behind a port Docker publishes, it is
-   Docker's gateway, such as `172.17.0.1`, which every process on the host connects from, and
-   which must never be trusted. To count each person by their own address instead, put the proxy
-   on a network of its own, as in [In a container](#in-a-container), add its address to
-   `trusted_proxies`, and restart Jidoka. Jidoka warns at start when a trusted address is one of
+   ends there. `peer` is not always the proxy's own address. Behind a port that Docker publishes,
+   it is Docker's gateway, such as `172.17.0.1`. Every process on the host connects from that
+   gateway, so you must never trust it. To count each person by their own address instead, do
+   three things. Put the proxy on a network of its own, as in [In a container](#in-a-container).
+   Add its address to `trusted_proxies`, and restart Jidoka. Jidoka warns at start when a trusted address is one of
    its own or its gateway. Then, from the
    device, send through the proxy a request that names an address you do not use. With GitHub
    sign-in:
@@ -155,7 +155,7 @@ any VPN, tunnel or proxy, and each one fails when the matching point above does 
 
 Some proxies sign a person in before they reach Jidoka, and pass on who that person is in a
 request header, such as `X-Forwarded-Email`. Jidoka can sign them in as the member that header
-names, so nobody types a token. Set these, then restart:
+names, so that nobody types a token. Set these, then restart:
 
 | Setting | Environment | Set it to |
 | --- | --- | --- |
@@ -166,10 +166,10 @@ names, so nobody types a token. Set these, then restart:
 The control plane refuses to start without the match and the secret. The secret proves the
 proxy. If `server.trusted_proxies` lists any address, the header must also come from one of
 them. Leave it empty when the proxy runs on Jidoka's own machine. When the proxy runs on another
-machine, list its address, so a secret that leaks is not enough on its own; Jidoka warns at start
-when the list is empty and it listens beyond loopback. Trusting loopback there would
-let every local process, agent steps included, name any address in `X-Forwarded-For`, which the
-secret does not prevent. Then set up the proxy:
+machine, list its address, so that a secret that leaks is not enough on its own. Jidoka warns at
+start when the list is empty and it listens beyond loopback. If you trust loopback there, every
+local process, agent steps included, can name any address in `X-Forwarded-For`. The secret does
+not prevent that. Then set up the proxy:
 
 1. Set the header to the person the proxy signed in, in place of any copy the browser sent, on
    every request. That includes the paths the proxy lets through without signing anyone in, such
@@ -179,14 +179,14 @@ secret does not prevent. Then set up the proxy:
    Use `github-id` only with a header that holds the GitHub user ID. Never use it with a header
    that holds a login, even a login that is a number. A person can rename their GitHub login to
    another member's user ID, and would then sign in as that member. For example, oauth2-proxy
-   with GitHub puts the login in `X-Forwarded-User` and the email in `X-Forwarded-Email`, so use
+   with GitHub puts the login in `X-Forwarded-User` and the email in `X-Forwarded-Email`. So use
    `X-Forwarded-Email` with `match: email`. Jidoka refuses to start with `github-id` and
    `X-Forwarded-User`, `X-Auth-Request-User`, `Remote-User` or `X-Forwarded-Preferred-Username`.
-   It checks the header's name only, so a proxy that puts a login under any other name gets past
-   it. Choose `github-id` only when you know what the header holds.
+   It checks only the header's name. So a proxy that puts a login under any other name gets past
+   the check. Choose `github-id` only when you know what the header holds.
 2. Add `Jidoka-Proxy-Secret: <the secret>` to every request it passes to Jidoka.
 3. Give the secret to the proxy and the control plane only, never to a runner or a step. Never
-   put it in a runner's `env` or `docker.env`, or in a file a step can read.
+   put it in a runner's `env` or `docker.env`, or in a file that a step can read.
 
 To check it:
 
@@ -206,41 +206,43 @@ To check it:
 
 ### How the header is trusted
 
-- **The secret proves the proxy.** An address cannot: whatever shares the proxy's address
-  connects from it too, such as the agent steps that [Trust only your proxy](#trust-only-your-proxy)
-  lists, or a peer that software in front forwards to loopback, as in the first known trap below.
-  So the header counts only on a request that carries the secret, and, when `trusted_proxies`
-  lists any address, only from one of them. The secret protects the header and nothing else: an
-  address in `trusted_proxies` still lets whatever connects from it name any address in
-  `X-Forwarded-For`, which can lock a person out of signing in. Jidoka removes the header and the
-  secret from every request before it reads anything else. A header
-  from any other sender is ignored, and the log records `auth.login.denied` with
+- **The secret proves the proxy.** An address cannot prove it, because whatever shares the
+  proxy's address connects from it too. Examples are the agent steps that
+  [Trust only your proxy](#trust-only-your-proxy) lists, or a peer that software in front forwards
+  to loopback, as in the first known trap below. So the header counts only on a request that
+  carries the secret. When `trusted_proxies` lists any address, the request must also come from
+  one of them. The secret protects the header and nothing else. An address in `trusted_proxies`
+  still lets whatever connects from it name any address in `X-Forwarded-For`, which can lock a
+  person out of signing in. Jidoka removes the header and the secret from every request before
+  it reads anything else. Jidoka ignores a header
+  from any other sender, and the log records `auth.login.denied` with
   `"reason":"untrusted_sender"` or `"wrong_secret"`.
-- **It names a member, and never adds one.** People become members by accepting an invite with
-  GitHub, or as `auth.bootstrap_admin`, which records their GitHub user ID and email. A person
-  the header names who is not a member, is turned off, or shares an email with another active
-  member is refused. The sign-in screen says why, and the log records `auth.login.denied`.
+- **It names a member, and never adds one.** People become members when they accept an invite
+  with GitHub, or as `auth.bootstrap_admin`, which records their GitHub user ID and email. Jidoka
+  refuses a person that the header names in any of these cases: the person is not a member, is
+  turned off, or shares an email with another active member. The sign-in screen says why, and the
+  log records `auth.login.denied`.
 - **`github-id` is the surer match, because an ID never changes hands.** GitHub never gives a
-  user ID to anyone else. A login can be renamed and then taken by someone else, so Jidoka never
-  matches one. An email is only as sure as the proxy's sign-in. Use `email` only when that sign-in
+  user ID to anyone else. Someone can rename a login, and then someone else can take it. So
+  Jidoka never matches a login. An email is only as sure as the proxy's sign-in. Use `email` only when that sign-in
   checks that the person reads the address, and your organization never gives an address to
   someone else. Turn a member off when they leave. Jidoka takes an email from the header only in
   ASCII, and lowers only `A` to `Z`, so a look-alike letter such as `İ` never stands for `i`.
-- **It is checked on every request.** Jidoka makes no session from it, so the proxy's sign-in is
-  the session. Sign out at the proxy, since Jidoka shows no Sign out. A member turned off, or
-  given another role, is refused or changed on their next request.
-- **The person the proxy names is the only one a browser can be.** A session cookie in the same
-  browser does not count while the proxy names someone, since on a shared browser it can be
-  another person's. A token in the `Authorization` header still counts, so the CLI, runners and
+- **Jidoka checks it on every request.** Jidoka makes no session from it, so the proxy's sign-in
+  is the session. Sign out at the proxy, because Jidoka shows no Sign out. When you turn a member
+  off or give them another role, Jidoka refuses or changes their next request.
+- **The person the proxy names is the only one a browser can be.** While the proxy names someone,
+  a session cookie in the same browser does not count. On a shared browser, it can be another
+  person's cookie. A token in the `Authorization` header still counts. So the CLI, runners and
   MCP clients work through the proxy with their own tokens.
 - **It is not GitHub sign-in.** A `public_url` other than loopback still needs
   `auth.github.enabled` or `auth.allow_token_only_public`. Keep GitHub sign-in on while people
-  still need to join, since an invite is accepted with GitHub.
+  still need to join, because a person accepts an invite with GitHub.
 
 ## Known traps
 
-These are the ways the checks have been seen to fail. The examples are not tested here, and
-vendors change their defaults, so the checks are what to trust.
+These are known ways for the checks to fail. The examples here have no tests, and vendors change
+their defaults, so trust the checks.
 
 | Trap | Breaks | Seen with |
 | --- | --- | --- |
@@ -255,20 +257,20 @@ vendors change their defaults, so the checks are what to trust.
 | A response that sends nothing for a while is closed | Check 5, only when the timeout is under 30 seconds | Cloudflare, after about two minutes. The job pages' responses send a heartbeat every 30 seconds while they have nothing else to send, so the pages stay open behind it |
 | The proxy cannot add a header of your own, so it cannot send the secret | Signing in at the proxy | `tailscale serve`. Put a reverse proxy that can add one behind it |
 
-A certificate for a name puts the name in public Certificate Transparency logs, so the names of
-private machines become public. Use a name that says nothing you would not publish, or a
-wildcard certificate. Some networks issue a certificate for their own names; otherwise, use a
-domain of your own whose record points at the private address, and get a certificate for it
-with an ACME DNS challenge, which needs no inbound port.
+A certificate for a name puts the name in public Certificate Transparency logs. So the names of
+private machines become public. Use a name that says nothing that you would not publish, or a
+wildcard certificate. Some networks issue a certificate for their own names. Otherwise, use a
+domain of your own whose record points at the private address. Get a certificate for it with an
+ACME DNS challenge, which needs no inbound port.
 
 A phone runs one VPN at a time. While a work VPN or another VPN app is on, a private network
 that reaches Jidoka is off.
 
 ## Runners on other machines
 
-A runner reaches the control plane at the address in its `runner.yaml` (`control_plane`), which
-need not be `public_url`. It holds one HTTP/2 stream open, and falls back to long polling behind a
-proxy that speaks only HTTP/1.1 (see [the runner protocol](runner-protocol.md)). A private
+A runner reaches the control plane at the address in its `runner.yaml` (`control_plane`). That
+address does not have to be `public_url`. The runner holds one HTTP/2 stream open, and falls back
+to long polling behind a proxy that speaks only HTTP/1.1 (see [the runner protocol](runner-protocol.md)). A private
 network that both machines join is the simplest route: point `control_plane` at the `https://`
 address the proxy serves on it.
 
@@ -277,8 +279,8 @@ address the proxy serves on it.
 The [Docker image](docker.md) takes the variables. Its steps connect to Jidoka from `127.0.0.1`
 and from the container's own address, so never trust either.
 
-With what you chose in front running on the host, publish Jidoka's port only on `127.0.0.1`, where
-only the host reaches it, and leave `JIDOKA_TRUSTED_PROXIES` unset. The proxy then connects from
+When what you chose in front runs on the host, publish Jidoka's port only on `127.0.0.1`, where
+only the host reaches it. Leave `JIDOKA_TRUSTED_PROXIES` unset. The proxy then connects from
 the gateway of Docker's network, and so does everything else on the host, as
 [Trust only your proxy](#trust-only-your-proxy) describes. Every request counts as the gateway's
 address. Then run the checks.
@@ -298,7 +300,8 @@ docker run -d --name jidoka \
 To count each person by their own address, run the proxy in a container on a Docker network of
 its own, and trust that container's address alone. Docker gives each container that asks for no
 address a free one from the network's `--ip-range`. Give the proxy a fixed address outside that
-range, and no other container can take it, whichever starts first and however often they restart.
+range. Then no other container can take it, whichever starts first and however often they
+restart.
 Jidoka joins the network and publishes no port. Behind a tunnel or a reverse proxy that anyone can
 reach, with GitHub sign-in:
 
@@ -318,8 +321,8 @@ docker run -d --name proxy --network jidoka-front --ip 172.30.0.2 <your proxy an
 ```
 
 Have the proxy send requests to `http://jidoka:7331` and append the address it saw to
-`X-Forwarded-For`. Trust `172.30.0.2` alone, not the network, because Jidoka's own address,
-`172.30.0.3`, is one its steps connect from. `gh api users/<login> --jq .id` prints your GitHub
+`X-Forwarded-For`. Trust `172.30.0.2` alone, not the network, because Jidoka's steps connect from
+Jidoka's own address, `172.30.0.3`. `gh api users/<login> --jq .id` prints your GitHub
 user ID.
 
 You can also run the software in front as a container whose network Jidoka joins

@@ -11,8 +11,9 @@
 Before epic #208, an agent learned how to work from its agent file and `prompts/rules.md`.
 Nothing asked it to find a root cause, to see a test fail before trusting it, or to back a claim.
 The epic brings in the ideas behind [pstack](https://github.com/cursor/plugins/tree/main/pstack)
-by Lauren Tan (MIT): a router skill, a playbook for each kind of work, principles read only when
-their trigger fires, and checks that code enforces instead of prompt text.
+by Lauren Tan (MIT). They are a router skill and a playbook for each kind of work. They also
+include principles that an agent reads only when their trigger fires, and checks that code
+enforces instead of prompt text.
 
 What shipped:
 
@@ -20,8 +21,8 @@ What shipped:
   (#226). `skills/embed.go` puts it in the `jidoka` binary, and every factory carries it as
   factory files (#231). The runner keeps `skills/` read-only in the sandbox.
   `internal/archtest/skills.go` rejects `JIDOKA_` and `factory/` anywhere under `skills/`, so the
-  skills work in any harness. The plugin packaging was removed on 2026-12-17, because nothing in
-  Jidoka used it.
+  skills work in any harness. Jidoka removed the plugin packaging on 2026-12-17, because nothing
+  in Jidoka used it.
 - **The router.** The `core` skill, with seven playbooks and nine principles (#226, #227, #239).
   The implement agent writes its route to `route.json`, and `jidoka pr open` adds it to the pull
   request.
@@ -29,7 +30,7 @@ What shipped:
   touches, and `jidoka merge` holds the pull request when one fails or drifted (#240). Four
   checks of Jidoka's own core came first (#243, #244, #245, #246).
 
-The epic set four defaults before the work started. This record says what was decided and
+The epic set four defaults before the work started. This record says what the epic decided and
 shipped for each. Two differ from the defaults: there are nine principles, not eight, and the
 verify step has not moved into `default` yet.
 
@@ -82,8 +83,9 @@ The move does not close the limits listed under [Consequences](#consequences). T
 
 A check calls the real code when the code is a function that a test can call with every input
 inside a bound. A check is a TLA+ model when the property depends on how processes interleave,
-which a Go test cannot enumerate. A Go check cannot drift from the code it calls. A model must be
-updated by hand with the code, so TLA+ is kept to the parts where processes run at once.
+which a Go test cannot enumerate. A Go check cannot drift from the code it calls. A person must
+update a model by hand with the code. So Jidoka keeps TLA+ to the parts where processes run at
+once.
 
 | Check | Tool | What it searches |
 | --- | --- | --- |
@@ -103,10 +105,10 @@ Each TLA+ check's `SKILL.md` lists where its model departs from the code. The Fo
 job runs `just verify-mutants`, and the `check` job needs it.
 
 Two checks found bugs in the code. The merge rule check found that PR Steward could queue a fix
-run on a commit a person pushed, because the watch named the head the merge gate run reported
-instead of the head it was given. #242 fixed it. The outbox model found that a worker could send
-a row after its claim ran out (#248). #249 fixed it, and the model now checks `OneHolder` and
-`NoLateTrackerRow`.
+run on a commit a person pushed. The cause was that the watch named the head the merge gate run
+reported, instead of the head it was given. #242 fixed it. The outbox model found that a worker
+could send a row after its claim ran out (#248). #249 fixed it, and the model now checks `OneHolder`
+and `NoLateTrackerRow`.
 
 ### 4. One router with two modes, and the merge gate and publish stay outside it
 
@@ -133,24 +135,24 @@ session's context. One router also gives #207 one thing to measure.
 The agent file names the router on purpose. In #231 the skills index alone did not route. A model
 fixed a planted bug and opened no skill. With `implement.md` sending it to the router, the same
 kind of run opened `skills/core/SKILL.md`, then `bug-fix.md`, and wrote a failing test before the
-fix (#239). Both are measured, one run each.
+fix (#239). Jidoka measured both, with one run each.
 
 ## Consequences
 
 - A change to the playbooks or the principles touches the files under `skills/core` and the
   closed sets in `internal/ship/route.go` together. A playbook that a team adds to its own factory
   shows as not valid in the route until Jidoka ships it.
-- `skills` is a data-only package that `internal/factory` may import, like `examples`. A team's
-  edited skill is kept by `jidoka factory upgrade`, like any factory file.
+- `skills` is a data-only package that `internal/factory` can import, like `examples`.
+  `jidoka factory upgrade` keeps a team's edited skill, like any factory file.
 - With `formal-verify`, every change to code a check covers goes to a person. It drifts unless it
   updates its check, and an update to the check trips the tripwire (#240).
 - The tripwire covers only a check's folder. Jidoka's own Go checks keep their tests in
   `internal/` and their commands in the `Justfile`. A change that weakens one of those files and
   touches no covered code neither drifts nor trips the tripwire. The `trusted:` list from #205
   would close that gap once the control plane can read base-branch files through the forge port.
-- CI installs Java 21 and the pinned TLA+ tools. No shipped runner image does, and the `formal`
-  runner label is not built. A TLA+ check in a job's `verify` step fails on a runner without them,
-  and holds the change for a person.
+- CI installs Java 21 and the pinned TLA+ tools. No shipped runner image does, and Jidoka builds
+  no image for the `formal` runner label. A TLA+ check in a job's `verify` step fails on a runner
+  without them, and holds the change for a person.
 - Whether the router earns its place is open. #207 measures it by merge rate, human touches and
   cost per merged pull request.
 

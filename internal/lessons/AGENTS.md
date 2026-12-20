@@ -1,7 +1,8 @@
 # internal/lessons
 
-Lessons from corrections: what people keep correcting on merged jobs, kept with every piece of
-evidence until a lessons pass proposes it to the factory in a pull request a person reviews.
+Lessons from corrections: what people keep correcting on merged jobs. This module keeps each
+lesson with every piece of its evidence until a lessons pass proposes it to the factory. The pass
+proposes it in a pull request that a person reviews.
 
 ## Owns
 
@@ -21,31 +22,33 @@ evidence until a lessons pass proposes it to the factory in a pull request a per
   protocol's secret masking (`internal/archtest`). The store imports only the database and
   `internal/lessons`.
 - A comment or reply counts only when a commit or a run followed it before the merge. A person's
-  own commit counts as it is. Bots, Jidoka's own account and people who may not start jobs count
-  for nothing (`TestOnlyPeopleWhoMayStartJobsCount`). Every quote is masked and capped.
+  own commit counts as it is. Bots, Jidoka's own account and people who cannot start jobs count
+  for nothing (`TestOnlyPeopleWhoMayStartJobsCount`). `Corrections` masks and caps every quote.
 - An evidence ID is a hash of the job, the kind and the source (a comment's link, a commit's
-  SHA), so reading a job again adds nothing, and evidence a lesson holds stays in it
-  (`TestEvidenceReadTwiceCountsOnceAndStaysInItsLesson`). A job is marked read with its evidence
-  in one transaction, by the time it merged, so a crash rereads it and a job that merges again is
-  read again.
-- `Plan` believes a group only as far as the input bears it out: unknown IDs are dropped,
-  evidence goes to one lesson, and a lesson's evidence never moves to another. Statements are one
+  SHA). So a second read of a job adds nothing, and evidence that a lesson holds stays in it
+  (`TestEvidenceReadTwiceCountsOnceAndStaysInItsLesson`). The store marks a job read with its
+  evidence in one transaction, by the time it merged. So a crash rereads it, and a job that merges
+  again is read again.
+- `Plan` believes a group only as far as the input bears it out. It drops unknown IDs, it gives
+  evidence to one lesson, and it never moves a lesson's evidence to another. Statements are one
   line of at most 300 characters (`TestPlanBelievesAGroupOnlyAsFarAsTheInputBearsItOut`).
-- A lesson is proposed at `Threshold` distinct jobs (3), with at least one person's correction,
-  when the factory does not state it, once `MinMergedJobs` jobs merged, at most `PerPass` (5) a
-  pass, most jobs first. A rejected lesson waits until its jobs double. A candidate with no
-  evidence for `QuietDays` (90) expires.
-- A lesson's scope is the one repository its evidence comes from, or shared when it comes from
-  two or more. A shared lesson's change goes under `factory/`, a project's under its overlay,
-  `factory/projects/<repo>/` (`TestALessonFromOneProjectIsThatProjectsAndFromTwoIsShared`).
-- `Body` puts every quote in a fenced block longer than any run of backticks in it, and escapes
-  the statements, the one text an agent wrote, so a comment carrying instructions shows only as
-  quoted evidence (`TestACommentCarryingInstructionsIsOnlyQuotedEvidence`).
+- `Plan` proposes a lesson that has `Threshold` distinct jobs (3) and at least one person's
+  correction. It does so only when the factory does not state it, and once `MinMergedJobs` jobs
+  merged.
+  It proposes at most `PerPass` (5) a pass, most jobs first. A rejected lesson waits until its
+  jobs double. A candidate with no evidence for `QuietDays` (90) expires.
+- A lesson's scope is the one repository that its evidence comes from. When the evidence comes
+  from two or more, the lesson is shared. A shared lesson's change goes under `factory/`. A
+  project's lesson goes under its overlay, `factory/projects/<repo>/`
+  (`TestALessonFromOneProjectIsThatProjectsAndFromTwoIsShared`).
+- `Body` puts every quote in a fenced block longer than any run of backticks in it. It escapes
+  the statements, which are the one text an agent wrote. So a comment that carries instructions
+  shows only as quoted evidence (`TestACommentCarryingInstructionsIsOnlyQuotedEvidence`).
 - The same input and groups always make the same plan, and a new lesson's ID comes from its
-  evidence, so the control plane can plan a pass's report again and get what the pass proposed.
+  evidence. So the control plane can plan a pass's report again and get what the pass proposed.
 
 ## Tests
 
 - `go test ./internal/lessons` (unit).
-- `go test ./internal/lessons/store` (contract, on SQLite; set `TEST_POSTGRES_URL` for
-  PostgreSQL).
+- `go test ./internal/lessons/store` (contract, on SQLite, or on PostgreSQL when
+  `TEST_POSTGRES_URL` is set).

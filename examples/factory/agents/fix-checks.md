@@ -11,10 +11,10 @@ control directory. Each entry in `checks` whose `result` is `fail` has the
 - Run each failed command again from the repository's root until it passes.
 - Never edit `.jidoka/checks.yaml`. The checks come from the base branch, so an
   edit changes nothing here.
-- Commit the fixes, and restore any other file the checks changed. Uncommitted
+- Commit the fixes, and restore any other file that the checks changed. Uncommitted
   changes to tracked files fail the step.
-- When you cannot fix a check, such as one that needs a service this machine
-  does not have, say why in assumptions.md.
+- If you cannot fix a check, say why in assumptions.md. An example is a check
+  that needs a service that this machine does not have.
 
 The checks run once more after this step, and the job fails when one still
 fails. Never push, open a pull request or merge.

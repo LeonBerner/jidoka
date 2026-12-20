@@ -1,0 +1,60 @@
+package archtest
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestTheDocsFollowTheWritingGuide(t *testing.T) {
+	for _, problem := range checkProse(trackedFiles(t)) {
+		t.Error(problem)
+	}
+}
+
+func TestCheckProseReportsEachRule(t *testing.T) {
+	long := strings.Repeat("word ", maxWords) + "word."
+	files := map[string][]byte{
+		"docs/guide.md": []byte("# Guide\n\nRun it; then stop.\nIt stops — always.\nWe leverage it.\n\n" + long + "\n"),
+	}
+	problems := checkProse(files)
+	want := []string{
+		"docs/guide.md:3 has a semicolon",
+		"docs/guide.md:4 has a dash",
+		"docs/guide.md:5 says \"leverage\"",
+		"docs/guide.md:7 has a sentence of 31 words",
+	}
+	if len(problems) != len(want) {
+		t.Fatalf("got %d problems, want %d:\n%s", len(problems), len(want), strings.Join(problems, "\n"))
+	}
+	for i, prefix := range want {
+		if !strings.HasPrefix(problems[i], prefix) {
+			t.Errorf("problem %d is %q, want it to start %q", i, problems[i], prefix)
+		}
+	}
+}
+
+func TestCheckProseReadsOnlyProse(t *testing.T) {
+	long := strings.Repeat("word ", maxWords+5)
+	files := map[string][]byte{
+		"docs/code.md":              []byte("---\ndescription: a; b\n---\n\nSet `a; b` and see [it](x;y) at https://example.com/a;b.\n\n```sh\necho a; echo b\n```\n\n| " + long + " |\n\n## " + long + "\n"),
+		"CHANGELOG.md":              []byte("Fixed a; b.\n"),
+		"internal/x/testdata/in.md": []byte("A; B.\n"),
+		"internal/x/notes.txt":      []byte("A; B.\n"),
+	}
+	if problems := checkProse(files); len(problems) != 0 {
+		t.Errorf("want no problems, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func TestSentencesEndAtListItemsAndBlankLines(t *testing.T) {
+	got := sentences("One two.\nThree\nfour.\n\n- Five\n- Six seven. Eight.\n- **Nine.** Ten.\n")
+	want := []sentence{{1, "One two."}, {2, "Three four."}, {5, "Five"}, {6, "Six seven."}, {6, "Eight."}, {7, "**Nine.**"}, {7, "Ten."}}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("sentence %d is %v, want %v", i, got[i], want[i])
+		}
+	}
+}

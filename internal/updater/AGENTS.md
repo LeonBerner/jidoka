@@ -9,22 +9,24 @@
 
 ## Invariants
 
-- A version that is not `vX.Y.Z` is refused before any network access
+- `Update` refuses a version that is not `vX.Y.Z` before any network access
   (`TestUpdateRejectsInvalidVersionBeforeNetworkAccess`).
-- `checksums.txt` must carry a valid Ed25519 signature, `checksums.txt.sig`, by the release key
-  whose public half is embedded from `release-key.pem`, before anything else is downloaded
-  (`TestUpdateRefusesChecksumsNotSignedByTheReleaseKey`). The `Release` workflow signs with the
+- `checksums.txt` must carry a valid Ed25519 signature, `checksums.txt.sig`, by the release key.
+  The binary embeds the key's public half from `release-key.pem`. `Update` checks the signature
+  before it downloads anything else (`TestUpdateRefusesChecksumsNotSignedByTheReleaseKey`).
+  The `Release` workflow signs with the
   `RELEASE_SIGNING_KEY` secret, and `scripts/verify-release.sh` checks the signature against
   the same file.
-- The archive's SHA-256 must match its line in the release's `checksums.txt` before anything is
-  written. A mismatch leaves the executable untouched
+- The archive's SHA-256 must match its line in the release's `checksums.txt` before `Update`
+  writes anything. A mismatch leaves the executable untouched
   (`TestUpdateChecksumFailureLeavesExecutableUntouched`).
-- A release older than the running version is refused unless `AllowDowngrade` is set
-  (`jidoka update --allow-downgrade`), so an old release that was signed cannot be passed off
-  as the latest (`TestUpdateRefusesADowngradeUnlessAllowed`). A running version that is not
+- `Update` refuses a release older than the running version unless `AllowDowngrade` is set
+  (`jidoka update --allow-downgrade`). So nobody can pass off an old signed release as the latest
+  (`TestUpdateRefusesADowngradeUnlessAllowed`). A running version that is not
   semver, such as a local build, can update to anything.
-- The new binary goes to a temporary file beside the symlink's target, then is renamed over it,
-  so the swap is atomic and the installation's links stay (`TestReplaceExecutablePreservesSymlinks`).
+- `Update` writes the new binary to a temporary file beside the symlink's target, then renames
+  it over the target. The swap is atomic, and the installation's links stay
+  (`TestReplaceExecutablePreservesSymlinks`).
 - Every download has a size limit.
 - The archive name `jidoka_<version>_<os>_<arch>.tar.gz` and `checksums.txt` are what
   `scripts/release.sh` writes, and `checksums.txt.sig` is what the `Release` workflow writes.

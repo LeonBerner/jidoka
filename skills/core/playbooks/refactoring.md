@@ -10,11 +10,11 @@ a bug fix: split that part out.
 3. **Delete first.** Remove dead code, one-caller wrappers and unused options before you add the
    new shape.
 4. **Move in small steps.** Keep the pin green after each one. When you replace an API, move every
-   caller and delete the old one in the same change. Search strings and docs too, since renames
+   caller and delete the old one in the same change. Search strings and docs too, because renames
    miss them.
-5. **Prove nothing changed.** The pin passes, and the project's tests pass. For a large move,
+5. **Prove nothing changed.** Make sure the pin passes and the project's tests pass. For a large move,
    compare the old and new output on the same inputs.
-6. **Check it was worth it.** The code is easier to read: fewer layers, branches or lines. If not,
-   revert.
+6. **Check it was worth it.** The code must be easier to read: fewer layers, branches or lines.
+   If it is not, revert.
 
 **Report:** what changed shape, the pin you held it to, the proof, and what got simpler.

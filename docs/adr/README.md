@@ -1,8 +1,8 @@
 # Architecture decisions
 
-Each record says what was decided and why. Read them before you change how Jidoka is
-structured. To change a decision, write a new record that supersedes the old one and
-mark the old one superseded; do not edit or delete it.
+Each record says what Jidoka decided and why. Read the records before you change how Jidoka
+is structured. To change a decision, write a new record that supersedes the old one, and
+mark the old one superseded. Do not edit or delete the old record.
 
 | Record | Decision |
 | --- | --- |
@@ -17,7 +17,7 @@ mark the old one superseded; do not edit or delete it.
 | [0009](0009-projections-from-the-event-log.md) | The `jobs` table and `human_touches` are projections of the job event log, rebuilt from a snapshot in each event |
 | [0010](0010-transactional-outbox.md) | What Jidoka sends outside itself is an outbox row written with its event, delivered by one worker with an idempotency key |
 | [0011](0011-job-traces-from-the-outbox.md) | Each job is one OpenTelemetry trace, built from stored jobs, runs and steps and sent through the outbox |
-| [0012](0012-retention-by-kind-of-data.md) | Retention keeps each kind of data for its own time: old step output is compacted to its end, old snapshots are emptied, and event facts are kept |
+| [0012](0012-retention-by-kind-of-data.md) | Retention keeps each kind of data for its own time: it compacts old step output to its end, empties old snapshots and keeps event facts |
 | [0013](0013-durable-execution-with-dbos.md) | DBOS Transact runs orchestration behind the `Orchestrator` port, on SQLite and PostgreSQL, with one executor on the leader and a fixed application version |
 | [0014](0014-pipelines-stay-a-straight-list.md) | Pipelines stay a straight list of steps: conditions live in a step's script, and fan-out is a linked job started by a trigger |
 | [0015](0015-runner-protocol-over-one-stream.md) | A runner talks to the control plane over one Connect stream with JSON messages, and falls back to a long poll when the network cannot hold a stream |
@@ -30,7 +30,7 @@ mark the old one superseded; do not edit or delete it.
 | [0022](0022-credentials-stay-in-the-runners-proxy.md) | Model keys stay in an egress proxy, the runner's own or the cluster's, as does the forge token on local and Docker runners, and steps hold placeholders it fills in for the hosts each credential is bound to |
 | [0023](0023-warm-workspaces-on-kubernetes-are-images.md) | A Kubernetes runner keeps warm workspaces as images in the operator's registry, pushed by the runner and copied by an init container |
 | [0024](0024-the-forge-decides-who-may-have-jidoka-write.md) | The forge decides who may have Jidoka write: every job acts for someone, and one check asks the forge about them before Jidoka starts, approves, pushes or merges |
-| [0025](0025-a-review-is-told-what-earlier-reviews-found.md) | Each run reports its reviews, and later runs of the job get them as claims to check, the merge gate run included; the merge still reads only the review its own run wrote |
+| [0025](0025-a-review-is-told-what-earlier-reviews-found.md) | Each run reports its reviews, and later runs of the job, the merge gate run included, get them as claims to check. The merge still reads only the review that its own run wrote |
 | [0026](0026-one-repository-per-job-and-a-home-repository.md) | A job keeps one repository: work across repositories is linked jobs, the operator names a project's home repository in `config.yaml`, other repositories are read-only, and a trigger may choose its linked jobs at run time |
 | [0027](0027-the-forge-decides-who-may-read-a-repositorys-jobs.md) | The forge decides who may read a repository's jobs: each read asks which repositories the caller's account may read, by answers kept for an hour, and the store's queries take that set |
 | [0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md) | A Kubernetes runner registers each run's password, tokens and keys with the cluster's egress proxy before its Job starts, so no step there holds a forge token |

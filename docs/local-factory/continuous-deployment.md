@@ -1,8 +1,8 @@
 # Releasing to GKE
 
 `deploy/kubernetes/deploy.py` updates a running GKE installation to new, digest-pinned
-control-plane and runner images. It takes a backup first and verifies the release before
-starting work again.
+control-plane and runner images. It takes a backup first, and it verifies the release before
+it starts work again.
 
 ```sh
 python3 deploy/kubernetes/deploy.py \
@@ -12,8 +12,8 @@ python3 deploy/kubernetes/deploy.py \
   --revision <full git commit SHA>
 ```
 
-Only digest-pinned images are accepted. By default the disk snapshot is a Kubernetes
-VolumeSnapshot, which needs this snapshot class applied once:
+The script accepts only digest-pinned images. By default, the disk snapshot is a Kubernetes
+VolumeSnapshot, which needs you to apply this snapshot class once:
 
 ```yaml
 apiVersion: snapshot.storage.k8s.io/v1
@@ -25,11 +25,12 @@ deletionPolicy: Retain
 ```
 
 Add `--snapshot-backend gcloud` to take the snapshot with your existing Google Cloud access
-instead. That mode needs no snapshot class and verifies the snapshot is `READY`.
+instead. That mode needs no snapshot class, and it verifies that the snapshot is `READY`.
 
 ## What it does
 
-1. Refuses to start while runs are queued or running, or Jobs remain. Retry when idle.
+1. Refuses to start while runs are queued or running, or while Jobs remain. Retry when the
+   installation is idle.
 2. Stops the runner, then the one Recreate control plane, and waits for their Pods. It never
    forces deletion.
 3. Mounts the existing PVC in a temporary non-root Pod with no service-account token, and
@@ -42,11 +43,11 @@ instead. That mode needs no snapshot class and verifies the snapshot is `READY`.
 6. Checks that `/healthz` reports this release and that saved jobs survived, then starts
    the runner.
 
-It writes a release record (`release.json` by default, set with `--output`) with the source
-revision, current and previous digests, snapshot name and preserved job count.
-Snapshots use `Retain` and must be managed separately for cost and retention. The same-disk
-SQLite copy is useful for recovery but is not the independent backup; the completed disk
-snapshot is.
+It writes a release record (`release.json` by default, set with `--output`). The record holds
+the source revision, the current and previous digests, the snapshot name and the count of
+preserved jobs. Snapshots use `Retain`, so you must manage them separately for cost and
+retention. The SQLite copy on the same disk is useful for recovery, but it is not the
+independent backup. The completed disk snapshot is the independent backup.
 
 ## First deployment
 
@@ -59,17 +60,17 @@ address is not loopback, so `config.yaml` also needs `server.public_url` or
 
 ## Failure and rollback
 
-A deployment that is busy fails before stopping the app. Retry when idle. A failure after
-shutdown leaves the owner stopped rather than automatically running an older binary against
-changed state. Inspect the error, Deployment, temporary Pod and snapshot. Never start a second
-owner or discard unpublished work to repair a release.
+A deployment that is busy fails before it stops the app. Retry when the installation is idle.
+A failure after shutdown leaves the owner stopped. The script does not automatically run an
+older binary against changed state. Inspect the error, the Deployment, the temporary Pod and the
+snapshot. Never start a second owner or discard unpublished work to repair a release.
 
-The snapshot and release record identify the previous image and state. Restoring an older
-image without matching state is unsafe after a database migration. Use a restored PVC when a
-state rollback is needed. Do not delete the live PVC as a rollback step.
+The snapshot and the release record identify the previous image and state. After a database
+migration, it is unsafe to restore an older image without the matching state. When you need a
+state rollback, use a restored PVC. Do not delete the live PVC as a rollback step.
 
 `deploy.py` patches the live image digests. The checked-in GKE overlay is the bootstrap
-baseline, not a continuously updated release ledger. Reapplying that overlay can roll the app
-back; use the digests in the release record for later updates.
+baseline, not a release ledger that is kept up to date. If you apply that overlay again, it can
+roll the app back. Use the digests in the release record for later updates.
 
 There is no public ingress. Use an authenticated Kubernetes port-forward to port 7341.

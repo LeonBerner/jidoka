@@ -26,15 +26,15 @@ Runs each run in its own hardened, ephemeral Docker container. See [Runners](../
 - A run with `Warm` gets its copy of the warm workspace in its workspace and home before
   `docker run`. A build's setup runs as a run of its own container, hardened as every container
   is, with neither `GH_TOKEN` nor `env`. The run's `WarmStart.Line` reaches it as
-  `JIDOKA_WARM`, and a run whose warm workspace was built for it gets a fresh forge token, since
-  the build took part of the hour a GitHub App token lasts. The store's scope is the image's name
+  `JIDOKA_WARM`. A run that had its warm workspace built for it gets a fresh forge token. The
+  build took part of the hour that a GitHub App token lasts. The store's scope is the image's name
   and ID, so a new image starts over.
 - Cancel and timeout run `docker rm -f`. `SweepOrphans` removes only containers with this runner's
   ID label (`TestSweepOrphansRemovesOnlyScopedManagedContainers`).
-- Reads from the exchange directory reject links and FIFOs and are bounded, since a step can
-  write there (`TestExchangeReadsRejectSymlinksAndFIFOs`).
+- Reads from the exchange directory reject links and FIFOs and have a size limit, since a step
+  can write there (`TestExchangeReadsRejectSymlinksAndFIFOs`).
 
 ## Tests
 
-- `go test ./internal/dockerrunner` (contract). `docker` is faked; no Docker is needed. The
+- `go test ./internal/dockerrunner` (contract). `docker` is faked, so no Docker is needed. The
   shared runner suite is in [internal/agentrunner](../agentrunner/AGENTS.md).

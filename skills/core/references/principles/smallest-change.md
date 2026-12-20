@@ -3,7 +3,7 @@
 Make the smallest change that solves the problem. A shorter diff is easier to review, to trust
 and to revert.
 
-Read the code your change touches first: be small in what you write, never in what you read.
+First, read the code that your change touches. Be small in what you write, never in what you read.
 Then, before you write new code, take the first of these that holds:
 
 1. The task does not need it. Leave it out, and record that you did.
@@ -17,7 +17,8 @@ Then, before you write new code, take the first of these that holds:
   is a layer to read, not a saving.
 - Keep each decision in one place. When two places make the same choice, make it once and pass
   the result.
-- Delete before you add. Dead code and unused options removed first leave less to work around.
+- Delete before you add. When you remove dead code and unused options first, less is left to
+  work around.
 - Leave out compatibility paths, aliases and deprecations unless the project says it has users
   who need them.
 

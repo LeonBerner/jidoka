@@ -15,11 +15,14 @@ The repository's guardrails, as tests.
   that changes only docs.
 - The skills rule in `skills.go`: nothing under `skills/` mentions `JIDOKA_` or `factory/`. The
   rest of what a skill needs, `factory.CheckSkills` checks, as every factory does when it loads.
-- The formal checks rule in `verify.go`: every folder under `.jidoka/verify/` is a check whose
-  `SKILL.md` parses with `ship.ParseFormalCheck`, as `jidoka verify` reads it, every path it
+- The formal checks rule in `verify.go`. Every folder under `.jidoka/verify/` is a check, and
+  its `SKILL.md` parses with `ship.ParseFormalCheck`, as `jidoka verify` reads it. Every path it
   covers is tracked, and every `#symbol` is a top-level declaration of its Go file. A cover that
   is gone never drifts, so its check would stop guarding the code. It checks only the form of
   `sync_commit`, because CI's shallow clone has no older commit to look up.
+- The writing rule in `prose.go`: the parts of [docs/writing.md](../../docs/writing.md) that a
+  program can check. Prose in a Markdown file that a person writes has no semicolon, no dash
+  and no `filler` word, and no sentence longer than `maxWords`.
 
 ## Invariants
 
@@ -39,8 +42,11 @@ The repository's guardrails, as tests.
 - Every package whose tests open a doc (a path into `docs/`, a root Markdown file, or `"docs"`
   joined to the root) is in `scripts/docs-tests.txt`, and every package there has tests. A test
   that finds a doc another way is not seen, so list its package by hand.
+- The writing rule has no list of exceptions. Fix a hit by rewriting the sentence. Do not raise
+  `maxWords`. Put a word that the rule names, such as a filler word that a guide quotes, in a
+  code span.
 - The checks read the files git tracks, so `git add` a new file before you run them. Each check
-  is a function with its own test on a fake file map; change both together.
+  is a function with its own test on a fake file map. Change both together.
 
 ## Tests
 

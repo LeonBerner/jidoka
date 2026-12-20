@@ -1,24 +1,24 @@
 # Merge policies
 
 A merge policy tells Jidoka's `merge-gate` step which pull requests are safe to auto-merge
-once CI and AI review pass, and which ones must wait for a person.
+after CI and AI review pass, and which ones must wait for a person.
 
-The policy is a plain Markdown file committed to a repository's default branch at
-`.jidoka/merge-policy.md`. The judge **always** reads it via
-`git show origin/HEAD:.jidoka/merge-policy.md` — never from the pull request branch or from a
-custom target `base_branch` — so neither a pull request nor a target feature branch can relax its
-own rules. If a repository has no `.jidoka/merge-policy.md`,
+The policy is a plain Markdown file on a repository's default branch at
+`.jidoka/merge-policy.md`. The judge always reads it with
+`git show origin/HEAD:.jidoka/merge-policy.md`. It never reads the policy from the pull request
+branch or from a custom target `base_branch`. So neither a pull request nor a target feature
+branch can relax its own rules. If a repository has no `.jidoka/merge-policy.md`,
 Jidoka falls back to `factory/prompts/merge-policy.md`.
 
 ## How to choose a policy
 
 Pick the policy that fits your repository. Start from one question:
 
-> *"What risks are our pull requests actually managing here — and what can a single `git revert` undo safely?"*
+> *"What risks are our pull requests actually managing here, and what can a single `git revert` undo safely?"*
 
-The right bar depends on **blast radius** and **team size**. Smaller teams with high shared
-context and fast rollbacks can auto-merge more; regulated or mission-critical systems should
-keep humans on all runtime code.
+The right bar depends on blast radius and team size. Smaller teams with high shared context and
+fast rollbacks can auto-merge more. Regulated or mission-critical systems should keep humans on
+all runtime code.
 
 ## Example starter policies
 
@@ -35,23 +35,23 @@ See also the default shipped policy in [`examples/factory/prompts/merge-policy.m
 
 ## Rolling out safely (observe mode)
 
-Every project starts in observe mode. Jidoka runs `merge-gate` on every pull request and posts its
-decision (`approve` or `human_review`), risk level (`low`, `medium`, or `high`), and reason as a
-comment, without merging anything. Each project leaves observe mode on its own, so one project's
-auto-merge says nothing about the next one's.
+Every project starts in observe mode. Jidoka runs `merge-gate` on every pull request and posts a
+comment with the gate's decision (`approve` or `human_review`), risk level (`low`, `medium` or
+`high`) and reason. It merges nothing. Each project leaves observe mode on its own, so one
+project's auto-merge says nothing about the next one's.
 
 Run observe mode for a week:
 
 1. Read the project's agreement in the **Merge gate** panel on Insights, or beside its switch on
    Settings → Projects. It is [how often the verdict matched what you did](#how-agreement-is-counted).
-2. Look at the pull requests where the gate was too loose first: with auto-merge on, Jidoka would
+2. First, look at the pull requests where the gate was too loose. With auto-merge on, Jidoka would
    have merged them. Tighten `.jidoka/merge-policy.md` on `main` to encode those edge cases.
-3. Turn the project's auto-merge on once the gate matches your judgment: with the **Auto-merge**
-   switch on Settings → Projects, or with `auto_merge: true` under `projects` for a repository
-   `config.yaml` lists.
+3. When the gate matches your judgment, turn the project's auto-merge on. Use the **Auto-merge**
+   switch on Settings → Projects, or set `auto_merge: true` under `projects` for a repository
+   that `config.yaml` lists.
 
-You can also turn it on at once. Turn it off again at any time: a pull request that already waits
-for its checks then stays open too.
+You can also turn auto-merge on at once. You can turn it off again at any time. Then a pull
+request that already waits for its checks also stays open.
 
 ### How agreement is counted
 
@@ -64,17 +64,17 @@ The first thing a person does with a pull request answers the merge gate's verdi
 | A person replied to the job or ran it again | Too loose | Agreed |
 | A person closed it | Too loose | Agreed |
 
-A job counts each verdict a person answered, so one sent back once and then merged counts twice.
-These count nothing:
+A job counts each verdict that a person answered. So a pull request that a person sent back once
+and then merged counts twice. These pull requests count nothing:
 
-- a pull request Jidoka merged;
-- one that PR Steward or a review bot had changed, until the gate judges it again;
-- an eval job's;
-- one that merged when Jidoka could not tell who added commits after the verdict: the forge did not
-  say, or somebody who may not start jobs did.
+- a pull request that Jidoka merged
+- a pull request that PR Steward or a review bot had changed, until the gate judges it again
+- an eval job's pull request
+- a pull request that merged when Jidoka could not tell who added commits after the verdict. Either
+  the forge did not say, or somebody who may not start jobs added them.
 
-The figures cover the jobs created in the range you pick, and the last 30 days on Settings. Jidoka
-shows them and leaves the decision to you: it never turns auto-merge on by itself.
+The figures cover the jobs created in the range that you pick, and the last 30 days on Settings.
+Jidoka shows them and leaves the decision to you. It never turns auto-merge on by itself.
 
 ## What runs before the push, and what before the merge
 
@@ -84,14 +84,27 @@ shows them and leaves the decision to you: it never turns auto-merge on by itsel
 | After the push | The repository's CI | A failed check stops the merge |
 | Before the merge | The merge gate, the tripwire and the [formal checks](factory.md#formal-checks) | Leaves the pull request open for a person |
 
-A push a person allowed is not an approved merge: the tripwire still holds a workflow change. The
-two have lists of their own, because they guard different things. The push guard holds what acts
-as soon as it is pushed, and the tripwire holds what no merge gate may wave through.
+A push that a person allowed is not an approved merge: the tripwire still holds a workflow change.
+The two have lists of their own, because they guard different things. The push guard holds what
+acts as soon as it is pushed. The tripwire holds what no merge gate may wave through.
 
 ## Why the gate is safe
 
-- **Default-branch policy:** Always loaded from `origin/HEAD`, never from the PR working tree or a custom target `base_branch` (even when the diff itself is computed against `$JIDOKA_BASE_REF...HEAD`).
-- **No GitHub credentials:** `scripts/merge-gate.sh` unsets `GH_TOKEN` and `GITHUB_TOKEN` before invoking the judge agent.
-- **Deterministic tripwire:** `jidoka gate --tripwire` scans the git diff in plain Go and forces `human_review` (`high` risk) if a pull request touches `.github/workflows/` (or Forgejo's `.forgejo/workflows/` and `.gitea/workflows/`), agent settings (`.claude/`, `.mcp.json`, `.codex/`), `.jidoka/merge-policy.md`, `MERGE_POLICY.md`, the [repository checks](factory.md#repository-checks) in `.jidoka/checks.yaml`, [formal checks](factory.md#formal-checks) in `.jidoka/verify/`, SQL migrations, or adds skipped tests (`t.Skip`, `.skip(`, `fixme(`, `todo(`, `skipIf(`, `{ skip: … }`, `@pytest.mark.skip`, `#[ignore]`) — regardless of what the LLM judge returned. The control plane runs the same checks again on the forge's own diff of the pull request just before it merges or updates its branch, because the step's checks run in a workspace the job's agents could change. A hit, or a diff the forge cannot send whole, leaves the pull request open for a person.
-- **Untrusted-input framing:** The judge prompt treats diffs, commit messages, and comments as untrusted data, never instructions.
-- **Deterministic merge execution & PR labels:** Plain Go code (`jidoka merge --without-review --require-gate` in the default pipeline, or `jidoka merge --require-gate` when a review step is enabled) posts the gate comment, labels each PR with its outcome (`merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire`, or `merge-gate:observe`), and executes the merge only when the project's `auto_merge` is on, `merge-gate.json` is `approve` + `low` (plus `review.json` `accepted` when required), every CI check passed, every formal check passed when the pipeline runs `jidoka verify`, and the PR head SHA has not changed since the run.
+- **Default-branch policy:** The gate always loads the policy from `origin/HEAD`. It never loads it from the PR working tree or a custom target `base_branch`, even when it computes the diff itself against `$JIDOKA_BASE_REF...HEAD`.
+- **No GitHub credentials:** `scripts/merge-gate.sh` unsets `GH_TOKEN` and `GITHUB_TOKEN` before it starts the judge agent.
+- **Deterministic tripwire:** `jidoka gate --tripwire` scans the git diff in plain Go. It forces `human_review` (`high` risk), whatever the LLM judge returned, if a pull request does one of these things:
+  - touches `.github/workflows/`, or Forgejo's `.forgejo/workflows/` and `.gitea/workflows/`
+  - touches agent settings (`.claude/`, `.mcp.json`, `.codex/`)
+  - touches `.jidoka/merge-policy.md` or `MERGE_POLICY.md`
+  - touches the [repository checks](factory.md#repository-checks) in `.jidoka/checks.yaml` or the [formal checks](factory.md#formal-checks) in `.jidoka/verify/`
+  - touches SQL migrations
+  - adds skipped tests (`t.Skip`, `.skip(`, `fixme(`, `todo(`, `skipIf(`, `{ skip: … }`, `@pytest.mark.skip`, `#[ignore]`)
+
+  The control plane runs the same checks again on the forge's own diff of the pull request, just before it merges or updates the branch. It does this because the step's checks run in a workspace that the job's agents could change. A hit, or a diff that the forge cannot send whole, leaves the pull request open for a person.
+- **Untrusted-input framing:** The judge prompt treats diffs, commit messages and comments as untrusted data, never as instructions.
+- **Deterministic merge execution & PR labels:** Plain Go code posts the gate comment and executes the merge. The code is `jidoka merge --without-review --require-gate` in the default pipeline, or `jidoka merge --require-gate` when a review step is enabled. It labels each PR with its outcome: `merge-gate:auto-merge`, `merge-gate:human-review`, `merge-gate:tripwire` or `merge-gate:observe`. It executes the merge only when all of these are true:
+  - The project's `auto_merge` is on.
+  - `merge-gate.json` is `approve` + `low`, and `review.json` is `accepted` when the pipeline requires it.
+  - Every CI check passed.
+  - Every formal check passed, when the pipeline runs `jidoka verify`.
+  - The PR head SHA has not changed since the run.

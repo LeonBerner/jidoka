@@ -19,5 +19,5 @@ The `jidoka` binary: control plane, runner and step commands in one executable.
 ## Tests
 
 - `go test ./cmd/jidoka` (e2e: builds the binary and runs `version` and `init`, and a runner
-  whose environment no other process may read)
-- The commands themselves are covered by `go test ./internal/cli` and `go test ./internal/e2e`.
+  whose environment no other process can read)
+- `go test ./internal/cli` and `go test ./internal/e2e` cover the commands themselves.

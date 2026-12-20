@@ -10,10 +10,10 @@ Cron schedules for automations.
 
 ## Invariants
 
-- A schedule is exactly five fields in an IANA timezone. A newline, an environment assignment
-  or `CRON_TZ` is refused (`TestParseCronRejectsNonFiveFieldAndUnsafeForms`).
-- `Next` steps through UTC minutes and matches them in the schedule's timezone, so a time a DST
-  gap skips never fires and a repeated hour fires twice
+- A schedule is exactly five fields in an IANA timezone. `ParseCron` refuses a newline, an
+  environment assignment or `CRON_TZ` (`TestParseCronRejectsNonFiveFieldAndUnsafeForms`).
+- `Next` steps through UTC minutes and matches them in the schedule's timezone. So a time that a
+  DST gap skips never fires, and a repeated hour fires twice
   (`TestCronDSTGapDoesNotFireAndRepeatFiresTwice`).
 - When both day of month and day of week are restricted, either one matches, as Vixie cron
   does (`TestCronUsesVixieDayOfMonthWeekdayOR`).

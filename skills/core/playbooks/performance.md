@@ -1,7 +1,7 @@
 # Performance
 
-Every change ships with a number that proves it. Reading the code tells you where to look, and
-only a measurement tells you what is slow.
+Every change ships with a number that proves it. The code tells you where to look. Only a
+measurement tells you what is slow.
 
 1. **Name the number.** Say what gets faster, smaller or cheaper, on which input, and the target.
    Without a target, the goal is a clear win on a workload someone runs.
@@ -20,8 +20,8 @@ only a measurement tells you what is slow.
 4. **Change one thing at a time.** Measure after each change, the same way as the baseline. Keep a
    change only when it moves the number. Revert the rest. See
    [End each step in a check](../references/principles/end-each-step-in-a-check.md).
-5. **Check it still works.** The project's tests pass, and the output on the workload is the
-   same as before.
+5. **Check it still works.** Make sure the project's tests pass, and that the output on the
+   workload is the same as before.
 6. **Explain the result.** Say why the number moved. If the gain is larger than the work you
    removed, you measured something else, such as a warm cache or a smaller input.
 

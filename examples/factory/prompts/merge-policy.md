@@ -1,15 +1,15 @@
 # Default Merge Policy
 
-Do not assume a review step checked the code: only some pipelines have one. CI
-checks run before merge. Judge **blast radius and reversibility**.
+Do not assume that a review step checked the code, because only some pipelines have one. CI
+checks run before merge. Judge the blast radius and how easily a person can reverse the change.
 
 Auto-merge (`decision: "approve"`, `risk: "low"`) normal, reversible engineering work:
 - Features, UI updates, bug fixes, refactors, additive security headers/checks, and internal improvements with appropriate tests
 - Unit or integration tests, documentation, copy tweaks, and routine maintenance
-- Well-scoped changes matching the request that can be safely undone with a single `git revert`
+- Well-scoped changes that match the request and that a single `git revert` can safely undo
 
 Require human review (`decision: "human_review"`, `risk: "medium"` or `"high"`) for
-high-blast-radius or hard-to-revert changes:
+changes with a high blast radius or changes that are hard to revert:
 - **Data & schema:** database migrations, schema changes, or destructive data/storage operations
 - **Security & identity:** authentication, authorization, permissions, session/cookie/token logic, cryptography, or secrets
 - **Money & external contracts:** billing, payments, pricing, or breaking public API / wire-protocol changes
