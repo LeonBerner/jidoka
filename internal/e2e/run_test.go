@@ -323,7 +323,7 @@ func startWith(t *testing.T, chosen options) *system {
 	}
 	log := &lockedBuffer{}
 	ctx, cancel := context.WithCancel(t.Context())
-	processes, address := servePlane(t, ctx, roles, jidokaConfig, loaded, log)
+	processes, address := servePlane(t, ctx, roles, testInterval, jidokaConfig, loaded, log)
 	replicas := apiAddresses(processes)
 	// The test reads and writes through the stores of the process that runs
 	// the leader's work, so what it writes wakes that process as a commit does.

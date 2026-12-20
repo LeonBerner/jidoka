@@ -67,6 +67,8 @@ The e2e module holds end-to-end tests of the whole run path, and nothing else.
   runners built on the runner SDK on a scheduler and API replicas on PostgreSQL. It fails when a
   run misses an objective in [docs/slo.md](../../docs/slo.md). Change an objective there and in
   its constant together.
+- **Intervals in `TestLoad`.** The plane of `TestLoad` keeps the production poll and PR
+  intervals. Every other system checks every 20 ms (`testInterval`).
 - **Streams in `TestLoad`.** `TestLoad` also fails when a runner opens a second stream. It fails
   when a watched job's stream ends before its run does too. Each keeps one stream for the whole
   run.

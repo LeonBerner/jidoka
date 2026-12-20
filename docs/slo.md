@@ -68,12 +68,21 @@ through the balancer.
 - **Fake runners.** 50 runners built on the [runner SDK](runner-protocol.md) share one slot for each
   run. Each run writes a marker event after 3 seconds. It ends with no change after the hold, a
   minute by default. No step runs, so the harness measures the control plane alone.
+- **Production intervals.** The plane checks schedules, trackers and pull requests once a minute,
+  as production does. It also gives live jobs a workflow once a minute. The other e2e tests check
+  every 20 ms, so that they do not wait a minute. Under load, that pace would spend the CPU of the
+  plane on scans of every live job, and push up the latencies that it measures.
 - **Fake forge.** `internal/fakegh` stands in for GitHub.
 - **Load.** 32 clients start 1,000 jobs at once. Every tenth job gets a client that watches it
   through the balancer until its run ends, and times its marker.
 - **Streams.** Each runner keeps the one stream that it opens for the whole run. Each watching
   client keeps its job's stream for the whole run. The harness fails when a runner opens a second
   stream, or when a watched job's stream ends before its run does.
+
+The report also gives the start of each run. The start goes from the `created_at` of its job to
+when the executor of the runner gets the run. The report also gives how long the plane took to queue every run. The
+claim objective starts at `queued_at`, so the time that the plane takes to queue a run shows only
+in the start.
 
 The Load workflow runs the harness every day at 04:17 UTC on a GitHub-hosted runner with
 PostgreSQL 16. It puts the report in the run's summary. It uploads the report with the logs as the
