@@ -2,10 +2,9 @@ Breaks: LookOnce offers PR Steward a fix run for a conflict before it compares t
 Expect: PR Steward never overwrites a commit a person pushed: broken
 
 diff --git a/internal/ship/watch.go b/internal/ship/watch.go
-index 654c468..a24e3e6 100644
 --- a/internal/ship/watch.go
 +++ b/internal/ship/watch.go
-@@ -188,12 +188,12 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+@@ -184,12 +184,12 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
  		}
  		watch.OldHead, watch.OldEdits, watch.Since, watch.Head, watch.UnknownSince = "", "", now, pr.HeadSHA, time.Time{}
  	}
@@ -18,6 +17,6 @@ index 654c468..a24e3e6 100644
 +	if watch.Head != "" && pr.HeadSHA != watch.Head {
 +		return leaveOpen(pr, "the branch has commits pushed after the review"), nil
 +	}
- 	checks, err := pull.Checks(ctx)
- 	if err != nil {
- 		return waiting(watch), err
+ 	if watch.Rerun != nil && watch.Rerun.At.IsZero() {
+ 		return askRerun(ctx, pull, pr, watch, now)
+ 	}

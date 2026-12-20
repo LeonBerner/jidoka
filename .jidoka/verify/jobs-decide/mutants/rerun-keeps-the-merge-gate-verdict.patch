@@ -4,12 +4,12 @@ Expect: a rerun ends active work: "reply" on a pr_ready job left the merge gate'
 diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 --- a/internal/jobs/decide.go
 +++ b/internal/jobs/decide.go
-@@ -594,7 +594,7 @@
+@@ -652,7 +652,7 @@ func outcome(job Job, e RunEnded, now time.Time) change {
  }
  
  func runAgain(job Job, e RunAgain, now time.Time) Job {
 -	next := job.newTurn().mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
 +	next := job.newTurn().resume(e.FromStep, e.CheckpointRun)
+ 	next.FixingCheck = nil
  	if e.AllowHeldPush {
  		next.PushAllowedBy = e.By
- 	}
