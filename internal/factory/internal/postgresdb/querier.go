@@ -11,9 +11,7 @@ import (
 type Querier interface {
 	DeleteAutomation(ctx context.Context, name string) (int64, error)
 	DeleteProject(ctx context.Context, repo string) (int64, error)
-	// Repeats the used_at test of ListStaleSnapshots, so a snapshot a queue touched
-	// since the list was read is not deleted.
-	DeleteStaleSnapshot(ctx context.Context, arg DeleteStaleSnapshotParams) (int64, error)
+	DeleteSnapshot(ctx context.Context, hash string) (int64, error)
 	GetAutomation(ctx context.Context, name string) (Automation, error)
 	GetSnapshot(ctx context.Context, hash string) ([]byte, error)
 	InsertAutomation(ctx context.Context, arg InsertAutomationParams) error
@@ -21,17 +19,23 @@ type Querier interface {
 	InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) error
 	ListAutomations(ctx context.Context) ([]Automation, error)
 	ListProjects(ctx context.Context) ([]Project, error)
-	ListStaleSnapshots(ctx context.Context, arg ListStaleSnapshotsParams) ([]string, error)
 	// Takes every row's lock, so changes that are checked against the other
 	// projects run one after another.
 	LockProjects(ctx context.Context) error
+	// Locks every stale row, in the order of their hashes so that two prunes cannot
+	// deadlock, until the transaction ends. A queue that shares a row's lock holds
+	// this up until it commits.
+	LockStaleSnapshots(ctx context.Context, arg LockStaleSnapshotsParams) ([]string, error)
 	SetProjectAutoMerge(ctx context.Context, arg SetProjectAutoMergeParams) (int64, error)
 	SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error)
 	SetProjectDailyBudget(ctx context.Context, arg SetProjectDailyBudgetParams) (int64, error)
 	SetProjectHome(ctx context.Context, arg SetProjectHomeParams) (int64, error)
-	// Takes the row lock, so a prune that meets the row waits for the transaction,
-	// then sees the new used_at and skips the row.
-	TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) (int64, error)
+	// Takes the row's key share lock until the transaction ends. Queues share it
+	// with each other, and a prune's lock on a stale row waits for it.
+	ShareSnapshot(ctx context.Context, hash string) (string, error)
+	// Moves used_at on only while it is older than stale, so of the queues that
+	// find it stale at once, one writes it and the others skip the row.
+	TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) error
 	UpdateAutomation(ctx context.Context, arg UpdateAutomationParams) (int64, error)
 }
 

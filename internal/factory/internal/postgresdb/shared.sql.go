@@ -35,16 +35,12 @@ func (q *Queries) DeleteProject(ctx context.Context, repo string) (int64, error)
 	return result.RowsAffected()
 }
 
-const deleteStaleSnapshot = `-- name: DeleteStaleSnapshot :execrows
-DELETE FROM factory_snapshots WHERE hash = $1 AND used_at < $2
+const deleteSnapshot = `-- name: DeleteSnapshot :execrows
+DELETE FROM factory_snapshots WHERE hash = $1
 `
 
-type DeleteStaleSnapshotParams = sqlitedb.DeleteStaleSnapshotParams
-
-// Repeats the used_at test of ListStaleSnapshots, so a snapshot a queue touched
-// since the list was read is not deleted.
-func (q *Queries) DeleteStaleSnapshot(ctx context.Context, arg DeleteStaleSnapshotParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteStaleSnapshot, arg.Hash, arg.Cutoff)
+func (q *Queries) DeleteSnapshot(ctx context.Context, hash string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteSnapshot, hash)
 	if err != nil {
 		return 0, err
 	}
@@ -229,35 +225,6 @@ func (q *Queries) ListProjects(ctx context.Context) ([]Project, error) {
 	return items, nil
 }
 
-const listStaleSnapshots = `-- name: ListStaleSnapshots :many
-SELECT hash FROM factory_snapshots WHERE hash <> $1 AND used_at < $2
-`
-
-type ListStaleSnapshotsParams = sqlitedb.ListStaleSnapshotsParams
-
-func (q *Queries) ListStaleSnapshots(ctx context.Context, arg ListStaleSnapshotsParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listStaleSnapshots, arg.Keep, arg.Cutoff)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var hash string
-		if err := rows.Scan(&hash); err != nil {
-			return nil, err
-		}
-		items = append(items, hash)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockProjects = `-- name: LockProjects :exec
 UPDATE projects SET home = home
 `
@@ -325,20 +292,17 @@ func (q *Queries) SetProjectHome(ctx context.Context, arg SetProjectHomeParams) 
 	return result.RowsAffected()
 }
 
-const touchSnapshot = `-- name: TouchSnapshot :execrows
-UPDATE factory_snapshots SET used_at = $1 WHERE hash = $2
+const touchSnapshot = `-- name: TouchSnapshot :exec
+UPDATE factory_snapshots SET used_at = $1 WHERE hash = $2 AND used_at < $3
 `
 
 type TouchSnapshotParams = sqlitedb.TouchSnapshotParams
 
-// Takes the row lock, so a prune that meets the row waits for the transaction,
-// then sees the new used_at and skips the row.
-func (q *Queries) TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, touchSnapshot, arg.UsedAt, arg.Hash)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+// Moves used_at on only while it is older than stale, so of the queues that
+// find it stale at once, one writes it and the others skip the row.
+func (q *Queries) TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) error {
+	_, err := q.db.ExecContext(ctx, touchSnapshot, arg.UsedAt, arg.Hash, arg.Stale)
+	return err
 }
 
 const updateAutomation = `-- name: UpdateAutomation :execrows

@@ -41,8 +41,10 @@ Write each query once, generate it for both engines, and share the generated typ
   run row. Each ends in `FOR UPDATE` on PostgreSQL. SQLite locks the whole database for a
   writing transaction, so it has no row locks. The runs store has six more, which take a
   list (see Dynamic queries). The jobs store has fifteen: two reads that lock job rows, one of
-  which takes a list, and thirteen more that take a list. The factory and the database
-  package, which owns the leader leases, have none, so they have only `shared.sql`.
+  which takes a list, and thirteen more that take a list. The factory has two: the read that
+  shares a snapshot row's lock, which ends in `FOR KEY SHARE`, and the read that locks the
+  stale snapshot rows. The database package, which owns the leader leases, has none, so it has
+  only `shared.sql`.
 - **Two blocks per module in `sqlc.yaml`.** Both read their engine's migrations. Both write to
   `internal/<module>/internal/sqlitedb` and `internal/<module>/internal/postgresdb`, with
   `sql_package: database/sql`, `emit_interface` and `omit_unused_structs`. The packages are

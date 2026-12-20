@@ -77,9 +77,14 @@ stores what the web app adds to them.
   request removes (`TestAHomeRepositoryIsNeverRemovedWhileAProjectTakesIt`). The rules themselves are
   `config.CheckHomes`.
 - A prune never deletes a snapshot that a queued or running run uses, or that an eval job keeps.
-  `UseSnapshot` updates the row before it inserts, to take its lock, in the transaction that
-  queues the run or creates the eval job (`TestPruneDeletesSnapshotsNothingNeedsAnymore`,
-  `TestAPruneKeepsTheSnapshotAnEvalJobKeepsUntilTheJobIsGone`).
+  `UseSnapshot` shares the row's lock (`FOR KEY SHARE`), or inserts the row, in the transaction
+  that queues the run or creates the eval job, so queues of one factory never wait for each other.
+  A prune locks the stale rows (`FOR UPDATE`) before it asks which snapshots are in use, so it
+  waits for those queues to commit (`TestAPruneKeepsTheSnapshotARunIsBeingQueuedWith`,
+  `TestARunQueuedWhileAPruneDeletesItsSnapshotStoresItAgain`,
+  `TestQueuesFromOneFactoryDoNotWaitForEachOther`, `TestPruneDeletesSnapshotsNothingNeedsAnymore`,
+  `TestAPruneKeepsTheSnapshotAnEvalJobKeepsUntilTheJobIsGone`). A queue moves `used_at` on only
+  when it is older than a quarter of `SnapshotGrace`, and a prune adds that quarter to the grace.
 
 ## Tests
 
