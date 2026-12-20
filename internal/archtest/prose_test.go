@@ -11,11 +11,17 @@ func TestTheDocsFollowTheWritingGuide(t *testing.T) {
 	}
 }
 
+func TestTheCommentsFollowTheWritingGuide(t *testing.T) {
+	for _, problem := range checkComments(trackedFiles(t)) {
+		t.Error(problem)
+	}
+}
+
 func TestCheckProseReportsEachRule(t *testing.T) {
 	long := strings.Repeat("word ", maxWords) + "word."
 	files := map[string][]byte{
 		"docs/guide.md": []byte("# Guide\n\nRun it; then stop.\nIt stops — always.\nWe leverage it.\nIt's done, as \"Can't\" says.\n\n" + long + "\n\n" +
-			strings.Repeat("A sentence. ", maxSentences+1) + "\n\n1. Run it. It runs. It ends. It stops.\n\n1. " + strings.Repeat("go ", maxStepWords) + "now.\n\nSet it, e.g. here.\n\nIt is running. It has failed. It is missing.\n"),
+			strings.Repeat("A sentence. ", maxSentences+1) + "\n\n1. Run it. It runs. It ends. It stops.\n\n1. " + strings.Repeat("go ", maxStepWords) + "now.\n\nSet it, e.g. here.\n\nIt is running. It has failed. It is missing. It has held-out tests.\n"),
 		"docs/agents.md": []byte("# Agents\n"),
 	}
 	problems := checkProse(files)

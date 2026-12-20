@@ -84,47 +84,56 @@ func checkProse(files map[string][]byte) []string {
 		if name := path.Base(file); instructionFile.MatchString(name) && name != "AGENTS.md" && name != "CLAUDE.md" {
 			add(file, 0, "is named like an agent's instruction file: agents load it as instructions where case does not count. Rename it")
 		}
-		doc := string(files[file])
-		for _, s := range proseLines(doc) {
-			if strings.Contains(s.text, ";") {
-				add(file, s.line, "has a semicolon (%s): write two sentences, or a list", abbreviate(s.text))
-			}
-			if strings.ContainsAny(s.text, "—–") || strings.Contains(s.text, " -- ") {
-				add(file, s.line, "has a dash (%s): use a full stop, a comma, a colon or parentheses", abbreviate(s.text))
-			}
-			if word := filler.FindString(s.text); word != "" {
-				add(file, s.line, "says %q (%s): say the exact thing, or nothing", word, abbreviate(s.text))
-			}
-			for _, m := range progressive.FindAllStringSubmatch(quoted.ReplaceAllString(s.text, ""), -1) {
-				if !notVerb[strings.ToLower(m[3])] {
-					add(file, s.line, "has the verb form %q (%s): use the simple present or past", m[0], abbreviate(s.text))
-				}
-			}
-			if m := perfect.FindString(quoted.ReplaceAllString(s.text, "")); m != "" {
-				add(file, s.line, "has the verb form %q (%s): use the simple past or present", m, abbreviate(s.text))
-			}
-			if word := contraction.FindString(quoted.ReplaceAllString(s.text, "")); word != "" {
-				add(file, s.line, "has the contraction %q (%s): write the words out", word, abbreviate(s.text))
-			}
-		}
-		for _, p := range paragraphs(doc) {
-			for _, s := range p.sentences {
-				if n := len(strings.Fields(s.text)); n > maxWords {
-					add(file, s.line, "has a sentence of %d words, over %d (%s): split it", n, maxWords, abbreviate(s.text))
-				}
-				if n := len(strings.Fields(s.text)); p.step && n > maxStepWords && n <= maxWords {
-					add(file, s.line, "has a sentence of %d words in a step, over %d (%s): split it", n, maxStepWords, abbreviate(s.text))
-				}
-			}
-			switch n := len(p.sentences); {
-			case p.step && n > maxStepSentences:
-				add(file, p.line, "has a step of %d sentences, over %d: give a step one instruction, and move the rest out of the list", n, maxStepSentences)
-			case n > maxSentences:
-				add(file, p.line, "has a paragraph of %d sentences, over %d: split it by topic", n, maxSentences)
-			}
-		}
+		checkText(file, string(files[file]), add)
 	}
 	return problems
+}
+
+// checkText checks the Markdown text doc of file by the rules of
+// docs/writing.md, and passes each problem to add.
+func checkText(file, doc string, add func(file string, line int, format string, args ...any)) {
+	for _, s := range proseLines(doc) {
+		if strings.Contains(s.text, ";") {
+			add(file, s.line, "has a semicolon (%s): write two sentences, or a list", abbreviate(s.text))
+		}
+		if strings.ContainsAny(s.text, "—–") || strings.Contains(s.text, " -- ") {
+			add(file, s.line, "has a dash (%s): use a full stop, a comma, a colon or parentheses", abbreviate(s.text))
+		}
+		if word := filler.FindString(s.text); word != "" {
+			add(file, s.line, "says %q (%s): say the exact thing, or nothing", word, abbreviate(s.text))
+		}
+		for _, m := range progressive.FindAllStringSubmatch(quoted.ReplaceAllString(s.text, ""), -1) {
+			if !notVerb[strings.ToLower(m[3])] {
+				add(file, s.line, "has the verb form %q (%s): use the simple present or past", m[0], abbreviate(s.text))
+			}
+		}
+		text := quoted.ReplaceAllString(s.text, "")
+		for _, at := range perfect.FindAllStringIndex(text, -1) {
+			if !strings.HasPrefix(text[at[1]:], "-") { // "has held-out tests" has an adjective
+				add(file, s.line, "has the verb form %q (%s): use the simple past or present", text[at[0]:at[1]], abbreviate(s.text))
+				break
+			}
+		}
+		if word := contraction.FindString(quoted.ReplaceAllString(s.text, "")); word != "" {
+			add(file, s.line, "has the contraction %q (%s): write the words out", word, abbreviate(s.text))
+		}
+	}
+	for _, p := range paragraphs(doc) {
+		for _, s := range p.sentences {
+			if n := len(strings.Fields(s.text)); n > maxWords {
+				add(file, s.line, "has a sentence of %d words, over %d (%s): split it", n, maxWords, abbreviate(s.text))
+			}
+			if n := len(strings.Fields(s.text)); p.step && n > maxStepWords && n <= maxWords {
+				add(file, s.line, "has a sentence of %d words in a step, over %d (%s): split it", n, maxStepWords, abbreviate(s.text))
+			}
+		}
+		switch n := len(p.sentences); {
+		case p.step && n > maxStepSentences:
+			add(file, p.line, "has a step of %d sentences, over %d: give a step one instruction, and move the rest out of the list", n, maxStepSentences)
+		case n > maxSentences:
+			add(file, p.line, "has a paragraph of %d sentences, over %d: split it by topic", n, maxSentences)
+		}
+	}
 }
 
 // writtenProse reports whether people write file as prose: Markdown that no
