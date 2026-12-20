@@ -516,6 +516,50 @@ for name in storefront payments; do if git push "` + at + `$name.git" HEAD:refs/
 	}
 }
 
+// A linked job reads the branch of a sibling whose pull request is open, with
+// the token that reads the sibling's project, and cannot push to it. Steps are
+// told of the sibling.
+func TestALinkedJobReadsASiblingsBranchAndCannotPushToIt(t *testing.T) {
+	const branch = "jidoka/j_00112233445566aa"
+	hosts := newFakeHosts(t)
+	work := t.TempDir()
+	for _, args := range [][]string{
+		{"clone", "--quiet", hosts.projects["payments"], work},
+		{"-C", work, "switch", "--quiet", "-c", branch},
+		{"-C", work, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "--quiet", "--allow-empty", "-m", "return the currency"},
+		{"-C", work, "push", "--quiet", "origin", branch},
+	} {
+		if output, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, output)
+		}
+	}
+	data := t.TempDir()
+	executor, _ := buildLocal(t, data)
+	const prepare = "export NO_PROXY= no_proxy=\n"
+	at := "https://" + hosts.address + "/acme/payments.git"
+	request := conformanceRequest(
+		runnerv1.Step{Name: "read", Run: prepare + `git clone --quiet --depth=1 --branch "` + branch + `" "` + at + `" "$JIDOKA_DIR/branches/payments" && git -C "$JIDOKA_DIR/branches/payments" log -1 --format=%s
+echo "told $JIDOKA_SIBLINGS"`},
+		runnerv1.Step{Name: "push", Run: prepare + `cd "$JIDOKA_DIR/branches/payments" && if git push origin "HEAD:refs/heads/` + branch + `-2" 2>&1; then echo pushed; exit 1; fi`},
+	)
+	request.Repository = hosts.address + "/acme/storefront"
+	api := "https://" + hosts.address + "/api/v1"
+	request.ForgeKind, request.ForgeAPIURL, request.ForgeToken = "forgejo", api, "storefront-token"
+	request.Read = []runnerv1.ReadRepository{{Repository: hosts.address + "/acme/payments", ForgeKind: "forgejo", ForgeAPIURL: api, Token: projectsToken}}
+	request.Siblings = []runnerv1.Sibling{{JobID: "j_00112233445566aa", Repository: hosts.address + "/acme/payments", Title: "Return the currency", State: "waiting", PullRequest: 9, PullRequestState: "open", Branch: branch}}
+	result := executor.Execute(t.Context(), request)
+	printed := printedBySteps(t, data, request.RunID)
+	if result.State != runner.StateSucceeded {
+		t.Fatalf("result = %+v, printed = %q", result, printed)
+	}
+	if !strings.Contains(printed["read"], "return the currency") || !strings.Contains(printed["read"], `"branch":"`+branch+`"`) {
+		t.Errorf("the read step printed %q, want the sibling's commit and the sibling", printed["read"])
+	}
+	if !strings.Contains(printed["push"], "403") {
+		t.Errorf("pushing to the sibling's project printed %q, want the forge's 403", printed["push"])
+	}
+}
+
 // A refreshed token to read the home goes to the proxy, as the run's own does.
 // One the control plane leaves out stays as it was.
 func TestTheProxySendsTheFreshTokenForTheHome(t *testing.T) {

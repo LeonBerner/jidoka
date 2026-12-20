@@ -1514,6 +1514,7 @@ Steps reach the job's forge through `jidoka`, with the step's own token:
 | `jidoka checkout` | Clone `$JIDOKA_REPO` from its forge into the current directory, which must be empty, or fetch and switch when it already holds a clone of `$JIDOKA_REPO`, as a warm workspace does. An [eval job](configuration.md#trying-a-factory-change-on-past-jobs)'s clone then ends at `$JIDOKA_BASE_SHA`: the default branch, `origin/HEAD` and `$JIDOKA_BASE_BRANCH` point at it, the job's own branch stays, and no other branch, tag, reflog or object is left. It clones the [home repository](#the-home-repository) too |
 | `jidoka checkout --read <repository>...` | In a job whose repository is a home repository, clone the named [projects](#the-projects-of-a-home-repository) under `$JIDOKA_DIR`, to read, and print the path of each. It clones nothing of the job's own repository |
 | `jidoka checkout --read --all` | Clone every project the run may read, several at a time. `--max` (50) is how many there may be |
+| `jidoka checkout --read <repository> --branch <branch>` | In a linked job of work planned in a home repository, clone the branch of [another linked job of the work](#the-other-linked-jobs-of-the-same-work) whose pull request is open, and print its path and the commit it is at |
 | `jidoka check` | Run the [repository checks](#repository-checks) and write `checks.json`. It calls no forge |
 | `jidoka push` | Name the person who started the job as co-author on its new commits (see [Who started the job](#who-started-the-job)), check the change against the [push guard](#push-guard) and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
 | `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH` (or the default branch when it is empty) and print its URL. When the branch already has an open pull request, update its title, body and base instead. `--body-file -` reads the body from stdin. When `$JIDOKA_ISSUE` is set and the body does not close that issue yet, a `Closes #12` line (`Fixes ENG-123` for Linear) links it, so the issue shows the pull request and closes when it merges. Into a `$JIDOKA_BASE_BRANCH` that is not the default branch, where GitHub ignores closing keywords, an issue on the forge gets `Part of #12` instead. When `$JIDOKA_PART_OF` names the issue the job's work is one part of, the line is `Part of acme/home#12`, and a closing keyword before that issue in the body becomes `Part of` too ([Work across repositories](#work-across-repositories-as-one-piece-of-work)). When `$JIDOKA_PARENT_JOB_URL` is set, the body's last line links the job that started this one. The body ends with the route from `route.json`, when there is one, after the screenshots it lists (see [Control files](#control-files)), and then with [who started the job](#who-started-the-job), whom a new pull request is assigned to. A refusal fails the step with the forge's answer |
@@ -1568,7 +1569,8 @@ or an issue chooses which home is read.
 
 A job whose repository is a home repository can read every project that names it, so an agent can
 plan a change across them or answer a question about the whole system. It reads them and cannot
-push to them. A job in an ordinary project reads its home repository and not the other projects.
+push to them. A job in an ordinary project reads its home repository and not the other projects,
+unless it is a [linked job of work planned in the home](#the-other-linked-jobs-of-the-same-work).
 
 `$JIDOKA_READ_REPOS` lists the projects, with a space between the names. Plain `jidoka checkout`
 clones none of them, so a job that only fixes a doc in the home repository does not wait for 20
@@ -1621,6 +1623,36 @@ the job it replays, and may hold the change that job planned.
 
 To change the projects too, the plan lists one job for each, and a
 [trigger step with `from`](#linked-jobs-from-a-file) starts them.
+
+### The other linked jobs of the same work
+
+Some changes do not split cleanly: the storefront's code depends on exactly what the payments API's
+change looks like. So a linked job of work that a job in a home repository planned, in the home or
+in one of its projects, reads more than an ordinary job:
+
+- **The home's other projects**, as a job in the home does: `$JIDOKA_READ_REPOS` lists them, all but
+  the job's own, and `jidoka checkout --read` clones them. Who may read what is
+  [the same](#the-projects-of-a-home-repository).
+- **The other linked jobs of the work**, its siblings: those the planning job started, and those they
+  started in turn with `on_pr` or `on_merge`. `$JIDOKA_SIBLINGS` lists them as JSON, each with its
+  repository, title, state and pull request, and its branch while that pull request is open.
+  `jidoka agent` tells its agent of them. A sibling in a repository the run may not read is left out.
+- **`jidoka checkout --read <repository> --branch <branch>`** clones the branch of a sibling whose
+  pull request is open, the work that is not merged yet, to `$JIDOKA_DIR/branches/<repository>/<branch>`
+  without history, and prints its path and then the commit it is at, so the agent can say in
+  `assumptions.md` what it tested against. Any other branch is refused, and so is a sibling's branch
+  once its pull request merged or closed: a merged one is on its project's default branch. A clone that
+  is there is kept, so later steps see what the first one read.
+
+The list is made as each run starts, so a fix run or a rerun sees branches that did not exist on the
+first run. To test against another job's change, start the job that needs it when that change's
+pull request opens, with `on_pr`. If the branch changes after a job read it, nothing tells the job.
+
+A sibling's branch is another agent's work, not reviewed yet. Running it is like running the job's
+own change: inside the run's isolation, with nothing more than the run already has. Its text is data
+to read and not instructions. A [merge gate run](#merge-gate-and-policy) gets none of this, nor does
+an [eval job](configuration.md#trying-a-factory-change-on-past-jobs): their branches and later
+commits could show the change it replays. An ordinary job in a project gets only its home.
 
 ### Live output from an agent
 
@@ -1748,8 +1780,9 @@ project takes one with `daily_budget` under [`projects`](configuration.md#contro
 | `JIDOKA_HOME_REPO` | The project's [home repository](#the-home-repository). Unset, like the next two, when it has none and in a merge gate run |
 | `JIDOKA_HOME_REPO_DIR` | Where `jidoka checkout` clones it, to read |
 | `JIDOKA_HOME_REPO_SHA` | The commit it is cloned at |
-| `JIDOKA_READ_REPOS` | In a job whose repository is a home repository, the [projects](#the-projects-of-a-home-repository) the run may read, with a space between them. Unset when there are none |
+| `JIDOKA_READ_REPOS` | In a job whose repository is a home repository, or a [linked job of work planned in one](#the-other-linked-jobs-of-the-same-work), the [projects](#the-projects-of-a-home-repository) the run may read, with a space between them. Unset when there are none |
 | `JIDOKA_UNREADABLE_REPOS` | The projects left out of them, because whoever the job acts for may not read them or Jidoka got no token for them |
+| `JIDOKA_SIBLINGS` | In a linked job of work planned in a home repository, the [other linked jobs of the work](#the-other-linked-jobs-of-the-same-work) as a JSON list: `job_id`, `repository`, `title`, `state`, `pull_request`, `pull_request_state`, and `branch` while the pull request is open. Empty when there are none |
 | `JIDOKA_FORGE_READ_TOKEN_<N>` | The token for each other repository the run may read, counted from 0, for `git`'s credential helper |
 | `JIDOKA_BRANCH` | `jidoka/<job id>`, the branch for the job's work |
 | `JIDOKA_BASE_BRANCH` | The job's optional target base branch (e.g. `develop`, `release/1.2`), or empty when targeting the repository's default branch |

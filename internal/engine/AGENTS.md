@@ -53,6 +53,12 @@ pull request they open, and what runners and forges report.
   run. `RunToken` asks again, so access that is lost gets no new token. A merge gate run and an
   eval job read none (`projects.go`, `TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner`,
   `TestAPersonWhoReadsOneProjectGetsOnlyThatOne`, `TestAnEvalJobAndAMergeGateRunReadNoProjects`).
+- A linked job of work a job in a home repository planned (its `planner`), in the home or one of its
+  projects, reads the home's other projects the same way, and gets `Siblings`: the work's other
+  jobs in repositories it may read, each with its branch while its pull request is open. Both are
+  read as the run is claimed, so a fix run sees branches the first did not. An ordinary job, a
+  merge gate run, an eval job and a linked job of work planned outside a home get neither
+  (`TestOnlyALinkedJobOfWorkInAHomeReadsItsSiblings`, `siblings_test.go`).
 - Nothing writes for someone who may not. `Start` and `Signal` ask `Options.Access` before they record
   anything. `Assign`, `RunToken`, `Heartbeat` and `guardedPull` ask again about whoever the job acts
   for, and `Assign` refuses a run whose branch moved after the gate's approval that starts it. No

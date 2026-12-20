@@ -85,8 +85,8 @@ The control plane's HTTP server, and the web app it embeds.
   It asks the forge how each open pull request's checks stand, for at most `checksReadTimeout`, and
   leaves out what it does not hear. A gate shows the jobs the trigger steps after it would start
   from the checkpoint the run paused with (`gateTriggers`).
-- A public project with a private home repository is warned about at start and by `Reload`
-  (`homeWarnings`). A forge that gives no answer is a warning too, and never stops either.
+- A public project with a private home repository, or with a private project in the same home, is
+  warned about at start and by `Reload` (`homeWarnings`). A forge that gives no answer is a warning too, and never stops either.
 - `config.yaml` sets the cap, the home repository, the auto-merge and the daily budget of the
   projects it lists, and Settings those of the others. `dailyBudgets` gives the engine a job's
   project's and automation's daily budgets (`daily_budget_test.go`). The engine asks

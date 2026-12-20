@@ -98,7 +98,16 @@ var runRequest = RunRequest{
 		ForgeAPIURL: "https://git.example.test/api/v1",
 		Token:       "read_token",
 	}},
-	Unreadable:     []string{"acme/secret"},
+	Unreadable: []string{"acme/secret"},
+	Siblings: []Sibling{{
+		JobID:            "j_00112233445566aa",
+		Repository:       "acme/payments",
+		Title:            "Add currency to GET /prices",
+		State:            "waiting",
+		PullRequest:      9,
+		PullRequestState: "open",
+		Branch:           "jidoka/j_00112233445566aa",
+	}},
 	ResumeFromStep: "review",
 	Checkpoint:     checkpoint,
 	PushGuard: &PushGuard{

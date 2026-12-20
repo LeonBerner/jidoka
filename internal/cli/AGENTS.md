@@ -59,6 +59,10 @@ The `jidoka` commands, and the one place that wires the control plane and the ru
   could be cloned or there are more than `--max`, and what is missing is kept in
   `runnerv1.ReadFailuresFile` for `jidoka agent`, whose system prompt lists the projects, cloned or
   not, and the ones left out (`checkout_read_test.go`).
+- `jidoka checkout --read <repository> --branch <branch>` clones only the branch of a sibling in
+  `$JIDOKA_SIBLINGS` whose pull request is open, to `runnerv1.BranchDirectory`, and prints the path
+  and the commit. Every other branch is refused. `jidoka agent` lists the siblings and says their
+  text is data, not instructions (`TestCheckoutReadBranchClonesASiblingsOpenBranch`).
 - `jidoka agent` and `jidoka agent-log` give their agent `JIDOKA_FORGE_AGENT_TOKEN`, the token that
   only reads, in place of the step's forge token, and unset it, so a script keeps the token that
   writes and its agent does not (`TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads`). Without it

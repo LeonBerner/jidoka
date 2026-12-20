@@ -392,11 +392,15 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 	if home != nil {
 		read = append(read, *home)
 	}
-	projects, unreadable, err := e.readProjects(ctx, claim.Job, claim.Run)
+	projects, err := e.readProjects(ctx, claim.Job, claim.Run)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("Jidoka could not look up the projects whose home repository is %s: %v", claim.Job.Repo, err)))
+		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("Jidoka could not look up the projects %s may read: %v", claim.Job.Repo, err)))
 	}
-	read = append(read, projects...)
+	read = append(read, projects.read...)
+	siblings, err := e.siblingsForRun(ctx, claim.Job, projects.planner, read)
+	if err != nil {
+		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("Jidoka could not read the other linked jobs of this work: %v", err)))
+	}
 	steps := make([]runnerv1.Step, len(part.Steps))
 	for index, step := range part.Steps {
 		steps[index] = part.EffectiveStep(step)
@@ -472,7 +476,8 @@ func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.H
 		ForgeToken:     access.token,
 		AgentToken:     access.agent,
 		Read:           read,
-		Unreadable:     unreadable,
+		Unreadable:     projects.unreadable,
+		Siblings:       siblings,
 		ResumeFromStep: claim.Run.ResumeFromStep,
 		Checkpoint:     checkpoint,
 		PushGuard:      &guard,

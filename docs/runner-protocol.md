@@ -208,7 +208,9 @@ for a trigger step: it reports what the step asks for in the completion's `trigg
 
 `read` lists the other repositories the run may read: its project's
 [home repository](configuration.md#home-repositories), or, for a job whose repository is a home
-repository, the [projects](factory.md#the-projects-of-a-home-repository) that name it.
+repository, the [projects](factory.md#the-projects-of-a-home-repository) that name it. A
+[linked job of work planned in a home repository](factory.md#the-other-linked-jobs-of-the-same-work)
+gets the home's other projects too.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -224,6 +226,23 @@ out of the run's output, as it does `forge_token`.
 `unreadable` names the projects that are left out of `read`, because whoever the job acts for may
 not read them or the control plane got no token for them. The runner gives them to steps as
 `JIDOKA_UNREADABLE_REPOS`.
+
+`siblings` lists, for a linked job of work planned in a home repository, the work's other linked
+jobs in repositories the run may read: its own, or one in `read`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `job_id` | string | The job's ID, `j_` and 16 hex digits |
+| `repository` | string | Its repository |
+| `title` | string | Its title |
+| `state` | string | Its state, such as `running`, `waiting` or `done` |
+| `pull_request`, `pull_request_state` | number, string | Its pull request and whether it is `open`, `merged` or `closed`. Absent before it has one |
+| `branch` | string | `jidoka/` and its ID while its pull request is open, absent otherwise |
+
+The runner refuses a run with a sibling whose `job_id` has another form, whose `branch` is not
+its own, or whose `repository` is no repository. It gives `siblings` to every step as JSON in
+`JIDOKA_SIBLINGS`, which is empty for a run with none, and protects each clone of a sibling's branch
+at `$JIDOKA_DIR/branches/<repository>/<branch>` as it does the clones of `read`.
 
 `Ack` has these fields:
 

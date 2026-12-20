@@ -52,7 +52,8 @@ Whoever may read a repository reads everything its steps printed, with the secre
 with a linked account there, so do not make someone a viewer who should not see such output. That
 includes the name of the project's [home repository](docs/configuration.md#home-repositories) and what
 a run quotes from it: Jidoka does not ask whether a reader of the job may read the home repository too.
-In the same way, whoever may read a home repository sees what its jobs quote from the projects they read.
+In the same way, whoever may read a home repository sees what its jobs quote from the projects they read,
+and whoever may read a project sees what a linked job there quotes from the home's other projects.
 
 **Nobody gets more from Jidoka than from the forge.** Jidoka writes with its own account, which may
 do more than the person who asks. So before it acts, it asks the forge whether that person's own
@@ -63,6 +64,12 @@ linked account may write to the repository
 - A run in a home repository gets a token only for the projects that person may read. Jidoka asks as
   the run starts and each time it makes new tokens, with an answer that may be an hour old, which is
   how long such a token lasts.
+- A [linked job of work planned in a home repository](docs/factory.md#the-other-linked-jobs-of-the-same-work)
+  reads the home's other projects in the same way, and the open branches of the work's other linked
+  jobs in them. That code is another agent's and not reviewed, and a step that runs it runs it with
+  what the run already has. An ordinary job, a merge gate run and an eval job read no project but
+  their home. A private project can end up quoted in a pull request of a public project of the same
+  home, so start and reload warn about each such pair, as they do about a private home.
 - A [trigger step with `from`](docs/factory.md#linked-jobs-from-a-file) starts the linked jobs that a
   file a step wrote lists. Jidoka starts them only in the job's own repository and the projects that
   name it as their home repository, only with the pipelines and at most as many as the step says,

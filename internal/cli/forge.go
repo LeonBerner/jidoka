@@ -54,9 +54,10 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 // or brings the clone of it a warm workspace holds up to date.
 func newCheckoutCommand(options *commandOptions) *cobra.Command {
 	var read, all bool
+	var branch string
 	limit := defaultMaxReadClones
 	checkout := &cobra.Command{
-		Use:   "checkout [--read <repository>... | --read --all]",
+		Use:   "checkout [--read <repository>... | --read --all | --read <repository> --branch <branch>]",
 		Short: "Clone the job's repository into the current directory, inside a step",
 		Long: "Clone $JIDOKA_REPO from its forge into the current directory with the step's own forge token. The " +
 			"directory must be empty, unless it holds a clone of $JIDOKA_REPO already, as a run that starts from a warm " +
@@ -72,19 +73,30 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 			"of its default branch without history, and prints the path of each. One that is there already is not cloned again. " +
 			"A repository the run may not read is refused, with the names of those it may. With --read --all it clones every one, " +
 			"several at a time: one that fails does not stop the others, the missing ones are printed and jidoka agent tells its " +
-			"agent of them, and the command fails only when none could be cloned, or when there are more than --max.",
+			"agent of them, and the command fails only when none could be cloned, or when there are more than --max.\n\n" +
+			"A linked job of work planned in a home repository reads the home's other projects the same way, and knows the " +
+			"other linked jobs of that work, $JIDOKA_SIBLINGS. With --read <repository> --branch <branch> it clones the branch " +
+			"of one of them whose pull request is open, the work that is not merged yet, under $JIDOKA_DIR without history, and " +
+			"prints its path and then the commit it is at. Any other branch is refused. One that is there already is not cloned again.",
 		Args: func(command *cobra.Command, args []string) error {
 			switch {
-			case !read && (all || len(args) > 0 || command.Flags().Changed("max")):
-				return errors.New("jidoka checkout takes repositories, --all and --max only with --read")
+			case !read && (all || len(args) > 0 || command.Flags().Changed("max") || command.Flags().Changed("branch")):
+				return errors.New("jidoka checkout takes repositories, --all, --max and --branch only with --read")
 			case read && all == (len(args) > 0):
 				return errors.New("jidoka checkout --read takes the repositories to clone, or --all")
+			case command.Flags().Changed("branch") && len(args) != 1:
+				return errors.New("jidoka checkout --read --branch takes one repository")
+			case command.Flags().Changed("branch") && branch == "":
+				return errors.New("jidoka checkout --read --branch takes the branch to clone")
 			case limit < 1:
 				return errors.New("--max is at least 1")
 			}
 			return nil
 		},
 		RunE: func(command *cobra.Command, args []string) error {
+			if read && command.Flags().Changed("branch") {
+				return checkoutBranch(command.Context(), options.stdout, args[0], branch)
+			}
 			if read {
 				return checkoutRead(command.Context(), options.stdout, options.stderr, args, all, limit)
 			}
@@ -118,6 +130,7 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 	checkout.Flags().BoolVar(&read, "read", false, "clone repositories the run may read, and not the job's own")
 	checkout.Flags().BoolVar(&all, "all", false, "with --read, clone every repository the run may read")
 	checkout.Flags().IntVar(&limit, "max", limit, "with --read --all, fail when there are more repositories than this")
+	checkout.Flags().StringVar(&branch, "branch", "", "with --read and one repository, clone this branch of another linked job of the same work")
 	return checkout
 }
 
@@ -152,6 +165,17 @@ func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) 
 	if err := runnerv1.ValidateBaseSHA(commit); err != nil {
 		return err
 	}
+	return cloneRef(ctx, repo, commit, directory)
+}
+
+// cloneRef is cloneAt for wanted, a commit, a branch or empty for the tip of the
+// default branch. The caller has checked it. A clone that is there already is
+// kept unless wanted is a commit it is not at.
+func cloneRef(ctx context.Context, repo forge.RepoRef, wanted, directory string) error {
+	commit := ""
+	if runnerv1.ValidateBaseSHA(wanted) == nil {
+		commit = wanted
+	}
 	if !filepath.IsAbs(directory) {
 		return fmt.Errorf("%q is not a directory to clone to", directory)
 	}
@@ -161,7 +185,6 @@ func cloneAt(ctx context.Context, repo forge.RepoRef, commit, directory string) 
 			return nil
 		}
 	}
-	wanted := commit
 	if wanted == "" {
 		wanted = "HEAD"
 	}

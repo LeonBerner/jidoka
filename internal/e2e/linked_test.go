@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -147,5 +148,93 @@ steps:
 	}
 	if slices.Contains(s.github.Closed(), "12") {
 		t.Fatal("Jidoka closed the issue")
+	}
+}
+
+// Work that does not split cleanly: the storefront needs the API's change. The
+// plan starts the storefront when the API's pull request opens, and the
+// storefront's run clones the API job's branch, the work that is not merged yet,
+// and runs its check against it. A branch no job of the work owns is refused.
+func TestALinkedJobRunsItsChecksAgainstASiblingsOpenPullRequest(t *testing.T) {
+	gates := t.TempDir()
+	payments := newRemote(t)
+	s := startWith(t, options{
+		repositories: "[acme/home, acme/storefront, acme/payments-api]",
+		projects:     "projects:\n  acme/home: {}\n  acme/storefront:\n    home: acme/home\n  acme/payments-api:\n    home: acme/home\n",
+		factory: func(t *testing.T, directory string) {
+			writeFile(t, filepath.Join(directory, "pipelines/plan.yaml"), `description: Plan a change across the home's projects.
+steps:
+  - name: plan
+    run: |
+      cat > "$JIDOKA_DIR/jobs.json" <<'EOF'
+      [{"repo": "acme/payments-api", "title": "Return the currency", "prompt": "Add currency to GET /prices.", "pipeline": "api",
+        "on_pr": [{"repo": "acme/storefront", "title": "Show the currency", "prompt": "Show the currency the API returns.", "pipeline": "storefront"}]}]
+      EOF
+  - name: start-work
+    trigger:
+      from: jobs.json
+      pipelines: [api, storefront]
+      max: 2
+`, 0o600)
+			// The API job pushes its change, then waits until the test has
+			// given its branch a pull request.
+			writeFile(t, filepath.Join(directory, "pipelines/api.yaml"), `description: Return the currency.
+steps:
+  - name: change
+    run: |
+      git clone --quiet "`+payments+`" work && cd work
+      echo usd > currency.txt && git add currency.txt
+      git -c user.name=A -c user.email=a@example.test commit --quiet -m "Return the currency"
+      git push --quiet origin "HEAD:refs/heads/$JIDOKA_BRANCH"
+      until [ -f "`+gates+`/$JIDOKA_JOB_ID" ]; do sleep 0.1; done
+`, 0o600)
+			writeFile(t, filepath.Join(directory, "pipelines/storefront.yaml"), `description: Show the currency, checked against the API's branch.
+steps:
+  - name: check
+    run: |
+      n=${GIT_CONFIG_COUNT:-0}
+      export "GIT_CONFIG_KEY_$n=url.`+payments+`.insteadOf" "GIT_CONFIG_VALUE_$n=https://github.com/acme/payments-api.git" "GIT_CONFIG_COUNT=$((n+1))"
+      branch=$(printf '%s' "$JIDOKA_SIBLINGS" | grep -o '"branch":"[^"]*"' | cut -d'"' -f4)
+      if jidoka checkout --read acme/payments-api --branch main; then echo "cloned main"; exit 1; fi
+      out=$(jidoka checkout --read acme/payments-api --branch "$branch")
+      directory=$(echo "$out" | sed -n 1p)
+      grep -qx usd "$directory/currency.txt"
+      echo "checked against $branch at $(echo "$out" | sed -n 2p)" > "$JIDOKA_DIR/result.md"
+`, 0o600)
+		},
+	})
+	parent, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "acme/home", Title: "Add a currency field everywhere", Body: "Add a currency field everywhere.", Agent: "plan", CreatedBy: "alice", SourceKey: "api:plan-together"})
+	if err != nil || !created {
+		t.Fatalf("created = %v, err = %v", created, err)
+	}
+	s.waitForState(t, parent.ID, jobs.Done)
+	var api jobstore.Job
+	eventually(t, "start the API job", func() bool {
+		children, err := s.store.ChildJobs(t.Context(), parent.ID)
+		if err == nil && len(children) == 1 {
+			api = children[0]
+		}
+		return api.ID != ""
+	})
+	eventually(t, "push the API's branch", func() bool {
+		_, err := exec.Command("git", "-C", payments, "rev-parse", "--verify", "--quiet", "refs/heads/"+api.Branch()).Output()
+		return err == nil
+	})
+	s.github.SetBranchPR(api.Branch(), 40, "OPEN", false)
+	writeFile(t, filepath.Join(gates, api.ID), "", 0o600)
+
+	var storefront jobstore.Job
+	eventually(t, "start the storefront when the API's pull request opens", func() bool {
+		children, err := s.store.ChildJobs(t.Context(), api.ID)
+		if err == nil && len(children) == 1 {
+			storefront = children[0]
+		}
+		return storefront.ID != ""
+	})
+	s.waitForState(t, storefront.ID, jobs.Done)
+	runs, err := s.runs.ForJob(t.Context(), storefront.ID)
+	tip := git(t, payments, "rev-parse", api.Branch())
+	if want := "checked against " + api.Branch() + " at " + tip; err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != want {
+		t.Fatalf("runs of the storefront = %+v, err = %v; want %q", runs, err, want)
 	}
 }

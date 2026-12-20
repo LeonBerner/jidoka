@@ -124,6 +124,9 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 	if projects := readReposPrompt(control); projects != "" {
 		parts = append(parts, projects)
 	}
+	if siblings := siblingsPrompt(); siblings != "" {
+		parts = append(parts, siblings)
+	}
 	if rules, err := os.ReadFile(filepath.Join(control, "prompts", "rules.md")); err == nil && strings.TrimSpace(string(rules)) != "" {
 		parts = append(parts, strings.TrimSpace(string(rules)))
 	}

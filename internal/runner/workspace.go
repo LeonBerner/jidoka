@@ -363,6 +363,11 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		prices = string(encoded)
 	}
 	environment = append(environment, runnerv1.PricesEnv+"="+prices)
+	siblings, err := siblingsEnvironment(request.Siblings)
+	if err != nil {
+		return nil, err
+	}
+	environment = append(environment, runnerv1.SiblingsEnv+"="+siblings)
 	if request.Repository != "" {
 		repo, err := forge.ParseRepo(request.Repository)
 		if err != nil {
@@ -426,16 +431,44 @@ func readEnvironment(request runnerv1.RunRequest, tokens []string, control strin
 	return read, told, nil
 }
 
+// siblingsEnvironment is the value of SiblingsEnv: the request's siblings as
+// JSON, or empty when it has none. Set even then, over any value of the
+// runner's own, since jidoka checkout --read --branch trusts it.
+func siblingsEnvironment(siblings []runnerv1.Sibling) (string, error) {
+	if len(siblings) == 0 {
+		return "", nil
+	}
+	for _, sibling := range siblings {
+		if err := runnerv1.ValidateSibling(sibling); err != nil {
+			return "", err
+		}
+		if _, err := forge.ParseRepo(sibling.Repository); err != nil {
+			return "", err
+		}
+	}
+	encoded, err := json.Marshal(siblings)
+	return string(encoded), err
+}
+
 // protectClones has the sandbox keep later steps from changing each clone of a
-// repository the run may read that a step has made. jidoka checkout renames a
-// clone into place whole, so one that is there is finished.
-func (w *Workspace) protectClones(read []runnerv1.ReadRepository) {
+// repository the run may read that a step has made, and each clone of a
+// sibling's branch. jidoka checkout renames a clone into place whole, so one
+// that is there is finished.
+func (w *Workspace) protectClones(read []runnerv1.ReadRepository, siblings []runnerv1.Sibling) {
 	if w.Protect == nil {
 		return
 	}
-	var made []string
+	var clones []string
 	for _, each := range read {
-		clone := runnerv1.ReadDirectory(w.Control, each.Repository)
+		clones = append(clones, runnerv1.ReadDirectory(w.Control, each.Repository))
+	}
+	for _, sibling := range siblings {
+		if sibling.Branch != "" {
+			clones = append(clones, runnerv1.BranchDirectory(w.Control, sibling.Repository, sibling.Branch))
+		}
+	}
+	var made []string
+	for _, clone := range clones {
 		// Through a link, the sandbox would protect another path.
 		if resolved, err := filepath.EvalSymlinks(clone); err == nil && resolved == clone {
 			made = append(made, clone)
@@ -643,7 +676,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		if result.State == "" {
 			result.State = StateFailed
 		}
-		workspace.protectClones(request.Read)
+		workspace.protectClones(request.Read, request.Siblings)
 		entry := &results[index]
 		entry.State = string(result.State)
 		entry.StartedAt = startedAt
