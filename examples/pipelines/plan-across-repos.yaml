@@ -1,0 +1,45 @@
+# Plan across repositories: for a job in a home repository. Clone every
+# project of the home, let an agent plan the change, pause for a person to
+# read the jobs it would start, then start one linked job in each repository
+# the change touches. Each linked job opens its own pull request. This
+# pipeline opens none: a change to the home's own files is one of the linked
+# jobs.
+#
+# Copy this file to factory/pipelines/plan-across-repos.yaml and copy
+# examples/pipelines/agents/plan-across-repos.md to
+# factory/agents/plan-across-repos.md, then run `jidoka reload`.
+# docs/home-repository.md says how to set up the home and start work there.
+description: In a home repository, plan a change across its projects, wait for a person to approve the jobs, then start one linked job in each repository the change touches.
+timeout: 60m
+
+steps:
+  - name: checkout
+    timeout: 5m
+    run: checkout.sh
+
+  # Clones every project that names this repository as its home, under
+  # $JIDOKA_DIR/repositories, to read. A project that cannot be cloned is
+  # left out and the agent is told which.
+  - name: projects
+    timeout: 15m
+    run: jidoka checkout --read --all
+
+  # Writes jobs.json, the jobs to start, and plan.md, a short account of
+  # them for the person at the gate. It changes no file.
+  - name: plan
+    timeout: 30m
+    agent: plan-across-repos
+
+  # Shows each job the trigger below would start, with its whole prompt.
+  # With no timeout a job waits until someone decides, so an automation
+  # cannot run this pipeline; give the gate a timeout if one should.
+  - name: approve
+    gate:
+      message: Start these jobs? Each opens a pull request in its repository.
+      details: plan.md
+
+  - name: start-work
+    trigger:
+      from: jobs.json
+      pipelines: [default]
+      max: 10

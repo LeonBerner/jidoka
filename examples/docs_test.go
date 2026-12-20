@@ -376,6 +376,38 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("frontend extends %q and runs on %v, want default on [browser]", frontend.Extends, frontend.RunsOn)
 	}
 
+	acrossRepos, ok := loaded.Pipeline("plan-across-repos")
+	if !ok {
+		t.Fatal("plan-across-repos pipeline missing")
+	}
+	wantAcrossSteps := []string{"checkout", "projects", "plan", "approve", "start-work"}
+	gotAcrossSteps := make([]string, 0, len(acrossRepos.Steps))
+	for _, s := range acrossRepos.Steps {
+		gotAcrossSteps = append(gotAcrossSteps, s.Name)
+	}
+	if !slices.Equal(gotAcrossSteps, wantAcrossSteps) {
+		t.Fatalf("plan-across-repos steps = %v, want %v", gotAcrossSteps, wantAcrossSteps)
+	}
+	if acrossRepos.Steps[1].Run != "jidoka checkout --read --all" {
+		t.Fatalf("plan-across-repos projects step runs %q, want jidoka checkout --read --all", acrossRepos.Steps[1].Run)
+	}
+	if got := loaded.StepAgents(acrossRepos.Steps[2]); len(got) != 1 || got[0].Name != "plan-across-repos" {
+		t.Fatalf("plan-across-repos plan step agents = %+v, want plan-across-repos", got)
+	}
+	if acrossRepos.Steps[3].Gate == nil || acrossRepos.Steps[3].Gate.Details != "plan.md" {
+		t.Fatalf("plan-across-repos approve gate = %+v, want details=plan.md", acrossRepos.Steps[3].Gate)
+	}
+	if trigger := acrossRepos.Steps[4].Trigger; trigger == nil || trigger.From != "jobs.json" || !slices.Equal(trigger.Pipelines, []string{"default"}) {
+		t.Fatalf("plan-across-repos start-work trigger = %+v, want from jobs.json with pipelines [default]", trigger)
+	}
+	// The plan's job opens no pull request of its own: each linked job opens one.
+	if acrossRepos.MergeGateRun != "" || slices.ContainsFunc(acrossRepos.Steps, func(step runnerv1.Step) bool {
+		_, merges := runnerv1.ParseMergeStep(step.Run)
+		return merges || strings.Contains(step.Run, "publish") || strings.Contains(step.Run, "pr open")
+	}) {
+		t.Fatal("plan-across-repos opens or merges a pull request of its own")
+	}
+
 	// Verify standalone recipes also load cleanly on their own without needing
 	// unrelated gallery pipelines.
 	for _, tc := range []struct {
@@ -387,6 +419,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		{pipeline: "staged-deploy.yaml"},
 		{pipeline: "pr-only-observe.yaml"},
 		{pipeline: "frontend.yaml"},
+		{pipeline: "plan-across-repos.yaml", agents: []string{"plan-across-repos.md"}},
 	} {
 		t.Run("standalone/"+tc.pipeline, func(t *testing.T) {
 			soloDir := t.TempDir()

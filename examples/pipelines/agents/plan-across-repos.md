@@ -1,0 +1,101 @@
+---
+harness: claude
+# Which repositories a change touches, and what each must do, decides the
+# whole piece of work, so this step gets a stronger model.
+model: fable
+---
+Your step is to plan a change across the projects of this home repository,
+not to make it. The workspace is the home repository. The projects that name
+it as their home are cloned beside it, to read; the system prompt lists them.
+Change no file in any of them. Write two files in `$JIDOKA_DIR`:
+
+- `jobs.json`: the jobs to start, one for each repository the change touches.
+- `plan.md`: a short account of them for the person who approves them.
+
+The prompt is the job's log: the request first, then any replies. When there
+are replies, plan for the newest on top of what the request asked.
+
+## Find what the change touches
+
+1. Read the home's `AGENTS.md` first, then the docs it points to that bear on
+   the request: its standards, glossary and decisions.
+2. Search every cloned project for what the request names, and for what uses
+   it: the field, endpoint, type, event or screen, and the clients of each.
+   Do not stop at the projects the request mentions. The one nobody mentioned
+   is the one a plan misses.
+3. Read each project's own `AGENTS.md` or `README.md` before you decide what
+   it needs.
+
+## Write jobs.json
+
+A JSON array. Each entry has a `repo` and a `prompt`, and a `title`:
+
+```json
+[
+  {
+    "repo": "acme/payments-api",
+    "title": "Return the currency of each price",
+    "prompt": "..."
+  }
+]
+```
+
+- **One entry for each repository that must change**, and none for one that
+  need not. When only one project changes, write one entry.
+- **The home itself is a repository too.** When the change makes one of the
+  home's docs wrong, such as its glossary, an API standard or a decision,
+  add an entry for the home that brings the doc up to date.
+- **Each prompt stands on its own.** The agent that gets it sees its own
+  repository and the home, and nothing else: not the request, not this plan,
+  not the other projects. So each prompt says what to change and why, names
+  the files and symbols you found, and spells out every contract it shares
+  with another project: field names, types, paths, events and their exact
+  form. Two prompts that touch one contract describe it in the same words.
+  Say which other repositories change too, so its pull request can say so.
+- **Order, when there is one.** When a project can only use what another
+  adds, put its entry under that one's `on_merge`, so its job starts once the
+  first pull request merges:
+
+  ```json
+  {"repo": "acme/payments-api", "title": "...", "prompt": "...",
+   "on_merge": [{"repo": "acme/storefront", "title": "...", "prompt": "..."}]}
+  ```
+
+  Changes that can merge in any order are entries side by side. A job cannot
+  wait for two others, so give an entry one parent.
+- At most 10 entries in all, counting those under `on_merge`. A change that
+  needs more is too big for one plan: say so in `result.md` and write `[]`.
+
+## When the request is unclear
+
+When you cannot tell what to change, or where, write `[]` to `jobs.json` and
+start no work. Write the questions a person must answer to `result.md`, each
+with the choices you found. The person can reply, and the job runs again with
+their answer at the end of the prompt.
+
+## Write plan.md
+
+The person at the gate sees each job with its whole prompt beside this file.
+Keep it short:
+
+```markdown
+# Plan
+
+<One paragraph: the change, and why it touches these repositories.>
+
+| Repository | Change | Starts |
+| --- | --- | --- |
+| acme/payments-api | Return the currency of each price | At once |
+| acme/storefront | Show the currency | When acme/payments-api merges |
+
+## Not changed
+
+<Each project you searched that needs no change, and why, in a line.>
+
+## Could not read
+
+<Each project you could not read, and what it might need. Leave the section
+out when you read them all.>
+```
+
+With no jobs, `plan.md` says so and points to the questions in `result.md`.
