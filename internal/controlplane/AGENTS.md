@@ -102,10 +102,23 @@ The control plane's HTTP server, and the web app it embeds.
   every module records to `metrics.Discard`. `/metrics` on the main listener never serves metrics
   (`TestTheMetricsListenerServesMetricsAndTheMainOneNever`). Start warns when it has no
   `JIDOKA_METRICS_TOKEN` ([ADR 0029](../../docs/adr/0029-metrics-are-scraped-from-a-listener-of-their-own.md)).
-- The figures about the whole database, the queue and the fleet (`metrics.go`), are one of the
-  leader's background workers: it reads them on a timer, never on a scrape, and clears them when
-  it loses the lease, so only the lease holder reports them
-  (`TestOnlyTheLeaseHolderReportsTheQueue`).
+- The figures about the whole database, the queue, the fleet and the outbox's backlog
+  (`metrics.go`), are one of the leader's background workers: it reads them on a timer, never on a
+  scrape, and clears them when it loses the lease, so only the lease holder reports them
+  (`TestOnlyTheLeaseHolderReportsTheQueue`, `TestTheOutboxReportsItsBacklogAndEachAttempt`).
+- Each process reports its own work (`api_metrics.go`): `timed` times every unary call of the API
+  and the runner protocol by its procedure and Connect code, and `counted` counts each stream as
+  open once its caller may open it, never timing it. A procedure label comes from the contract
+  after `contractMethod` finds it, so an unknown path is a 404 and adds no series
+  (`TestAnUnknownRouteOrMethodAddsNoLabelValue`). `jidoka_leader` is 1 while
+  `runBackgroundWorkers` runs. A batch of a run's events is timed from the stream taking it to its
+  commit, the one part of event delivery whose two ends are on this process's clock.
+  `docs/configuration.md` lists every metric a process makes
+  (`TestTheConfigurationDocListsEveryMetric`).
+- Every forge, tracker and trace collector the control plane calls is wrapped in `services.go`,
+  where it is built, in `New` and in `Reload`: its calls are timed by the forge's kind or the
+  tracker's name, never a host, and by the port's method, never a path. The wrappers embed
+  nothing, so a method added to a port fails to compile until it is measured.
 - The sign-in limit, sessions and the audit log take a request's address from `requestFrom`:
   the address that sent it, unless that is in `server.trusted_proxies`. Then it is the first
   entry of `X-Forwarded-For`, read from the right, that is not in `server.trusted_proxies`, and

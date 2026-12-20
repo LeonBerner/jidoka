@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 )
@@ -27,6 +28,7 @@ func newMeter(telemetry config.Telemetry) (*prometheus.Registry, metrics.Meter) 
 		return nil, metrics.Discard
 	}
 	registry := prometheus.New()
+	registry.CollectRuntime()
 	return registry, registry
 }
 
@@ -34,6 +36,7 @@ func newMeter(telemetry config.Telemetry) (*prometheus.Registry, metrics.Meter) 
 // reports them, or every scheduler replica would count them again.
 type queueGauges struct {
 	queued, running, oldest, online, slots, used metrics.Gauge
+	undelivered, oldestDue                       metrics.Gauge
 }
 
 func newQueueGauges(meter metrics.Meter) queueGauges {
@@ -46,11 +49,15 @@ func newQueueGauges(meter metrics.Meter) queueGauges {
 			"Runners that made contact in the last 90 seconds, by their isolation. Reported by the leader.", "isolation"),
 		slots: meter.Gauge("jidoka_runner_slots", "Runs the online runners can hold at once. Reported by the leader."),
 		used:  meter.Gauge("jidoka_runner_slots_used", "Runs the online runners hold. Reported by the leader."),
+		undelivered: meter.Gauge("jidoka_outbox_undelivered",
+			"Outbox rows not yet delivered or dropped, by their kind. Reported by the leader.", "kind"),
+		oldestDue: meter.Gauge("jidoka_outbox_oldest_due_seconds",
+			"Seconds the outbox row of each kind that has waited longest for a worker has been due, 0 when none is due. Reported by the leader.", "kind"),
 	}
 }
 
 func (g queueGauges) clear() {
-	for _, gauge := range []metrics.Gauge{g.queued, g.running, g.oldest, g.online, g.slots, g.used} {
+	for _, gauge := range []metrics.Gauge{g.queued, g.running, g.oldest, g.online, g.slots, g.used, g.undelivered, g.oldestDue} {
 		gauge.Clear()
 	}
 }
@@ -59,7 +66,7 @@ func (g queueGauges) clear() {
 // while this process holds the lease, and stops reporting them when it ends.
 func (s *Server) runQueueGauges(ctx context.Context) {
 	defer s.gauges.clear()
-	if s.runs == nil || s.fleet == nil {
+	if s.runs == nil || s.fleet == nil || s.store == nil {
 		return
 	}
 	interval := s.gaugeInterval
@@ -95,6 +102,10 @@ func (s *Server) readQueueGauges(ctx context.Context) error {
 		return err
 	}
 	now := s.now()
+	backlog, err := s.store.OutboxBacklog(ctx, now)
+	if err != nil {
+		return err
+	}
 	online := fleet.Online(runners, now)
 	byIsolation := map[runnerv1.Isolation]int{}
 	onlineNames := map[string]bool{}
@@ -119,6 +130,19 @@ func (s *Server) readQueueGauges(ctx context.Context) error {
 	for level := runnerv1.IsolationNone; level <= runnerv1.IsolationMicroVM; level++ {
 		isolations = append(isolations, metrics.Value{Labels: []string{level.String()}, Value: float64(byIsolation[level])})
 	}
+	// Every kind is reported too, at 0 when it has no row.
+	undelivered, oldestDue := map[string]float64{}, map[string]float64{}
+	for _, kind := range backlog {
+		undelivered[kind.Kind] = float64(kind.Undelivered)
+		if kind.OldestDue != nil {
+			oldestDue[kind.Kind] = max(now.Sub(*kind.OldestDue), 0).Seconds()
+		}
+	}
+	var undeliveredValues, oldestDueValues []metrics.Value
+	for _, kind := range jobstore.DeliveryKinds {
+		undeliveredValues = append(undeliveredValues, metrics.Value{Labels: []string{kind}, Value: undelivered[kind]})
+		oldestDueValues = append(oldestDueValues, metrics.Value{Labels: []string{kind}, Value: oldestDue[kind]})
+	}
 	if ctx.Err() != nil {
 		// The lease is gone, and with it the right to report.
 		return ctx.Err()
@@ -129,6 +153,8 @@ func (s *Server) readQueueGauges(ctx context.Context) error {
 	s.gauges.online.Set(isolations...)
 	s.gauges.slots.Set(metrics.Value{Value: float64(slots)})
 	s.gauges.used.Set(metrics.Value{Value: float64(used)})
+	s.gauges.undelivered.Set(undeliveredValues...)
+	s.gauges.oldestDue.Set(oldestDueValues...)
 	return nil
 }
 

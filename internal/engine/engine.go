@@ -136,7 +136,7 @@ type Options struct {
 	// Clock tells the time the outbox worker claims and retries rows by. Without one,
 	// the time of day does.
 	Clock func() time.Time
-	// Metrics records the claims and the lost runs. Without it, nothing is recorded.
+	// Metrics records the claims, the lost runs and the outbox's attempts. Without it, nothing is recorded.
 	Metrics metrics.Meter
 	Log     io.Writer
 }

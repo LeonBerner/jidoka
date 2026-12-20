@@ -197,6 +197,13 @@ WHERE id = sqlc.arg(id) AND delivered_at IS NULL AND next_attempt_at = sqlc.arg(
 UPDATE outbox SET attempts = attempts + 1, last_error = sqlc.arg(last_error), next_attempt_at = sqlc.arg(next_attempt_at)
 WHERE id = sqlc.arg(id) AND delivered_at IS NULL AND next_attempt_at = sqlc.arg(claimed_until);
 
+-- name: GetOutboxBacklog :many
+-- The rows of each kind not yet delivered, and the earliest time one of them became due by now,
+-- empty when none is due. It reads only idx_outbox_due.
+SELECT kind, CAST(COUNT(*) AS BIGINT) AS undelivered,
+    CAST(COALESCE(MIN(CASE WHEN next_attempt_at <= sqlc.arg(now) THEN next_attempt_at END), '') AS TEXT) AS oldest_due
+FROM outbox WHERE delivered_at IS NULL GROUP BY kind ORDER BY kind;
+
 -- name: ListJobOutbox :many
 SELECT * FROM outbox WHERE job_id = sqlc.arg(job_id) ORDER BY id;
 

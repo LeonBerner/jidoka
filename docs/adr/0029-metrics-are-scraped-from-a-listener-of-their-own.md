@@ -69,3 +69,24 @@ its own counters, and only the leader may speak for the whole database.
   and the load harness always has a free slot, so the two differ in a real deployment.
 - After a leader change the gauges move to the new leader within one look, and the old leader
   reports none.
+
+## Update, 2026-12-20: the control plane and the services it calls
+
+[#514](https://github.com/LeonBerner/jidoka/issues/514) measures the API, the streams, the outbox,
+the lease, the database pool and every forge, tracker and collector call. It keeps the decisions
+above and adds these:
+
+- **The adapter still writes the format itself**, the Go runtime's and the process's figures
+  included. They are a handful of values from `runtime/metrics`, `getrusage` and `/proc`, under
+  the names the Prometheus Go client gives them, so the four modules still buy nothing. They are
+  the adapter's, not a module's, so they are the one exception to the `jidoka_` prefix.
+- **Services are measured at their ports.** The control plane wraps each `forge.Forge`,
+  `tracker.Tracker` and span exporter where it builds them, so a new adapter is measured under the
+  same names, and a wrapper that embeds nothing stops compiling when a port grows a method. A
+  forge is named by its kind and never by its host, which config.yaml sets.
+- **No remaining rate limit.** `gh` prints no response headers unless each call asks for them, a
+  GitHub App has one budget for each installation, and Forgejo sends none. Calls that a service
+  refused for its limit are counted as `rate_limited` instead.
+- **Event delivery is measured where one clock holds both ends**: from a process taking a batch of
+  events to its commit. The objective's other hops cross machines, so only the load harness
+  measures it.
