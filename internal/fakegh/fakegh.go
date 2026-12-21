@@ -141,6 +141,7 @@ case "$1 $2" in
   for list in "$dir"/prlist-*; do
     [ -f "$list" ] && sed -i.bak "s/\"number\":$number,\"state\":\"OPEN\"/\"number\":$number,\"state\":\"MERGED\",\"mergedAt\":\"2026-01-02T03:04:05Z\",\"mergeCommit\":{\"oid\":\"$merge_sha\"}/" "$list" && rm -f "$list.bak"
   done
+  if [ -f "$dir/merge-lost-$number" ]; then cat "$dir/merge-lost-$number" >&2; exit 1; fi
   exit 0;;
 "pr close")
   number=$3
@@ -565,6 +566,17 @@ func (g *GitHub) rewriteLists(number int, merged string) {
 			g.writeText(filepath.Base(list), strings.Replace(body, open, merged, 1))
 		}
 	}
+}
+
+// FailMerge makes gh pr merge of the pull request fail with message. With
+// lands, the merge lands first, as when GitHub loses the answer.
+func (g *GitHub) FailMerge(number int, message string, lands bool) {
+	g.t.Helper()
+	name := "merge-refused-"
+	if lands {
+		name = "merge-lost-"
+	}
+	g.writeText(name+strconv.Itoa(number), message+"\n")
 }
 
 func (g *GitHub) SetReviews(number int, reviews ...map[string]any) {

@@ -652,6 +652,38 @@ func TestLookReturnsTransientMergeErrorsForRetry(t *testing.T) {
 	}
 }
 
+func TestLookAfterAMergeWithNoAnswerReturnsMerged(t *testing.T) {
+	lost := forge.Classify(forge.Transient, errors.New("gh merge pull request failed (timeout): signal: killed"))
+	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, mergeErr: lost}
+	first, err := LookOnce(t.Context(), github, Watch{Since: start, Head: "sha1"}, start)
+	if !errors.Is(err, lost) || first.Outcome != Waiting || first.Watch.MergeSent != "sha1" {
+		t.Fatalf("LookOnce = (%+v, %v), want Waiting with MergeSent sha1 and the error", first, err)
+	}
+	merged := func(head string) forge.PullRequest {
+		pr := open(head, forge.MergeReady)
+		pr.State, pr.MergeSHA = forge.PRMerged, "merge1"
+		return pr
+	}
+	for _, tc := range []struct {
+		name  string
+		watch Watch
+		view  forge.PullRequest
+		want  Look
+	}{
+		{"merged at the head Jidoka sent", first.Watch, merged("sha1"), Look{Outcome: Merged, MergeSHA: "merge1", Message: "Merged: https://github.com/o/r/pull/7", Log: "merged"}},
+		{"merged at another head", first.Watch, merged("sha2"), Look{Outcome: Settled}},
+		{"merged with no merge sent", Watch{Since: start, Head: "sha1"}, merged("sha1"), Look{Outcome: Settled}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			github := &fakeGitHub{views: []forge.PullRequest{tc.view}}
+			got := look(t, github, tc.watch, start.Add(time.Minute))
+			if got.Outcome != tc.want.Outcome || got.MergeSHA != tc.want.MergeSHA || got.Message != tc.want.Message || got.Log != tc.want.Log {
+				t.Fatalf("look = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestLookReturnsTransientUpdateBranchErrorsForRetry(t *testing.T) {
 	want := forge.Classify(forge.Transient, errors.New("gh update branch failed (timeout): signal: killed"))
 	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeBehind)}, checks: [][]forge.Check{passed}, updateErr: want}

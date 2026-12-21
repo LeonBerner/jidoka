@@ -10,6 +10,11 @@ type Pull interface {
 	RerunCheck(ctx context.Context, check Check) error
 	RequiredChecks(ctx context.Context) ([]RequiredCheck, error)
 	UnmetRules(ctx context.Context, starter Account) ([]string, error)
+	// A host can merge a pull request and lose the answer. So Merge reads the
+	// pull request again after an error that can pass. A pull request merged at
+	// head returns its merge commit and no error. One in the merge queue at
+	// head returns Queued. Any other read returns the first error, so read
+	// before you merge again.
 	Merge(ctx context.Context, head string) (MergeResult, error)
 	DeleteBranch(ctx context.Context) error
 	UpdateBranch(ctx context.Context) error
@@ -55,7 +60,20 @@ func (p boundPull) UnmetRules(ctx context.Context, starter Account) ([]string, e
 }
 
 func (p boundPull) Merge(ctx context.Context, head string) (MergeResult, error) {
-	return p.forge.Merge(ctx, p.repo, p.number, head)
+	merged, err := p.forge.Merge(ctx, p.repo, p.number, head)
+	if err == nil || !IsTransient(err) || head == "" {
+		return merged, err
+	}
+	found, readErr := p.Read(ctx)
+	switch {
+	case readErr != nil || found.HeadSHA != head:
+		return MergeResult{}, err
+	case found.State == PRMerged:
+		return MergeResult{MergeSHA: found.MergeSHA}, nil
+	case found.State == PROpen && found.Queued:
+		return MergeResult{Queued: true}, nil
+	}
+	return MergeResult{}, err
 }
 
 func (p boundPull) DeleteBranch(ctx context.Context) error {

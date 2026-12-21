@@ -165,7 +165,8 @@ events.
   once more.
 - A merged pull request whose watch waited in a merge queue goes to `lookAt` first. Then a merge
   by the queue at the queued head counts as Jidoka's, and `checkPR` never records it as a merge on
-  the forge (`TestAMergeByTheQueueThatJidokaQueuedIsJidokas`).
+  the forge (`TestAMergeByTheQueueThatJidokaQueuedIsJidokas`). A watch with a merge that got no
+  answer does the same (`TestAMergeWhoseAnswerIsLostIsJidokas`).
 - A run that PR Steward sends to fix a failed check gets the check's name
   (`RunRequest.FailedCheck`). Only that run's cause counts (`diagnosis_test.go`).
 - `diagnose` (`diagnosis.go`) sends a flaky check back to the watch that the check failed in. The

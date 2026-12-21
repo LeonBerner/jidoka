@@ -115,6 +115,14 @@ func (h *host) RefuseBranchDeletion(refusal string) {
 	h.server.Fail(http.MethodDelete, "/repos/owner/app/branches/", http.StatusForbidden, refusal, 1)
 }
 
+func (h *host) FailMerge(number int, lands bool) {
+	if lands {
+		h.server.Update(func() { h.pull(number).LoseMergeAnswer = true })
+		return
+	}
+	h.server.Fail(http.MethodPost, "/repos/owner/app/pulls/"+strconv.Itoa(number)+"/merge", http.StatusBadGateway, "", 1)
+}
+
 func (h *host) FailLookups() {
 	h.server.Fail(http.MethodGet, "/", http.StatusBadGateway, "", math.MaxInt)
 }

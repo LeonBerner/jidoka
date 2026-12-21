@@ -82,6 +82,9 @@ request can merge.
   must be the old head and a commit on the base branch. The diff of the pull request must also
   make the edits that it made at the old head (`editsOf`). Any other new head leaves the pull
   request for a person.
+- A merge that got no answer keeps its head in `Watch.MergeSent`. A later look that finds the
+  pull request merged at that head returns `Merged`, not `Settled`, so the job counts the merge
+  as Jidoka's (`TestLookAfterAMergeWithNoAnswerReturnsMerged`).
 
 ### Checks
 

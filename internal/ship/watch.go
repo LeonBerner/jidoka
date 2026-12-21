@@ -65,6 +65,9 @@ type Watch struct {
 	// there or found it there once every check passed. When the queue merges
 	// the pull request at that head, the merge is Jidoka's.
 	Queued string `json:"queued,omitempty"`
+	// MergeSent is the head of a merge that Jidoka sent and got no answer
+	// to. A pull request merged at that head is Jidoka's merge.
+	MergeSent string `json:"merge_sent,omitempty"`
 }
 
 // ErrNoHead holds a handed-over pull request that names no head commit, so
@@ -134,7 +137,9 @@ type Look struct {
 //
 // LookOnce can return a non-nil error after it normalizes the watch. Then
 // Look.Outcome equals Waiting with the updated Watch, so the caller persists it
-// before it retries.
+// before it retries. A merge with no answer keeps its head in MergeSent. A
+// later look that finds the pull request merged at that head returns Merged,
+// not Settled, and deletes the branch.
 func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) (Look, error) {
 	pr, err := pull.Read(ctx)
 	if err != nil {
@@ -142,7 +147,10 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	}
 	if pr.State != forge.PROpen {
 		if watch.Queued != "" && pr.State == forge.PRMerged && pr.HeadSHA == watch.Queued {
-			return queueMerged(ctx, pull, pr, watch)
+			return mergedAtItsHead(ctx, pull, pr, watch, "merged by the merge queue")
+		}
+		if watch.MergeSent != "" && pr.State == forge.PRMerged && pr.HeadSHA == watch.MergeSent {
+			return mergedAtItsHead(ctx, pull, pr, watch, "merged")
 		}
 		return Look{Outcome: Settled}, nil
 	}
@@ -304,6 +312,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 			return Look{Outcome: Merged, MergeSHA: merged.MergeSHA, Message: "Merged: " + pr.URL, Log: "merged"}, nil
 		}
 		if isTransient(ctx, err) {
+			watch.MergeSent = watch.Head
 			return waiting(watch), err
 		}
 		refused := pull.Name() + " refused the merge: " + err.Error()
@@ -363,10 +372,11 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	return Look{Outcome: Waiting, Watch: next, Log: "updated the branch"}, nil
 }
 
-// The queue leaves the branch, so queueMerged deletes it. A branch that
-// cannot be deleted does not undo the merge.
-func queueMerged(ctx context.Context, pull forge.Pull, pr forge.PullRequest, watch Watch) (Look, error) {
-	look := Look{Outcome: Merged, MergeSHA: pr.MergeSHA, Message: "Merged: " + pr.URL, Log: "merged by the merge queue"}
+// A queue leaves the branch, and a merge with no answer may leave it too, so
+// mergedAtItsHead deletes it. A branch that cannot be deleted does not undo
+// the merge.
+func mergedAtItsHead(ctx context.Context, pull forge.Pull, pr forge.PullRequest, watch Watch, log string) (Look, error) {
+	look := Look{Outcome: Merged, MergeSHA: pr.MergeSHA, Message: "Merged: " + pr.URL, Log: log}
 	if err := pull.DeleteBranch(ctx); err != nil {
 		if isTransient(ctx, err) {
 			return waiting(watch), err
