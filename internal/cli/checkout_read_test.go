@@ -9,15 +9,21 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 func projects(t *testing.T, names []string, unreachable ...string) (control string, tips map[string]string) {
+	t.Helper()
+	return projectsIn(t, "sha1", names, unreachable...)
+}
+
+func projectsIn(t *testing.T, format string, names []string, unreachable ...string) (control string, tips map[string]string) {
 	t.Helper()
 	root := t.TempDir()
 	control, tips = t.TempDir(), map[string]string{}
 	source := filepath.Join(root, "source")
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	runGitCLI(t, root, "init", "--quiet", "--initial-branch=main", source)
+	runGitCLI(t, root, "init", "--quiet", "--initial-branch=main", "--object-format="+format, source)
 	runGitCLI(t, source, "commit", "--quiet", "--allow-empty", "-m", "first")
 	runGitCLI(t, source, "commit", "--quiet", "--allow-empty", "-m", "second")
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
@@ -25,7 +31,7 @@ func projects(t *testing.T, names []string, unreachable ...string) (control stri
 	for index, name := range append(append([]string{}, names...), unreachable...) {
 		remote := filepath.Join(root, name+".git")
 		if index < len(names) {
-			runGitCLI(t, root, "init", "--quiet", "--bare", "--initial-branch=main", remote)
+			runGitCLI(t, root, "init", "--quiet", "--bare", "--initial-branch=main", "--object-format="+format, remote)
 			runGitCLI(t, source, "push", "--quiet", remote, "main")
 			tips[name] = runGitCLI(t, remote, "rev-parse", "main")
 		}
@@ -70,6 +76,26 @@ func TestCheckoutReadAllClonesEveryProjectAtItsTip(t *testing.T) {
 	}
 }
 
+func TestACloneOfASHA256RepositoryReadsItsObjectFormat(t *testing.T) {
+	control, tips := projectsIn(t, "sha256", []string{"acme/payments"})
+	repo, err := forge.ParseRepo("acme/payments")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, wanted := range []string{tips["acme/payments"], "main", ""} {
+		directory := filepath.Join(control, "clone")
+		if err := cloneRef(t.Context(), repo, wanted, directory); err != nil {
+			t.Fatalf("clone at %q: %v", wanted, err)
+		}
+		if head := runGitCLI(t, directory, "rev-parse", "HEAD"); head != tips["acme/payments"] {
+			t.Errorf("the clone at %q is at %s, want %s", wanted, head, tips["acme/payments"])
+		}
+		if err := os.RemoveAll(directory); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments"}, "acme/storefront")
 	t.Setenv(runnerv1.UnreadableReposEnv, "acme/secret")
@@ -87,7 +113,7 @@ func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	told := readReposPrompt(control)
 	for _, want := range []string{
 		"- acme/payments: " + payments,
-		"Could not be cloned. `jidoka checkout --read <repository>` tries again:\n- acme/storefront: git fetch:",
+		"Could not be cloned. `jidoka checkout --read <repository>` tries again:\n- acme/storefront: git ls-remote:",
 		"Left out, because whoever the job acts for may not read them or Jidoka could not reach them: acme/secret.",
 		"say which it is",
 	} {

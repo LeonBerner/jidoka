@@ -191,8 +191,12 @@ func cloneRef(ctx context.Context, repo forge.RepoRef, wanted, directory string)
 		return err
 	}
 	defer os.RemoveAll(partial)
+	format, err := remoteObjectFormat(ctx, repo.CloneURL(), commit, wanted)
+	if err != nil {
+		return err
+	}
 	for _, args := range [][]string{
-		{"init", "--quiet"},
+		{"init", "--quiet", "--object-format=" + format},
 		{"remote", "add", "origin", repo.CloneURL()},
 		{"fetch", "--quiet", "--depth=1", "--no-tags", "origin", wanted},
 		{"checkout", "--quiet", "--detach", "FETCH_HEAD"},
@@ -205,6 +209,25 @@ func cloneRef(ctx context.Context, repo forge.RepoRef, wanted, directory string)
 		return err
 	}
 	return os.Rename(partial, directory)
+}
+
+// A fetch fails between repositories of different object formats, and git init makes a SHA-1
+// repository.
+func remoteObjectFormat(ctx context.Context, url, commit, wanted string) (string, error) {
+	if commit == "" {
+		var refs strings.Builder
+		if stderr, err := runGit(ctx, &refs, "ls-remote", url, wanted); err != nil {
+			return "", fmt.Errorf("git ls-remote: %s", strings.TrimSpace(stderr+" "+err.Error()))
+		}
+		commit, _, _ = strings.Cut(refs.String(), "\t")
+		if commit == "" {
+			return "", fmt.Errorf("git ls-remote: %s has no ref %s", url, wanted)
+		}
+	}
+	if len(commit) == 64 {
+		return "sha256", nil
+	}
+	return "sha1", nil
 }
 
 // endAt leaves the clone as the repository was when base was the tip of its default branch. So an

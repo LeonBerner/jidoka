@@ -26,9 +26,14 @@ func workspaceGit(dir string) Git {
 
 func screenshotJob(t *testing.T, route string, files ...string) (origin, workspace, control string) {
 	t.Helper()
+	return screenshotJobIn(t, "sha1", route, files...)
+}
+
+func screenshotJobIn(t *testing.T, format, route string, files ...string) (origin, workspace, control string) {
+	t.Helper()
 	root := t.TempDir()
 	origin, workspace, control = filepath.Join(root, "origin.git"), filepath.Join(root, "workspace"), filepath.Join(root, "control")
-	run(t, root, "init", "--quiet", "--bare", origin)
+	run(t, root, "init", "--quiet", "--bare", "--object-format="+format, origin)
 	run(t, root, "clone", "--quiet", origin, workspace)
 	run(t, workspace, "checkout", "--quiet", "-b", "jidoka/j_1")
 	write(t, filepath.Join(workspace, "app.css"), "body {}\n")
@@ -88,6 +93,20 @@ func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	}
 	if files := run(t, workspace, "ls-files"); files != "app.css" {
 		t.Fatalf("the workspace's index holds %q", files)
+	}
+}
+
+func TestScreenshotsReachASHA256Repository(t *testing.T) {
+	origin, workspace, control := screenshotJobIn(t, "sha256", jobsRoute, "jobs-light.png", "jobs-dark.png")
+	var log bytes.Buffer
+	body := addScreenshots(t, workspace, control, &log)
+	if log.Len() != 0 {
+		t.Fatalf("log = %q", log.String())
+	}
+
+	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	if len(commit) != 64 || !strings.Contains(body, "https://forge.test/raw/"+commit+"/jobs-light.png") {
+		t.Fatalf("commit = %q, log = %q, body =\n%s", commit, log.String(), body)
 	}
 }
 
