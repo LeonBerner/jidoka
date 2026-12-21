@@ -69,7 +69,7 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 	// Runs are handed out apart from the runner's messages. Each change to any
 	// job is a reason to look for a run, so under a burst of them the looks
 	// follow one another without a break, and the runner's events would wait.
-	runs := &runHandout{server: s, session: session, out: out, token: caller.token, readies: make(chan struct{}, 1), quit: make(chan struct{})}
+	runs := &runHandout{server: s, session: session, out: out, token: caller.token, kind: runnerKind(session.hello), readies: make(chan struct{}, 1), nudges: make(chan struct{}, 1), quit: make(chan struct{})}
 	handedOut := make(chan error, 1)
 	go func() { handedOut <- runs.serve(ctx, w) }()
 	// The handler must outlive every send on its stream. Closing quit lets a
@@ -133,11 +133,35 @@ type runHandout struct {
 	session *runnerSession
 	out     *runnerStream
 	token   string
+	// kind is the session's runnerKind.
+	kind string
 	// waiting is how many Readies have no run yet. readies holds a signal once
 	// there is a new one.
 	waiting atomic.Int64
 	readies chan struct{}
-	quit    chan struct{}
+	// nudges holds a signal once a stream that looked asks this one to look in
+	// its place (lookers.go).
+	nudges chan struct{}
+	quit   chan struct{}
+}
+
+// nudge never blocks.
+func (h *runHandout) nudge() {
+	select {
+	case h.nudges <- struct{}{}:
+	default:
+	}
+}
+
+// lookOnChange looks for runs unless maxLookers of the runner's kind already
+// do.
+func (h *runHandout) lookOnChange(ctx context.Context) error {
+	if h.waiting.Load() <= 0 || !h.server.lookers.enter(h) {
+		return nil
+	}
+	err := h.assign(ctx)
+	h.server.lookers.leave(h, h.waiting.Load() <= 0)
+	return err
 }
 
 // ready never blocks, so the stream goes on reading the runner's messages.
@@ -154,6 +178,7 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 	s, name := h.server, h.session.name
 	backstop := time.NewTicker(s.runnerBackstop)
 	defer backstop.Stop()
+	defer s.lookers.forget(h)
 	for {
 		select {
 		case <-ctx.Done():
@@ -164,12 +189,18 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 			if err := h.assign(ctx); err != nil {
 				return err
 			}
+		case <-h.nudges:
+			if err := h.lookOnChange(ctx); err != nil {
+				return err
+			}
 		case <-w.wake:
 			jobIDs := changedJobs(w.take())
 			if len(jobIDs) == 0 {
 				continue
 			}
-			if err := h.assign(ctx); err != nil {
+			// A Ready and the backstop always look: a run can also become one the
+			// runner may take with no change, as a retry's backoff ends.
+			if err := h.lookOnChange(ctx); err != nil {
 				return err
 			}
 			for _, runID := range h.session.stopped(ctx, jobIDs) {
@@ -194,7 +225,8 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 }
 
 // assign sends runs until each Ready has one or no queued run is left that the
-// runner can take. It claims none once quit closes.
+// runner can take, claiming as many at once as Readies wait. It claims none
+// once quit closes.
 func (h *runHandout) assign(ctx context.Context) error {
 	for h.waiting.Load() > 0 {
 		select {
@@ -202,21 +234,33 @@ func (h *runHandout) assign(ctx context.Context) error {
 			return nil
 		default:
 		}
-		run, err := h.session.assign(ctx)
+		// AssignMany gives runs one at a time, so sent needs no lock.
+		var sent error
+		given, err := h.session.assignMany(ctx, int(min(h.waiting.Load(), maxClaimed)), func(run *runnerv1.RunRequest) {
+			if sent == nil {
+				if sent = h.out.send(runnerv1.ControlMessage{Run: run}); sent == nil {
+					h.waiting.Add(-1)
+				}
+			}
+		})
+		if sent != nil {
+			return sent
+		}
 		if err != nil {
 			fmt.Fprintf(h.server.log, "jidoka: could not give runner %s a run: %v\n", h.session.name, err)
 			return nil
 		}
-		if run == nil {
+		if given == 0 {
 			return nil
 		}
-		if err := h.out.send(runnerv1.ControlMessage{Run: run}); err != nil {
-			return err
-		}
-		h.waiting.Add(-1)
 	}
 	return nil
 }
+
+// maxClaimed is the most runs a stream claims in one transaction. Their jobs
+// stay locked, and none of them can be sent, until it commits, so a runner
+// with many free slots fills them in a few short claims rather than one long one.
+const maxClaimed = 8
 
 // stillRunner checks again the token a stream was opened with, so a stream
 // ends once its token is revoked or replaced. A failure to check is no

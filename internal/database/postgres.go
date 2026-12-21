@@ -19,7 +19,6 @@ const (
 	DatabaseMaxOpenConnsEnv = "DATABASE_MAX_OPEN_CONNS"
 
 	defaultPostgresMaxOpenConns    = 8
-	defaultPostgresMaxIdleConns    = 2
 	minPostgresMaxOpenConns        = 1
 	maxPostgresMaxOpenConns        = 100
 	defaultPostgresConnMaxIdleTime = 5 * time.Minute
@@ -59,9 +58,12 @@ func openPostgres(dsn string) (*DB, error) {
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 
 	db := stdlib.OpenDB(*cfg)
+	// The pool keeps every connection it may open, so a burst of work reuses the
+	// connections the last one opened, instead of paying a backend process and
+	// a SCRAM handshake for each. ConnMaxIdleTime still closes them once the
+	// process has been quiet for a while.
 	db.SetMaxOpenConns(maxOpen)
-	maxIdle := min(defaultPostgresMaxIdleConns, maxOpen)
-	db.SetMaxIdleConns(maxIdle)
+	db.SetMaxIdleConns(maxOpen)
 	db.SetConnMaxIdleTime(defaultPostgresConnMaxIdleTime)
 	db.SetConnMaxLifetime(defaultPostgresConnMaxLifetime)
 

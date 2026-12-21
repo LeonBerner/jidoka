@@ -72,6 +72,8 @@ The e2e module holds end-to-end tests of the whole run path, and nothing else.
 - **Streams in `TestLoad`.** `TestLoad` also fails when a runner opens a second stream. It fails
   when a watched job's stream ends before its run does too. Each keeps one stream for the whole
   run.
+- **Connections in `TestLoad`.** `TestLoad` fails when a process opens more than 32 connections to
+  PostgreSQL, because each process keeps the connections that it opens.
 
 ## Tests
 

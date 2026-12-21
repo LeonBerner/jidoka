@@ -125,7 +125,13 @@ events.
 - `runNeeds` is what a run needs of a runner, read against the factory that the run was queued
   with. `Assign`, the Runners page's `Blocked` and `Wait` all read it.
   `Wait` names nothing exactly when a free runner that asks would take the run (`wait_test.go`).
-- `Assign` reads each project's cap at every claim, and `jobstore.ClaimRun` holds a run back while
+- `AssignMany` claims as many runs as a runner asks for, in one transaction. It builds the requests
+  of the runs `requestBuilders` at a time, and gives each run when its request is ready.
+- `AssignMany` gives every run that it claimed and can hand over, even with an error. So the runs
+  claimed with a refused run still reach the runner (`assign_test.go`).
+- A stream claims at most `maxClaimed` runs at once, so no run waits behind a long batch. `Assign`
+  is `AssignMany` for one run.
+- `Assign` reads each project's cap at every claim, and `jobstore.ClaimRuns` holds a run back while
   its project has no free place. A merge gate run belongs to a job that holds its place, so a
   runner can claim it at the cap (`project_cap_test.go`).
 - A run whose lease ran out ends through `jobstore.ExpireLease`, in the transaction that applies

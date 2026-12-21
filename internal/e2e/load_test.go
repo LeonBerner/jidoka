@@ -55,6 +55,13 @@ const (
 	markerDelay = 3 * time.Second
 	// watchEvery picks the jobs that a client watches: one in this many.
 	watchEvery = 10
+	// sessionsPerProcess is the most connections each control plane process
+	// may open to PostgreSQL over the whole run: Jidoka's pool of 8, the
+	// connection its channel listens on, the durable orchestrator's pool of 20
+	// and the few the orchestrator opens once to set up its tables. A pool that
+	// closes idle connections after a burst opens new ones at the next, more
+	// than two thousand in a run.
+	sessionsPerProcess = 32
 )
 
 type loadScenario struct {
@@ -160,9 +167,23 @@ type loadReport struct {
 	Delivery         latencyReport `json:"delivery"`
 	PeakRunning      int64         `json:"peak_running"`
 	RunnerStreams    int           `json:"runner_streams"`
+	Sessions         int64         `json:"sessions"`
 	ElapsedMillis    int64         `json:"elapsed_ms"`
 	JobsPerDay       float64       `json:"jobs_per_day"`
-	Missed           []string      `json:"missed"`
+	// Pools are the database pools of the plane's processes, the scheduler's
+	// first, as each stood when the last job was done.
+	Pools  []poolReport `json:"pools"`
+	Missed []string     `json:"missed"`
+}
+
+// poolReport is what one process's database pool waited for. A wait is a
+// query that found every connection in use.
+type poolReport struct {
+	Role          string  `json:"role"`
+	MaxOpen       int     `json:"max_open"`
+	Waits         int64   `json:"waits"`
+	WaitMillis    float64 `json:"wait_ms"`
+	MaxIdleClosed int64   `json:"max_idle_closed"`
 }
 
 type latencyReport struct {
@@ -336,6 +357,8 @@ func TestLoad(t *testing.T) {
 		QueuedOverMillis: queuedOver.Milliseconds(),
 		PeakRunning:      peak.Load(),
 		RunnerStreams:    strings.Count(runnerLog.String(), "connected to the control plane"),
+		Pools:            poolReports(processes),
+		Sessions:         postgresSessions(t, leader),
 		ElapsedMillis:    elapsed.Milliseconds(),
 		JobsPerDay:       float64(scenario.Runs) / elapsed.Seconds() * 86400,
 		Missed:           []string{},
@@ -356,6 +379,9 @@ func TestLoad(t *testing.T) {
 	for message, count := range watchErrors {
 		miss("%d of %d watchers: %s", count, scenario.Runs/watchEvery, message)
 	}
+	if most := int64(sessionsPerProcess * len(processes)); report.Sessions > most {
+		miss("%d processes opened %d connections to PostgreSQL, want at most %d", len(processes), report.Sessions, most)
+	}
 	if delivery.p95 > sloDelivery {
 		miss("delivery p95 is %s, over the objective of %s", delivery.p95, sloDelivery)
 	}
@@ -370,6 +396,10 @@ func TestLoad(t *testing.T) {
 	t.Logf("delivery (Append -> ListRunEvents on a watching client): %s", delivery)
 	t.Logf("peak running %d, %d jobs done in %s, %.0f jobs a day", report.PeakRunning, scenario.Runs, elapsed.Round(time.Millisecond), report.JobsPerDay)
 	t.Logf("%d runner streams for %d runners", report.RunnerStreams, scenario.Runners)
+	for _, pool := range report.Pools {
+		t.Logf("%s pool of %d: %d waits for %.0f ms, %d connections closed for want of an idle slot", pool.Role, pool.MaxOpen, pool.Waits, pool.WaitMillis, pool.MaxIdleClosed)
+	}
+	t.Logf("%d connections opened to PostgreSQL by %d processes", report.Sessions, len(processes))
 	if path := os.Getenv(loadReportEnv); path != "" {
 		body, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -424,6 +454,17 @@ func watchRun(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs j
 	return lag, seen, fmt.Errorf("the stream ended before the run did: %v", stream.Err())
 }
 
+// postgresSessions is how many connections PostgreSQL counts to the system's
+// database. The database is new, so they are all the system's.
+func postgresSessions(t *testing.T, leader *process) int64 {
+	t.Helper()
+	var sessions int64
+	if err := leader.db.Pool().QueryRowContext(t.Context(), "SELECT sessions FROM pg_stat_database WHERE datname = current_database()").Scan(&sessions); err != nil {
+		t.Fatalf("count the connections to PostgreSQL: %v", err)
+	}
+	return sessions
+}
+
 // waitForDoneJobs fails at once when a job ends another way.
 func waitForDoneJobs(t *testing.T, leader *process, want int) {
 	t.Helper()
@@ -445,4 +486,16 @@ func waitForDoneJobs(t *testing.T, leader *process, want int) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+func poolReports(processes []*process) []poolReport {
+	reports := make([]poolReport, len(processes))
+	for i, p := range processes {
+		stats := p.db.Pool().Stats()
+		reports[i] = poolReport{
+			Role: p.role.String(), MaxOpen: stats.MaxOpenConnections, Waits: stats.WaitCount,
+			WaitMillis: float64(stats.WaitDuration.Microseconds()) / 1000, MaxIdleClosed: stats.MaxIdleClosed,
+		}
+	}
+	return reports
 }

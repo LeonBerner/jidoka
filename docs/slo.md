@@ -72,6 +72,11 @@ through the balancer.
   as production does. It also gives live jobs a workflow once a minute. The other e2e tests check
   every 20 ms, so that they do not wait a minute. Under load, that pace would spend the CPU of the
   plane on scans of every live job, and push up the latencies that it measures.
+- **Connections.** Each process keeps the PostgreSQL connections that it opens, so a burst reuses
+  them. The harness counts the connections that PostgreSQL saw to the database
+  (`pg_stat_database.sessions`). It fails when a process has more than 32. Those are the pool of
+  Jidoka, the connection that its changes channel listens on, and the pool and setup connections
+  of the durable orchestrator.
 - **Fake forge.** `internal/fakegh` stands in for GitHub.
 - **Load.** 32 clients start 1,000 jobs at once. Every tenth job gets a client that watches it
   through the balancer until its run ends, and times its marker.
