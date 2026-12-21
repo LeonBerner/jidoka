@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	connectrpc.com/connect v1.21.1
-	github.com/dbos-inc/dbos-transact-golang v1.10.0
+	github.com/dbos-inc/dbos-transact-golang v1.11.0
 	github.com/google/go-containerregistry v0.22.1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/pressly/goose/v3 v3.30.2
