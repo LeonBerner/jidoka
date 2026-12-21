@@ -23,6 +23,9 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	if next.State != Working && next.State != Waiting {
 		next.FixingCheck = nil
 	}
+	if next.State != PRReady || next.Shipping == "" {
+		next.AwaitsMerge = ""
+	}
 	next = agreement(job, next, event, now)
 	next.Replied = next.Replied && next.State.InTurn()
 	if next.State != Failed {
@@ -798,10 +801,10 @@ func checksSeen(job Job, e ChecksSeen, now time.Time) (Job, []Effect, error) {
 		}
 	case e.Failed:
 		next.State = Failed
-	case e.Watch == job.Shipping:
+	case e.Watch == job.Shipping && e.Awaits == job.AwaitsMerge:
 		return job, nil, &IllegalError{From: job.State, Event: e, Reason: ErrNoChange}
 	default:
-		next.Shipping = e.Watch
+		next.Shipping, next.AwaitsMerge = e.Watch, e.Awaits
 	}
 	if e.Message != "" {
 		effects = append(effects, Post{Body: e.Message})

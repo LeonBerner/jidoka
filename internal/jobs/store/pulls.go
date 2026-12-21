@@ -97,12 +97,15 @@ type Shipped struct {
 	Message  string
 	Reviews  *jobs.Reviews
 	Triggers []Trigger
+	// Awaits, with the job's own Shipping, says the checks passed and the
+	// merge waits for that job to merge.
+	Awaits string
 }
 
 func (s *Store) SetShipping(ctx context.Context, listed Job, shipped Shipped) (Job, bool, error) {
 	event := jobs.ChecksSeen{
 		Listed: listed.Generation(), Watch: shipped.Shipping, Merged: shipped.Merged, Failed: shipped.Failed, At: shipped.At,
-		Message: shipped.Message, Reviews: shipped.Reviews, MergeTriggers: len(shipped.Triggers) > 0,
+		Message: shipped.Message, Reviews: shipped.Reviews, MergeTriggers: len(shipped.Triggers) > 0, Awaits: shipped.Awaits,
 	}
 	return s.watch(ctx, listed.ID, event, linked{onMerge: shipped.Triggers}, false)
 }

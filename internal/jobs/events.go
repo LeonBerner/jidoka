@@ -152,6 +152,9 @@ type ChecksSeen struct {
 	Message       string
 	Reviews       *Reviews
 	MergeTriggers bool
+	// Awaits, with the Watch the job has, says the checks passed and the
+	// merge waits for that job to merge. Empty ends such a wait.
+	Awaits string
 }
 
 type PRAct string

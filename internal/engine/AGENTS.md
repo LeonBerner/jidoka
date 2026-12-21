@@ -209,6 +209,16 @@ events.
 - When each later entry starts, it must still name the plan's repository or one of its projects,
   with a pipeline that still exists. The engine logs an entry that does not, and leaves it out
   (`linked_later_test.go`).
+- A job that an `on_pr` entry started merges only after its parent merged. `mergeOrder`
+  (`merge_order.go`) reads the order from the job's request key and `ParentJobID`, never from a
+  run. When the checks pass first, `lookAt` records `Job.AwaitsMerge` and stops. While the parent
+  did not merge, it makes no more looks at the checks
+  (`TestMergeRuleALinkedJobStartedOnPRMergesOnlyAfterTheJobThatStartedIt`).
+- The waiting job fails with its pull request open when its parent cannot merge any more. That is
+  when the parent's pull request closed, or the parent was cancelled, failed or ended with no merge
+  (`TestAJobStartedOnPRFailsWhenTheJobThatStartedItCannotMerge`).
+- The parent's merge, close or cancel wakes each job that waits for it (`wakeAwaiting`). Any other
+  end of the parent reaches the waiting job at its next look.
 - A run can resume after a gate that showed a trigger step's file. That run starts the step's
   jobs only when it reports the jobs that the gate showed, from the checkpoint that it resumed
   from. Other jobs, or a checkpoint that is gone, fail the run at the trigger step (`approved.go`,

@@ -1,0 +1,16 @@
+Breaks: lookAt merges a linked job that another started on_pr once its checks pass, before that job merges.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: a job started on_pr merged before the job that started it
+
+diff --git a/internal/engine/pulls.go b/internal/engine/pulls.go
+--- a/internal/engine/pulls.go
++++ b/internal/engine/pulls.go
+@@ -279,9 +279,6 @@
+ 			// The checks passed at the head that merges, so only the other
+ 			// job's merge moves this one. Its merge wakes this workflow.
+ 			return nil
+-		case order.waits:
+-			waitsFor = &order.parent
+-			watchForLook.Hold = "waits for " + e.parentName(order.parent) + " to merge"
+ 		default:
+ 			waited = job.AwaitsMerge != ""
+ 		}

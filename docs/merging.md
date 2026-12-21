@@ -207,6 +207,8 @@ when all of these are true:
   diff whole.
 - No review comment that asks for changes waits, and Jidoka can find out whether each comment
   counts ([PR Steward](pr-steward.md#review-comments)).
+- A linked job that another job started with `on_pr` merges only after that job merged
+  ([Jobs under another job](pipelines.md#jobs-under-another-job)).
 
 Anything else leaves the pull request open for a person. A `medium` or `high` risk change stays open
 with the gate's judgment on it as a comment.

@@ -107,6 +107,7 @@ func (d *Durable) Cancel(ctx context.Context, jobID, by string) (jobstore.Job, e
 	job, err := d.engine.Cancel(ctx, jobID, by)
 	if err == nil {
 		d.wake(jobID)
+		d.engine.wakeAwaiting(ctx, jobID)
 	}
 	return job, err
 }

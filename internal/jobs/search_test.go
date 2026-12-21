@@ -64,6 +64,7 @@ const (
 	gateRun   = "run_gate"
 	afterGate = "implement"
 	heldStep  = "publish"
+	awaited   = "j_parent"
 )
 
 var starts = []struct {
@@ -225,6 +226,12 @@ var moves = []move{
 		return jobs.ChecksSeen{Listed: job.Generation(), Watch: "watch-2"}
 	})},
 	{"the checks are seen unchanged", always(func(job jobs.Job) jobs.Event {
+		return jobs.ChecksSeen{Listed: job.Generation(), Watch: job.Shipping, Awaits: job.AwaitsMerge}
+	})},
+	{"the checks pass and the merge waits for the job that started this one", always(func(job jobs.Job) jobs.Event {
+		return jobs.ChecksSeen{Listed: job.Generation(), Watch: job.Shipping, Awaits: awaited}
+	})},
+	{"the job that started this one merges, so the merge goes on", always(func(job jobs.Job) jobs.Event {
 		return jobs.ChecksSeen{Listed: job.Generation(), Watch: job.Shipping}
 	})},
 	{"PR Steward runs the job again", always(func(job jobs.Job) jobs.Event {
@@ -312,6 +319,29 @@ var properties = []property{
 	{"a comment acts once, and a bot within its rounds", actsOnce, pastItsRounds, "a review bot asking for changes past its rounds"},
 	{"a verdict counts once, and only when a person answers it", countsOnce, answersVerdict, "a person answering the merge gate's verdict"},
 	{"a diagnosis follows only a fix run", followsAFixRun, diagnoses, "a fix run whose agent said its check is flaky"},
+	{"a held merge waits until a look ends the wait", waitsForALook, endsAWait, "a look that ends a wait for another job's merge"},
+}
+
+// Only the engine knows whether the job that started this one merged. So while the job still waits
+// to merge, only the engine's look at the checks starts or ends the wait.
+func waitsForALook(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	before, after := s.from.job.AwaitsMerge, s.next.AwaitsMerge
+	_, look := s.event.(jobs.ChecksSeen)
+	switch {
+	case after != "" && (s.next.HoldsPlace || inTurn(s.next)):
+		return fmt.Sprintf("a %s job holds a place while its merge waits for another job", s.next.State)
+	case after != before && !look && s.next.State == prReady && s.next.Shipping != "":
+		return fmt.Sprintf("%q changed the job a merge waits for from %q to %q", s.event, before, after)
+	}
+	return ""
+}
+
+func endsAWait(s step) bool {
+	_, look := s.event.(jobs.ChecksSeen)
+	return look && s.err == nil && s.from.job.AwaitsMerge != "" && s.next.AwaitsMerge == "" && s.next.State == prReady
 }
 
 func followsAFixRun(s step) string {
@@ -504,7 +534,7 @@ func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
 			return "from a look listed before the job changed"
 		case job.Shipping == "":
 			return "while nothing waits to merge"
-		case !e.Merged && !e.Failed && e.Watch == job.Shipping:
+		case !e.Merged && !e.Failed && e.Watch == job.Shipping && e.Awaits == job.AwaitsMerge:
 			return "that changes nothing"
 		}
 	case jobs.Merged:
@@ -562,6 +592,8 @@ func wellFormed(job jobs.Job) string {
 		return "a job waits for a usage limit with no time to retry"
 	case job.Shipping != "" && job.State != prReady:
 		return fmt.Sprintf("a %s job waits to merge", job.State)
+	case job.AwaitsMerge != "" && job.Shipping == "":
+		return fmt.Sprintf("a %s job waits for another job's merge with no merge of its own to wait", job.State)
 	case job.PushHeld != nil && job.State != failed:
 		return fmt.Sprintf("a %s job has a held push", job.State)
 	case job.PushAllowedBy != "" && (job.State != working || job.ResumeFromStep == ""):
@@ -657,6 +689,9 @@ func endsActiveWork(s step) string {
 	var left []string
 	if job.Shipping != "" {
 		left = append(left, "a merge waiting on checks")
+	}
+	if job.AwaitsMerge != "" {
+		left = append(left, "a merge waiting for another job")
 	}
 	if job.MergeGateDecision != "" || job.MergeGateRisk != "" || job.MergeGateReason != "" {
 		left = append(left, "the merge gate's verdict")

@@ -1,0 +1,15 @@
+Breaks: a job in review keeps the job its merge waits for after nothing waits to merge it, so the pull request left for a person still shows a wait.
+Expect: no illegal transition is accepted: a pr_ready job waits for another job's merge with no merge of its own to wait
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -23,7 +23,7 @@
+ 	if next.State != Working && next.State != Waiting {
+ 		next.FixingCheck = nil
+ 	}
+-	if next.State != PRReady || next.Shipping == "" {
++	if next.State != PRReady {
+ 		next.AwaitsMerge = ""
+ 	}
+ 	next = agreement(job, next, event, now)
