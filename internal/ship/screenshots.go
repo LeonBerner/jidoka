@@ -263,7 +263,11 @@ func (e earlier) stage(file, to string) error {
 
 // The message skips CI, since the commit holds no code to check.
 func screenshotsCommit(ctx context.Context, git Git, stage string, files []string, jobID string) (string, error) {
-	if _, err := gitOutput(ctx, git, "init", "--quiet", stage); err != nil {
+	format, err := gitOutput(ctx, git, "rev-parse", "--show-object-format")
+	if err != nil {
+		return "", err
+	}
+	if _, err := gitOutput(ctx, git, "init", "--quiet", "--object-format="+format, stage); err != nil {
 		return "", err
 	}
 	if _, err := gitOutput(ctx, git, append([]string{"-C", stage, "add", "--"}, files...)...); err != nil {
