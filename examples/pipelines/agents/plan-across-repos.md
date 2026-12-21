@@ -102,6 +102,13 @@ Keep it short:
 | acme/payments-api | Return the currency of each price | At once |
 | acme/storefront | Show the currency | When acme/payments-api merges |
 
+## Choices
+
+<Each choice that the request left open and that you made in the prompts, in
+a line, such as a format or what to do with old data. The person can reject
+the plan and reply with a different choice. Leave the section out when you
+made none.>
+
 ## Not changed
 
 <Each project you searched that needs no change, and why, in a line.>
