@@ -7,7 +7,7 @@ covers:
   - internal/engine/leases.go
   - internal/engine/advance.go#queueRun
   - internal/engine/engine.go#advance
-  - internal/engine/engine.go#Assign
+  - internal/engine/assign.go#AssignMany
   - internal/engine/credentials.go#Heartbeat
   - internal/engine/engine.go#Complete
   - internal/engine/retry.go#defaultRetry
@@ -16,7 +16,8 @@ covers:
   - internal/controlplane/runner_protocol.go#complete
   - internal/jobs/store/run.go#AwaitsRun
   - internal/jobs/store/run.go#QueueRun
-  - internal/jobs/store/run.go#ClaimRun
+  - internal/jobs/store/run.go#ClaimRuns
+  - internal/jobs/store/run.go#claimOne
   - internal/jobs/store/run.go#claim
   - internal/jobs/store/run.go#RenewLease
   - internal/jobs/store/run.go#CompleteRun
@@ -38,7 +39,7 @@ covers:
   - internal/runs/store/complete.go#Finish
   - internal/runs/store/jobs.go#ActiveCount
   - internal/runs/store/queries/shared.sql
-sync_commit: 83b1fef2c4d162facf1f4d872f61f576988471ee
+sync_commit: 34d916bd33d3174eee56f01ac57f203bbb66a5a1
 ---
 
 # Run leases
@@ -96,7 +97,7 @@ A runner holds a run while the run is `running` and the control plane handed the
 (`runs.runner`). Four invariants hold this property.
 
 `OneRunnerPerRun` says that the control plane hands a run to one runner at most, ever. A claim
-takes a run only while the run is queued (`ClaimRun`'s `AND status = 'queued'`). No run is queued
+takes a run only while the run is queued (`runs.Claim`'s `AND status = 'queued'`). No run is queued
 again.
 
 `OnlyTheHolderIsHeard` says that the control plane renews a lease or records a completion only for
@@ -165,7 +166,10 @@ about a run that no longer runs.
 
 ### The store and the server
 
-- **A project's cap never holds a claim back.** `ClaimRun` passes over a run of a job that holds no
+- **A claim takes one run.** `ClaimRuns` claims several runs in one transaction. Each run belongs
+  to a different job, and each claim goes through `runs.Claim` under the lock of its own job. So
+  for the one job of the model, a batch claim is a claim.
+- **A project's cap never holds a claim back.** `ClaimRuns` passes over a run of a job that holds no
   place while its project's places are taken, and the run stays queued. The model lets every claim
   through, so it covers every order that the cap allows. Each property is an invariant, and an
   invariant holds on any subset of those orders.

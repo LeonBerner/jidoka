@@ -131,6 +131,16 @@ agents and runners all reach Jidoka through it.
 - A stream hands out runs and Cancels (`runHandout`) apart from reading its runner's messages. The
   search for a run after every change to a job therefore never holds back a runner's events or
   completion (`TestAStreamAnswersItsRunnerWhileItLooksForARun`).
+- A change wakes the streams of runners. Of the runners of one kind (`runnerKind`: labels,
+  harnesses, isolation and what the runner probed), at most `maxLookers` look for a run at once
+  (`lookers`). So a burst of queued runs costs a few looks for each run, not one look for each
+  waiting runner.
+- The lookers note a stream that they keep from looking. A looker whose runner has no free slot
+  wakes one such stream. So a run that stays queued does not wait for the backstop
+  (`TestOnlyMaxLookersOfOneKindLookAtOnce`,
+  `TestEveryWaitingRunnerGetsARunThoughOnlySomeLookAtOnce`).
+- A Ready and the backstop always look. A runner can become able to take a run with no change,
+  such as when the backoff of a retry ends.
 - `Serve` speaks h2c, because a bidi stream needs HTTP/2.
 
 ### Job pages

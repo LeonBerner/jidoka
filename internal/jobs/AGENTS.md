@@ -147,8 +147,13 @@ and the store writes what `Decide` returned.
   therefore belong to the place that it took (`place_test.go`).
 - A job that waits more than an hour for a usage limit gives its place up. Its next claim takes one
   again (`place_test.go`).
-- `ClaimRun` counts the places after it locks the job, under `LockPlaces`. Claims at once therefore
-  never take more than the cap (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`).
+- `ClaimRuns` counts the places after it locks the job, under `LockPlaces`. Claims at once
+  therefore never take more than the cap (`TestClaimsAtOnceNeverTakeMoreThanAProjectsCap`,
+  `TestBatchClaimsAtOnceTakeEachRunOnceAndKeepTheCap`).
+- `ClaimRuns` gives a runner several runs in one transaction. A job lock never waits
+  (`SKIP LOCKED`), so the only lock that a claim waits for is the places of a project. A claim
+  takes the places of one project at most, so two claims never wait for each other
+  (`TestAClaimTakesThePlacesOfOneProjectAtMost`). `ClaimRun` is `ClaimRuns` for one run.
 - `WaitsForPlace` makes the same test for the job page (`places_test.go`).
 
 ### The event log and the projections
