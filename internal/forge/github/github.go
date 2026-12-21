@@ -97,6 +97,18 @@ func (f *Forge) RerunCheck(ctx context.Context, repo forge.RepoRef, _ int, check
 	return refusal(err)
 }
 
+func (f *Forge) RequiredChecks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.RequiredCheck, error) {
+	names, err := f.client.RequiredCheckNames(ctx, repo.Path(), number)
+	if err != nil {
+		return nil, classify(err)
+	}
+	required := make([]forge.RequiredCheck, len(names))
+	for i, name := range names {
+		required[i] = forge.RequiredCheck{Name: name}
+	}
+	return required, nil
+}
+
 // GitHub does not say whether mergeStateStatus, which PullRequest reads,
 // counts a rule that the account asking may bypass.
 func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
@@ -132,6 +144,18 @@ func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, 
 		if state := checkState(check.Bucket); state != forge.CheckPass && state != forge.CheckSkipped {
 			unmet = append(unmet, fmt.Sprintf("the required check %q has not passed", check.Name))
 		}
+	}
+	// gh lists only the required checks that ran, so the rules name the rest.
+	required, err := f.RequiredChecks(ctx, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	ran, err := f.Checks(ctx, repo, number)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range forge.NotRun(required, ran) {
+		unmet = append(unmet, forge.NotRunRule(name))
 	}
 	return unmet, nil
 }

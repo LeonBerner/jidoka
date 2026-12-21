@@ -218,23 +218,31 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 			pending++
 		}
 	}
+	required, err := pull.RequiredChecks(ctx)
+	if err != nil {
+		return waiting(watch), err
+	}
 	missing := absent(watch.Seen, names)
+	notRun := slices.DeleteFunc(forge.NotRun(required, checks), func(name string) bool { return slices.Contains(missing, name) })
 	switch {
 	case pending > 0:
 		// Keep waiting while any check still runs. Advance Since when checks seen
-		// before did not register yet, such as an aggregator job that depends on
-		// upstream jobs. Then StartGrace does not expire before those upstream
-		// checks finish.
-		if len(missing) > 0 {
+		// before or required checks did not register yet, such as an aggregator
+		// job that depends on upstream jobs. Then StartGrace does not expire
+		// before those upstream checks finish.
+		if len(missing) > 0 || len(notRun) > 0 {
 			watch.Since = now
 		}
 		return waiting(watch), nil
-	case len(checks) == 0 || len(missing) > 0:
+	case len(checks) == 0 || len(missing) > 0 || len(notRun) > 0:
 		if now.Sub(watch.Since) < StartGrace {
 			return waiting(watch), nil
 		}
 		if len(missing) > 0 {
 			return leaveOpen(pr, (&missingChecksError{Checks: missing}).Error()), nil
+		}
+		if len(notRun) > 0 {
+			return leaveOpen(pr, (&missingChecksError{Checks: notRun, Required: true}).Error()), nil
 		}
 		// No checks started in all that time, so there are none to wait for.
 	}
@@ -437,12 +445,20 @@ func (err *CheckFailedError) Error() string {
 	return fmt.Sprintf("check %q failed", err.Check)
 }
 
-type missingChecksError struct{ Checks []string }
+// Required checks are those of the base branch's rules. The others are
+// checks that ran before the branch update.
+type missingChecksError struct {
+	Checks   []string
+	Required bool
+}
 
 func (err *missingChecksError) Error() string {
 	quoted := make([]string, len(err.Checks))
 	for i, name := range err.Checks {
 		quoted[i] = strconv.Quote(name)
+	}
+	if err.Required {
+		return fmt.Sprintf("the required checks %s did not start", strings.Join(quoted, ", "))
 	}
 	return fmt.Sprintf("the checks %s did not start on the updated branch", strings.Join(quoted, ", "))
 }

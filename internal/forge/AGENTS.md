@@ -108,6 +108,13 @@ adapters.
   person's own address. Forgejo shows the real address to a caller who is signed in, so its
   adapter asks for the profile without the token (contract case
   `CreditIsTheLoginNowAndNeverTheirOwnAddress`).
+- `RequiredChecks` lists the checks that the rules of the base branch want, whether or not they
+  ran. GitHub takes the union of the rulesets and the classic branch protection. It reads the
+  protection from the branch, because `/protection` wants an admin. Forgejo's
+  `status_check_contexts` are globs. A read that fails is an error, never an empty list.
+- `UnmetRules` names each required check that matches no check of the head (`forge.NotRun`), on
+  every forge. `gh pr checks --required` leaves out a required check with no run, so GitHub reads
+  the rules too (contract case `UnmetRulesNameARequiredCheckThatHasNotRun`).
 - `UnmetRules` never counts an approval by the starter that it is given. It wants at least one
   approval by someone else wherever reviews are required (`NeedsOtherApproval`). It cannot tell
   whether the starter alone met a code owner rule.

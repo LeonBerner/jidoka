@@ -207,6 +207,10 @@ type (
 	branch struct {
 		Protected         bool `json:"protected"`
 		RequiredApprovals int  `json:"required_approvals"`
+		// StatusCheckContexts are globs, and count only while
+		// EnableStatusCheck is set.
+		EnableStatusCheck   bool     `json:"enable_status_check"`
+		StatusCheckContexts []string `json:"status_check_contexts"`
 	}
 
 	branchInfo struct {

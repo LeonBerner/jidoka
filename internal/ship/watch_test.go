@@ -33,6 +33,8 @@ type fakeGitHub struct {
 	output     forge.CheckOutput
 	rerunErr   error
 	reran      []forge.Check
+	required   []forge.RequiredCheck
+	requireErr error
 }
 
 func (f *fakeGitHub) CheckOutput(context.Context, forge.Check) (forge.CheckOutput, error) {
@@ -77,6 +79,10 @@ func (f *fakeGitHub) Read(context.Context) (forge.PullRequest, error) {
 }
 
 func (*fakeGitHub) UnmetRules(context.Context, forge.Account) ([]string, error) { return nil, nil }
+
+func (f *fakeGitHub) RequiredChecks(context.Context) ([]forge.RequiredCheck, error) {
+	return f.required, f.requireErr
+}
 
 func (f *fakeGitHub) Checks(context.Context) ([]forge.Check, error) {
 	checks := f.checks[min(f.checkCount, len(f.checks)-1)]
@@ -439,6 +445,44 @@ func TestLookLeavesItOpenWhenACheckDoesNotComeBackAfterAnUpdate(t *testing.T) {
 	got := look(t, github, watch, start.Add(StartGrace))
 	if got.Outcome != LeftOpen || !strings.Contains(got.Message, `the checks "test" did not start on the updated branch`) || len(github.merged) != 0 {
 		t.Fatalf("look = %+v", got)
+	}
+}
+
+func TestLookWaitsForARequiredCheckThatHasNotRunAndThenLeavesItOpen(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		checks []forge.Check
+	}{
+		{"with other checks", []forge.Check{{Name: "lint", State: forge.CheckPass}}},
+		{"with no check at all", []forge.Check{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{test.checks}, required: []forge.RequiredCheck{{Name: "build"}, {Name: "lint"}}}
+			watch := Watch{Since: start, Head: "sha1"}
+			if got := look(t, github, watch, start.Add(time.Minute)); got.Outcome != Waiting {
+				t.Fatalf("early look = %+v", got)
+			}
+			got := look(t, github, watch, start.Add(StartGrace))
+			if got.Outcome != LeftOpen || !strings.Contains(got.Message, `the required checks "build"`) || len(github.merged) != 0 {
+				t.Fatalf("look = %+v, merged %v", got, github.merged)
+			}
+		})
+	}
+}
+
+func TestLookMergesOnceTheRequiredChecksRan(t *testing.T) {
+	ran := []forge.Check{{Name: "build", State: forge.CheckPass}}
+	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{ran}, required: []forge.RequiredCheck{{Name: "build"}}, mergeSHA: "m1"}
+	if got := look(t, github, Watch{Since: start, Head: "sha1"}, start.Add(time.Minute)); got.Outcome != Merged {
+		t.Fatalf("look = %+v", got)
+	}
+}
+
+func TestLookWaitsWhenTheRequiredChecksCannotBeRead(t *testing.T) {
+	github := &fakeGitHub{views: []forge.PullRequest{open("sha1", forge.MergeReady)}, checks: [][]forge.Check{passed}, requireErr: forge.Classify(forge.Transient, errors.New("bad gateway"))}
+	got, err := LookOnce(t.Context(), github, Watch{Since: start, Head: "sha1"}, start.Add(StartGrace))
+	if err == nil || got.Outcome != Waiting || len(github.merged) != 0 {
+		t.Fatalf("look = %+v, err %v, merged %v", got, err, github.merged)
 	}
 }
 

@@ -211,6 +211,8 @@ func (f *fakePull) Checks(context.Context) ([]forge.Check, error) { return f.che
 
 func (*fakePull) UnmetRules(context.Context, forge.Account) ([]string, error) { return nil, nil }
 
+func (*fakePull) RequiredChecks(context.Context) ([]forge.RequiredCheck, error) { return nil, nil }
+
 func (*fakePull) CheckOutput(context.Context, forge.Check) (forge.CheckOutput, error) {
 	return forge.CheckOutput{}, forge.ErrNoCheckOutput
 }

@@ -8,6 +8,7 @@ type Pull interface {
 	Checks(ctx context.Context) ([]Check, error)
 	CheckOutput(ctx context.Context, check Check) (CheckOutput, error)
 	RerunCheck(ctx context.Context, check Check) error
+	RequiredChecks(ctx context.Context) ([]RequiredCheck, error)
 	UnmetRules(ctx context.Context, starter Account) ([]string, error)
 	Merge(ctx context.Context, head string) (string, error)
 	UpdateBranch(ctx context.Context) error
@@ -42,6 +43,10 @@ func (p boundPull) CheckOutput(ctx context.Context, check Check) (CheckOutput, e
 
 func (p boundPull) RerunCheck(ctx context.Context, check Check) error {
 	return p.forge.RerunCheck(ctx, p.repo, p.number, check)
+}
+
+func (p boundPull) RequiredChecks(ctx context.Context) ([]RequiredCheck, error) {
+	return p.forge.RequiredChecks(ctx, p.repo, p.number)
 }
 
 func (p boundPull) UnmetRules(ctx context.Context, starter Account) ([]string, error) {

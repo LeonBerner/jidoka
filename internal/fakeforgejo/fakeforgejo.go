@@ -61,14 +61,17 @@ type Repo struct {
 	Remote            string
 	Protected         bool
 	RequiredApprovals int
-	Admin             bool
-	Private           bool
-	Collaborators     map[int64]string
-	Teams             []Team
-	MergeStyles       []string
-	Pulls             []*Pull
-	Issues            map[int]*Issue
-	Labels            []Label
+	// RequiredChecks are the globs of status_check_contexts in the protection
+	// of the default branch. Forgejo sets enable_status_check when there are any.
+	RequiredChecks []string
+	Admin          bool
+	Private        bool
+	Collaborators  map[int64]string
+	Teams          []Team
+	MergeStyles    []string
+	Pulls          []*Pull
+	Issues         map[int]*Issue
+	Labels         []Label
 	// Statuses are the commit statuses by commit SHA. The key "" holds the
 	// statuses of every commit with none of its own.
 	Statuses        map[string][]Status

@@ -84,6 +84,17 @@ func (h *host) FailCheck(number int, log string) forge.Check {
 	return forge.Check{Name: "ci / test", State: forge.CheckFail, Link: link}
 }
 
+func (h *host) PassCheck(number int, name string) {
+	h.server.Update(func() {
+		h.pull(number).HeadSHA = "head"
+		h.app.Statuses["head"] = append(h.app.Statuses["head"], fakeforgejo.Status{Context: name, State: "success"})
+	})
+}
+
+func (h *host) RequireChecks(names ...string) {
+	h.server.Update(func() { h.app.RequiredChecks = names })
+}
+
 func (h *host) Reran() []string { return nil }
 
 func (h *host) AddAccount(login string) string {
