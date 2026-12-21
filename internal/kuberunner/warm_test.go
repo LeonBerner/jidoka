@@ -245,6 +245,7 @@ func warmRun(t *testing.T, c *Connector, decide func(line string) ([]byte, bool)
 		if strings.HasSuffix(line, "jidoka inside receive") {
 			body, _ := io.ReadAll(input)
 			requests = append(requests, string(body))
+			input = bytes.NewReader(body)
 		}
 		if decide != nil && !deleted {
 			if answer, ok := decide(line); ok {
@@ -367,7 +368,7 @@ func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 	build := func(commit string) (exchange, root, home string) {
 		t.Helper()
 		exchange, root, home = t.TempDir(), t.TempDir(), t.TempDir()
-		request := podRequest{RunRequest: fixtureRequest(), Access: setupAccess}
+		request := podRequest{RunRequest: fixtureRequest(), Access: setupAccess, ResultKey: runner.NewResultKey()}
 		request.ForgeToken = token
 		request.Warm = &runnerv1.Warm{Key: warmKey, Commit: commit, Run: `echo "${GH_TOKEN:-unset} $HTTPS_PROXY" > "$HOME/token"; git rev-parse HEAD > "$HOME/head"; cat "$SSL_CERT_FILE" > "$HOME/roots"`}
 		if err := os.WriteFile(filepath.Join(exchange, "request.json"), mustJSON(request), 0o600); err != nil {

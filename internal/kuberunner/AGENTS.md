@@ -69,6 +69,9 @@ The Kubernetes runner runs each run in its own gVisor Kubernetes Job, behind an 
 - **Allowed destinations.** The proxy allows only CONNECT to port 443 on allowed hosts that
   resolve to public addresses. A new forge adds its hosts to `forgeHosts`. Held by
   `TestProxyDeniesUnapprovedAndInternalDestinations`.
+- **A signed result.** The connector sends a new result key in the run's request. The agent and
+  setup containers remove the request once they read it, before any step starts. The connector
+  takes only a `result.json` that the key signed. Held by `TestNoStepFindsTheResultKey`.
 - **What ends a run.** A failed Kubernetes call does not end a run. Only a Pod that is gone or
   stopped ends it, because a failed Kubernetes call says nothing about the agent.
 

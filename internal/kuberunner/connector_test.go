@@ -1,6 +1,7 @@
 package kuberunner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -232,6 +233,16 @@ type fakeEgress struct {
 	registrations []egress.Registration
 	ended         []string
 	lost          bool
+	key           runner.ResultKey
+}
+
+// sealed is a result that the runner in the Pod signed with the key it received.
+func (f *fakeEgress) sealed(result runner.RunResult) []byte {
+	body, err := f.key.Seal(result)
+	if err != nil {
+		panic(err)
+	}
+	return body
 }
 
 func (f *fakeEgress) answer(line string, input io.Reader) ([]byte, error) {
@@ -314,7 +325,14 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 		case strings.HasPrefix(line, "get pod "):
 			return []byte(`{"status":{"phase":"Running"}}`), nil
 		case strings.Contains(line, "/exchange/result.json"):
-			return []byte(`{"State":"succeeded"}`), nil
+			return fake.sealed(runner.RunResult{State: runner.StateSucceeded}), nil
+		case strings.HasSuffix(line, "jidoka inside receive"):
+			var request podRequest
+			if err := json.NewDecoder(input).Decode(&request); err != nil {
+				return nil, err
+			}
+			fake.key = request.ResultKey
+			return nil, nil
 		case strings.HasPrefix(line, "delete job "):
 			if !strings.Contains(line, "--cascade=foreground") {
 				return nil, errors.New("background deletion")
@@ -434,7 +452,7 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 				t.Fatal(err)
 			}
 			seen = append(seen, string(body))
-			return nil, nil
+			return base(ctx, bytes.NewReader(body), limit, args...)
 		case args[0] == "create" || strings.Contains(line, "jidoka inside access"):
 			body, _ := io.ReadAll(input)
 			seen = append(seen, line+" "+string(body))
@@ -504,7 +522,7 @@ func TestARunTheProxyLostSaysSo(t *testing.T) {
 		base := c.run
 		c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 			if strings.Contains(strings.Join(args, " "), "/exchange/result.json") && !succeeds {
-				return []byte(`{"State":"failed","Error":"git push failed"}`), nil
+				return fake.sealed(runner.RunResult{State: runner.StateFailed, Error: "git push failed"}), nil
 			}
 			return base(ctx, input, limit, args...)
 		}

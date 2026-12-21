@@ -49,19 +49,39 @@ func newInsideCommand(options *commandOptions) *cobra.Command {
 		return kuberunner.CopyWarm(cmd.Context(), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory, kuberunner.WarmDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "run", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := runAboveSteps(true); err != nil {
+			return err
+		}
 		return kuberunner.Inside(cmd.Context(), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "clone", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return kuberunner.Clone(cmd.Context(), "/exchange", kuberunner.SourceDirectory, runner.WarmCloner{})
 	}})
 	root.AddCommand(&cobra.Command{Use: "setup", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := runAboveSteps(false); err != nil {
+			return err
+		}
 		return kuberunner.SetUp(cmd.Context(), "/exchange", kuberunner.SourceDirectory, kuberunner.HomeDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "export", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
 		return kuberunner.Export(options.stdout, kuberunner.SourceDirectory, kuberunner.HomeDirectory)
 	}})
 	root.AddCommand(&cobra.Command{Use: "docker", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if err := runAboveSteps(true); err != nil {
+			return err
+		}
 		return dockerrunner.Inside(cmd.Context(), dockerrunner.ExchangeDirectory, dockerrunner.WorkDirectory, dockerrunner.HomeDirectory)
 	}})
 	return root
+}
+
+// In a container the steps run as the same user as the runner. So the runner
+// hides from them before it reads the run's result key.
+func runAboveSteps(first bool) error {
+	if first {
+		if err := runner.FirstProcess(); err != nil {
+			return err
+		}
+	}
+	return runner.HideFromSteps()
 }

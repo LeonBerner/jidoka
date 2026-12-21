@@ -26,9 +26,10 @@ const (
 
 type podRequest struct {
 	runnerv1.RunRequest
-	Opening     string        `json:"opening,omitempty"`
-	Access      egress.Access `json:"access"`
-	Environment []string      `json:"environment,omitempty"`
+	Opening     string           `json:"opening,omitempty"`
+	Access      egress.Access    `json:"access"`
+	Environment []string         `json:"environment,omitempty"`
+	ResultKey   runner.ResultKey `json:"result_key"`
 }
 
 func readPodRequest(exchange string) (podRequest, error) {
@@ -41,6 +42,16 @@ func readPodRequest(exchange string) (podRequest, error) {
 		return request, fmt.Errorf("read sandbox request: %w", err)
 	}
 	return request, nil
+}
+
+// takePodRequest removes the request once it reads it, so no step finds the
+// result key in it.
+func takePodRequest(exchange string) (podRequest, error) {
+	request, err := readPodRequest(exchange)
+	if err != nil {
+		return request, err
+	}
+	return request, os.Remove(filepath.Join(exchange, "request.json"))
 }
 
 // startWarm never fails the run.
@@ -112,7 +123,8 @@ func (c Connector) buildWarm(ctx context.Context, request runnerv1.RunRequest, t
 		}
 		_ = c.unregister(ended...)
 	}()
-	pod, err := c.startJob(ctx, job, c.buildManifest(job, deadline(timeout), clones), podRequest{RunRequest: build, Access: setup.pod.Access})
+	key := runner.NewResultKey()
+	pod, err := c.startJob(ctx, job, c.buildManifest(job, deadline(timeout), clones), podRequest{RunRequest: build, Access: setup.pod.Access, ResultKey: key})
 	if err != nil {
 		return err
 	}
@@ -124,8 +136,8 @@ func (c Connector) buildWarm(ctx context.Context, request runnerv1.RunRequest, t
 	if err := c.awaitResult(ctx, pod, "setup", nil); err != nil {
 		return fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
-	var result runner.RunResult
-	if err := c.readExchange(ctx, pod, "setup", "result.json", &result); err != nil {
+	result, err := c.readResult(ctx, pod, "setup", key)
+	if err != nil {
 		return err
 	}
 	if result.State != runner.StateSucceeded {
@@ -192,7 +204,7 @@ func Clone(ctx context.Context, exchange, root string, cloner runner.WarmCloner)
 	}
 	if err != nil {
 		reason := runnerv1.MaskSecrets(err.Error(), proxyPassword(access))
-		return runner.WriteResult(filepath.Join(exchange, "result.json"), runner.RunResult{State: runner.StateFailed, Error: reason})
+		return runner.WriteResult(filepath.Join(exchange, "result.json"), request.ResultKey, runner.RunResult{State: runner.StateFailed, Error: reason})
 	}
 	return writeLayer(exchange, warmLayer{WarmMeta: meta})
 }
@@ -209,22 +221,22 @@ func writeLayer(exchange string, about warmLayer) error {
 func SetUp(ctx context.Context, exchange, root, home string) error {
 	path := filepath.Join(exchange, "result.json")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		request, err := takePodRequest(exchange)
+		if err != nil {
+			return err
+		}
 		result := runner.RunResult{State: runner.StateSucceeded}
-		if err := setUp(ctx, exchange, root, home); err != nil {
+		if err := setUp(ctx, exchange, root, home, request); err != nil {
 			result = runner.RunResult{State: runner.StateFailed, Error: err.Error()}
 		}
-		if err := runner.WriteResult(path, result); err != nil {
+		if err := runner.WriteResult(path, request.ResultKey, result); err != nil {
 			return err
 		}
 	}
 	return stayDone(ctx, exchange)
 }
 
-func setUp(ctx context.Context, exchange, root, home string) error {
-	request, err := readPodRequest(exchange)
-	if err != nil {
-		return err
-	}
+func setUp(ctx context.Context, exchange, root, home string, request podRequest) error {
 	if request.Warm == nil {
 		return errors.New("the run has no warm workspace to build")
 	}

@@ -22,6 +22,12 @@ The Docker runner runs each run in its own hardened, ephemeral Docker container.
   as a bare `-e NAME` from the process environment. They are never in argv or `request.json`.
 - **The exchange directory.** Reads from the exchange directory reject links and FIFOs and have a
   size limit, because a step can write there. Held by `TestExchangeReadsRejectSymlinksAndFIFOs`.
+- **A signed result.** The connector writes a new key as `result-key` next to `request.json`.
+  `Inside` takes it before any step starts. The connector takes only a `result.json` that the key
+  signed, because a step can write there. Held by `TestAResultTheRunsKeyDidNotSignIsRefused` and
+  `TestSandboxRunsStepsAndWritesResult`.
+- **The first process.** `--init=false` keeps `jidoka inside docker` the container's first process,
+  as `runner.FirstProcess` needs.
 
 ### The network
 

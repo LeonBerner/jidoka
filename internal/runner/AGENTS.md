@@ -9,7 +9,8 @@ process and keeps the run's event log. Every runner kind uses it.
   It keeps the event log (`events.jsonl`) and reads the control files that a step leaves. It
   also owns gate checkpoints and the merge hand-off pipe.
 - **The run in a container.** `RunInside` is the run that a Docker or Kubernetes container makes
-  from its `request.json`. `WriteResult` writes its `result.json` whole or not at all.
+  from its `request.json`. `WriteResult` writes its `result.json` whole or not at all, signed with
+  the run's `ResultKey` (`resultkey.go`).
 - **Credentials.** `Credentials` and `RunCredentials` (`credentials.go`) are what a run holds in
   place of the runner's credentials and its forge token. The run uses them over the
   [egress proxy](../egress/AGENTS.md).
@@ -80,6 +81,17 @@ process and keeps the run's event log. Every runner kind uses it.
   connector writes the events of a run only through `Spool` (`spool_test.go`,
   `TestOnlyTheNextEventReachesTheSpool` in `internal/kuberunner`).
 
+### The runner in a container
+
+- In a container the steps run as the same user as the runner. So the connector makes a new
+  `ResultKey` for each run, and refuses each result that the key did not sign
+  (`TestOnlyTheRunsKeyOpensItsResult`). The runner in the container takes the key before any step
+  starts, and removes it from the exchange directory (`TakeResultKey`).
+- `jidoka inside` calls `HideFromSteps` before it reads the key. A step then cannot trace the
+  runner, or read its memory, descriptors or environment (`TestTheRunnerHidesFromSteps`).
+- `jidoka inside run` and `jidoka inside docker` start only as the first process of the container
+  (`FirstProcess`). The kernel then gives a step no signal that kills or stops the runner.
+
 ### Budgets
 
 - A step gets `JIDOKA_BUDGET`: the smaller of its own budget and what is left of the budget of
@@ -121,8 +133,13 @@ process and keeps the run's event log. Every runner kind uses it.
 
 - Only a step whose whole command is `jidoka merge` (`runnerv1.ParseMergeStep`) gets the hand-off
   pipe on fd 3. The pipe accepts exactly one `Ship`, with no unknown fields.
-- The runner opens the pipe for that step alone and closes it when the step ends. Nothing that an
-  earlier step left running can therefore hand a pull request over (`handoff.go`).
+- The runner opens the pipe for that step alone and closes it when the step ends (`handoff.go`).
+- A merge step runs the runner's own `jidoka` with no shell (`mergeCommand`). Its `PATH` leaves
+  out `bin/` and `scripts/`, so no program that an earlier step put there runs with the pipe
+  (`TestAMergeStepRunsJidokaItself`).
+- With `Workspace.EndStrays` set, the runner ends what the earlier steps left running before a
+  merge step. A merge step whose strays the runner cannot end does not run
+  (`TestStraysEndBeforeTheMergeStep`). `RunInside` sets it in the first process of a container.
 - `$JIDOKA_DIR/bin` comes first on `PATH`. The local sandbox keeps `bin/`, `agents/`, `prompts/`,
   `scripts/`, `skills/` and `certificates/` read-only (`workspace.go`).
 

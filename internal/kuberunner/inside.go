@@ -129,7 +129,7 @@ func useProxy(access egress.Access) error {
 }
 
 func Inside(ctx context.Context, exchange, root, home string) error {
-	request, err := readPodRequest(exchange)
+	request, err := takePodRequest(exchange)
 	if err != nil {
 		return err
 	}
@@ -150,7 +150,7 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 		result = runner.RunInside(ctx, request.RunRequest, root, home, filepath.Join(exchange, "runtime"))
 	}
 	result.Warm = outcome
-	if err = runner.WriteResult(filepath.Join(exchange, "result.json"), result); err != nil {
+	if err = runner.WriteResult(filepath.Join(exchange, "result.json"), request.ResultKey, result); err != nil {
 		return err
 	}
 	return stayDone(ctx, exchange)

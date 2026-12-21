@@ -39,6 +39,12 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 			"result.md says whether it will merge or stays open, and why.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
+			// The pipe is taken before any git runs, and no process of the
+			// step's user can open it through /proc.
+			pipe := handoff()
+			if err := runner.HideFromSteps(); err != nil {
+				return err
+			}
 			control, err := controlDirectory("merge")
 			if err != nil {
 				return err
@@ -54,7 +60,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
 				Head:          workspaceHead(command.Context()),
-				Handoff:       handoff(),
+				Handoff:       pipe,
 				Forge:         host,
 				Repo:          repo,
 				Log:           options.stdout,

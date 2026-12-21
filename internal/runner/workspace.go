@@ -77,6 +77,11 @@ type Workspace struct {
 	Secrets      func() []string
 	Owners       *OwnerRecord
 	Warm         string
+	// EndStrays ends every process that the steps before a merge step left
+	// running. Without a sandbox, such a process could otherwise write into the
+	// hand-off pipe of the merge step.
+	EndStrays func() error
+	jidoka    string
 }
 
 func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
@@ -111,9 +116,11 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	if err := writeFiles(workspace.Control, request.Files); err != nil {
 		return Workspace{}, err
 	}
-	if err := linkJidoka(workspace.Control, options.Jidoka); err != nil {
+	jidoka, err := linkJidoka(workspace.Control, options.Jidoka)
+	if err != nil {
 		return Workspace{}, err
 	}
+	workspace.jidoka = jidoka
 	if options.Access != nil {
 		environment, err := options.Access.Environment(options.Environment, filepath.Join(workspace.Control, certificates))
 		if err != nil {
@@ -197,19 +204,19 @@ func writeFiles(control string, files map[string]string) error {
 	return nil
 }
 
-func linkJidoka(control, jidoka string) error {
+func linkJidoka(control, jidoka string) (string, error) {
 	if jidoka == "" {
 		executable, err := os.Executable()
 		if err != nil {
-			return fmt.Errorf("find jidoka: %w", err)
+			return "", fmt.Errorf("find jidoka: %w", err)
 		}
 		jidoka = executable
 	}
 	bin := filepath.Join(control, "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
-		return err
+		return "", err
 	}
-	return os.Symlink(jidoka, filepath.Join(bin, "jidoka"))
+	return jidoka, os.Symlink(jidoka, filepath.Join(bin, "jidoka"))
 }
 
 // bin/ holds only jidoka, so no script and no PATH entry a step can write stands
@@ -833,9 +840,16 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 	if request.PushAllowedBy != "" && step.Name == request.ResumeFromStep {
 		environment = append(environment, runnerv1.PushAllowedByEnv+"="+request.PushAllowedBy)
 	}
+	args := []string{"sh", "-e", "-c", step.Run}
 	var handover *handoff
 	var extraFiles []*os.File
 	if merges {
+		if workspace.EndStrays != nil {
+			if err := workspace.EndStrays(); err != nil {
+				return Result{}, nil, fmt.Errorf("end what the earlier steps left running: %w", err)
+			}
+		}
+		args, environment = mergeCommand(workspace.jidoka, step.Run, environment, workspace.Control)
 		var err error
 		if handover, err = openHandoff(); err != nil {
 			return Result{}, nil, err
@@ -847,7 +861,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		Environment:   environment,
 		Prompt:        request.Prompt,
 		RunID:         request.RunID,
-		Command:       Command{Name: step.Name, Args: []string{"sh", "-e", "-c", step.Run}, Timeout: timeout, IdleTimeout: idle},
+		Command:       Command{Name: step.Name, Args: args, Timeout: timeout, IdleTimeout: idle},
 		Directory:     workspace.Directory,
 		DataDirectory: dataDirectory,
 		Owners:        workspace.Owners,
@@ -864,6 +878,30 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 		shipped = handover.ship()
 	}
 	return result, shipped, err
+}
+
+// A merge step runs jidoka itself, with no shell. Its PATH leaves out bin/ and
+// scripts/, so no program that an earlier step put there runs with the pipe.
+// ParseMergeStep already checked the command.
+func mergeCommand(jidoka, run string, environment []string, control string) ([]string, []string) {
+	words := strings.Fields(run)
+	environment = slices.Clone(environment)
+	for index, entry := range environment {
+		if value, ok := strings.CutPrefix(entry, "PATH="); ok {
+			kept := slices.DeleteFunc(filepath.SplitList(value), func(directory string) bool {
+				return directory == filepath.Join(control, "bin") || directory == filepath.Join(control, "scripts")
+			})
+			environment[index] = "PATH=" + strings.Join(kept, string(os.PathListSeparator))
+		}
+	}
+	for len(words) > 0 && words[0] != "jidoka" {
+		name, _, _ := strings.Cut(words[0], "=")
+		environment = append(slices.DeleteFunc(environment, func(entry string) bool {
+			return strings.HasPrefix(entry, name+"=")
+		}), words[0])
+		words = words[1:]
+	}
+	return append([]string{jidoka}, words[1:]...), environment
 }
 
 const (

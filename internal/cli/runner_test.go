@@ -24,6 +24,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func writeConfigFile(t *testing.T, directory, name, body string) string {
@@ -222,6 +223,31 @@ func TestKubernetesRunnerValidatesItsConfiguration(t *testing.T) {
 	}
 }
 
+func fakeContainer(t *testing.T) string {
+	t.Helper()
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return binary
+}
+
+// TestFakeContainerHelper is a container of the fake docker that succeeds. It
+// signs its result with the run's key, as jidoka inside docker does.
+func TestFakeContainerHelper(t *testing.T) {
+	exchange := os.Getenv("JIDOKA_TEST_FAKE_CONTAINER")
+	if exchange == "" {
+		return
+	}
+	key, err := runner.TakeResultKey(filepath.Join(exchange, "result-key"))
+	if err == nil {
+		err = runner.WriteResult(filepath.Join(exchange, "result.json"), key, runner.RunResult{State: runner.StateSucceeded})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func installFakeDockerCLI(t *testing.T, runtimes string) {
 	t.Helper()
 	bin := t.TempDir()
@@ -252,7 +278,7 @@ case "$1" in
       prev="$arg"
     done
     if [ -n "$exchange" ]; then
-      printf '{"State":"succeeded"}' > "$exchange/result.json"
+      JIDOKA_TEST_FAKE_CONTAINER="$exchange" "` + fakeContainer(t) + `" -test.run='^TestFakeContainerHelper$'  >/dev/null
     fi
     exit 0
     ;;
@@ -386,7 +412,7 @@ case "$1" in
       prev="$arg"
     done
     if [ -n "$exchange" ]; then
-      printf '{"State":"succeeded"}' > "$exchange/result.json"
+      JIDOKA_TEST_FAKE_CONTAINER="$exchange" "` + fakeContainer(t) + `" -test.run='^TestFakeContainerHelper$'  >/dev/null
     fi
     exit 0
     ;;

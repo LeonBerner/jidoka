@@ -305,6 +305,8 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 		"--read-only",
 		"--cap-drop=ALL",
 		"--security-opt=no-new-privileges",
+		// jidoka inside must be the container's first process: see runner.FirstProcess.
+		"--init=false",
 		"--pids-limit="+strconv.Itoa(cfg.PIDsLimit),
 		"--memory="+cfg.Memory,
 		"--cpus="+strconv.FormatFloat(cfg.CPUs, 'f', -1, 64),
@@ -496,9 +498,14 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	if err := os.WriteFile(filepath.Join(dirs.Exchange, "request.json"), requestBody, 0o600); err != nil {
 		return failure(fmt.Errorf("write run request: %w", err))
 	}
+	key := runner.NewResultKey()
+	if err := runner.WriteResultKey(filepath.Join(dirs.Exchange, resultKeyFile), key); err != nil {
+		return failure(fmt.Errorf("write the run's key: %w", err))
+	}
 	if os.Getuid() == 0 {
 		_, uid, gid := c.containerUser()
 		_ = os.Chown(filepath.Join(dirs.Exchange, "request.json"), uid, gid)
+		_ = os.Chown(filepath.Join(dirs.Exchange, resultKeyFile), uid, gid)
 	}
 
 	allowance := c.setupAllowance
@@ -576,7 +583,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 
 	stopTail()
 
-	result, readErr := readResultFile(exchangeRoot, "result.json")
+	result, readErr := readResultFile(exchangeRoot, "result.json", key)
 	if readErr == nil {
 		return result
 	}
@@ -736,7 +743,7 @@ func openRegularFileInRoot(root *os.Root, relPath string) (*os.File, os.FileInfo
 	return file, fInfo, nil
 }
 
-func readResultFile(exchangeRoot *os.Root, relPath string) (runner.RunResult, error) {
+func readResultFile(exchangeRoot *os.Root, relPath string, key runner.ResultKey) (runner.RunResult, error) {
 	file, _, err := openRegularFileInRoot(exchangeRoot, relPath)
 	if err != nil {
 		return runner.RunResult{}, err
@@ -749,11 +756,7 @@ func readResultFile(exchangeRoot *os.Root, relPath string) (runner.RunResult, er
 	if len(body) > runner.MaxResultBytes {
 		return runner.RunResult{}, errors.New("sandbox result exceeds size limit")
 	}
-	var result runner.RunResult
-	if err := json.Unmarshal(body, &result); err != nil {
-		return runner.RunResult{}, err
-	}
-	return result, nil
+	return runner.OpenResult(body, key)
 }
 
 type cappedBuffer struct {

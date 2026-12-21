@@ -91,6 +91,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"--read-only",
 		"--cap-drop=ALL",
 		"--security-opt=no-new-privileges",
+		"--init=false",
 		"--pids-limit=512",
 		"--memory=4g",
 		"--cpus=2",
@@ -422,7 +423,7 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 	}
 	req := fixtureRequest()
 	req.Steps = []runnerv1.Step{
-		{Name: "work", Run: `echo "All good" > "$JIDOKA_DIR/result.md"`},
+		{Name: "work", Run: `test ! -e "` + filepath.Join(exchange, resultKeyFile) + `" && echo "All good" > "$JIDOKA_DIR/result.md"`},
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -431,15 +432,22 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(exchange, "request.json"), body, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	key := runner.NewResultKey()
+	if err := runner.WriteResultKey(filepath.Join(exchange, resultKeyFile), key); err != nil {
+		t.Fatal(err)
+	}
 	if err := Inside(t.Context(), exchange, work, home); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(exchange, resultKeyFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the key is still in the exchange directory: %v", err)
 	}
 	exchangeRoot, err := os.OpenRoot(exchange)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer exchangeRoot.Close()
-	result, err := readResultFile(exchangeRoot, "result.json")
+	result, err := readResultFile(exchangeRoot, "result.json", key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,6 +457,42 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 	events, err := os.ReadFile(filepath.Join(exchange, "runtime", "runs", fixtureRun, "events.jsonl"))
 	if err != nil || !strings.Contains(string(events), `"step.started"`) {
 		t.Fatalf("events = %q, err = %v", string(events), err)
+	}
+}
+
+// A step has the same user as the runner in the container, so it can write
+// result.json. The connector takes only a result that the run's key signed.
+func TestAResultTheRunsKeyDidNotSignIsRefused(t *testing.T) {
+	for name, write := range map[string]func(exchange string) error{
+		"unsigned": func(exchange string) error {
+			body, _ := json.Marshal(runner.RunResult{State: runner.StateSucceeded})
+			return os.WriteFile(filepath.Join(exchange, "result.json"), body, 0o600)
+		},
+		"another key": func(exchange string) error {
+			return runner.WriteResult(filepath.Join(exchange, "result.json"), runner.NewResultKey(), runner.RunResult{State: runner.StateSucceeded})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := Connector{
+				Config:      fixtureConfig(),
+				Credentials: fixtureCredentials(t),
+				getenv:      func(k string) string { return map[string]string{"GH_TOKEN": "tok"}[k] },
+				runCmd:      func(context.Context, []string, int, ...string) ([]byte, error) { return nil, nil },
+				startContainer: func(_ []string, args ...string) (containerProcess, error) {
+					var exchange string
+					for index := range len(args) - 1 {
+						if args[index] == "-v" && strings.HasSuffix(args[index+1], ":/exchange:rw") {
+							exchange = strings.TrimSuffix(args[index+1], ":/exchange:rw")
+						}
+					}
+					return &fakeProc{waitFn: func() error { return write(exchange) }}, nil
+				},
+			}
+			result := c.Execute(t.Context(), fixtureRequest(), t.TempDir())
+			if result.State != runner.StateFailed || !strings.Contains(result.Error, "the run's key did not sign the result") {
+				t.Fatalf("result = %+v", result)
+			}
+		})
 	}
 }
 
@@ -524,7 +568,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		if _, err := readResultFile(root, "result.json"); err == nil {
+		if _, err := readResultFile(root, "result.json", runner.NewResultKey()); err == nil {
 			t.Fatal("expected error for escaping symlink result.json")
 		}
 	})
@@ -542,7 +586,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		if _, err := readResultFile(root, "result.json"); err == nil {
+		if _, err := readResultFile(root, "result.json", runner.NewResultKey()); err == nil {
 			t.Fatal("expected error for intra-root symlink result.json")
 		}
 	})
@@ -559,7 +603,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 		defer root.Close()
 		done := make(chan error, 1)
 		go func() {
-			_, err := readResultFile(root, "result.json")
+			_, err := readResultFile(root, "result.json", runner.NewResultKey())
 			done <- err
 		}()
 		select {
@@ -838,8 +882,11 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 				}
 				return &fakeProc{
 					waitFn: func() error {
-						res, _ := json.Marshal(runner.RunResult{State: runner.StateSucceeded})
-						return os.WriteFile(filepath.Join(exchangeDir, "result.json"), res, 0o600)
+						key, err := runner.TakeResultKey(filepath.Join(exchangeDir, resultKeyFile))
+						if err != nil {
+							return err
+						}
+						return runner.WriteResult(filepath.Join(exchangeDir, "result.json"), key, runner.RunResult{State: runner.StateSucceeded})
 					},
 				}, nil
 			},

@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -65,10 +66,11 @@ func ReadRequest(path string) (runnerv1.RunRequest, error) {
 	return request, nil
 }
 
-func WriteResult(path string, result RunResult) error {
-	body, err := json.Marshal(result)
+// WriteResult writes the result whole or not at all, signed with the key of the run.
+func WriteResult(path string, key ResultKey, result RunResult) error {
+	body, err := key.Seal(result)
 	if err != nil {
-		return fmt.Errorf("encode sandbox result: %w", err)
+		return err
 	}
 	temporary := path + ".tmp"
 	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
@@ -143,7 +145,31 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		return failure(err)
 	}
 	workspace.Warm = os.Getenv(WarmEnv)
+	if os.Getpid() == 1 {
+		workspace.EndStrays = endStrays
+	}
 	return RunSteps(ctx, request, workspace, runtime)
+}
+
+// FirstProcess checks that the runner is the first process of its container,
+// as RunInside needs it to be to end what the steps leave running.
+func FirstProcess() error {
+	if os.Getpid() != 1 {
+		return errors.New("jidoka inside must be the first process of its container; do not start the container with an init process")
+	}
+	return nil
+}
+
+// The first process of a PID namespace sends kill(-1) to every other process
+// in it, and to nothing outside it.
+func endStrays() error {
+	if err := FirstProcess(); err != nil {
+		return err
+	}
+	if err := syscall.Kill(-1, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+		return err
+	}
+	return nil
 }
 
 // The container's own JIDOKA_READ_TOKEN is no agents' token: the runner outside

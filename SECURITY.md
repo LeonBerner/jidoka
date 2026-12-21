@@ -520,6 +520,30 @@ The sandbox has these gaps:
 The sandbox protects against accidents, and against an agent that reads local secrets. It does not
 protect against a kernel exploit.
 
+#### The runner in a container
+
+In a Docker or Kubernetes run, `jidoka inside` runs the steps in the container, and the steps run
+as the same user. So these protections keep the run's result from the steps:
+
+- **A signed result.** The connector makes a new key for each run. The runner in the container
+  takes the key and removes it before any step starts. It signs `result.json` with the key. The
+  connector refuses a result that the key did not sign.
+- **A hidden runner.** The runner is the container's first process, and it is not dumpable. A
+  step cannot trace it, kill it, or read its memory, descriptors or environment through `/proc`.
+- **The merge step.** Before a `jidoka merge` step, the runner ends every other process in the
+  container. Then it runs its own `jidoka` with no shell. The step's `PATH` leaves out `bin/` and
+  `scripts/`. So no program that an earlier step wrote or left running gets the hand-off pipe.
+
+These protections have gaps:
+
+- **Control files.** A step can still change the files that later steps read, such as
+  `agents/`, `prompts/`, `scripts/`, `review.json` and `usage.json`. The local sandbox keeps the
+  first three read-only, and a container does not. So an earlier step can change what a later
+  step does, or report less usage. The control plane checks each pull request again before it
+  merges it.
+- **A late write.** A process that a step left running can change `result.json` after the runner
+  writes it. The connector then refuses the result, and the run fails.
+
 #### Kubernetes runners
 
 Each run is a gVisor Job with no service account token. An init container proves that the network

@@ -132,6 +132,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	name := objectName("run-", request.RunID)
 	pod := registered.pod
 	pod.Opening = start.Line()
+	pod.ResultKey = runner.NewResultKey()
 	result, err := c.runJob(runContext, name, pod, timeout, dataDirectory, image)
 	if errors.Is(err, errWarmImage) {
 		start = start.Cold(err.Error())
@@ -192,6 +193,18 @@ func (c Connector) readExchange(ctx context.Context, pod, container, file string
 	return nil
 }
 
+func (c Connector) readResult(ctx context.Context, pod, container string, key runner.ResultKey) (runner.RunResult, error) {
+	body, err := c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", container, "--", "cat", "/exchange/result.json")
+	if err != nil {
+		return runner.RunResult{}, err
+	}
+	result, err := runner.OpenResult(body, key)
+	if err != nil {
+		return result, fmt.Errorf("read sandbox result: %w", err)
+	}
+	return result, nil
+}
+
 func (c Connector) runJob(ctx context.Context, name string, request podRequest, timeout time.Duration, dataDirectory string, image warmImage) (runner.RunResult, error) {
 	var result runner.RunResult
 	pod, err := c.startJob(ctx, name, c.manifest(name, deadline(timeout), image), request)
@@ -203,7 +216,7 @@ func (c Connector) runJob(ctx context.Context, name string, request podRequest, 
 	if err = c.awaitResult(ctx, pod, "agent", events); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
-	if err = c.readExchange(ctx, pod, "agent", "result.json", &result); err != nil {
+	if result, err = c.readResult(ctx, pod, "agent", request.ResultKey); err != nil {
 		return result, err
 	}
 	events.sync(ctx)
