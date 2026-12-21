@@ -30,7 +30,7 @@ func TestARunnerIsGivenSeveralRunsAtOnceOldestFirst(t *testing.T) {
 		if err != nil || given != len(got) {
 			t.Fatalf("gave %d, returned %d, err = %v", len(got), given, err)
 		}
-		// Each run is given once its request is built, so in any order.
+		// The runs arrive in any order.
 		slices.Sort(got)
 		return got
 	}
@@ -41,8 +41,6 @@ func TestARunnerIsGivenSeveralRunsAtOnceOldestFirst(t *testing.T) {
 	}
 }
 
-// A run that is refused fails its job, and the runner still gets the others
-// claimed with it.
 func TestARefusedRunLeavesTheOthersClaimedWithIt(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e)

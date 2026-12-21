@@ -117,8 +117,8 @@ func (r *runnerSession) assign(ctx context.Context) (*runnerv1.RunRequest, error
 	return assigned, err
 }
 
-// assignMany claims up to most runs at once, holds each and gives it to give
-// as soon as it is ready, one at a time, even when it also returns an error.
+// assignMany calls give for each run that it claimed, also when it returns an
+// error.
 func (r *runnerSession) assignMany(ctx context.Context, most int, give func(*runnerv1.RunRequest)) (int, error) {
 	return r.server.engine.AssignMany(ctx, r.name, r.hello, most, func(run *runnerv1.RunRequest) {
 		r.hold(run.RunID, run.JobID)

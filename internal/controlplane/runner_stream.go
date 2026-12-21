@@ -15,17 +15,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// maxAnswering is how many of a runner's messages its stream answers at once.
-// A run has at most one batch of events and one completion unanswered, so this
-// holds back only a runner with more than eight runs reporting at the same
-// moment, and only until an answer is sent.
 const maxAnswering = 16
 
-// connectRunner serves a runner's stream. It opens with the runner's hello
-// and the control plane's welcome. From then on, each Ready is answered with
-// a run as soon as one is queued that the runner can take, a heartbeat, events
-// or a completion as an exchange answers them, and a run the runner holds is
-// stopped with a Cancel as soon as its job changes so that it should stop.
 func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
 	caller := runnerFrom(ctx)
 	first, err := stream.Receive()
@@ -66,9 +57,8 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 			}
 		}
 	}()
-	// Runs are handed out apart from the runner's messages. Each change to any
-	// job is a reason to look for a run, so under a burst of them the looks
-	// follow one another without a break, and the runner's events would wait.
+	// Runs are handed out apart from the runner's messages, so a burst of changes
+	// does not keep the runner's events waiting.
 	runs := &runHandout{server: s, session: session, out: out, token: caller.token, kind: runnerKind(session.hello), readies: make(chan struct{}, 1), nudges: make(chan struct{}, 1), quit: make(chan struct{})}
 	handedOut := make(chan error, 1)
 	go func() { handedOut <- runs.serve(ctx, w) }()
@@ -80,9 +70,8 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 			<-handedOut
 		}
 	}()
-	// A completion can take the control plane a while, so each message is
-	// answered on its own and the stream goes on meanwhile, up to
-	// maxAnswering at once.
+	// Answer each message on its own, because a completion can take a while
+	// and the stream must go on reading.
 	var answering sync.WaitGroup
 	defer answering.Wait()
 	answers := make(chan struct{}, maxAnswering)
@@ -126,26 +115,18 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 	}
 }
 
-// runHandout sends a runner's stream a run for each Ready, and a Cancel for
-// each run it should stop.
 type runHandout struct {
 	server  *Server
 	session *runnerSession
 	out     *runnerStream
 	token   string
-	// kind is the session's runnerKind.
-	kind string
-	// waiting is how many Readies have no run yet. readies holds a signal once
-	// there is a new one.
+	kind    string
 	waiting atomic.Int64
 	readies chan struct{}
-	// nudges holds a signal once a stream that looked asks this one to look in
-	// its place (lookers.go).
-	nudges chan struct{}
-	quit   chan struct{}
+	nudges  chan struct{}
+	quit    chan struct{}
 }
 
-// nudge never blocks.
 func (h *runHandout) nudge() {
 	select {
 	case h.nudges <- struct{}{}:
@@ -153,8 +134,6 @@ func (h *runHandout) nudge() {
 	}
 }
 
-// lookOnChange looks for runs unless maxLookers of the runner's kind already
-// do.
 func (h *runHandout) lookOnChange(ctx context.Context) error {
 	if h.waiting.Load() <= 0 || !h.server.lookers.enter(h) {
 		return nil
@@ -164,7 +143,6 @@ func (h *runHandout) lookOnChange(ctx context.Context) error {
 	return err
 }
 
-// ready never blocks, so the stream goes on reading the runner's messages.
 func (h *runHandout) ready() {
 	h.waiting.Add(1)
 	select {
@@ -173,7 +151,6 @@ func (h *runHandout) ready() {
 	}
 }
 
-// serve returns nil once quit closes, and an error when the stream must end.
 func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 	s, name := h.server, h.session.name
 	backstop := time.NewTicker(s.runnerBackstop)
@@ -198,8 +175,8 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 			if len(jobIDs) == 0 {
 				continue
 			}
-			// A Ready and the backstop always look: a run can also become one the
-			// runner may take with no change, as a retry's backoff ends.
+			// Only a change goes through the lookers. A Ready and the backstop
+			// always look, because a retry's backoff can end with no change.
 			if err := h.lookOnChange(ctx); err != nil {
 				return err
 			}
@@ -224,9 +201,6 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 	}
 }
 
-// assign sends runs until each Ready has one or no queued run is left that the
-// runner can take, claiming as many at once as Readies wait. It claims none
-// once quit closes.
 func (h *runHandout) assign(ctx context.Context) error {
 	for h.waiting.Load() > 0 {
 		select {
@@ -257,14 +231,11 @@ func (h *runHandout) assign(ctx context.Context) error {
 	return nil
 }
 
-// maxClaimed is the most runs a stream claims in one transaction. Their jobs
-// stay locked, and none of them can be sent, until it commits, so a runner
-// with many free slots fills them in a few short claims rather than one long one.
+// maxClaimed stays small, because the claimed jobs stay locked until the claim
+// commits, and the stream can send none of its runs before then.
 const maxClaimed = 8
 
-// stillRunner checks again the token a stream was opened with, so a stream
-// ends once its token is revoked or replaced. A failure to check is no
-// refusal, and the next look checks again.
+// A failure to check is no refusal, and the next look checks again.
 func (s *Server) stillRunner(ctx context.Context, token string) error {
 	_, status, err := s.authenticateRunner(ctx, token)
 	switch {
@@ -276,7 +247,6 @@ func (s *Server) stillRunner(ctx context.Context, token string) error {
 	return connect.NewError(connect.CodePermissionDenied, err)
 }
 
-// runnerStream sends to a runner's stream one message at a time.
 type runnerStream struct {
 	ctx    context.Context
 	stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]

@@ -9,19 +9,13 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// maxLookers is how many streams of runners of one kind look for a run at once
-// on this process because a change woke them.
 const maxLookers = 4
 
-// lookers keeps the streams that a change woke from all looking the queue over
-// at once. Every change wakes every stream that waits for a run, so under a
-// burst of queued runs each would look for each run, though only one can take
-// it, and the looks would fill the database pool the claims need.
-//
-// A stream woken while maxLookers of its kind look skips its look and is noted.
-// Every looker heard the change too, and looks again on its next wake while
-// its runner has a free slot. A looker whose runner has none left wakes a
-// stream it kept from looking, so a run left in the queue still finds one.
+// lookers lets at most maxLookers woken streams of one runner kind look for a
+// run at once. Without the cap, a burst of queued runs wakes every stream, and
+// their looks fill the database pool that the claims need. A skipped stream
+// waits for a looker whose runner is full to nudge it, so a queued run still
+// finds a runner.
 type lookers struct {
 	mu    sync.Mutex
 	kinds map[string]*kindLookers
@@ -32,8 +26,6 @@ type kindLookers struct {
 	skipped map[*runHandout]struct{}
 }
 
-// enter reports whether h may look now. When it may not, h is noted, to be
-// nudged once a looker's runner is full.
 func (l *lookers) enter(h *runHandout) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -54,8 +46,6 @@ func (l *lookers) enter(h *runHandout) bool {
 	return true
 }
 
-// leave ends h's look. When h's runner has no free slot left, a run may still
-// wait, so it nudges a stream it kept from looking.
 func (l *lookers) leave(h *runHandout, full bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -71,7 +61,6 @@ func (l *lookers) leave(h *runHandout, full bool) {
 	}
 }
 
-// forget drops a stream that ended.
 func (l *lookers) forget(h *runHandout) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -80,8 +69,8 @@ func (l *lookers) forget(h *runHandout) {
 	}
 }
 
-// runnerKind is what decides which queued runs a runner may take, as Assign
-// reads it from the runner's hello. Runners of one kind can take the same runs.
+// runnerKind must hold every field of the hello that Assign reads, because
+// runners of one kind must be able to take the same runs.
 func runnerKind(hello runnerv1.Hello) string {
 	labels, harnesses := slices.Sorted(slices.Values(hello.Labels)), slices.Sorted(slices.Values(hello.Harnesses))
 	return strings.Join(labels, ",") + "\x00" + strings.Join(harnesses, ",") + "\x00" + strconv.Itoa(int(hello.Isolation)) + "\x00" + strconv.FormatBool(hello.Probed)

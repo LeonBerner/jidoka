@@ -95,8 +95,6 @@ func TestSQLiteFilesAreReadableOnlyByTheirOwner(t *testing.T) {
 	}
 }
 
-// A burst that uses every connection the pool may open leaves them all idle for
-// the next, rather than closing all but a few (#528).
 func TestPostgresKeepsItsConnectionsBetweenBursts(t *testing.T) {
 	dsn := databasetest.PostgresDSN(t, databasetest.RequirePostgres(t))
 	t.Setenv(database.DatabaseMaxOpenConnsEnv, "4")

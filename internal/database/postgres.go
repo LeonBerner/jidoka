@@ -57,10 +57,8 @@ func openPostgres(dsn string) (*DB, error) {
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 
 	db := stdlib.OpenDB(*cfg)
-	// The pool keeps every connection it may open, so a burst of work reuses the
-	// connections the last one opened, instead of paying a backend process and
-	// a SCRAM handshake for each. ConnMaxIdleTime still closes them once the
-	// process has been quiet for a while.
+	// Keep every connection idle between bursts, because each new one costs a
+	// backend process and a SCRAM handshake (#528).
 	db.SetMaxOpenConns(maxOpen)
 	db.SetMaxIdleConns(maxOpen)
 	db.SetConnMaxIdleTime(defaultPostgresConnMaxIdleTime)
@@ -82,8 +80,8 @@ func openPostgres(dsn string) (*DB, error) {
 	return &DB{sql: db, engine: Postgres, postgres: cfg}, nil
 }
 
-// pgx also tries fallback hosts, which is how sslmode=prefer and allow fall back
-// to no TLS. So every host is checked.
+// requireVerifiedTLS checks the fallback hosts too, because sslmode=prefer and
+// allow use them to fall back to no TLS.
 func requireVerifiedTLS(cfg *pgx.ConnConfig) error {
 	targets := []*pgconn.FallbackConfig{{Host: cfg.Host, TLSConfig: cfg.TLSConfig}}
 	targets = append(targets, cfg.Fallbacks...)

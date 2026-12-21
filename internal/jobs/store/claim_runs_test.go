@@ -9,8 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// claimedJobs claims up to most runs at once and returns their jobs in the
-// order they were claimed.
 func claimedJobs(t *testing.T, store *Store, caps ProjectCaps, most int) []string {
 	t.Helper()
 	claims, err := store.ClaimRuns(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, caps, most)
@@ -55,8 +53,6 @@ func TestClaimingSeveralRunsAtOnceKeepsAProjectsCap(t *testing.T) {
 	}
 }
 
-// A claim counts the places of one project at most, so it never waits for two
-// locks. The runs of another capped project wait for the next claim.
 func TestAClaimTakesThePlacesOfOneProjectAtMost(t *testing.T) {
 	store := openStore(t)
 	first := queuedJob(t, store, "api:1", "owner/one").ID
@@ -72,7 +68,6 @@ func TestAClaimTakesThePlacesOfOneProjectAtMost(t *testing.T) {
 	}
 }
 
-// On PostgreSQL the claims run at once; SQLite runs one at a time.
 func TestBatchClaimsAtOnceTakeEachRunOnceAndKeepTheCap(t *testing.T) {
 	store := openStore(t)
 	const queued, limit = 30, 7
