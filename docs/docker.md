@@ -1,116 +1,58 @@
 # Run Jidoka in one container
 
-One `docker run` starts the control plane and a runner on your machine. Agents work inside the
-container, so they never see your home folder, your files or your logins. You need Docker and
-nothing else: no cluster, and no Docker socket.
+One `docker run` starts the control plane and a runner in one container on your machine. Agents
+work inside the container, so they never see your home folder, your files or your logins. You
+need Docker and nothing else: no cluster, and no Docker socket.
 
-## Start it
+## Start Jidoka
 
-Claude subscribers create a token once with `claude setup-token` and export it as
-`CLAUDE_CODE_OAUTH_TOKEN`. With an API key, pass `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` instead.
+1. Get a credential for the agents. If you have a Claude subscription, run `claude setup-token`
+   once and export the token it prints as `CLAUDE_CODE_OAUTH_TOKEN`.
+2. If you use an API key instead, export `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Pass it with
+   `-e` in place of `-e CLAUDE_CODE_OAUTH_TOKEN` in the next step.
+3. Start the container:
 
-```sh
-docker run -d --name jidoka \
-  -p 127.0.0.1:7331:7331 \
-  -v jidoka-data:/data \
-  -e GH_TOKEN="$(gh auth token)" \
-  -e CLAUDE_CODE_OAUTH_TOKEN \
-  --stop-timeout 90 --restart unless-stopped \
-  ghcr.io/leonberner/jidoka
-```
+   ```sh
+   docker run -d --name jidoka \
+     -p 127.0.0.1:7331:7331 \
+     -v jidoka-data:/data \
+     -e GH_TOKEN="$(gh auth token)" \
+     -e CLAUDE_CODE_OAUTH_TOKEN \
+     --stop-timeout 90 --restart unless-stopped \
+     ghcr.io/leonberner/jidoka
+   ```
 
-The port is published on `127.0.0.1` only, so nothing else on your network reaches it. Create a
-token to sign in with. It prints once:
+   Docker publishes the port on `127.0.0.1` only, so nothing else on your network reaches it.
+4. Create a token to sign in with. The command prints the token once, so copy it:
 
-```sh
-docker exec jidoka jidoka token create me
-```
+   ```sh
+   docker exec jidoka jidoka token create me
+   ```
 
-Open `http://localhost:7331` and sign in. Then set the bot's GitHub login and the repositories
-jobs may work on, as in [Change the configuration](#change-the-configuration), and run:
+5. Open `http://localhost:7331` and sign in with the token.
+6. Set the bot's GitHub login and the repositories that jobs can work on, as in
+   [Change the configuration](#change-the-configuration).
 
-```sh
-docker exec jidoka jidoka reload
-```
+To open Jidoka from your phone or another computer, read
+[Reach Jidoka from another device](remote-access.md#run-it-in-a-container).
 
-To build the image from a checkout instead, run this in the repository and use `jidoka` in place
-of `ghcr.io/leonberner/jidoka`:
+## Build the image yourself
 
-```sh
-docker build -f deploy/docker/Dockerfile -t jidoka .
-```
+1. In a checkout of the repository, build the image:
 
-## What it runs
+   ```sh
+   docker build -f deploy/docker/Dockerfile -t jidoka .
+   ```
 
-The first start runs `jidoka init` in `/data`, with `listen: 0.0.0.0:7331` and
-`public_url: http://localhost:7331`. A request that names any other host gets 421, and a browser
-is sent on to `localhost`, so the DNS rebinding protection stays on. To open it from your phone or
-another computer, put a VPN, tunnel or reverse proxy of your choice in front and set the variables
-below; [Reach Jidoka from another device](remote-access.md) says what it must do.
-
-Every start writes the runner's `runner.yaml` from the container's environment. There is no
-`runner.yaml` to edit.
-
-| Variable | Who gets it | What it does |
-| --- | --- | --- |
-| `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps hold a placeholder for it, scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
-| `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | The runner, each one that is set | The agents' credentials. Steps hold a placeholder, and the runner [fills in the value](credentials.md#keep-keys-out-of-steps) only for `api.anthropic.com`, or `api.openai.com` and `chatgpt.com`. To send one somewhere else, such as a gateway, name it in `JIDOKA_RUNNER_ENV` too, and steps get the value |
-| `JIDOKA_RUNNER_ENV` | Steps, which can read them | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each must be set, or the container stops at start and names the one that is not |
-| `JIDOKA_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol it offers, separated by commas, such as `opencode,gemini`. This image has none, so build one on it that installs them. See [Any agent that speaks ACP](factory.md#any-agent-that-speaks-acp) |
-| `JIDOKA_SLOTS` | The runner | How many runs at once. 2 unless set. See [Slots](#slots) |
-| `JIDOKA_SANDBOX` | The runner | `true` runs each step under bubblewrap as well. It needs three more Docker options. See [The sandbox](#the-sandbox) |
-| `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |
-| `JIDOKA_PUBLIC_URL`, `JIDOKA_TRUSTED_PROXIES`, `JIDOKA_LISTEN`, `JIDOKA_GITHUB_SIGNIN`, `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach it through what runs in front of it and sign in there, in place of `server.public_url`, `server.trusted_proxies`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Jidoka from another device](remote-access.md) |
-| `JIDOKA_PROXY_HEADER`, `JIDOKA_PROXY_MATCH`, `JIDOKA_PROXY_SECRET` | The control plane | Sign people in from a header the proxy in front sets, in place of `auth.proxy.header` and `auth.proxy.match`, with the secret the proxy sends. See [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) |
-
-The control plane never gets the agent credentials or the variables `JIDOKA_RUNNER_ENV` names.
-The runner never gets `JIDOKA_PROXY_SECRET`, and `JIDOKA_RUNNER_ENV` cannot name it.
-
-## Who can read what
-
-| User | UID | Runs | Can read |
-| --- | --- | --- | --- |
-| `jidoka` | 7331 | The control plane, and `docker exec jidoka jidoka ...` | `/data`: the configuration, the factory, the database and every token |
-| `root` | 0 | The runner | Everything, including its token in `/data` |
-| `jidoka-step-1` to `jidoka-step-N`, one for each slot | 2001 to 2000+N | The steps of one run at a time, and every agent they start | Its own run, the system and the programs on its `PATH` |
-
-The container creates the step users when it starts, `jidoka-step-1` to `jidoka-step-N` for
-`JIDOKA_SLOTS=N`. A run takes a step user that no other running run holds, and its steps run as
-that user. Before the run starts and again when it ends, the runner kills every process of that
-user, so nothing a run leaves behind runs beside the next run on that user.
-
-The runner runs as root because it starts each step as a step user, stops it and removes what it
-wrote, and only root can do all three for another user. Starting a step as a step user drops
-every privilege, and no program in the image is setuid, so a step cannot become another user.
-
-A step cannot:
-
-- read `/data`, so it cannot read the configuration, the database or any token, the runner's
-  included;
-- read the environment of the runner or the control plane, or signal either;
-- change the factory in `/data`, which every later run gets its files from;
-- act on another run that goes at the same time: read or change its run, its private `TMPDIR`
-  included, read its environment, or signal or trace its processes.
-
-A step can:
-
-- share the container's network with the other runs and the control plane, reach any host, and
-  reach the control plane's API on `127.0.0.1:7331`, which still asks for a token;
-- connect to the control plane from `127.0.0.1` and from the container's own address, so
-  `JIDOKA_TRUSTED_PROXIES` must name neither ([Trust only your proxy](remote-access.md#trust-only-your-proxy));
-- see every process's command line, and use all of the container's CPU and memory;
-- read a file another run left in `/tmp`, when a tool wrote it there rather than to `TMPDIR`
-  and did not make it private.
-
-Steps share the container while they run. The runner reports isolation `none` (or `process` with
-[the sandbox](#the-sandbox)), because the container holds the control plane and every run, so a
-pipeline with `isolation: container` or stronger does not run here. For repositories you do not
-trust, or for a team, use a [Docker runner](runners.md#docker-runner) with gVisor or a
-[Kubernetes runner](runners.md#kubernetes-runner), which give each run its own container or pod.
+2. In the `docker run` command, write `jidoka` in place of `ghcr.io/leonberner/jidoka`.
 
 ## Change the configuration
 
-`/data` belongs to the control plane's user, so change files through `docker exec` as that user:
+Never open the database from the host while the container runs. File locks do not work across
+the file sharing of Docker Desktop, and the database can be damaged.
+
+`/data` belongs to the control plane's user, so change its files through `docker exec` as that
+user. Copy `config.yaml` out, edit it, copy it back and reload:
 
 ```sh
 docker exec jidoka cat /data/config.yaml > config.yaml
@@ -119,116 +61,213 @@ docker exec -i -u jidoka jidoka sh -c 'cat > /data/config.yaml' < config.yaml
 docker exec jidoka jidoka reload
 ```
 
-You can also add repositories on **Settings → Projects**. `docker exec jidoka jidoka ...` runs
-`jidoka` as `jidoka` in `/data`, so the database and its WAL keep their owner. The binary itself is
-`/usr/local/bin/jidoka`. To check that a step reaches a repository with `GH_TOKEN`, run the
-runner's check as root:
+You can also add repositories on the Settings → Projects page of the web app.
 
-```sh
-docker exec jidoka /usr/local/bin/jidoka runner check --repo owner/name --config /etc/jidoka/runner.yaml
-```
+A bind mount such as `-v "$PWD/jidoka:/data"` works in place of the volume. On Linux its files
+end up owned by UID 7331, so edit them through `docker exec` too.
 
-Keep two things in mind:
+## Check that steps reach a repository
 
-- A bind mount such as `-v "$PWD/jidoka:/data"` works, but on Linux its files end up owned by
-  UID 7331. Edit them through `docker exec` too.
-- Never open the database from the host while the container runs. File locks do not work across
-  Docker Desktop's file sharing, and the database can be damaged.
+1. Run the runner's check as root, with the repository that you want to check:
+
+   ```sh
+   docker exec jidoka /usr/local/bin/jidoka runner check --repo owner/name --config /etc/jidoka/runner.yaml
+   ```
+
+   The check uses `GH_TOKEN`, as a step does.
+
+## Turn on the sandbox
+
+On Linux, a local runner can run each step under bubblewrap, which hides everything but the
+step's own run. In a container, bubblewrap needs three `docker run` options. The options turn off
+the system call filter of Docker, its AppArmor profile and its masked `/proc` for the whole
+container. A step then has more of your machine's kernel to attack. In return, each run inside
+the container gets a wall around it. [Why the sandbox is off](#why-the-sandbox-is-off) gives the
+measurements.
+
+1. If the volume ran without the sandbox, remove the runner's token. The next start makes a
+   new one:
+
+   ```sh
+   docker exec jidoka rm /data/.jidoka/runner.token
+   ```
+
+2. Stop and remove the old container, as in [Upgrade Jidoka](#upgrade-jidoka).
+3. Start the container with the three options and `JIDOKA_SANDBOX=true`:
+
+   ```sh
+   docker run -d --name jidoka \
+     -p 127.0.0.1:7331:7331 \
+     -v jidoka-data:/data \
+     -e GH_TOKEN="$(gh auth token)" \
+     -e CLAUDE_CODE_OAUTH_TOKEN \
+     -e JIDOKA_SANDBOX=true \
+     --security-opt seccomp=unconfined \
+     --security-opt apparmor=unconfined \
+     --security-opt systempaths=unconfined \
+     --stop-timeout 90 --restart unless-stopped \
+     ghcr.io/leonberner/jidoka
+   ```
+
+4. Open the Runners page. It shows the runner as `local (bubblewrap)`, with `process` isolation.
+
+A sandboxed step finds no `/data` at all. [Sandboxing local runs](sandbox.md) lists what a
+sandboxed step can read and write.
+
+## Upgrade Jidoka
+
+1. Pull the new image, and stop and remove the old container:
+
+   ```sh
+   docker pull ghcr.io/leonberner/jidoka
+   docker stop jidoka && docker rm jidoka
+   ```
+
+2. Run the `docker run` command again. The new container uses the same volume.
+
+Stop the container before you remove it. After `docker rm -f`, which kills it, the next control
+plane waits about 30 seconds for the old one's leader lease to run out. Until then it hands out
+no runs.
+
+## Environment variables
+
+The first start of the container writes the configuration. After that, every start writes the
+runner's `runner.yaml` from the container's environment, so there is no `runner.yaml` to edit.
+
+| Variable | Who gets it | What it does |
+| --- | --- | --- |
+| `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps hold a placeholder for it, scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
+| `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | The runner, each one that is set | The agents' credentials. Steps hold a placeholder. The runner [fills in the value](credentials.md#keep-keys-out-of-steps) only for `api.anthropic.com`, or for `api.openai.com` and `chatgpt.com`. To send one to another host, such as a gateway, name it in `JIDOKA_RUNNER_ENV` too. Steps then get the value |
+| `JIDOKA_RUNNER_ENV` | Steps, which can read them | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each one must be set. If one is not set, the container stops at start and names it |
+| `JIDOKA_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol that the runner offers, separated by commas, such as `opencode,gemini`. This image has none, so build an image on it that installs them. See [Any agent that speaks ACP](agents-and-skills.md#run-any-agent-that-speaks-acp) |
+| `JIDOKA_SLOTS` | The runner | How many runs at once. The default is 2. See [Slots](#slots) |
+| `JIDOKA_SANDBOX` | The runner | `true` also runs each step under bubblewrap. It needs three more Docker options. See [Turn on the sandbox](#turn-on-the-sandbox) |
+| `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |
+| `JIDOKA_PUBLIC_URL`, `JIDOKA_TRUSTED_PROXIES`, `JIDOKA_LISTEN`, `JIDOKA_GITHUB_SIGNIN`, `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach the control plane through what runs in front of it, and how they sign in. They take the place of `server.public_url`, `server.trusted_proxies`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Jidoka from another device](remote-access.md) |
+| `JIDOKA_PROXY_HEADER`, `JIDOKA_PROXY_MATCH`, `JIDOKA_PROXY_SECRET` | The control plane | Sign people in from a header that the proxy in front sets, with the secret that the proxy sends. They take the place of `auth.proxy.header` and `auth.proxy.match`. See [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) |
+
+The control plane never gets the agent credentials or the variables that `JIDOKA_RUNNER_ENV`
+names. The runner never gets `JIDOKA_PROXY_SECRET`, and `JIDOKA_RUNNER_ENV` cannot name it.
+
+## Users in the container
+
+| User | UID | Runs | Can read |
+| --- | --- | --- | --- |
+| `jidoka` | 7331 | The control plane, and `docker exec jidoka jidoka ...` | `/data`: the configuration, the factory, the database and every token |
+| `root` | 0 | The runner | Everything, including its token in `/data` |
+| `jidoka-step-1` to `jidoka-step-N`, one for each slot | 2001 to 2000+N | The steps of one run at a time, and every agent that they start | Its own run, the system and the programs on its `PATH` |
+
+`docker exec jidoka jidoka ...` runs `jidoka` as the user `jidoka` in `/data`, so the database
+and its WAL keep their owner. The binary itself is `/usr/local/bin/jidoka`.
 
 ## Slots
 
-Each job that opens a pull request takes two runs, one after the other: the implement run and the
-[merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md). A job holds one slot at a
-time, and the runner takes queued runs in the order they were queued. With one slot, a job's merge
-gate run waits behind every run queued before it, such as another job's implement run. With two,
-two jobs never wait on each other. So `JIDOKA_SLOTS` is 2 unless you set it.
+`JIDOKA_SLOTS` sets how many runs the runner takes at once. The default is 2. Each slot runs an
+agent and whatever the agent builds, so raise `JIDOKA_SLOTS` only on a machine with room for more.
 
-Measured in this image with two jobs queued together. Each job ran two runs of 20 seconds, split
-by a gate that was approved the moment it was reached, as a merge gate run is queued the moment its
-implement run ends:
+Measured in this image with two jobs queued together. Each job ran two runs of 20 seconds, with a
+gate between them that was approved the moment the job reached it. A merge gate run is queued in
+the same way, the moment its implement run ends.
 
 | `JIDOKA_SLOTS` | The later first run waited | Each second run waited | First run's start to last run's end |
 | --- | --- | --- | --- |
 | 2 | 0 s | 1 s | 42 s |
 | 1 | 20 s, for the other job's first run | 19 s and 21 s, for the other job's run | 81 s |
 
-Each slot runs an agent and whatever it builds, so raise `JIDOKA_SLOTS` only on a machine with room
-for more.
+## How it works
 
-## The sandbox
+### What the container runs
 
-On Linux, a local runner can run each step under bubblewrap, which hides everything but the step's
-own run. Docker's default security settings stop bubblewrap: it needs user namespaces, which
-Docker's seccomp profile refuses, and a fresh `/proc`, which Docker's AppArmor profile and its
-masked paths refuse. Measured with Docker 29.5 on Ubuntu 24.04 (kernel 6.8, AppArmor on), running
-the runner's own bubblewrap check as UID 1000:
+The first start runs `jidoka init` in `/data`, with `listen: 0.0.0.0:7331` and
+`public_url: http://localhost:7331`. A request that names any other host gets 421. A browser goes
+on to `localhost` instead, so the protection against DNS rebinding stays on.
+
+The control plane runs as `jidoka` and the runner runs as root. If either process exits on its
+own, the container stops the other and exits. The restart policy then starts both again.
+
+### Why two slots
+
+Each job that opens a pull request takes two runs, one after the other. They are the implement
+run and the [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md). A job holds
+one slot at a time, and the runner takes queued runs in the order that they were queued. With one
+slot, a job's merge gate run waits behind every run queued before it, such as another job's
+implement run. With two slots, two jobs never wait on each other, so the default is 2.
+
+### Step users
+
+The container creates the step users when it starts: `jidoka-step-1` to `jidoka-step-N` for
+`JIDOKA_SLOTS=N`. A run takes a step user that no other running run holds, and its steps run as
+that user. The runner kills every process of that user before the run starts and again when it
+ends. Nothing that a run leaves behind then runs beside the next run on that user.
+
+The runner runs as root because it starts each step as a step user, stops it and removes what it
+wrote. Only root can do all three for another user. Starting a step as a step user drops every
+privilege. No program in the image is setuid, so a step cannot become another user.
+
+### What a step can reach
+
+A step cannot:
+
+- read `/data`, so it cannot read the configuration, the database or any token, the runner's
+  token included
+- read the environment of the runner or the control plane, or signal either of them
+- change the factory in `/data`, from which every later run gets its files
+- read or change another run that goes at the same time, its private `TMPDIR` included
+- read the environment of another run, or signal or trace its processes
+
+A step can:
+
+- share the container's network with the other runs and the control plane, and reach any host
+- reach the control plane's API on `127.0.0.1:7331`, which still asks for a token
+- connect to the control plane from `127.0.0.1` and from the container's own address, so
+  `JIDOKA_TRUSTED_PROXIES` must name neither
+  ([Trust only your proxy](remote-access.md#trust-only-your-proxy))
+- see the command line of every process, and use all of the container's CPU and memory
+- read a file that another run left in `/tmp`, when a tool wrote it there and not to `TMPDIR`,
+  and did not make it private
+
+### Why the sandbox is off
+
+The default security settings of Docker stop bubblewrap. Bubblewrap needs user namespaces, which
+the seccomp profile of Docker refuses. It also needs a fresh `/proc`, which the AppArmor profile
+and the masked paths of Docker refuse. The table shows each set of options, measured with
+Docker 29.5 on Ubuntu 24.04 (kernel 6.8, AppArmor on). The runner ran its own bubblewrap check as
+UID 1000.
 
 | `docker run` options | bubblewrap |
 | --- | --- |
-| none | No permissions to create new namespace |
-| `--security-opt seccomp=unconfined` | Failed to make / slave: Permission denied |
-| `--security-opt seccomp=unconfined --security-opt apparmor=unconfined` | Can't mount proc on /newroot/proc: Operation not permitted |
-| `--security-opt seccomp=unconfined --security-opt systempaths=unconfined` | Failed to make / slave: Permission denied |
+| none | `No permissions to create new namespace` |
+| `--security-opt seccomp=unconfined` | `Failed to make / slave: Permission denied` |
+| `--security-opt seccomp=unconfined --security-opt apparmor=unconfined` | `Can't mount proc on /newroot/proc: Operation not permitted` |
+| `--security-opt seccomp=unconfined --security-opt systempaths=unconfined` | `Failed to make / slave: Permission denied` |
 | `--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined` | Works |
-| `--cap-add SYS_ADMIN --security-opt apparmor=unconfined --security-opt systempaths=unconfined` | pivot_root: Operation not permitted |
+| `--cap-add SYS_ADMIN --security-opt apparmor=unconfined --security-opt systempaths=unconfined` | `pivot_root: Operation not permitted` |
 | `--privileged` | Works |
 
-So steps run without the sandbox unless you turn it on, and the separate users above keep them
-from `/data` and the runner's token. The three options that let bubblewrap work turn off Docker's
-system call filter, its AppArmor profile and its masked `/proc` for the whole container. A step
-then has more of your machine's kernel to attack, in return for a wall between runs inside the
-container. To make that trade, add the options and `JIDOKA_SANDBOX=true`:
+Steps therefore run without the sandbox unless you turn it on. The separate users still keep them
+away from `/data` and the runner's token.
 
-```sh
-docker run -d --name jidoka \
-  -p 127.0.0.1:7331:7331 \
-  -v jidoka-data:/data \
-  -e GH_TOKEN="$(gh auth token)" \
-  -e CLAUDE_CODE_OAUTH_TOKEN \
-  -e JIDOKA_SANDBOX=true \
-  --security-opt seccomp=unconfined \
-  --security-opt apparmor=unconfined \
-  --security-opt systempaths=unconfined \
-  --stop-timeout 90 --restart unless-stopped \
-  ghcr.io/leonberner/jidoka
-```
+A runner's first contact sets the strongest isolation that its token can claim. The control
+plane refuses a runner that started without the sandbox and comes back with it. For that reason
+you remove the token before you turn the sandbox on.
 
-The Runners page then shows the runner as `local (bubblewrap)`, with `process` isolation, and a
-step finds no `/data` at all. If bubblewrap cannot run, the runner refuses to start, the container
-stops, and `docker logs jidoka` says why. [Sandboxing local runs](runners.md#sandboxing-local-runs)
-lists what a sandboxed step can read and write.
-
-A runner's first contact sets the strongest isolation its token may claim, so a runner that
-started without the sandbox is refused when it comes back with it. To turn the sandbox on for a
-volume that has run without it, remove the runner's token before you start the new container. The
-next start makes a new one:
-
-```sh
-docker exec jidoka rm /data/.jidoka/runner.token
-```
-
-## Stop, restart and upgrade
+### Stop and restart
 
 `docker stop jidoka` stops the runner first, which stops its steps, and then the control plane.
-With a run going it took one second here. `--stop-timeout 90` leaves room before Docker kills what
-is left. A run that was going is marked interrupted when the container starts again, and its job
-starts again from the first step.
+With a run in progress, the stop took one second in a test. `--stop-timeout 90` leaves room
+before Docker kills what is left. When the container starts again, Jidoka marks a run that was in
+progress as interrupted. Its job starts again from the first step.
 
-If either process exits on its own, the other is stopped and the container exits. The restart
-policy then starts both again.
+## Limits
 
-Stop the container before you remove it. After `docker rm -f`, which kills it, the next control
-plane waits about 30 seconds for the old one's leader lease to run out before it hands out runs.
-To upgrade, pull the new image and start a new container on the same volume:
+The runner reports isolation `none`, or `process` with the sandbox, because the container holds
+the control plane and every run. Steps share the container while they run. A pipeline with
+`isolation: container` or stronger does not run here. For repositories that you do not trust, or
+for a team, use a [Docker runner](runners.md#add-a-docker-runner) with gVisor or a
+[Kubernetes runner](runners.md#add-a-kubernetes-runner). They give each run its own container or pod.
 
-```sh
-docker pull ghcr.io/leonberner/jidoka
-docker stop jidoka && docker rm jidoka
-```
-
-Then run the `docker run` command again.
-
-## Compared with the other ways to run Jidoka
+If bubblewrap cannot run with `JIDOKA_SANDBOX=true`, the runner refuses to start and the
+container stops. `docker logs jidoka` says why.
 
 | Compared with | One container gains | One container gives up |
 | --- | --- | --- |

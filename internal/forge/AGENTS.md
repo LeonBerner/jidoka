@@ -1,106 +1,134 @@
 # internal/forge
 
-The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
+This module is the port to the code hosts that Jidoka works on, with its GitHub and Forgejo
+adapters.
 
 ## Owns
 
-- `internal/forge`: the `Forge`, `Step` and `Pull` ports, `RepoRef`, and the neutral pull
-  request, check, merge and error states.
-- `internal/forge/github`: GitHub, driven through `gh` by its `internal/ghclient`, and GitHub's
-  issues as a label tracker (`NewIssues`).
-- `internal/forge/forgejo`: a Forgejo server through its REST API, and its issues as a label
-  tracker (`NewIssues`).
-- `internal/forge/labeltracker`: the `tracker.Tracker` of a forge's issues handed to Jidoka by a
-  label, written once over the `Host` port each adapter fills
+- **The port.** `internal/forge` holds the `Forge`, `Step` and `Pull` ports and `RepoRef`. It also
+  holds the neutral states of a pull request, a check, a merge and an error.
+- **GitHub.** `internal/forge/github` drives GitHub through `gh`, by its `internal/ghclient`. It
+  also reads the issues of GitHub as a label tracker (`NewIssues`).
+- **Forgejo.** `internal/forge/forgejo` drives a Forgejo server through its REST API. It also
+  reads the issues of Forgejo as a label tracker (`NewIssues`).
+- **The label tracker.** `internal/forge/labeltracker` is the `tracker.Tracker` of the issues
+  that a person hands to Jidoka with a label on a forge. It is written once, over the `Host`
+  port that each adapter fills
   ([ADR 0021](../../docs/adr/0021-one-label-tracker-for-forge-issues.md)).
-- `internal/forge/forgetest`: an in-memory forge for tests, which serves github.com, and
-  `Contract`, the cases every adapter passes through a `Host` that seeds and reads its fake.
-  The in-memory forge does not run them: it answers from hooks and values a test sets.
+- **The test forge.** `internal/forge/forgetest` holds an in-memory forge for tests, which serves
+  github.com. It also holds `Contract`: the cases that every adapter passes, through a `Host`
+  that seeds and reads its fake. The in-memory forge does not run the cases, because it answers
+  from hooks and values that a test sets.
 
 ## Invariants
 
+### Adapters
+
 - Every adapter passes `forgetest.Contract` on its fake, in its `TestContract`. What every forge
-  does is a case there, and an adapter's own tests check only what its host does its own way.
-- Only an adapter reads a host's states and error text. It maps states to the `forge` ones and
-  wraps each failure with `forge.Classify`. Callers ask `forge.IsTransient`, `IsNotFound` and
-  the like, never the message.
-- `RepoRef.String` parses back to the same `RepoRef`: `owner/name` on github.com,
-  `host/owner/name` elsewhere. Jobs, config and source keys store that form.
-- `Merge` merges only while the pull request's head is the head it was given. `PullDiff` returns
-  the whole diff or an error, never a truncated diff. Both adapters read at most 8 MiB, and a diff
-  over that leaves the pull request open for a person
-  (`TestPullDiffOverTheLimitIsAPermanentError`, `TestPullDiffReadsThePullRequestsDiffWhole`).
-- `Close` closes a pull request only while it is open and then deletes its branch, so a second
-  call is no error. It never touches a merged pull request or a fork's branch (contract case
-  `CloseClosesThePullRequestAndDeletesItsBranchOnce`).
-- `UpdateBranch` merges the base into the branch and never rebases it, so the new head's
-  parents are the old head and a commit on the base, which `ship` checks before it merges
-  (contract case `ParentsAndOnBaseReadTheRepositorysCommits`).
-- `Blobs` reads every path's blob ID at the one commit it names, and leaves out a path with no
-  file there; `File` answers `ErrNoFile` for one (contract case
-  `BlobsAndFileReadTheRepositorysCommits`).
-- `CheckOutput` is raw: neither masked nor cut to a prompt's size, and the change's own code may have
-  written it. Only `ship.QuoteCheckOutput` puts it in a prompt. A forge that has nothing answers
-  `ErrNoCheckOutput`, and any other error comes with the part that was read (contract case
-  `CheckOutputReadsTheLogOfAFailedCheck`, `TestCheckOutputKeepsTheAnnotationsWhenTheLogIsGone`).
-- `RerunCheck` runs a check again at the same head and changes no code. A forge, or a check, it
-  cannot run again answers `ErrCannotRerun` (contract case
-  `RerunCheckRunsAFailedCheckAgainOrSaysItCannot`). GitHub runs only its own Actions jobs again,
-  with a token made for that call alone with `githubapp.RerunPermissions`, which no run's token has.
-  Forgejo cannot.
-- A GitHub Actions log does not say which step a line is from, so `stepLines` goes by the step's times
-  (`TestCheckOutputOfAnActionsJobIsItsFailedSteps`). `gh` prints a log with colors only with
-  `--allow-escape-sequences`, which older versions do not know.
-- Every comment Jidoka posts, through a `Forge`, a `Step` or a tracker, ends with `forge.Marker`,
-  so its own comments never read as a person's, whichever account posted them
-  (`CommentsAndLabelsGoOnThePullRequest`).
-- A `ReviewComment` has an `ID` of its own across the forge's kinds of text. Compare `PostedAt`,
-  not `At`, to tell what is new: a comment in a draft review is written up to days before its
-  review is submitted and anyone can read it. Forgejo's `submitted_at` is when the review was
-  started, so its adapter reads `updated_at`, and it keeps other people's replies in the review
-  they answer (`TestReviewCommentsReadForgejosReviewsAsTheyWerePosted`).
-- `PR.UpdatedAt` moves with every text `ReviewComments` reads, on GitHub and on Forgejo.
-- `ReviewComments` and `PullCommits` read every page, oldest first, and set `Bot` for a bot's
-  account (contract cases `ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst` and
-  `PullCommitsNameTheirAuthors`).
-- An account is followed by its ID, so a rename keeps it (`AccountByID`). A login or ID that
-  could change the path an adapter asks for names no account (`ValidLogin`, `ValidAccountID`),
-  and only the forge's answer that it has no such account is `ErrNoAccount` (contract case
-  `AccountByIDFollowsARename`). GitHub's lookups name no repository, so they run on the
-  process's own `gh` credentials, not an installation token.
-- `Permission` is the account's, by its ID: an answer about another account, which has the login
-  now, is never used (contract case `PermissionIsTheAccountsAndNotTheLogins`). It is remembered
-  for at most five minutes, none for seconds, and a failure never, so a forge that fails leaves
-  an error and not the last answer (`TestAFailingForgeGivesNoPermission`). Each replica remembers
-  its own.
-- `Reads` is for showing and never for writing: its answer stands for an hour, a no too, and for two
-  while the forge fails with something that may pass (`TestReadsKeepsItsAnswerThroughAShortOutage`). On a
-  public repository it asks only whether the account exists. Callers at once share one question
-  (`TestReadsAtOnceAskOnce`).
-- `Credit` names an account by its login now and the forge's no-reply address, never the person's own.
-  Forgejo shows a signed-in caller the real address, so its adapter asks for the profile without the
-  token (contract case `CreditIsTheLoginNowAndNeverTheirOwnAddress`).
-- `UnmetRules` never counts an approval by the starter it is given, and wants at least one by someone
-  else wherever reviews are required (`NeedsOtherApproval`). It cannot tell whether a code owner rule
-  was met by the starter alone.
-- GitHub's `read` is what anyone has on a public repository. Decide on `permission`, never on
-  `role_name`, which may be a custom role's.
-- Forgejo's bot is no admin, so its adapter never asks for `/collaborators/{login}/permission`,
-  which only an admin may. Whoever issues can be assigned to may write code, less the members of
-  teams that explain it otherwise (`TestPermissionToWriteIsToWriteCode`). A team it needs and
-  cannot see into is an error that names it
-  (`TestPermissionFailsWhileATeamThatMattersIsHidden`).
-- `ghclient` runs `gh` with no shell and redacts tokens from its errors
+  does is a case there. An adapter's own tests check only what its host does in its own way.
+- Only an adapter reads the states and the error text of a host. It maps states to the `forge`
+  states, and wraps each failure with `forge.Classify`. Callers ask `forge.IsTransient`,
+  `IsNotFound` and the like, never the message.
+- `ghclient` runs `gh` with no shell, and redacts tokens from its errors
   (`TestErrorsAreClassifiedAndRedacted`).
-- The label tracker decides; a `Host` only reads and writes its forge's issues. Who put
-  a label on is the last label event by account ID, and is empty whenever that is not certain
-  (`TestAssignmentsSayWhoLastPutEachLabelOn`). A claim or a status the host does not take is
-  logged once, never an error (`TestStartLogsOnceWhatTheHostDoesNotTake`).
-- The Forgejo adapter reads a list until a page comes back empty, so a server that holds fewer
-  items to a page than Jidoka asks for never cuts a list short, and a timeline longer than it
-  reads fails closed (`TestForgejoIssuesReadTheWholeTimelineInShortPages`).
-- Forgejo's timeline shows a label by its current name, so the Forgejo tracker matches label
-  events by label ID, and a label put on before it took its current name counts for no one
+- `RepoRef.String` parses back to the same `RepoRef`: `owner/name` on github.com, and
+  `host/owner/name` elsewhere. Jobs, config and source keys store that form.
+
+### Pull requests and merges
+
+- `Merge` merges only while the head of the pull request is the head that it was given.
+- `PullDiff` returns the whole diff or an error, never a diff that is cut short. Both adapters
+  read at most 8 MiB. A diff over that size leaves the pull request open for a person
+  (`TestPullDiffOverTheLimitIsAPermanentError`, `TestPullDiffReadsThePullRequestsDiffWhole`).
+- `Close` closes a pull request only while it is open, and then deletes its branch. A second call
+  is therefore no error. `Close` never touches a merged pull request or the branch of a fork
+  (contract case `CloseClosesThePullRequestAndDeletesItsBranchOnce`).
+- `UpdateBranch` merges the base into the branch and never rebases it. The parents of the new head
+  are therefore the old head and a commit on the base. `ship` checks this before it merges
+  (contract case `ParentsAndOnBaseReadTheRepositorysCommits`).
+- `Blobs` reads the blob ID of every path at the one commit that it names. It leaves out a path
+  with no file there, and `File` answers `ErrNoFile` for such a path (contract case
+  `BlobsAndFileReadTheRepositorysCommits`).
+
+### Checks
+
+- `CheckOutput` is raw. It is not masked, it is not cut to the size of a prompt, and it can come
+  from the code of the change. Only `ship.QuoteCheckOutput` puts it in a prompt.
+- A forge that has no check output answers `ErrNoCheckOutput`. Any other error comes with the part
+  that the adapter read (contract case `CheckOutputReadsTheLogOfAFailedCheck`,
+  `TestCheckOutputKeepsTheAnnotationsWhenTheLogIsGone`).
+- A GitHub Actions log does not say which step a line is from, so `stepLines` goes by the times
+  of the steps (`TestCheckOutputOfAnActionsJobIsItsFailedSteps`). `gh` prints a log with colors
+  only with `--allow-escape-sequences`, which older versions do not know.
+- `RerunCheck` runs a check again at the same head, and changes no code. A forge or a check that
+  it cannot run again answers `ErrCannotRerun` (contract case
+  `RerunCheckRunsAFailedCheckAgainOrSaysItCannot`).
+- GitHub runs only its own Actions jobs again. It uses a token made for that call alone, with
+  `githubapp.RerunPermissions`, which the token of no run has. Forgejo cannot run a check again.
+
+### Comments and reviews
+
+- Every comment that Jidoka posts ends with `forge.Marker`, through a `Forge`, a `Step` or a
+  tracker. Its own comments therefore never read as the comments of a person, whichever account
+  posted them (`CommentsAndLabelsGoOnThePullRequest`).
+- A `ReviewComment` has an `ID` of its own across the kinds of text of the forge.
+- Compare `PostedAt`, not `At`, to tell what is new. A person can write a comment in a draft
+  review days before they submit the review and anyone can read it.
+- The `submitted_at` of Forgejo is when the review started, so its adapter reads `updated_at`.
+  The adapter keeps the replies of other people in the review that they answer
+  (`TestReviewCommentsReadForgejosReviewsAsTheyWerePosted`).
+- `PR.UpdatedAt` moves with every text that `ReviewComments` reads, on GitHub and on Forgejo.
+- `ReviewComments` and `PullCommits` read every page, oldest first. They set `Bot` for the account
+  of a bot (contract cases `ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst` and
+  `PullCommitsNameTheirAuthors`).
+
+### Accounts and permissions
+
+- Jidoka follows an account by its ID, so a rename keeps it (`AccountByID`).
+- A login or an ID that could change the path that an adapter asks for names no account
+  (`ValidLogin`, `ValidAccountID`). Only the answer of the forge that it has no such account is
+  `ErrNoAccount` (contract case `AccountByIDFollowsARename`).
+- The lookups of GitHub name no repository, so they run on the process's own `gh`
+  credentials, not on an installation token.
+- `Permission` is the permission of the account, by its ID. Jidoka never uses an answer about
+  another account that has the login now (contract case
+  `PermissionIsTheAccountsAndNotTheLogins`).
+- Jidoka remembers a `Permission` answer for at most five minutes, an answer of none for seconds,
+  and a failure never. A forge that fails therefore leaves an error and not the last answer
+  (`TestAFailingForgeGivesNoPermission`). Each replica remembers its own answers.
+- `Reads` is for showing, and never for writing. Its answer stands for an hour, and a no stands
+  for an hour too. While the forge fails with an error that can pass, the answer stands for two
+  hours (`TestReadsKeepsItsAnswerThroughAShortOutage`).
+- On a public repository, `Reads` asks only whether the account exists. Callers that ask at the
+  same time share one question (`TestReadsAtOnceAskOnce`).
+- `Credit` names an account by its login now and the no-reply address of the forge, never the
+  person's own address. Forgejo shows the real address to a caller who is signed in, so its
+  adapter asks for the profile without the token (contract case
+  `CreditIsTheLoginNowAndNeverTheirOwnAddress`).
+- `UnmetRules` never counts an approval by the starter that it is given. It wants at least one
+  approval by someone else wherever reviews are required (`NeedsOtherApproval`). It cannot tell
+  whether the starter alone met a code owner rule.
+- The `read` of GitHub is what anyone has on a public repository. Decide on `permission`, never on
+  `role_name`, which can be the name of a custom role.
+- The bot of Forgejo is no admin. Its adapter therefore never asks for
+  `/collaborators/{login}/permission`, which only an admin can ask for.
+- On Forgejo, whoever can be assigned issues can write code, except the members of teams that
+  say otherwise (`TestPermissionToWriteIsToWriteCode`). A team that the adapter needs and cannot
+  see into is an error that names the team
+  (`TestPermissionFailsWhileATeamThatMattersIsHidden`).
+
+### The label tracker
+
+- The label tracker decides. A `Host` only reads and writes the issues of its forge.
+- Who put a label on is the last label event, by account ID. It is empty whenever that is not
+  certain (`TestAssignmentsSayWhoLastPutEachLabelOn`).
+- The tracker logs once a claim or a status that the host does not take. It never returns an
+  error for it (`TestStartLogsOnceWhatTheHostDoesNotTake`).
+- The Forgejo adapter reads a list until a page comes back empty. A server that holds fewer items
+  on a page than Jidoka asks for therefore never cuts a list short. A timeline longer than the
+  adapter reads fails closed (`TestForgejoIssuesReadTheWholeTimelineInShortPages`).
+- The timeline of Forgejo shows a label by its current name, so the Forgejo tracker matches label
+  events by label ID. A label that was put on before it took its current name counts for no one
   under that name (`TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn`).
 
 ## Tests
@@ -112,5 +140,5 @@ The port to the code hosts Jidoka works on, and its GitHub and Forgejo adapters.
 - `go test ./internal/forge/github/internal/ghclient` (contract, on fakegh)
 - `go test ./internal/forge/forgejo` (contract, on [fakeforgejo](../fakeforgejo/AGENTS.md)). Its
   `TestContract` runs the Forge contract too.
-- The contract's cases and the step tests make commits and set `GIT_CONFIG_GLOBAL=/dev/null`
-  themselves.
+- The cases of the contract and the step tests make commits. They set
+  `GIT_CONFIG_GLOBAL=/dev/null` themselves.

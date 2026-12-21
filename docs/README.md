@@ -1,50 +1,75 @@
 # Documentation
 
-Start with the [quick start](../README.md#quick-start).
+Each page covers one topic. It says what the thing is, then how to set it up, then the reference,
+then how it works. To run a first job, start with the [quick start](../README.md#quick-start).
 
-## Use Jidoka
+## Install and run Jidoka
 
-| Guide | Use it to |
+| Page | Use it to |
 | --- | --- |
-| [Run API](run-api.md) | Start and follow jobs from any system |
-| [MCP](mcp.md) | Let a bot run and watch jobs over Model Context Protocol |
-| [GitHub Issues](github-issues.md) | Start a job by labeling a GitHub issue |
-| [Linear](linear.md) | Start a job by assigning a Linear issue to Jidoka |
-| [Issue trackers](trackers.md) | Choose a pipeline per issue, and see how replies and polling work in every tracker |
-| [Factory files](factory.md) | Write pipelines and agents, and configure gates, triggers, retries, the merge gate, formal checks, PR Steward, and automations |
-| [Pipeline recipes](pipelines.md) | Copy pipelines for cross-model review, approval gates, deploys, inputs, and observe mode |
-| [Home repositories](home-repository.md) | Share instructions, skills and docs across repositories, and turn one request into a pull request in each repository it touches |
-| [Merge policies](merge-policies.md) | Configure risk-based auto-merge and starter policies |
-| [Evals](configuration.md#trying-a-factory-change-on-past-jobs) | Replay past jobs with a changed prompt, model, or pipeline, and compare the results |
-
-## Run it
-
-| Guide | Use it to |
-| --- | --- |
-| [Configuration](configuration.md) | Look up every setting, including live reload, webhooks, and PR Steward |
-| [Runners](runners.md) | Add local runners (with the sandbox on macOS and Linux), Docker runners (with optional gVisor), and Kubernetes runners |
-| [Credentials](credentials.md) | Choose the credentials that steps get |
-| [GitHub App](github-app.md) | Give each run a short-lived token for its own repository |
-| [Forgejo](forgejo.md) | Work on repositories on a Forgejo server, such as Codeberg, and start jobs from its issues |
-| [Job traces](configuration.md#job-traces) | Send each job to an OpenTelemetry collector as one trace |
-| [Job events](configuration.md#exporting-a-jobs-events) | Export a job's event log as JSON lines, and rebuild the job tables from the log |
-| [Reach Jidoka from another device](remote-access.md) | Open the web app from your phone or another computer through a VPN, tunnel or reverse proxy of your choice |
-| [Docker](docker.md) | Run the control plane and a runner in one container, so agents never see your home folder or logins |
 | [VM deployment](vm-deployment.md) | Run the control plane and a runner on a VM |
-| [GKE releases](local-factory/continuous-deployment.md) | Release new images to a GKE cluster with a backup first |
-| [Service level objectives](slo.md) | See how fast the control plane claims runs and delivers events at scale, and run the load harness |
-| [Architecture](../ARCHITECTURE.md) | See how the pieces fit |
-| [Security](../SECURITY.md) | Understand what a step can do |
+| [Docker](docker.md) | Run the control plane and a runner in one container |
+| [Runners](runners.md) | Add a local, Docker or Kubernetes runner, and choose the jobs that it takes |
+| [Sandbox and isolation](sandbox.md) | Limit what a step can read, write and reach |
+| [Warm workspaces](warm-workspaces.md) | Start runs from a workspace that is already set up |
+| [Credentials](credentials.md) | Choose the keys and tokens that steps get, and keep them out of steps |
+| [Reach Jidoka from another device](remote-access.md) | Open the web app through a VPN, a tunnel or a reverse proxy |
+| [People and tokens](people.md) | Invite people, set their roles and make API tokens |
+| [Configuration](configuration.md) | Look up every setting of `config.yaml` and `runner.yaml` |
+| [Monitoring](monitoring.md) | Send job traces, scrape metrics, and export a job's events |
+| [GKE releases](local-factory/continuous-deployment.md) | Release new images to a GKE cluster, with a backup first |
 
-## Build it
+## Connect a forge and a tracker
 
-| Guide | Use it to |
+| Page | Use it to |
+| --- | --- |
+| [GitHub App](github-app.md) | Give each run a short-lived token for its own repository |
+| [Forgejo](forgejo.md) | Work on repositories on a Forgejo server, such as Codeberg |
+| [GitHub Issues](github-issues.md) | Start a job when someone labels a GitHub issue |
+| [Linear](linear.md) | Start a job when someone hands a Linear issue to Jidoka |
+| [Issue trackers](trackers.md) | Choose a pipeline per issue, and see what every tracker does |
+| [Home repositories](home-repository.md) | Share a factory across repositories, and turn one request into work in each of them |
+
+## Build the factory
+
+| Page | Use it to |
+| --- | --- |
+| [Factory](factory.md) | Check, reload and upgrade the factory, and find each of its topics |
+| [Pipelines](pipelines.md) | Write pipelines: steps, retries, inputs, gates and triggers |
+| [Pipeline recipes](recipes.md) | Copy a pipeline for a review by a second model, deploys, inputs or observe mode |
+| [Agents and skills](agents-and-skills.md) | Write agents, give them skills, and choose a harness, a model and an effort |
+| [Automations](automations.md) | Start jobs on a schedule |
+| [Merging](merging.md) | Choose a merge policy, and see the checks that a change passes before it merges |
+| [PR Steward](pr-steward.md) | Let Jidoka fix failed checks, conflicts and review comments on its pull requests |
+| [Lessons](lessons.md) | Turn people's corrections into changes to the factory |
+| [Budgets and prices](budgets.md) | Limit what a job or a day can spend |
+| [Evals](evals.md) | Run past jobs again with a changed factory, and compare the results |
+
+## Drive Jidoka from another system
+
+| Page | Use it to |
+| --- | --- |
+| [Run API](run-api.md) | Start, follow and decide jobs from any system |
+| [MCP](mcp.md) | Let a bot run and watch jobs over the Model Context Protocol |
+| [Runner protocol](runner-protocol.md) | Write a runner, or check one with the conformance suite |
+
+## Understand Jidoka
+
+| Page | Use it to |
+| --- | --- |
+| [Architecture](../ARCHITECTURE.md) | See the parts of Jidoka and the life of a job |
+| [Security](../SECURITY.md) | See what a step can do, and what Jidoka protects |
+| [Vision](../VISION.md) | See what Jidoka is for, what is built and what comes next |
+| [Glossary](../GLOSSARY.md) | Look up the words that Jidoka uses |
+| [Service level objectives](slo.md) | See how fast the control plane works at scale, and run the load harness |
+
+## Work on Jidoka
+
+| Page | Use it to |
 | --- | --- |
 | [Development](development.md) | Build and test Jidoka, and open a pull request |
-| [Releasing](releasing.md) | Title commits, cut a release, and replace the signing key |
-| [Vision](../VISION.md) | See what Jidoka is for, where it is, and what comes next |
-| [Architecture decisions](adr/README.md) | Read why Jidoka is structured the way it is |
-| [Runner protocol](runner-protocol.md) | Write a runner with the Go runner SDK, check it with the conformance suite, or debug how a runner talks to the control plane |
-| [Design system](design-system.md) | Build web app screens with the tokens, the components, and the mark |
-| [Glossary](../GLOSSARY.md) | Look up the words Jidoka uses |
+| [Releasing](releasing.md) | Title commits, release a version, and replace the signing key |
+| [Writing](writing.md) | Write docs, comments and pull requests in short, plain sentences |
+| [Design system](design-system.md) | Build web app screens with the tokens, the components and the mark |
+| [Architecture decisions](adr/README.md) | Read why Jidoka is built the way it is |
 | [Examples](../examples/README.md) | See the files that `jidoka init` installs |

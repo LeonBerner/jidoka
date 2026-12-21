@@ -23,87 +23,161 @@ sync_commit: 3bf2d5b5c0362c52cf53ea32fa5a4f78799c0858
 # Merge rule
 
 The `TestMergeRule` tests check when Jidoka merges a pull request and when it offers PR Steward a
-fix run. The two in `internal/ship/merge_rule_test.go` search every hand-off and every history of
-its pull request they can reach, and call the real `NewWatch` and `LookOnce` at each look. The
-three in `internal/engine/merge_rule_test.go` run short job histories through the real `Complete`
-and `lookAt`, with the job store, the factory and the live settings. The check is in Go, not
-TLA+, because the rule is a decision over one pull request's observed states, with no concurrent
-actors to model. A search that calls the real functions cannot drift from them.
+fix run. They are five tests in two files:
+
+- The two tests in `internal/ship/merge_rule_test.go` search every hand-off, and every history of
+  its pull request, that they can reach. They call the real `NewWatch` and `LookOnce` at each look.
+- The three tests in `internal/engine/merge_rule_test.go` run short job histories through the real
+  `Complete` and `lookAt`. They use the job store, the factory and the live settings.
+
+The check is in Go, not TLA+. The rule is a decision over the states that Jidoka sees of one pull
+request, with no concurrent actors to model. A search that calls the real functions cannot drift
+from them.
 
 ## Properties
 
-- **A merge needs auto-merge, a low-risk gate and passing checks at the head.** `LookOnce` calls
-  `Merge` only for a hand-off with the project's auto-merge on, no hold, a merge gate that approved at
-  low risk, and an accepted review or none in a pipeline that merges without one. A hand-off with
-  no merge gate verdict merges only when its merge step has no `--require-gate`. The merge names
-  the head the review saw or the one Jidoka's own branch update made, and that head is the pull
-  request's head. A new head after a branch update is the update's only when its parents are the
-  old head and a commit on the base branch, as the forge reports them, and the pull request's diff
-  makes the edits it made at the old head. Every check on it passed, every check seen before a
-  branch update came back on it, and the tripwire found nothing in the forge's diff. The control plane reads the merge step's
-  flags from the factory, never from the run, and applies the project's own auto-merge at the
-  hand-off and at every look. Harm if broken: a change that no review or merge gate approved, or
-  whose checks failed or never ran, lands on the base branch.
-- **Only a merge gate run hands a pull request over.** `Complete` starts a wait to merge
-  (`Job.Shipping`) only for the merge gate run's hand-off. It ignores a hand-off from PR Steward's
-  fix run, and from the run that opened the pull request in every pipeline, even one whose merge
-  step has no merge gate run. Only the merge gate run carries the merge step (`runPart`). A
-  hand-off that names another head than the run was given, or none, is held. A fix run that PR
-  Steward sent for a failed check, whose agent said the check is flaky, pushed nothing, so its job
-  goes back to the watch that hand-off started, at the same head, with the check to run again; it
-  hands nothing over itself. The reviews a run
-  reports (`Completion.Reviews`) are kept for later runs to read and play no part in a hand-off.
-  Harm if broken: a
-  run whose agents could change the files the merge step reads decides what merges.
-- **PR Steward never overwrites a commit a person pushed.** A look offers PR Steward a fix run
-  (`Look.Steward`) only while the pull request's head is one Jidoka may merge: the head the merge
-  gate run judged, or one Jidoka's branch update made from it. A commit a person pushed, during
-  the merge gate run or after it, leaves the pull request for them with no fix run, whether its
-  checks failed or it conflicts. The watch a hand-off starts names the merge gate run's head,
-  whatever head the run reported. The fix run pushes with `jidoka push`, which never forces. To
-  name who started the job it rewrites only commits that are on no branch of `origin`. So a commit
-  pushed after its checkout makes its push fail. Harm if broken: an agent rewrites or builds on a
-  person's work, and the result merges as Jidoka's.
+Each property names the harm that a change does if it breaks the property.
+
+### A merge needs auto-merge, a low-risk gate and passing checks at the head
+
+`LookOnce` calls `Merge` only for a hand-off that meets all of these conditions:
+
+- The project's auto-merge is on.
+- There is no hold.
+- A merge gate approved the change at low risk. A hand-off with no merge gate verdict merges only
+  when its merge step has no `--require-gate`.
+- A review accepted the change, or the pipeline merges without a review.
+- Every check on the head passed, and every check seen before a branch update came back on it.
+- The tripwire found nothing in the forge's diff.
+
+The merge names one of two heads: the head that the review saw, or the head that Jidoka's own
+branch update made. That head is the pull request's head.
+
+A new head after a branch update counts as the update's head only when two things are true. First,
+its parents are the old head and a commit on the base branch, as the forge reports them. Second,
+the pull request's diff makes the edits that it made at the old head.
+
+The control plane reads the merge step's flags from the factory, never from the run. It applies
+the project's own auto-merge at the hand-off and at every look.
+
+Harm if broken: a change lands on the base branch that no review or merge gate approved, or whose
+checks failed or never ran.
+
+### Only a merge gate run hands a pull request over
+
+`Complete` starts a wait to merge (`Job.Shipping`) only for the hand-off of the merge gate run. It
+ignores a hand-off from PR Steward's fix run. It also ignores a hand-off from the run that opened
+the pull request. That holds in every pipeline, even one whose merge step has no merge gate run.
+Only the merge gate run carries the merge step (`runPart`).
+
+Jidoka holds a hand-off that names a head other than the one that Jidoka gave the run. It also holds
+a hand-off that names no head.
+
+PR Steward can send a fix run for a failed check, and the run's agent can say that the check is
+flaky. That run pushed nothing. Its job goes back to the watch that the earlier hand-off started,
+at the same head, with the check to run again. The fix run hands nothing over itself.
+
+Jidoka keeps the reviews that a run reports (`Completion.Reviews`) for later runs to read. The
+reviews play no part in a hand-off.
+
+Harm if broken: a run decides what merges, and that run's agents could change the files that the
+merge step reads.
+
+### PR Steward never overwrites a commit a person pushed
+
+A look offers PR Steward a fix run (`Look.Steward`) only while the pull request's head is one that
+Jidoka can merge. That head is the head that the merge gate run judged, or one that Jidoka's branch
+update made from it.
+
+A person can push a commit during the merge gate run or after it. Then the pull request stays with
+that person, with no fix run, whether its checks failed or it conflicts. The watch that a hand-off
+starts names the merge gate run's head, whatever head the run reported.
+
+The fix run pushes with `jidoka push`, which never forces. To name who started the job, it rewrites
+only commits that are on no branch of `origin`. A commit pushed after the fix run's checkout makes
+its push fail.
+
+Harm if broken: an agent rewrites or builds on a person's work, and the result merges as Jidoka's.
 
 ## Bounds
 
-The ship search tries 448 hand-offs: auto-merge on and off, a hold or none, no merge gate
-verdict or each decision at each risk, each review verdict or none, with and without
-`--without-review`, and a head or none. They start 18 distinct watches, and the search runs each to
-a fixed point. Between two looks it tries each change a forge can show: one or three minutes
-passing, a check registering, passing or failing, each merge state, a person's push with or without
-its checks or a conflict, at any time and so also while a branch update lands, a branch update's
-head showing as a merge of the old head and the base with the same edits at other lines, and, while
-an update lands, a person's merge of the old head and the base with edits of their own. Within a
-look it tries every answer to each call the look makes: the head's diff, a tripwire hit or a diff it
-cannot read; a merge, or a refusal followed by each merge state or a person's push; and a branch
-update, a conflict, a conflict after a person's push or another refusal. States are compared with
-each wait reduced to how long it has run, capped at `StartGrace`, the longest any wait lasts.
-Branch updates stop at three, as `LookOnce` stops them, and a person pushes twice at most, because a
-watch that names a head leaves the pull request open after one push. The search takes about 34,700
-looks in under a tenth of a second.
+### The ship search
 
-The engine tests run 153 cases, each a fresh engine on SQLite, in about a second. They try each run
-kind, three pipelines, four hand-offs and three forge heads for the second property; the head the
-merge step saw, the head at the look, a failed check or a conflict and auto-merge at the
-look for the third; and five merge steps, three hand-offs and auto-merge at the hand-off
-and at the look for the first.
+The ship search tries 448 hand-offs. They vary these inputs:
 
-The search's forge cannot run a check again, so a cancelled check fails as any other, and no watch
-starts with a flaky check to run again. A check run again leaves the merge to the same looks: it
-counts as running until the forge shows its new run, which must pass at the watch's head
-(`rerun_test.go`, and `diagnosis_test.go` through `Complete` and `lookAt`).
+- auto-merge on and off
+- a hold or none
+- no merge gate verdict, or each decision at each risk
+- each review verdict or none, with and without `--without-review`
+- a head or none
 
-The search leaves out transient forge errors, which return the watch for the next look, a pull
-request a person merges or closes, which ends the watch, and a custom base branch, which changes
-only messages. What a failed check printed (`CheckOutput`) is left out too: the engine reads it after
-the look has offered the fix run, only for the run's prompt, and a failure to read it changes nothing
-else. It checks the third property on watches that name a head, because the control plane
-names the merge gate run's head in every watch it starts, which the engine test checks.
+The hand-offs start 18 distinct watches, and the search runs each watch to a fixed point.
 
-The search takes the forge's word for each head's parents and for which commits are on the base
-branch, which `Parents` and `OnBase` read, and the adapters' tests check against real commits. It
-also takes the pull request's diff, which `Diff` reads, for the diff at the head the forge reports.
-A person's push is a commit on top of the branch that leaves the diff as it was, as an empty commit
-does, so only its parents show it, or a merge of the old head and the base with edits of their own,
-so only the diff shows it. A push that changes both is caught by either rule.
+Between two looks, the search tries each change that a forge can show:
+
+- one or three minutes that pass
+- a check that registers, passes or fails
+- each merge state
+- a person's push with or without its checks, or with a conflict, at any time, and so also while
+  a branch update lands
+- a branch update's head that shows as a merge of the old head and the base, with the same edits at
+  other lines
+- while an update lands, a person's merge of the old head and the base, with edits of their own
+
+Within a look, the search tries every answer to each call that the look makes:
+
+- the head's diff, a tripwire hit, or a diff that it cannot read
+- a merge, or a refusal followed by each merge state or a person's push
+- a branch update, a conflict, a conflict after a person's push, or another refusal
+
+The search compares states with each wait reduced to the time since it started. It caps that time at
+`StartGrace`, the longest that any wait lasts. Branch updates stop at three, as `LookOnce` stops
+them. A person pushes twice at most, because a watch that names a head leaves the pull request
+open after one push. The search takes about 34,700 looks in under a tenth of a second.
+
+### The engine tests
+
+The engine tests run 153 cases, each on a fresh engine on SQLite, in about a second. They try
+these inputs for each property:
+
+| Property | Inputs |
+| --- | --- |
+| First | five merge steps, three hand-offs, and auto-merge at the hand-off and at the look |
+| Second | each run kind, three pipelines, four hand-offs and three forge heads |
+| Third | the head that the merge step saw, the head at the look, a failed check or a conflict, and auto-merge at the look |
+
+### What the search leaves out
+
+The search's forge cannot run a check again. A cancelled check fails as any other check does, and
+no watch starts with a flaky check to run again. A check that runs again leaves the merge to the
+same looks. It counts as running until the forge shows its new run, which must pass at the watch's
+head. `rerun_test.go` checks this, and `diagnosis_test.go` checks it through `Complete` and
+`lookAt`.
+
+The search leaves out these cases:
+
+- transient forge errors, which return the watch for the next look
+- a pull request that a person merges or closes, which ends the watch
+- a custom base branch, which changes only messages
+
+The search also leaves out what a failed check printed (`CheckOutput`). The engine reads it only
+for the run's prompt, after the look offered the fix run. A failure to read it changes nothing
+else.
+
+The search checks the third property only on watches that name a head. The control plane names
+the merge gate run's head in every watch that it starts, and the engine test checks that.
+
+### What the search trusts
+
+The search takes the forge's word for each head's parents, and for which commits are on the base
+branch. `Parents` and `OnBase` read these, and the adapters' tests check them against real
+commits. The search also takes the pull request's diff, which `Diff` reads, as the diff at the
+head that the forge reports.
+
+A person's push takes one of two forms:
+
+- A commit on top of the branch that leaves the diff as it was, as an empty commit does. Only its
+  parents show it.
+- A merge of the old head and the base with edits of their own. Only the diff shows it.
+
+Either rule catches a push that changes both.

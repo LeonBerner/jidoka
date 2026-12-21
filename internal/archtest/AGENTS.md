@@ -10,16 +10,22 @@ The repository's guardrails, as tests.
 - The file-size limit (`maxLines`), module guides and test tiers in `guardrails.go`, with
   `oversized` in `guardrails_test.go` and the list in
   [scripts/test-tiers.txt](../../scripts/test-tiers.txt).
-- The docs tests rule in `guardrails.go`: every package whose tests read a doc is in
-  [scripts/docs-tests.txt](../../scripts/docs-tests.txt), which is all CI runs for a pull request
-  that changes only docs.
+- The docs tests rule in `guardrails.go`. Every package whose tests read a doc is in
+  [scripts/docs-tests.txt](../../scripts/docs-tests.txt). CI runs only that list for a pull
+  request that changes only docs.
 - The skills rule in `skills.go`: nothing under `skills/` mentions `JIDOKA_` or `factory/`. The
   rest of what a skill needs, `factory.CheckSkills` checks, as every factory does when it loads.
-- The formal checks rule in `verify.go`: every folder under `.jidoka/verify/` is a check whose
-  `SKILL.md` parses with `ship.ParseFormalCheck`, as `jidoka verify` reads it, every path it
+- The formal checks rule in `verify.go`. Every folder under `.jidoka/verify/` is a check, and
+  its `SKILL.md` parses with `ship.ParseFormalCheck`, as `jidoka verify` reads it. Every path it
   covers is tracked, and every `#symbol` is a top-level declaration of its Go file. A cover that
   is gone never drifts, so its check would stop guarding the code. It checks only the form of
   `sync_commit`, because CI's shallow clone has no older commit to look up.
+- The writing rule in `prose.go`: the parts of [docs/writing.md](../../docs/writing.md) that a
+  program can check. Prose in a Markdown file that a person writes has no semicolon, dash,
+  contraction, `filler` word, `progressive` or `perfect` verb form. No sentence is longer than
+  `maxWords`, or `maxStepWords` in a numbered step. No paragraph is longer than `maxSentences`,
+  and no numbered step longer than `maxStepSentences`. No doc has the name of an agent's
+  instruction file in another case (`instructionFile`).
 
 ## Invariants
 
@@ -36,11 +42,15 @@ The repository's guardrails, as tests.
 - Every package with tests is in `scripts/test-tiers.txt` once, as `unit`, `contract` or `e2e`.
   [docs/development.md](../../docs/development.md#tests) says what each tier may do. Put a
   package in the cheapest tier its tests fit.
-- Every package whose tests open a doc (a path into `docs/`, a root Markdown file, or `"docs"`
-  joined to the root) is in `scripts/docs-tests.txt`, and every package there has tests. A test
+- Every package whose tests open a doc is in `scripts/docs-tests.txt`, and every package there
+  has tests. A test opens a doc through a path into `docs/`, a root Markdown file, or `"docs"`
+  joined to the root. A test
   that finds a doc another way is not seen, so list its package by hand.
+- The writing rule has no list of exceptions. Fix a hit by rewriting the sentence. Do not raise
+  a limit. Put a word that the rule names, such as a filler word that a guide quotes, in a
+  code span.
 - The checks read the files git tracks, so `git add` a new file before you run them. Each check
-  is a function with its own test on a fake file map; change both together.
+  is a function with its own test on a fake file map. Change both together.
 
 ## Tests
 

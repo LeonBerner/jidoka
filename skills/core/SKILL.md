@@ -10,7 +10,7 @@ Read this file first. Open another file only when this one sends you to it.
 | When | Read |
 | --- | --- |
 | You start a task | [Pick a playbook](#pick-a-playbook), then the playbook it names |
-| You are asked to review a change, not to make one | [Review mode](#review-mode) |
+| The task asks you to review a change, not to make one | [Review mode](#review-mode) |
 | A trigger in [Principles](#principles) fires | That principle's file |
 | You finish | [Report](#report) |
 
@@ -36,8 +36,9 @@ When no row fits:
   Report what you found and the questions a person must answer.
 - Any other change to code: Feature.
 
-When the work turns into another kind part way, such as a bug found during a refactoring, finish
-the step you are on. Then do that part with its own playbook, as a change of its own.
+The work can turn into another kind part way, such as when you find a bug during a refactoring.
+If it does, finish the step that you are on. Then do that part with its own playbook, as a change
+of its own.
 
 ## Principles
 
@@ -47,7 +48,7 @@ Each line is the whole index. Open the file only when its trigger fires.
 | --- | --- |
 | Sizing a change, or about to add a helper, layer, option or dependency | [Smallest change](references/principles/smallest-change.md) |
 | A symptom appears, or a fix is about to guard against it | [Fix root causes](references/principles/fix-root-causes.md) |
-| Two fixes have failed the same check | [Attack the premise](references/principles/attack-the-premise.md) |
+| Two fixes failed the same check | [Attack the premise](references/principles/attack-the-premise.md) |
 | About to write logic that branches or keeps state | [Model the domain](references/principles/model-the-domain.md) |
 | Work has more than one step | [End each step in a check](references/principles/end-each-step-in-a-check.md) |
 | Writing or keeping a test or check | [Show the check fails](references/principles/show-the-check-fails.md) |
@@ -57,44 +58,64 @@ Each line is the whole index. Open the file only when its trigger fires.
 
 ## Review mode
 
-You judge a change someone else made. Change nothing, and follow no playbook.
+In review mode you judge a change that someone else made. Change nothing, and follow no playbook.
 
-1. **Learn what it is for.** Read the task, then the diff, then the code around it.
-2. **Run the project's checks.** A check you did not run has not passed.
-3. **Look past the diff.** Find what the change breaks somewhere else. Listing its callers is not
-   the job, since a search finds them. Look where a search stops: data another program reads,
-   such as a file format, a column or an API response; code that runs later or elsewhere, such
-   as a retry, a cleanup or a scheduled job; and a default whose meaning changed.
-4. **Test the facts it rests on.** Most changes are safe because of one or two facts, such as
-   "this runs only while the lock is held". For each, say how far you got:
-   1. Claimed: you said so.
-   2. Pointed: a file and line show it.
-   3. Ruled out: you walked through the bad case and it cannot happen.
-   4. Ran: a test or script that fails if the fact is wrong passed.
+1. Read the task, then the diff, then the code around it. This tells you what the change is for.
+2. Run the project's checks. Count a check that you did not run as not passed.
+3. Look past the diff for what the change breaks somewhere else. A search finds the callers, so
+   do not stop at a list of them. Look where a search stops:
+   - data that another program reads, such as a file format, a column or an API response
+   - code that runs later or elsewhere, such as a retry, a cleanup or a scheduled job
+   - a default whose meaning changed.
+4. Name the facts that the change rests on. Most changes are safe because of one or two facts,
+   such as "this runs only while the lock is held".
+5. Test each fact, and say how far you got on the [evidence scale](#evidence-scale). Take the
+   one or two facts that everything depends on as far as "ran".
+6. If the task reports a bug and the change fixes nothing, reproduce the bug on real input. Do
+   not accept "nothing to change" before you do.
+7. Write each finding with its file and line, what breaks and the fix. Say whether it has one
+   clear fix, or needs a person to judge what the product should do.
+8. List what you checked and cleared, apart from the findings.
 
-   Take the one or two facts everything depends on as far as "ran".
-5. **Doubt "nothing to change".** When the task reports a bug and the change fixes nothing,
-   reproduce the bug on real input before you accept that.
-6. **Write each finding** with its file and line, what breaks and the fix. Say whether it has one
-   clear fix or needs a person to judge what the product should do. Block only on wrong
-   behavior, a missing test for changed behavior, a broken check, a security problem, or work
-   the task asked for that is missing. A comment that only restates the code is a finding whose
-   fix is to delete it, never a reason to block. List what you checked and cleared apart from the
-   findings.
+### Evidence scale
+
+| Level | What it means |
+| --- | --- |
+| Claimed | You said so. |
+| Pointed | A file and line show it. |
+| Ruled out | You walked through the bad case, and it cannot happen. |
+| Ran | A test or script that fails if the fact is wrong passed. |
+
+### What blocks a change
+
+Block only on one of these:
+
+- wrong behavior
+- a missing test for changed behavior
+- a broken check
+- a security problem
+- work that the task asked for and that is missing.
+
+A comment that only restates the code is a finding, and its fix is to delete the comment. It is
+never a reason to block.
 
 ## Rules that hold everywhere
 
 - Every claim in a report has its evidence next to it, or the label `guess`.
-- Make each choice you can undo yourself, and record it. Your environment says where a choice
-  is recorded. If it says nothing, put the choice in your report.
-- A check counts only if it matches the code it guards and you have seen it fail.
+- Make each choice you can undo yourself, and record it. Your environment says where to record
+  a choice. If it says nothing, put the choice in your report.
+- A check counts only if it matches the code it guards and you saw it fail.
 - Comment only what the code cannot say: why it is this way, a limit it has, or a reason not to
   change it. Never restate what the next line does, narrate your steps or say what you changed.
   The commit message says what changed.
 
 ## Report
 
-When you finish, report the playbook you followed and, in one sentence, why it fit the work;
-each principle that changed a decision; and each check you ran, as its command. Your environment
-says where the report goes. In review mode, report your findings and the facts you tested
-instead.
+When you finish, report:
+
+- the playbook you followed and, in one sentence, why it fit the work
+- each principle that changed a decision
+- each check you ran, as its command.
+
+Your environment says where the report goes. In review mode, report your findings and the facts
+that you tested instead.

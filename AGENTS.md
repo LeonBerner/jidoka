@@ -9,6 +9,9 @@ Read only what your change needs:
   that says what it owns, its invariants and how to test it. Read the one for the folder you
   change. [ARCHITECTURE.md](ARCHITECTURE.md) lists the modules in one place.
 - **Words.** Use the words in [GLOSSARY.md](GLOSSARY.md).
+- **Writing.** Write all text by [docs/writing.md](docs/writing.md), ASD-STE100 at about 80%:
+  docs, comments, help text, commits and pull requests. Use short sentences with one idea each,
+  simple tenses and the active voice.
 - **Boundaries.** Before you add a package, move code between packages or add an import across
   them, read the [architecture decisions](docs/adr/README.md).
 - **Compatibility.** Jidoka has no users yet, so rename and delete freely, with no aliases,
@@ -17,20 +20,20 @@ Read only what your change needs:
   and commit the output. [docs/development.md](docs/development.md#change-the-api) says how.
 - **Tests.** [docs/development.md](docs/development.md#tests) describes the test tiers.
   `just test-unit` takes seconds, and `just check` runs most of what CI does. CI adds the
-  PostgreSQL and browser checks, the formal checks with their mutants, the systemd and Docker
-  deployment tests, `govulncheck` and the step-user tests as root.
+  PostgreSQL and browser checks, and the formal checks with their mutants. It also runs the
+  systemd and Docker deployment tests, `govulncheck` and the step-user tests as root.
 - **The web app.** Frontend work in `internal/controlplane/web` builds against
   [docs/design-system.md](docs/design-system.md).
 
-`go test ./internal/archtest` holds the rules that keep this layout cheap to read: the dependency
-rule, the vocabulary, a 1,000-line limit on hand-written Go files, a guide in every module and a
-tier for every tested package.
+`go test ./internal/archtest` holds the rules that keep this layout cheap to read. They cover the
+dependency rule, the vocabulary and the writing rules. They also cover a 1,000-line limit on
+hand-written Go files, a guide in every module and a tier for every tested package.
 
 ## Pull requests
 
-Title every pull request as a Conventional Commit, such as `feat(ship): add a marker`: the
-`PR title` check fails on anything else, because the squash merge makes the title the commit
-subject that release-please reads. [docs/releasing.md](docs/releasing.md#commit-titles) lists the
+Title every pull request as a Conventional Commit, such as `feat(ship): add a marker`. The
+`PR title` check fails on anything else. The squash merge makes the title the commit subject,
+and release-please reads that subject. [docs/releasing.md](docs/releasing.md#commit-titles) lists the
 accepted types.
 
 Leave references to agent sessions out of commits and pull requests.

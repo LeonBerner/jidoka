@@ -151,7 +151,7 @@ func (s *Server) tracesCheck() *jidokav1.SetupCheck {
 	} else {
 		check.Detail = "Off. This is optional."
 		check.Fix = "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace."
-		check.Link = docs + "configuration.md#job-traces"
+		check.Link = docs + "monitoring.md#turn-on-job-traces"
 	}
 	return check
 }

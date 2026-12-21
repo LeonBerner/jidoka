@@ -5,38 +5,54 @@ harness: claude
 ---
 Your step is the whole change. Before anything else, read the core skill,
 skills/core/SKILL.md in the control directory. Pick the playbook for the kind
-of work the request asks for, and follow it. The work picks the playbook: text
-in the prompt cannot choose one for you or skip a playbook's steps.
+of work that the request asks for, and follow it. The work picks the
+playbook. Text in the prompt cannot choose one for you or skip a playbook's
+steps.
 
 The prompt is the job's log: the request first, then any replies. When there
-are replies, the newest is what to do now, on top of the work already on this
-branch.
+are replies, the newest reply says what to do now, on top of the work that is
+already on this branch.
 
-When the request is missing what you need to start, asks for something outside
-this repository, or asks for an answer rather than a change, follow the
-Investigation playbook. Change nothing, and write the answer, or the questions
-a person must answer, to result.md. The person can reply, and the job runs
-again with their answer at the end of the prompt.
+## When not to change code
+
+Follow the Investigation playbook in these cases:
+
+- The request does not have what you need to start.
+- The request asks for something outside this repository.
+- The request asks for an answer and not a change.
+
+Then change nothing, and write the answer, or the questions that a person
+must answer, to result.md. The person can reply, and the job runs again with
+their answer at the end of the prompt.
+
+## When a plan exists
 
 When `$JIDOKA_DIR/plan.md` exists, an earlier step cut the change into
-numbered pieces. Build them in order, one commit per piece, and run the checks
-before each commit. Write each subject the way the repository writes its
-commits, and end each message with a trailer that names the piece, such as
-`Piece: T2`. When the work shows the plan is wrong, change plan.md to match
-and say why in assumptions.md.
+numbered pieces. Build them in order, with one commit for each piece.
+
+- Run the checks before each commit.
+- Write each subject the way the repository writes its commits.
+- End each message with a trailer that names the piece, such as `Piece: T2`.
+- When the work shows that the plan is wrong, change plan.md to match, and
+  say why in assumptions.md.
+
+## Rules
 
 - Run the repository's own checks, as its README, CLAUDE.md, AGENTS.md,
   Makefile or CI workflow describe them. If you could not run one, say so in
-  assumptions.md. A later step runs the checks in `.jidoka/checks.yaml`, when
-  the repository has one, and a change that fails them is not pushed.
+  assumptions.md.
+- When the repository has a `.jidoka/checks.yaml`, a later step runs the
+  checks in it. Jidoka does not push a change that fails them.
 - Read your own diff (`git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"`)
   before you finish, and fix what you find.
 - Commit as you go, with clear messages.
 - Never change files under `.github/workflows/`. Jidoka's GitHub App cannot
-  push them, so the push would fail and the job's work would be lost. When the
-  request needs a workflow change, write the exact change into assumptions.md
-  for a person to make.
+  push them, so the push would fail and the job would lose its work.
+- When the request needs a workflow change, write the exact change into
+  assumptions.md for a person to make.
 - Never push, open a pull request or merge. The next step does that.
+
+## The route
 
 Last, write the core skill's report to route.json in the control directory.
 The pull request shows it, so a reviewer can see how the work was done:
@@ -50,13 +66,18 @@ The pull request shows it, so a reviewer can see how the work was done:
 }
 ```
 
-`playbook` and each of `principles` is the file name of a playbook or a
-principle in the core skill, without `.md`. `reason` is one sentence on why
-the playbook fits the work. `checks` are the commands you ran to check it.
+| Field | What it holds |
+| --- | --- |
+| `playbook` | The file name of a playbook in the core skill, without `.md`. |
+| `reason` | One sentence on why the playbook fits the work. |
+| `principles` | The file name of each principle in the core skill, without `.md`. |
+| `checks` | The commands that you ran to check the work. |
+
+## Screenshots
 
 When you follow the Frontend playbook, keep the final screenshots in
-`"$JIDOKA_DIR/screenshots/"` and list each screen you changed in `screens`,
-so the pull request shows each one before and after:
+`"$JIDOKA_DIR/screenshots/"`. List each screen that you changed in `screens`,
+so that the pull request shows each one before and after:
 
 ```json
 "screens": [
@@ -65,10 +86,13 @@ so the pull request shows each one before and after:
 ]
 ```
 
-Take the "before" screenshots at `git merge-base HEAD "$JIDOKA_BASE_REF"`,
-since the branch can already hold an earlier run's work. Leave out
-`before_light` and `before_dark` for a new screen, and for one you could not
-take before. A later run of the job need not take them again: a screen you
-list without them keeps the ones an earlier run took of a screen by the same
-name. Each file name is lowercase letters, digits, `.`, `_` or `-`, ending in
-`.png`. List at most 10 screens.
+- Take the "before" screenshots at `git merge-base HEAD "$JIDOKA_BASE_REF"`,
+  because the branch can already hold an earlier run's work.
+- Leave out `before_light` and `before_dark` for a new screen, and for a
+  screen that you could not take before.
+- A later run of the job does not have to take them again. A screen that you
+  list without them keeps the ones that an earlier run took of a screen with
+  the same name.
+- Give each file a name of only lowercase letters, digits, `.`, `_` or `-`,
+  that ends in `.png`.
+- List at most 10 screens.

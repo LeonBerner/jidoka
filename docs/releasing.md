@@ -1,46 +1,93 @@
 # Releasing
 
-## Commit titles
+[Release-please](https://github.com/googleapis/release-please) and the `Release` workflow make each
+Jidoka release from the commit titles on `main`. The owner releases a version by merging one pull
+request. Read this page to title a pull request, to cut a release or to replace the key that signs
+releases.
 
-Pull requests are squash-merged, so the PR title becomes the commit subject on `main`. Write it
-as a Conventional Commit, `type(scope): subject` with the scope optional. The `PR title` check
-accepts `feat`, `fix`, `perf`, `revert`, `docs`, `chore`, `ci`, `test`, `refactor`, `build` and
-`style`. Mark a breaking change with `!`, as in `feat!: drop the v1 webhook payload`.
+## Title a pull request
 
-## Release
+1. Write the title as a Conventional Commit: `type(scope): subject`. The scope is optional.
+2. Pick a type from the [commit titles](#commit-titles) table.
+3. If the change breaks something, add `!` after the type or scope, as in
+   `feat!: drop the v1 webhook payload`.
 
-[Release-please](https://github.com/googleapis/release-please) keeps one release PR open and
-updates it on every merge to `main`. It proposes the next version and the changelog, and bumps
-the version pins in the docs. Only `feat`, `fix`, `perf` and `revert` appear in the changelog.
-Below 1.0, `feat` and breaking changes bump the minor version and everything else bumps the patch.
+The `PR title` check fails on a title that does not follow these rules.
 
-Merging the release PR is the release. The owner merges it by hand; nothing merges it
-automatically. The `Release` workflow then tags the merge commit, creates a draft GitHub
-release, uploads the binaries, pushes the container images, and only then publishes the release.
+## Release a version
 
-## Signing key
+1. Open the release PR that release-please keeps open.
+2. Read the version and the changelog that it proposes.
+3. Merge the release PR by hand. The merge is the release.
 
-The `Release` workflow signs each release's `checksums.txt` into `checksums.txt.sig` with the Ed25519 key in
-the `RELEASE_SIGNING_KEY` secret, and `jidoka update` installs only a release whose signature
-verifies against the public half, `internal/updater/release-key.pem`. To replace the key, make a
-new one, commit its public half, and store the private half as the secret:
-
-```sh
-openssl genpkey -algorithm ed25519 -out release-signing-key.pem
-openssl pkey -in release-signing-key.pem -pubout -out internal/updater/release-key.pem
-gh secret set RELEASE_SIGNING_KEY < release-signing-key.pem && rm release-signing-key.pem
-```
-
-A binary only trusts the key it was built with, so a release made with a new key can be installed
-over one built with the old key only by `install.sh`, not by `jidoka update`.
+Nothing merges the release PR automatically.
 
 ## Pick the version
 
-To pick the version yourself, add a `Release-As: 1.0.0` line to the squash commit message when
-you merge a pull request. Commits whose titles did not follow these rules can be added to the
-next changelog with a `BEGIN_COMMIT_OVERRIDE` block in the release PR's description.
+1. Merge a pull request with a `Release-As: 1.0.0` line in the squash commit message. Release-please
+   then proposes that version.
+
+## Add old commits to the changelog
+
+1. Put a `BEGIN_COMMIT_OVERRIDE` block in the release PR's description. List in it the commits whose
+   titles did not follow the rules.
 
 ## Try a release build
 
-To check that a release builds without publishing anything, run the `Release` workflow by hand
-with a test version such as `v0.2.0-test.1`. It builds and verifies the release set and stops.
+1. Run the `Release` workflow by hand with a test version, such as `v0.2.0-test.1`. The workflow
+   builds and verifies the release set, and then stops. It publishes nothing.
+
+## Replace the signing key
+
+1. Run these commands. They make a new Ed25519 key and write its public half into the repository.
+   Then they store the private half as the `RELEASE_SIGNING_KEY` secret and delete its file.
+
+   ```sh
+   openssl genpkey -algorithm ed25519 -out release-signing-key.pem
+   openssl pkey -in release-signing-key.pem -pubout -out internal/updater/release-key.pem
+   gh secret set RELEASE_SIGNING_KEY < release-signing-key.pem && rm release-signing-key.pem
+   ```
+
+2. Commit `internal/updater/release-key.pem`.
+3. Install the first release signed with the new key with `install.sh`. `jidoka update` cannot
+   install it over a binary built with the old key.
+
+## Commit titles
+
+The `PR title` check accepts these types:
+
+| Type | In the changelog | Version bump below 1.0 |
+| --- | --- | --- |
+| `feat` | Yes | Minor |
+| `fix` | Yes | Patch |
+| `perf` | Yes | Patch |
+| `revert` | Yes | Patch |
+| `docs` | No | Patch |
+| `chore` | No | Patch |
+| `ci` | No | Patch |
+| `test` | No | Patch |
+| `refactor` | No | Patch |
+| `build` | No | Patch |
+| `style` | No | Patch |
+
+A breaking change, marked with `!`, bumps the minor version below 1.0.
+
+## How it works
+
+GitHub squash-merges each pull request, so the PR title becomes the commit subject on `main`.
+Release-please reads those subjects. It keeps one release PR open and updates it on every merge to
+`main`. The release PR proposes the next version and the changelog, and bumps the version pins in
+the docs.
+
+When the owner merges the release PR, the `Release` workflow tags the merge commit and creates a
+draft GitHub release. It uploads the binaries and pushes the container images. Only then does it
+publish the release.
+
+### Signatures
+
+The `Release` workflow signs each release's `checksums.txt` into `checksums.txt.sig`. It uses the
+Ed25519 key in the `RELEASE_SIGNING_KEY` secret. `jidoka update` installs only a release whose
+signature verifies against the public half, `internal/updater/release-key.pem`.
+
+A binary trusts only the key that it was built with. For that reason, only `install.sh` can install
+a release made with a new key over a binary built with the old key.

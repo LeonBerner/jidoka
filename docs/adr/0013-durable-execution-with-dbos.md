@@ -6,15 +6,15 @@
 
 ## Context
 
-Jidoka writes its own waits, retries and timers. A gate's timeout is `gate_timeout_at`, swept
-by `Engine.Tick`. CI and merges are polled by `engine.CheckPRs`, and issues by `sources.Poller`.
-Each loop runs only in the process that holds the 45 s lease in `leader_leases`. The state they need is in
-the database, so they survive a restart. But each one is written as a loop over rows, and
+Jidoka writes its own waits, retries and timers. A gate's timeout is `gate_timeout_at`, and
+`Engine.Tick` sweeps it. `engine.CheckPRs` polls CI and merges, and `sources.Poller` polls issues.
+Each loop runs only in the process that holds the 45 s lease in `leader_leases`. The state they
+need is in the database, so they survive a restart. Each one is still a loop over rows, and
 nothing ties a job's steps together in one place.
 
 Since [#86](https://github.com/LeonBerner/jidoka/issues/86), every module starts, signals and
-cancels a job through the `Orchestrator` port (`internal/orchestrator`), so a durable
-workflow engine can take the engine's place behind it. The engine must keep
+cancels a job through the `Orchestrator` port (`internal/orchestrator`). A durable
+workflow engine can therefore take the engine's place behind it. The engine must keep
 `jidoka start` working as one binary with SQLite.
 
 ## Options
@@ -35,8 +35,8 @@ rule of one binary, so the spike tested only DBOS and River.
 
 ## The spike
 
-The spike ran one path on each engine, on SQLite and on PostgreSQL 17. A gate waits with a
-6 s timeout. The process is killed with `SIGKILL`, a new process starts, and then either the
+The spike ran one path on each engine, on SQLite and on PostgreSQL 17. A gate waits with a 6 s
+timeout. The script kills the process with `SIGKILL`, and a new process starts. Then either the
 timeout or an approval ends the gate. The code, the script and every number are on the branch
 [`spike/88-durable-engine`](https://github.com/LeonBerner/jidoka/tree/spike/88-durable-engine/spike/durable),
 in [`RESULTS.md`](https://github.com/LeonBerner/jidoka/blob/spike/88-durable-engine/spike/durable/RESULTS.md).
@@ -61,13 +61,13 @@ The table below comes from 24 runs, three of each case.
 
 River would replace the timers and nothing else. The gate's state, the race between an
 approval and a timeout, and every signal would stay Jidoka's code, as they are today. DBOS
-replaces the loop: a job's waits for a gate, for CI and for a merge become one function that
-can be read from top to bottom.
+replaces the loop. A job's waits for a gate, for CI and for a merge become one function that a
+person can read from top to bottom.
 
 ## Decision
 
 DBOS Transact Go is Jidoka's durable execution engine. It becomes the adapter behind the
-`Orchestrator` port, and the built-in engine's loops are removed as their work moves to it.
+`Orchestrator` port. The built-in engine's loops go away as their work moves to DBOS.
 
 - **One engine on both databases.** DBOS runs on SQLite and on PostgreSQL, so SQLite mode does
   not keep the built-in engine. On PostgreSQL, DBOS keeps its tables in the `dbos` schema of
@@ -83,13 +83,14 @@ DBOS Transact Go is Jidoka's durable execution engine. It becomes the adapter be
   leaves a gate waiting forever after an upgrade. The constant changes only together with a
   fresh database ([ADR 0002](0002-no-backward-compatibility.md)).
 - **One executor, on the leader.** Open-source DBOS recovers only the workflows of its own
-  `ExecutorID`. Recovering another executor's workflows needs DBOS Conductor or Transact
+  `ExecutorID`. To recover the workflows of another executor, DBOS needs Conductor or Transact
   Enterprise. Jidoka runs workflows only in the process that holds `leader_leases`, with one
-  fixed `ExecutorID`. The other replicas start and signal workflows with a DBOS client. A
-  new leader launches DBOS with the same `ExecutorID` and so recovers the workflows of the
-  one before it. An old leader that loses the lease stops DBOS before the lease runs out. The
-  spike did not test this handover. It must be tested in the first change that uses DBOS.
-- **No paid features.** Jidoka does not use Conductor or Transact Enterprise. That means no
+  fixed `ExecutorID`. The other replicas start and signal workflows with a DBOS client.
+- **The leader handover.** A new leader launches DBOS with the same `ExecutorID`, so it
+  recovers the workflows of the leader before it. An old leader that loses the lease stops
+  DBOS before the lease runs out. The spike did not test this handover. The first change that
+  uses DBOS must test it.
+- **No paid features.** Jidoka does not use Conductor or Transact Enterprise. It uses no
   `SuspendMode`, `AutoUpgrade` or `Sharding`. Without `SuspendMode`, each waiting job holds one
   goroutine on the leader.
 - **DBOS migrates its own tables.** They are outside the goose history in
@@ -98,13 +99,13 @@ DBOS Transact Go is Jidoka's durable execution engine. It becomes the adapter be
 
 ## Consequences
 
-- `gate_timeout_at` and the sweep in `Engine.Tick` go away when the gate moves to `Recv`, and
+- `gate_timeout_at` and the sweep in `Engine.Tick` go away when the gate moves to `Recv`.
   `engine.CheckPRs` goes away when the wait for CI and merge moves to a workflow.
 - The `dbos` module and its dependencies enter `go.mod`. The `modernc.org/sqlite` and `pgx`
   drivers are already in Jidoka's `go.mod`.
 - On SQLite, a signal can wait up to 1 s, DBOS's poll interval. It took 5 ms in two of the
   three approvals the spike measured.
-- Workflow code needs DBOS's rules: it must be deterministic, and side effects go in steps.
+- Workflow code must follow DBOS's rules: it must be deterministic, and side effects go in steps.
   The engine's `AGENTS.md` must state those rules once workflows land.
-- Leader-only execution keeps today's model. Running workflows on every replica (phase D)
-  needs another way to recover a dead replica's workflows, and needs a new record.
+- Leader-only execution keeps today's model. To run workflows on every replica (phase D),
+  Jidoka needs another way to recover a dead replica's workflows, and a new record.

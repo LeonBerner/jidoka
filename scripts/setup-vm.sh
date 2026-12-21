@@ -23,8 +23,8 @@ for legacy_unit in jidoka-control-plane.service jidoka-worker.service; do
   fi
 done
 if [[ $legacy_root_install == true ]]; then
-  echo "legacy root-based Jidoka installation detected" >&2
-  echo "follow the v0.1.x migration steps in docs/vm-deployment.md before running this bootstrap" >&2
+  echo "found a Jidoka install that runs as root" >&2
+  echo "this script cannot change that install: remove it, then run this script again" >&2
   exit 3
 fi
 

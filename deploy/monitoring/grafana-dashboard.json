@@ -1,7 +1,7 @@
 {
   "title": "Jidoka",
   "uid": "jidoka",
-  "description": "An example dashboard for Jidoka's control plane. docs/configuration.md#metrics lists the metrics.",
+  "description": "An example dashboard for Jidoka's control plane. docs/monitoring.md#metrics lists the metrics.",
   "tags": [
     "jidoka"
   ],

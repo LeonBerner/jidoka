@@ -239,9 +239,9 @@ func TestEachProcessReportsItsDatabasePoolAndItsRuntime(t *testing.T) {
 	)
 }
 
-func TestTheConfigurationDocListsEveryMetric(t *testing.T) {
+func TestTheMonitoringDocListsEveryMetric(t *testing.T) {
 	f := metricsFixture(t)
-	doc, err := os.ReadFile("../../docs/configuration.md")
+	doc, err := os.ReadFile("../../docs/monitoring.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestTheConfigurationDocListsEveryMetric(t *testing.T) {
 	}
 	for _, name := range names {
 		if !strings.Contains(string(doc), "`"+name) {
-			t.Errorf("docs/configuration.md does not list %s", name)
+			t.Errorf("docs/monitoring.md does not list %s", name)
 		}
 	}
 }
