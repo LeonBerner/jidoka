@@ -91,7 +91,7 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		case e.Failed:
 			result = "failed"
 		}
-		body = eventsv1.Checks{Move: move, Result: result}
+		body = eventsv1.Checks{Move: move, Result: result, Awaits: next.AwaitsMerge}
 	case PRComments:
 		if !e.Bot {
 			actor = e.By

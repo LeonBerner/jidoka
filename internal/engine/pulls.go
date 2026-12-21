@@ -203,6 +203,7 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	if state != jobs.PROpen {
 		e.comments.forget(job.ID)
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", job.ID, pr.Number, state)
+		e.wakeAwaiting(ctx, job.ID)
 		return nil
 	}
 	// A failed or cancelled job takes commands from its pull request, and
@@ -262,6 +263,30 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		// fails the job.
 		watchForLook.Hold = "auto-merge is off"
 	}
+	var waitsFor *jobstore.Job
+	waited := false
+	if watchForLook.Hold == "" {
+		order, err := e.mergeOrder(ctx, job)
+		if err != nil {
+			return err
+		}
+		switch {
+		case order.cannot != "":
+			message := fmt.Sprintf("Left open: %s, which started this job, %s, so it cannot merge first. %s",
+				e.parentName(order.parent), order.cannot, host.PRURL(repo, number))
+			return e.setShipping(ctx, job, jobstore.Shipped{Failed: true, At: e.now(), Message: message})
+		case order.waits && job.AwaitsMerge == order.parent.ID:
+			// The checks passed at the head that merges, so only the other
+			// job's merge moves this one. Its merge wakes this workflow.
+			return nil
+		case order.waits:
+			waitsFor = &order.parent
+			watchForLook.Hold = "waits for " + e.parentName(order.parent) + " to merge"
+		default:
+			waited = job.AwaitsMerge != ""
+		}
+	}
+	heldHere := autoMergeTurnedOff || waitsFor != nil
 	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job, mayShip: e.mayShip}
 	look, err := ship.LookOnce(ctx, guarded, watchForLook, e.now())
 	if guarded.stopped || errors.Is(err, errShippingStopped) {
@@ -271,7 +296,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		// Keep a branch update's new head before the retry, so a later push
 		// cannot be mistaken for Jidoka's own branch update.
 		if look.Outcome == ship.Waiting {
-			if autoMergeTurnedOff {
+			if heldHere {
 				look.Watch.Hold = watch.Hold
 			}
 			if body, marshalErr := json.Marshal(look.Watch); marshalErr == nil {
@@ -280,7 +305,13 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		}
 		return err
 	}
-	if autoMergeTurnedOff {
+	if waitsFor != nil && look.Outcome == ship.LeftOpen && look.Message == "" {
+		// Only the hold that the wait added leaves the pull request open with
+		// no message, once its checks pass. The watch stays as it was.
+		message := fmt.Sprintf("Checks passed. The merge waits for %s, which started this job, to merge first.", e.parentName(*waitsFor))
+		return e.setShipping(ctx, job, jobstore.Shipped{Shipping: job.Shipping, Awaits: waitsFor.ID, At: e.now(), Message: message})
+	}
+	if heldHere {
 		// The watch keeps its own hold, so auto-merge turned on again merges.
 		look.Watch.Hold = watch.Hold
 	}
@@ -361,7 +392,16 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	case ship.CheckFailed:
 		shipped.Failed = true
 	}
-	return e.setShipping(ctx, job, shipped)
+	if waited {
+		shipped.Message = strings.TrimSpace(fmt.Sprintf("Job %s merged first, so this merge goes on. %s", job.AwaitsMerge, shipped.Message))
+	}
+	if err := e.setShipping(ctx, job, shipped); err != nil {
+		return err
+	}
+	if shipped.Merged || shipped.Failed {
+		e.wakeAwaiting(ctx, job.ID)
+	}
+	return nil
 }
 
 func fixingCheck(look ship.Look) *jobs.FixingCheck {

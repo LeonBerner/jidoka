@@ -171,6 +171,10 @@ type Job struct {
 	// reply yet. A run that ends while it is set runs the job again from its
 	// first step, so that the reply is read.
 	Replied bool `json:"-"`
+	// AwaitsMerge is the job that started this one on_pr, while this job's
+	// checks passed and that job did not merge yet. Only a job in review that
+	// waits to merge has it, so the wait holds no runner.
+	AwaitsMerge string `json:"-"`
 	// A job that HoldsPlace keeps its place until it stops working or waiting
 	// at a gate. Its later runs never wait for a place.
 	HoldsPlace bool `json:"-"`

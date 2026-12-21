@@ -1029,13 +1029,15 @@ wrote the file yet, the gate says that it cannot show the jobs.
 
 ### Jobs under another job
 
-An entry under `on_merge` or `on_pr` forms a tree, and no job waits for another.
+An entry under `on_merge` or `on_pr` forms a tree. No job waits for another to start, and only a
+job under `on_pr` waits for another to merge.
 
 - The job of each entry starts the entries under it as its own linked jobs.
 - An entry under `on_merge` works as the [`on_merge:`](#triggers-and-on_merge) of a pipeline does,
   on the same event and with the same `JIDOKA_MERGE_SHA`. A job can have both.
 - An entry under `on_pr` starts when a run of the job succeeds with its pull request open. The two
-  pull requests then move forward side by side.
+  pull requests then move forward side by side, and the one under `on_pr` merges second. See
+  [The merge waits for the job above it](#the-merge-waits-for-the-job-above-it).
 - The control plane checks every entry, at every depth, as it checks the top ones, when the
   trigger step reports them. `max` counts them all.
 - A job under another can start days later. When it starts, its repository must still be the
@@ -1049,6 +1051,30 @@ The entries under `on_merge` do not start if the job fails before its pull reque
 do not start if the job is cancelled, or its pull request closes without a merge. The entries under
 `on_pr` do not start if the pull request never opened. If a person merges the pull request of a
 failed job, the entries under `on_merge` start, as an `on_merge:` of a pipeline would.
+
+#### The merge waits for the job above it
+
+A job under `on_merge` starts after the job above it merged, so its pull request cannot merge
+first. A job under `on_pr` starts earlier, to save time. Its change can use what the job above it
+adds, such as a new field of an API. So it must not reach its default branch first.
+
+- **The merge waits.** The control plane holds the merge of a job under `on_pr`. When its checks
+  pass and the job above it did not merge yet, the job stays `pr_ready` and posts that its merge
+  waits. It holds no runner and no project place while it waits.
+- **The merge of the job above goes on with it.** When the control plane sees that merge, it wakes
+  each job that waits for it. The job then looks at its pull request again, under the
+  [merge rules](merging.md#merge-rules), and posts that the other job merged first.
+- **The job fails when the other cannot merge.** Its pull request closes without a merge, or its
+  job is cancelled, fails or ends with no merge. Then the waiting job fails, and says why. Its pull
+  request stays open, for a person to merge or close.
+- **The order comes from the tree.** A job under `on_pr` waits for the job above it. No file and no
+  agent names the job to wait for, so nothing that a run reads can change the order.
+- **A restart loses nothing.** The job keeps the wait (`awaits_merge`), so a restart or a new leader
+  goes on waiting.
+
+Only the merge that the control plane makes waits. A person can still merge the pull request on the
+forge or from the web app. A pull request left open for a person, such as one whose merge gate
+holds it, does not wait either.
 
 ### Work across repositories as one piece of work
 

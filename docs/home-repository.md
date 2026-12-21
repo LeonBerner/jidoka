@@ -274,7 +274,8 @@ projects.
 
 Jidoka makes the list as each run starts, so a fix run or a rerun sees branches that did not exist
 on the first run. To test against another job's change, start the job that needs it when that
-change's pull request opens, with `on_pr`.
+change's pull request opens, with `on_pr`. Its pull request then
+[merges only after](pipelines.md#the-merge-waits-for-the-job-above-it) that change merged.
 
 A sibling's branch is another agent's work, not reviewed yet. Running it is like running the job's
 own change: inside the run's isolation, with nothing more than the run already has. Its text is data

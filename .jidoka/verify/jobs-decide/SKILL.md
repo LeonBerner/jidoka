@@ -16,10 +16,10 @@ sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
 
 # jobs.Decide
 
-This check holds nine properties of `jobs.Decide` on every sequence of events that a job can
+This check holds ten properties of `jobs.Decide` on every sequence of events that a job can
 take. `TestDecideHoldsOnEveryBoundedSequence` in `internal/jobs/search_test.go` searches the
 sequences breadth first from a new job. At each step it calls the real `jobs.Decide` and checks
-the nine properties. The test calls the code that it checks, so a change to `Decide` that breaks a
+the ten properties. The test calls the code that it checks, so a change to `Decide` that breaks a
 property fails here.
 
 ## Properties
@@ -39,6 +39,7 @@ Every move reaches a well-formed job:
 - Only a working job resumes, waits for a merge gate run or waits to retry.
 - A job that waits for a usage limit waits to retry.
 - Only a job in review waits to merge.
+- Only a job that waits to merge waits for another job's merge.
 - Only a working or waiting job has a reply waiting.
 - No job both resumes and waits for a merge gate run.
 
@@ -67,8 +68,8 @@ A rerun happens in three ways:
 - PR Steward runs the job again.
 - A run that ends while a reply waits runs the job again.
 
-A rerun leaves nothing of the turn before it live. No merge waits on checks, and no merge gate
-verdict or merge gate run is left. No gate is open. No retry of the turn before, a usage limit's
+A rerun leaves nothing of the turn before it live. No merge waits on checks or on another job's
+merge, and no merge gate verdict or merge gate run is left. No gate is open. No retry of the turn before, a usage limit's
 included, counts or waits on its backoff.
 
 PR Steward's run waits only on PR Steward's own backoff. A person's rerun starts afresh, unless it
@@ -151,16 +152,27 @@ Harm if broken: an agent says that a check is flaky. Its word sends a pull reque
 judged back to a watch that can merge it. Or a run that nobody sent to fix a check skips its merge
 gate run.
 
+### A held merge waits until a look ends the wait
+
+A linked job that another job started `on_pr` merges only after that job merged. Only the engine
+can tell whether that job merged. So while the job still waits to merge, only the engine's look at
+the checks (`ChecksSeen`) starts the wait (`Job.AwaitsMerge`) or ends it. Any event that ends the wait
+to merge ends this wait too. A job whose merge waits is in review, so it holds no place and no
+runner.
+
+Harm if broken: a pull request merges before the change that it uses is on the base branch of the
+other repository. Or a job keeps a wait that nothing ends, and its pull request never merges.
+
 ## Bounds
 
 The search starts from three jobs: a new job, a new automation's job and a new eval job. It tries
-59 events at every step:
+61 events at every step:
 
 - each way a run can end
 - each person's action
 - each look at the pull request and its checks, with stale and busy variants
 
-The search runs to a fixed point. It reaches about 121,000 states and 7,038,000 steps in about
+The search runs to a fixed point. It reaches about 126,000 states and 7,557,000 steps in about
 thirty-five seconds.
 
 Every run in the search spends nothing, so what a job has spent stays zero, and the states stay
@@ -191,4 +203,4 @@ The search does not cover these things:
 
 - the store, as it applies the effects
 - events that arrive at once (the store takes the job's row for each, so they never do)
-- inputs outside the 59 events, such as other gate timeouts or retry policies
+- inputs outside the 61 events, such as other gate timeouts or retry policies

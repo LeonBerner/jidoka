@@ -23,12 +23,14 @@ sync_commit: 3bf2d5b5c0362c52cf53ea32fa5a4f78799c0858
 # Merge rule
 
 The `TestMergeRule` tests check when Jidoka merges a pull request and when it offers PR Steward a
-fix run. They are five tests in two files:
+fix run. They are six tests in three files:
 
 - The two tests in `internal/ship/merge_rule_test.go` search every hand-off, and every history of
   its pull request, that they can reach. They call the real `NewWatch` and `LookOnce` at each look.
 - The three tests in `internal/engine/merge_rule_test.go` run short job histories through the real
   `Complete` and `lookAt`. They use the job store, the factory and the live settings.
+- The test in `internal/engine/merge_order_test.go` runs a linked job that another job started
+  `on_pr` through `lookAt`, before and after that job merges.
 
 The check is in Go, not TLA+. The rule is a decision over the states that Jidoka sees of one pull
 request, with no concurrent actors to model. A search that calls the real functions cannot drift
@@ -49,6 +51,8 @@ Each property names the harm that a change does if it breaks the property.
 - A review accepted the change, or the pipeline merges without a review.
 - Every check on the head passed, and every check seen before a branch update came back on it.
 - The tripwire found nothing in the forge's diff.
+- A linked job that another job started `on_pr` waits until that job merged. `lookAt` reads the
+  order from the job's request key and its parent, never from a run.
 
 The merge names one of two heads: the head that the review saw, or the head that Jidoka's own
 branch update made. That head is the pull request's head.
@@ -142,7 +146,7 @@ these inputs for each property:
 
 | Property | Inputs |
 | --- | --- |
-| First | five merge steps, three hand-offs, and auto-merge at the hand-off and at the look |
+| First | five merge steps, three hand-offs, auto-merge at the hand-off and at the look, and a job started `on_pr` before and after the job that started it merged |
 | Second | each run kind, three pipelines, four hand-offs and three forge heads |
 | Third | the head that the merge step saw, the head at the look, a failed check or a conflict, and auto-merge at the look |
 

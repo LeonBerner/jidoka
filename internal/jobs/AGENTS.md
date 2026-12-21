@@ -91,6 +91,15 @@ and the store writes what `Decide` returned.
   diagnosis cannot follow any other run (`diagnosis_test.go`, the formal check's "a diagnosis
   follows only a fix run").
 
+### A merge that waits for another job
+
+- `Job.AwaitsMerge` is the job that a job's merge waits for. Only a `ChecksSeen` with `Awaits`
+  sets it, and only a `ChecksSeen` without it ends it while the job still waits to merge. The
+  engine decides which job, and when that job merged.
+- Only a job in review that waits to merge (`Shipping`) has it. Every event that ends that wait,
+  a rerun among them, ends this one too. So the wait holds no runner and no place (the formal
+  check's "a held merge waits until a look ends the wait").
+
 ### Gates and the merge gate run
 
 - A gate's approval keeps the head that it covered (`Gate.Head`). `ApprovedHead` gives that head to

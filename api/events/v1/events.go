@@ -258,6 +258,9 @@ type Checks struct {
 	Move
 	// Result is merged, failed or pending.
 	Result string `json:"result"`
+	// Awaits is the job whose merge the pull request waits for, after its
+	// checks passed. It is empty when the merge waits for no other job.
+	Awaits string `json:"awaits,omitempty"`
 }
 
 // Requeued is PR Steward running the job again.

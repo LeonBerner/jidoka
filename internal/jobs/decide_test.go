@@ -63,6 +63,10 @@ var jobIn = []struct {
 		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), Shipping: "watch-1",
 		MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "migration", MergeGateAt: at(t0), UpdatedAt: t0,
 	}},
+	{"pr_ready (merge awaits another job)", Job{
+		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), Shipping: "watch-1",
+		MergeGateDecision: "approve", MergeGateRisk: "low", MergeGateReason: "small", AwaitsMerge: "j_parent", UpdatedAt: t0,
+	}},
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
 	{"failed", Job{State: Failed, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	{"failed (over budget)", Job{
@@ -248,6 +252,12 @@ var events = []struct {
 		return ChecksSeen{Listed: j.Generation(), Watch: "watch-2"}
 	}},
 	{"checks seen unchanged", func(j Job) Event {
+		return ChecksSeen{Listed: j.Generation(), Watch: j.Shipping, Awaits: j.AwaitsMerge}
+	}},
+	{"checks seen passed, merge awaits another job", func(j Job) Event {
+		return ChecksSeen{Listed: j.Generation(), Watch: j.Shipping, Awaits: "j_parent", Message: "Checks passed. The merge waits for job j_parent."}
+	}},
+	{"checks seen, the awaited job merged", func(j Job) Event {
 		return ChecksSeen{Listed: j.Generation(), Watch: j.Shipping}
 	}},
 	{"steward requeue", func(j Job) Event {
