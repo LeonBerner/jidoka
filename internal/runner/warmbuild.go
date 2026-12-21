@@ -155,8 +155,10 @@ func setupFailure(result RunResult) string {
 func checkWarm(ctx context.Context, directory string, cloned bool, environment, secrets []string) string {
 	if cloned {
 		git := openWorkspaceGit(ctx, Workspace{Directory: directory, Environment: environment})
-		// The flags win over any setting the setup left in .git.
-		status, err := git.output(ctx, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")
+		// The flags win over any setting the setup left in .git. A submodule
+		// has config of its own, which the setup can write, so git must not
+		// look inside one.
+		status, err := git.output(ctx, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all")
 		if err != nil {
 			return fmt.Sprintf("git status after the setup: %v", err)
 		}

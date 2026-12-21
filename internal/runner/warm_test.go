@@ -3,6 +3,8 @@ package runner
 import (
 	"context"
 	"encoding/base64"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -171,6 +173,27 @@ func TestABuildThatLeavesAFileGitDoesNotIgnoreIsDiscarded(t *testing.T) {
 	}
 	if again := store.Start(t.Context(), warmRequest(commit, "true"), t.TempDir(), warmBuild()); again.Outcome != runnerv1.WarmBuilt {
 		t.Fatalf("the next run found %+v; the discarded build was kept", again)
+	}
+}
+
+func TestTheCheckAfterASetupRunsNoFilterOfASubmodule(t *testing.T) {
+	remote, commit := warmRemote(t)
+	store := warmStore(t, t.TempDir(), remote)
+	marker := filepath.Join(t.TempDir(), "ran")
+	setup := `set -e
+git init -q sub
+cd sub
+echo x > f
+echo 'f filter=evil' > .gitattributes
+git add .
+git -c user.name=a -c user.email=a@a -c commit.gpgSign=false commit -qm sub
+git config filter.evil.clean "touch ` + marker + `; cat"
+touch -t 200001010000 f
+cd ..
+git update-index --add --cacheinfo 160000,$(git -C sub rev-parse HEAD),sub`
+	store.Start(t.Context(), warmRequest(commit, setup), t.TempDir(), warmBuild())
+	if _, err := os.Stat(marker); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the check after the setup ran the filter of a submodule: %v", err)
 	}
 }
 
