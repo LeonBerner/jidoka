@@ -4,12 +4,12 @@ Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head
 diff --git a/internal/ship/watch.go b/internal/ship/watch.go
 --- a/internal/ship/watch.go
 +++ b/internal/ship/watch.go
-@@ -243,7 +243,7 @@
- 			pending++
- 		}
+@@ -222,7 +222,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time)
+ 	if err != nil {
+ 		return waiting(watch), err
  	}
 -	missing := absent(watch.Seen, names)
 +	var missing []string
+ 	notRun := slices.DeleteFunc(forge.NotRun(required, checks), func(name string) bool { return slices.Contains(missing, name) })
  	switch {
  	case pending > 0:
- 		// Keep waiting while any check still runs. Advance Since when checks seen
