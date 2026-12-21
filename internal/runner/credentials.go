@@ -65,7 +65,11 @@ func forgeHosts(repo forge.RepoRef, endpoint forge.Endpoint) (hosts []string, pl
 	if port == "" {
 		port = map[bool]string{true: "80", false: "443"}[plain]
 	}
-	return append(hosts, net.JoinHostPort(strings.ToLower(parsed.Hostname()), port)), plain, nil
+	host := net.JoinHostPort(strings.ToLower(parsed.Hostname()), port)
+	if plain {
+		host = "http://" + host
+	}
+	return append(hosts, host), plain, nil
 }
 
 func TokenHosts(request runnerv1.RunRequest) (token []string, read [][]string, plain bool, err error) {

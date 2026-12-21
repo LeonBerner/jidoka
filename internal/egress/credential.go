@@ -19,7 +19,9 @@ import (
 type Credential struct {
 	Name        string
 	Placeholder string
-	// Each host is lowercase, with an optional port. Without a port the port is 443.
+	// Each host is lowercase, with an optional port, and binds the value to
+	// HTTPS on port 443 unless it says otherwise. Only a host with the prefix
+	// http:// binds it to plain HTTP, on port 80 without a port.
 	Hosts []string
 	Value func() (string, error)
 }
@@ -36,13 +38,19 @@ func randomHex() string {
 	return hex.EncodeToString(random)
 }
 
-func (c Credential) boundTo(host, port string) bool {
+func (c Credential) boundTo(scheme, host, port string) bool {
 	return slices.ContainsFunc(c.Hosts, func(bound string) bool {
-		boundHost, boundPort, err := net.SplitHostPort(bound)
-		if err != nil {
-			boundHost, boundPort = bound, "443"
+		boundScheme, boundPort := "https", "443"
+		if rest, plain := strings.CutPrefix(bound, "http://"); plain {
+			bound, boundScheme, boundPort = rest, "http", "80"
 		}
-		return boundHost == host && boundPort == port
+		boundHost, named, err := net.SplitHostPort(bound)
+		if err != nil {
+			boundHost = bound
+		} else {
+			boundPort = named
+		}
+		return boundScheme == scheme && boundHost == host && boundPort == port
 	})
 }
 

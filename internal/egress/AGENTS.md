@@ -25,6 +25,8 @@ in requests, so that steps never hold them. See
 - **Where a value goes.** The proxy fills in a placeholder's value only in a header, a Basic
   pair, or a query parameter that carries a key. It does so only for a bound host whose name is
   also the request's `Host`.
+- **HTTPS unless a host says so.** A bound host binds its credential to HTTPS. Only a host with the
+  prefix `http://` binds it to plain HTTP. Held by `TestPlainHTTPGetsNoValueThatIsBoundToHTTPS`.
 - **Bodies stay as they are.** The proxy sends a body, a path and any other parameter as they
   are, because a forge or an API could publish them.
 - **Wrong host.** A placeholder can go to a host that the proxy reads but that the placeholder is

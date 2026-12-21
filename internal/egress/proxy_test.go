@@ -392,7 +392,7 @@ func TestPlainHTTPGetsTheValueOnlyAtABoundPort(t *testing.T) {
 	seen := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen <- r.Header.Get("Authorization") }))
 	defer server.Close()
-	credential := key(server.Listener.Addr().String())
+	credential := key("http://" + server.Listener.Addr().String())
 	w := newWorld(t, Options{}, nil)
 	w.proxy.through = func(*http.Request) (*url.URL, error) { return nil, nil }
 	client := w.client(w.proxy.Open([]Credential{credential}))
@@ -402,6 +402,25 @@ func TestPlainHTTPGetsTheValueOnlyAtABoundPort(t *testing.T) {
 	}
 	if status, _ := get(t, client, "http://127.0.0.1:1/", authorize); status != http.StatusForbidden {
 		t.Fatalf("status = %d", status)
+	}
+}
+
+func TestPlainHTTPGetsNoValueThatIsBoundToHTTPS(t *testing.T) {
+	seen := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen <- r.Header.Get("Authorization") }))
+	defer server.Close()
+	credential := key(server.Listener.Addr().String())
+	w := newWorld(t, Options{}, nil)
+	w.proxy.through = func(*http.Request) (*url.URL, error) { return nil, nil }
+	client := w.client(w.proxy.Open([]Credential{credential}))
+	authorize := func(r *http.Request) { r.Header.Set("Authorization", "token "+credential.Placeholder) }
+	if status, _ := get(t, client, server.URL, authorize); status != http.StatusForbidden {
+		t.Fatalf("status = %d", status)
+	}
+	select {
+	case got := <-seen:
+		t.Fatalf("the host got %q over plain HTTP", got)
+	default:
 	}
 }
 

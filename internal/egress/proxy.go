@@ -149,10 +149,10 @@ func (r *Run) Access(address string) Access {
 	}
 }
 
-func (r *Run) boundTo(host, port string) []Credential {
+func (r *Run) boundTo(scheme, host, port string) []Credential {
 	var bound []Credential
 	for _, credential := range r.credentials {
-		if credential.boundTo(host, port) {
+		if credential.boundTo(scheme, host, port) {
 			bound = append(bound, credential)
 		}
 	}
@@ -193,7 +193,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	host, port := hostPort(r.Host, "443")
-	if len(run.boundTo(host, port)) == 0 {
+	if len(run.boundTo("https", host, port)) == 0 {
 		address := net.JoinHostPort(host, port)
 		public, err := p.permit(host)
 		if err != nil {
@@ -282,7 +282,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, run *Run, scheme
 		p.refused(w, address, errors.New("the run is over"))
 		return
 	}
-	bound := run.boundTo(host, port)
+	bound := run.boundTo(scheme, host, port)
 	transport := http.RoundTripper(p.upstream)
 	if len(bound) == 0 {
 		public, err := p.permit(host)
