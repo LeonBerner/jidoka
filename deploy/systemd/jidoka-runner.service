@@ -20,7 +20,12 @@ EnvironmentFile=/etc/jidoka/runner.env
 ExecStart=/usr/local/bin/jidoka runner start
 Restart=always
 RestartSec=5s
-KillMode=control-group
+# systemd sends SIGTERM to the runner alone, and the runner stops each step
+# and all that the step started. A SIGTERM to the whole cgroup would also stop
+# the steps before their stop grace. The SIGKILL after TimeoutStopSec still
+# reaches every process in the cgroup.
+KillMode=mixed
+TimeoutStopSec=90s
 
 # Steps write only the runner's home and see no other home. Agents run
 # node and their own sandboxes, and the runner puts each step in a

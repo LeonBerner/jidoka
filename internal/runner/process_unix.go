@@ -40,6 +40,8 @@ func terminateProcessTree(process *os.Process, owner processOwner) error {
 	}
 	// Snapshot ancestry before stopping the harness: tool PTYs can create their
 	// own process groups, so signalling only the harness group misses them.
+	// When a scan fails, the runner still kills all that the other scan and the
+	// step's own group hold.
 	descendants, scanErr := processDescendants(process.Pid)
 	if owner.marker != "" {
 		owned, err := ownedProcesses(owner.user, map[string]bool{owner.marker: true})
@@ -110,38 +112,11 @@ func terminatedExitCode() int {
 
 type processEntry struct{ pid, parent, group int }
 
-// The scan is bounded so an unhealthy host cannot hang cancellation.
-func processTable() ([]processEntry, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	list := exec.CommandContext(ctx, "ps", "-axo", "pid=,ppid=,pgid=")
-	// A step of another run could read this process's environment.
-	list.Env = []string{}
-	raw, err := list.Output()
-	if err != nil {
-		return nil, err
-	}
-	var table []processEntry
-	for line := range strings.Lines(string(raw)) {
-		fields := strings.Fields(line)
-		if len(fields) != 3 {
-			continue
-		}
-		pid, e1 := strconv.Atoi(fields[0])
-		parent, e2 := strconv.Atoi(fields[1])
-		group, e3 := strconv.Atoi(fields[2])
-		if e1 == nil && e2 == nil && e3 == nil {
-			table = append(table, processEntry{pid, parent, group})
-		}
-	}
-	return table, nil
-}
-
 // Names and command lines never confer ownership: only the PPID does.
 func processDescendants(root int) ([]int, error) {
 	table, err := processTable()
 	if err != nil {
-		return nil, fmt.Errorf("enumerate command descendants: %w", err)
+		return nil, fmt.Errorf("find the descendants of step %d outside its process group: %w", root, err)
 	}
 	return descendantsIn(table, root), nil
 }
@@ -211,15 +186,9 @@ const ownerVariable = "JIDOKA_PROCESS_OWNER"
 // user, since a root runner without CAP_SYS_PTRACE cannot read the environments
 // of another user.
 func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	scan := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,command=")
-	// The scan runs as the step user, whose processes could read its environment.
-	scan.Env = []string{}
-	scan.SysProcAttr = &syscall.SysProcAttr{Credential: user}
-	raw, err := scan.Output()
+	raw, err := scanEnvironments(user)
 	if err != nil {
-		return nil, fmt.Errorf("enumerate owned command processes: %w", err)
+		return nil, fmt.Errorf("find the processes that hold the owner marker: %w", err)
 	}
 	var result []int
 	for _, line := range strings.Split(string(raw), "\n") {
@@ -237,6 +206,48 @@ func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, e
 		}
 	}
 	return result, nil
+}
+
+// The scan leads a group of its own, so a signal to the runner's group does not
+// reach it. A signal from elsewhere, such as systemd to the whole cgroup, can
+// still stop it, so it runs once more.
+func scanEnvironments(user *syscall.Credential) ([]byte, error) {
+	var err error
+	for range 2 {
+		var raw []byte
+		raw, err = scanEnvironmentsOnce(user)
+		if err == nil {
+			return raw, nil
+		}
+		if !killedBySignal(err) {
+			return nil, err
+		}
+	}
+	return nil, err
+}
+
+// The scan is bounded so an unhealthy host cannot hang cancellation.
+func scanEnvironmentsOnce(user *syscall.Credential) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	scan := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,command=")
+	// The scan runs as the step user, whose processes could read its environment.
+	scan.Env = []string{}
+	scan.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: user}
+	raw, err := scan.Output()
+	if err != nil && ctx.Err() != nil {
+		return nil, fmt.Errorf("ps took longer than 2s: %w", ctx.Err())
+	}
+	return raw, err
+}
+
+func killedBySignal(err error) bool {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return false
+	}
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	return ok && status.Signaled()
 }
 
 func signalProcessGroup(process *os.Process, sig syscall.Signal) error {
