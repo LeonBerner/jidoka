@@ -14,22 +14,28 @@ import (
 )
 
 type Pull struct {
-	PR        forge.PullRequest
-	Checks    []forge.Check
-	Required  []forge.RequiredCheck
-	Unmet     []string
-	Starter   forge.Account
-	MergeSHA  string
-	MergeErr  error
-	UpdateErr error
-	Diff      string
-	DiffErr   error
-	Merged    []string
-	Updated   int
-	Looks     int
-	OnChecks  func()
-	Parents   map[string][]string
-	Base      []string
+	PR       forge.PullRequest
+	Checks   []forge.Check
+	Required []forge.RequiredCheck
+	Unmet    []string
+	Starter  forge.Account
+	MergeSHA string
+	MergeErr error
+	// Queue makes Merge put the pull request in the merge queue.
+	Queue bool
+	// BranchDeleted counts the calls to DeleteBranch on a merged pull
+	// request.
+	BranchDeleted int
+	DeleteErr     error
+	UpdateErr     error
+	Diff          string
+	DiffErr       error
+	Merged        []string
+	Updated       int
+	Looks         int
+	OnChecks      func()
+	Parents       map[string][]string
+	Base          []string
 }
 
 type Comment struct {
@@ -249,18 +255,38 @@ func (f *Forge) UnmetRules(_ context.Context, repo forge.RepoRef, number int, st
 	return append([]string(nil), pull.Unmet...), nil
 }
 
-func (f *Forge) Merge(_ context.Context, repo forge.RepoRef, number int, head string) (string, error) {
+func (f *Forge) Merge(_ context.Context, repo forge.RepoRef, number int, head string) (forge.MergeResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	pull, err := f.pull(repo, number)
 	if err != nil {
-		return "", err
+		return forge.MergeResult{}, err
 	}
 	pull.Merged = append(pull.Merged, head)
 	if pull.MergeErr != nil {
-		return "", pull.MergeErr
+		return forge.MergeResult{}, pull.MergeErr
 	}
-	return pull.MergeSHA, nil
+	if pull.Queue {
+		pull.PR.Queued = true
+		return forge.MergeResult{Queued: true}, nil
+	}
+	return forge.MergeResult{MergeSHA: pull.MergeSHA}, nil
+}
+
+func (f *Forge) DeleteBranch(_ context.Context, repo forge.RepoRef, number int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return err
+	}
+	if pull.DeleteErr != nil {
+		return pull.DeleteErr
+	}
+	if pull.PR.State == forge.PRMerged {
+		pull.BranchDeleted++
+	}
+	return nil
 }
 
 func (f *Forge) Close(_ context.Context, repo forge.RepoRef, number int) error {

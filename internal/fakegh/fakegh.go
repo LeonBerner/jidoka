@@ -63,11 +63,13 @@ case "$1 $2" in
     printf '{"reviewDecision":"%%s"}\n' "$(cat "$dir/review-decision" 2>/dev/null)";;
   *--json*)
     state=$(sed -n 's/.*"number":'"$number"',"state":"\([A-Z]*\)".*/\1/p' "$file")
+    # GitHub reads a pull request into a branch with a merge queue as blocked.
+    status=CLEAN; if [ -f "$dir/merge-queue" ]; then status=BLOCKED; fi
     merge_sha=$(sed -n 's/.*"mergeCommit":{"oid":"\([^"]*\)"}.*/\1/p' "$file")
     if [ "$state" = MERGED ] && [ -n "$merge_sha" ]; then
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$branch" "$fork" "$head" "$merge_sha"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"%%s","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$status" "$branch" "$fork" "$head" "$merge_sha"
     else
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"CLEAN","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$branch" "$fork" "$head"
+      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"%%s","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$status" "$branch" "$fork" "$head"
     fi;;
   *) echo "https://github.com/owner/repo/pull/$number";;
   esac
@@ -125,6 +127,12 @@ case "$1 $2" in
 "pr merge")
   number=$3
   if [ -f "$dir/merge-refused-$number" ]; then cat "$dir/merge-refused-$number" >&2; exit 1; fi
+  # A merge queue takes the pull request, and gh refuses to delete the branch.
+  if [ -f "$dir/merge-queue" ]; then
+    case "$*" in *--delete-branch*) echo 'X Cannot use -d or --delete-branch when merge queue enabled' >&2; exit 1;; esac
+    : > "$dir/queued-$number"
+    exit 0
+  fi
   echo "$number" >> "$dir/merged"
   branch=$(cat "$dir/pr-branch-$number" 2>/dev/null)
   if [ -n "$branch" ] && [ -f "$dir/remote" ]; then git -C "$(cat "$dir/remote")" update-ref "refs/pull/$number/head" "refs/heads/$branch" 2>/dev/null || true; fi
@@ -196,6 +204,13 @@ case "$method $endpoint" in
   cat "$file";;
 "GET repos/"*"/issues/comments?"*) page comments;;
 "POST graphql")
+  case "$fields" in *isInMergeQueue*)
+    number=$(printf %%s "$fields" | sed -n 's/.*pullRequest(number: \([0-9]*\)).*/\1/p')
+    enabled=false; if [ -f "$dir/merge-queue" ]; then enabled=true; fi
+    queued=false; if [ -f "$dir/queued-$number" ]; then queued=true; fi
+    printf '{"data":{"repository":{"pullRequest":{"isMergeQueueEnabled":%%s,"isInMergeQueue":%%s}}}}\n' "$enabled" "$queued"
+    exit 0;;
+  esac
   case "$fields" in *latestOpinionatedReviews*)
     show "$dir/approvals" '{"data":{"repository":{"pullRequest":{"baseRefName":"main","baseRef":null,"latestOpinionatedReviews":{"nodes":[]}}}}}'
     exit 0;;
@@ -502,6 +517,54 @@ func (g *GitHub) SetBranchPRs(branch string, list []map[string]any) {
 func (g *GitHub) SetMergeSHA(number int, sha string) {
 	g.t.Helper()
 	g.writeText("merge-sha-"+strconv.Itoa(number), sha)
+}
+
+// SetMergeQueue gives the base branch a merge queue.
+func (g *GitHub) SetMergeQueue() {
+	g.t.Helper()
+	g.writeText("merge-queue", "")
+}
+
+func (g *GitHub) Queued(number int) bool {
+	_, err := os.Stat(filepath.Join(g.dir, "queued-"+strconv.Itoa(number)))
+	return err == nil
+}
+
+// MergeFromQueue merges a queued pull request with a commit of the queue's
+// own, as GitHub's merge queue does.
+func (g *GitHub) MergeFromQueue(number int, sha string) {
+	g.t.Helper()
+	g.leaveQueue(number)
+	g.rewriteLists(number, fmt.Sprintf(`"number":%d,"state":"MERGED","mergedAt":"2026-01-02T03:04:05Z","mergeCommit":{"oid":%q}`, number, sha))
+}
+
+// RemoveFromQueue takes a pull request out of the queue, as the queue does
+// when a check fails on the commit it built.
+func (g *GitHub) RemoveFromQueue(number int) {
+	g.t.Helper()
+	g.leaveQueue(number)
+}
+
+func (g *GitHub) leaveQueue(number int) {
+	g.t.Helper()
+	if err := os.Remove(filepath.Join(g.dir, "queued-"+strconv.Itoa(number))); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
+func (g *GitHub) rewriteLists(number int, merged string) {
+	g.t.Helper()
+	lists, err := filepath.Glob(filepath.Join(g.dir, "prlist-*"))
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	open := fmt.Sprintf(`"number":%d,"state":"OPEN"`, number)
+	for _, list := range lists {
+		body := g.read(filepath.Base(list))
+		if strings.Contains(body, open) {
+			g.writeText(filepath.Base(list), strings.Replace(body, open, merged, 1))
+		}
+	}
 }
 
 func (g *GitHub) SetReviews(number int, reviews ...map[string]any) {

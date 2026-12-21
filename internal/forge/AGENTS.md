@@ -37,6 +37,17 @@ adapters.
 ### Pull requests and merges
 
 - `Merge` merges only while the head of the pull request is the head that it was given.
+- Where the base branch has a merge queue, `Merge` puts the pull request in the queue and returns
+  `Queued`. It leaves the branch, and a pull request in the queue already is no error. A forge
+  with no merge queue never returns `Queued`, and merges with a merge commit (contract case
+  `MergeWithNoQueueMergesAndNamesTheMergeCommit`). Only the GitHub adapter knows the queue. It
+  reads `isMergeQueueEnabled` and `isInMergeQueue` by GraphQL, and never sends `--delete-branch`
+  to a queue (`TestMergeOnABranchWithAMergeQueuePutsThePullRequestInTheQueue`).
+- GitHub reads a pull request into a branch with a merge queue as blocked. The GitHub adapter
+  reads it as ready, and `UnmetRules` still names the reviews and checks that the rules want.
+- `DeleteBranch` deletes only the branch of a merged pull request, and only once. It leaves a
+  fork's branch alone (contract case `DeleteBranchDeletesOnlyTheBranchOfAMergedPullRequest`). On
+  GitHub it leaves the branch to a repository that deletes branches on a merge.
 - `PullDiff` returns the whole diff or an error, never a diff that is cut short. Both adapters
   read at most 8 MiB. A diff over that size leaves the pull request open for a person
   (`TestPullDiffOverTheLimitIsAPermanentError`, `TestPullDiffReadsThePullRequestsDiffWhole`).

@@ -10,7 +10,8 @@ type Pull interface {
 	RerunCheck(ctx context.Context, check Check) error
 	RequiredChecks(ctx context.Context) ([]RequiredCheck, error)
 	UnmetRules(ctx context.Context, starter Account) ([]string, error)
-	Merge(ctx context.Context, head string) (string, error)
+	Merge(ctx context.Context, head string) (MergeResult, error)
+	DeleteBranch(ctx context.Context) error
 	UpdateBranch(ctx context.Context) error
 	Diff(ctx context.Context) (string, error)
 	Parents(ctx context.Context, sha string) ([]string, error)
@@ -53,8 +54,12 @@ func (p boundPull) UnmetRules(ctx context.Context, starter Account) ([]string, e
 	return p.forge.UnmetRules(ctx, p.repo, p.number, starter)
 }
 
-func (p boundPull) Merge(ctx context.Context, head string) (string, error) {
+func (p boundPull) Merge(ctx context.Context, head string) (MergeResult, error) {
 	return p.forge.Merge(ctx, p.repo, p.number, head)
+}
+
+func (p boundPull) DeleteBranch(ctx context.Context) error {
+	return p.forge.DeleteBranch(ctx, p.repo, p.number)
 }
 
 func (p boundPull) UpdateBranch(ctx context.Context) error {

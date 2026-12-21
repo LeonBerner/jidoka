@@ -61,6 +61,10 @@ type Watch struct {
 	// new result shows.
 	Rerun  *Rerun `json:"rerun,omitempty"`
 	Reruns int    `json:"reruns,omitempty"`
+	// Queued is the head that waits in the merge queue, since Jidoka put it
+	// there or found it there once every check passed. When the queue merges
+	// the pull request at that head, the merge is Jidoka's.
+	Queued string `json:"queued,omitempty"`
 }
 
 // ErrNoHead holds a handed-over pull request that names no head commit, so
@@ -123,6 +127,11 @@ type Look struct {
 // The pull request's diff must also make the edits that it made at the old
 // head.
 //
+// A pull request in the merge queue waits, and Jidoka never sends its merge
+// again. When the queue merges it, the look is Merged with the queue's merge
+// commit, and LookOnce deletes the branch. When the queue removes it, it is
+// left open.
+//
 // LookOnce can return a non-nil error after it normalizes the watch. Then
 // Look.Outcome equals Waiting with the updated Watch, so the caller persists it
 // before it retries.
@@ -132,7 +141,20 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		return Look{}, err
 	}
 	if pr.State != forge.PROpen {
+		if watch.Queued != "" && pr.State == forge.PRMerged && pr.HeadSHA == watch.Queued {
+			return queueMerged(ctx, pull, pr, watch)
+		}
 		return Look{Outcome: Settled}, nil
+	}
+	if watch.Queued != "" {
+		switch {
+		case pr.HeadSHA != watch.Queued:
+			return leaveOpen(pr, "the branch has commits pushed after the review"), nil
+		case pr.Queued:
+			return waiting(watch), nil
+		default:
+			return leaveOpen(pr, "the merge queue of "+pull.Name()+" removed the pull request"), nil
+		}
 	}
 	if watch.OldHead != "" {
 		if pr.HeadSHA == "" || pr.HeadSHA == watch.OldHead {
@@ -250,7 +272,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		// The run's result already said why it stays open.
 		return Look{Outcome: LeftOpen, Log: "checks passed; left open: " + watch.Hold}, nil
 	}
-	if pr.MergeState == forge.MergeUnknown {
+	if pr.MergeState == forge.MergeUnknown && !pr.Queued {
 		return waitForMergeState(pull, pr, watch, now), nil
 	}
 	// The tripwire in the run looked at the workspace its agents had in hand.
@@ -267,10 +289,19 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	if findings := TripwireFindings(diff); len(findings) > 0 {
 		return leaveOpen(pr, "Tripwire: "+strings.Join(findings, "; ")), nil
 	}
+	if pr.Queued {
+		// Someone put the head in the queue before Jidoka did.
+		watch.Queued = pr.HeadSHA
+		return Look{Outcome: Waiting, Watch: watch, Log: "waits in the merge queue"}, nil
+	}
 	if pr.MergeState != forge.MergeBehind {
-		mergeSHA, err := pull.Merge(ctx, watch.Head)
+		merged, err := pull.Merge(ctx, watch.Head)
+		if err == nil && merged.Queued {
+			watch.Queued = watch.Head
+			return Look{Outcome: Waiting, Watch: watch, Log: "put in the merge queue"}, nil
+		}
 		if err == nil {
-			return Look{Outcome: Merged, MergeSHA: mergeSHA, Message: "Merged: " + pr.URL, Log: "merged"}, nil
+			return Look{Outcome: Merged, MergeSHA: merged.MergeSHA, Message: "Merged: " + pr.URL, Log: "merged"}, nil
 		}
 		if isTransient(ctx, err) {
 			return waiting(watch), err
@@ -330,6 +361,19 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	}
 	next := Watch{Hold: watch.Hold, Since: now, Seen: names, OldHead: pr.HeadSHA, OldEdits: editsOf(diff), Updates: watch.Updates + 1, Head: watch.Head, BaseBranch: watch.BaseBranch}
 	return Look{Outcome: Waiting, Watch: next, Log: "updated the branch"}, nil
+}
+
+// The queue leaves the branch, so queueMerged deletes it. A branch that
+// cannot be deleted does not undo the merge.
+func queueMerged(ctx context.Context, pull forge.Pull, pr forge.PullRequest, watch Watch) (Look, error) {
+	look := Look{Outcome: Merged, MergeSHA: pr.MergeSHA, Message: "Merged: " + pr.URL, Log: "merged by the merge queue"}
+	if err := pull.DeleteBranch(ctx); err != nil {
+		if isTransient(ctx, err) {
+			return waiting(watch), err
+		}
+		look.Log += "; the branch could not be deleted: " + err.Error()
+	}
+	return look, nil
 }
 
 func baseConflictMessage(baseBranch string) string {

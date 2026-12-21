@@ -241,14 +241,14 @@ func (f *fakePull) Diff(context.Context) (string, error) {
 	return f.patch, nil
 }
 
-func (f *fakePull) Merge(_ context.Context, head string) (string, error) {
+func (f *fakePull) Merge(_ context.Context, head string) (forge.MergeResult, error) {
 	call := mergeCall{head: head, pull: f.pull, diff: f.diff}
 	answer := f.answer(mergeAnswers, true)
 	call.merged = answer == "merged"
 	f.merges = append(f.merges, call)
 	switch answer {
 	case "merged":
-		return "landed", nil
+		return forge.MergeResult{MergeSHA: "landed"}, nil
 	case "refused, then behind":
 		f.merge = forge.MergeBehind
 	case "refused, then conflicting":
@@ -258,8 +258,10 @@ func (f *fakePull) Merge(_ context.Context, head string) (string, error) {
 	case "refused after a person's push":
 		f.push(noChecks, f.merge)
 	}
-	return "", errors.New("the base branch moved")
+	return forge.MergeResult{}, errors.New("the base branch moved")
 }
+
+func (f *fakePull) DeleteBranch(context.Context) error { return nil }
 
 func (f *fakePull) UpdateBranch(context.Context) error {
 	conflict := forge.Classify(forge.Conflict, errors.New("merge conflict between base and head"))

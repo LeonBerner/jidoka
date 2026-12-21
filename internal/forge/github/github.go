@@ -62,13 +62,25 @@ func (f *Forge) PullRequest(ctx context.Context, repo forge.RepoRef, number int)
 	if err != nil {
 		return forge.PullRequest{}, classify(err)
 	}
-	return forge.PullRequest{
+	pr := forge.PullRequest{
 		Number:     found.Number,
 		URL:        found.URL,
 		State:      prState(found.State),
 		MergeState: mergeState(found.MergeStateStatus),
 		HeadSHA:    found.HeadRefOid,
-	}, nil
+		Queued:     found.MergeQueue.Queued,
+	}
+	if found.MergeCommit != nil {
+		pr.MergeSHA = found.MergeCommit.OID
+	}
+	// GitHub reads a pull request whose base branch has a merge queue as
+	// blocked, because only the queue merges into that branch. Merge puts
+	// the pull request in the queue, and UnmetRules still names the reviews
+	// and checks that the rules want.
+	if found.MergeQueue.Enabled && pr.MergeState == forge.MergeBlocked {
+		pr.MergeState = forge.MergeReady
+	}
+	return pr, nil
 }
 
 func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Check, error) {
@@ -160,9 +172,13 @@ func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, 
 	return unmet, nil
 }
 
-func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
-	sha, err := f.client.MergePR(ctx, repo.Path(), number, head)
-	return sha, refusal(err)
+func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (forge.MergeResult, error) {
+	result, err := f.client.MergePR(ctx, repo.Path(), number, head)
+	return result, refusal(err)
+}
+
+func (f *Forge) DeleteBranch(ctx context.Context, repo forge.RepoRef, number int) error {
+	return classify(f.client.DeleteBranch(ctx, repo.Path(), number))
 }
 
 func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error {

@@ -101,11 +101,20 @@ func (g *guardedPull) checkStillShipping(ctx context.Context) error {
 	return nil
 }
 
-func (g *guardedPull) Merge(ctx context.Context, head string) (string, error) {
+func (g *guardedPull) Merge(ctx context.Context, head string) (forge.MergeResult, error) {
 	if err := g.checkMayWrite(ctx); err != nil {
-		return "", err
+		return forge.MergeResult{}, err
 	}
 	return g.inner.Merge(ctx, head)
+}
+
+// DeleteBranch only tidies up after a merge that Jidoka sent, so it does not
+// ask again whether the job may write.
+func (g *guardedPull) DeleteBranch(ctx context.Context) error {
+	if g.stopped {
+		return errShippingStopped
+	}
+	return g.inner.DeleteBranch(ctx)
 }
 
 func (g *guardedPull) Name() string { return g.inner.Name() }
@@ -168,6 +177,20 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 		}
 		pr.Closed = true
 	}
+	if pr.Merged && queued(listed) {
+		// The watch records a merge by the queue as Jidoka's own.
+		if err := e.lookAt(ctx, listed, pr.Number); err != nil {
+			return fmt.Errorf("job %s (%s): pull request #%d: %w", listed.ID, listed.Repo, pr.Number, err)
+		}
+		current, err := e.Store.Job(ctx, listed.ID)
+		if err != nil {
+			return fmt.Errorf("job %s (%s): %w", listed.ID, listed.Repo, err)
+		}
+		if current.State != jobs.PRReady {
+			e.comments.forget(current.ID)
+			return nil
+		}
+	}
 	state := jobs.PROpen
 	switch {
 	case pr.Merged:
@@ -227,6 +250,15 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 		}
 	}
 	return nil
+}
+
+// queued says whether the job's watch put its pull request in a merge queue.
+func queued(job jobstore.Job) bool {
+	if job.State != jobs.PRReady || job.Shipping == "" {
+		return false
+	}
+	var watch ship.Watch
+	return json.Unmarshal([]byte(job.Shipping), &watch) == nil && watch.Queued != ""
 }
 
 func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runnerv1.Ship) (string, error) {

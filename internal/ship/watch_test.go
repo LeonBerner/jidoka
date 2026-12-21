@@ -90,19 +90,21 @@ func (f *fakeGitHub) Checks(context.Context) ([]forge.Check, error) {
 	return checks, nil
 }
 
-func (f *fakeGitHub) Merge(_ context.Context, head string) (string, error) {
+func (f *fakeGitHub) Merge(_ context.Context, head string) (forge.MergeResult, error) {
 	attempt := len(f.merged)
 	f.merged = append(f.merged, head)
 	if f.mergeErr != nil {
-		return "", f.mergeErr
+		return forge.MergeResult{}, f.mergeErr
 	}
 	if len(f.refuse) > 0 {
 		if answer := f.refuse[min(attempt, len(f.refuse)-1)]; answer != "" {
-			return "", errors.New(answer)
+			return forge.MergeResult{}, errors.New(answer)
 		}
 	}
-	return f.mergeSHA, nil
+	return forge.MergeResult{MergeSHA: f.mergeSHA}, nil
 }
+
+func (f *fakeGitHub) DeleteBranch(context.Context) error { return nil }
 
 func (f *fakeGitHub) Name() string { return "GitHub" }
 

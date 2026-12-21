@@ -33,6 +33,10 @@ The fakegh module is a fake `gh` command for tests.
 - **Required checks.** `SetRequiredRules` sets the checks that the branch protection and the
   rulesets require, apart from the checks that ran. As the real `gh` does, `pr checks --required`
   lists only the required checks that ran (`SetRequiredChecks`).
+- **Merge queue.** `SetMergeQueue` gives the base branch a merge queue. Then `pr merge` refuses
+  `--delete-branch` as `gh` does, and puts the pull request in the queue without it. An open pull
+  request reads as `BLOCKED`. `MergeFromQueue` and `RemoveFromQueue` end the wait as the queue
+  does.
 - **No parallel tests.** `Install` uses `t.Setenv`, so a test that installs the fake cannot call
   `t.Parallel`.
 - **Records.** `Calls` and `Tokens` record each command line and its `GH_TOKEN`, so a test can

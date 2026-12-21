@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 func TestFindPRPrefersOpenAndIgnoresForks(t *testing.T) {
@@ -258,21 +259,24 @@ func TestWatchingAPullRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	github.SetMergeSHA(7, "mergedsha777")
-	mergeSHA, err := client.MergePR(ctx, "owner/repo", 7, "sha1")
+	merged, err := client.MergePR(ctx, "owner/repo", 7, "sha1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mergeSHA != "mergedsha777" {
-		t.Fatalf("mergeSHA = %q, want mergedsha777", mergeSHA)
+	if merged != (forge.MergeResult{MergeSHA: "mergedsha777"}) {
+		t.Fatalf("MergePR = %+v, want mergedsha777", merged)
 	}
 	if merged := github.Merged(); len(merged) != 1 || merged[0] != "7" {
 		t.Fatalf("merged = %v", merged)
 	}
+	const queue = "api graphql --method POST -f query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { pullRequest(number: 7) { isMergeQueueEnabled isInMergeQueue } } } -f owner=owner -f name=repo"
 	want := []string{
-		"pr view 7 --repo owner/repo --json number,url,state,mergeStateStatus,headRefOid",
+		"pr view 7 --repo owner/repo --json number,url,state,mergeStateStatus,headRefOid,mergeCommit",
+		queue,
 		"pr checks 7 --repo owner/repo --json name,bucket,link",
 		"pr checks 7 --repo owner/repo --json name,bucket,link",
 		"pr update-branch 7 --repo owner/repo",
+		queue,
 		"api --method GET repos/owner/repo",
 		"pr merge 7 --repo owner/repo --merge --delete-branch --match-head-commit sha1",
 		"pr view 7 --repo owner/repo --json mergeCommit",
@@ -291,7 +295,8 @@ func TestMergePRUsesAMethodTheRepositoryAllows(t *testing.T) {
 	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
 	github.SetMergeSHA(7, "squashsha999")
 	github.SetRepository(map[string]any{"allow_merge_commit": false, "allow_squash_merge": true, "allow_rebase_merge": true})
-	mergeSHA, err := New().MergePR(t.Context(), "owner/repo", 7, "sha1")
+	result, err := New().MergePR(t.Context(), "owner/repo", 7, "sha1")
+	mergeSHA := result.MergeSHA
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +316,8 @@ func TestMergePRStillSucceedsWhenMergeCommitLookupFails(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
 	github.FailOn("pr view", "gh: Bad Gateway (HTTP 502)")
-	mergeSHA, err := New().MergePR(t.Context(), "owner/repo", 7, "sha1")
+	result, err := New().MergePR(t.Context(), "owner/repo", 7, "sha1")
+	mergeSHA := result.MergeSHA
 	if err != nil {
 		t.Fatalf("MergePR err = %v, want nil when merge succeeded", err)
 	}
