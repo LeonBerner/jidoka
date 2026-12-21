@@ -19,6 +19,21 @@ is not set. To run another pipeline for one issue, do these steps:
 If the label does not count, Jidoka comments on the issue to say why, once each time that the issue
 is handed to it. Fix the labels. Once they name one valid pipeline, the next poll picks the issue up.
 
+## Choose a base branch per issue
+
+A job checks out the default branch of its repository, and its pull request goes into that branch.
+To use another branch for one issue, do these steps:
+
+1. Add a `base:<branch>` label to the issue, such as `base:release/1.2`. The `base:` prefix matches
+   in any case, and Jidoka trims whitespace around the name. The branch name keeps its case.
+2. Hand the issue to Jidoka as usual.
+
+The label counts only when someone who may start jobs put it on. Jidoka starts no job when the label
+does not name a valid branch name, when two labels name different branches, or when the repository
+has no branch with that name. It then comments on the issue to say why, once each time that the
+issue is handed to it. Fix the labels, and the next poll picks the issue up. If the forge does not
+answer, Jidoka tries again at the next poll and comments nothing.
+
 ## Tracker settings
 
 | | Linear | GitHub Issues | Forgejo issues |

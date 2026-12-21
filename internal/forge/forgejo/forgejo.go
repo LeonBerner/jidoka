@@ -588,6 +588,20 @@ func issueURL(repo forge.RepoRef, number int) string {
 
 // escapePath keeps the slashes of a branch name or a file's path, as Forgejo's
 // branch and file routes expect.
+func (f *Forge) BranchExists(ctx context.Context, repo forge.RepoRef, name string) (bool, error) {
+	var branch struct {
+		Name string `json:"name"`
+	}
+	err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapePath(name), nil, nil, &branch)
+	if forge.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return branch.Name == name, nil
+}
+
 func escapePath(name string) string {
 	parts := strings.Split(name, "/")
 	for i, part := range parts {

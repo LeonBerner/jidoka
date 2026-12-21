@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
@@ -60,15 +61,32 @@ func (rules TrackerRules) Route(assignment tracker.Assignment) (string, string) 
 }
 
 func (rules TrackerRules) Pipeline(assignment tracker.Assignment, may func(tracker.User) (bool, error)) (pipeline string, fromLabel bool, reason string, err error) {
+	pipeline, fromLabel, reason, err = labelValue(assignment, "pipeline:", "pipeline", may)
+	if !fromLabel {
+		return rules.DefaultPipeline, false, "", nil
+	}
+	return pipeline, true, reason, err
+}
+
+// BaseBranch reads a base:<branch> label. An empty branch with no reason is the
+// default branch of the repository.
+func (TrackerRules) BaseBranch(assignment tracker.Assignment, may func(tracker.User) (bool, error)) (branch, reason string, err error) {
+	branch, _, reason, err = labelValue(assignment, "base:", "base branch", may)
+	return branch, reason, err
+}
+
+// labelValue reads the one value that the labels with prefix name. A label counts only when
+// someone who may start jobs put it on. found is true when any label has the prefix.
+func labelValue(assignment tracker.Assignment, prefix, what string, may func(tracker.User) (bool, error)) (value string, found bool, reason string, err error) {
 	var named []string
 	for _, label := range assignment.Labels {
 		trimmed := strings.TrimSpace(label.Name)
-		name, ok := cutPipelineLabel(trimmed)
+		name, ok := cutLabel(trimmed, prefix)
 		if !ok {
 			continue
 		}
 		if name == "" {
-			return "", true, fmt.Sprintf("label %q does not name a pipeline", trimmed), nil
+			return "", true, fmt.Sprintf("label %q does not name a %s", trimmed, what), nil
 		}
 		allowed, err := may(label.By)
 		if err != nil {
@@ -79,21 +97,20 @@ func (rules TrackerRules) Pipeline(assignment tracker.Assignment, may func(track
 		}
 		if quoted := fmt.Sprintf("%q", name); !slices.Contains(named, quoted) {
 			named = append(named, quoted)
-			pipeline = name
+			value = name
 		}
 	}
 	switch len(named) {
 	case 0:
-		return rules.DefaultPipeline, false, "", nil
+		return "", false, "", nil
 	case 1:
-		return pipeline, true, "", nil
+		return value, true, "", nil
 	}
 	slices.Sort(named)
-	return "", true, fmt.Sprintf("multiple conflicting pipeline labels (%s)", strings.Join(named, ", ")), nil
+	return "", true, fmt.Sprintf("multiple conflicting %s labels (%s)", what, strings.Join(named, ", ")), nil
 }
 
-func cutPipelineLabel(label string) (string, bool) {
-	const prefix = "pipeline:"
+func cutLabel(label, prefix string) (string, bool) {
 	if len(label) >= len(prefix) && strings.EqualFold(label[:len(prefix)], prefix) {
 		return strings.TrimSpace(label[len(prefix):]), true
 	}
@@ -391,10 +408,11 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 		ignore("its text may have changed since it was handed over")
 		return handledSkipped, p.tellOnce(ctx, assignment, unreadCursor, "Jidoka did not start a job for this issue: "+unread+".")
 	}
-	pipeline, fromLabel, pipelineReason, err := p.Rules.Pipeline(assignment, func(by tracker.User) (bool, error) {
+	may := func(by tracker.User) (bool, error) {
 		_, refused, err := p.maySend(ctx, by, request)
 		return refused == "", err
-	})
+	}
+	pipeline, fromLabel, pipelineReason, err := p.Rules.Pipeline(assignment, may)
 	if err != nil {
 		return handledLater, err
 	}
@@ -406,6 +424,15 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 	if validationReason != "" {
 		ignore(validationReason)
 		return handledSkipped, p.invalidPipeline(ctx, assignment, validationReason, fromLabel)
+	}
+	baseBranch, baseReason, err := p.baseBranch(ctx, assignment, repository, may)
+	if err != nil {
+		return handledLater, err
+	}
+	if baseReason != "" {
+		ignore(baseReason)
+		return handledSkipped, p.tellOnce(ctx, assignment, invalidBaseBranchCursor, "Jidoka cannot start a job for this issue: "+baseReason+".\n\n"+
+			"Update or remove the `base:<branch>` label so it names one branch of "+repository+", and Jidoka will pick the issue up again.")
 	}
 	if !p.allow(p.clock()) {
 		fmt.Fprintf(p.log(), "jidoka: %s issue %s waits: %d jobs started in the last hour\n", name, assignment.Identifier, p.MaxJobsPerHour)
@@ -420,6 +447,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 		link:         assignment.URL,
 		pipeline:     resolvedPipeline,
 		repo:         repository,
+		baseBranch:   baseBranch,
 		prompt:       trackerPrompt(assignment),
 		preResolved:  true,
 		resolvedVars: resolvedVars,
@@ -478,6 +506,32 @@ func (p *Poller) invalidPipeline(ctx context.Context, assignment tracker.Assignm
 			"Update or remove the `pipeline:<name>` label so it names a valid pipeline with no required inputs, and Jidoka will pick the issue up again."
 	}
 	return p.tellOnce(ctx, assignment, invalidPipelineCursor, comment)
+}
+
+const invalidBaseBranchCursor = "#invalid-base-branch:"
+
+// baseBranch reads the base branch that the labels of the issue name. An error is no answer, so the
+// poll tries again.
+func (p *Poller) baseBranch(ctx context.Context, assignment tracker.Assignment, repository string, may func(tracker.User) (bool, error)) (branch, reason string, err error) {
+	branch, reason, err = p.Rules.BaseBranch(assignment, may)
+	if branch == "" || reason != "" || err != nil {
+		return branch, reason, err
+	}
+	if err := runnerv1.ValidateBaseBranch(branch); err != nil {
+		return "", fmt.Sprintf("label %q does not name a valid branch: %v", "base:"+branch, err), nil
+	}
+	host, repo, err := p.Intake.forges().Resolve(repository)
+	if err != nil {
+		return "", "", err
+	}
+	exists, err := host.BranchExists(ctx, repo, branch)
+	if err != nil {
+		return "", "", fmt.Errorf("look up branch %q of %s: %w", branch, repository, err)
+	}
+	if !exists {
+		return "", fmt.Sprintf("%s has no branch %q", repository, branch), nil
+	}
+	return branch, "", nil
 }
 
 const unroutedCursor = "#unrouted:"

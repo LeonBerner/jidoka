@@ -79,6 +79,9 @@ type Forge interface {
 	// of each of paths that is a file there. A path with no file, such as a
 	// missing one or a directory, is left out of blobs.
 	Blobs(ctx context.Context, repo RepoRef, ref string, paths []string) (commit string, blobs map[string]string, err error)
+	// BranchExists reports whether repo has a branch with exactly that name.
+	// A branch that someone renamed exists only under its new name.
+	BranchExists(ctx context.Context, repo RepoRef, name string) (bool, error)
 	// File reads a file at a commit. It returns ErrNoFile when the commit has
 	// no file at path.
 	File(ctx context.Context, repo RepoRef, commit, path string) ([]byte, error)

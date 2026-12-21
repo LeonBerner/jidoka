@@ -21,6 +21,16 @@ func (f *Forge) SetBranch(repo, branch, commit string) {
 	f.heads[ref(repo).String()+" "+branch] = commit
 }
 
+func (f *Forge) BranchExists(ctx context.Context, repo forge.RepoRef, name string) (bool, error) {
+	if f.BranchExistsFunc != nil {
+		return f.BranchExistsFunc(ctx, repo, name)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.heads[repo.String()+" "+name]
+	return ok, nil
+}
+
 func (f *Forge) tree(repo forge.RepoRef, at string) (string, map[string]string, error) {
 	commit, ok := f.heads[repo.String()+" "+at]
 	if !ok {

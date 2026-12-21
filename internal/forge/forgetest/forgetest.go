@@ -38,18 +38,19 @@ type Comment struct {
 }
 
 type Forge struct {
-	FindPRFunc      func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
-	ReviewsFunc     func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
-	PullCommitsErr  error
-	CommentFunc     func(ctx context.Context, repo forge.RepoRef, number int, body string) error
-	StepTokenFunc   func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
-	ReadTokenFunc   func(ctx context.Context, repos []forge.RepoRef) (string, error)
-	IdentityFunc    func(ctx context.Context) (forge.Identity, error)
-	PermissionFunc  func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
-	CheckOutputFunc func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error)
-	RerunCheckFunc  func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) error
-	BlobsFunc       func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
-	Steps           forge.Endpoint
+	FindPRFunc       func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
+	ReviewsFunc      func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
+	PullCommitsErr   error
+	CommentFunc      func(ctx context.Context, repo forge.RepoRef, number int, body string) error
+	StepTokenFunc    func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
+	ReadTokenFunc    func(ctx context.Context, repos []forge.RepoRef) (string, error)
+	IdentityFunc     func(ctx context.Context) (forge.Identity, error)
+	PermissionFunc   func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
+	CheckOutputFunc  func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error)
+	RerunCheckFunc   func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) error
+	BlobsFunc        func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
+	BranchExistsFunc func(ctx context.Context, repo forge.RepoRef, name string) (bool, error)
+	Steps            forge.Endpoint
 
 	mu          sync.Mutex
 	prs         map[string]forge.PR

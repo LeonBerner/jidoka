@@ -80,6 +80,20 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	}
 }
 
+func TestGitHubIssuesReadABaseLabelAsItIsNamed(t *testing.T) {
+	github, issues, _ := newIssues(t)
+	github.SetPage("issues", 1, map[string]any{"number": 5, "state": "open", "title": "Fix it", "labels": []map[string]any{{"name": "jidoka"}, {"name": "base:Release/1.2"}}, "updated_at": since.Add(time.Minute)})
+	github.SetPage("timeline-5", 1, labelled("labeled", 11, "jidoka", 1), labelled("labeled", 12, "base:Release/1.2", 1))
+	assignments, err := issues.Assignments(t.Context(), since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []tracker.Label{{Name: "jidoka", By: tracker.User{ID: "11"}}, {Name: "base:Release/1.2", By: tracker.User{ID: "12"}}}
+	if len(assignments) != 1 || !slices.Equal(assignments[0].Labels, want) {
+		t.Fatalf("assignments = %+v, want labels %+v", assignments, want)
+	}
+}
+
 func TestGitHubIssuesReadRepliesFromTheRepositorysComments(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	github.SetPage("issues", 1, map[string]any{"number": 5, "state": "open", "labels": []map[string]any{{"name": "jidoka"}}})

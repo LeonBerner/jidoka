@@ -335,6 +335,14 @@ case "$method $endpoint" in
 "GET repos/"*"/actions/jobs/"*)
   if [ ! -f "$dir/job-${endpoint##*/}" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
   cat "$dir/job-${endpoint##*/}";;
+"GET repos/"*"/git/ref/heads/"*)
+  # With no remote, every branch that no call deleted is there.
+  branch=${endpoint#*/git/ref/heads/}
+  remote=$(cat "$dir/remote" 2>/dev/null)
+  if grep -qxF "$branch" "$dir/deleted-branches" 2>/dev/null || { [ -n "$remote" ] && ! git -C "$remote" show-ref --verify --quiet "refs/heads/$branch"; }; then
+    echo 'gh: Not Found (HTTP 404)' >&2; exit 1
+  fi
+  printf '{"ref":"refs/heads/%%s"}\n' "$branch";;
 "GET repos/"*"/branches/"*) show "$dir/branch" '{"protected":true}';;
 "GET repos/"*"/git/commits/"*|"GET repos/"*"/compare/"*)
   # Commits come from the test's remote, as on GitHub.
