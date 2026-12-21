@@ -52,6 +52,10 @@ round-robin HTTP/2 load balancer. Runners and clients reach the plane only throu
 - **Streams.** Each runner keeps the one stream it opens, and each watching client its job's
   stream, for the whole run. The harness fails when a runner opens a second stream or a watched
   job's stream ends before its run does.
+- **Connections.** Each process keeps the PostgreSQL connections it opens, so a burst reuses them.
+  The harness counts the connections PostgreSQL saw to the database (`pg_stat_database.sessions`)
+  and fails when there are more than 32 for each process: Jidoka's pool, the connection its
+  changes channel listens on, and the pool and setup connections of the durable orchestrator.
 
 Run it against any PostgreSQL:
 

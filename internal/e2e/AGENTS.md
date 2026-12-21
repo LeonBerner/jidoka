@@ -48,7 +48,8 @@ End-to-end tests of the whole run path. It holds only tests.
   objective in [docs/slo.md](../../docs/slo.md). Change an objective there and in its constant
   together. Its plane keeps the production poll and PR intervals; every other system checks
   every 20 ms (`testInterval`). It also fails when a runner opens a second stream or a watched job's stream ends
-  before its run does, since each keeps one stream for the whole run.
+  before its run does, since each keeps one stream for the whole run, and when the processes open
+  more than 32 connections each to PostgreSQL, since each keeps the connections it opens.
 - Test files may import across the dependency rule; `internal/archtest` leaves them out.
 
 ## Tests
