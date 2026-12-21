@@ -1,0 +1,15 @@
+Breaks: a job that Jidoka sees merged drops the merge that a person sent, so a merge whose answer the forge lost no longer counts as theirs.
+Expect: a sent merge lasts until it counts: "pull request seen" dropped the merge that a person sent from a done job
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -26,7 +26,7 @@
+ 	if next.State != PRReady || next.Shipping == "" {
+ 		next.AwaitsMerge = ""
+ 	}
+-	if next.State != PRReady && next.State != Done || next.PRNumber != job.PRNumber {
++	if next.State != PRReady || next.PRNumber != job.PRNumber {
+ 		next.SentMerge = nil
+ 	}
+ 	next = agreement(job, next, event, now)

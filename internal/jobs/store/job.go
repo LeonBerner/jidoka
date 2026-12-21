@@ -115,6 +115,10 @@ func toJob(row jobRow, err error) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	sent, err := decodeOptional[jobs.SentMerge](row.SentMerge, "sent merge")
+	if err != nil {
+		return Job{}, err
+	}
 	job := Job{
 		ID:              row.ID,
 		Source:          row.Source,
@@ -173,6 +177,7 @@ func toJob(row jobRow, err error) (Job, error) {
 			PushHeld:            held,
 			FixingCheck:         fixing,
 			AwaitsMerge:         row.AwaitsMerge,
+			SentMerge:           sent,
 			PushAllowedBy:       row.PushAllowedBy,
 			Spent:               runnerv1.Spend{Tokens: row.SpentTokens, USD: row.SpentUsd},
 			Budget:              budget,
@@ -266,6 +271,10 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	sent, err := encodeOptional(job.SentMerge)
+	if err != nil {
+		return err
+	}
 	var gate jobs.Gate
 	if job.Gate != nil {
 		gate = *job.Gate
@@ -324,6 +333,7 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		PushHeld:            held,
 		FixingCheck:         fixing,
 		AwaitsMerge:         job.AwaitsMerge,
+		SentMerge:           sent,
 		PushAllowedBy:       job.PushAllowedBy,
 		SpentTokens:         job.Spent.Tokens,
 		SpentUsd:            job.Spent.USD,

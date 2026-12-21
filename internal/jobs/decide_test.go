@@ -67,6 +67,11 @@ var jobIn = []struct {
 		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), Shipping: "watch-1",
 		MergeGateDecision: "approve", MergeGateRisk: "low", MergeGateReason: "small", AwaitsMerge: "j_parent", UpdatedAt: t0,
 	}},
+	{"pr_ready (merge sent)", Job{
+		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0),
+		MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "migration", MergeGateAt: at(t0),
+		SentMerge: &SentMerge{By: "ana", User: "u-ana", Head: "abc123"}, UpdatedAt: t0,
+	}},
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
 	{"failed", Job{State: Failed, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	{"failed (over budget)", Job{
@@ -286,6 +291,8 @@ var events = []struct {
 	}},
 	{"merged by a person", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 7, Head: "abc123"} }},
 	{"merged by a person, another pull request", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 8, Head: "abc123"} }},
+	{"merge sent", func(Job) Event { return MergeSent{By: "ana", User: "u-ana", Number: 7, Head: "abc123"} }},
+	{"merge sent, another pull request", func(Job) Event { return MergeSent{By: "ana", User: "u-ana", Number: 8, Head: "abc123"} }},
 }
 
 func TestDecideMatchesTheGoldenTable(t *testing.T) {

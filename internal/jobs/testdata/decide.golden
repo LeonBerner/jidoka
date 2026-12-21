@@ -238,6 +238,8 @@ working | pull request comments, a bot's fix | illegal: the job changed since it
 working | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working | merged by a person | illegal: the pull request is not the job's
 working | merged by a person, another pull request | illegal: the pull request is not the job's
+working | merge sent | illegal: the job is not in review
+working | merge sent, another pull request | illegal: the job is not in review
 
 ## working (automation)
 working (automation) | run started | -> working
@@ -477,6 +479,8 @@ working (automation) | pull request comments, a bot's fix | illegal: the job cha
 working (automation) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (automation) | merged by a person | illegal: the pull request is not the job's
 working (automation) | merged by a person, another pull request | illegal: the pull request is not the job's
+working (automation) | merge sent | illegal: the job is not in review
+working (automation) | merge sent, another pull request | illegal: the job is not in review
 
 ## working (retries used up)
 working (retries used up) | run started | -> working
@@ -762,6 +766,8 @@ working (retries used up) | pull request comments, a bot's fix | illegal: the jo
 working (retries used up) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (retries used up) | merged by a person | illegal: the pull request is not the job's
 working (retries used up) | merged by a person, another pull request | illegal: the pull request is not the job's
+working (retries used up) | merge sent | illegal: the job is not in review
+working (retries used up) | merge sent, another pull request | illegal: the job is not in review
 
 ## working (replied)
 working (replied) | run started | -> working
@@ -999,6 +1005,8 @@ working (replied) | pull request comments, a bot's fix | illegal: the job change
 working (replied) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (replied) | merged by a person | illegal: the pull request is not the job's
 working (replied) | merged by a person, another pull request | illegal: the pull request is not the job's
+working (replied) | merge sent | illegal: the job is not in review
+working (replied) | merge sent, another pull request | illegal: the job is not in review
 
 ## working (replied, merge gate run next)
 working (replied, merge gate run next) | run started | -> working
@@ -1232,6 +1240,8 @@ working (replied, merge gate run next) | merged by a person | -> working
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 working (replied, merge gate run next) | merged by a person, another pull request | illegal: the pull request is not the job's
+working (replied, merge gate run next) | merge sent | illegal: the job is not in review
+working (replied, merge gate run next) | merge sent, another pull request | illegal: the job is not in review
 
 ## waiting
 waiting | run started | illegal: the job is not working
@@ -1332,6 +1342,8 @@ waiting | pull request comments, a bot's fix | illegal: the job changed since it
 waiting | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 waiting | merged by a person | illegal: the pull request is not the job's
 waiting | merged by a person, another pull request | illegal: the pull request is not the job's
+waiting | merge sent | illegal: the job is not in review
+waiting | merge sent, another pull request | illegal: the job is not in review
 
 ## pr_ready
 pr_ready | run started | illegal: the job is not working
@@ -1587,6 +1599,11 @@ pr_ready | merged by a person | -> pr_ready
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 pr_ready | merged by a person, another pull request | illegal: the pull request is not the job's
+pr_ready | merge sent | -> pr_ready
+    set SentMerge = "{ana u-ana  abc123}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merge_sent by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+pr_ready | merge sent, another pull request | illegal: the pull request is not the job's
 
 ## pr_ready (verdict allows)
 pr_ready (verdict allows) | run started | illegal: the job is not working
@@ -1871,6 +1888,11 @@ pr_ready (verdict allows) | merged by a person | -> pr_ready
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 pr_ready (verdict allows) | merged by a person, another pull request | illegal: the pull request is not the job's
+pr_ready (verdict allows) | merge sent | -> pr_ready
+    set SentMerge = "{ana u-ana  abc123}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merge_sent by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+pr_ready (verdict allows) | merge sent, another pull request | illegal: the pull request is not the job's
 
 ## pr_ready (verdict holds)
 pr_ready (verdict holds) | run started | illegal: the job is not working
@@ -2155,6 +2177,11 @@ pr_ready (verdict holds) | merged by a person | -> pr_ready
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 pr_ready (verdict holds) | merged by a person, another pull request | illegal: the pull request is not the job's
+pr_ready (verdict holds) | merge sent | -> pr_ready
+    set SentMerge = "{ana u-ana  abc123}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merge_sent by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+pr_ready (verdict holds) | merge sent, another pull request | illegal: the pull request is not the job's
 
 ## pr_ready (merge awaits another job)
 pr_ready (merge awaits another job) | run started | illegal: the job is not working
@@ -2432,6 +2459,248 @@ pr_ready (merge awaits another job) | merged by a person | -> pr_ready
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 pr_ready (merge awaits another job) | merged by a person, another pull request | illegal: the pull request is not the job's
+pr_ready (merge awaits another job) | merge sent | -> pr_ready
+    set SentMerge = "{ana u-ana  abc123}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merge_sent by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+pr_ready (merge awaits another job) | merge sent, another pull request | illegal: the pull request is not the job's
+
+## pr_ready (merge sent)
+pr_ready (merge sent) | run started | illegal: the job is not working
+pr_ready (merge sent) | run ended: runner lost | illegal: the job is not working
+pr_ready (merge sent) | run ended: waiting at a gate with a timeout | illegal: the job is not working
+pr_ready (merge sent) | run ended: waiting at a gate without a timeout | illegal: the job is not working
+pr_ready (merge sent) | run ended: pull request ready and open | illegal: the job is not working
+pr_ready (merge sent) | run ended: pull request for the merge gate run | illegal: the job is not working
+pr_ready (merge sent) | run ended: pull request ready but none open | illegal: the job is not working
+pr_ready (merge sent) | run ended: no change | illegal: the job is not working
+pr_ready (merge sent) | run ended: no change, pull request left open | illegal: the job is not working
+pr_ready (merge sent) | run ended: no change, pull request merged | illegal: the job is not working
+pr_ready (merge sent) | run ended: reported failed, patch saved | illegal: the job is not working
+pr_ready (merge sent) | run ended: no report | illegal: the job is not working
+pr_ready (merge sent) | run ended: step failed | illegal: the job is not working
+pr_ready (merge sent) | run ended: push held, patch saved | illegal: the job is not working
+pr_ready (merge sent) | run ended: usage limit | illegal: the job is not working
+pr_ready (merge sent) | run ended: timed out | illegal: the job is not working
+pr_ready (merge sent) | run ended: over its step's budget | illegal: the job is not working
+pr_ready (merge sent) | run ended: over the job's budget | illegal: the job is not working
+pr_ready (merge sent) | run ended: refused, budget spent | illegal: the job is not working
+pr_ready (merge sent) | run ended: refused | illegal: the job is not working
+pr_ready (merge sent) | cannot run | illegal: the job is not working
+pr_ready (merge sent) | queue timed out | illegal: the job is not working
+pr_ready (merge sent) | reply | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"reply"}
+    do  note from ana "Also fix the docs."
+    do  record reply by ana
+    do  tell started
+pr_ready (merge sent) | reply, still busy | illegal: the job is still running
+pr_ready (merge sent) | gate approved | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate timed out | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | cancel | -> cancelled
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.cancelled by ana {"from":"pr_ready","to":"cancelled"}
+    do  stop runs
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+pr_ready (merge sent) | run again | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun"}
+    do  note from ana "Run the job again."
+    do  record rerun by ana
+    do  tell started
+pr_ready (merge sent) | run again from a step | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set ResumeFromStep = "test"
+    set ResumeCheckpointRun = "run_1"
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"test"}
+    do  note from ana "Retry from step test."
+    do  record rerun by ana
+    do  tell started
+pr_ready (merge sent) | run again from a step, no checkpoint | illegal: no saved checkpoint is available to resume from
+pr_ready (merge sent) | run again from a step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (merge sent) | run again from another step, allowing the held push | illegal: no push was held at that step, so there is none to allow
+pr_ready (merge sent) | run again from a step with a higher budget | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set Budget = "4M tokens"
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append job.run_again by ana {"from":"pr_ready","to":"working","touch":"rerun","from_step":"implement","budget":{"tokens":4000000}}
+    do  record rerun by ana
+    do  tell started
+pr_ready (merge sent) | run again, still busy | illegal: the job is still running
+pr_ready (merge sent) | pull request seen open | -> pr_ready
+    set PRNumber = "8"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set PROpenedAt = 2026-01-02T10:01:00Z
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+pr_ready (merge sent) | pull request seen merged | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set Reviews = {Count:2 First:nil}
+    set MergeGateAt = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  start on_merge jobs
+    do  tell merged
+pr_ready (merge sent) | pull request seen merged, with no person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set MergeGateAt = nil
+    set Agreement = "{0 0 1}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+pr_ready (merge sent) | pull request seen merged, with a person's commit | -> done
+    set PRState = "merged"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergedAt = 2026-01-02T12:00:00Z
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  drop checkpoints
+    do  tell merged
+pr_ready (merge sent) | pull request seen closed | -> done
+    set PRState = "closed"
+    set PRStateAt = 2026-01-02T12:00:00Z
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  drop checkpoints
+    do  tell closed
+pr_ready (merge sent) | pull request seen, job changed since listed | illegal: the job changed since it was listed
+pr_ready (merge sent) | checks seen merged | illegal: the job changed since it was listed
+pr_ready (merge sent) | checks seen failed | illegal: the job changed since it was listed
+pr_ready (merge sent) | checks seen still running | illegal: the job changed since it was listed
+pr_ready (merge sent) | checks seen unchanged | illegal: the job changed since it was listed
+pr_ready (merge sent) | checks seen passed, merge awaits another job | illegal: the job changed since it was listed
+pr_ready (merge sent) | checks seen, the awaited job merged | illegal: the job changed since it was listed
+pr_ready (merge sent) | steward requeue | illegal: the job changed since it was listed
+pr_ready (merge sent) | steward requeue, retries used up | illegal: the job changed since it was listed
+pr_ready (merge sent) | pull request comments, a person's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","comments":1}
+    do  note from ana "Rename it."
+    do  prompt "A bot found this."
+    do  record reply by ana
+    do  comment on the pull request "Working on it."
+    do  tell started
+pr_ready (merge sent) | pull request comments, a person's stop | -> cancelled
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
+    do  stop runs
+    do  note from ana "/jidoka stop"
+    do  post "Cancelled by ana"
+    do  drop checkpoints
+    do  comment on the pull request "Stopped."
+pr_ready (merge sent) | pull request comments, a person's retry | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Agreement = "{1 0 0}"
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by ana {"from":"pr_ready","to":"working","act":"retry","through":"2026-01-02T12:00:00Z"}
+    do  record rerun by ana
+    do  comment on the pull request "Running again."
+    do  tell started
+pr_ready (merge sent) | pull request comments, a person's retry while a run is going | illegal: the job is still running
+pr_ready (merge sent) | pull request comments, a bot's fix | -> working
+    set PRState = ""
+    set PRStateAt = nil
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set MergeGateDecision = ""
+    set MergeGateRisk = ""
+    set MergeGateReason = ""
+    set MergeGateAt = nil
+    set Retried = {:1}
+    set RetryAt = 2026-01-02T12:01:00Z
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  prompt "A bot found this."
+    do  comment on the pull request "Working on it."
+pr_ready (merge sent) | pull request comments, a bot's fix with its retries used up | -> pr_ready
+    set PRReadThrough = 2026-01-02T12:00:00Z
+    set Retried = {:1}
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  prompt "A bot found this."
+    do  post "Review rounds used up (0 of 0). Left for a person."
+    do  notify pr_ready
+pr_ready (merge sent) | merged by a person | -> pr_ready
+    set MergedBy = "person"
+    set MergedByUser = "u-ana"
+    set MergeGateAt = nil
+    set Agreement = "{0 0 1}"
+    set SentMerge = nil
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+    do  note from ana "Merged pull request #7."
+    do  comment on the pull request "Merged from Jidoka."
+pr_ready (merge sent) | merged by a person, another pull request | illegal: the pull request is not the job's
+pr_ready (merge sent) | merge sent | -> pr_ready
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merge_sent by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+pr_ready (merge sent) | merge sent, another pull request | illegal: the pull request is not the job's
 
 ## done
 done | run started | illegal: the job is not working
@@ -2550,6 +2819,8 @@ done | merged by a person | -> done
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 done | merged by a person, another pull request | illegal: the pull request is not the job's
+done | merge sent | illegal: the job is not in review
+done | merge sent, another pull request | illegal: the job is not in review
 
 ## failed
 failed | run started | illegal: the job is not working
@@ -2703,6 +2974,8 @@ failed | merged by a person | -> failed
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 failed | merged by a person, another pull request | illegal: the pull request is not the job's
+failed | merge sent | illegal: the job is not in review
+failed | merge sent, another pull request | illegal: the job is not in review
 
 ## failed (over budget)
 failed (over budget) | run started | illegal: the job is not working
@@ -2863,6 +3136,8 @@ failed (over budget) | pull request comments, a bot's fix | illegal: the job cha
 failed (over budget) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 failed (over budget) | merged by a person | illegal: the pull request is not the job's
 failed (over budget) | merged by a person, another pull request | illegal: the pull request is not the job's
+failed (over budget) | merge sent | illegal: the job is not in review
+failed (over budget) | merge sent, another pull request | illegal: the job is not in review
 
 ## failed (push held)
 failed (push held) | run started | illegal: the job is not working
@@ -3025,6 +3300,8 @@ failed (push held) | pull request comments, a bot's fix | illegal: the job chang
 failed (push held) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 failed (push held) | merged by a person | illegal: the pull request is not the job's
 failed (push held) | merged by a person, another pull request | illegal: the pull request is not the job's
+failed (push held) | merge sent | illegal: the job is not in review
+failed (push held) | merge sent, another pull request | illegal: the job is not in review
 
 ## working (push allowed)
 working (push allowed) | run started | -> working
@@ -3318,6 +3595,8 @@ working (push allowed) | pull request comments, a bot's fix | illegal: the job c
 working (push allowed) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (push allowed) | merged by a person | illegal: the pull request is not the job's
 working (push allowed) | merged by a person, another pull request | illegal: the pull request is not the job's
+working (push allowed) | merge sent | illegal: the job is not in review
+working (push allowed) | merge sent, another pull request | illegal: the job is not in review
 
 ## cancelled
 cancelled | run started | illegal: the job is not working
@@ -3467,6 +3746,8 @@ cancelled | merged by a person | -> cancelled
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 cancelled | merged by a person, another pull request | illegal: the pull request is not the job's
+cancelled | merge sent | illegal: the job is not in review
+cancelled | merge sent, another pull request | illegal: the job is not in review
 
 ## working (traced)
 working (traced) | run started | -> working
@@ -3737,6 +4018,8 @@ working (traced) | pull request comments, a bot's fix | illegal: the job changed
 working (traced) | pull request comments, a bot's fix with its retries used up | illegal: the job changed since it was listed
 working (traced) | merged by a person | illegal: the pull request is not the job's
 working (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
+working (traced) | merge sent | illegal: the job is not in review
+working (traced) | merge sent, another pull request | illegal: the job is not in review
 
 ## pr_ready (traced)
 pr_ready (traced) | run started | illegal: the job is not working
@@ -3977,6 +4260,11 @@ pr_ready (traced) | merged by a person | -> pr_ready
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 pr_ready (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
+pr_ready (traced) | merge sent | -> pr_ready
+    set SentMerge = "{ana u-ana  abc123}"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append pr.merge_sent by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
+pr_ready (traced) | merge sent, another pull request | illegal: the pull request is not the job's
 
 ## failed (traced)
 failed (traced) | run started | illegal: the job is not working
@@ -4133,3 +4421,5 @@ failed (traced) | merged by a person | -> failed
     do  note from ana "Merged pull request #7."
     do  comment on the pull request "Merged from Jidoka."
 failed (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
+failed (traced) | merge sent | illegal: the job is not in review
+failed (traced) | merge sent, another pull request | illegal: the job is not in review

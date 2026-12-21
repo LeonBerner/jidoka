@@ -100,6 +100,13 @@ and the store writes what `Decide` returned.
   a rerun among them, ends this one too. So the wait holds no runner and no place (the formal
   check's "a held merge waits until a look ends the wait").
 
+### A merge that a person sent
+
+- `MergeSent` puts a person's merge from Jidoka on the job (`Job.SentMerge`) before the merge goes
+  to the forge. The forge can merge and lose its answer, so the job keeps it in review and after
+  the merge is seen. Only `Merged` drops it there. A rerun, a cancel and another pull request
+  drop it too (the formal check's "a sent merge lasts until it counts").
+
 ### Gates and the merge gate run
 
 - A gate's approval keeps the head that it covered (`Gate.Head`). `ApprovedHead` gives that head to

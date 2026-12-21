@@ -223,6 +223,10 @@ events.
   (`TestAJobStartedOnPRFailsWhenTheJobThatStartedItCannotMerge`).
 - The parent's merge, close or cancel wakes each job that waits for it (`wakeAwaiting`). Any other
   end of the parent reaches the waiting job at its next look.
+- `checkPR` can see a merged pull request while the job keeps a merge that a person sent. When the
+  pull request merged at that merge's head, the engine records the person's merge (`Merged`)
+  before the job takes the merge. A merge whose answer the forge lost then counts as theirs
+  (`TestAMergeWhoseReadBackFailsCountsOnceItIsSeen`).
 - A run can resume after a gate that showed a trigger step's file. That run starts the step's
   jobs only when it reports the jobs that the gate showed, from the checkpoint that it resumed
   from. Other jobs, or a checkpoint that is gone, fail the run at the trigger step (`approved.go`,

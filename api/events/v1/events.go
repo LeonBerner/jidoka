@@ -40,6 +40,7 @@ const (
 	JobRunAgain     Type = "job.run_again"
 	PRSeen          Type = "pr.seen"
 	PRMerged        Type = "pr.merged"
+	PRMergeSent     Type = "pr.merge_sent"
 	ChecksSeen      Type = "checks.seen"
 	StewardRequeued Type = "steward.requeued"
 	PRCommented     Type = "pr.commented"
@@ -253,6 +254,15 @@ type Merged struct {
 	Head   string `json:"head"`
 }
 
+// MergeSent is a person's merge from Jidoka just before it goes to the forge.
+// The actor is the person. A pr.merged event follows once Jidoka knows that the
+// merge landed, even when the forge lost its answer.
+type MergeSent struct {
+	Move
+	Number int    `json:"number"`
+	Head   string `json:"head"`
+}
+
 // Checks is one look at the checks of a pull request the job waits to ship.
 type Checks struct {
 	Move
@@ -307,6 +317,7 @@ func (Cancelled) Type() Type   { return JobCancelled }
 func (RunAgain) Type() Type    { return JobRunAgain }
 func (PullRequest) Type() Type { return PRSeen }
 func (Merged) Type() Type      { return PRMerged }
+func (MergeSent) Type() Type   { return PRMergeSent }
 func (Checks) Type() Type      { return ChecksSeen }
 func (Requeued) Type() Type    { return StewardRequeued }
 
@@ -323,5 +334,6 @@ func (Cancelled) Version() int   { return 1 }
 func (RunAgain) Version() int    { return 1 }
 func (PullRequest) Version() int { return 1 }
 func (Merged) Version() int      { return 1 }
+func (MergeSent) Version() int   { return 1 }
 func (Checks) Version() int      { return 1 }
 func (Requeued) Version() int    { return 1 }

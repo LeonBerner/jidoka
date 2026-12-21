@@ -4,11 +4,11 @@ Expect: a held merge waits until a look ends the wait: "merged by a person" chan
 diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 --- a/internal/jobs/decide.go
 +++ b/internal/jobs/decide.go
-@@ -255,6 +255,7 @@
+@@ -258,6 +258,7 @@
  		next := job
  		next.UpdatedAt = now
  		next.MergedBy, next.MergedByUser = MergedByPerson, event.User
 +		next.AwaitsMerge = ""
+ 		next.SentMerge = nil
  		merged := "Merged from Jidoka."
  		if event.Login != "" {
- 			merged = fmt.Sprintf("Merged from Jidoka by @%s.", event.Login)

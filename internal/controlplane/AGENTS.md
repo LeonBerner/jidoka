@@ -180,6 +180,9 @@ agents and runners all reach Jidoka through it.
 - A request that ends early does not cut off the merge or the `Merged` signal. A merge whose
   answer the forge lost is still a merge from Jidoka
   (`TestAMergeWhoseAnswerIsLostIsStillAMergeFromJidoka`).
+- `MergePullRequest` signals `orchestrator.MergeSent` before the merge goes to the forge. A later
+  try that finds the pull request merged at that head signals `Merged` for the person who sent it,
+  and answers no error (`TestAMergeWhoseReadBackFailsCountsOnceItIsSeen`).
 
 ### Telemetry and metrics
 

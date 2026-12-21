@@ -191,6 +191,55 @@ func TestAMergeWhoseAnswerIsLostIsStillAMergeFromJidoka(t *testing.T) {
 	}
 }
 
+func TestAMergeWhoseReadBackFailsCountsOnceItIsSeen(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		see  func(t *testing.T, f *fixture, id string)
+	}{
+		{"by the next try", func(t *testing.T, f *fixture, id string) {
+			if _, err := f.mergePullRequest(t, id); err != nil {
+				t.Fatalf("err = %v, want the merge that landed", err)
+			}
+		}},
+		{"by the engine's next look", func(t *testing.T, f *fixture, id string) {
+			advance(t, f.server.engine, id)
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			job := f.handOver(t, "merge:read-back-fails", highRisk)
+			record, err := f.store.Job(t.Context(), job.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.github.FailOn("pr merge", "gh: Server Error (HTTP 502)")
+			if _, err := f.mergePullRequest(t, job.Id); connect.CodeOf(err) != connect.CodeUnavailable {
+				t.Fatalf("err = %v, want unavailable", err)
+			}
+			sent, err := f.store.Job(t.Context(), job.Id)
+			if err != nil || sent.SentMerge == nil || sent.SentMerge.Head != "fakehead" {
+				t.Fatalf("job = %+v, %v; want the merge that was sent at fakehead", sent.SentMerge, err)
+			}
+			// The forge merged it and lost the answer, and Jidoka could not read it back.
+			f.github.Recover()
+			f.github.SetBranchPRs(record.Branch(), []map[string]any{{"number": 7, "state": "MERGED", "isCrossRepository": false, "mergeCommit": map[string]any{"oid": "landed"}}})
+
+			test.see(t, f, job.Id)
+			events, err := f.store.Events(t.Context(), job.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			merged := slices.IndexFunc(events, func(e eventsv1.Record) bool { return e.Type == eventsv1.PRMerged })
+			if merged < 0 || events[merged].Actor != "runner-1" || !strings.Contains(string(events[merged].Body), `"head":"fakehead"`) {
+				t.Fatalf("events = %v, want pr.merged by runner-1 at fakehead", events)
+			}
+			if again, err := f.store.Job(t.Context(), job.Id); err != nil || again.SentMerge != nil {
+				t.Fatalf("sent merge = %+v, %v; want none once the merge counted", again.SentMerge, err)
+			}
+		})
+	}
+}
+
 func TestOnlyAPullRequestTheMergeGateHeldMergesFromJidoka(t *testing.T) {
 	refused := func(t *testing.T, f *fixture, id, message string) {
 		t.Helper()
