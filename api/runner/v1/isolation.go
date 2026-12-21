@@ -25,7 +25,7 @@ const (
 	IsolationMicroVM
 )
 
-// isolationNames names each level, weakest first, as YAML and the wire write it.
+// isolationNames lists each level weakest first.
 var isolationNames = [...]string{
 	IsolationNone:      "none",
 	IsolationProcess:   "process",
@@ -46,7 +46,8 @@ func ParseIsolation(name string) (Isolation, error) {
 }
 
 // Covers reports whether this level isolates a run at least as strongly as
-// need, so a runner that gives it may take a run that needs need.
+// need. If it does, a runner that gives this level may take a run that needs
+// need.
 func (have Isolation) Covers(need Isolation) bool { return have >= need }
 
 func (i Isolation) String() string {

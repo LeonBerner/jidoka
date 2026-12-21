@@ -32,21 +32,15 @@ import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
 import { SignIn } from "./sign-in";
 import "./styles.css";
 
-// How often the fleet is asked for again while the app is open. Jobs are not polled, but for a queued one on screen: useLiveJobs hears when they change.
 const fleetPollMillis = 2000;
 
-// followRedirect moves an old address in place, so Back does not return to it, and
-// returns the hash to show.
+// followRedirect replaces the old address, so Back does not return to it.
 function followRedirect(role: UserRole): string {
   const moved = redirectFor(window.location.hash, role);
   if (moved) window.history.replaceState(null, "", moved);
   return window.location.hash;
 }
 
-// What the shell shows beside the page, the fleet, the inbox and the setup, is read
-// here, so the nav count, Home's Needs you and the palette's gates always agree.
-// Workspace ends with the session, so nothing a person did there outlives their
-// sign-out.
 function Workspace({ me }: { me: GetMeResponse }) {
   const signedOut = useEndSession();
   useLiveJobs();
@@ -57,8 +51,6 @@ function Workspace({ me }: { me: GetMeResponse }) {
 
   const fleet = useQuery(RunnerService.method.listRunners, {}, { refetchInterval: pollEvery(fleetPollMillis) });
   const inbox = useQuery(JobService.method.listJobs, inboxRequest);
-  // Only admins can read the setup. Its problems wait on them in Needs you,
-  // and a failed read is left to Settings to say.
   const setup = useQuery(SetupService.method.getSetup, {}, { enabled: isAdmin, select: setupOf });
   const problems = useMemo(() => setupProblems(setup.data), [setup.data]);
 
@@ -147,7 +139,6 @@ function App() {
 
 const Gallery = lazy(() => import("./gallery"));
 
-// The gallery needs no sign-in and loads only when asked for.
 function Root() {
   const [gallery, setGallery] = useState(() => window.location.hash === galleryHash);
   useEffect(() => {
@@ -159,8 +150,6 @@ function Root() {
   return <App />;
 }
 
-// One cache for the app's run. A call the control plane refuses for lack of a
-// sign-in ends the session wherever it was made.
 const queryClient = createQueryClient(() => endSession(queryClient));
 refetchOnWindowFocus();
 

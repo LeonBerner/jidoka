@@ -137,8 +137,6 @@ func TestAFailedExportReturnsAnErrorAndSendsOnce(t *testing.T) {
 	}
 }
 
-// A delivery's error is shown to everyone who can see the job, so it never
-// names the collector's address, which can carry a key.
 func TestAnUnreachableCollectorsErrorHidesItsAddress(t *testing.T) {
 	down := httptest.NewServer(http.NotFoundHandler())
 	address := down.URL + "/?api_key=secret-in-the-query"
@@ -216,7 +214,6 @@ func TestAMalformedHeaderIsNamedByPositionOnly(t *testing.T) {
 	}
 }
 
-// An endpoint may be the full traces URL, as the OpenTelemetry docs write it.
 func TestAnEndpointThatEndsInTheTracesPathIsNotGivenItTwice(t *testing.T) {
 	for _, suffix := range []string{"/v1/traces", "/v1/traces/", "/otlp/v1/traces"} {
 		collector := newReceiver(t)

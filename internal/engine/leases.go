@@ -10,12 +10,8 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// LeaseDuration is how long a run survives without a heartbeat. It is stored in
-// the database, so runs outlive a control plane restart.
 const LeaseDuration = 10 * time.Minute
 
-// A lease that ran out counts as a lost runner, and the job retries as the factory the run was
-// queued with says.
 func (e *Engine) expireLeases(ctx context.Context) error {
 	expired, err := e.Runs.Expired(ctx)
 	if err != nil {

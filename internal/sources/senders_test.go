@@ -17,8 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// linkedTeam is a team of members by the ID of their account on GitHub. Each
-// member's ID is "u" and that account's.
 type linkedTeam []string
 
 func (l linkedTeam) Person(_ context.Context, id string) (access.Person, error) {
@@ -38,9 +36,6 @@ const (
 	allowedAppID, otherAppID       = "77", "78"
 )
 
-// forgePolling polls a forge's own issues. On the forge the writer may write to
-// owner/repo and the reader may not, and both are on the team. The stranger may
-// write there too, and is not.
 func forgePolling(t *testing.T) (*polling, *forgetest.Forge, *[]*access.Refusal) {
 	t.Helper()
 	p := newFakePolling(t)
@@ -60,7 +55,6 @@ func forgePolling(t *testing.T) (*polling, *forgetest.Forge, *[]*access.Refusal)
 	return p, fake, refusals
 }
 
-// labelled hands the issue "a1", written by author, to Jidoka as sender.
 func (p *polling) labelled(sender, author tracker.User, text tracker.Text) {
 	p.tracker.assign("a1", "ENG", sender.ID, p.now)
 	p.tracker.edit("a1", func(issue *tracker.Assignment) {
@@ -68,13 +62,10 @@ func (p *polling) labelled(sender, author tracker.User, text tracker.Text) {
 	})
 }
 
-// A label starts a job only for a member whose own account may write to the
-// repository, or for an app on the list. The job acts for them.
 func TestALabelStartsAJobOnlyForWhoMayWrite(t *testing.T) {
 	for _, test := range []struct {
-		name   string
-		sender tracker.User
-		// actsFor is whom the job acts for, or reason why there is none.
+		name    string
+		sender  tracker.User
 		actsFor jobs.ActsFor
 		reason  string
 	}{
@@ -109,8 +100,6 @@ func TestALabelStartsAJobOnlyForWhoMayWrite(t *testing.T) {
 	}
 }
 
-// A forge that does not answer starts nothing, and the issue waits for a poll
-// when it does.
 func TestALabelWaitsWhileTheForgeDoesNotAnswer(t *testing.T) {
 	p, fake, _ := forgePolling(t)
 	p.labelled(tracker.User{ID: writerID}, tracker.User{ID: writerID}, tracker.TextSame)
@@ -130,9 +119,6 @@ func TestALabelWaitsWhileTheForgeDoesNotAnswer(t *testing.T) {
 	}
 }
 
-// A label covers the title and description that were there when it went on. Text
-// that may be newer reaches an agent only when its author may write too, and the
-// issue says so once.
 func TestAnIssueWhoseTextMayHaveChangedStartsNothing(t *testing.T) {
 	writer, stranger := tracker.User{ID: writerID}, tracker.User{ID: "9"}
 	for _, test := range []struct {
@@ -169,8 +155,6 @@ func TestAnIssueWhoseTextMayHaveChangedStartsNothing(t *testing.T) {
 	}
 }
 
-// A comment reaches a job's prompt only when its author may write. The job acts
-// for them from then on.
 func TestOnlyCommentsOfWhoMayWriteReachAJob(t *testing.T) {
 	p, _, refusals := forgePolling(t)
 	p.labelled(tracker.User{ID: writerID}, tracker.User{ID: writerID}, tracker.TextSame)
@@ -198,9 +182,6 @@ func TestOnlyCommentsOfWhoMayWriteReachAJob(t *testing.T) {
 	}
 }
 
-// An automation acts for whoever saved it, and each scheduled start asks the
-// forge about them again. One that is refused stays due, so it starts once they
-// may write again.
 func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 	c := newSchedule(t, "0 0 1 1 *")
 	answer := error(nil)
@@ -220,7 +201,6 @@ func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 	c.now = c.now.Add(time.Hour)
 	for _, refusal := range []*access.Refusal{{Reason: "u1 may only read it"}, {Reason: "the forge is down", Transient: true}} {
 		answer = refusal
-		// A refusal that may pass is an error, which the schedule logs and tries again.
 		if err := c.schedule.Poll(t.Context()); (err != nil) != refusal.Transient {
 			t.Fatalf("poll with %q = %v", refusal.Reason, err)
 		}
@@ -241,7 +221,6 @@ func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 	}
 }
 
-// accessFunc answers the engine's questions about access.
 type accessFunc func(access.Request) error
 
 func (f accessFunc) Check(_ context.Context, request access.Request) error { return f(request) }

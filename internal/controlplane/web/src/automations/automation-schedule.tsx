@@ -4,7 +4,6 @@ import { timestampISO } from "@/lib/timestamp";
 import { formatDueAt, formatNextDue } from "../automations";
 import { describeCron } from "./schedule";
 
-// The words show only when the expression can be said exactly.
 export function AutomationSchedule({ automation }: { automation: Automation }) {
   const { schedule = "", timezone = "" } = automation.spec ?? {};
   if (!schedule) return <span className="text-text-secondary">Manual</span>;
@@ -18,8 +17,6 @@ export function AutomationSchedule({ automation }: { automation: Automation }) {
   </div>;
 }
 
-// labelled says what the time is for, where no column head does. A paused
-// automation is not due, and the title says whose account holds it.
 export function NextDue({ automation, now, labelled = false }: { automation: Automation; now?: number; labelled?: boolean }) {
   if (!automation.spec?.schedule) return <span className="text-text-tertiary">None</span>;
   if (automation.paused) return <span data-paused title={`Paused while ${automation.createdBy || "the person who saved it"} cannot start jobs`} className="text-text-secondary">Paused</span>;

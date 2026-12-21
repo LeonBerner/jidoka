@@ -142,9 +142,8 @@ func optionNumber(gen *protogen.Plugin) (protowire.Number, error) {
 	return 0, fmt.Errorf("%s declares no mcp_tool option", optionFile)
 }
 
-// hasOption reports whether the method sets the bool option to true. The
-// request carries the option as an unknown field, because this plugin does not
-// link the code that declares it.
+// The request carries the option as an unknown field, because this plugin does not link the code
+// that declares it.
 func hasOption(method *protogen.Method, number protowire.Number) bool {
 	raw, err := proto.Marshal(method.Desc.Options())
 	if err != nil {
@@ -169,9 +168,7 @@ func hasOption(method *protogen.Method, number protowire.Number) bool {
 	return false
 }
 
-// messageSchema is the JSON Schema of a message as protojson reads it, with the
-// proto names of its fields. seen holds the messages being described, so a
-// message that contains itself is an error: no schema can show that.
+// A message that contains itself is an error: no schema can show that.
 func messageSchema(message *protogen.Message, seen []protoreflect.FullName) (map[string]any, error) {
 	name := message.Desc.FullName()
 	for _, other := range seen {
@@ -212,7 +209,6 @@ func fieldSchema(field *protogen.Field, seen []protoreflect.FullName) (map[strin
 	return valueSchema(field, seen)
 }
 
-// A field's value is an element for a repeated field and a map's value for a map.
 func valueSchema(field *protogen.Field, seen []protoreflect.FullName) (map[string]any, error) {
 	switch field.Desc.Kind() {
 	case protoreflect.BoolKind:

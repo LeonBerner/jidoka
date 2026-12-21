@@ -23,26 +23,17 @@ import (
 )
 
 const (
-	// maxRunnerMessageBytes caps one message of the runner protocol. A
-	// completion is the largest: it can carry a saved patch and a failure
-	// checkpoint, base64 in JSON.
 	maxRunnerMessageBytes = maxRequestBytes + 3*runnerv1.MaxPatchBytes
-	// defaultRunnerBackstop is how often a runner that waits for a run looks
-	// again without being woken. The feed wakes it for every change on this
-	// control plane, so this only catches a run another one queued.
 	defaultRunnerBackstop = 5 * time.Second
 )
 
 var errNotYours = errors.New("belongs to another runner")
 
-// Only a runner's bearer token reaches the runner protocol.
 func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 	options := []connect.HandlerOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxRunnerMessageBytes), s.hideInternalErrors(), callCodes()}
 	mount := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.requireRunner(handler)))
 	}
-	// A unary call is timed from before the runner's token is checked, as an
-	// API call is; a stream is counted only once the token lets it open.
 	timedCall := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.timed(strings.TrimPrefix(procedure, "/"), s.requireRunner(handler))))
 	}
@@ -53,8 +44,6 @@ func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 
 type runnerKey struct{}
 
-// runnerCaller keeps the token, so a stream can check it again while it is
-// open.
 type runnerCaller struct{ name, token string }
 
 func runnerFrom(ctx context.Context) runnerCaller {
@@ -62,11 +51,7 @@ func runnerFrom(ctx context.Context) runnerCaller {
 	return caller
 }
 
-// requireRunner lets a runner's bearer token through to the runner protocol,
-// and puts the runner's name in the request context. Session cookies are
-// ignored, so a person's session can never act as a runner. A refusal is a
-// Connect error, so a runner can tell a token it must replace from a failure
-// that may pass.
+// Session cookies are ignored, so a person's session can never act as a runner.
 func (s *Server) requireRunner(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := bearerToken(r)
@@ -83,8 +68,6 @@ func (s *Server) requireRunner(next http.Handler) http.Handler {
 	})
 }
 
-// authenticateRunner returns the runner's name, or the HTTP status to refuse
-// the token with and why.
 func (s *Server) authenticateRunner(ctx context.Context, token string) (string, int, error) {
 	if token == "" {
 		return "", http.StatusUnauthorized, errors.New("a bearer token is required")
@@ -105,21 +88,15 @@ func (s *Server) authenticateRunner(ctx context.Context, token string) (string, 
 	return auth.Name, 0, nil
 }
 
-// A stream keeps one runnerSession for its life, and each exchange has its
-// own.
 type runnerSession struct {
 	server *Server
 	name   string
 	hello  runnerv1.Hello
 
-	mu sync.Mutex
-	// held maps each run the runner holds to its job, so that a change to the
-	// job can stop the run at once.
+	mu   sync.Mutex
 	held map[string]string
 }
 
-// openRunnerSession records the runner, so the fleet shows it with what it can
-// run.
 func (s *Server) openRunnerSession(ctx context.Context, name string, hello runnerv1.Hello) (*runnerSession, error) {
 	labels, err := config.NormalizeLabels(hello.Labels)
 	if err != nil {
@@ -134,15 +111,14 @@ func (s *Server) openRunnerSession(ctx context.Context, name string, hello runne
 	return &runnerSession{server: s, name: name, hello: hello, held: map[string]string{}}, nil
 }
 
-// assign returns nil when no run is queued that the runner can take.
 func (r *runnerSession) assign(ctx context.Context) (*runnerv1.RunRequest, error) {
 	var assigned *runnerv1.RunRequest
 	_, err := r.assignMany(ctx, 1, func(run *runnerv1.RunRequest) { assigned = run })
 	return assigned, err
 }
 
-// assignMany claims up to most runs at once, holds each and gives it to give
-// as soon as it is ready, one at a time, even when it also returns an error.
+// assignMany calls give for each run that it claimed, also when it returns an
+// error.
 func (r *runnerSession) assignMany(ctx context.Context, most int, give func(*runnerv1.RunRequest)) (int, error) {
 	return r.server.engine.AssignMany(ctx, r.name, r.hello, most, func(run *runnerv1.RunRequest) {
 		r.hold(run.RunID, run.JobID)
@@ -162,8 +138,6 @@ func (r *runnerSession) release(runID string) {
 	delete(r.held, runID)
 }
 
-// stopped lets go of each run it holds of the changed jobs that the runner
-// should now stop, and returns them.
 func (r *runnerSession) stopped(ctx context.Context, jobIDs map[string]bool) []string {
 	r.mu.Lock()
 	var changed []string
@@ -183,9 +157,6 @@ func (r *runnerSession) stopped(ctx context.Context, jobIDs map[string]bool) []s
 	return stop
 }
 
-// shouldStop reports whether the runner should stop a run it holds, as its
-// next heartbeat would be told, without renewing the lease. A run it cannot
-// read now is left to that heartbeat.
 func (r *runnerSession) shouldStop(ctx context.Context, runID string) bool {
 	run, err := r.server.ownedRun(ctx, r.name, runID)
 	if err != nil {
@@ -201,7 +172,6 @@ func (r *runnerSession) shouldStop(ctx context.Context, runID string) bool {
 	return runs.Run{State: run.Status, CancelRequested: run.CancelRequested}.ShouldStop(job.State == jobs.Working)
 }
 
-// answer returns nil when the runner gets no reply.
 func (r *runnerSession) answer(ctx context.Context, message runnerv1.RunnerMessage) *runnerv1.ControlMessage {
 	switch {
 	case message.Heartbeat != nil:
@@ -214,10 +184,6 @@ func (r *runnerSession) answer(ctx context.Context, message runnerv1.RunnerMessa
 	return nil
 }
 
-// heartbeat renews a run's lease. It answers with a Cancel when the runner
-// should stop the run: someone cancelled it, it is no longer running, or it
-// is not this runner's. A failure on this side is only logged, and the next
-// heartbeat tries again.
 func (r *runnerSession) heartbeat(ctx context.Context, runID string) *runnerv1.ControlMessage {
 	run, err := r.server.ownedRun(ctx, r.name, runID)
 	if err == nil {
@@ -239,7 +205,6 @@ func (r *runnerSession) heartbeat(ctx context.Context, runID string) *runnerv1.C
 	return nil
 }
 
-// ingest stores a run's events and acknowledges them with the last one stored.
 func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *runnerv1.Ack {
 	ack := &runnerv1.Ack{RunID: events.RunID, Of: runnerv1.AckEvents}
 	start := time.Now()
@@ -278,8 +243,6 @@ func (r *runnerSession) complete(ctx context.Context, completion runnerv1.Comple
 	// stop it.
 	r.release(run.ID)
 	if err := r.server.engine.Complete(ctx, run.ID, completion); err != nil {
-		// The runner sends a completion again until it is recorded, so the job
-		// shows as running meanwhile. Say why here, where someone can fix it.
 		if mayRetry(err) {
 			fmt.Fprintf(r.server.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", run.ID, err)
 			r.hold(run.ID, run.JobID)
@@ -295,10 +258,6 @@ func refused(ack *runnerv1.Ack, err error) *runnerv1.Ack {
 	return ack
 }
 
-// mayRetry reports whether a runner's message failed on the control plane's
-// side, such as in its database, so that sending it again may work. A run
-// that ended or is another runner's, and a message that breaks the protocol,
-// never will.
 func mayRetry(err error) bool {
 	for _, final := range []error{runstore.ErrNotActive, runstore.ErrNotFound, jobstore.ErrNotFound, runstore.ErrInvalidEvents, engine.ErrInvalidCompletion, errNotYours} {
 		if errors.Is(err, final) {
@@ -308,8 +267,6 @@ func mayRetry(err error) bool {
 	return true
 }
 
-// ownedRun reads a run and checks the control plane gave it to the runner, so
-// one runner cannot report on, or stop, another's work.
 func (s *Server) ownedRun(ctx context.Context, runner, runID string) (runstore.Run, error) {
 	run, err := s.runs.Get(ctx, runID)
 	if err != nil {
@@ -334,9 +291,6 @@ func checkMessage(message runnerv1.RunnerMessage) error {
 	return nil
 }
 
-// When the runner is ready for a run and none is queued that it can take,
-// exchange waits up to the time the runner asked for and answers as soon as
-// one is.
 func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
 	session, err := s.openRunnerSession(ctx, runnerFrom(ctx).name, request.Msg.Hello)
 	if err != nil {
@@ -400,8 +354,6 @@ func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1
 	}
 }
 
-// A run that only sent output never queues a run or stops one, so its job is
-// left out.
 func changedJobs(changes []change) map[string]bool {
 	jobs := map[string]bool{}
 	for _, c := range changes {
@@ -412,8 +364,6 @@ func changedJobs(changes []change) map[string]bool {
 	return jobs
 }
 
-// refreshToken gives a runner new forge tokens for one of its own running runs:
-// for that run's repository and for those it may read.
 func (s *Server) refreshToken(ctx context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
 	runID := request.Msg.RunID
 	if _, err := s.ownedRun(ctx, runnerFrom(ctx).name, runID); errors.Is(err, errNotYours) {

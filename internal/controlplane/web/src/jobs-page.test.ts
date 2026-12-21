@@ -44,7 +44,6 @@ const chip = (label: string) => query<HTMLSelectElement>(`[aria-label="Filters"]
 const preview = () => query("[data-job-preview]");
 const link = (id: string) => query<HTMLAnchorElement>(`[data-job-row="${id}"] a[data-job-title]`);
 
-// pick returns whether the click followed the row's link to the job.
 const pick = (id: string) => act(async () => link(id).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, button: 0 })));
 
 async function showJobs(props: Partial<React.ComponentProps<typeof JobsPage>> = {}) {
@@ -109,7 +108,6 @@ test("Save view keeps the view and filters under a name in this browser, and Rem
   expect(count("API failures")).toBe("1");
   expect(JSON.parse(localStorage.getItem("jidoka-jobs-views") ?? "[]")).toMatchObject([{ label: "API failures", view: "failed", filters: { project: "acme/api" } }]);
 
-  // A new visit with the filters cleared still has the view.
   await unmount();
   sessionStorage.clear();
   await showJobs();

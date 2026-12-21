@@ -19,7 +19,6 @@ func TestMaskSecretsHidesTheValuesAndTokensItKnows(t *testing.T) {
 			t.Errorf("%q still shows %q", got, secret)
 		}
 	}
-	// A value shorter than 8 characters is too common to mask.
 	if !strings.Contains(got, "short=abc1234") || !strings.Contains(got, "key=***") {
 		t.Errorf("got %q", got)
 	}
@@ -51,8 +50,6 @@ func TestMaskerHidesASecretSplitAcrossWrites(t *testing.T) {
 	}
 }
 
-// A step's output arrives in chunks of up to 32 KiB, and a token can start at
-// the end of one.
 func TestMaskerHoldsATokenThatStartsAtTheEndOfALargeWrite(t *testing.T) {
 	masker := NewMasker()
 	filler := strings.Repeat("x", 32<<10) + " "
@@ -78,7 +75,6 @@ func TestMaskerLetsOutAllButWhatCouldStartASecret(t *testing.T) {
 	}
 }
 
-// The push guard finds what the masker masks, so the two never drift apart.
 func TestMaskAndFindAgree(t *testing.T) {
 	const value = "very-secret-value"
 	long := strings.Repeat("A1b2", 20)

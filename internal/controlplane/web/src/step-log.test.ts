@@ -144,7 +144,6 @@ test("a run's steps name their agents, from the run once it ran and the pipeline
   const ran = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED, { agents: [withModel] }), result("review", StepState.SKIPPED)] });
   expect(agents(runViews([ran], {}, { planned })), "once it ran, its own, and the pipeline's for a step it skipped").toStrictEqual([[], [{ ...withModel }], [{ ...review }]]);
 
-  // A step that ran and called no agent, such as one that skipped a branch, shows none.
   const none = run({ id: "run_1", state: RunState.FAILED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("review", StepState.FAILED)] });
   expect(agents(runViews([none], {}, { planned }))).toStrictEqual([[], [], []]);
 });
@@ -175,8 +174,6 @@ test("a run with no steps says why, and never waits forever on a finished run", 
 
 const head = "abc1234def5678901234567890abcdef12345678";
 
-// opened is the run that opened the pull request, in the shipped default
-// pipeline, whose merge gate run is checkout, merge-gate and merge.
 const opened = run({
   id: "run_1",
   state: RunState.SUCCEEDED,
@@ -214,7 +211,6 @@ test("every run is its own, numbered from the first, and a merge gate run is one
   expect(views[0].steps[0].output, "each checkout keeps its own run's log").toBe("Cloned origin/main\n");
   expect(views[1].steps[0].output).toBe("HEAD is now at abc1234\n");
 
-  // A lost runner: the merge gate run is tried again with the same head, as a run of its own.
   const lost = run({ id: "run_2", state: RunState.INTERRUPTED, runner: "vm-2", headSha: head });
   const retried = run({ id: "run_3", state: RunState.FAILED, runner: "vm-3", headSha: head, failedStep: "merge-gate", steps: [result("checkout", StepState.SUCCEEDED), result("merge-gate", StepState.FAILED, { error: "the agent exited 1" }), result("merge", StepState.SKIPPED)] });
   expect(shape(runViews([opened, lost, retried], {}, { job: job({ state: JobState.FAILED }), planned: defaultPipeline }))).toStrictEqual([
@@ -223,7 +219,6 @@ test("every run is its own, numbered from the first, and a merge gate run is one
     [3, true, "failed", ["checkout:succeeded", "merge-gate:failed", "merge:skipped"]],
   ]);
 
-  // A full rerun and a run resumed from a checkpoint are runs too.
   const rerun = run({ id: "run_2", state: RunState.SUCCEEDED, resumeFromStep: "implement", steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED), result("publish", StepState.SUCCEEDED)] });
   expect(runViews([run({ id: "run_1", state: RunState.FAILED }), rerun]).map(view => [view.number, view.mergeGate, view.outcome])).toStrictEqual([[1, false, "failed"], [2, false, "succeeded"]]);
 });
@@ -380,7 +375,6 @@ test("an earlier run's gate is decided by what its history says between its end 
   const deniedWithDottedUser = first([message("Denied by alice.smith.", "2026-11-29T10:02:00Z")]);
   expect([deniedWithDottedUser.steps[1].decidedBy, deniedWithDottedUser.steps[1].reason]).toStrictEqual(["alice.smith", ""]);
 
-  // The job's later denial, after the next run started, is not this run's.
   const cancelledBeforeRetry = first([message("Denied by bob: Second attempt rejected", "2026-11-29T10:15:00Z")], JobState.CANCELLED, { decision: GateDecision.DENIED, decidedBy: "bob", reason: "Second attempt rejected" });
   expect([cancelledBeforeRetry.outcome, cancelledBeforeRetry.steps[1].state, cancelledBeforeRetry.steps[1].decidedBy]).toStrictEqual(["cancelled", "cancelled", ""]);
 });

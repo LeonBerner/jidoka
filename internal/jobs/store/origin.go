@@ -11,22 +11,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// The places a job can come from, which the API and the UI call its source.
-// A tracker's jobs take the tracker's name, such as linear, so a new tracker
-// needs no new constant here.
+// A tracker's jobs take the tracker's name as their origin, such as linear, so
+// a new tracker needs no new constant here.
 const (
-	// OriginWeb is the New job form in the web app.
-	OriginWeb = "web"
-	// OriginAPI is the run API or the job API, called with a token.
-	OriginAPI = "api"
-	// OriginMCP is a job started through the MCP endpoint.
-	OriginMCP = "mcp"
-	// OriginSchedule is an automation, on its schedule or run by hand.
+	OriginWeb      = "web"
+	OriginAPI      = "api"
+	OriginMCP      = "mcp"
 	OriginSchedule = "schedule"
-	// OriginTrigger is a child job started by a trigger step or on_merge.
-	OriginTrigger = "trigger"
-	// OriginEval is an eval job, which replays another job with a candidate
-	// factory. It is also the job's source.
+	OriginTrigger  = "trigger"
+	// OriginEval is also the job's source.
 	OriginEval = "eval"
 )
 
@@ -38,11 +31,8 @@ func fromTracker(origin string) bool {
 	return true
 }
 
-// webKeyPrefix starts the run API key of every job the New job form sends.
 const webKeyPrefix = "run:ui-"
 
-// originOf works out where a job came from when its request does not say,
-// out of the job's intake and its request's key.
 func originOf(intake, requestKey string) string {
 	switch {
 	case strings.HasPrefix(intake, sourceSchedulePrefix):
@@ -56,9 +46,7 @@ func originOf(intake, requestKey string) string {
 	}
 }
 
-// StartedBy is who started the job. The job may act for someone else by now,
-// such as a reviewer whose comment had it run again. It is empty when nobody
-// known did.
+// The job may act for someone else than StartedBy by now.
 func (s *Store) StartedBy(ctx context.Context, jobID string) (jobs.ActsFor, error) {
 	first, err := s.EventsAfter(ctx, jobID, 0, 1)
 	if err != nil {

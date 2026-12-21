@@ -23,7 +23,6 @@ import (
 
 var evalPollInterval = 10 * time.Second
 
-// maxComparedEvals is as many as EvalService/CompareEvals takes.
 const maxComparedEvals = 20
 
 func newEvalCommand(options *commandOptions) *cobra.Command {
@@ -32,9 +31,9 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 		Use:   "eval",
 		Short: "Replay past jobs with a candidate factory and compare what they did",
 		Long: "Try a change to the factory on real past work before it reaches every job. jidoka eval start replays " +
-			"jobs with the factory directory as it is on disk now, each from the commit it started from, as eval jobs " +
-			"that Jidoka never merges and that start no linked job and tell no tracker or webhook. jidoka eval report " +
-			"compares each job with its replay.",
+			"jobs with the factory directory as it is on disk now, each from the commit it started from. It replays them " +
+			"as eval jobs. Jidoka never merges an eval job, and an eval job starts no linked job and tells no tracker or " +
+			"webhook. jidoka eval report compares each job with its replay.",
 	}
 	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $JIDOKA_URL or from config.yaml)")
 	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $JIDOKA_TOKEN or local database)")
@@ -46,12 +45,12 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 		Use:   "start [JOB_ID...]",
 		Short: "Replay jobs with the factory on disk",
 		Long: "Replay each job with the candidate factory: the factory directory of config.yaml as it is on disk now, " +
-			"or --factory. With no job named, the control plane replays the --count newest jobs that are done, have a " +
-			"pull request ready or failed, of the pipelines the candidate changes. With --trials, it replays each job " +
-			"that many times, each replay a trial of its own. Its files are checked here first, and the control plane " +
-			"checks every job before it starts any. Starting the same eval again starts only the trials it lacks. It " +
-			"prints the eval's name, for jidoka eval report. With --dry-run it only checks that the candidate loads, " +
-			"and reaches no control plane.",
+			"or --factory. With no job named, the control plane replays the --count newest jobs of the pipelines that the " +
+			"candidate changes. It picks jobs that are done, have a pull request ready or failed. With --trials, it replays " +
+			"each job that many times, each replay a trial of its own. The command checks the candidate's files here first, " +
+			"and the control plane checks every job before it starts any. If you start the same eval again, it starts only " +
+			"the trials that it lacks. The command prints the eval's name, for jidoka eval report. With --dry-run it only " +
+			"checks that the candidate loads, and reaches no control plane.",
 		RunE: func(cmd *cobra.Command, jobIDs []string) error {
 			directory, candidate, err := loadCandidate(options, factoryDir)
 			if err != nil {
@@ -75,16 +74,16 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	}
 	start.Flags().StringVar(&factoryDir, "factory", "", "candidate factory directory (default: the factory of config.yaml)")
 	start.Flags().Int32Var(&count, "count", 20, "with no job named, how many jobs to replay, from 1 to 100")
-	start.Flags().Int32Var(&trials, "trials", 1, "how many times to replay each job, from 1 to 5; the jobs times the trials is at most 100")
+	start.Flags().Int32Var(&trials, "trials", 1, "how many times to replay each job, from 1 to 5. The jobs times the trials is at most 100")
 	start.Flags().BoolVar(&dryRun, "dry-run", false, "check that the candidate loads, say what it holds, and start nothing")
 
 	var wait bool
 	report := &cobra.Command{
 		Use:   "report EVAL",
-		Short: "Compare each job an eval replayed with its replay",
-		Long: "Print one row for each eval job, each trial of a job on a row of its own, with the job's outcome, tokens, " +
-			"cost and diff size beside its eval job's, and the totals. With --wait it first waits until no eval job is " +
-			"queued or running.",
+		Short: "Compare each job that an eval replayed with its replay",
+		Long: "Print one row for each eval job, with each trial of a job on a row of its own. Each row sets the job's " +
+			"outcome, tokens, cost and diff size beside its eval job's. Then print the totals. With --wait the command " +
+			"first waits until no eval job is queued or running.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			reports, err := lookAtEvals(cmd.Context(), options, serverURL, token, args, wait)
@@ -100,15 +99,19 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	var waitAll bool
 	compare := &cobra.Command{
 		Use:   "compare [LABEL=]EVAL [LABEL=]EVAL...",
-		Short: "Set evals side by side over the jobs they all replayed, and judge each pair",
-		Long: "Print one column for each eval, over the jobs every one of them replayed: how often the merge gate would " +
-			"allow its eval jobs, how often they succeeded and how often they passed their held-out tests, trial by " +
-			"trial, so the noise between trials shows, then spend per job, cost per job the merge gate would allow, and " +
-			"median run time. Then judge each eval against every one after it by one fixed rule: an eval is better only " +
-			"when its lowest per-trial rate is above the other's highest, and otherwise they tie. The rate is the share " +
-			"of eval jobs that passed their held-out tests when both evals ran held-out tests for the same jobs, and " +
-			"else the share the merge gate would allow; each verdict says which. LABEL names an eval's column, such as " +
-			"router=9c1e0d…. With --wait it first waits until no eval job of any of them is queued or running.",
+		Short: "Set evals side by side over the jobs that they all replayed, and judge each pair",
+		Long: "Print one column for each eval, over the jobs that every one of them replayed. Each column shows these:\n" +
+			"  - how often the merge gate would allow its eval jobs, trial by trial\n" +
+			"  - how often they succeeded, trial by trial\n" +
+			"  - how often they passed their held-out tests, trial by trial\n" +
+			"  - spend per job, cost per job that the merge gate would allow, and median run time\n" +
+			"The rates show trial by trial, so the noise between trials shows.\n\n" +
+			"Then judge each eval against every one after it by one fixed rule. An eval is better only when its lowest " +
+			"per-trial rate is above the other's highest. Otherwise they tie. The rate is the share of eval jobs that " +
+			"passed their held-out tests, when both evals ran held-out tests for the same jobs. Else it is the share that " +
+			"the merge gate would allow. Each verdict says which.\n\n" +
+			"LABEL names an eval's column, such as router=9c1e0d…. With --wait the command first waits until no eval job " +
+			"of any of them is queued or running.",
 		Args: cobra.RangeArgs(2, maxComparedEvals),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			columns, err := parseEvalColumns(args)
@@ -149,12 +152,8 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// lookAtEvals gets each eval of names, and with wait looks again every
-// evalPollInterval until no eval job of any of them is queued or running. Each
-// look dials again, so a token the command makes for itself lives for one call
-// however long the evals take. A wait of hours rides out a control plane that
-// times out or cannot be reached once it has answered, but a first look that
-// fails ends it, since that is more often a wrong URL than a busy server.
+// Each look dials again, so a token that the command makes for itself lives for one call. A first
+// look that fails ends the wait, since that is more often a wrong URL than a busy server.
 func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*jidokav1.GetEvalResponse, error) {
 	answered := false
 	for {
@@ -192,8 +191,6 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 	}
 }
 
-// loadCandidate falls back to the factory directory of config.yaml. The control
-// plane checks the candidate again. The string returned is the directory it read.
 func loadCandidate(options *commandOptions, directory string) (string, *factory.Factory, error) {
 	if directory == "" {
 		cfg, err := config.LoadConfig(options.configPath)
@@ -248,8 +245,6 @@ func evalGoing(report *jidokav1.GetEvalResponse) bool {
 	return false
 }
 
-// Each total is a fraction of its side's jobs, since the live side counts each
-// job once and the candidate side each trial.
 func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	eval := report.GetEval()
 	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
@@ -277,7 +272,6 @@ func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	_ = totals.Flush()
 }
 
-// evalHoldout is what an eval job's held-out tests did, or - when it ran none.
 func evalHoldout(outcome *jidokav1.EvalOutcome) string {
 	switch outcome.GetHoldout() {
 	case jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED:
@@ -292,7 +286,6 @@ func evalCompared(before, after string) string { return before + " → " + after
 
 func evalOutOf(count, jobs int32) string { return fmt.Sprintf("%d/%d", count, jobs) }
 
-// evalState is a job's state as the job page names it, or deleted.
 func evalState(outcome *jidokav1.EvalOutcome) string {
 	if outcome.GetState() == jidokav1.JobState_JOB_STATE_UNSPECIFIED {
 		return "deleted"

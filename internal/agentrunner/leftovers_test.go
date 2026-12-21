@@ -11,18 +11,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// readOnlyCache leaves a directory its owner cannot write, as go mod download
-// leaves Go's module cache.
 const readOnlyCache = `mkdir -p "$HOME/go/pkg/mod/m@v1" && touch "$HOME/go/pkg/mod/m@v1/go.mod" && chmod -R a-w "$HOME/go"`
 
-// A runner that keeps a run's directories on its own disk removes them once
-// the run ends, even what its steps and its setup made read-only. So do the
-// warm workspace a new key replaces and a build whose setup failed.
 func TestARunLeavesNothingItMadeReadOnly(t *testing.T) {
 	for _, kind := range []runnerType{{"local", buildLocal}, {"docker", buildDocker}} {
 		t.Run(kind.name, func(t *testing.T) {
 			data := t.TempDir()
-			// The warm workspace the store keeps holds the read-only cache.
 			t.Cleanup(func() { _ = runner.RemoveAll(data) })
 			executor, _ := kind.build(t, data)
 			for index, setup := range []string{readOnlyCache, readOnlyCache, readOnlyCache + "; exit 3"} {

@@ -51,9 +51,6 @@ type Options struct {
 	AllowDowngrade bool
 }
 
-// releaseKeyPEM is the public half of the key the release workflow signs each
-// release's checksums.txt with, into checksums.txt.sig.
-//
 //go:embed release-key.pem
 var releaseKeyPEM []byte
 

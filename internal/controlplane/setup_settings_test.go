@@ -56,7 +56,6 @@ func TestGitHubSettingsShowTheAppButNotItsKey(t *testing.T) {
 	if settings.App == nil || settings.App.Id != 42 || settings.App.Name != "jidokaagent[bot]" || settings.App.InstallUrl == "" {
 		t.Fatalf("app = %v", settings.App)
 	}
-	// The app is not installed on owner/repo, so GitHub is not asked about it.
 	if repo := settings.Repositories[0]; !strings.Contains(repo.Problem, "not installed") || repo.DefaultBranch != "" {
 		t.Fatalf("repository = %v", repo)
 	}
@@ -154,7 +153,6 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 		t.Fatalf("after TTL expiry: id=%d repos=%v", idCalls, repoCalls)
 	}
 
-	// Transient RepositoryAccess errors are not cached and evict stale entries.
 	f.github.Fail("gh: temporary 502")
 	settings = f.githubSettings(t, true)
 	if !strings.Contains(settings.Repositories[0].Problem, "could not read") {

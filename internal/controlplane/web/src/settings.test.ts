@@ -62,7 +62,6 @@ test("regenerating and revoking a token each say what stops working", () => {
 });
 
 test("roles, scopes and token counts read as words", () => {
-  // The server gives every non-runner token a scope, and full access is FULL.
   expect(roleLabel(TokenRole.OPERATOR, TokenScope.FULL)[0]).toBe("Person");
   expect(roleLabel(TokenRole.OPERATOR, TokenScope.RUN)[0]).toBe("Bot");
   expect(roleLabel(TokenRole.OPERATOR, TokenScope.READ)[0]).toBe("Bot");

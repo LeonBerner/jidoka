@@ -24,22 +24,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
-// tracesPath is where an OTLP/HTTP collector takes spans, after the endpoint's own path.
 const tracesPath = "v1/traces"
 
-// exportTimeout bounds one request to the collector. A collector that drops packets holds its
-// pass of the outbox for this long for each row, so it stays short.
+// A collector that drops packets holds the outbox for this long for each row.
 const exportTimeout = 10 * time.Second
 
-// headersEnv names the headers every request carries, such as an API key, in the form the
-// OpenTelemetry specification gives it: key=value pairs, comma-separated, values URL-encoded.
 const headersEnv = "OTEL_EXPORTER_OTLP_HEADERS"
 
-// Exporter sends spans to an OTLP/HTTP collector. It makes one request for each Export and
-// never retries or buffers: the outbox that calls it does (ADR 0010).
-//
-// It posts TracesData, which encodes to the same bytes as the collector's
-// ExportTraceServiceRequest, so the binary does not link the collector's gRPC service.
+// Exporter never retries or buffers: the outbox does (ADR 0010).
 type Exporter struct {
 	url      string
 	headers  http.Header
@@ -47,9 +39,6 @@ type Exporter struct {
 	resource *resourcepb.Resource
 }
 
-// New makes an exporter for the collector whose base URL is endpoint, such as
-// http://localhost:4318. The headers the collector needs come from OTEL_EXPORTER_OTLP_HEADERS.
-// version is Jidoka's, for the service.version resource attribute.
 func New(endpoint, version string) (*Exporter, error) {
 	base, err := url.Parse(endpoint)
 	if err != nil {
@@ -62,7 +51,6 @@ func New(endpoint, version string) (*Exporter, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", headersEnv, err)
 	}
-	// An endpoint that already names the traces path is used as written.
 	if cleaned := path.Join("/", base.Path); strings.HasSuffix(cleaned, "/"+tracesPath) {
 		base.Path = cleaned
 	} else {
@@ -73,8 +61,7 @@ func New(endpoint, version string) (*Exporter, error) {
 		headers: headers,
 		client: &http.Client{
 			Timeout: exportTimeout,
-			// The collector's answer is the answer: a redirect would send the API key
-			// headers on to a host nobody configured. A 3xx counts as a failed send.
+			// A redirect would send the API key headers to a host that nobody configured.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
@@ -84,8 +71,8 @@ func New(endpoint, version string) (*Exporter, error) {
 	}, nil
 }
 
-// parseHeaders reads key=value pairs separated by commas, with URL-encoded values. A pair can
-// hold a token, so an error names the pair's position and never its text.
+// A pair can hold a token, so an error names the pair's position and never its
+// text.
 func parseHeaders(text string) (http.Header, error) {
 	headers := http.Header{}
 	for position, pair := range slices.Collect(strings.SplitSeq(text, ",")) {
@@ -106,9 +93,6 @@ func parseHeaders(text string) (http.Header, error) {
 	return headers, nil
 }
 
-// Export sends spans in one request. A nil error means the collector took them. An error
-// that wraps traces.ErrPermanent says the same spans will never be taken: they cannot be
-// encoded, or the collector refused them with a client error that is not a request to wait.
 func (e *Exporter) Export(ctx context.Context, spans []traces.Span) error {
 	if len(spans) == 0 {
 		return nil

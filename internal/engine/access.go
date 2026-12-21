@@ -12,29 +12,18 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// heartbeatCheck bounds asking the forge while a heartbeat waits for its answer.
 const heartbeatCheck = 10 * time.Second
 
-// creditCheck bounds asking the forge what it calls someone, while a runner waits
-// for its run.
 const creditCheck = 10 * time.Second
 
-// Access says whether the forge lets whoever a job acts for write to its
-// repository. Its one implementation outside tests is access.Checker.
 type Access interface {
 	Check(ctx context.Context, request access.Request) error
-	// ReadFor is which of repos a job that acts for actsFor may read besides its
-	// own, in their order.
 	ReadFor(ctx context.Context, actsFor jobs.ActsFor, repos []string) ([]string, error)
-	// Credit is how the forge names the person actsFor is, or empty when it is
-	// no person or they have no linked account there.
 	Credit(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Identity, error)
 }
 
-// startedBy is the person a job's commits and pull request name, or nil when no
-// person started it, they have no linked account on its forge, or nobody can say
-// now: a run never waits for that. An eval job names nobody, since a review must
-// not tell it from another.
+// startedBy is nil when nobody can say now, because a run never waits for
+// that. An eval job names nobody, since a review must not tell it from another.
 func (e *Engine) startedBy(ctx context.Context, job jobstore.Job) *runnerv1.StartedBy {
 	if e.Access == nil || job.Eval {
 		return nil
@@ -64,9 +53,6 @@ func (e *Engine) mayAct(ctx context.Context, request access.Request) error {
 	return e.Access.Check(ctx, request)
 }
 
-// mayStart reports whether whoever a new job acts for may start it. A schedule
-// and a child job are asked for until they start, so their refusal is said once
-// an hour.
 func (e *Engine) mayStart(ctx context.Context, job jobstore.NewJob) error {
 	repeats := job.Origin == jobstore.OriginSchedule || job.Origin == jobstore.OriginTrigger
 	if err := e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "start a job", Target: job.SourceKey, Repeats: repeats}); err != nil {
@@ -94,17 +80,12 @@ func (e *Engine) maySignal(ctx context.Context, jobID string, actsFor jobs.ActsF
 	return e.mayAct(ctx, access.Request{ActsFor: actsFor, Repo: job.Repo, Action: action, Target: jobID})
 }
 
-// mayShip reports whether whoever a job acts for may still have Jidoka push to
-// its branch, open its pull request and merge it. It is asked again as a run
-// starts, before each step of a runner that asks for a token then, at each
-// heartbeat and before Jidoka merges, since a job can outlive the access it
-// started with.
+// A job can outlive its access. So the engine asks mayShip again as a run
+// starts, before each step token, at each heartbeat and before it merges.
 func (e *Engine) mayShip(ctx context.Context, job jobstore.Job) error {
 	return e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "go on with a job", Target: job.ID, Repeats: true})
 }
 
-// headOnForge is the commit the job's branch has on the forge, or empty when the
-// branch is not there.
 func (e *Engine) headOnForge(ctx context.Context, jobID string) (string, error) {
 	forges := e.forges()
 	if forges == nil {
@@ -128,8 +109,6 @@ func (e *Engine) headOnForge(ctx context.Context, jobID string) (string, error) 
 	return head, nil
 }
 
-// BranchUnreadError means the forge did not say which commit a job's branch has,
-// so nobody can say what an approval of its gate would cover.
 type BranchUnreadError struct {
 	Branch string
 	Err    error
@@ -141,9 +120,6 @@ func (e *BranchUnreadError) Error() string {
 
 func (e *BranchUnreadError) Unwrap() error { return e.Err }
 
-// startRefusal is why a run a runner just claimed must not start, or empty: the
-// forge no longer lets whoever its job acts for write, or commits were pushed
-// after the gate's approval that starts it.
 func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 	if err := e.mayShip(ctx, job); err != nil {
 		return sentence(err.Error())
@@ -162,9 +138,8 @@ func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 	return ""
 }
 
-// stopIfRefused ends a running run whose job acts for someone who may no longer
-// write, or no longer read the home repository the run got, and reports whether
-// it did. No answer from the forge stops nothing: the next heartbeat asks again.
+// In stopIfRefused, no answer from the forge stops nothing: the next heartbeat
+// asks again.
 func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) {
 	if e.Access == nil {
 		return false, nil

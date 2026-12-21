@@ -17,12 +17,9 @@ type AutomationEditorDialogProps = {
   onClose: () => void;
 };
 
-// While the request is out the dialog cannot be closed, so the save is not
-// abandoned half seen.
 export function AutomationEditorDialog({ automation, onlineHarnesses, onClose }: AutomationEditorDialogProps) {
   const flow = useAutomationForm(automation);
   const { pending, error, submit } = useSubmit();
-  // A saved automation refreshes the list behind the dialog before it closes.
   const createAutomation = useWrite(AutomationService.method.createAutomation);
   const updateAutomation = useWrite(AutomationService.method.updateAutomation);
   const nameRef = useRef<HTMLInputElement>(null);

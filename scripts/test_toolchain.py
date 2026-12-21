@@ -42,8 +42,6 @@ def from_image(image):
     return re.compile(rf"^FROM\s+(?:--platform=\S+\s+)?(?:docker\.io/)?(?:library/)?{image}(?::([^-@\s]+))?(?=[-@\s]|$)", re.M)
 
 
-# Each rule is a tool in .tool-versions, a pattern whose group is the version a file pins,
-# and the files to search.
 RULES = [
     ("golang", re.compile(r"^go\s+(\S+)\s*$", re.M), go_mod),
     ("golang", from_image("golang"), dockerfiles),

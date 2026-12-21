@@ -10,8 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sandbox"
 )
 
-// The runner runs git on a sandboxed run's workspace inside the run's own
-// sandbox, and a checkpoint still captures everything a step left.
 func TestCheckpointCapturesASandboxedWorkspaceInsideTheSandbox(t *testing.T) {
 	confined, err := sandbox.New(sandbox.Options{Home: t.TempDir()})
 	if err != nil {

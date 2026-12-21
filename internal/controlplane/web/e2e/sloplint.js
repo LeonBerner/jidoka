@@ -1,8 +1,6 @@
-// Runs Hallmark's sloplint, pinned in package.json, over src/ and the built
-// app's screens served from fixtures, at app scope. A Floor failure fails the
-// gate unless sloplint-baseline.json lists it: the UI predates the design
-// system, and the baseline holds the failures it still has. The list may only
-// shrink. `--update` drops the entries that are fixed; it never adds one.
+// A Floor failure fails the gate unless sloplint-baseline.json lists it. The
+// baseline may only shrink: `--update` drops the entries that are fixed and
+// never adds one.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

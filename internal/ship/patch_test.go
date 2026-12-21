@@ -12,7 +12,6 @@ import (
 	"testing"
 )
 
-// repoGit rejects every push, so Push saves the patch.
 func repoGit(dir string) Git {
 	return func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
 		if args[0] == "push" {
@@ -66,8 +65,6 @@ func savedPatch(t *testing.T, branch func(repo string)) (repo, patch, log string
 	return repo, string(body), output.String()
 }
 
-// applyToMain uses git am, as the job page advises, and returns notes.txt after
-// it.
 func applyToMain(t *testing.T, repo, patch string) string {
 	t.Helper()
 	clone := t.TempDir()
@@ -81,8 +78,6 @@ func applyToMain(t *testing.T, repo, patch string) string {
 	return string(body)
 }
 
-// format-patch alone skips merge commits, so its patch would leave the
-// resolution out and not apply to the base branch.
 func TestThePatchKeepsAMergeCommitsResolution(t *testing.T) {
 	repo, patch, log := savedPatch(t, func(repo string) {
 		write(t, filepath.Join(repo, "notes.txt"), "job\n")

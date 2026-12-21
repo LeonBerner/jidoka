@@ -146,7 +146,6 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	}
 	f.server.engine.Factory = f.server.factory
 
-	// Claude pipeline overridden to codex -> blocked when only claude runner is online.
 	toCodex, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		ActsFor: jobs.ActsForOperator,
 		Source:  "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
@@ -156,7 +155,6 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Codex pipeline overridden to claude -> NOT blocked when claude runner is online.
 	toClaude, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
 		ActsFor: jobs.ActsForOperator,
 		Source:  "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
@@ -249,7 +247,6 @@ func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T)
 	}
 	advance(t, f.server.engine, iosJob.ID)
 
-	// Runner only has [macos], so ios job (needs [arm64, macos]) is waiting for [arm64].
 	fleet := f.listRunners(t, f.token)
 	if len(fleet.Runners) != 1 || !slices.Equal(fleet.Runners[0].Labels, []string{"macos"}) {
 		t.Fatalf("runners = %v", fleet.Runners)

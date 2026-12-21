@@ -8,12 +8,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// maxReviewText caps each text of a review a run reports, in bytes.
 const maxReviewText = 2 << 10
 
-// reviewLog follows the reviews a run's steps leave in review.json. Steps
-// overwrite that file, and the head a review judged moves on once a reviser
-// commits, so it looks after every step.
+// Steps overwrite review.json, and the head a review judged moves on once a
+// reviser commits, so the log looks after every step.
 type reviewLog struct {
 	workspace Workspace
 	reviews   []loggedReview
@@ -21,7 +19,7 @@ type reviewLog struct {
 
 type loggedReview struct {
 	runnerv1.Review
-	// reported is false for a review that came with a checkpoint: the run that
+	// reported is false for a review that came with a checkpoint. The run that
 	// saved it reported it, so this run does so only once its marks change.
 	reported bool
 }
@@ -30,8 +28,6 @@ func (l *reviewLog) stepEnded(step string) { l.look(step, true) }
 
 func (l *reviewLog) restored() { l.look("", false) }
 
-// look adds the reviews that are new since the last look. The same review with
-// other marks is the one the log has, so it keeps its step and head.
 func (l *reviewLog) look(step string, stepEnded bool) {
 	var seen []int
 	for _, name := range []string{ship.FirstReviewFile, ship.ReviewFile} {
@@ -71,8 +67,8 @@ func (l *reviewLog) look(step string, stepEnded bool) {
 	}
 }
 
-// report is what the run reports of its reviews. It masks each text before it
-// cuts it, so no part of a secret is left at the cut.
+// Each text is masked before it is cut, so no part of a secret is left at the
+// cut.
 func (l *reviewLog) report(secrets []string) []runnerv1.Review {
 	quote := func(text string) string {
 		return runnerv1.Quote(runnerv1.MaskSecrets(text, secrets...), maxReviewText)
@@ -94,8 +90,6 @@ func (l *reviewLog) report(secrets []string) []runnerv1.Review {
 	return runnerv1.FitReviews(reviews)
 }
 
-// workspaceHead is the commit the workspace has checked out, or empty when
-// git cannot say.
 func workspaceHead(workspace Workspace) string {
 	ctx, cancel := context.WithTimeout(context.Background(), checkpointCommandTimeout)
 	defer cancel()

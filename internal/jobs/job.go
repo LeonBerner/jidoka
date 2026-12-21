@@ -1,6 +1,4 @@
-// Package jobs is a job's lifecycle as one state machine. Decide takes a job
-// and an event and returns the job it becomes and what else must happen. It
-// does no I/O: storage loads the job, asks Decide, and records the answer.
+// Package jobs is a job's lifecycle as one state machine. Decide does no I/O.
 package jobs
 
 import (
@@ -14,16 +12,11 @@ import (
 type State string
 
 const (
-	// Working has a run queued or running, or about to be queued.
 	Working State = "working"
-	// Waiting is paused at a gate with a saved checkpoint. No runner is held.
 	Waiting State = "waiting"
-	// PRReady has an open pull request and no run.
 	PRReady State = "pr_ready"
-	// Done finished with no open pull request.
-	Done State = "done"
-	// Failed stopped and needs a person.
-	Failed State = "failed"
+	Done    State = "done"
+	Failed  State = "failed"
 	// Cancelled was cancelled, denied at a gate, or its gate timed out.
 	Cancelled State = "cancelled"
 )
@@ -91,47 +84,33 @@ type MergeGate struct {
 	Reason   string
 }
 
-// Reviews are the reviews people left on a pull request, without bots'
-// reviews.
+// Reviews leaves out the reviews of bots.
 type Reviews struct {
 	Count int
 	First *time.Time
 }
 
-// FixingCheck is a failed check of a job's pull request that a PR Steward
-// run was sent to fix.
 type FixingCheck struct {
 	Check string `json:"check"`
 	Link  string `json:"link,omitempty"`
-	// Watch is what the job kept about its pull request when the check
-	// failed, which a check run again goes back to.
 	Watch string `json:"watch"`
 }
 
-// PushHeld is a push that the push guard held, so nothing reached the forge.
 type PushHeld struct {
-	Step string `json:"step"`
-	// Findings are what the guard found, such as "changes protected path go.mod".
+	Step     string   `json:"step"`
 	Findings []string `json:"findings"`
 }
 
-// Budget is what a job may spend, in tokens, US dollars or both, as the
-// runner protocol carries it.
 type Budget = runnerv1.Budget
 
-// Job is everything Decide reads and changes: a job's lifecycle, apart from
-// what it is (its repository, pipeline and log).
 type Job struct {
 	State State `json:"state"`
 	// Automation says the job came from a schedule, so it never waits for a person.
 	Automation bool `json:"-"`
-	// Eval says the job replays another job with a candidate factory, so it
-	// reaches nothing outside Jidoka: it starts no linked job, notifies nobody
-	// and tells no tracker. It has no issue to post on, and the engine never
-	// merges it.
+	// Eval says the job replays another job with a candidate factory. So it
+	// reaches nothing outside Jidoka, and the engine never merges it.
 	Eval bool `json:"-"`
-	// TraceID is the 32 hex digits of the job's trace, set when the job was created while
-	// tracing was on. A job with none is never traced (ADR 0011).
+	// A job with no TraceID is never traced (ADR 0011).
 	TraceID string `json:"-"`
 	// ActsFor is who the job acts for: who started it, or who last ran it
 	// again. The forge says what they may do, when a run starts and again
@@ -140,98 +119,60 @@ type Job struct {
 
 	PRNumber int `json:"pr_number,omitempty"`
 	// PreviousPRNumber is the highest pull request number that merged or closed
-	// before the job ran again, so later runs on the same branch do not attach it.
-	PreviousPRNumber int `json:"-"`
-	// PRState is what Jidoka last read of the pull request, and PRStateAt
-	// when. Both are empty until the job has a pull request.
-	PRState    PRState    `json:"pr_state,omitempty"`
-	PRStateAt  *time.Time `json:"pr_state_at,omitempty"`
-	PROpenedAt *time.Time `json:"-"`
-	MergedAt   *time.Time `json:"merged_at,omitempty"`
-	// PRReadThrough is when the last comment on a pull request that the job
-	// acted on was posted. Nil means it acted on none.
-	PRReadThrough *time.Time `json:"-"`
-	// MergedBy is who merged the pull request: MergedByJidoka for Jidoka's own
-	// merge after the merge gate and the checks passed, MergedByPerson for a
-	// person merging from the web app, and empty for any other merge, such as
-	// one on the forge, and while the pull request is not merged.
+	// before the job ran again. Later runs on the same branch do not attach it.
+	PreviousPRNumber int        `json:"-"`
+	PRState          PRState    `json:"pr_state,omitempty"`
+	PRStateAt        *time.Time `json:"pr_state_at,omitempty"`
+	PROpenedAt       *time.Time `json:"-"`
+	MergedAt         *time.Time `json:"merged_at,omitempty"`
+	PRReadThrough    *time.Time `json:"-"`
+	// MergedBy is empty for a merge on the forge, and while the pull request
+	// is not merged.
 	MergedBy MergedBy `json:"-"`
-	// MergedByUser is the ID of the team member who merged the pull request
-	// from the web app: the one signed in, or the owner of the token used. It is
-	// empty unless MergedBy is MergedByPerson, and for a token that acts for no
-	// one. An ID, not a name, so it still names them after they change their
-	// login, name or email.
+	// MergedByUser is an ID, not a name, so it still names the person after
+	// they change their login, name or email.
 	MergedByUser string   `json:"-"`
 	Reviews      *Reviews `json:"-"`
 
-	// Shipping is what the control plane keeps while it waits for the pull
-	// request's checks, to merge it or report a failed one. Empty when nothing waits.
-	Shipping string `json:"shipping,omitempty"`
-	// These three are empty when no merge gate ran.
-	MergeGateDecision string `json:"merge_gate_decision,omitempty"`
-	MergeGateRisk     string `json:"merge_gate_risk,omitempty"`
-	MergeGateReason   string `json:"merge_gate_reason,omitempty"`
-	// MergeGateAt is when the merge gate's verdict was recorded, while it waits
-	// for what a person does with the pull request. Nil when none waits.
-	MergeGateAt *time.Time `json:"-"`
-	// Agreement counts the verdicts that were answered, over all the job's turns.
-	Agreement Agreement `json:"-"`
+	Shipping          string     `json:"shipping,omitempty"`
+	MergeGateDecision string     `json:"merge_gate_decision,omitempty"`
+	MergeGateRisk     string     `json:"merge_gate_risk,omitempty"`
+	MergeGateReason   string     `json:"merge_gate_reason,omitempty"`
+	MergeGateAt       *time.Time `json:"-"`
+	Agreement         Agreement  `json:"-"`
 	// Retried counts the times the job ran again after each kind of failure.
 	// A person's turn, or PR Steward's, counts lost runners and failed runs
 	// from zero again. Only a person running the job again counts PR Steward's
 	// from zero.
-	Retried Retries `json:"-"`
-	// RetryAt is when the next run of a job that waits to retry may start. Nil
-	// starts it at once.
-	RetryAt *time.Time `json:"-"`
-	// UsageLimit is the usage limit the job waits out until RetryAt. Nil when
-	// it waits for nothing, or for a backoff.
-	UsageLimit *Limit `json:"-"`
+	Retried    Retries    `json:"-"`
+	RetryAt    *time.Time `json:"-"`
+	UsageLimit *Limit     `json:"-"`
 
-	// Gate is the gate the job waits at, or how its last gate was resolved.
-	Gate *Gate `json:"gate,omitempty"`
-	// RemainingTimeoutMillis is the run timeout left across a gate pause.
-	// Nil means the whole timeout applies.
-	RemainingTimeoutMillis *int64 `json:"-"`
-	// ResumeFromStep and ResumeCheckpointRun say where the next run starts:
-	// at that step, from the checkpoint that run saved. Empty starts afresh.
-	ResumeFromStep      string `json:"-"`
-	ResumeCheckpointRun string `json:"-"`
-	// PushHeld is what held the push of the job's last run, while the job is
-	// failed by it. Nil otherwise.
-	PushHeld *PushHeld `json:"push_held,omitempty"`
-	// Spent is what the job's runs spent since it was created, or since a
-	// person last replied, ran it again or asked for a fix on its pull
-	// request. Retries and PR Steward's runs add to it. The job's budget caps
-	// it.
-	Spent runnerv1.Spend `json:"-"`
-	// Budget is the job's budget in place of its pipeline's, which a person
-	// set when they ran it again. Nil leaves the pipeline's.
-	Budget *Budget `json:"-"`
-	// OverBudget is the cap the job's last run went past, while the job is
-	// failed by it. Nil otherwise.
-	OverBudget *runnerv1.OverBudget `json:"-"`
-	// FixingCheck is the failed check PR Steward sent the job's current turn
-	// to fix, while that turn lasts. Nil otherwise.
-	FixingCheck *FixingCheck `json:"-"`
+	Gate                   *Gate     `json:"gate,omitempty"`
+	RemainingTimeoutMillis *int64    `json:"-"`
+	ResumeFromStep         string    `json:"-"`
+	ResumeCheckpointRun    string    `json:"-"`
+	PushHeld               *PushHeld `json:"push_held,omitempty"`
+	// Spent is what the job's runs spent since it was created. A person resets
+	// it when they reply, run it again or ask for a fix on its pull request.
+	// Retries and PR Steward's runs add to it. The job's budget caps it.
+	Spent       runnerv1.Spend       `json:"-"`
+	Budget      *Budget              `json:"-"`
+	OverBudget  *runnerv1.OverBudget `json:"-"`
+	FixingCheck *FixingCheck         `json:"-"`
 	// PushAllowedBy is who let that push through, for the run that resumes from
 	// the step that held it and each retry of that run. Empty otherwise.
 	PushAllowedBy string `json:"-"`
 	// MergeGateHead, when set, makes the next run the merge gate run, which
 	// starts in a fresh workspace at this head of the job's pull request.
-	// It is never set together with the two fields above.
+	// It is never set together with ResumeFromStep or PushAllowedBy.
 	MergeGateHead string `json:"-"`
-	// Replied says a person replied while the job's run was queued, running or
-	// paused at a gate, and no run has read the reply yet: every run but the
-	// merge gate run reads the job's whole log when a runner takes it. A run
-	// that ends while it is set, and would end the job, send it to review or
-	// leave it to the merge gate run, runs the job again from its first step
-	// instead, and that run reads the reply.
+	// Replied says a person replied during the job's turn, and no run read the
+	// reply yet. A run that ends while it is set runs the job again from its
+	// first step, so that the reply is read.
 	Replied bool `json:"-"`
-	// HoldsPlace says the job holds one of its project's places, which a
-	// project's cap counts: from when a runner claims its run until it stops
-	// working or waiting at a gate. Its later runs (a retry, a resume after a
-	// gate, its merge gate run) never wait for a place.
+	// A job that HoldsPlace keeps its place until it stops working or waiting
+	// at a gate. Its later runs never wait for a place.
 	HoldsPlace bool `json:"-"`
 
 	UpdatedAt time.Time `json:"updated_at"`
@@ -245,8 +186,6 @@ func (j Job) mergeGate(gate *MergeGate) Job {
 	return j
 }
 
-// resume makes the next run start at step from the checkpoint checkpointRun
-// saved, or afresh when both are empty. No push of that run is allowed yet.
 func (j Job) resume(step, checkpointRun string) Job {
 	j.ResumeFromStep, j.ResumeCheckpointRun, j.MergeGateHead, j.PushAllowedBy = step, checkpointRun, "", ""
 	return j
@@ -258,7 +197,6 @@ func (j Job) judge(head string) Job {
 	return j
 }
 
-// leaveGate clears the gate the job waited at and keeps how its last gate was resolved.
 func (j Job) leaveGate() Job {
 	if j.Gate == nil {
 		return j
@@ -274,8 +212,9 @@ func (j Job) decideGate(by string, at time.Time, decision GateDecision, reason s
 }
 
 // ApprovedHead is the commit the branch must still have for the run about to
-// start, and true when a person's approval of a gate is what starts it. A retry
-// of that run is not asked again: the run before it may have pushed itself.
+// start. It returns true when a person's approval of a gate starts that run. A
+// retry of that run is not asked again, because the run before it perhaps
+// pushed by itself.
 func (j Job) ApprovedHead() (string, bool) {
 	if j.ResumeFromStep == "" || j.Gate == nil || j.Gate.Decision != Approved || j.Retried[RunnerLost]+j.Retried[RunFailed]+j.Retried[UsageLimit] > 0 {
 		return "", false
@@ -283,8 +222,7 @@ func (j Job) ApprovedHead() (string, bool) {
 	return j.Gate.Head, true
 }
 
-// Generation is a job as a caller listed it, before it looked at the job's
-// pull request. A job no longer in the same generation changed meanwhile.
+// A job no longer in the same Generation changed after the caller listed it.
 type Generation struct {
 	State     State
 	PRStateAt *time.Time
@@ -299,16 +237,11 @@ func (j Job) in(g Generation) bool {
 }
 
 var (
-	// ErrEnded means the job has ended, so only running it again changes it.
-	ErrEnded      = errors.New("the job has ended")
-	ErrNotWorking = errors.New("the job is not working")
-	ErrNotWaiting = errors.New("the job is not waiting at a gate")
-	// ErrStillWorking means the job, or another job of its automation, has a
-	// run going or about to, so it cannot run again yet.
+	ErrEnded        = errors.New("the job has ended")
+	ErrNotWorking   = errors.New("the job is not working")
+	ErrNotWaiting   = errors.New("the job is not waiting at a gate")
 	ErrStillWorking = errors.New("the job is still running")
-	// ErrIssueTaken means another job holds the job's issue, so the job
-	// cannot run again until that one ends. The error is an *IssueTakenError
-	// that names the other job.
+	// ErrIssueTaken comes as an *IssueTakenError that names the other job.
 	ErrIssueTaken   = errors.New("another job is working on the issue")
 	ErrNoCheckpoint = errors.New("no saved checkpoint is available to resume from")
 	ErrNoHeldPush   = errors.New("no push was held at that step, so there is none to allow")
@@ -317,7 +250,6 @@ var (
 	ErrNotItsPR     = errors.New("the pull request is not the job's")
 )
 
-// Reason is one of the errors above.
 type IllegalError struct {
 	From   State
 	Event  Event

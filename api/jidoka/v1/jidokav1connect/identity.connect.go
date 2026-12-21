@@ -61,10 +61,12 @@ type IdentityServiceClient interface {
 	GetAuthStatus(context.Context, *connect.Request[v1.GetAuthStatusRequest]) (*connect.Response[v1.GetAuthStatusResponse], error)
 	// SignIn trades a token for a browser session. The control plane answers with
 	// a session cookie, so later calls from the browser need no token. It fails
-	// with PERMISSION_DENIED when token sign-in is off on this instance, when the
-	// token is a runner's, and when its scope is below full; with UNAUTHENTICATED
-	// for a token it does not know; and with RESOURCE_EXHAUSTED, and a Retry-After
-	// header, after too many attempts from one address.
+	// with these codes:
+	//   - PERMISSION_DENIED when token sign-in is off on this instance, when the
+	//     token is a runner's, and when its scope is below full
+	//   - UNAUTHENTICATED for a token that it does not know
+	//   - RESOURCE_EXHAUSTED, with a Retry-After header, after too many attempts
+	//     from one address
 	SignIn(context.Context, *connect.Request[v1.SignInRequest]) (*connect.Response[v1.SignInResponse], error)
 	// SignOut ends the caller's browser session and clears its cookie. A call that
 	// sends a token in the Authorization header has no session, so only the cookie
@@ -82,12 +84,12 @@ type IdentityServiceClient interface {
 	// that browser out. Ending the caller's current session also clears its
 	// cookie. It fails with NOT_FOUND for a session that is not the caller's.
 	RevokeMySession(context.Context, *connect.Request[v1.RevokeMySessionRequest]) (*connect.Response[v1.RevokeMySessionResponse], error)
-	// PrepareInvite checks an invite link's secret and, when it is good, stages
-	// the invite for the GitHub sign-in that follows, in a cookie, so the secret
-	// never goes in a URL. The caller then sends the browser to start_url. It fails
-	// with NOT_FOUND when the invite is invalid or expired, and when GitHub sign-in
-	// is off on this instance, and with RESOURCE_EXHAUSTED after too many attempts
-	// from one address.
+	// PrepareInvite checks an invite link's secret. When the secret is good, it
+	// stages the invite in a cookie for the GitHub sign-in that follows. So the
+	// secret never goes in a URL. The caller then sends the browser to start_url.
+	// It fails with NOT_FOUND when the invite is invalid or expired, and when
+	// GitHub sign-in is off on this instance. It fails with RESOURCE_EXHAUSTED
+	// after too many attempts from one address.
 	PrepareInvite(context.Context, *connect.Request[v1.PrepareInviteRequest]) (*connect.Response[v1.PrepareInviteResponse], error)
 }
 
@@ -204,10 +206,12 @@ type IdentityServiceHandler interface {
 	GetAuthStatus(context.Context, *connect.Request[v1.GetAuthStatusRequest]) (*connect.Response[v1.GetAuthStatusResponse], error)
 	// SignIn trades a token for a browser session. The control plane answers with
 	// a session cookie, so later calls from the browser need no token. It fails
-	// with PERMISSION_DENIED when token sign-in is off on this instance, when the
-	// token is a runner's, and when its scope is below full; with UNAUTHENTICATED
-	// for a token it does not know; and with RESOURCE_EXHAUSTED, and a Retry-After
-	// header, after too many attempts from one address.
+	// with these codes:
+	//   - PERMISSION_DENIED when token sign-in is off on this instance, when the
+	//     token is a runner's, and when its scope is below full
+	//   - UNAUTHENTICATED for a token that it does not know
+	//   - RESOURCE_EXHAUSTED, with a Retry-After header, after too many attempts
+	//     from one address
 	SignIn(context.Context, *connect.Request[v1.SignInRequest]) (*connect.Response[v1.SignInResponse], error)
 	// SignOut ends the caller's browser session and clears its cookie. A call that
 	// sends a token in the Authorization header has no session, so only the cookie
@@ -225,12 +229,12 @@ type IdentityServiceHandler interface {
 	// that browser out. Ending the caller's current session also clears its
 	// cookie. It fails with NOT_FOUND for a session that is not the caller's.
 	RevokeMySession(context.Context, *connect.Request[v1.RevokeMySessionRequest]) (*connect.Response[v1.RevokeMySessionResponse], error)
-	// PrepareInvite checks an invite link's secret and, when it is good, stages
-	// the invite for the GitHub sign-in that follows, in a cookie, so the secret
-	// never goes in a URL. The caller then sends the browser to start_url. It fails
-	// with NOT_FOUND when the invite is invalid or expired, and when GitHub sign-in
-	// is off on this instance, and with RESOURCE_EXHAUSTED after too many attempts
-	// from one address.
+	// PrepareInvite checks an invite link's secret. When the secret is good, it
+	// stages the invite in a cookie for the GitHub sign-in that follows. So the
+	// secret never goes in a URL. The caller then sends the browser to start_url.
+	// It fails with NOT_FOUND when the invite is invalid or expired, and when
+	// GitHub sign-in is off on this instance. It fails with RESOURCE_EXHAUSTED
+	// after too many attempts from one address.
 	PrepareInvite(context.Context, *connect.Request[v1.PrepareInviteRequest]) (*connect.Response[v1.PrepareInviteResponse], error)
 }
 

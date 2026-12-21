@@ -62,15 +62,12 @@ var (
 	}
 )
 
-// Route is what an agent wrote about how it did its step.
 type Route struct {
-	Playbook Playbook `json:"playbook"`
-	Reason   string   `json:"reason"`
-	// Principles are the principles that changed a decision.
+	Playbook   Playbook    `json:"playbook"`
+	Reason     string      `json:"reason"`
 	Principles []Principle `json:"principles"`
-	// Checks are the commands it ran to check the work.
-	Checks  []string `json:"checks"`
-	Screens []Screen `json:"screens"`
+	Checks     []string    `json:"checks"`
+	Screens    []Screen    `json:"screens"`
 }
 
 var ErrNoRoute = errors.New("the agent wrote no route.json")
@@ -218,10 +215,9 @@ func listOrNone(items []string) string {
 	return strings.Join(items, ", ")
 }
 
-// codeSpan is text as a Markdown code span that CommonMark reads back as text:
-// its fence is one backtick longer than the longest run of backticks in text,
-// and a space pads text inside the fence when text starts or ends with a
-// backtick.
+// codeSpan is text as a Markdown code span that CommonMark reads back as text.
+// Its fence is one backtick longer than the longest run of backticks in text.
+// A space pads text inside the fence when text starts or ends with a backtick.
 func codeSpan(text string) string {
 	longest, run := 0, 0
 	for _, r := range text {

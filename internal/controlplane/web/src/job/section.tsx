@@ -1,8 +1,6 @@
 import React, { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-// The page sits on the shell's panel, so its parts are sections of it, never
-// panels of their own.
 export function Section({ title, actions, className, children, ...props }: Omit<ComponentProps<"section">, "title"> & { title: ReactNode; actions?: ReactNode }) {
   const headingId = useId();
   return <section aria-labelledby={headingId} className={cn("flex min-w-0 flex-col gap-3 border-t border-border-subtle pt-4 first:border-t-0 first:pt-0", className)} {...props}>

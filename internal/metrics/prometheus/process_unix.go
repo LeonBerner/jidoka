@@ -9,8 +9,6 @@ import (
 	"syscall"
 )
 
-// processFigures leaves out what this system does not give: the resident
-// memory and the open files are read from /proc, which only Linux has.
 func processFigures() []figure {
 	var figures []figure
 	var usage syscall.Rusage

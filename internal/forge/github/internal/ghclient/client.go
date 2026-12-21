@@ -54,7 +54,7 @@ const (
 	ErrorTooLarge  ErrorKind = "output_too_large"
 )
 
-// Error is a failed gh command, with secrets removed from its detail.
+// Error has the secrets removed from its detail.
 type Error struct {
 	Kind      ErrorKind
 	Operation string
@@ -74,7 +74,6 @@ func (e *Error) Unwrap() error { return e.Err }
 
 var ghProcessSem = make(chan struct{}, maxConcurrentGHProcesses)
 
-// Client runs the gh executable found on PATH, which reads GH_TOKEN.
 type Client struct {
 	executable string
 	timeout    time.Duration
@@ -85,8 +84,6 @@ type Client struct {
 
 func New() *Client { return &Client{executable: "gh", timeout: commandTimeout, sem: ghProcessSem} }
 
-// WithToken gives each command a token for the repository it works on, in
-// place of the process's GH_TOKEN.
 func (c *Client) WithToken(token func(ctx context.Context, repository string) (string, error)) *Client {
 	c.mu.Lock()
 	c.token = token
@@ -116,8 +113,8 @@ func (c *Client) environment(ctx context.Context, repository string) ([]string, 
 
 var errTooLarge = fmt.Errorf("gh output exceeds %d MiB", maxOutputBytes>>20)
 
-// limitedBuffer takes at most maxOutputBytes. The buffer is not embedded, because
-// io.Copy would then write through its ReadFrom, past the limit.
+// The buffer is not embedded, because io.Copy would then write through its
+// ReadFrom, past the limit.
 type limitedBuffer struct {
 	kept bytes.Buffer
 	full bool
@@ -232,7 +229,6 @@ func IsNotFound(err error) bool {
 	return errors.As(err, &failure) && failure.Kind == ErrorCommand && strings.Contains(strings.ToLower(failure.Detail), "http 404")
 }
 
-// HTTPStatus is 0 when err carries no HTTP status, which gh prints as "HTTP 404".
 func HTTPStatus(err error) int {
 	if err == nil {
 		return 0
@@ -335,12 +331,8 @@ type Issue struct {
 	PullRequest json.RawMessage `json:"pull_request"`
 }
 
-// GitHub lists PRs as issues.
 func (i Issue) IsPR() bool { return len(i.PullRequest) > 0 && string(i.PullRequest) != "null" }
 
-// REST sends one request about repository: endpoint is below the API root, body
-// goes on stdin as JSON when it is not nil, and the answer is decoded into out
-// when out is not nil.
 func (c *Client) REST(ctx context.Context, repository, operation, method, endpoint string, body, out any) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -379,9 +371,8 @@ func (c *Client) RemoveLabel(ctx context.Context, repository string, number int,
 	return c.REST(ctx, repository, "remove label", http.MethodDelete, fmt.Sprintf("repos/%s/issues/%d/labels/%s", repository, number, url.PathEscape(label)), nil, nil)
 }
 
-// Assign adds login to those an issue or pull request is assigned to, and
-// reports whether GitHub did. GitHub leaves out an account it cannot assign
-// without an error.
+// Assign reports whether GitHub assigned login. GitHub leaves out an account
+// it cannot assign without an error.
 func (c *Client) Assign(ctx context.Context, repository string, number int, login string) (bool, error) {
 	var issue struct {
 		Assignees []account `json:"assignees"`
@@ -391,19 +382,17 @@ func (c *Client) Assign(ctx context.Context, repository string, number int, logi
 }
 
 type PRRef struct {
-	Number int
-	State  string
-	// MergedAt and ClosedAt are zero until the PR merges or closes.
+	Number    int
+	State     string
 	MergedAt  time.Time
 	ClosedAt  time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
-	// MergeSHA is set only when State is StateMerged.
-	MergeSHA string
+	MergeSHA  string
 }
 
-// FindPR returns the open PR for a branch, or otherwise the newest. PRs from
-// forks are ignored, because anyone can name a fork's branch the same way.
+// PRs from forks are ignored, because anyone can name a fork's branch the same
+// way.
 func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef, error) {
 	if err := validRepository(repository); err != nil {
 		return nil, err
@@ -486,8 +475,6 @@ func (c *Client) Checks(ctx context.Context, repository string, number int) ([]C
 	return c.checks(ctx, repository, number)
 }
 
-// RequiredChecks lists the checks on a pull request's head commit that the base
-// branch's rules require.
 func (c *Client) RequiredChecks(ctx context.Context, repository string, number int) ([]Check, error) {
 	return c.checks(ctx, repository, number, "--required")
 }
@@ -535,11 +522,9 @@ func (c *Client) checks(ctx context.Context, repository string, number int, flag
 	return nil, err
 }
 
-// MergePR merges a pull request and deletes its branch, only if its head is
-// still head. It uses the first of a merge commit, a squash and a rebase that
-// the repository allows, or a merge commit when the settings cannot be read,
-// so GitHub's answer says what is wrong. It returns the commit SHA landed on
-// the base branch when GitHub reports it.
+// MergePR uses the first of a merge commit, a squash and a rebase that the
+// repository allows. It uses a merge commit when the settings cannot be read,
+// so GitHub's answer says what is wrong.
 func (c *Client) MergePR(ctx context.Context, repository string, number int, head string) (string, error) {
 	if err := validRepository(repository); err != nil {
 		return "", err
@@ -551,9 +536,8 @@ func (c *Client) MergePR(ctx context.Context, repository string, number int, hea
 	return c.mergeCommitSHA(ctx, repository, number), nil
 }
 
-// ClosePR closes a pull request while it is open and deletes its branch,
-// leaving a merged one and a fork's branch alone. GitHub answers 422 for a
-// branch already gone, which gh pr close --delete-branch also takes as done.
+// GitHub answers 422 for a branch already gone, which gh pr close
+// --delete-branch also takes as done.
 func (c *Client) ClosePR(ctx context.Context, repository string, number int) error {
 	if err := validRepository(repository); err != nil {
 		return err
@@ -588,7 +572,6 @@ func (c *Client) ClosePR(ctx context.Context, repository string, number int) err
 	return err
 }
 
-// escapeBranch keeps the slashes of a branch name.
 func escapeBranch(name string) string {
 	parts := strings.Split(name, "/")
 	for i, part := range parts {
@@ -673,7 +656,6 @@ func (c *Client) Parents(ctx context.Context, repository, sha string) ([]string,
 	return parents, nil
 }
 
-// OnBase is also true when sha is the base branch's head.
 func (c *Client) OnBase(ctx context.Context, repository string, number int, sha string) (bool, error) {
 	if err := validRepository(repository); err != nil {
 		return false, err
@@ -692,7 +674,6 @@ func (c *Client) OnBase(ctx context.Context, repository string, number int, sha 
 	if err != nil {
 		return false, err
 	}
-	// ahead_by counts the commits sha has that the base lacks.
 	var comparison struct {
 		AheadBy *int `json:"ahead_by"`
 	}
@@ -721,8 +702,7 @@ type Review struct {
 	SubmittedAt time.Time
 }
 
-// Reviews are oldest first. Pending reviews, which only their author can see, are
-// left out.
+// Pending reviews, which only their author can see, are left out.
 func (c *Client) Reviews(ctx context.Context, repository string, number int) ([]Review, error) {
 	var pages [][]struct {
 		User        *account   `json:"user"`
@@ -746,7 +726,6 @@ func (c *Client) Reviews(ctx context.Context, repository string, number int) ([]
 	return reviews, nil
 }
 
-// Fine-grained tokens do not report scopes.
 func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 	output, err := c.run(ctx, "", "read token scopes", nil, "api", "--method", "GET", "--include", "user")
 	if err != nil {
@@ -773,8 +752,7 @@ func (c *Client) User(ctx context.Context, login string) (forge.Account, error) 
 	return c.account(ctx, "", "users/"+url.PathEscape(login))
 }
 
-// UserByID uses the token for repository, or the process's own when that is
-// empty. The caller checks the ID.
+// The caller checks the ID.
 func (c *Client) UserByID(ctx context.Context, repository, id string) (forge.Account, error) {
 	return c.account(ctx, repository, "user/"+url.PathEscape(id))
 }
@@ -795,8 +773,7 @@ func (c *Client) account(ctx context.Context, repository, endpoint string) (forg
 	return found.neutral(), nil
 }
 
-// Permission is GitHub's answer about the account that has a login now.
-// Permission is none, read, write or admin. With Unchanged, the rest is empty.
+// With Unchanged, the rest is empty.
 type Permission struct {
 	Permission string
 	Account    forge.Account
@@ -804,9 +781,7 @@ type Permission struct {
 	Unchanged  bool
 }
 
-// Permission reads what the account that has login now may do on a
-// repository. With an etag, it asks only whether the answer changed. GitHub
-// answers 404 for a login no one has. The caller checks the login.
+// GitHub answers 404 for a login no one has. The caller checks the login.
 func (c *Client) Permission(ctx context.Context, repository, login, etag string) (Permission, error) {
 	const operation = "read permission"
 	if err := validRepository(repository); err != nil {
@@ -866,8 +841,6 @@ type BranchPR struct {
 	} `json:"labels"`
 }
 
-// BranchPR leaves the choice between several pull requests to gh. It is nil when
-// the branch has none.
 func (c *Client) BranchPR(ctx context.Context, repository, branch string) (*BranchPR, error) {
 	if err := validRepository(repository); err != nil {
 		return nil, err
@@ -887,8 +860,7 @@ func (c *Client) BranchPR(ctx context.Context, repository, branch string) (*Bran
 	return &pr, nil
 }
 
-// An empty base targets the repository's default branch. The body goes on stdin,
-// so it never appears in a process list.
+// The body goes on stdin, so it never appears in a process list.
 func (c *Client) CreatePR(ctx context.Context, repository, head, base, title, body string) (string, error) {
 	if err := validRepository(repository); err != nil {
 		return "", err
@@ -904,7 +876,6 @@ func (c *Client) CreatePR(ctx context.Context, repository, head, base, title, bo
 	return lastLine(output), nil
 }
 
-// EditPR leaves the base as it is when base is empty.
 func (c *Client) EditPR(ctx context.Context, repository string, number int, base, title, body string) error {
 	if err := validRepository(repository); err != nil {
 		return err

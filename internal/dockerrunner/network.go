@@ -13,17 +13,11 @@ import (
 
 const (
 	defaultNetwork = "bridge"
-	// hostName is what a container calls the machine Docker runs on, when
-	// Docker runs in a virtual machine there.
-	hostName = "host.docker.internal"
+	hostName       = "host.docker.internal"
 )
 
-// ListenForSteps listens where the containers on docker.network reach this
-// process, and returns the address they use. On Linux that is the network's
-// own gateway, an address of this host that an internal network reaches too.
-// On macOS the gateway is inside Docker's virtual machine, so containers come
-// through it to the loopback address. log gets a warning when the network lets
-// a container go around the proxy that docker.allowed_hosts relies on.
+// On macOS the network's gateway is inside Docker's virtual machine, so containers come through it
+// to the loopback address.
 func (c Connector) ListenForSteps(ctx context.Context, log io.Writer) (net.Listener, string, error) {
 	name := c.Config.WithDefaults().Network
 	if name == "" {

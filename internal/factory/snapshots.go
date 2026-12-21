@@ -10,18 +10,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 )
 
-// SnapshotGrace is how long a factory snapshot that no queued or running run
-// uses survives, at least, after it was last used to queue a run.
 const SnapshotGrace = time.Hour
 
-// snapshotTouchEvery is how stale a snapshot's used_at gets before a queue
-// moves it on. Most queues only read it, so the queues of one factory do not
-// wait for each other to write the row. A prune adds it to SnapshotGrace, so
-// the grace still runs from the last queue.
+// A prune adds snapshotTouchEvery to SnapshotGrace, so the grace still runs
+// from the last queue.
 const snapshotTouchEvery = SnapshotGrace / 4
 
-// RunSnapshot is the snapshot a run is queued with, as jobstore.Store.QueueRun
-// takes it. Keep stores it and marks it as used.
 type RunSnapshot struct {
 	store *Store
 	hash  string
@@ -38,13 +32,8 @@ func (r RunSnapshot) Keep(ctx context.Context, tx *sql.Tx) error {
 	return r.store.UseSnapshot(ctx, tx, r.hash, r.body)
 }
 
-// UseSnapshot makes sure the snapshot a run is queued with is stored, and marks
-// it as used. The queue calls it in the transaction tx that inserts the run.
-//
-// It shares the row's lock until tx ends: queues do not wait for each other,
-// and a prune that wants to delete the row waits for tx to commit and then
-// sees its run (see PruneSnapshots). It writes used_at only when that is older
-// than snapshotTouchEvery.
+// UseSnapshot must run in the transaction tx that inserts the run. It shares
+// the row's lock until tx ends (see PruneSnapshots).
 func (s *Store) UseSnapshot(ctx context.Context, tx *sql.Tx, hash string, body []byte) error {
 	queries := s.bind(tx)
 	now := s.now()
@@ -73,25 +62,20 @@ func (s *Store) Snapshot(ctx context.Context, hash string) ([]byte, error) {
 	return body, err
 }
 
-// PruneSnapshots deletes the snapshots that the store's users do not refer
-// to, except keep and those used within SnapshotGrace. It returns how many it
-// deleted.
+// PruneSnapshots locks the stale rows first, and only then asks which
+// snapshots are in use. A run becomes queued only through UseSnapshot, in a
+// transaction that shares the row's lock or inserts the row.
 //
-// An eval job keeps its snapshot from creation until it is deleted, and it
-// stores or uses the snapshot in the transaction that inserts it, just as a
-// queue does, so the argument below holds for it too.
+// Take a queue that commits a run on a stale row. If it shared the lock before
+// the prune's lock, the prune waited for its commit. So the question, asked
+// later, sees its run, and the prune keeps that row. If it asked for the lock
+// after, it waited for the prune to commit, then found no row and inserted the
+// snapshot again. A row that a queue inserts is not stale.
 //
-// It locks the stale rows first, and only then asks which snapshots are in
-// use. A run becomes queued only through UseSnapshot, in a transaction that
-// shares the row's lock or inserts the row. Take a queue that commits a run on
-// a stale row. If it shared the lock before the prune's lock, the prune waited
-// for its commit, so the question, asked later, sees its run, and that row is
-// kept. If it asked for the lock after, it waited for the prune to commit, then
-// found no row and inserted the snapshot again. A row that a queue inserts is
-// not stale. Runs that were queued when the question was asked are in the
-// answer, and a run never becomes queued or running again after it ended, so
-// the answer cannot go stale in a way that matters. SQLite runs one writing
-// transaction at a time, which keeps the same order.
+// Runs that were queued when the question was asked are in the answer. A run
+// never becomes queued or running again after it ended. So the answer cannot
+// go stale in a way that matters. SQLite runs one writing transaction at a
+// time, which keeps the same order.
 func (s *Store) PruneSnapshots(ctx context.Context, keep string) (int64, error) {
 	var deleted int64
 	err := s.db.InTx(ctx, func(tx *sql.Tx) error {

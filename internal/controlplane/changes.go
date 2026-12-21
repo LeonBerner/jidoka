@@ -8,8 +8,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
-// This process hears the change at once. On PostgreSQL it also goes out on the
-// changes channel, for the processes that share the database.
 func (s *Server) announce(c change) {
 	s.hear(c)
 	if s.changes != nil {
@@ -17,7 +15,6 @@ func (s *Server) announce(c change) {
 	}
 }
 
-// A change to a job may have written to the outbox, so hear wakes it too.
 func (s *Server) hear(c change) {
 	s.feed.publish(c)
 	if !c.output {
@@ -25,10 +22,8 @@ func (s *Server) hear(c change) {
 	}
 }
 
-// shareChanges sends this process's changes on the changes channel and hears
-// those of the other processes, until ctx ends. It returns once it listens, so
-// no change that commits after it returns is missed. It is a no-op on SQLite,
-// where one process runs the control plane.
+// It returns once it listens, so it misses no change that commits after it
+// returns.
 func (s *Server) shareChanges(ctx context.Context) (stopped func(), err error) {
 	if s.changes == nil {
 		return func() {}, nil
@@ -70,10 +65,6 @@ func (s *Server) shareChanges(ctx context.Context) (stopped func(), err error) {
 	return func() { <-listening; <-sent }, nil
 }
 
-// encodeChanges writes changes as payloads of the changes channel: the sending
-// process on the first line, then one change a line as job, run and "output"
-// or "", split by tabs. A payload fits in a notification, so a long batch takes
-// several.
 func encodeChanges(from string, changes []change) []string {
 	var payloads []string
 	var b strings.Builder

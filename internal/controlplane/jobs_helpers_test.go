@@ -10,12 +10,10 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// listJobsPath is a read any signed-in caller can make.
 const listJobsPath = "/api/jidoka.v1.JobService/ListJobs?encoding=json&message=%7B%7D"
 
 func jobProcedure(method string) string { return "/api/jidoka.v1.JobService/" + method }
 
-// A read goes as a GET, as the web app sends it.
 func (f *fixture) jobClient() jidokav1connect.JobServiceClient {
 	return jidokav1connect.NewJobServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
@@ -112,7 +110,6 @@ func (f *fixture) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
 	return detail
 }
 
-// lacking is nil when no runner lacking something holds the job back.
 func lacking(detail *jidokav1.GetJobResponse) *jidokav1.RunnerLacks {
 	for _, reason := range detail.GetWait().GetReasons() {
 		if lacks := reason.GetRunnerLacks(); lacks != nil {

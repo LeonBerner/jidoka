@@ -26,16 +26,11 @@ export type FigureName = keyof typeof figures;
 
 export const figureNames = Object.keys(figures) as FigureName[];
 
-// A figure's plate must be the colour of what it sits on, or the plate shows as
-// a patch: an EmptyState sits on a surface, sign-in on the page itself.
 const grounds: Record<"surface" | "body", string> = {
   surface: "",
   body: "[&_[data-hairline]]:[--hairline-plate:var(--color-background-body)]",
 };
 
-// readOut adds the line under the figure that says what is under the pointer,
-// or "rest". Until its chunk arrives the figure holds its box, so nothing moves
-// when it draws. styles.css maps its colours to the tokens.
 export function Figure({ name, ground = "surface", readOut = false, className }: { name: FigureName; ground?: keyof typeof grounds; readOut?: boolean; className?: string }) {
   return <div data-slot="figure" data-ground={ground} className={cn("flex w-full flex-col gap-2", grounds[ground], className)}>
     <FigureBoundary>
@@ -63,8 +58,6 @@ function Drawing({ name, readOut }: { name: FigureName; readOut: boolean }) {
   </>;
 }
 
-// A figure only illustrates. When its chunk fails to load, or the browser
-// can't draw it, the page keeps its words and loses the picture.
 class FigureBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

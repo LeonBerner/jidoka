@@ -36,7 +36,6 @@ func TestMktempShimHonoursTMPDIR(t *testing.T) {
 			t.Errorf("mktemp %q = %s, want it in %s", args, path, temporary)
 		}
 	}
-	// A template or a directory of the caller's own is left alone.
 	other := t.TempDir()
 	for _, test := range []struct {
 		args []string

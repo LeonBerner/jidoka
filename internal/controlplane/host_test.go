@@ -131,15 +131,12 @@ func TestIsLoopbackListen(t *testing.T) {
 	}
 }
 
-// resolverFunc answers each lookup with a function, so a test decides what a
-// name resolves to and no test asks a real DNS server.
 type resolverFunc func(ctx context.Context, host string) ([]netip.Addr, error)
 
 func (lookup resolverFunc) LookupNetIP(ctx context.Context, _, host string) ([]netip.Addr, error) {
 	return lookup(ctx, host)
 }
 
-// resolvesTo knows one name, the host of tokenOnlyConfig's public_url.
 func resolvesTo(addresses ...string) resolverFunc {
 	return func(_ context.Context, host string) ([]netip.Addr, error) {
 		if host != "jidoka.example.net" {

@@ -21,11 +21,8 @@ const (
 	defaultRunnerToken = StateDir + "/runner.token"
 )
 
-// Tests replace goos.
 var goos = runtime.GOOS
 
-// sandboxes names the sandbox that confines a local runner's steps on each
-// operating system that has one.
 var sandboxes = map[string]string{"darwin": "seatbelt", "linux": "bubblewrap"}
 
 var (
@@ -33,7 +30,6 @@ var (
 	runnerLabelPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 )
 
-// NormalizeLabels returns nil for empty input.
 func NormalizeLabels(labels []string) ([]string, error) {
 	if len(labels) == 0 {
 		return nil, nil
@@ -56,52 +52,26 @@ func NormalizeLabels(labels []string) ([]string, error) {
 }
 
 type Runner struct {
-	Kubernetes *Kubernetes `yaml:"kubernetes"`
-	Docker     *Docker     `yaml:"docker"`
-	// Env names the variables passed from the runner's own environment to
-	// every step, such as ANTHROPIC_API_KEY or LINEAR_API_KEY.
-	Env []string `yaml:"env"`
-	// Credentials are the secrets the runner keeps from its steps. A step gets
-	// a placeholder for each, and the runner's egress proxy puts in the value.
-	Credentials []Credential `yaml:"credentials"`
-	// Labels are optional host tags this runner advertises (e.g. macos, gpu, vpc)
-	// so pipelines and jobs can target specific hosts with runs_on.
-	Labels []string `yaml:"labels"`
-	// ACP names the programs that speak the Agent Client Protocol this
-	// runner offers, by the name it finds on PATH. A local runner offers
-	// acp:<program> for each it finds there, and a Docker runner for each its
-	// image has, so it takes the acp agents that run them.
-	ACP []string `yaml:"acp"`
-	// Sandbox confines every step of a local runner to its own run.
-	Sandbox Sandbox `yaml:"sandbox"`
-	Login   Login   `yaml:"login"`
-	// WarmWorkspaces keeps each project's warm workspace, in the data
-	// directory or as an image for a cluster, so its runs
-	// start from a copy. It is off by default for the storage it takes.
-	WarmWorkspaces bool `yaml:"warm_workspaces"`
-	// StepUsers are the OS users a local runner starts steps as, one for each
-	// run going at once, with the git it runs on a run's workspace. Empty is
-	// the runner's own user for every run.
-	StepUsers     []string `yaml:"step_users"`
-	ControlPlane  string   `yaml:"control_plane"`
-	TokenFile     string   `yaml:"token_file"`
-	DataDirectory string   `yaml:"data_directory"`
-	Slots         int      `yaml:"slots"`
-	configDir     string
+	Kubernetes     *Kubernetes  `yaml:"kubernetes"`
+	Docker         *Docker      `yaml:"docker"`
+	Env            []string     `yaml:"env"`
+	Credentials    []Credential `yaml:"credentials"`
+	Labels         []string     `yaml:"labels"`
+	ACP            []string     `yaml:"acp"`
+	Sandbox        Sandbox      `yaml:"sandbox"`
+	Login          Login        `yaml:"login"`
+	WarmWorkspaces bool         `yaml:"warm_workspaces"`
+	StepUsers      []string     `yaml:"step_users"`
+	ControlPlane   string       `yaml:"control_plane"`
+	TokenFile      string       `yaml:"token_file"`
+	DataDirectory  string       `yaml:"data_directory"`
+	Slots          int          `yaml:"slots"`
+	configDir      string
 }
 
-// Login lets steps use the logins on this machine. Without the sandbox a step
-// gets the user's real home, as it can read it anyway. With the sandbox, which
-// hides the real home, the runner seeds each run's private home with the
-// harness logins before the first step, and nothing is copied back. In YAML it
-// is `login: true` or, with the sandbox, a block that lists paths to copy as
-// well: `login: {copy: [.claude/skills]}`.
 type Login struct {
 	Enabled bool
-	// Copy lists paths below the user's home, such as .claude/skills, that
-	// are copied into a sandboxed run's home next to the login files every
-	// harness needs. Nothing else is copied. It is an error without the sandbox.
-	Copy []string
+	Copy    []string
 }
 
 func (l *Login) UnmarshalYAML(node *yaml.Node) error {
@@ -127,14 +97,10 @@ func (l *Login) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-// Sandbox runs each step of a local runner inside the host's sandbox, Seatbelt
-// on macOS and bubblewrap on Linux, which lets it read the system and write
-// only its own run.
 type Sandbox struct {
 	Enabled bool     `yaml:"enabled"`
 	Read    []string `yaml:"read"`
-	// Write lists extra paths steps may read and write.
-	Write []string `yaml:"write"`
+	Write   []string `yaml:"write"`
 }
 
 func LoadRunner(path string) (Runner, error) {
@@ -173,9 +139,6 @@ func (r Runner) Kind() string {
 	return "local"
 }
 
-// Isolation is how strongly this runner keeps a run from its host, which
-// decides the pipelines it may take. A Kubernetes runner's Job always runs
-// under gVisor.
 func (r Runner) Isolation() runnerv1.Isolation {
 	switch {
 	case r.Kubernetes != nil:
@@ -190,10 +153,8 @@ func (r Runner) Isolation() runnerv1.Isolation {
 	return runnerv1.IsolationNone
 }
 
-// Local reports whether this runner runs steps as processes on this machine.
 func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil }
 
-// Harnesses lists what this runner runs: a pipeline's steps.
 func (r Runner) Harnesses() []string { return []string{"steps"} }
 
 func (r Runner) EffectiveEnv() []string {
@@ -353,9 +314,7 @@ func (r *Runner) applySandboxDefaults() error {
 	return nil
 }
 
-// canonicalPath expands ~, makes path absolute and resolves its symlinks, so
-// it names the file the sandbox sees: /tmp is /private/tmp on macOS. A path that
-// does not exist yet keeps its missing tail under its canonical parent.
+// canonicalPath names the file the sandbox sees: /tmp is /private/tmp on macOS.
 func (r *Runner) canonicalPath(path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
 		return "", errors.New("a path is empty")

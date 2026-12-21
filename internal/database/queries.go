@@ -5,15 +5,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/internal/sqlitedb"
 )
 
-// The statements the database runs, the ones on its leader leases, are written
-// once in queries/shared.sql and generated for each engine by sqlc. postgresdb
-// aliases sqlitedb's types, so one interface fits both packages and no method
-// branches on the engine. The names below come from sqlitedb only because it is
-// the package the others alias.
 type (
 	queries = sqlitedb.Querier
-	// conn is a pool or a transaction.
-	conn = sqlitedb.DBTX
+	conn    = sqlitedb.DBTX
 )
 
 func bind(engine Engine) func(conn) queries {

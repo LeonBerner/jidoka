@@ -12,23 +12,16 @@ import (
 )
 
 type EndedRun struct {
-	ID      string
-	JobID   string
-	Status  runs.State
-	EndedAt time.Time
-	// QueuedAt and StartedAt are nil when the run never got that far.
+	ID                  string
+	JobID               string
+	Status              runs.State
+	EndedAt             time.Time
 	QueuedAt, StartedAt *time.Time
-	// Tokens and Cost are what the run reported, or the sums of its stages'
-	// when it reported none. Cost is nil when nothing reported one.
-	Tokens int64
-	Cost   *float64
-	// CostUnknown says a stage ran on a harness that reports no cost.
-	CostUnknown bool
-	// ContextTokens is the estimate of what Jidoka put into the context of
-	// the run's agents, added up. It is zero when no agent measured one.
-	ContextTokens int64
-	// AgentStages are the stages that ran an agent and were not skipped, in order.
-	AgentStages []AgentStage
+	Tokens              int64
+	Cost                *float64
+	CostUnknown         bool
+	ContextTokens       int64
+	AgentStages         []AgentStage
 }
 
 type AgentStage struct {
@@ -38,12 +31,9 @@ type AgentStage struct {
 	Cost           *float64
 	CostUnknown    bool
 	DurationMillis int64
-	// Agents are the agents the stage ran. It is empty when the stored list
-	// cannot be read, so a stage with an unreadable list names no agent.
-	Agents []runnerv1.Agent
+	Agents         []runnerv1.Agent
 }
 
-// Ended returns the runs that ended at or after since, oldest first.
 func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) {
 	rows, err := s.pool.ListEndedRuns(ctx, stamp(since))
 	if err != nil {
@@ -102,11 +92,9 @@ func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) 
 
 type Totals struct {
 	Tokens int64
-	// Cost is nil when no run reported one.
-	Cost *float64
+	Cost   *float64
 }
 
-// TotalsByJob counts what the runs reported. A job with no run is left out.
 func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]Totals, error) {
 	wanted, err := names(jobIDs)
 	if err != nil {
@@ -128,15 +116,12 @@ func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]To
 }
 
 type JobChange struct {
-	// FirstBaseSHA is the base the job's oldest measured run found: the merge
-	// base of its branch and the base branch, or the job's own base commit,
-	// which is where the job's work began.
+	// The job's oldest measured run found FirstBaseSHA. It is the merge base of
+	// the job's branch and the base branch, or the job's own base commit.
 	FirstBaseSHA string
-	// Latest is what its newest measured run found the branch held.
-	Latest runnerv1.Change
+	Latest       runnerv1.Change
 }
 
-// A job none of whose runs measured a change is left out.
 func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]JobChange, error) {
 	wanted, err := names(jobIDs)
 	if err != nil {
@@ -160,19 +145,13 @@ func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]J
 
 type StartedRun struct {
 	ID string
-	// Ran is how long it ran: from its start to its end, or to now while it
-	// runs. Time spent queued is not in it.
-	Ran    time.Duration
-	Tokens int64
-	// Cost is nil when the run reported none.
-	Cost *float64
-	// Holdout is the held-out tests the run ran, which only an eval job's
-	// merge gate run keeps, or nil. A stored one that cannot be read is nil.
+	// Ran leaves out the time the run spent queued.
+	Ran     time.Duration
+	Tokens  int64
+	Cost    *float64
 	Holdout *runnerv1.Holdout
 }
 
-// RanByJob lists the started runs of each of jobIDs, each job's oldest first. A
-// job with no started run is left out.
 func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (map[string][]StartedRun, error) {
 	wanted, err := names(jobIDs)
 	if err != nil {
@@ -207,8 +186,6 @@ func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (m
 	return ran, nil
 }
 
-// SpendSince is what the runs of each job that ended at or after since spent,
-// by job. A run that reported no cost counts its tokens alone.
 func (s *Store) SpendSince(ctx context.Context, since time.Time) (map[string]runnerv1.Spend, error) {
 	rows, err := s.pool.ListSpendSince(ctx, stamp(since))
 	if err != nil {

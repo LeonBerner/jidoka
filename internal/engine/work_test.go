@@ -10,7 +10,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// planningPipeline has a trigger step that reads its jobs from a file.
 func planningPipeline() factory.Pipeline {
 	return factory.Pipeline{Name: "plan", Steps: []runnerv1.Step{
 		{Name: "plan", Run: "true"},
@@ -63,7 +62,6 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 				t.Fatalf("parent job URL = %q, want %q", request.ParentJobURL, want)
 			}
 
-			// The planning job's own pull request is part of its issue too.
 			var planned runnerv1.RunRequest
 			if err := e.withLinks(t.Context(), &planned, planner, planningPipeline()); err != nil {
 				t.Fatal(err)

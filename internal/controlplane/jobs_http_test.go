@@ -26,8 +26,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
-// connect lists owner/repo in config.yaml and lets its jobs merge, which many
-// tests look at.
 func (f *fixture) connect(t *testing.T) {
 	t.Helper()
 	f.server.mu.Lock()
@@ -48,8 +46,6 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		return start.Add(time.Duration(tick) * time.Second)
 	})
 
-	// The active jobs are the oldest, behind more finished jobs than the default
-	// limit of 200.
 	activeIDs := map[string]bool{}
 	for i := range 3 {
 		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
@@ -148,7 +144,6 @@ func TestCancelConflictsOnceEnded(t *testing.T) {
 	}
 }
 
-// A patch is larger than other requests, so its completion is too.
 func TestARunsSavedPatchDownloads(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
@@ -367,7 +362,6 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("a run with other labels = %v, err = %v", overridden, err)
 	}
 
-	// Disconnecting the automation's saved project blocks running it until updated or reconnected.
 	if removed, err := f.server.factoryStore.RemoveProject(t.Context(), "owner/other", func([]factory.Project) error { return nil }); err != nil || !removed {
 		t.Fatalf("remove project = %v, %v", removed, err)
 	}
@@ -412,7 +406,6 @@ func TestGetStats(t *testing.T) {
 	if stats.Days != 7 || len(stats.Daily) != 7 || stats.Jobs.Total != 1 || stats.Jobs.Active != 1 || len(stats.ByRepository) != 1 {
 		t.Fatalf("stats = %v", stats)
 	}
-	// The dashboard reads these even when nothing has merged yet.
 	if stats.Cycle == nil || stats.Touches == nil || stats.Steward == nil || stats.PullRequests == nil || stats.MergeGate == nil || stats.MonthSpend == nil || stats.RunTime == nil || stats.WaitTime == nil {
 		t.Fatalf("stats lack a section: %v", stats)
 	}
@@ -539,9 +532,6 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	}
 }
 
-// A reply never stops a run. A running job keeps the caller's note for its next
-// run and runs again when its run ends, instead of ending; a job that ended runs
-// again at once.
 func TestReplyJobWaitsForTheRunThatIsGoing(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
@@ -734,8 +724,6 @@ func TestDeleteJob(t *testing.T) {
 	}
 }
 
-// The API links each job's pull request through its repository's forge, so
-// the web UI never builds a host's URL itself.
 func TestJobsCarryTheirPullRequestLink(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
@@ -831,8 +819,7 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 		},
 		Files: map[string]string{
 			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
-			// An agent the factory does not have is no agent of the step.
-			"scripts/audit.sh": "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n",
+			"scripts/audit.sh":  "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n",
 		},
 	}
 	script := []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"}}
@@ -849,8 +836,6 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "claude"}}},
 			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "sonnet"}}},
 		}},
-		// An input with no default is required, so its default is unset. An
-		// optional one that defaults to nothing has an empty default.
 		{Name: "deploy", Description: "Deploy service.", Inputs: []*jidokav1.PipelineInput{
 			{Name: "environment", Description: "Target environment", DefaultValue: &staging},
 			{Name: "notes", Description: "Optional notes", DefaultValue: &empty},

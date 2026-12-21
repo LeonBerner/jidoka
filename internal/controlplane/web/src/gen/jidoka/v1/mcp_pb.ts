@@ -15,9 +15,9 @@ export const file_jidoka_v1_mcp: GenFile = /*@__PURE__*/
 
 /**
  * mcp_tool offers the method as a tool of the MCP server at /mcp. The tool
- * is named after the method in snake case, takes the request as its
- * arguments and runs the same procedure a Connect call does, so it needs the
- * access the method states. protoc-gen-jidoka-mcp writes the tool list in
+ * is named after the method in snake case and takes the request as its
+ * arguments. It runs the same procedure that a Connect call does, so it needs
+ * the access that the method states. protoc-gen-jidoka-mcp writes the tool list in
  * api/jidoka/v1/jidokav1mcp from the methods that set it. Number 50002 is in
  * the range protobuf leaves to a project's own options.
  *

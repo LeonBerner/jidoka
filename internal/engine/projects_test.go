@@ -14,10 +14,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// asHome makes owner/repo the home repository of two projects of acme and one
-// of tools, on a forge whose read tokens name what they read. owner/elsewhere
-// names no home. It returns the forge and each list of repositories a read token
-// was asked for.
 func asHome(e *Engine) (*forgetest.Forge, *[][]string) {
 	fake := fakeForge(e)
 	asked := &[][]string{}
@@ -49,9 +45,6 @@ func readNames(read []runnerv1.ReadRepository) []string {
 	return names
 }
 
-// A run in a home repository may read the projects that name it, with one token
-// for each owner, and no commit picked: a step clones the tip. A repository that
-// names another home, or none, is not among them.
 func TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner(t *testing.T) {
 	e := newEngine(t)
 	_, asked := asHome(e)
@@ -78,16 +71,12 @@ func TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner(t *testing.T) {
 		t.Fatalf("read tokens were asked for %v, want one more for each owner", *asked)
 	}
 
-	// A project taken from the home gets no more tokens.
 	e.Projects = func(context.Context, string) ([]string, error) { return []string{"tools/cli"}, nil }
 	if fresh, err = e.RunToken(t.Context(), run.RunID); err != nil || len(fresh.Read) != 1 || fresh.Read["tools/cli"] == "" {
 		t.Fatalf("fresh = %+v, err = %v; want a token for tools/cli alone", fresh, err)
 	}
 }
 
-// Whoever the job acts for must be able to read a project on the forge. The ones
-// they cannot read are left out and named, so the agent can say what it could not
-// see, and no token is made for them, at the start or later.
 func TestAPersonWhoReadsOneProjectGetsOnlyThatOne(t *testing.T) {
 	e := newEngine(t)
 	_, asked := asHome(e)
@@ -108,7 +97,6 @@ func TestAPersonWhoReadsOneProjectGetsOnlyThatOne(t *testing.T) {
 		t.Fatalf("read tokens were asked for %v, want %v", *asked, want)
 	}
 
-	// Someone who reads none of them still runs the job in the home.
 	e = newEngine(t)
 	asHome(e)
 	may, _ = guarded(t, e)
@@ -118,8 +106,6 @@ func TestAPersonWhoReadsOneProjectGetsOnlyThatOne(t *testing.T) {
 	}
 }
 
-// When an owner's token cannot be had, each of its projects is asked for alone,
-// so one the GitHub App is not installed on is left out and the others are read.
 func TestAProjectJidokaGetsNoTokenForIsLeftOutAlone(t *testing.T) {
 	e := newEngine(t)
 	fake, _ := asHome(e)
@@ -141,7 +127,6 @@ func TestAProjectJidokaGetsNoTokenForIsLeftOutAlone(t *testing.T) {
 	}
 }
 
-// Without a GitHub App, the runner's own GH_TOKEN reads the projects.
 func TestAForgeWithNoStepTokensLeavesTheProjectsToTheRunnersToken(t *testing.T) {
 	e := newEngine(t)
 	fake, _ := asHome(e)
@@ -153,8 +138,6 @@ func TestAForgeWithNoStepTokensLeavesTheProjectsToTheRunnersToken(t *testing.T) 
 	}
 }
 
-// An ordinary job in a project reads its home and neither the home's other
-// projects nor any sibling: only a linked job of work planned in the home does.
 func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 	e := newEngine(t)
 	asHome(e)
@@ -164,8 +147,6 @@ func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 	}
 }
 
-// An eval job reads no project: they have gone on since the job it replays, and
-// may hold the change that job planned. Neither does a merge gate run.
 func TestAnEvalJobAndAMergeGateRunReadNoProjects(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 	fake, _ := asHome(e)
@@ -195,9 +176,6 @@ func TestAnEvalJobAndAMergeGateRunReadNoProjects(t *testing.T) {
 	}
 }
 
-// Only a linked job of work a job in a home planned reads the home's other
-// projects and knows its siblings. A merge gate run, an eval job, an ordinary job
-// and a linked job of work planned outside a home get none of it.
 func TestOnlyALinkedJobOfWorkInAHomeReadsItsSiblings(t *testing.T) {
 	e := newEngine(t)
 	asHome(e)
@@ -220,7 +198,6 @@ func TestOnlyALinkedJobOfWorkInAHomeReadsItsSiblings(t *testing.T) {
 		t.Fatalf("sibling = %+v; want no branch before a pull request", siblings[0])
 	}
 
-	// A sibling in a repository the run may not read is left out.
 	if siblings, err := e.siblingsForRun(ctx, child, reach.planner, reach.read[:1]); err != nil || len(siblings) != 1 || siblings[0].JobID != sibling.ID {
 		t.Fatalf("siblings = %+v, %v; want only the one in acme/payments", siblings, err)
 	}

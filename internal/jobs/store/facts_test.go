@@ -41,7 +41,6 @@ func TestMovedSinceListsTheJobsThatMovedInTheWindow(t *testing.T) {
 		t.Fatalf("moved after it = %v, err = %v", factIDs(later), err)
 	}
 
-	// A job changing counts as moving, whenever it was created.
 	at = at.AddDate(0, 0, 1)
 	if _, err := store.Reply(ctx, old.ID, "alice", "", []jobs.Comment{{Body: "again"}}); err != nil {
 		t.Fatal(err)
@@ -131,7 +130,6 @@ func TestTouchesOfAndFeedbackRoundsReadThePeopleAJobNeeded(t *testing.T) {
 
 	needy := createJob(t, store, "api:needy")
 	quiet := createJob(t, store, "api:quiet")
-	// Two replies taken in by one run are one round of feedback, and two touches.
 	start := at
 	for _, body := range []string{"first", "second"} {
 		if _, err := store.Reply(ctx, needy.ID, "alice", "", []jobs.Comment{{Body: body}}); err != nil {

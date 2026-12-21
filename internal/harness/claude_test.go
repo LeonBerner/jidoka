@@ -126,8 +126,6 @@ func TestRunNeedsACommand(t *testing.T) {
 	}
 }
 
-// Claude Code names its model when it starts, so a step that stops before
-// the result still says which model ran.
 func TestFormatKeepsTheModelClaudeStartedWith(t *testing.T) {
 	stream := `{"type":"system","subtype":"init","model":"claude-opus-5-5"}` + "\n"
 	usage, err := Format(strings.NewReader(stream), io.Discard, "/work", nil)
@@ -141,8 +139,6 @@ func TestFormatKeepsTheModelClaudeStartedWith(t *testing.T) {
 	}
 }
 
-// Claude Code reports its rate limit as it goes. Within the limit it says
-// nothing; near or over it, a short notice, never the raw JSON.
 func TestFormatTurnsRateLimitEventsIntoNotices(t *testing.T) {
 	var out bytes.Buffer
 	stream := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1795400000,"rateLimitType":"five_hour"},"uuid":"u1","session_id":"s1"}
@@ -165,9 +161,6 @@ func TestFormatTurnsRateLimitEventsIntoNotices(t *testing.T) {
 	}
 }
 
-// Agents link files they mention with file:// URLs to the runner's workspace,
-// which no one reading the log can open, so the log shows the path in the
-// repository instead.
 func TestFormatTurnsWorkspaceFileLinksIntoRepositoryPaths(t *testing.T) {
 	var out bytes.Buffer
 	line := `{"type":"assistant","message":{"content":[{"type":"text","text":"Fixed [upload.ts](file:///work/src/upload.ts#L12) and file:///work/README.md. See file:///work, [repo](file:///work/), file:///work/, https://example.com/file:///work/x, file:///workspace/other.go and file:///etc/hosts."}]}}`
@@ -193,7 +186,6 @@ func TestAgyFormatTurnsWorkspaceFileLinksIntoRepositoryPaths(t *testing.T) {
 	}
 }
 
-// A run cut off mid-answer still has its links turned into paths.
 func TestAgyFormatTurnsFileLinksIntoPathsInACutOffAnswer(t *testing.T) {
 	var out bytes.Buffer
 	stream := `{"event":"step_update","step_update":{"state":"ACTIVE","step_type":"agent_response","text_delta":"Changing [retry.go](file:///work/internal/retry.go)"}}

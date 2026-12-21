@@ -57,13 +57,13 @@ type AutomationServiceClient interface {
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
 	// CreateAutomation saves a new automation in Jidoka. It fails with
 	// INVALID_ARGUMENT when the name, repository, pipeline, prompt, inputs,
-	// harness, labels or schedule are not valid, such as a repository that is
-	// not connected, and with ALREADY_EXISTS when an automation has that name,
-	// in a file or saved.
+	// harness, labels or schedule are not valid. A repository that is not
+	// connected is one such case. It fails with ALREADY_EXISTS when an automation has that
+	// name, in a file or saved.
 	CreateAutomation(context.Context, *connect.Request[v1.CreateAutomationRequest]) (*connect.Response[v1.CreateAutomationResponse], error)
 	// UpdateAutomation replaces what a saved automation says. It fails with
-	// INVALID_ARGUMENT for a spec that is not valid, with NOT_FOUND when no
-	// saved automation has that name, and with FAILED_PRECONDITION for an
+	// INVALID_ARGUMENT for a spec that is not valid, and with NOT_FOUND when no
+	// saved automation has that name. It fails with FAILED_PRECONDITION for an
 	// automation that comes from a file.
 	UpdateAutomation(context.Context, *connect.Request[v1.UpdateAutomationRequest]) (*connect.Response[v1.UpdateAutomationResponse], error)
 	// DeleteAutomation removes a saved automation. The jobs it started stay. It
@@ -72,7 +72,7 @@ type AutomationServiceClient interface {
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
 	// RunAutomation starts a job from an automation now, with any field of the
 	// request changed for this job alone. The automation itself stays as it is.
-	// While the automation has a job that has not ended, it returns that job
+	// While the automation has an active job, it returns that job
 	// instead of starting a second. It fails with INVALID_ARGUMENT for an
 	// override that is not valid, and with NOT_FOUND when no automation has that
 	// name.
@@ -165,13 +165,13 @@ type AutomationServiceHandler interface {
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
 	// CreateAutomation saves a new automation in Jidoka. It fails with
 	// INVALID_ARGUMENT when the name, repository, pipeline, prompt, inputs,
-	// harness, labels or schedule are not valid, such as a repository that is
-	// not connected, and with ALREADY_EXISTS when an automation has that name,
-	// in a file or saved.
+	// harness, labels or schedule are not valid. A repository that is not
+	// connected is one such case. It fails with ALREADY_EXISTS when an automation has that
+	// name, in a file or saved.
 	CreateAutomation(context.Context, *connect.Request[v1.CreateAutomationRequest]) (*connect.Response[v1.CreateAutomationResponse], error)
 	// UpdateAutomation replaces what a saved automation says. It fails with
-	// INVALID_ARGUMENT for a spec that is not valid, with NOT_FOUND when no
-	// saved automation has that name, and with FAILED_PRECONDITION for an
+	// INVALID_ARGUMENT for a spec that is not valid, and with NOT_FOUND when no
+	// saved automation has that name. It fails with FAILED_PRECONDITION for an
 	// automation that comes from a file.
 	UpdateAutomation(context.Context, *connect.Request[v1.UpdateAutomationRequest]) (*connect.Response[v1.UpdateAutomationResponse], error)
 	// DeleteAutomation removes a saved automation. The jobs it started stay. It
@@ -180,7 +180,7 @@ type AutomationServiceHandler interface {
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
 	// RunAutomation starts a job from an automation now, with any field of the
 	// request changed for this job alone. The automation itself stays as it is.
-	// While the automation has a job that has not ended, it returns that job
+	// While the automation has an active job, it returns that job
 	// instead of starting a second. It fails with INVALID_ARGUMENT for an
 	// override that is not valid, and with NOT_FOUND when no automation has that
 	// name.

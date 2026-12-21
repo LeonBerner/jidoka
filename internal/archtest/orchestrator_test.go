@@ -20,13 +20,8 @@ import (
 
 const jobStore = module + "internal/jobs/store"
 
-// commands are the jobs store's methods that start, signal or cancel a job. Only
-// the orchestrator's adapter calls them; every other module calls the
-// Orchestrator port (internal/orchestrator).
 var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "Rerun", "RerunFromStep", "Reply", "RecordMerge", "Cancel"}
 
-// adapter holds the Orchestrators, the built-in one and the durable one. The
-// jobs store may call its own methods.
 var adapter = []string{module + "internal/engine", jobStore}
 
 func TestOnlyTheOrchestratorStartsSignalsAndCancelsJobs(t *testing.T) {
@@ -71,8 +66,6 @@ type listedPackage struct {
 	DepOnly    bool
 }
 
-// listWithExports lists every package in the module and its dependencies, with
-// the compiler's export data, so the type checker reads imports without source.
 func listWithExports(t *testing.T) []listedPackage {
 	t.Helper()
 	command := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Imports,Export,DepOnly", module+"...")

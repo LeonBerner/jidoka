@@ -54,7 +54,6 @@ for (const [viewport, size] of Object.entries(viewports)) {
       const approve = gate.getByRole("button", { name: "Approve" });
       for (const each of await planned.all()) expect(await top(each), "each job comes before Approve").toBeLessThan(await top(approve));
 
-      // A long prompt scrolls in its well, which the keyboard reaches with a ring.
       const prompt = gate.getByLabel("Prompt for acme/payments-api");
       await prompt.focus();
       await expect(prompt).toBeFocused();

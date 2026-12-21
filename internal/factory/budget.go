@@ -7,8 +7,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// budgetYAML is the budget: block of a pipeline or a step: what a job, or a
-// step in one run, may spend, in tokens, in US dollars or both.
 type budgetYAML struct {
 	Tokens *int64   `yaml:"tokens"`
 	USD    *float64 `yaml:"usd"`
@@ -28,8 +26,6 @@ func parseBudget(where string, raw *budgetYAML) (*runnerv1.Budget, error) {
 	return &budget, nil
 }
 
-// encodeBudget is budget as the database keeps it: JSON, or empty for none.
-// It refuses one that caps nothing, or a unit below zero, naming it as where.
 func encodeBudget(where string, budget *runnerv1.Budget) (string, error) {
 	if budget == nil {
 		return "", nil

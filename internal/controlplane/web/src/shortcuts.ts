@@ -4,7 +4,6 @@ type KeyEvent = Pick<KeyboardEvent, "defaultPrevented" | "isComposing" | "repeat
 // Chromium's.
 type PlatformSource = { userAgentData?: { platform?: string }; platform?: string };
 
-// Single-key shortcuts must not hijack typing in these.
 export function isEditableTarget(node: EventTarget | null | undefined): boolean {
   let current = node as Node | null | undefined;
   while (current && current.nodeType !== 1) current = current.parentElement || current.parentNode;
@@ -47,9 +46,6 @@ export function isSidebarShortcut(event: KeyEvent & { target: EventTarget | null
   return isBareKey("[", event, doc);
 }
 
-// isPaletteShortcut reports whether a keydown event opens the command palette:
-// ⌘K on a Mac, Ctrl+K elsewhere. Both work everywhere, even in a text field,
-// because a modifier key cannot be typing.
 export function isPaletteShortcut(event: KeyEvent): boolean {
   if (!event || event.defaultPrevented || event.isComposing || event.repeat) return false;
   if (event.altKey || event.shiftKey || event.metaKey === event.ctrlKey) return false;

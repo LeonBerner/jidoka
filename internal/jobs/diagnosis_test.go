@@ -10,7 +10,6 @@ import (
 
 var testFixing = &FixingCheck{Check: "ci / test", Link: "https://ci/1", Watch: `{"head":"sha1"}`}
 
-// fixingJob is a job PR Steward sent to fix a failed check, with its fix run going.
 func fixingJob(t *testing.T) Job {
 	t.Helper()
 	shipping := Job{State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), Shipping: "watch-1", UpdatedAt: t0}
@@ -55,8 +54,6 @@ func TestADiagnosisThatLeavesThePullRequestNeedsAPerson(t *testing.T) {
 	}
 }
 
-// Without a check it was sent to fix, a run's diagnosis counts for nothing: the
-// run ends as any other does.
 func TestADiagnosisCountsOnlyForARunSentToFixACheck(t *testing.T) {
 	job := fixingJob(t)
 	job.FixingCheck = nil
@@ -69,7 +66,6 @@ func TestADiagnosisCountsOnlyForARunSentToFixACheck(t *testing.T) {
 	if next.Shipping == "watch-2" || next.MergeGateHead != "sha1" {
 		t.Fatalf("job = %+v, want the merge gate run next", next)
 	}
-	// A pull request that closed meanwhile is not watched again.
 	job = fixingJob(t)
 	ended.PR = &PR{Number: 7, Closed: true}
 	if next, _ := decide(t, job, ended, now); next.Shipping == "watch-2" {
@@ -79,8 +75,6 @@ func TestADiagnosisCountsOnlyForARunSentToFixACheck(t *testing.T) {
 
 func TestTheCheckAPRStewardRunFixesLastsOnlyItsTurn(t *testing.T) {
 	job := fixingJob(t)
-	// A person who replies while the fix runs takes the turn: the job runs
-	// again for them once the run ends, whatever its agent said.
 	replied, _ := decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "It is not flaky."}}}, now)
 	diagnosed := RunEnded{Run: "run_2", Status: runs.Succeeded, PR: fixedPR, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "flaky"},
 		Diagnosis: &Diagnosis{Cause: runnerv1.CauseFlaky, Watch: "watch-2", Message: "flaky"}}
@@ -94,7 +88,6 @@ func TestTheCheckAPRStewardRunFixesLastsOnlyItsTurn(t *testing.T) {
 	if next, _ := decide(t, job, failed, now); next.FixingCheck != nil {
 		t.Fatalf("a failed run kept %+v", next.FixingCheck)
 	}
-	// A lost runner's retry is the same turn, which still fixes the check.
 	lost := RunEnded{Run: "run_2", Status: runs.Interrupted, Retry: RetryPolicies{RunnerLost: {Retries: 2}}}
 	if next, _ := decide(t, job, lost, now); next.State != Working || next.FixingCheck == nil {
 		t.Fatalf("a lost runner's retry: %+v", next)

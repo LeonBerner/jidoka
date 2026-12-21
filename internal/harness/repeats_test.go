@@ -11,8 +11,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// claudeCall is one Claude Code tool call and its result, as stream-json
-// lines.
 func claudeCall(id int, name, input, result string, failed bool) string {
 	return fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t%d","name":%q,"input":%s}]}}`+"\n", id, name, input) +
 		fmt.Sprintf(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t%d","content":%q,"is_error":%t}]}}`+"\n", id, result, failed)
@@ -41,7 +39,6 @@ func repeatLines(log string) []string {
 func TestTheSameFailedCallThreeTimesIsReportedOnceAndItsCountGrows(t *testing.T) {
 	var stream strings.Builder
 	for i := range 4 {
-		// Key order and spacing in the input do not make it another call.
 		input := `{"command":"npm test","timeout":5}`
 		if i%2 == 1 {
 			input = `{ "timeout": 5, "command": "npm test" }`
@@ -73,8 +70,6 @@ func TestSuccessesAreReportedOnlyAfterMoreRepeats(t *testing.T) {
 	}
 }
 
-// A loop of three calls is found, though no call follows itself, and a call
-// whose result changes starts again.
 func TestALoopOfCallsIsFoundAndAChangedResultStartsAgain(t *testing.T) {
 	var stream strings.Builder
 	id := 0
@@ -147,8 +142,6 @@ func TestRepeatsStopAtTheCap(t *testing.T) {
 	}
 }
 
-// Each harness's formatter feeds the counter, and one whose stream has no
-// result for a call reports no repeat of it.
 func TestEveryHarnessFindsRepeats(t *testing.T) {
 	failure := []runnerv1.ToolRepeat{{Name: "", Count: 3, Failed: true}}
 	three := func(format string) string {

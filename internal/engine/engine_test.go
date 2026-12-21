@@ -57,8 +57,6 @@ func newEngine(t *testing.T) *Engine {
 	})
 }
 
-// A field that job leaves empty takes alice's request on owner/repo through the API, and a source
-// key the test's other jobs of the same source, repository and title share.
 func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
 	t.Helper()
 	job.Source = cmp.Or(job.Source, "api")
@@ -75,8 +73,6 @@ func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
 	return created
 }
 
-// advance takes each job's workflow steps until the job waits, as its
-// workflow does: a step that moves the job on is followed by the next at once.
 func advance(t *testing.T, e *Engine, jobIDs ...string) {
 	t.Helper()
 	for _, id := range jobIDs {
@@ -112,7 +108,6 @@ func queueRuns(t *testing.T, e *Engine) {
 	}
 }
 
-// assign returns nil when no run is due.
 func assign(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	t.Helper()
 	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
@@ -139,7 +134,6 @@ func complete(t *testing.T, e *Engine, runID string, completion runnerv1.Complet
 	}
 }
 
-// testPipeline checks out and works. A pull request it opens waits for a person.
 func testPipeline() factory.Pipeline {
 	return factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "checkout", Run: "gh repo clone", TimeoutMillis: 1000}, {Name: "work", Run: "claude -p"}}}
 }
@@ -158,7 +152,6 @@ func newMergingEngine(t *testing.T) *Engine {
 	return e
 }
 
-// prompt is the prompt a run's steps receive: the job log.
 func prompt(t *testing.T, request *runnerv1.RunRequest) string {
 	t.Helper()
 	return request.Prompt
@@ -247,8 +240,6 @@ func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 	}
 }
 
-// A run's agents get a token of their own, which only reads. A forge that
-// cannot make one leaves them none, and the run goes on.
 func TestAssignGivesTheRunsAgentsATokenThatOnlyReads(t *testing.T) {
 	for _, test := range []struct {
 		name  string
@@ -274,8 +265,6 @@ func TestAssignGivesTheRunsAgentsATokenThatOnlyReads(t *testing.T) {
 	}
 }
 
-// A run that outlasts its tokens gets a new one for its agents too, which only
-// reads.
 func TestARunTokenRefreshesTheAgentsToken(t *testing.T) {
 	e := newEngine(t)
 	minted := 0
@@ -291,8 +280,6 @@ func TestARunTokenRefreshesTheAgentsToken(t *testing.T) {
 	}
 }
 
-// A run names its forge's kind and API root, so the runner's steps reach a
-// forge whose kind does not follow from its host.
 func TestAssignNamesTheRepositorysForge(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e).Steps = forge.Endpoint{Kind: forge.KindForgejo, APIURL: "https://git.example.com/api/v1"}
@@ -302,8 +289,6 @@ func TestAssignNamesTheRepositorysForge(t *testing.T) {
 	}
 }
 
-// A step that could outlive its expiring token fails the run before it
-// starts; a token that never expires lets the same step run.
 func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 	for _, test := range []struct {
 		name     string
@@ -335,8 +320,6 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 	}
 }
 
-// With a GitHub App, a run commits as the app's bot account, not as the
-// configured handle, so its commits never show a person as their author.
 func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
@@ -426,8 +409,6 @@ func TestRepeatedStepsQueueOneRunForAJob(t *testing.T) {
 	}
 }
 
-// The runner reports no_change after a step merged or left a pull request, so
-// the report is labelled with what the job reached.
 func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 	for _, test := range []struct {
 		pr   *forge.PR
@@ -456,8 +437,6 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		if report != test.want {
 			t.Fatalf("pr %+v: report = %q, want %q", test.pr, report, test.want)
 		}
-		// The run's own report carries the same outcome, so the job page and
-		// the API agree with the job.
 		runList, err := e.Runs.ForJob(t.Context(), job.ID)
 		if err != nil || len(runList) != 1 || runList[0].Report == nil || runList[0].Report.Outcome+": Done" != test.want {
 			t.Fatalf("pr %+v: runs = %+v, err = %v", test.pr, runList, err)
@@ -550,8 +529,6 @@ func TestCompleteRejectsAPatchTooLarge(t *testing.T) {
 	}
 }
 
-// A route either names its playbook or says why route.json is not valid. One
-// that does neither, or both, came from no runner that read the file.
 func TestCompleteRejectsARouteNoRunnerCouldHaveRead(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, jobstore.NewJob{})
@@ -699,7 +676,6 @@ func TestServingStopsAtContextEnd(t *testing.T) {
 	}
 }
 
-// A runner that did not say which harnesses it has gets any job.
 func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	e := newEngine(t)
 	e.Factory = &factory.Factory{
@@ -779,8 +755,6 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 		t.Fatalf("mac-mini got %+v, err %v, want %s", req, err, iosJob.ID)
 	}
 
-	// A job's own runs_on adds to the pipeline's and never takes a label away,
-	// so whoever starts a job cannot move it off the runners its pipeline names.
 	gpuJob := newJob(t, e, jobstore.NewJob{
 		Source:    "run",
 		Title:     "GPU job",

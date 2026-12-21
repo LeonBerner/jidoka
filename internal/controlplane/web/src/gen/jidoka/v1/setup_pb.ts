@@ -544,8 +544,6 @@ export const RemoveProjectResponseSchema: GenMessage<RemoveProjectResponse> = /*
   messageDesc(file_jidoka_v1_setup, 16);
 
 /**
- * ListRepositoriesRequest has no fields.
- *
  * @generated from message jidoka.v1.ListRepositoriesRequest
  */
 export type ListRepositoriesRequest = Message<"jidoka.v1.ListRepositoriesRequest"> & {
@@ -830,8 +828,6 @@ export const RepositoryAccessSchema: GenMessage<RepositoryAccess> = /*@__PURE__*
   messageDesc(file_jidoka_v1_setup, 23);
 
 /**
- * GetLinearSettingsRequest has no fields.
- *
  * @generated from message jidoka.v1.GetLinearSettingsRequest
  */
 export type GetLinearSettingsRequest = Message<"jidoka.v1.GetLinearSettingsRequest"> & {
@@ -1035,9 +1031,9 @@ export const ProjectSourceSchema: GenEnum<ProjectSource> = /*@__PURE__*/
   enumDesc(file_jidoka_v1_setup, 0);
 
 /**
- * SetupService is how Jidoka is set up: the checklist that says whether it can
- * run jobs, the repositories it works on, and how it connects to GitHub and
- * Linear. config.yaml and the factory files stay the source of truth, so the
+ * SetupService is how Jidoka is set up. It holds the checklist that says
+ * whether Jidoka can run jobs, the repositories it works on, and how it
+ * connects to GitHub and Linear. config.yaml and the factory files stay the source of truth, so the
  * only things a call changes are the repositories added in the web app.
  *
  * @generated from service jidoka.v1.SetupService
@@ -1071,9 +1067,9 @@ export const SetupService: GenService<{
   /**
    * SetProjectCap sets how many of a project's jobs may run at once, or lets
    * any number when max_running_jobs is unset. It fails with
-   * FAILED_PRECONDITION for a project config.yaml lists, whose cap only
-   * config.yaml sets, with NOT_FOUND for one that is not connected, and with
-   * INVALID_ARGUMENT for a cap under 1.
+   * FAILED_PRECONDITION for a project that config.yaml lists, because only
+   * config.yaml sets its cap. It fails with NOT_FOUND for one that is not
+   * connected, and with INVALID_ARGUMENT for a cap under 1.
    *
    * @generated from rpc jidoka.v1.SetupService.SetProjectCap
    */
@@ -1084,11 +1080,12 @@ export const SetupService: GenService<{
   },
   /**
    * SetProjectHome sets a project's home repository, or clears it when home is
-   * empty. It fails with FAILED_PRECONDITION for a project config.yaml lists,
-   * whose home repository only config.yaml sets, with NOT_FOUND for one that is
-   * not connected, and with INVALID_ARGUMENT when home is not a project, is the
-   * project itself, or has a home repository, and when the project is another's
-   * home repository.
+   * empty. It fails with FAILED_PRECONDITION for a project that config.yaml
+   * lists, because only config.yaml sets its home repository. It fails with
+   * NOT_FOUND for one that is not connected. It fails with INVALID_ARGUMENT
+   * when home is not a project, is the project itself, or has a home
+   * repository. It also fails with INVALID_ARGUMENT when the project is
+   * another's home repository.
    *
    * @generated from rpc jidoka.v1.SetupService.SetProjectHome
    */
@@ -1099,10 +1096,10 @@ export const SetupService: GenService<{
   },
   /**
    * SetProjectDailyBudget sets what a project's runs may spend in a UTC day,
-   * or caps nothing. It fails with FAILED_PRECONDITION for a project
-   * config.yaml lists, whose daily budget only config.yaml sets, with NOT_FOUND
-   * for one that is not connected, and with INVALID_ARGUMENT for a budget that
-   * sets no unit or one below zero.
+   * or caps nothing. It fails with FAILED_PRECONDITION for a project that
+   * config.yaml lists, because only config.yaml sets its daily budget. It fails
+   * with NOT_FOUND for one that is not connected, and with INVALID_ARGUMENT for
+   * a budget that sets no unit or one below zero.
    *
    * @generated from rpc jidoka.v1.SetupService.SetProjectDailyBudget
    */
@@ -1114,8 +1111,9 @@ export const SetupService: GenService<{
   /**
    * SetProjectAutoMerge lets Jidoka merge a project's pull requests, or puts the
    * project in observe mode, where a person merges them. It fails with
-   * FAILED_PRECONDITION for a project config.yaml lists, whose auto-merge only
-   * config.yaml sets, and with NOT_FOUND for one that is not connected.
+   * FAILED_PRECONDITION for a project that config.yaml lists, because only
+   * config.yaml sets its auto-merge. It fails with NOT_FOUND for one that is
+   * not connected.
    *
    * @generated from rpc jidoka.v1.SetupService.SetProjectAutoMerge
    */
@@ -1127,8 +1125,9 @@ export const SetupService: GenService<{
   /**
    * RemoveProject disconnects a repository that was added in the web app. It
    * fails with FAILED_PRECONDITION for one that config.yaml lists, which only
-   * config.yaml can remove, and for one that is another project's home
-   * repository, and with NOT_FOUND for one that is not connected.
+   * config.yaml can remove. It also fails with FAILED_PRECONDITION for one that
+   * is another project's home repository. It fails with NOT_FOUND for one that
+   * is not connected.
    *
    * @generated from rpc jidoka.v1.SetupService.RemoveProject
    */

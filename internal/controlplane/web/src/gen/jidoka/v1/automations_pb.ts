@@ -25,8 +25,6 @@ export const file_jidoka_v1_automations: GenFile = /*@__PURE__*/
  */
 export type Automation = Message<"jidoka.v1.Automation"> & {
   /**
-   * name identifies the automation.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -56,16 +54,16 @@ export type Automation = Message<"jidoka.v1.Automation"> & {
 
   /**
    * last_job is the job the automation started last. It is unset until the
-   * automation has run.
+   * automation runs for the first time.
    *
    * @generated from field: jidoka.v1.LastJob last_job = 5;
    */
   lastJob?: LastJob | undefined;
 
   /**
-   * created_by is the GitHub login of the person an automation saved in Jidoka
-   * acts for: the person who saved it, or the owner of the token they saved it
-   * with. It is empty for an automation from a file and for one saved with a
+   * created_by is the GitHub login of the person that an automation saved in
+   * Jidoka acts for. That person saved it, or owns the token that saved it. It
+   * is empty for an automation from a file and for one saved with a
    * token made on the host.
    *
    * @generated from field: string created_by = 6;
@@ -73,9 +71,9 @@ export type Automation = Message<"jidoka.v1.Automation"> & {
   createdBy: string;
 
   /**
-   * paused is true while the schedule starts no jobs for the automation,
-   * because the person it acts for is disabled or can no longer start jobs. It
-   * starts them again once that person can. A person can still run it by hand.
+   * paused is true while the schedule starts no jobs for the automation. The
+   * schedule pauses because the person it acts for is disabled or can no longer
+   * start jobs. It starts them again once that person can. A person can still run it by hand.
    *
    * @generated from field: bool paused = 7;
    */
@@ -221,8 +219,6 @@ export const AutomationSpecSchema: GenMessage<AutomationSpec> = /*@__PURE__*/
  */
 export type LastJob = Message<"jidoka.v1.LastJob"> & {
   /**
-   * job is the job.
-   *
    * @generated from field: jidoka.v1.Job job = 1;
    */
   job?: Job | undefined;
@@ -244,8 +240,6 @@ export const LastJobSchema: GenMessage<LastJob> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_automations, 2);
 
 /**
- * ListAutomationsRequest has no fields.
- *
  * @generated from message jidoka.v1.ListAutomationsRequest
  */
 export type ListAutomationsRequest = Message<"jidoka.v1.ListAutomationsRequest"> & {
@@ -315,8 +309,6 @@ export const CreateAutomationRequestSchema: GenMessage<CreateAutomationRequest> 
  */
 export type CreateAutomationResponse = Message<"jidoka.v1.CreateAutomationResponse"> & {
   /**
-   * automation is the saved automation.
-   *
    * @generated from field: jidoka.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
@@ -336,8 +328,6 @@ export const CreateAutomationResponseSchema: GenMessage<CreateAutomationResponse
  */
 export type UpdateAutomationRequest = Message<"jidoka.v1.UpdateAutomationRequest"> & {
   /**
-   * name is the automation's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -364,8 +354,6 @@ export const UpdateAutomationRequestSchema: GenMessage<UpdateAutomationRequest> 
  */
 export type UpdateAutomationResponse = Message<"jidoka.v1.UpdateAutomationResponse"> & {
   /**
-   * automation is the updated automation.
-   *
    * @generated from field: jidoka.v1.Automation automation = 1;
    */
   automation?: Automation | undefined;
@@ -385,8 +373,6 @@ export const UpdateAutomationResponseSchema: GenMessage<UpdateAutomationResponse
  */
 export type DeleteAutomationRequest = Message<"jidoka.v1.DeleteAutomationRequest"> & {
   /**
-   * name is the automation's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -422,8 +408,6 @@ export const DeleteAutomationResponseSchema: GenMessage<DeleteAutomationResponse
  */
 export type HostLabels = Message<"jidoka.v1.HostLabels"> & {
   /**
-   * labels names the host labels.
-   *
    * @generated from field: repeated string labels = 1;
    */
   labels: string[];
@@ -459,17 +443,15 @@ export const PipelineInputValuesSchema: GenMessage<PipelineInputValues> = /*@__P
   messageDesc(file_jidoka_v1_automations, 12);
 
 /**
- * RunAutomationRequest names the automation to run. Every other field is set
- * to change that field for this job; a field left unset keeps what the
- * automation says, and one set to an empty string clears it where an empty
- * value means the pipeline chooses.
+ * RunAutomationRequest names the automation to run. A caller sets any other
+ * field to change that field for this job. A field left unset keeps what the
+ * automation says. A field set to an empty string clears the value, where an
+ * empty value means the pipeline chooses.
  *
  * @generated from message jidoka.v1.RunAutomationRequest
  */
 export type RunAutomationRequest = Message<"jidoka.v1.RunAutomationRequest"> & {
   /**
-   * name is the automation's name.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -565,7 +547,7 @@ export const RunAutomationRequestSchema: GenMessage<RunAutomationRequest> = /*@_
  */
 export type RunAutomationResponse = Message<"jidoka.v1.RunAutomationResponse"> & {
   /**
-   * job is the job the call started, or the automation's job that had not ended.
+   * job is the job the call started, or the automation's job that did not end.
    *
    * @generated from field: jidoka.v1.Job job = 1;
    */
@@ -587,8 +569,9 @@ export const RunAutomationResponseSchema: GenMessage<RunAutomationResponse> = /*
   messageDesc(file_jidoka_v1_automations, 14);
 
 /**
- * AutomationService is the work Jidoka starts by itself or on request: a
- * prompt, a pipeline and a repository, run on a schedule or by a person. An
+ * AutomationService is the work Jidoka starts by itself or on request. An
+ * automation is a prompt, a pipeline and a repository, run on a schedule or by
+ * a person. An
  * automation either comes from a file in factory/automations/, which only that
  * file changes, or is saved in Jidoka and edited here.
  *
@@ -609,9 +592,9 @@ export const AutomationService: GenService<{
   /**
    * CreateAutomation saves a new automation in Jidoka. It fails with
    * INVALID_ARGUMENT when the name, repository, pipeline, prompt, inputs,
-   * harness, labels or schedule are not valid, such as a repository that is
-   * not connected, and with ALREADY_EXISTS when an automation has that name,
-   * in a file or saved.
+   * harness, labels or schedule are not valid. A repository that is not
+   * connected is one such case. It fails with ALREADY_EXISTS when an automation has that
+   * name, in a file or saved.
    *
    * @generated from rpc jidoka.v1.AutomationService.CreateAutomation
    */
@@ -622,8 +605,8 @@ export const AutomationService: GenService<{
   },
   /**
    * UpdateAutomation replaces what a saved automation says. It fails with
-   * INVALID_ARGUMENT for a spec that is not valid, with NOT_FOUND when no
-   * saved automation has that name, and with FAILED_PRECONDITION for an
+   * INVALID_ARGUMENT for a spec that is not valid, and with NOT_FOUND when no
+   * saved automation has that name. It fails with FAILED_PRECONDITION for an
    * automation that comes from a file.
    *
    * @generated from rpc jidoka.v1.AutomationService.UpdateAutomation
@@ -648,7 +631,7 @@ export const AutomationService: GenService<{
   /**
    * RunAutomation starts a job from an automation now, with any field of the
    * request changed for this job alone. The automation itself stays as it is.
-   * While the automation has a job that has not ended, it returns that job
+   * While the automation has an active job, it returns that job
    * instead of starting a second. It fails with INVALID_ARGUMENT for an
    * override that is not valid, and with NOT_FOUND when no automation has that
    * name.

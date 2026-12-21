@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
-// stepOnBranch is a step's environment in a repository on jidoka/j_1, with
-// the forge variables a GitHub run gets and no control directory.
 func stepOnBranch(t *testing.T) {
 	t.Helper()
 	directory := t.TempDir()
@@ -60,8 +58,6 @@ func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
 	}
 }
 
-// An eval job's body never shows the route, so whoever reviews the pull request
-// cannot tell which factory made it.
 func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 	const route = `{"playbook":"bug-fix","reason":"The export dropped its last row.","checks":["go test ./..."]}`
 	for _, test := range []struct {

@@ -1,6 +1,3 @@
-// What Home shows, worked out here from the jobs it reads, the setup's problems
-// and what GetJob says about the jobs it shows, so the components only render
-// it.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
@@ -19,8 +16,7 @@ import { titleOf } from "../new-job";
 import { runnerState } from "../runners/fleet";
 import { jobSteps } from "../step-log";
 
-// The board view never caps the jobs on the line, and doneLimit is enough to
-// hold a day's.
+// doneLimit is enough to hold a day's jobs.
 export const lineRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
   view: JobListView.BOARD,
   states: [JobState.QUEUED, JobState.RUNNING, JobState.PR_READY, JobState.DONE],
@@ -29,14 +25,10 @@ export const lineRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
 
 export const statsRequest: MessageInitShape<typeof GetStatsRequestSchema> = { days: 7 };
 
-// How many jobs a section lists; the Jobs page has the rest.
 export const shownRows = 10;
 
-// total is how many jobs belong in the section, listed or not.
 export type Section<Row> = { rows: Row[]; total: number };
 
-// The line reads in this order: a runner holds the job, it waits for CI, or it
-// waits for a runner.
 export type LineState = "running" | "waiting_for_ci" | "queued";
 const lineOrder: LineState[] = ["running", "waiting_for_ci", "queued"];
 
@@ -61,10 +53,6 @@ function section<T>(all: T[]): Section<T> {
   return { rows: all.slice(0, shownRows), total: all.length };
 }
 
-// Needs you is the setup's problems, then the inbox as the shell has it. On the
-// line runs from the jobs a runner holds to the ones that wait for one, the
-// oldest first in each. Shipped today is the jobs that ended well on the
-// person's calendar day, the newest first.
 export function homeJobs({ setup = [], inbox = [], line = [], now = Date.now() }: { setup?: SetupCheck[]; inbox?: InboxItem[]; line?: Job[]; now?: number }): HomeJobs {
   const created = (job: Job) => timestampMillis(job.createdAt) || 0;
   const onTheLine = line
@@ -80,16 +68,12 @@ export function homeJobs({ setup = [], inbox = [], line = [], now = Date.now() }
   return { setup, needsYou: inbox, onTheLine: section(onTheLine), shippedToday: section(shippedToday) };
 }
 
-// Home reads GetJob for a failure to say which step failed, for a job on the
-// line which steps it has passed, and for a shipped job what it cost.
 export function detailIds({ needsYou, onTheLine, shippedToday }: HomeJobs): string[] {
   return [...needsYou.filter(item => item.kind === "failed").map(item => item.job.id), ...onTheLine.rows.map(({ job }) => job.id), ...shippedToday.rows.map(job => job.id)];
 }
 
 export type Failure = { step: string; reason: string };
 
-// loading says a failed job's GetJob has not answered, so where it stopped is
-// not known yet.
 export type NeedsYouRow =
   | { kind: "setup"; check: SetupCheck }
   | { kind: "gate" | "hold" | "push" | "budget"; job: Job; since?: Timestamp }
@@ -108,13 +92,10 @@ export type ShippedRow = { job: Job; at?: Timestamp; elapsed: string; spend: str
 
 export type HomeSections = { needsYou: NeedsYouRow[]; onTheLine: Section<LineRow>; shippedToday: Section<ShippedRow> };
 
-// loading holds the jobs whose GetJob has not answered, and running the run
-// each runner holds now.
 export type Details = { details?: ReadonlyMap<string, GetJobResponse>; loading?: ReadonlySet<string>; running?: ReadonlyMap<string, RunnerJob> };
 
 const firstLine = (text = "") => text.trim().split("\n")[0].trim();
 
-// When the failed step said nothing, the reason is what the run or Jidoka said.
 export function failureOf(detail: GetJobResponse): Failure {
   const run = detail.runs.at(-1);
   const step = run?.failedStep || run?.report?.failedStep || "";
@@ -133,8 +114,6 @@ function doingOf(job: Job, state: LineState, detail?: GetJobResponse, holding?: 
   return { kind: "step", step: holding.step, agents: holding.agents, startedAt: holding.stepStartedAt };
 }
 
-// spendOf is what a job's runs cost, or the tokens they used when no harness
-// reported a cost.
 function spendOf(detail: GetJobResponse | undefined): string {
   const figures = detail?.figures;
   if (figures?.costUsd !== undefined) return formatUSD(figures.costUsd);
@@ -163,7 +142,6 @@ export function homeSections(jobs: HomeJobs, { details = new Map(), loading = ne
   };
 }
 
-// A name holds only letters, digits, hyphens and underscores.
 export function automationName(prompt: string, limit = 40): string {
   const words = titleOf(prompt).toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
   let name = "";

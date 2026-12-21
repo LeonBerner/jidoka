@@ -12,14 +12,9 @@ import (
 type awaited int
 
 const (
-	// awaitNothing: the job ended, and no pull request of it is open.
 	awaitNothing awaited = iota
-	// awaitRun: the job is working, so its run is queued, or ends.
 	awaitRun
-	// awaitPerson: the job waits at a gate for a person, or for its timeout.
 	awaitPerson
-	// awaitPR: the job's pull request is open, so its checks pass or fail and
-	// it merges or closes.
 	awaitPR
 )
 
@@ -35,9 +30,6 @@ func awaiting(job jobstore.Job) awaited {
 	return awaitNothing
 }
 
-// steps says what a workflow's step does to a job for each thing it waits for,
-// once, and how long the workflow then waits for a wake. After an error, the
-// wait is the one the workflow backs off from.
 var steps = map[awaited]func(*Engine, context.Context, jobstore.Job) (time.Duration, error){
 	awaitRun:    (*Engine).queueRun,
 	awaitPerson: (*Engine).expireGate,
@@ -45,20 +37,11 @@ var steps = map[awaited]func(*Engine, context.Context, jobstore.Job) (time.Durat
 }
 
 type Next struct {
-	// Ended says the job needs its workflow no more.
-	Ended bool `json:"ended,omitempty"`
-	// Wait is how long the workflow waits for a wake before its next step.
-	// Zero takes the next step at once.
-	Wait time.Duration `json:"wait,omitempty"`
-	// Failed says the step failed, so the workflow backs off.
-	Failed bool `json:"failed,omitempty"`
+	Ended  bool          `json:"ended,omitempty"`
+	Wait   time.Duration `json:"wait,omitempty"`
+	Failed bool          `json:"failed,omitempty"`
 }
 
-// Advance is the step of a job's workflow: it reads the job, does once what
-// the job waits for calls for (queue its run, time out its gate, look at its
-// pull request), and tells the workflow what to do next. A step that moves the
-// job on to wait for something else is followed by the next at once. After an
-// error, Next is the wait the workflow backs off from.
 func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 	job, err := e.Store.Job(ctx, jobID)
 	if errors.Is(err, jobstore.ErrNotFound) {
@@ -86,9 +69,6 @@ func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 	return Next{Wait: wait}, nil
 }
 
-// queueRun queues a run only once the backoff of the retry the job waits for has passed. Until then
-// the wait is that backoff, and a job whose run waits for a runner is looked at again once its
-// queue timeout has passed.
 func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	awaits, err := e.Store.AwaitsRun(ctx, job.ID)
 	if err == nil && awaits {
@@ -117,8 +97,6 @@ func (e *Engine) expireGate(ctx context.Context, job jobstore.Job) (time.Duratio
 	return e.recheck, nil
 }
 
-// checkPullRequest records a merge or close, and merges or fails on the checks of a pull request
-// that was handed over.
 func (e *Engine) checkPullRequest(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	interval := e.prInterval()
 	if e.forges() == nil {

@@ -143,8 +143,6 @@ func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The bot's review and alice's review after the merge are left out, so
-	// the first review is bob's, an hour after the pull request opened.
 	if stats.Touches.Reviews != 2 || stats.Cycle.Reviewed != 1 || *stats.Cycle.ToReview.Median != time.Hour.Milliseconds() {
 		t.Fatalf("cycle = %+v, touches = %+v", stats.Cycle, stats.Touches)
 	}
@@ -356,8 +354,6 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 
 			tc.setup(t, e, pull, job)
 
-			// Enable PR Steward and set up conditions that would trigger Merge,
-			// UpdateBranch, and Steward on a pr_ready job.
 			e.StewardRetries = 2
 			github.calls = 0
 			pull.Looks = 0
@@ -378,7 +374,6 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 				t.Fatalf("after a look on %s job: %+v", tc.name, got)
 			}
 
-			// These checks would auto-merge a pr_ready job.
 			pull.PR.MergeState = forge.MergeReady
 			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 			checkPRs(t, e)
@@ -406,7 +401,6 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		t.Fatalf("after merge: %+v", got)
 	}
 
-	// FindPR still falls back to the merged PR #42 on the reused branch.
 	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +450,6 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 			github := &githubPRs{pr: forge.PR{Number: 42}}
 			fakeForge(e).FindPRFunc = github.find
 
-			// An issue job would get a GitHub comment for its first pull request.
 			job := newIssueJob(t, e)
 			prReady(t, e, job)
 
@@ -623,7 +616,6 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatalf("after reopened PR: %+v", got)
 		}
 
-		// Replying while #42 is open keeps it attached; merging during the run records it.
 		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Merge it"}}); err != nil {
 			t.Fatal(err)
 		}

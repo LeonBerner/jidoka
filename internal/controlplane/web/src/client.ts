@@ -1,6 +1,3 @@
-// The one Connect transport to the control plane's API. Every call the app makes
-// goes through it, by way of the query client in query.tsx, so the types it
-// reads are the ones generated from api/jidoka/v1.
 import { Code, ConnectError, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
@@ -19,16 +16,14 @@ function signedOutOnUnauthenticated(failure: unknown): never {
   throw ConnectError.from(failure).code === Code.Unauthenticated ? new SignedOutError() : failure;
 }
 
-// An error thrown from a Connect interceptor is wrapped in a ConnectError, so
-// the mapping from Unauthenticated to SignedOutError wraps the transport, and a
+// Connect wraps an error thrown from an interceptor in a ConnectError. So the
+// mapping from Unauthenticated to SignedOutError wraps the transport, and a
 // caller can still ask `failure instanceof SignedOutError`.
 export const transport: Transport = {
   ...connectTransport,
   unary: (...call) => connectTransport.unary(...call).catch(signedOutOnUnauthenticated),
 };
 
-// describeError gives the server's own words, without the "[code]" a Connect error
-// puts in front of them.
 export function describeError(failure: unknown): string {
   if (failure instanceof ConnectError) return failure.rawMessage;
   return failure instanceof Error ? failure.message : String(failure);

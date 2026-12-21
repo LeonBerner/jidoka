@@ -1,7 +1,6 @@
 // Package egress is the proxy a run's steps reach HTTPS hosts through. A step
-// holds a placeholder for each of its credentials, and the proxy puts the
-// value in a request only when the request goes to a host the credential is
-// bound to.
+// holds a placeholder for each of its credentials. The proxy puts the value in
+// a request only when the request goes to a host the credential is bound to.
 package egress
 
 import (
@@ -25,36 +24,25 @@ import (
 )
 
 type Options struct {
-	// Log is where the proxy says what it refused. Nil discards it.
 	Log io.Writer
-	// PublicOnly refuses a host that resolves to an internal address, unless
-	// the operator named it: in Allowed, or as a credential's host. A proxy on
-	// the host must not be a container's way to what the host reaches.
+	// A proxy on the host must not let a container reach what the host reaches.
 	PublicOnly bool
-	// Allowed, when set, are the only hosts runs reach besides their
-	// credentials' hosts: host names, or *.name for any name below one.
+	// Allowed holds host names, or *.name for any name below one.
 	Allowed []string
-	// Held are the values the proxy reads itself, by name, which a
-	// Registration can bind to hosts for one run.
-	Held map[string]func() (string, error)
+	Held    map[string]func() (string, error)
 }
 
-// Proxy serves every run of one runner. It reads only the requests to hosts
-// a credential of the run is bound to, with certificates from an authority
-// of its own, and tunnels every other connection unread.
+// Proxy reads only the requests to hosts that a credential of the run is bound
+// to. It tunnels every other connection unread.
 type Proxy struct {
 	options   Options
 	authority *authority
 	upstream  *http.Transport
-	// through is the proxy the runner itself needs to reach a host, if any.
-	through func(*http.Request) (*url.URL, error)
-	outer   *http.Server
-	// inner serves the requests of the connections the proxy reads.
-	inner *http.Server
-	read  *queue
+	through   func(*http.Request) (*url.URL, error)
+	outer     *http.Server
+	inner     *http.Server
+	read      *queue
 
-	// shared is a cluster's proxy, whose runs a runner registers: see
-	// NewShared.
 	shared  bool
 	closers []func() error
 
@@ -77,9 +65,7 @@ func New(options Options) (*Proxy, error) {
 	proxy := &Proxy{options: options, authority: made, through: http.ProxyFromEnvironment, read: newQueue(), runs: map[string]*Run{}}
 	proxy.upstream = &http.Transport{
 		DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
-			// Only a credential's host is reached this way, and the operator
-			// or the control plane named it. A shared proxy reaches only
-			// public hosts all the same.
+			// A shared proxy reaches only public hosts, even for a credential's host.
 			return proxy.dial(ctx, address, proxy.shared)
 		},
 		TLSClientConfig:     &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
@@ -109,7 +95,6 @@ func (p *Proxy) Serve(listener net.Listener) {
 	go func() { _ = p.outer.Serve(listener) }()
 }
 
-// Close ends every connection through the proxy.
 func (p *Proxy) Close() {
 	p.mu.Lock()
 	runs := make([]*Run, 0, len(p.runs))
@@ -137,8 +122,6 @@ type Run struct {
 	end         context.CancelFunc
 }
 
-// Open gives a run a password of its own for the proxy, which picks its
-// credentials. No other run or process can use them.
 func (p *Proxy) Open(credentials []Credential) *Run {
 	return p.open(randomHex(), credentials)
 }
@@ -152,7 +135,6 @@ func (p *Proxy) open(password string, credentials []Credential) *Run {
 	return run
 }
 
-// Close ends the run's use of the proxy and every connection it has open.
 func (r *Run) Close() {
 	r.proxy.mu.Lock()
 	delete(r.proxy.runs, r.password)
@@ -160,7 +142,6 @@ func (r *Run) Close() {
 	r.end()
 }
 
-// address is where the run's steps reach the proxy.
 func (r *Run) Access(address string) Access {
 	return Access{
 		Proxy:     (&url.URL{Scheme: "http", User: url.UserPassword("run", r.password), Host: address}).String(),
@@ -190,8 +171,6 @@ func (p *Proxy) authenticate(r *http.Request) *Run {
 	return p.runs[password]
 }
 
-// ServeHTTP answers a CONNECT for an HTTPS host, and a request for an http://
-// address.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	run := p.authenticate(r)
 	if run == nil {
@@ -254,8 +233,6 @@ func (p *Proxy) refused(w http.ResponseWriter, address string, err error) {
 	http.Error(w, err.Error(), http.StatusForbidden)
 }
 
-// permit says whether a run may reach a host no credential is bound to, and
-// whether the host must then be public.
 func (p *Proxy) permit(host string) (public bool, err error) {
 	named := slices.ContainsFunc(p.options.Allowed, func(allowed string) bool {
 		if below, ok := strings.CutPrefix(allowed, "*"); ok {
@@ -269,7 +246,6 @@ func (p *Proxy) permit(host string) (public bool, err error) {
 	return p.options.PublicOnly && (!named || p.shared), nil
 }
 
-// dial connects to address, through the runner's own proxy when it needs one.
 func (p *Proxy) dial(ctx context.Context, address string, public bool) (net.Conn, error) {
 	through, err := p.through(&http.Request{URL: &url.URL{Scheme: "https", Host: address}})
 	if err != nil {
@@ -300,8 +276,6 @@ func (p *Proxy) serveRead(w http.ResponseWriter, r *http.Request) {
 	p.forward(w, r, conn.run, "https", conn.host, conn.port)
 }
 
-// forward sends a request on with the run's credentials for its host filled
-// in, and the answer back with them hidden.
 func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, run *Run, scheme, host, port string) {
 	address := net.JoinHostPort(host, port)
 	if run.ctx.Err() != nil {
@@ -379,8 +353,6 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, run *Run, scheme
 	}).ServeHTTP(w, r)
 }
 
-// hopHeaders are the headers of one connection, which a proxy does not pass
-// on.
 func hopHeaders(header http.Header) []string {
 	names := []string{"Connection", "Proxy-Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Transfer-Encoding", "Upgrade"}
 	for _, value := range header.Values("Connection") {
@@ -393,8 +365,6 @@ func hopHeaders(header http.Header) []string {
 
 type readKey struct{}
 
-// readConn is a connection to a host that one of run's credentials is bound
-// to, which the proxy reads.
 type readConn struct {
 	net.Conn
 	reader     *bufio.Reader
@@ -410,7 +380,6 @@ func (c *readConn) Close() error {
 	return c.Conn.Close()
 }
 
-// queue is a listener that accepts the connections add gives it.
 type queue struct {
 	conns  chan net.Conn
 	closed chan struct{}

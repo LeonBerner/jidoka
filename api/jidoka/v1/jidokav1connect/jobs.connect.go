@@ -71,33 +71,38 @@ type JobServiceClient interface {
 	// ListJobs returns jobs, newest first unless sorted otherwise, either as a
 	// page of the full list or as the board.
 	ListJobs(context.Context, *connect.Request[v1.ListJobsRequest]) (*connect.Response[v1.ListJobsResponse], error)
-	// GetJob returns everything about one job: the job, its history, its runs and
-	// their steps, the jobs it started and what keeps a queued run from
-	// starting. It fails with NOT_FOUND when no job has that ID.
+	// GetJob returns everything about one job. It returns the job, its history,
+	// its runs and their steps, and the jobs it started. It also returns what
+	// keeps a queued run from starting. It fails with NOT_FOUND when no job has
+	// that ID.
 	GetJob(context.Context, *connect.Request[v1.GetJobRequest]) (*connect.Response[v1.GetJobResponse], error)
-	// CancelJob stops a job that has not ended, or holds a pull request for
+	// CancelJob stops a job that did not end, or holds a pull request for
 	// review. Its runner stops the work. It fails with NOT_FOUND when no job has
 	// that ID, and with FAILED_PRECONDITION when the job ended already.
 	CancelJob(context.Context, *connect.Request[v1.CancelJobRequest]) (*connect.Response[v1.CancelJobResponse], error)
 	// RerunJob runs a job that ended again, from its first step or from the step
 	// that failed. allow_held_push lets a push through that the push guard held.
-	// It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION
-	// while the job is still running or waiting, and with INVALID_ARGUMENT when
-	// from_step cannot be resumed from, or no push was held there to allow.
+	// It fails with NOT_FOUND when no job has that ID. It fails with
+	// FAILED_PRECONDITION while the job is still `running` or `waiting`. It fails
+	// with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was
+	// held there to allow.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
 	// ReplyJob adds a note from the caller to a job, which the job's next run
 	// reads. It never stops a run. A job with no run going runs again at once, on
 	// the same branch. A job whose run is queued, running or waiting at a gate
-	// keeps the note for its next run, and when that run ends the job runs again
-	// instead of ending. It fails with NOT_FOUND when no job has that ID, with
-	// INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with
-	// FAILED_PRECONDITION for an eval job, or for a job that ended while a run of
-	// it, or of another job of its automation, is still going.
+	// keeps the note for its next run. When that run ends, the job runs again
+	// instead of ending.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - INVALID_ARGUMENT when the message is empty or over 4096 bytes
+	//   - FAILED_PRECONDITION for an eval job, or for a job that ended while a
+	//     run of it, or of another job of its automation, still goes
 	ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error)
 	// ApproveGate lets a job that waits at an approval gate carry on with the
-	// step after it. It fails with NOT_FOUND when no job has that ID, and with
-	// FAILED_PRECONDITION when the job does not wait at a gate or the gate's step
-	// is no longer in its pipeline.
+	// step after it. It fails with NOT_FOUND when no job has that ID. It fails
+	// with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
+	// step is no longer in its pipeline.
 	ApproveGate(context.Context, *connect.Request[v1.ApproveGateRequest]) (*connect.Response[v1.ApproveGateResponse], error)
 	// DenyGate ends a job that waits at an approval gate. It fails with
 	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
@@ -106,31 +111,38 @@ type JobServiceClient interface {
 	// MergePullRequest merges a job's pull request that waits for a person, at
 	// the head commit the merge gate judged, with Jidoka's own token. The job's
 	// log and a comment on the pull request say who merged it. The job ends
-	// once Jidoka sees the merge, as after a merge on the forge. It fails with
-	// NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's
-	// pull request does not wait for a person, the merge gate did not judge it,
-	// commits were pushed after it did, or the forge refuses the merge, with the
-	// forge's reason, and with UNAVAILABLE when the forge cannot be reached.
+	// once Jidoka sees the merge, as after a merge on the forge.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - FAILED_PRECONDITION when the job's pull request does not wait for a
+	//     person, the merge gate did not judge it, commits were pushed after it
+	//     did, or the forge refuses the merge, with the forge's reason
+	//   - UNAVAILABLE when the forge cannot be reached
 	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
 	// DeleteJob removes a job that ended, with its runs, logs and history, for
 	// good. It fails with NOT_FOUND when no job has that ID.
 	DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error)
-	// WatchJobs streams the ID of each job that changes: a new job, a new event
-	// in its log, a run queued, started or ended, or the job deleted. A run's
-	// output is not a change here; WatchJob streams it. The first message has no
-	// job_id and says the stream is watching, so a client that reads its jobs
-	// again after that message misses no change. A burst of changes to one job
-	// may arrive as one message. A stream that has sent nothing for 30 seconds
-	// sends a heartbeat, so a proxy that closes an idle response keeps it open.
+	// WatchJobs streams the ID of each job that changes. A change is a new job, a
+	// new event in its log, a run queued, started or ended, or the job deleted.
+	// A run's output is not a change here. WatchJob streams it.
+	//
+	// The first message has no job_id and says that the stream watches. A client
+	// that reads its jobs again after that message misses no change. A burst of
+	// changes to one job may arrive as one message. A stream that sent nothing
+	// for 30 seconds sends a heartbeat, so a proxy that closes an idle response
+	// keeps it open.
 	WatchJobs(context.Context, *connect.Request[v1.WatchJobsRequest]) (*connect.ServerStreamForClient[v1.WatchJobsResponse], error)
 	// WatchJob streams one job's event log and the output of its runs. It sends
 	// the events after since_seq in order, each once, then every new one as it
-	// is written, and names a run each time it is queued, starts, ends or sends
-	// output. The first message has no event and no run_id and says the stream
-	// is watching. A stream that has sent nothing for 30 seconds sends a
-	// heartbeat. It fails with NOT_FOUND when no job has that ID or the job is
-	// deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
-	// or after the job's last event.
+	// is written. It names a run each time the run is queued, starts, ends or
+	// sends output. The first message has no event and no run_id and says that
+	// the stream watches. A stream that sent nothing for 30 seconds sends a
+	// heartbeat.
+	//
+	// It fails with NOT_FOUND when no job has that ID or the job is deleted while
+	// watched. It fails with INVALID_ARGUMENT when since_seq is negative or after
+	// the job's last event.
 	WatchJob(context.Context, *connect.Request[v1.WatchJobRequest]) (*connect.ServerStreamForClient[v1.WatchJobResponse], error)
 }
 
@@ -309,33 +321,38 @@ type JobServiceHandler interface {
 	// ListJobs returns jobs, newest first unless sorted otherwise, either as a
 	// page of the full list or as the board.
 	ListJobs(context.Context, *connect.Request[v1.ListJobsRequest]) (*connect.Response[v1.ListJobsResponse], error)
-	// GetJob returns everything about one job: the job, its history, its runs and
-	// their steps, the jobs it started and what keeps a queued run from
-	// starting. It fails with NOT_FOUND when no job has that ID.
+	// GetJob returns everything about one job. It returns the job, its history,
+	// its runs and their steps, and the jobs it started. It also returns what
+	// keeps a queued run from starting. It fails with NOT_FOUND when no job has
+	// that ID.
 	GetJob(context.Context, *connect.Request[v1.GetJobRequest]) (*connect.Response[v1.GetJobResponse], error)
-	// CancelJob stops a job that has not ended, or holds a pull request for
+	// CancelJob stops a job that did not end, or holds a pull request for
 	// review. Its runner stops the work. It fails with NOT_FOUND when no job has
 	// that ID, and with FAILED_PRECONDITION when the job ended already.
 	CancelJob(context.Context, *connect.Request[v1.CancelJobRequest]) (*connect.Response[v1.CancelJobResponse], error)
 	// RerunJob runs a job that ended again, from its first step or from the step
 	// that failed. allow_held_push lets a push through that the push guard held.
-	// It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION
-	// while the job is still running or waiting, and with INVALID_ARGUMENT when
-	// from_step cannot be resumed from, or no push was held there to allow.
+	// It fails with NOT_FOUND when no job has that ID. It fails with
+	// FAILED_PRECONDITION while the job is still `running` or `waiting`. It fails
+	// with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was
+	// held there to allow.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
 	// ReplyJob adds a note from the caller to a job, which the job's next run
 	// reads. It never stops a run. A job with no run going runs again at once, on
 	// the same branch. A job whose run is queued, running or waiting at a gate
-	// keeps the note for its next run, and when that run ends the job runs again
-	// instead of ending. It fails with NOT_FOUND when no job has that ID, with
-	// INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with
-	// FAILED_PRECONDITION for an eval job, or for a job that ended while a run of
-	// it, or of another job of its automation, is still going.
+	// keeps the note for its next run. When that run ends, the job runs again
+	// instead of ending.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - INVALID_ARGUMENT when the message is empty or over 4096 bytes
+	//   - FAILED_PRECONDITION for an eval job, or for a job that ended while a
+	//     run of it, or of another job of its automation, still goes
 	ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error)
 	// ApproveGate lets a job that waits at an approval gate carry on with the
-	// step after it. It fails with NOT_FOUND when no job has that ID, and with
-	// FAILED_PRECONDITION when the job does not wait at a gate or the gate's step
-	// is no longer in its pipeline.
+	// step after it. It fails with NOT_FOUND when no job has that ID. It fails
+	// with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
+	// step is no longer in its pipeline.
 	ApproveGate(context.Context, *connect.Request[v1.ApproveGateRequest]) (*connect.Response[v1.ApproveGateResponse], error)
 	// DenyGate ends a job that waits at an approval gate. It fails with
 	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
@@ -344,31 +361,38 @@ type JobServiceHandler interface {
 	// MergePullRequest merges a job's pull request that waits for a person, at
 	// the head commit the merge gate judged, with Jidoka's own token. The job's
 	// log and a comment on the pull request say who merged it. The job ends
-	// once Jidoka sees the merge, as after a merge on the forge. It fails with
-	// NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's
-	// pull request does not wait for a person, the merge gate did not judge it,
-	// commits were pushed after it did, or the forge refuses the merge, with the
-	// forge's reason, and with UNAVAILABLE when the forge cannot be reached.
+	// once Jidoka sees the merge, as after a merge on the forge.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - FAILED_PRECONDITION when the job's pull request does not wait for a
+	//     person, the merge gate did not judge it, commits were pushed after it
+	//     did, or the forge refuses the merge, with the forge's reason
+	//   - UNAVAILABLE when the forge cannot be reached
 	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
 	// DeleteJob removes a job that ended, with its runs, logs and history, for
 	// good. It fails with NOT_FOUND when no job has that ID.
 	DeleteJob(context.Context, *connect.Request[v1.DeleteJobRequest]) (*connect.Response[v1.DeleteJobResponse], error)
-	// WatchJobs streams the ID of each job that changes: a new job, a new event
-	// in its log, a run queued, started or ended, or the job deleted. A run's
-	// output is not a change here; WatchJob streams it. The first message has no
-	// job_id and says the stream is watching, so a client that reads its jobs
-	// again after that message misses no change. A burst of changes to one job
-	// may arrive as one message. A stream that has sent nothing for 30 seconds
-	// sends a heartbeat, so a proxy that closes an idle response keeps it open.
+	// WatchJobs streams the ID of each job that changes. A change is a new job, a
+	// new event in its log, a run queued, started or ended, or the job deleted.
+	// A run's output is not a change here. WatchJob streams it.
+	//
+	// The first message has no job_id and says that the stream watches. A client
+	// that reads its jobs again after that message misses no change. A burst of
+	// changes to one job may arrive as one message. A stream that sent nothing
+	// for 30 seconds sends a heartbeat, so a proxy that closes an idle response
+	// keeps it open.
 	WatchJobs(context.Context, *connect.Request[v1.WatchJobsRequest], *connect.ServerStream[v1.WatchJobsResponse]) error
 	// WatchJob streams one job's event log and the output of its runs. It sends
 	// the events after since_seq in order, each once, then every new one as it
-	// is written, and names a run each time it is queued, starts, ends or sends
-	// output. The first message has no event and no run_id and says the stream
-	// is watching. A stream that has sent nothing for 30 seconds sends a
-	// heartbeat. It fails with NOT_FOUND when no job has that ID or the job is
-	// deleted while watched, and with INVALID_ARGUMENT when since_seq is negative
-	// or after the job's last event.
+	// is written. It names a run each time the run is queued, starts, ends or
+	// sends output. The first message has no event and no run_id and says that
+	// the stream watches. A stream that sent nothing for 30 seconds sends a
+	// heartbeat.
+	//
+	// It fails with NOT_FOUND when no job has that ID or the job is deleted while
+	// watched. It fails with INVALID_ARGUMENT when since_seq is negative or after
+	// the job's last event.
 	WatchJob(context.Context, *connect.Request[v1.WatchJobRequest], *connect.ServerStream[v1.WatchJobResponse]) error
 }
 

@@ -10,9 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// names maps the strings the store and the runners keep to the enum values the
-// API sends. Every string-to-enum conversion in the API goes through one of the
-// tables below, so a state the store adds is one line here.
 type names[N ~string, E ~int32] []struct {
 	name  N
 	value E
@@ -36,9 +33,8 @@ func (table names[N, E]) name(value E) (N, bool) {
 	return "", false
 }
 
-// A job the store calls working is queued or running by whether a run is
-// running, so those two are listed by the names the store's list filter uses
-// for them. A state this table does not list is a failure.
+// The store calls a job working while it is queued or running. This table uses
+// the names of the store's list filter for those two states.
 var jobStates = names[jobs.State, jidokav1.JobState]{
 	{"queued", jidokav1.JobState_JOB_STATE_QUEUED},
 	{"running", jidokav1.JobState_JOB_STATE_RUNNING},
@@ -49,7 +45,6 @@ var jobStates = names[jobs.State, jidokav1.JobState]{
 	{jobs.Cancelled, jidokav1.JobState_JOB_STATE_CANCELLED},
 }
 
-// running says a run of the job is running.
 func jobStateOf(state jobs.State, running bool) jidokav1.JobState {
 	name := state
 	if name == jobs.Working {
@@ -72,8 +67,6 @@ var runStates = names[runs.State, jidokav1.RunState]{
 	{runs.Interrupted, jidokav1.RunState_RUN_STATE_INTERRUPTED},
 }
 
-// A runner leaves the state empty for a step it did not record, which is
-// STEP_STATE_UNSPECIFIED.
 var stepStates = names[string, jidokav1.StepState]{
 	{"pending", jidokav1.StepState_STEP_STATE_PENDING},
 	{"running", jidokav1.StepState_STEP_STATE_RUNNING},
@@ -114,8 +107,6 @@ var pullRequestStates = names[jobs.PRState, jidokav1.PullRequestState]{
 	{jobs.PRClosed, jidokav1.PullRequestState_PULL_REQUEST_STATE_CLOSED},
 }
 
-// mergeDecisions and mergeRisks are what the merge gate's agent writes. One
-// that says something else is unspecified.
 var mergeDecisions = names[string, jidokav1.MergeDecision]{
 	{"approve", jidokav1.MergeDecision_MERGE_DECISION_APPROVE},
 	{"human_review", jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW},
@@ -152,7 +143,6 @@ var isolations = names[string, jidokav1.Isolation]{
 	{runnerv1.IsolationMicroVM.String(), jidokav1.Isolation_ISOLATION_MICROVM},
 }
 
-// neededIsolation is unspecified for none, since every runner gives that.
 func neededIsolation(level runnerv1.Isolation) jidokav1.Isolation {
 	if level == runnerv1.IsolationNone {
 		return jidokav1.Isolation_ISOLATION_UNSPECIFIED
@@ -172,15 +162,12 @@ var userRoles = names[string, jidokav1.UserRole]{
 	{identity.UserRoleViewer, jidokav1.UserRole_USER_ROLE_VIEWER},
 }
 
-// A token from before roles, which has none, is for both.
 var tokenRoles = names[string, jidokav1.TokenRole]{
 	{identity.RoleOperator, jidokav1.TokenRole_TOKEN_ROLE_OPERATOR},
 	{identity.RoleRunner, jidokav1.TokenRole_TOKEN_ROLE_RUNNER},
 	{identity.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
 }
 
-// The store keeps full as no scope, which is also what a runner token has, so
-// a runner token is told apart by its role, in tokenMessage.
 var tokenScopes = names[string, jidokav1.TokenScope]{
 	{identity.ScopeRead, jidokav1.TokenScope_TOKEN_SCOPE_READ},
 	{identity.ScopeRun, jidokav1.TokenScope_TOKEN_SCOPE_RUN},

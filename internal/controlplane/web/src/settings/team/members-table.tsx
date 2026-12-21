@@ -32,13 +32,9 @@ function LastSeen({ value }: { value: Timestamp | undefined }) {
   return <Stamp at={value}>{relativeTime(value)}</Stamp>;
 }
 
-// A question about a control names it by its key.
 const linkKey = (member: Member, host: string) => `link:${member.id}:${host}`;
 const unlinkKey = (member: Member, host: string) => `unlink:${member.id}:${host}`;
 
-// GitHub's account comes from signing in, so only the others can be unlinked; a
-// forge an admin may link with no account on it offers Link where the login
-// would be.
 function Accounts({ member, login, linkable, team, confirm }: { member: Member; login: string; linkable: string[]; team: Team; confirm: Confirm }) {
   const locked = Boolean(team.busy || confirm.asking);
   return <ul className="grid grid-cols-[repeat(3,max-content)] items-center gap-x-2 gap-y-1 py-2">
@@ -56,8 +52,6 @@ function Accounts({ member, login, linkable, team, confirm }: { member: Member; 
   </ul>;
 }
 
-// The forge looks the login up, and a refusal shows under it. Escape or Cancel
-// takes the focus back to Link.
 function LinkRow({ columns, member, login, host, team, confirm }: { columns: number; member: Member; login: string; host: string; team: Team; confirm: Confirm }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -108,7 +102,6 @@ function MemberRow({ member, you, soleAdmin, accounts, team, confirm }: { member
   const disableKey = `disable:${member.id}`;
   const pendingRole = asking?.key === roleKey ? asking.role : null;
   const login = member.githubLogin || member.id;
-  // The forge a question on this row is about: one to link, or one to unlink.
   const host = asking?.host ?? "";
   const linking = Boolean(host) && asking?.key === linkKey(member, host);
   const unlinking = asking?.key === unlinkKey(member, host) ? member.accounts.find(account => account.host === host) : undefined;
@@ -129,7 +122,6 @@ function MemberRow({ member, you, soleAdmin, accounts, team, confirm }: { member
               {disabled && <Badge>Disabled</Badge>}
             </span>
             <span className="truncate text-xs text-text-secondary">@{login}</span>
-            {/* A phone has no room for the accounts column, so the other accounts go under the login. */}
             {accounts && <span className="text-xs text-text-secondary sm:hidden">{member.accounts.filter(account => account.host !== githubHost).map(account => `@${account.login} on ${account.host}`).join(", ")}</span>}
           </div>
         </div>
@@ -197,8 +189,6 @@ function MemberRow({ member, you, soleAdmin, accounts, team, confirm }: { member
   </>;
 }
 
-// The last active admin can be neither demoted nor disabled. A phone shows the
-// accounts and leaves linking them to a wider screen.
 export function MembersTable({ members, linkable, me, team, confirm }: { members: Member[]; linkable: string[]; me?: GetMeResponse; team: Team; confirm: Confirm }) {
   const signedIn = signedInProfile(me);
   const activeAdmins = members.filter(member => member.role === UserRole.ADMIN && !member.disabledAt).length;

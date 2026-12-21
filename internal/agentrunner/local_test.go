@@ -66,8 +66,6 @@ func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 	}
 }
 
-// Each slot needs a user of its own, without privileges, that this machine
-// knows.
 func TestNewLocalRefusesStepUsersItCannotGiveEachSlot(t *testing.T) {
 	for _, test := range []struct {
 		slots int
@@ -85,7 +83,6 @@ func TestNewLocalRefusesStepUsersItCannotGiveEachSlot(t *testing.T) {
 	}
 }
 
-// Only root can start a process as another user and leave it no capability.
 func TestNewLocalNeedsRootToStartStepsAsAnotherUser(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("the tests run as root")

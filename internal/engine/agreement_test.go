@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// When a pull request merges on the forge, the commits people added after the
-// merge gate's verdict say whether they merged what it judged.
 func TestAMergeOnTheForgeSettlesTheMergeGatesVerdict(t *testing.T) {
 	accepted := runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow}
 	by := func(login string, after time.Duration) func(time.Time) forge.Commit {

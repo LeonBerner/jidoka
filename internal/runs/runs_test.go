@@ -11,9 +11,6 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata/decide.golden from Decide")
 
-// TestDecideMatchesTheGoldenTable runs every event against a run in every
-// state and compares the results with testdata/decide.golden. Run with
-// -update to rewrite it, then read the diff: it is the change in behavior.
 func TestDecideMatchesTheGoldenTable(t *testing.T) {
 	var out bytes.Buffer
 	fmt.Fprintln(&out, "# Every run state against every event, from Decide. Rewrite with -update.")
@@ -63,9 +60,6 @@ func TestDecideMatchesTheGoldenTable(t *testing.T) {
 	}
 }
 
-// A local runner that starts again reports the runs it lost as cancelled, and
-// so does one that is stopped. Nobody cancelled the job, so it retries as one
-// whose runner was lost.
 func TestARunItsRunnerCancelledByItselfIsInterrupted(t *testing.T) {
 	ended := Ended{Reported: Cancelled, Turn: true}
 	if next, err := Decide(Run{State: Running}, ended); err != nil || next.State != Interrupted {

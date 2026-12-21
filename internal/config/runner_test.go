@@ -335,7 +335,6 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 	}
 }
 
-// A runner may name more step users than it has slots.
 func TestLoadRunnerReadsStepUsers(t *testing.T) {
 	onHost(t, "linux")
 	t.Setenv("HOME", t.TempDir())

@@ -1068,7 +1068,6 @@ func (x *RemoveProjectResponse) GetSetup() *Setup {
 	return nil
 }
 
-// ListRepositoriesRequest has no fields.
 type ListRepositoriesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1564,7 +1563,6 @@ func (x *RepositoryAccess) GetProblem() string {
 	return ""
 }
 
-// GetLinearSettingsRequest has no fields.
 type GetLinearSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

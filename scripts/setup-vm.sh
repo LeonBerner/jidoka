@@ -81,11 +81,8 @@ done
 runtime_home=$(home_of "$runtime_user")
 runner_home=$(home_of "$runner_user")
 
-# root installs Codex and Claude Code under agent_home, where the runner's
-# user, and so every step, can run them but not change them, so no job can
-# replace what a later one starts. The runner's unit puts agent_home's
-# .local/bin on PATH, and the sandbox mounts /opt read-only. Nothing links
-# them into root's PATH.
+# root installs the agents under agent_home, where every step can run them but
+# not change them. So no job can replace what a later one starts.
 agent_home=/opt/jidoka-agents
 install -d -m 0755 "$agent_home"
 env HOME="$agent_home" bash -c 'umask 022 && curl -fsSL https://chatgpt.com/codex/install.sh | sh'
@@ -104,15 +101,10 @@ done
 curl -fsSL "https://raw.githubusercontent.com/LeonBerner/jidoka/$jidoka_version/install.sh" | \
   env JIDOKA_VERSION="$jidoka_version" sh
 
-# The control plane runs from its home, which holds the config and factory.
-# --sandbox turns on the runner's sandbox, so each step writes only its own run.
 runuser -u "$runtime_user" -- env HOME="$runtime_home" bash -c 'cd && jidoka init --sandbox'
 
-# The runner runs from its own home, with its config and token. jidoka init
-# writes them beside the control plane's. runner.yaml moves once, so a later
-# run of this script keeps the runner's own. The token always moves: init
-# writes one only after revoking the last, so the one it wrote is the only
-# one that works.
+# runner.yaml moves once, so a later run of this script keeps the runner's own.
+# The token always moves: init revokes the last one, so only the new one works.
 install -d -o "$runner_user" -g "$runner_user" -m 0700 "$runner_home/.jidoka"
 if [[ -e $runtime_home/runner.yaml && ! -e $runner_home/runner.yaml ]]; then
   install -o "$runner_user" -g "$runner_user" -m 0600 \
@@ -147,8 +139,6 @@ done
 systemctl daemon-reload
 systemctl enable jidoka-control-plane.service
 systemctl restart jidoka-control-plane.service
-# The runner needs credentials first, so the operator enables it in the steps
-# below. One already running picks up its new user and token.
 systemctl disable --now jidoka-worker.service 2>/dev/null || true
 if [[ $runner_token_moved == true ]]; then
   systemctl try-restart jidoka-runner.service

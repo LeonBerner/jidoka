@@ -153,7 +153,6 @@ test("sign in, find a job, then read what its steps printed", async () => {
   expect(query<HTMLSelectElement>("#new-job-pipeline").value, "the form opens on that pipeline").toBe("spec");
   expect(query<HTMLSelectElement>("#new-job-repo").value).toBe("owner/repo");
 
-  // A job that starts after someone has left the form must not pull them back.
   const held = deferred<void>();
   heldRun = held;
   await navigate("#/new");
@@ -167,7 +166,6 @@ test("sign in, find a job, then read what its steps printed", async () => {
   expect(window.location.hash).toBe("#/runners");
   heldRun = undefined;
 
-  // A reply for a job someone has left must not show under the next one.
   await navigate("#/jobs/j_old");
   await eventually(() => expect(api.calls(JobService.method.getJob).some(call => call.request.jobId === "j_old")).toBeTruthy());
   await navigate("#/jobs/j_new");

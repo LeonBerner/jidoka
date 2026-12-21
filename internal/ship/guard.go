@@ -18,8 +18,8 @@ import (
 
 // DefaultPushGuard is what jidoka push checks a change against where the
 // pipeline's push_guard: block says nothing. The byte limit stays below what a
-// checkpoint keeps (runnerv1.MaxPatchBytes), so a change held for its size can
-// still be pushed by the person who allows it.
+// checkpoint keeps (runnerv1.MaxPatchBytes). So the person who allows a change
+// held for its size can still push it.
 //
 // The tripwire's list is its own: it decides who merges, and this one decides
 // what may leave the workspace.
@@ -43,11 +43,8 @@ func DefaultPushGuard() runnerv1.PushGuard {
 	}
 }
 
-// Secret is a variable of the step whose value no push may carry.
 type Secret struct{ Name, Value string }
 
-// Scan runs a push guard's scanner, a shell command, with patch as its stdin.
-// It returns an error unless the command exited with 0.
 type Scan func(ctx context.Context, command string, patch io.Reader) error
 
 type Guard struct {
@@ -158,15 +155,15 @@ func (c *byteCount) Write(p []byte) (int, error) {
 var patchOptions = []string{"--find-renames", "--unified=0", "--text", "--src-prefix=a/", "--dst-prefix=b/"}
 
 // secrets looks at the lines the change adds, and then at each commit the push
-// would send: its message, and the lines it adds even when a later commit takes
-// them out again, since the forge keeps those too.
+// would send. In each commit it looks at the message and the lines that the
+// commit adds. It looks at those lines even when a later commit takes them out
+// again, because the forge keeps those too.
 func (g Guard) secrets(ctx context.Context) ([]string, error) {
 	var patch bytes.Buffer
 	if err := g.diff(ctx, &patch, append(slices.Clone(patchOptions), g.change())...); err != nil {
 		return nil, fmt.Errorf("look for secrets in the change: %w", err)
 	}
 	var findings []string
-	// seen is each secret the change itself shows, by what it is and its file.
 	seen := map[string]bool{}
 	for _, hunk := range addedHunks(patch.String()) {
 		for _, secret := range g.find(hunk.text) {
@@ -239,11 +236,8 @@ func (g Guard) scanner(ctx context.Context) ([]string, error) {
 	return nil, nil
 }
 
-// commitLine starts the line git log prints before each commit's patch.
 const commitLine = "commit "
 
-// addedHunk is the lines one hunk of a patch without context adds, which
-// follow each other in the new file.
 type addedHunk struct {
 	commit, path string
 	line         int
@@ -254,8 +248,8 @@ func (h addedHunk) at(offset int) string {
 	return fmt.Sprintf("%s:%d", shownPath(h.path), h.line+strings.Count(h.text[:offset], "\n"))
 }
 
-// addedHunks reads what a patch made with patchOptions adds, whole hunks at a
-// time, so a secret of several lines is found whole.
+// addedHunks reads whole hunks at a time, so a secret of several lines is found
+// whole.
 func addedHunks(patch string) []addedHunk {
 	var hunks []addedHunk
 	var current addedHunk
@@ -288,7 +282,6 @@ func addedHunks(patch string) []addedHunk {
 	return hunks
 }
 
-// hunkStart reads the line of the new file a "@@ -a,b +c,d @@" hunk starts at.
 func hunkStart(header string) int {
 	if fields := strings.Fields(header); len(fields) > 2 {
 		first, _, _ := strings.Cut(strings.TrimPrefix(fields[2], "+"), ",")
@@ -302,8 +295,8 @@ func hunkStart(header string) int {
 // maxShownPath keeps a finding below runnerv1.MaxPushFindingBytes.
 const maxShownPath = 250
 
-// shownPath is path on one line, without what a terminal would act on. A long
-// path keeps its end, which names the file.
+// shownPath leaves out what a terminal would act on. A long path keeps its end,
+// which names the file.
 func shownPath(path string) string {
 	if strings.ContainsFunc(path, func(r rune) bool { return !unicode.IsPrint(r) || r == unicode.ReplacementChar }) {
 		path = strconv.Quote(path)
@@ -314,13 +307,10 @@ func shownPath(path string) string {
 	return path
 }
 
-// PushHeldError means the push guard found something in the change, so nothing
-// was pushed and a person decides.
 type PushHeldError struct{ Findings []string }
 
 func (err *PushHeldError) Error() string { return "Push held: " + strings.Join(err.Findings, "; ") }
 
-// heldFindings is findings within what a runnerv1.PushHeld takes.
 func heldFindings(findings []string) []string {
 	kept := slices.Clone(findings)
 	if len(kept) > runnerv1.MaxPushFindings {

@@ -52,16 +52,13 @@ func openPostgres(dsn string) (*DB, error) {
 	if err := requireVerifiedTLS(cfg); err != nil {
 		return nil, fmt.Errorf("postgres database URL (%s): %w", redacted, err)
 	}
-	// QueryExecModeExec uses unnamed extended-protocol statements, avoiding
-	// prepared-statement collisions behind PgBouncer/Neon transaction poolers
-	// while preserving typed BYTEA binding.
+	// Unnamed statements avoid prepared-statement collisions behind PgBouncer and
+	// Neon transaction poolers.
 	cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
 
 	db := stdlib.OpenDB(*cfg)
-	// The pool keeps every connection it may open, so a burst of work reuses the
-	// connections the last one opened, instead of paying a backend process and
-	// a SCRAM handshake for each. ConnMaxIdleTime still closes them once the
-	// process has been quiet for a while.
+	// Keep every connection idle between bursts, because each new one costs a
+	// backend process and a SCRAM handshake (#528).
 	db.SetMaxOpenConns(maxOpen)
 	db.SetMaxIdleConns(maxOpen)
 	db.SetConnMaxIdleTime(defaultPostgresConnMaxIdleTime)
@@ -83,11 +80,8 @@ func openPostgres(dsn string) (*DB, error) {
 	return &DB{sql: db, engine: Postgres, postgres: cfg}, nil
 }
 
-// requireVerifiedTLS refuses a connection to a host on the network unless TLS
-// checks the server's certificate, as sslmode=verify-full or verify-ca do. A
-// Unix socket or a loopback address never leaves the machine, so it may go
-// without. Every host is checked, including the fallbacks pgx tries next, which
-// is how sslmode=prefer and allow fall back to no TLS.
+// requireVerifiedTLS checks the fallback hosts too, because sslmode=prefer and
+// allow use them to fall back to no TLS.
 func requireVerifiedTLS(cfg *pgx.ConnConfig) error {
 	targets := []*pgconn.FallbackConfig{{Host: cfg.Host, TLSConfig: cfg.TLSConfig}}
 	targets = append(targets, cfg.Fallbacks...)

@@ -19,7 +19,6 @@ service AgentService {
   }
 }
 
-// ListAgentsRequest has no fields.
 message ListAgentsRequest {}
 
 // ListAgentsResponse is the factory's agents.
@@ -57,7 +56,6 @@ message Agent {
 message AgentUse {
   // pipeline is the pipeline that has the step.
   string pipeline = 1;
-  // step is the step's name.
   string step = 2;
   // harness is the harness the step runs the agent on.
   string harness = 3;

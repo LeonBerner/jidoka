@@ -6,18 +6,14 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import type { Secret } from "./use-tokens";
 
-// Jidoka keeps only the token's hash, so this is the one chance to copy it: it
-// leads the page on the attention tint, since a person has to act now, and
-// takes the focus so the keyboard lands on it. The token sits in a read-only
-// field, so it can be selected and copied by hand when the clipboard refuses.
-// Only Done puts it away, so a stray Escape cannot lose it.
+// Only Done puts the token away, so a stray Escape cannot lose it.
 export function TokenSecret({ secret, onDone }: { secret: Secret; onDone: () => void }) {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     field.current?.focus();
   }, [secret.token]);
 
-  // Selecting the token scrolls the field to its end; scroll back, so the
+  // A selection of the token scrolls the field to its end. Scroll back, so the
   // prefix that matches the table shows.
   function selectAll(event: FocusEvent<HTMLInputElement>) {
     event.target.select();

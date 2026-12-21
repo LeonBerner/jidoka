@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// policy is a retry policy as a test writes it: nil for a field left out.
 func policy(retries *int, backoff *time.Duration) RetryPolicy {
 	return RetryPolicy{Retries: retries, Backoff: backoff}
 }
@@ -77,7 +76,6 @@ func TestAPipelineSaysHowItsJobsRetry(t *testing.T) {
 	})
 }
 
-// What a pipeline leaves out is nil, so the engine uses its default.
 func TestWhatAPipelineLeavesOutTakesTheDefault(t *testing.T) {
 	files := validFactory()
 	files["pipelines/quiet.yaml"] = "description: Quiet.\nsteps:\n  - name: only\n    run: \"true\"\n"

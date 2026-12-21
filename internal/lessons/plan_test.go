@@ -17,8 +17,6 @@ func input(lessons []Lesson, found ...Evidence) Input {
 	return Input{Config: Defaults, MergedJobs: Defaults.MinMergedJobs, Evidence: found, Lessons: lessons}
 }
 
-// carried is the lessons a store keeps after plan: the ones a pass may read
-// again.
 func carried(plan PassPlan) []Lesson {
 	var kept []Lesson
 	for _, lesson := range plan.Lessons {

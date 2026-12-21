@@ -2,9 +2,6 @@ import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// The line under the title keeps its height while the page loads and has
-// nothing to say yet, so nothing below it moves. Refreshing shows a still icon:
-// only a running job moves.
 export function SettingsHead({ title, sub, loading = false, refreshing = false, actions = null }: { title: string; sub?: string | false | null; loading?: boolean; refreshing?: boolean; actions?: ReactNode }) {
   return <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
     <div className="flex min-w-0 flex-col gap-1">

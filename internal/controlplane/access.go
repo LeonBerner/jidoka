@@ -14,12 +14,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 )
 
-// requestKey holds the HTTP request of an API call, whose address the audit log
-// keeps when the call is refused.
 type requestKey struct{}
 
-// newAccess is the checker every path that makes Jidoka act asks. It reads the
-// forges and the config through the server, which a reload changes.
 func newAccess(people *identity.Store, server func() *Server) *access.Checker {
 	return &access.Checker{
 		People: team{people},
@@ -38,9 +34,6 @@ func newAccess(people *identity.Store, server func() *Server) *access.Checker {
 	}
 }
 
-// auditRefusal records a write the forge's permissions did not allow. A person
-// who called the API is the actor, and otherwise whoever Jidoka would have acted
-// for.
 func (s *Server) auditRefusal(ctx context.Context, refusal *access.Refusal) {
 	id, name := string(refusal.ActsFor), refusal.Who
 	if caller, ok := principalFromContext(ctx); ok {
@@ -55,8 +48,6 @@ func (s *Server) auditRefusal(ctx context.Context, refusal *access.Refusal) {
 		slog.String("reason", refusal.Reason), slog.Bool("transient", refusal.Transient))
 }
 
-// actsFor is whom a job acts for when the caller asks for it: the user signed
-// in, the owner of the token used, or the operator for a token made on the host.
 func (s *Server) actsFor(ctx context.Context) (jobs.ActsFor, error) {
 	caller, ok := principalFromContext(ctx)
 	if !ok || caller.maker() == (identity.Maker{}) {
@@ -72,7 +63,6 @@ func (s *Server) actsFor(ctx context.Context) (jobs.ActsFor, error) {
 	return jobs.ActsForUser(user), nil
 }
 
-// team is the identity store as access.People.
 type team struct{ people *identity.Store }
 
 func (t team) Person(ctx context.Context, id string) (access.Person, error) {

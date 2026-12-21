@@ -13,31 +13,22 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Pull is a pull request whose fields tests change between looks. Merge and
-// UpdateBranch record what they were asked.
 type Pull struct {
-	PR     forge.PullRequest
-	Checks []forge.Check
-	// Unmet is what UnmetRules answers.
-	Unmet []string
-	// Starter is whose approval UnmetRules was last asked to leave out.
+	PR        forge.PullRequest
+	Checks    []forge.Check
+	Unmet     []string
 	Starter   forge.Account
 	MergeSHA  string
 	MergeErr  error
 	UpdateErr error
 	Diff      string
 	DiffErr   error
-	// Merged lists the heads Merge was asked to merge.
-	Merged []string
-	// Updated counts UpdateBranch calls.
-	Updated int
-	// Looks counts PullRequest calls.
-	Looks    int
-	OnChecks func()
-	// Parents and OnBase answer from Parents, which is by commit, and Base, the
-	// commits on the base branch.
-	Parents map[string][]string
-	Base    []string
+	Merged    []string
+	Updated   int
+	Looks     int
+	OnChecks  func()
+	Parents   map[string][]string
+	Base      []string
 }
 
 type Comment struct {
@@ -46,48 +37,35 @@ type Comment struct {
 	Body   string
 }
 
-// Forge is an in-memory forge. A hook, when set, answers in place of the
-// in-memory state.
 type Forge struct {
-	FindPRFunc  func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
-	ReviewsFunc func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
-	// PullCommitsErr, when set, fails every read of a pull request's commits.
-	PullCommitsErr error
-	CommentFunc    func(ctx context.Context, repo forge.RepoRef, number int, body string) error
-	StepTokenFunc  func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
-	ReadTokenFunc  func(ctx context.Context, repos []forge.RepoRef) (string, error)
-	IdentityFunc   func(ctx context.Context) (forge.Identity, error)
-	// PermissionFunc answers in place of what SetPermission set.
-	PermissionFunc func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
-	// CheckOutputFunc answers CheckOutput, which has no output without it.
+	FindPRFunc      func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
+	ReviewsFunc     func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
+	PullCommitsErr  error
+	CommentFunc     func(ctx context.Context, repo forge.RepoRef, number int, body string) error
+	StepTokenFunc   func(ctx context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error)
+	ReadTokenFunc   func(ctx context.Context, repos []forge.RepoRef) (string, error)
+	IdentityFunc    func(ctx context.Context) (forge.Identity, error)
+	PermissionFunc  func(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error)
 	CheckOutputFunc func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error)
-	// RerunCheckFunc answers RerunCheck, which cannot run a check again
-	// without it.
-	RerunCheckFunc func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) error
-	BlobsFunc      func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
-	// Steps is what Endpoint returns. Its Kind defaults to GitHub's.
-	Steps forge.Endpoint
+	RerunCheckFunc  func(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) error
+	BlobsFunc       func(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error)
+	Steps           forge.Endpoint
 
-	mu      sync.Mutex
-	prs     map[string]forge.PR
-	pulls   map[string]*Pull
-	reviews map[string][]forge.Review
-	remarks map[string][]forge.ReviewComment
-	commits map[string][]forge.Commit
-	issues  map[string]forge.Issue
-	access  map[string]forge.Access
-	labels  map[string][]string
-	// accounts are logins by ID.
-	accounts map[string]string
-	// permissions are by "repo accountID".
+	mu          sync.Mutex
+	prs         map[string]forge.PR
+	pulls       map[string]*Pull
+	reviews     map[string][]forge.Review
+	remarks     map[string][]forge.ReviewComment
+	commits     map[string][]forge.Commit
+	issues      map[string]forge.Issue
+	access      map[string]forge.Access
+	labels      map[string][]string
+	accounts    map[string]string
 	permissions map[string]forge.Permission
 	comments    []Comment
-	// deleted lists the branches Close deleted, as "repo branch".
-	deleted []string
-	// trees are the files of each commit, by "repo commit", and heads the
-	// commit of each branch, by "repo branch".
-	trees map[string]map[string]string
-	heads map[string]string
+	deleted     []string
+	trees       map[string]map[string]string
+	heads       map[string]string
 }
 
 var _ forge.Forge = (*Forge)(nil)
@@ -123,7 +101,6 @@ func numbered(repo forge.RepoRef, number int) string {
 	return repo.String() + "#" + strconv.Itoa(number)
 }
 
-// A nil pr removes the branch's pull request.
 func (f *Forge) SetPR(repo, branch string, pr *forge.PR) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -171,7 +148,6 @@ func (f *Forge) SetAccess(repo string, access forge.Access) {
 	f.access[ref(repo).String()] = access
 }
 
-// Comments are oldest first.
 func (f *Forge) Comments() []Comment {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -274,8 +250,6 @@ func (f *Forge) Merge(_ context.Context, repo forge.RepoRef, number int, head st
 	return pull.MergeSHA, nil
 }
 
-// Close marks the pull request closed in what SetPull and SetPR put on the
-// fake, and deletes the branch SetPR gave it. A merged one stays merged.
 func (f *Forge) Close(_ context.Context, repo forge.RepoRef, number int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -303,7 +277,6 @@ func (f *Forge) Close(_ context.Context, repo forge.RepoRef, number int) error {
 	return nil
 }
 
-// DeletedBranches are oldest first.
 func (f *Forge) DeletedBranches(repo string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -464,14 +437,12 @@ func (f *Forge) Identity(ctx context.Context) (forge.Identity, error) {
 	return forge.Identity{}, forge.ErrNoIdentity
 }
 
-// Setting an account with an ID the forge has renames that account.
 func (f *Forge) SetAccount(account forge.Account) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.accounts[account.ID] = account.Login
 }
 
-// Account matches a login in any case, as forges do.
 func (f *Forge) Account(_ context.Context, login string) (forge.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -493,7 +464,6 @@ func (f *Forge) AccountByID(_ context.Context, id string) (forge.Account, error)
 	return forge.Account{ID: id, Login: login}, nil
 }
 
-// Credit names the account as GitHub does.
 func (f *Forge) Credit(ctx context.Context, _ forge.RepoRef, account forge.Account) (forge.Identity, error) {
 	found, err := f.AccountByID(ctx, account.ID)
 	if err != nil {
@@ -502,7 +472,6 @@ func (f *Forge) Credit(ctx context.Context, _ forge.RepoRef, account forge.Accou
 	return forge.Identity{Name: found.Login, Email: found.ID + "+" + found.Login + "@users.noreply.github.com"}, nil
 }
 
-// An account has no permission until it is set.
 func (f *Forge) SetPermission(repo, accountID string, permission forge.Permission) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -521,7 +490,6 @@ func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forg
 	return forge.PermissionNone, nil
 }
 
-// Reads goes by Permission.
 func (f *Forge) Reads(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
 	permission, err := f.Permission(ctx, repo, account)
 	return err == nil && permission != forge.PermissionNone, err

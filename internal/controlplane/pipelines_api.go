@@ -14,8 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// role is the part of the control plane the process runs, since a reload
-// reaches only this process.
 type pipelineAPI struct {
 	server *Server
 	role   Role

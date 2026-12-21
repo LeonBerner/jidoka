@@ -1,5 +1,3 @@
-// Every builder takes the generated message's own init type, so renaming a field in
-// api/jidoka/v1 fails the type check where a test sets it.
 import { create, isMessage, toJson, type DescMessage, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import { durationFromMs, timestampFromMs, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { connectReply } from "./test-api";
@@ -37,16 +35,11 @@ export function at(value: Instant): Timestamp {
   return timestampFromMs(typeof value === "number" ? value : Date.parse(value instanceof Date ? value.toISOString() : value));
 }
 
-// The builders fill what a test leaves out with the generated defaults, and take
-// times as ISO strings, Dates or milliseconds, and durations as milliseconds.
-//
-//   job({ id: "j_1", state: JobState.RUNNING, createdAt: "2026-06-01T12:00:00Z" })
 const timeFields = ["createdAt", "updatedAt", "waitingSince", "timeoutAt", "decidedAt", "stateChangedAt", "startedAt", "endedAt", "time", "nextDue", "lastSeenAt", "disabledAt", "expiresAt", "lastUsedAt", "revokedAt", "lastContact", "stepStartedAt", "oldestQueuedAt", "nextAttemptAt"] as const;
 const durationFields = ["duration", "elapsed", "timeout", "idleTimeout", "pollInterval"] as const;
 type TimeField = (typeof timeFields)[number];
 type DurationField = (typeof durationFields)[number];
 
-// The object a message is made from, without the message itself.
 type Init<S extends DescMessage> = Exclude<MessageInitShape<S>, MessageShape<S>>;
 
 type Loose<T> = { [K in keyof T]: K extends TimeField ? T[K] | Instant : K extends DurationField ? T[K] | number : T[K] };
@@ -155,13 +148,8 @@ export const runEvent = (init: Friendly<typeof m.RunEventSchema> = {}) => build(
 
 export const getJob = (init: MessageInitShape<typeof m.GetJobResponseSchema> = {}) => create(m.GetJobResponseSchema, init);
 
-// queueWait is why a queued job waits, its reasons in order:
-// queueWait({ case: "projectCap", value: { repository: "acme/api", cap: 2, held: 2 } }).
 export const queueWait = (...reasons: NonNullable<MessageInitShape<typeof m.WaitReasonSchema>["reason"]>[]) => create(m.QueueWaitSchema, { reasons: reasons.map(reason => ({ reason })) });
 
-// reply answers a Connect call with a message, or with what a message is made
-// from: reply(ListRunnersResponseSchema, { runners: [] }). The init is checked
-// against the method's output, so a field the API does not send fails the type check.
 export const reply = <S extends DescMessage>(schema: S, message: MessageInitShape<S>) => connectReply(toJson(schema, create(schema, message)));
 
 export const stepStarted = (name: string, time: Instant) => build(m.RunEventSchema, { type: "step.started", message: `name=${name}`, time });
@@ -188,8 +176,6 @@ export const getSetup = ({ ready = true, checks = [], projects = [], ...rest }: 
 
 export const listRepositories = (repositories: string[] = []) => build(m.ListRepositoriesResponseSchema, { repositories });
 
-// Durations (runTime, waitTime, a model's stepTime, the cycle's spreads) take
-// milliseconds, or { median, p90 } in milliseconds, and token counts take numbers.
 const spreadFields = ["runTime", "waitTime", "stepTime", "toMerge", "toPullRequest", "toReview", "reviewToMerge"] as const;
 type Millis = number | { median?: number; p90?: number };
 type Stats<T> = T extends (infer Item)[] ? Stats<Item>[]

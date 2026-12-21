@@ -10,11 +10,10 @@ import (
 )
 
 // A worker that dies after it told a tracker something and before it marked the row leaves the row
-// claimed. These tests end the pass's context from inside the tracker's answer: the tracker took
+// claimed. These tests end the pass's context from inside the tracker's answer. The tracker took
 // the message, and the mark that would follow fails, as when the process is gone. A worker that
 // starts after the claim runs out sends the row again.
 
-// afterTheClaim is past the time a worker holds the rows it claimed.
 const afterTheClaim = 10 * time.Minute
 
 func trackerRows(t *testing.T, store *jobstore.Store, jobID string) []jobstore.Delivery {
@@ -38,8 +37,6 @@ func (f *fakeLinear) commentsOn(issue string) []string {
 	return append([]string(nil), f.comments[issue]...)
 }
 
-// Linear takes the comment's ID from the row's key, so the second create is refused as a duplicate
-// and counts as sent: one comment, and the row ends delivered.
 func TestACrashAfterLinearCreatedACommentLeavesOneComment(t *testing.T) {
 	for name, crashAt := range map[string]func(p *polling){
 		"the start": func(*polling) {},
@@ -101,8 +98,6 @@ func TestACrashAfterLinearCreatedACommentLeavesOneComment(t *testing.T) {
 	}
 }
 
-// dying is the in-memory tracker, which takes no key as GitHub's and Forgejo's issues do, so each
-// start comments again. died is called after a start, before the tracker answers.
 type dying struct {
 	*fakeTracker
 	died func()
@@ -116,8 +111,6 @@ func (d *dying) Start(ctx context.Context, issue, key string) error {
 	return err
 }
 
-// A tracker that takes no key comments again when a crash lands between its comment and the mark,
-// so the start is said twice, and no more.
 func TestACrashAfterAKeylessTrackerCommentedSaysItAtMostTwice(t *testing.T) {
 	issues := &dying{fakeTracker: newFakeTracker("")}
 	p := pollingWith(t, issues)

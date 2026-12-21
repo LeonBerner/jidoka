@@ -16,7 +16,6 @@ import (
 
 var clockStart = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 
-// steppingClock reads one second later each time it is asked.
 func steppingClock() func() time.Time {
 	at := clockStart.Add(-time.Second)
 	return func() time.Time {
@@ -52,8 +51,6 @@ func TestClaudeReportsItsTokenSplitAndToolCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Input counts the cache tokens, as the GenAI conventions say, and a
-	// result pairs with its call by id even when results arrive out of order.
 	checkReport(t, usage, 1120, 50, []runnerv1.ToolCall{
 		{Name: "Read", StartedAt: at(0), EndedAt: at(3)},
 		{Name: "Bash", StartedAt: at(1), EndedAt: at(2), Failed: true},
@@ -94,8 +91,6 @@ func TestCodexReportsItsTokenSplitAndToolCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Codex counts cached tokens within its input. A file change and an MCP
-	// call that Codex reports only once start and end together.
 	checkReport(t, usage, 120, 30, []runnerv1.ToolCall{
 		{Name: "command_execution", StartedAt: at(0), EndedAt: at(1), Failed: true},
 		{Name: "file_change", StartedAt: at(2), EndedAt: at(2)},
@@ -125,8 +120,6 @@ func TestAgyReportsItsTokenSplitAndToolCalls(t *testing.T) {
 	})
 }
 
-// A harness that reports no usage still reports the tools its agent called,
-// and a run with no tools and no usage reports nothing.
 func TestToolCallsSurviveARunThatReportsNoUsage(t *testing.T) {
 	stream := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}` + "\n"
 	usage, err := formatClaude(strings.NewReader(stream), io.Discard, "", nil, steppingClock())
@@ -138,8 +131,6 @@ func TestToolCallsSurviveARunThatReportsNoUsage(t *testing.T) {
 	}
 }
 
-// Each agent in a step gets its own times, tokens and tools in usage.json,
-// and an agent that reports nothing still ends.
 func TestUsageFileHoldsEachAgentOfAStep(t *testing.T) {
 	path := filepath.Join(t.TempDir(), UsageFile)
 	clock := steppingClock()

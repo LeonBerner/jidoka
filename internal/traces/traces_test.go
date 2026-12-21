@@ -18,7 +18,6 @@ var (
 
 func ptr[T any](v T) *T { return &v }
 
-// secrets are text that a run holds and a span must never carry.
 const (
 	secretPrompt = "PROMPT-fix-the-login-bug"
 	secretOutput = "OUTPUT-the-agent-said-this"
@@ -152,7 +151,6 @@ func TestTimesComeFromTheRunnersEvidence(t *testing.T) {
 	if got := spans["invoke_agent coder"]; !got.Start.Equal(t0.Add(2*time.Minute)) || !got.End.Equal(t0.Add(5*time.Minute)) {
 		t.Errorf("agent runs %s to %s", got.Start, got.End)
 	}
-	// A tool that never returned ends with its agent.
 	if got := spans["execute_tool Edit"]; !got.End.Equal(t0.Add(5 * time.Minute)) {
 		t.Errorf("a tool with no end time ends at %s, want its agent's end", got.End)
 	}
@@ -253,7 +251,6 @@ func TestTheJobSpanIsTheRoot(t *testing.T) {
 func TestNoSpanCarriesWhatARunSaysOrDoes(t *testing.T) {
 	facts := runFacts()
 	facts.Stages[1].Agents[0].Tools[0].Name = "Bash"
-	// Every field of the runner's results that holds text a person or a model wrote.
 	facts.Stages[1].Error = secretError
 	facts.Stages[1].Outcome = secretOutput
 	job := JobSpan(trace, JobFacts{ID: "j_1", Repo: "acme/api", Pipeline: "fix", Origin: "web", State: "done", Created: t0, Ended: t0})
@@ -291,7 +288,6 @@ func TestAtMostMaxToolCallsGetASpan(t *testing.T) {
 	if want := 1 + 1 + 1 + runnerv1.MaxToolCalls; len(spans) != want {
 		t.Errorf("got %d spans, want %d", len(spans), want)
 	}
-	// The runner is untrusted: the calls past the cap count as dropped, on top of the runner's own count.
 	for _, span := range spans {
 		if span.Name == "invoke_agent a" {
 			if got := attrs(span)["jidoka.agent.tools_dropped"]; got != int64(5) {
@@ -352,7 +348,6 @@ func TestTheSameFactsGiveTheSameSpans(t *testing.T) {
 	}
 }
 
-// A runner can report any number of steps and agents, so a run's trace has a bound.
 func TestAtMostMaxStagesAndMaxAgentsGetSpans(t *testing.T) {
 	agents := make([]runnerv1.Agent, maxAgentsPerStage+5)
 	for i := range agents {

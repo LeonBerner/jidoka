@@ -35,8 +35,6 @@ import (
 
 var warmKey = strings.Repeat("a", 64)
 
-// imageRegistry is a registry with an arm64 runner image, and its host. deny
-// makes it refuse every later call with that status.
 func imageRegistry(t *testing.T) (warm *WarmImages, base string, deny func(status int)) {
 	t.Helper()
 	status := 0
@@ -233,8 +231,6 @@ func TestVolumeSizeSetsTheVolumesAndTheStorage(t *testing.T) {
 	}
 }
 
-// warmRun runs a request with Warm whose image is in the repository, on a
-// fake cluster that decide may answer for first. It returns the Pods' requests.
 func warmRun(t *testing.T, c *Connector, decide func(line string) ([]byte, bool)) (runner.RunResult, []string) {
 	t.Helper()
 	deleted := false
@@ -304,7 +300,6 @@ func TestACopyThatFailsLeavesTheRunCold(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(warm, "workspace", "src"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// The image holds no home.
 	if err := os.WriteFile(filepath.Join(exchange, "request.json"), mustJSON(podRequest{RunRequest: runnerv1.RunRequest{Warm: &runnerv1.Warm{Key: warmKey}}, Opening: "Warm workspace"}), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -325,11 +320,6 @@ func TestACopyThatFailsLeavesTheRunCold(t *testing.T) {
 	}
 }
 
-// The clone's access, whose password picks the run's token in the egress
-// proxy, is gone from the exchange volume before the setup starts, and the
-// setup has an access of its own. Both trust the certificate of the proxy.
-// The setup's container then holds what later runs start with, and waits to
-// be exported.
 func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 	remote := t.TempDir()
 	git := func(args ...string) string {
@@ -359,7 +349,6 @@ func TestABuildClonesWithTheTokenAndSetsUpWithoutIt(t *testing.T) {
 		}
 		return egress.Access{Proxy: "http://run:" + password + "@egress:3128", Authority: string(authority), Direct: "localhost"}
 	}
-	// A git that keeps the certificates the clone trusts.
 	realGit, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)

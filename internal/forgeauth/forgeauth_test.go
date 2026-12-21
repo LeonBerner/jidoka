@@ -99,7 +99,6 @@ func TestStepEnvironmentOnGitHub(t *testing.T) {
 
 	parsed := parseEnv(t, env)
 
-	// gh's own variables stay, so factories that call gh keep working.
 	wantStatic := map[string]string{
 		"JIDOKA_FORGE_HOST":   "github.com",
 		"JIDOKA_FORGE_KIND":   "github",
@@ -235,8 +234,6 @@ func TestStepEnvironmentRejectsInvalidTokens(t *testing.T) {
 	}
 }
 
-// Only a repository ParseRepo gives back unchanged reaches the helper, so
-// nothing can break out of its quotes.
 func TestStepEnvironmentRejectsInvalidRepositories(t *testing.T) {
 	for _, bad := range []forge.RepoRef{
 		{},
@@ -426,9 +423,6 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		t.Fatalf("StepEnvironment error: %v", err)
 	}
 
-	// Poison global Git config with fallback credential helpers for both default
-	// and github.com scopes, plus an Authorization extraHeader, to verify that
-	// StepEnvironment resets all of them.
 	homeDir := t.TempDir()
 	globalConfig := filepath.Join(homeDir, "gitconfig")
 	poisonedConfig := `[credential]
@@ -464,8 +458,6 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		return stdout.String(), stderr.String(), err
 	}
 
-	// Verify matching repository succeeds with and without .git suffix, both via
-	// explicit fields and via url= (which requires credential.useHttpPath=true).
 	allowedInputs := []struct {
 		name  string
 		stdin string
@@ -505,7 +497,6 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		})
 	}
 
-	// Verify non-matching targets fail and do NOT fall back to the poisoned global helpers.
 	deniedTargets := []struct {
 		name  string
 		stdin string
@@ -549,8 +540,6 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 	}
 }
 
-// Each repository a step may read has its own token, and the helper gives it for
-// no other path, on the same host or another.
 func TestTheHelperGivesEachRepositoryItsOwnToken(t *testing.T) {
 	home, shared := repo(t, "LeonBerner/home"), repo(t, "git.example.test/acme/shared")
 	env, err := StepEnvironment("job-token", repo(t, "LeonBerner/jidoka"), forge.Endpoint{Kind: forge.KindGitHub}, Readable{Repo: home, Token: "home-token"}, Readable{Repo: shared, Token: "shared-token"})

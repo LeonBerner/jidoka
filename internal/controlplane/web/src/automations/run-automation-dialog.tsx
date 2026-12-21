@@ -15,8 +15,6 @@ import { useAutomationForm, useSubmit } from "./use-automation-form";
 
 const formId = "automation-run-form";
 
-// Starting the automation now opens the run that is going instead of queuing a
-// second.
 function ActiveRun({ job }: { job: Job }) {
   const state = jobState(job);
   return <Notice state={state === "running" ? "running" : "queued"}>
@@ -30,9 +28,6 @@ type RunAutomationDialogProps = {
   onClose: () => void;
 };
 
-// A changed field applies to this run alone; the saved automation is never
-// modified. Closing is blocked while the run is starting, and a started run
-// opens in Jobs.
 export function RunAutomationDialog({ automation, onlineHarnesses, onClose }: RunAutomationDialogProps) {
   const flow = useAutomationForm(automation);
   const { pending, error, submit } = useSubmit();
@@ -41,7 +36,6 @@ export function RunAutomationDialog({ automation, onlineHarnesses, onClose }: Ru
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const { form, inputs, loadError, retrying, retry } = flow;
 
-  // A run sends no inputs of its own until its pipeline is known to declare some.
   const current = { ...form, inputs: inputs.length > 0 ? form.inputs : undefined };
   const edited = isRunEdited(current, automation.spec, inputs);
   const ready = canRunAutomation(form.prompt, form.inputs, inputs) && Boolean(form.repository && form.pipeline) && !pending;

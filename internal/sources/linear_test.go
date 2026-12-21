@@ -28,14 +28,10 @@ type fakeIssue struct {
 	state    string
 }
 
-// givenToApp is whether a query's filter matches the issue as Linear would.
-// The issue is the app's if the app is its assignee, or its delegate when the
-// query asks for the delegate too.
 func (issue *fakeIssue) givenToApp(query string) bool {
 	return issue.assignee == appUser || (issue.delegate == appUser && strings.Contains(query, `delegate: {id: {eq: "app-user"}}`))
 }
 
-// fakeStates is every fake team's board. In Review is a second started state.
 var fakeStates = []linearState{
 	{ID: "s-backlog", Name: "Backlog", Type: "backlog", Position: 0},
 	{ID: "s-todo", Name: "Todo", Type: "unstarted", Position: 1},
@@ -54,33 +50,22 @@ func stateType(id string) string {
 }
 
 type fakeLinear struct {
-	mu       sync.Mutex
-	issues   []fakeIssue
-	comments map[string][]string
-	limited  int
-	moves    int
-	queries  []string
-	auth     string
-	// revoked are Authorization headers Linear answers with a 401.
-	revoked map[string]bool
-	// replies are comments people left, as Linear would list them.
-	replies []fakeReply
-	// brokenComments are issues whose comments Linear rejects.
+	mu             sync.Mutex
+	issues         []fakeIssue
+	comments       map[string][]string
+	limited        int
+	moves          int
+	queries        []string
+	auth           string
+	revoked        map[string]bool
+	replies        []fakeReply
 	brokenComments map[string]bool
-	// commentIDs are the IDs clients gave their comments. Linear refuses a second
-	// create with the same ID.
-	commentIDs map[string]bool
-	// created is called when Linear has created a comment, before it answers.
-	created func()
-	// lostAnswers is how many comment creates Linear makes and then fails to answer.
-	lostAnswers int
-	// endlessReplies makes a replies query with no upper time bound page on
-	// for ever, as a huge backlog would.
+	commentIDs     map[string]bool
+	created        func()
+	lostAnswers    int
 	endlessReplies bool
-	// oldestFirst lists each issue's history oldest first, an order Linear
-	// does not promise against.
-	oldestFirst bool
-	noReview    bool
+	oldestFirst    bool
+	noReview       bool
 }
 
 type fakeReply struct {
@@ -163,7 +148,6 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		nodes := []map[string]any{}
-		// Linear lists the newest first.
 		for index := len(f.replies) - 1; index >= 0; index-- {
 			reply := f.replies[index]
 			if issue := f.issue(reply.issue); issue == nil || !issue.givenToApp(request.Query) || !reply.at.After(since) || (!until.IsZero() && reply.at.After(until)) {
@@ -227,7 +211,6 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if !strings.Contains(request.Query, "labels { nodes { id name } }") {
 				node.Labels.Nodes = nil
 			}
-			// Linear lists the newest history first and leaves out the rest.
 			history := slices.Clone(node.History.Nodes)
 			if !f.oldestFirst {
 				slices.Reverse(history)
@@ -237,7 +220,6 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			nodes = append(nodes, node)
 		}
 	}
-	// Linear lists the most recently updated first.
 	for a, b := 0, len(nodes)-1; a < b; a, b = a+1, b-1 {
 		nodes[a], nodes[b] = nodes[b], nodes[a]
 	}
@@ -259,7 +241,6 @@ func (f *fakeLinear) set(id string, change func(*fakeIssue)) {
 	change(f.issue(id))
 }
 
-// news is Jidoka's comments on an issue after the one that said it was on it.
 func (f *fakeLinear) news(id string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -278,8 +259,6 @@ func (f *fakeLinear) stateOf(id string) string {
 	return f.issue(id).state
 }
 
-// assign assigns the issue to the app itself, as workspaces that assign apps
-// directly do.
 func (f *fakeLinear) assign(id, team, actor string, at time.Time) {
 	f.add(id, team, actor, at, func(issue *fakeIssue, change *linearChange) {
 		issue.assignee = appUser
@@ -287,7 +266,6 @@ func (f *fakeLinear) assign(id, team, actor string, at time.Time) {
 	})
 }
 
-// The actor stays the assignee of an issue delegated to the app, as in Linear.
 func (f *fakeLinear) delegate(id, team, actor string, at time.Time) {
 	f.add(id, team, actor, at, func(issue *fakeIssue, change *linearChange) {
 		issue.assignee = actor
@@ -296,10 +274,6 @@ func (f *fakeLinear) delegate(id, team, actor string, at time.Time) {
 	})
 }
 
-// delegateAtCreation adds an issue that creator made already delegated to the
-// app at the given time. Linear folds the delegation into the creation, so no
-// history entry says who delegated it. With entry, one names the app with no
-// actor, as integrations and automations leave.
 func (f *fakeLinear) delegateAtCreation(id, team, creator string, at time.Time, entry bool) {
 	f.add(id, team, "", at, func(*fakeIssue, *linearChange) {})
 	f.set(id, func(issue *fakeIssue) {
@@ -313,8 +287,6 @@ func (f *fakeLinear) delegateAtCreation(id, team, creator string, at time.Time, 
 	})
 }
 
-// The issue was given to the app once before, by someone else. give sets how
-// actor gave it.
 func (f *fakeLinear) add(id, team, actor string, at time.Time, give func(*fakeIssue, *linearChange)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -376,7 +348,6 @@ func TestAnAssignmentStartsOneJob(t *testing.T) {
 			t.Fatalf("query lacks %s:\n%s", want, query)
 		}
 	}
-	// Every team is read, so an issue that maps to no repository can be told.
 	if strings.Contains(query, "team: {key") {
 		t.Fatalf("query filters by team:\n%s", query)
 	}
@@ -438,7 +409,6 @@ func TestOnlyAllowedUsersInConnectedTeamsStartJobs(t *testing.T) {
 	if comments := p.linear.comments["elsewhere"]; len(comments) != 1 || !strings.Contains(comments[0], `its team "OPS" is not connected to a repository`) || !strings.Contains(comments[0], "linear.projects") {
 		t.Fatalf("comments = %q", comments)
 	}
-	// Someone not allowed hears nothing, even about an unconnected team.
 	for _, issue := range []string{"stranger", "outsider"} {
 		if comments := p.linear.comments[issue]; len(comments) != 0 {
 			t.Fatalf("%s comments = %q", issue, comments)
@@ -465,7 +435,6 @@ func TestADelegationWithNoActorIsNotCreditedToTheCreator(t *testing.T) {
 	p := newPolling(t)
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
-	// octo created it, and an integration or automation, not octo, delegated it.
 	p.linear.delegateAtCreation("automated", "ENG", "octo", p.now, true)
 	p.poll(t)
 	if listed := p.jobs(t); len(listed) != 0 {
@@ -484,8 +453,6 @@ func TestALongHistoryIsTrustedOnlyWhenLinearListsItNewestFirst(t *testing.T) {
 		jobs        int
 	}{
 		{name: "newest first", last: "octo", jobs: 1},
-		// The page Linear returns holds only octo's first delegation, not
-		// mallory's later one.
 		{name: "oldest first", oldestFirst: true, last: "mallory", jobs: 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -493,8 +460,6 @@ func TestALongHistoryIsTrustedOnlyWhenLinearListsItNewestFirst(t *testing.T) {
 			p.linear.oldestFirst = test.oldestFirst
 			p.poll(t)
 			p.now = p.now.Add(time.Minute)
-			// octo delegated it, mallory edited it many times, then last
-			// delegated it again.
 			p.linear.delegate("long", "ENG", test.last, p.now)
 			p.linear.set("long", func(issue *fakeIssue) {
 				first, last := issue.History.Nodes[0], issue.History.Nodes[1]
@@ -517,8 +482,6 @@ func TestAnIssueWithTruncatedHistoryIsNotGivenByItsCreator(t *testing.T) {
 	p := newPolling(t)
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
-	// octo created it, mallory delegated it, then mallory's edits pushed the
-	// delegation out of the history Linear returns.
 	p.linear.delegate("buried", "ENG", "mallory", p.now)
 	p.linear.set("buried", func(issue *fakeIssue) {
 		issue.Creator = &linearUser{ID: "octo"}
@@ -539,10 +502,8 @@ func TestADelegationInHistoryOutranksTheCreator(t *testing.T) {
 	p := newPolling(t)
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
-	// mallory created it, but octo delegated it.
 	p.linear.delegate("handed", "ENG", "octo", p.now)
 	p.linear.set("handed", func(issue *fakeIssue) { issue.Creator = &linearUser{ID: "mallory"} })
-	// octo created it, but mallory delegated it.
 	p.linear.delegate("taken", "ENG", "mallory", p.now.Add(time.Second))
 	p.linear.set("taken", func(issue *fakeIssue) { issue.Creator = &linearUser{ID: "octo"} })
 	p.poll(t)
@@ -553,7 +514,6 @@ func TestADelegationInHistoryOutranksTheCreator(t *testing.T) {
 
 func TestTheActorIsWhoMadeTheLatestAssignment(t *testing.T) {
 	p := newPolling(t)
-	// someone-earlier assigned it first; octo assigned it again last.
 	p.linear.assign("again", "ENG", "octo", p.now)
 	assignments, err := p.poller.Tracker.Assignments(t.Context(), p.now.Add(-time.Minute))
 	if err != nil {
@@ -601,15 +561,11 @@ func TestAPersonalAPIKeyIsSentAsItIs(t *testing.T) {
 	}
 }
 
-// started polls until one job is going on issue a1, which octo assigned to the
-// app.
 func (p *polling) started(t *testing.T) jobstore.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.assign)
 }
 
-// delegated polls until one job is going on issue a1, which octo delegated to the
-// app.
 func (p *polling) delegated(t *testing.T) jobstore.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.delegate)
@@ -686,8 +642,6 @@ func TestAFailedJobMovesItsIssueBackWithTheReason(t *testing.T) {
 	}
 }
 
-// A Linear issue stays the app's while the app is its delegate or its assignee, and in progress
-// while its state is of the started type, In Review included.
 func TestMovingALinearIssueAwayCancelsItsJob(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -758,7 +712,6 @@ func TestAClosedPullRequestIsCommentedOnItsIssue(t *testing.T) {
 	if got := p.linear.news("a1"); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("comments = %v", got)
 	}
-	// Closing the pull request only comments: the issue stays where opening it moved it.
 	if got := p.linear.stateOf("a1"); got != "s-review" {
 		t.Fatalf("state = %q", got)
 	}
@@ -883,8 +836,6 @@ func TestRunningAJobAgainOnItsOpenPullRequestDoesNotCommentItAgain(t *testing.T)
 	}
 }
 
-// A read with an upper bound is how the poller gets through a backlog that fails with
-// ErrTooManyReplies.
 func TestLinearReadsAHugeReplyBacklogOnlyInShorterSpans(t *testing.T) {
 	p := newPolling(t)
 	p.linear.assign("a1", "ENG", "octo", p.now)
@@ -917,7 +868,6 @@ func TestAProjectMappingChoosesTheRepository(t *testing.T) {
 	p.poller.Intake.Repositories = []string{"LeonBerner/jidoka", "acme/airtime", "octocat/slip", "octocat/fallback"}
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
-	// By name in any case, by ID, and the team for a project with no mapping.
 	p.linear.delegate("air", "ENG", "octo", p.now)
 	p.linear.inProject("air", "p-air", "Airtime")
 	p.linear.delegate("slip", "ENG", "octo", p.now.Add(time.Second))
@@ -956,9 +906,6 @@ func TestAProjectMappingWorksWithNoTeams(t *testing.T) {
 	}
 }
 
-// label has by put labels on an issue when it was last updated, in place of
-// the labels it had. An empty by leaves no history entry, as when the issue
-// was created with them.
 func (f *fakeLinear) label(id, by string, names ...string) {
 	f.set(id, func(issue *fakeIssue) {
 		issue.Labels.Nodes = make([]struct {

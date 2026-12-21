@@ -21,26 +21,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// stepUserRunner is a local runner, run as root, that starts steps as the
-// users it is given, one for each slot. Beside its data directory sit a 0600
-// token and a 0700 directory of another user, the way a container keeps the
-// runner's token and the control plane's /data.
 type stepUserRunner struct {
-	local *Local
-	// users are the step users, in the order runner.yaml names them.
-	users []*syscall.Credential
-	data  string
-	token string
-	// private belongs to another user, as /data belongs to the control plane.
+	local   *Local
+	users   []*syscall.Credential
+	data    string
+	token   string
 	private string
-	// output is where steps leave what they saw. Every step user can write
-	// to it.
-	output string
+	output  string
 }
 
-// newStepUserRunner makes the runner, with the sandbox runner.yaml gives it.
-// The runner kills every process of its step users, so it skips a user that
-// has a process running.
 func newStepUserRunner(t *testing.T, sandbox config.Sandbox, names ...string) stepUserRunner {
 	t.Helper()
 	if os.Geteuid() != 0 {
@@ -129,8 +118,6 @@ func (s stepUserRunner) mustSucceed(t *testing.T, script string) string {
 	return output
 }
 
-// A runner whose step user cannot reach its runs refuses to start, rather
-// than fail every run.
 func TestNewLocalRefusesAStepUserThatCannotReachItsRuns(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("starting steps as another user needs root; CI runs these tests with sudo")
@@ -164,8 +151,6 @@ func TestAStepAsTheStepUserCannotReadTheRunnersTokenOrData(t *testing.T) {
 		"cat " + quote(s.token),
 		"ls " + quote(s.private),
 		"cat " + quote(filepath.Join(s.private, "jobs.db")),
-		// It passes through the data directory to its own run, but cannot
-		// list the runs beside it.
 		"ls " + quote(s.data),
 		"ls " + quote(filepath.Join(s.data, "work")),
 	} {
@@ -176,9 +161,6 @@ func TestAStepAsTheStepUserCannotReadTheRunnersTokenOrData(t *testing.T) {
 	}
 }
 
-// Two runs going at once start their steps as two users. A step of one can
-// neither read the other's workspace or its processes' environment, nor
-// signal them.
 func TestARunCannotReachTheRunOfAnotherStepUser(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")
 	workspaceFile, pidFile, done := filepath.Join(s.output, "workspace"), filepath.Join(s.output, "pid"), filepath.Join(s.output, "done")
@@ -205,7 +187,6 @@ cat %[1]s/work.txt || echo "cat failed"
 cat /proc/%[2]d/environ || echo "environ failed"
 kill -0 %[2]d || echo "kill failed"`, quote(workspace), pid))
 
-	// The first run's files and process were there to find.
 	if work, err := os.ReadFile(filepath.Join(workspace, "work.txt")); err != nil || string(work) != "the first run's work\n" || !running(pid) {
 		t.Fatalf("the first run's work = %q (%v), its step running = %t", work, err, running(pid))
 	}
@@ -219,8 +200,6 @@ kill -0 %[2]d || echo "kill failed"`, quote(workspace), pid))
 	}
 }
 
-// A root runner without CAP_SYS_PTRACE cannot read the environment of the
-// step user's processes, where the mark of a detached one is.
 func TestAStepUsersDetachedProcessStopsWhenTheStepEnds(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
 	pidFile := filepath.Join(s.output, "pid")
@@ -238,8 +217,6 @@ func TestAStepUsersDetachedProcessStopsWhenTheStepEnds(t *testing.T) {
 	}
 }
 
-// A process that drops the mark of its step, so the step's own cleanup cannot
-// find it, still ends with its run.
 func TestAStepUsersProcessThatHidesFromItsStepEndsWithTheRun(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
 	pidFile := filepath.Join(s.output, "pid")
@@ -251,8 +228,6 @@ func TestAStepUsersProcessThatHidesFromItsStepEndsWithTheRun(t *testing.T) {
 	}
 }
 
-// A process left running as a step user, as a crashed runner leaves its
-// steps, is gone before the next run on that user starts its first step.
 func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
 	leftover := exec.Command("setsid", "sh", "-c", "sleep 600 </dev/null >/dev/null 2>&1 & echo $!")
@@ -274,8 +249,6 @@ func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
 	}
 }
 
-// A runner that starts again finds a lost run's process by its recorded owner
-// although it runs as another user, whose environment only that user can read.
 func TestARestartedRunnerStopsALostRunOfAStepUser(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
 	loseRun(t, s.data, localRun, marker(1)+"\n")
@@ -314,8 +287,8 @@ func waitForPID(t *testing.T, path string) int {
 	}
 }
 
-// running reports whether pid is a process that has not exited. An exited
-// process that no one reaps stays a zombie, which counts as stopped.
+// running counts a zombie as stopped, because an exited process that no one
+// reaps stays a zombie.
 func running(pid int) bool {
 	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
@@ -325,9 +298,6 @@ func running(pid int) bool {
 	return end < 0 || !bytes.HasPrefix(stat[end+1:], []byte(" Z"))
 }
 
-// The runner's git and the control files it restores belong to the step
-// user, so a resumed run picks up its commits, its uncommitted work and its
-// control files.
 func TestACheckpointSavesAndRestoresAsTheStepUser(t *testing.T) {
 	for name, sandbox := range map[string]config.Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
 		t.Run(name, func(t *testing.T) { checkpointAsTheStepUser(t, newStepUserRunner(t, sandbox, "nobody")) })
@@ -368,8 +338,6 @@ echo "Chose a patch." > "$JIDOKA_DIR/assumptions.md"`},
 	}
 }
 
-// /tmp is open to every step user, so a step's temporary files go to its own
-// run, where another step user cannot read them, and end with it.
 func TestAStepUsersTemporaryFilesStayInItsRun(t *testing.T) {
 	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")
 	pathFile, done := filepath.Join(s.output, "temporary"), filepath.Join(s.output, "done")

@@ -11,8 +11,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// A job in the home plans a change, and its trigger step starts one linked job
-// in each of two projects, as the plan's file lists them.
 func TestAJobInTheHomeStartsLinkedJobsInTwoProjects(t *testing.T) {
 	s := startWith(t, options{
 		repositories: "[acme/home, acme/storefront, acme/payments-api]",
@@ -64,13 +62,9 @@ steps:
 	}
 }
 
-// Work from an issue in the home: the plan starts a job in each of two
-// projects, each knows the issue it is part of, and the last of their pull
-// requests to merge comments on the issue once, which stays open.
 func TestWorkFromAnIssueInTheHomeEndsWithOneCommentOnIt(t *testing.T) {
 	gates := t.TempDir()
 	s := startWith(t, options{
-		// Both parts run at once: each waits for the test to give it a pull request.
 		slots:        2,
 		repositories: "[acme/home, acme/storefront, acme/payments-api]",
 		projects:     "projects:\n  acme/home: {}\n  acme/storefront:\n    home: acme/home\n  acme/payments-api:\n    home: acme/home\n",
@@ -89,7 +83,6 @@ steps:
       pipelines: [part]
       max: 2
 `, 0o600)
-			// A part waits until the test has given its branch a pull request.
 			writeFile(t, filepath.Join(directory, "pipelines/part.yaml"), `description: Do one part of the work.
 steps:
   - name: part
@@ -151,10 +144,6 @@ steps:
 	}
 }
 
-// Work that does not split cleanly: the storefront needs the API's change. The
-// plan starts the storefront when the API's pull request opens, and the
-// storefront's run clones the API job's branch, the work that is not merged yet,
-// and runs its check against it. A branch no job of the work owns is refused.
 func TestALinkedJobRunsItsChecksAgainstASiblingsOpenPullRequest(t *testing.T) {
 	gates := t.TempDir()
 	payments := newRemote(t)
@@ -176,8 +165,6 @@ steps:
       pipelines: [api, storefront]
       max: 2
 `, 0o600)
-			// The API job pushes its change, then waits until the test has
-			// given its branch a pull request.
 			writeFile(t, filepath.Join(directory, "pipelines/api.yaml"), `description: Return the currency.
 steps:
   - name: change

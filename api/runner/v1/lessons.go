@@ -14,7 +14,7 @@ const (
 )
 
 // IsLessonsPlanStep reports whether a step's whole command is jidoka lessons
-// plan, which makes its pipeline a lessons pass: its runs carry
+// plan. Such a step makes its pipeline a lessons pass. Its runs carry
 // LessonsInputFile, and the control plane records the groups they report.
 func IsLessonsPlanStep(run string) bool {
 	return strings.Join(strings.Fields(run), " ") == "jidoka lessons plan"

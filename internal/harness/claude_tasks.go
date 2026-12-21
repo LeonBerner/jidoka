@@ -5,9 +5,8 @@ import (
 	"slices"
 )
 
-// taskEnd is where one of Claude Code's tasks (a subagent, a shell command, a
-// workflow or a monitor) stands. A task that is running can end, and an ended
-// one can run again, as Claude Code can resume a subagent under its id.
+// An ended task can run again, as Claude Code can resume a subagent under its
+// id.
 type taskEnd int
 
 const (
@@ -17,9 +16,7 @@ const (
 	taskStopped
 )
 
-// taskEnds reads the status of a task_notification or a task_updated patch.
-// A patch says killed where the notification says stopped. Any other status
-// leaves the task as it was.
+// A patch says killed where the notification says stopped.
 var taskEnds = map[string]taskEnd{
 	"pending": taskRunning, "running": taskRunning,
 	"completed": taskCompleted,
@@ -33,24 +30,15 @@ var taskKinds = map[string]string{
 
 type claudeTask struct {
 	kind, description string
-	// background is whether the task ran on after the call that started it,
-	// so the agent's turn could end before it did.
-	background bool
-	end        taskEnd
-	// stoppedByAgent is whether the agent stopped it itself, with TaskStop.
-	stoppedByAgent bool
+	background        bool
+	end               taskEnd
+	stoppedByAgent    bool
 }
 
-// claudeTasks follows Claude Code's tasks through its stream, so a turn that
-// ended while its background work ran on, and was stopped, does not pass for
-// done. A task starts with task_started and ends with a task_notification or
-// a task_updated patch with an end status: claude-agent-acp notes that only
-// the patch comes with every end.
+// claude-agent-acp notes that only the task_updated patch comes with every end.
 type claudeTasks struct {
-	byID  map[string]*claudeTask
-	order []string
-	// backgroundCalls are the tool calls that asked for the background, by
-	// id: a task they start runs there.
+	byID            map[string]*claudeTask
+	order           []string
 	backgroundCalls map[string]bool
 	agentStops      map[string]bool
 }
@@ -73,7 +61,6 @@ type taskEvent struct {
 	} `json:"patch"`
 }
 
-// call notes a tool call that asks for the background, and a TaskStop.
 func (t *claudeTasks) call(b block) {
 	if background, _ := b.Input["run_in_background"].(bool); background {
 		t.backgroundCalls[b.ID] = true
@@ -133,8 +120,8 @@ func isBackground(backgrounded *bool, taskType string) bool {
 	return taskType != "local_agent" && taskType != "local_bash"
 }
 
-// settle notes a task's new status. The first end of a run stands: the
-// notification that follows a patch says the same.
+// The first end of a run stands: the notification that follows a patch says the
+// same.
 func (t *claudeTasks) settle(id string, task *claudeTask, status string) {
 	end, known := taskEnds[status]
 	switch {
@@ -147,17 +134,11 @@ func (t *claudeTasks) settle(id string, task *claudeTask, status string) {
 	}
 }
 
-// handedBack are the kinds of task that hold Claude Code's run open until
-// they end, after which it hands their end to the agent in another turn:
-// shell commands and monitors. They run checks and watch for things, so one
-// left over, such as a monitor that never fired, is noted and fails nothing,
-// as through ACP.
+// These tasks run checks and watch for things. So one left over, such as a
+// monitor that never fired, is noted and fails nothing, as through ACP.
 var handedBack = map[string]bool{"command": true, "monitor": true}
 
-// outcome says how the background work ended once the stream has, and which
-// of it did not finish: a subagent or workflow stopped by anyone but the
-// agent, or still running, since its work is the step's. Work that failed is
-// the agent's to handle, so it is only noted.
+// Work that failed is the agent's to handle, so it is only noted.
 func (t *claudeTasks) outcome() (lines, unfinished []string) {
 	for _, id := range t.order {
 		task := t.byID[id]

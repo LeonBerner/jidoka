@@ -12,9 +12,6 @@ import (
 	"syscall"
 )
 
-// bubblewrap enforces a Policy on Linux with bwrap. A step runs in namespaces
-// of its own, on an empty root that holds only what the policy mounts, so a
-// path it may not read is absent rather than refused.
 var bubblewrap = backend{
 	launcher: bubblewrapLauncher,
 	systemPaths: func() []string {
@@ -31,17 +28,13 @@ var bubblewrap = backend{
 	watch: func(Policy) func(bool) string { return func(bool) string { return "" } },
 }
 
-// bubblewrapNamespaces give a step new namespaces of every kind but the
-// network. A runner that runs as root would keep every capability inside, so
-// they are dropped. The flags leave out --die-with-parent. bwrap dies on the
-// SIGTERM that stops a step that timed out, and the flag would then kill the
-// step before it could clean up.
+// A runner that runs as root would keep every capability inside, so they are dropped. The flags
+// leave out --die-with-parent. bwrap dies on the SIGTERM that stops a step that timed out, and the
+// flag would then kill the step before it could clean up.
 var bubblewrapNamespaces = []string{"--unshare-all", "--share-net", "--cap-drop", "ALL"}
 
-// bubblewrapCommand runs command under launcher, the absolute path of bwrap.
-// Every path is an argument of its own, so no path can change another flag.
-// Each mount covers those before it: the reads, the writes, the pins, the
-// read-only paths, a fresh /proc and /dev, and the denials last.
+// Every path is an argument of its own, so no path can change another flag. Each mount covers those
+// before it, so the denials come last.
 func bubblewrapCommand(launcher string, p Policy, command []string) []string {
 	args := append([]string{launcher}, bubblewrapNamespaces...)
 	var mounted []string
@@ -86,10 +79,7 @@ func bubblewrapCommand(launcher string, p Policy, command []string) []string {
 	return append(args, command...)
 }
 
-// bubblewrapLauncher finds bwrap on this process's PATH and runs a trivial
-// sandbox with it as user, so a runner that cannot sandbox its steps fails at
-// start. Root can make namespaces where another user cannot, so the probe
-// runs as the user steps run as.
+// Root can make namespaces where another user cannot, so the probe runs as the user steps run as.
 func bubblewrapLauncher(user *syscall.Credential) (string, error) {
 	launcher, err := exec.LookPath("bwrap")
 	if errors.Is(err, exec.ErrDot) || (err == nil && !filepath.IsAbs(launcher)) {

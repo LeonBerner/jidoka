@@ -371,10 +371,11 @@ func (x *GetStatsResponse) GetContext() *ContextTokens {
 }
 
 // ContextTokens estimates, at four bytes a token, what Jidoka put into its
-// agents' context before their task: their instructions (where they work, the
-// factory's rules, the skills index and the agent file's prompt), the router
-// skill, and the repository's CLAUDE.md and AGENTS.md. tokens over runs is the
-// context a run starts with, so a factory that grows shows here.
+// agents' context before their task. That is the router skill, the
+// repository's CLAUDE.md and AGENTS.md, and their instructions. The
+// instructions say where they work, and hold the factory's rules, the skills
+// index and the agent file's prompt. tokens over runs
+// is the context a run starts with, so a factory that grows shows here.
 type ContextTokens struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// tokens adds up the runs that measured it.
@@ -439,8 +440,7 @@ type JobTotals struct {
 	// waiting is the jobs waiting for a person.
 	Waiting int32 `protobuf:"varint,3,opt,name=waiting,proto3" json:"waiting,omitempty"`
 	// done is the jobs that finished, with their pull request open or merged.
-	Done int32 `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
-	// failed is the jobs that failed.
+	Done   int32 `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
 	Failed int32 `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
 	// cancelled is the jobs a person cancelled.
 	Cancelled     int32 `protobuf:"varint,6,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
@@ -525,12 +525,9 @@ func (x *JobTotals) GetCancelled() int32 {
 type RunTotals struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// total is every run that ended.
-	Total int32 `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
-	// succeeded is the runs that succeeded.
-	Succeeded int32 `protobuf:"varint,2,opt,name=succeeded,proto3" json:"succeeded,omitempty"`
-	// failed is the runs that failed.
-	Failed int32 `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
-	// cancelled is the runs that were cancelled.
+	Total         int32 `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Succeeded     int32 `protobuf:"varint,2,opt,name=succeeded,proto3" json:"succeeded,omitempty"`
+	Failed        int32 `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
 	Cancelled     int32 `protobuf:"varint,4,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -597,9 +594,8 @@ func (x *RunTotals) GetCancelled() int32 {
 // DurationSpread is the median and 90th percentile of a duration. Both are unset
 // when nothing was measured.
 type DurationSpread struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// median is the middle value.
-	Median *durationpb.Duration `protobuf:"bytes,1,opt,name=median,proto3" json:"median,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Median *durationpb.Duration   `protobuf:"bytes,1,opt,name=median,proto3" json:"median,omitempty"`
 	// p90 is the value 90 percent of the measurements are under.
 	P90           *durationpb.Duration `protobuf:"bytes,2,opt,name=p90,proto3" json:"p90,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -650,9 +646,9 @@ func (x *DurationSpread) GetP90() *durationpb.Duration {
 	return nil
 }
 
-// StatsDay is one UTC day: the jobs created, the runs that ended, the pull
-// requests opened and merged, spend, human touches, and how many times each step
-// ran.
+// StatsDay is one UTC day of figures. It holds the jobs created, the runs that
+// ended, the pull requests opened and merged, spend, human touches, and how many
+// times each step ran.
 type StatsDay struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// day is the UTC day, as YYYY-MM-DD.
@@ -665,10 +661,8 @@ type StatsDay struct {
 	Failed int32 `protobuf:"varint,4,opt,name=failed,proto3" json:"failed,omitempty"`
 	// cancelled is the runs that ended cancelled.
 	Cancelled int32 `protobuf:"varint,5,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
-	// opened is the pull requests opened.
-	Opened int32 `protobuf:"varint,6,opt,name=opened,proto3" json:"opened,omitempty"`
-	// merged is the pull requests merged.
-	Merged int32 `protobuf:"varint,7,opt,name=merged,proto3" json:"merged,omitempty"`
+	Opened    int32 `protobuf:"varint,6,opt,name=opened,proto3" json:"opened,omitempty"`
+	Merged    int32 `protobuf:"varint,7,opt,name=merged,proto3" json:"merged,omitempty"`
 	// cost_usd is the reported spend for runs that ended this day, in US dollars.
 	CostUsd float64 `protobuf:"fixed64,8,opt,name=cost_usd,json=costUsd,proto3" json:"cost_usd,omitempty"`
 	// has_cost is true when at least one run that ended this day reported a cost.
@@ -821,11 +815,9 @@ func (x *StatsDay) GetContext() *ContextTokens {
 
 // PullRequestTotals counts the pull requests opened and merged in the range.
 type PullRequestTotals struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// opened is the pull requests opened.
-	Opened int32 `protobuf:"varint,1,opt,name=opened,proto3" json:"opened,omitempty"`
-	// merged is the pull requests merged.
-	Merged int32 `protobuf:"varint,2,opt,name=merged,proto3" json:"merged,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Opened int32                  `protobuf:"varint,1,opt,name=opened,proto3" json:"opened,omitempty"`
+	Merged int32                  `protobuf:"varint,2,opt,name=merged,proto3" json:"merged,omitempty"`
 	// merge_rate is the share of the pull requests opened in the range that have
 	// merged, from 0 to 1. It is unset when none was opened.
 	MergeRate     *float64 `protobuf:"fixed64,3,opt,name=merge_rate,json=mergeRate,proto3,oneof" json:"merge_rate,omitempty"`
@@ -1004,7 +996,7 @@ func (x *MergeGateTotals) GetAgreement() *Agreement {
 }
 
 // Agreement is how often the merge gate's verdict matched what a person did with
-// the pull request it judged, over the jobs created in the range. It leaves out a
+// the pull request it judged. It counts the jobs created in the range. It leaves out a
 // verdict no person answered, such as one on a pull request Jidoka merged.
 type Agreement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1072,7 +1064,8 @@ func (x *Agreement) GetTooStrict() int32 {
 }
 
 // CycleTimes is how long the jobs whose pull request merged in the range took,
-// from the job starting to its pull request merging, and where the time went. A
+// and where the time went. It measures from the start of the job to the merge
+// of its pull request. A
 // job that merged without a review from a person has no review times.
 type CycleTimes struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1549,12 +1542,9 @@ type ModelStats struct {
 	// runs is the runs that used it.
 	Runs int32 `protobuf:"varint,4,opt,name=runs,proto3" json:"runs,omitempty"`
 	// steps is the steps it ran.
-	Steps int32 `protobuf:"varint,5,opt,name=steps,proto3" json:"steps,omitempty"`
-	// passed is the steps that passed.
-	Passed int32 `protobuf:"varint,6,opt,name=passed,proto3" json:"passed,omitempty"`
-	// failed is the steps that failed.
-	Failed int32 `protobuf:"varint,7,opt,name=failed,proto3" json:"failed,omitempty"`
-	// cancelled is the steps that were cancelled.
+	Steps     int32 `protobuf:"varint,5,opt,name=steps,proto3" json:"steps,omitempty"`
+	Passed    int32 `protobuf:"varint,6,opt,name=passed,proto3" json:"passed,omitempty"`
+	Failed    int32 `protobuf:"varint,7,opt,name=failed,proto3" json:"failed,omitempty"`
 	Cancelled int32 `protobuf:"varint,8,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
 	// pass_rate is passed over passed plus failed, from 0 to 1. It is unset when
 	// no step ended.

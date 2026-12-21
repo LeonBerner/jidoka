@@ -24,13 +24,10 @@ const efforts: Record<string, string[]> = {
   pi: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
 };
 
-// With no harness chosen, it offers the levels every harness with an effort
-// takes. The server checks them against the pipeline's agents.
 export function effortLevels(harness = ""): string[] {
   return efforts[harness] ?? efforts.claude;
 }
 
-// Only Claude Code takes an advisor.
 export function takesAdvisor(harness = ""): boolean {
   return harness === "" || harness === "claude";
 }
@@ -52,7 +49,6 @@ function randomHex(): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// CreateJob takes a key so a retried request starts one job, not two.
 export function newJobKey(random = randomHex): string {
   return `ui-${random()}`;
 }
@@ -72,9 +68,8 @@ function normalizedKeyFields(body: Record<string, unknown>) {
   return normalized;
 }
 
-// keyFor keeps one key for one request. A retry of the same fields reuses the
-// last key, so a lost response cannot start a second job. Edited fields get a
-// new key, because CreateJob would answer an old key with the old job.
+// A retry of the same fields reuses the last key, so a lost response cannot
+// start a second job. CreateJob answers an old key with the old job.
 export function keyFor(last: { key: string; fields: string } | null | undefined, body: Record<string, unknown>, make = newJobKey): { key: string; fields: string } {
   const fields = JSON.stringify(normalizedKeyFields(body));
   if (last && last.fields === fields) return last;
@@ -93,7 +88,6 @@ export function initialInputValues(pipeline: Pick<Pipeline, "inputs"> | undefine
   return values;
 }
 
-// The repository is its own field, so no input is called repo.
 export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt, inputs, pipelineInputs: declared, harness = "", model = "", effort = "", advisor = "" }: {
   key: string;
   pipeline: string;
@@ -138,8 +132,6 @@ export function canStart({ pipeline, repo, prompt, inputs = {}, pipelineInputs: 
   return Object.keys(fieldErrors({ prompt, inputs, pipelineInputs: declared })).length === 0;
 }
 
-// Keys are the prompt and each required input as input:<name>. The order is the
-// form's, so the first key is the first field to fix.
 export function fieldErrors({ prompt = "", inputs = {}, pipelineInputs: declared = [] }: { prompt?: string; inputs?: Record<string, unknown>; pipelineInputs?: DeclaredInput[] }): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const item of declared) {
@@ -155,7 +147,6 @@ export function initialPipeline(pipelines: Pick<Pipeline, "name">[], preferred: 
 
 export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; harness: string; model: string; effort: string; advisor: string; prompt: string };
 
-// draftFrom fills the form for Start one like this.
 export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "history">): DraftFields {
   return {
     repo: job?.repository ?? "",
@@ -170,13 +161,10 @@ export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "histor
   };
 }
 
-// draftOn fills the form for Start a job with it, on a pipeline's page.
 export function draftOn(pipeline: string): DraftFields {
   return { repo: "", baseBranch: "", pipeline, inputs: {}, harness: "", model: "", effort: "", advisor: "", prompt: "" };
 }
 
-// A field of the draft is kept where the choices still offer what it names, and is
-// the form's default everywhere else.
 export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, draft?: DraftFields): DraftFields {
   const pipeline = options.pipelines.find(item => item.name === draft?.pipeline)?.name ?? initialPipeline(options.pipelines, options.defaultPipeline);
   return {

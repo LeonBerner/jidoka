@@ -9,10 +9,6 @@ import (
 	"testing"
 )
 
-// A step can read but not change, move or replace the run's read-only paths,
-// such as the factory's scripts, nor the sandbox's own shims, nor make a
-// read-only path that did not exist, and it can still write the rest of its
-// run.
 func TestStepsCannotChangeReadOnlyPaths(t *testing.T) {
 	root := shortTempDir(t)
 	scripts := filepath.Join(root, "control", "scripts")

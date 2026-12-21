@@ -41,7 +41,7 @@ export type StartEvalRequest = Message<"jidoka.v1.StartEvalRequest"> & {
 
   /**
    * candidate_on_disk makes the candidate the control plane's own factory
-   * directory as it is on disk now, with the changes it has not reloaded.
+   * directory as it is on disk now, with the changes that it did not reload.
    * factory_files must then be empty.
    *
    * @generated from field: bool candidate_on_disk = 3;
@@ -116,8 +116,6 @@ export type EvalPair = Message<"jidoka.v1.EvalPair"> & {
   originalJobId: string;
 
   /**
-   * eval_job_id is the eval job.
-   *
    * @generated from field: string eval_job_id = 2;
    */
   evalJobId: string;
@@ -266,8 +264,6 @@ export const CompareEvalsResponseSchema: GenMessage<CompareEvalsResponse> = /*@_
  */
 export type EvalSummary = Message<"jidoka.v1.EvalSummary"> & {
   /**
-   * name names the eval.
-   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -305,9 +301,10 @@ export type EvalSummary = Message<"jidoka.v1.EvalSummary"> & {
   medianRunTime?: Duration | undefined;
 
   /**
-   * holdout_job_ids are the jobs compared that at least one of the eval's eval
-   * jobs ran held-out tests for: the tests the job's merged pull request
-   * added, which the eval job's merge gate run ran on its work.
+   * holdout_job_ids are the compared jobs for which at least one of the eval's
+   * eval jobs ran held-out tests. The held-out tests are the tests that the
+   * job's merged pull request added. The eval job's merge gate run ran them on
+   * its work.
    *
    * @generated from field: repeated string holdout_job_ids = 6;
    */
@@ -450,9 +447,9 @@ export const ListEvalsResponseSchema: GenMessage<ListEvalsResponse> = /*@__PURE_
   messageDesc(file_jidoka_v1_evals, 11);
 
 /**
- * Eval is one eval: its name, who started it and when, how far it got, and
- * each side's totals over the eval jobs that ended: each of them on the
- * candidate's side, and each job they replay once on the live side.
+ * Eval is one eval: its name, who started it and when, and how far it got. It
+ * also has each side's totals over the eval jobs that ended. The candidate's
+ * side counts each of them, and the live side counts each job they replay once.
  *
  * @generated from message jidoka.v1.Eval
  */
@@ -518,8 +515,8 @@ export const EvalSchema: GenMessage<Eval> = /*@__PURE__*/
 /**
  * EvalTotals adds up one side of an eval. Run time and spend count only the
  * runs of each job's first turn, until it was first no longer working or
- * waiting, because an eval job never gets the runs PR Steward or a reply would
- * add later.
+ * waiting. The reason is that an eval job never gets the runs that PR Steward
+ * or a reply would add later.
  *
  * @generated from message jidoka.v1.EvalTotals
  */
@@ -628,8 +625,6 @@ export const EvalComparisonSchema: GenMessage<EvalComparison> = /*@__PURE__*/
  */
 export type EvalOutcome = Message<"jidoka.v1.EvalOutcome"> & {
   /**
-   * job_id names the job.
-   *
    * @generated from field: string job_id = 1;
    */
   jobId: string;
@@ -751,9 +746,9 @@ export enum EvalJudgedBy {
   UNSPECIFIED = 0,
 
   /**
-   * EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs the merge gate would
-   * allow, which a verdict judges by when the evals did not both run held-out
-   * tests for the same jobs.
+   * EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs that the merge gate
+   * would allow. A verdict judges by it when the evals did not both run
+   * held-out tests for the same jobs.
    *
    * @generated from enum value: EVAL_JUDGED_BY_MERGE_GATE = 1;
    */
@@ -775,16 +770,16 @@ export const EvalJudgedBySchema: GenEnum<EvalJudgedBy> = /*@__PURE__*/
   enumDesc(file_jidoka_v1_evals, 0);
 
 /**
- * EvalHoldout is what an eval job's held-out tests did: the tests the job it
- * replays added in its merged pull request, which its merge gate run ran on its
- * work with jidoka holdout.
+ * EvalHoldout is what an eval job's held-out tests did. The held-out tests are
+ * the tests that the replayed job added in its merged pull request. The eval
+ * job's merge gate run ran them on its work with jidoka holdout.
  *
  * @generated from enum jidoka.v1.EvalHoldout
  */
 export enum EvalHoldout {
   /**
-   * EVAL_HOLDOUT_UNSPECIFIED means it ran none: the job it replays added none,
-   * its merge gate run did not get to them, or it is not an eval job.
+   * EVAL_HOLDOUT_UNSPECIFIED means it ran none. Either the job it replays added
+   * none, or its merge gate run did not get to them, or it is not an eval job.
    *
    * @generated from enum value: EVAL_HOLDOUT_UNSPECIFIED = 0;
    */
@@ -808,12 +803,12 @@ export const EvalHoldoutSchema: GenEnum<EvalHoldout> = /*@__PURE__*/
   enumDesc(file_jidoka_v1_evals, 1);
 
 /**
- * EvalService replays past jobs with a candidate factory, so a change to the
- * factory can be tried on real past work before it reaches every job. Each
- * replay is an eval job: a normal job with source eval that runs from the
- * commit its job started from, with the candidate for every run. An eval job is
- * never merged by Jidoka, starts no linked job, and tells no tracker and no
- * webhook. An eval is named by the hash of its candidate's snapshot.
+ * EvalService replays past jobs with a candidate factory. A team can thus try a
+ * change to the factory on real past work before the change reaches every job.
+ * Each replay is an eval job: a normal job with source eval. It runs from the
+ * commit that its job started from, with the candidate for every run. An eval
+ * job is never merged by Jidoka, starts no linked job, and tells no tracker and
+ * no webhook. An eval is named by the hash of its candidate's snapshot.
  *
  * @generated from service jidoka.v1.EvalService
  */
@@ -821,19 +816,25 @@ export const EvalService: GenService<{
   /**
    * StartEval creates an eval job for each trial of each job named, with the
    * same prompt, repository, pipeline, inputs and overrides. With no job named,
-   * it picks the
-   * newest jobs of the pipelines the candidate changes that are done, have a
-   * pull request ready or failed, leaving out eval jobs and jobs none of whose
-   * runs got as far as a checkout. It checks every job before it creates any,
-   * and fails with INVALID_ARGUMENT when the candidate is not a valid factory or
-   * a job cannot be replayed with it: it is unknown, it is an eval job, its
-   * pipeline is not in the candidate or no longer in the factory, the
-   * candidate's pipeline asks for less isolation or fewer runs_on labels than
-   * the factory's, or no run of it got as far as a checkout. It fails with
-   * FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
-   * disk, when the factory directory matches the loaded factory or the control
-   * plane runs as separate processes. Starting the same eval again starts no
-   * second eval job for a trial of a job it already replays.
+   * it picks the newest jobs of the pipelines that the candidate changes. It
+   * picks only jobs that are done, have a pull request ready or failed. It
+   * leaves out eval jobs, and jobs none of whose runs got as far as a checkout.
+   *
+   * It checks every job before it creates any. It fails with INVALID_ARGUMENT
+   * when the candidate is not a valid factory or a job cannot be replayed with
+   * it. A job cannot be replayed when one of these is true:
+   *   - it is unknown
+   *   - it is an eval job
+   *   - its pipeline is not in the candidate or no longer in the factory
+   *   - the candidate's pipeline asks for less isolation or fewer runs_on
+   *     labels than the factory's
+   *   - no run of it got as far as a checkout
+   *
+   * It fails with FAILED_PRECONDITION when it has no job to pick. For a
+   * candidate on disk, it also fails with that code when the factory directory
+   * matches the loaded factory. It does so too when the control plane runs as
+   * separate processes. Starting the same eval again starts no second eval job
+   * for a trial of a job that it already replays.
    *
    * It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
    * each repository's token, as a reload would let them.
@@ -868,14 +869,15 @@ export const EvalService: GenService<{
     output: typeof ListEvalsResponseSchema;
   },
   /**
-   * CompareEvals sets evals side by side over the jobs every one of them
-   * replayed: each trial of each eval, so the noise between trials shows, and
-   * what its eval jobs spent and how long they ran. Then it judges each pair
-   * by one fixed rule: an eval is better only when its lowest per-trial rate
-   * is above the other's highest, and otherwise they tie. The rate is the
-   * share of eval jobs that passed their held-out tests when both evals ran
-   * held-out tests for the same jobs, and else the share the merge gate would
-   * allow.
+   * CompareEvals sets evals side by side over the jobs that every one of them
+   * replayed. It shows each trial of each eval, so the noise between trials
+   * shows. It also shows what the eval jobs spent and how long they ran.
+   *
+   * Then it judges each pair by one fixed rule. An eval is better only when its
+   * lowest per-trial rate is above the other's highest, and otherwise they tie.
+   * When both evals ran held-out tests for the same jobs, the rate is the share
+   * of eval jobs that passed their held-out tests. Else the rate is the share
+   * that the merge gate would allow.
    * It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
    * and with NOT_FOUND when an eval has no jobs.
    *

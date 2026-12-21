@@ -40,8 +40,6 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 	if _, err := f.automationClient().CreateAutomation(ctx, withToken(connect.NewRequest(&jidokav1.CreateAutomationRequest{Name: "nightly", Spec: spec}), token)); err != nil {
 		t.Fatal(err)
 	}
-	// due makes an occurrence due, as if the schedule last looked two days
-	// ago, and has the schedule look.
 	due := func() {
 		t.Helper()
 		if err := f.store.SetCursor(ctx, "schedule", "nightly", time.Now().Add(-48*time.Hour)); err != nil {
@@ -98,7 +96,6 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 		t.Fatalf("jobs = %d, want the schedule to start one again once alice may", n)
 	}
 
-	// Someone who may start jobs can still run a paused automation by hand.
 	if _, err := f.store.Cancel(ctx, listed().LastJob.Job.Id, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -109,8 +106,6 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 	}
 }
 
-// An automation saved with a token made on the host acts for no one, so no
-// person's account pauses it.
 func TestAnAutomationSavedOnTheHostActsForNoOne(t *testing.T) {
 	f := newFixture(t)
 	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {

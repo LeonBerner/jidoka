@@ -20,8 +20,10 @@ The repository's guardrails, as tests.
   covers is tracked, and every `#symbol` is a top-level declaration of its Go file. A cover that
   is gone never drifts, so its check would stop guarding the code. It checks only the form of
   `sync_commit`, because CI's shallow clone has no older commit to look up.
-- The writing rule in `prose.go`: the parts of [docs/writing.md](../../docs/writing.md) that a
-  program can check. Prose in a Markdown file that a person writes has no semicolon, dash,
+- The writing rule in `prose.go` and `comments.go`: the parts of
+  [docs/writing.md](../../docs/writing.md) that a program can check. It reads Markdown prose,
+  and the comments in Go, proto, TypeScript, shell and Python files (`commentText`). That text
+  has no semicolon, dash,
   contraction, `filler` word, `progressive` or `perfect` verb form. No sentence is longer than
   `maxWords`, or `maxStepWords` in a numbered step. No paragraph is longer than `maxSentences`,
   and no numbered step longer than `maxStepSentences`. No doc has the name of an agent's

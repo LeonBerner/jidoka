@@ -1,7 +1,5 @@
 import type { Setup, SetupCheck } from "./gen/jidoka/v1/setup_pb";
 
-// warning marks a problem an optional check found. An optional feature that is off
-// is not a problem.
 export function isProblem(check: Pick<SetupCheck, "ok" | "required" | "warning">): boolean {
   return !check.ok && (check.required || check.warning);
 }
@@ -14,8 +12,6 @@ const segment = "[A-Za-z0-9][A-Za-z0-9_.-]{0,99}";
 const ownerName = new RegExp(`^${segment}/${segment}$`);
 const host = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$/;
 
-// repoName gives owner/name on GitHub, host/owner/name on another forge, and "" when
-// the text is not a repository.
 export function repoName(text: string): string {
   const value = text.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").replace(/\.git$/i, "");
   if (ownerName.test(value)) return value;

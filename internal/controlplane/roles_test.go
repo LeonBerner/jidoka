@@ -33,9 +33,6 @@ func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
 	return token
 }
 
-// A person's token cannot take runs, so it cannot get a run's GitHub token,
-// and only a full operator token signs in: a runner's or a scoped token cannot.
-// TestEveryMethodFollowsTheAccessInTheContract holds the rest of the API.
 func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	f := newFixture(t)
 	operator := f.newToken(t, "alice", identity.RoleOperator)
@@ -51,7 +48,6 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 		{"read token signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": f.newScopedToken(t, "watcher", identity.ScopeRead)}, http.StatusForbidden},
 		{"run token signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": f.newScopedToken(t, "grokbot", identity.ScopeRun)}, http.StatusForbidden},
 		{"operator signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": operator}, http.StatusOK},
-		// A token from before roles keeps working as a runner.
 		{"old token asks for a run", http.MethodPost, exchangePath, f.token, runnerv1.ExchangeRequest{}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -67,7 +63,6 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)
 	other := f.newToken(t, "runner-2", identity.RoleRunner)
-	// The other runner is told to stop whatever it runs under that ID.
 	if !f.heartbeat(t, other, run.RunID) {
 		t.Fatal("a heartbeat by another runner was not answered with a cancel")
 	}
@@ -88,7 +83,6 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 	}
 }
 
-// Without a GitHub App there is no token to give.
 func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)

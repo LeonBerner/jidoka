@@ -14,7 +14,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Tests point githubAPI at a fake.
 var githubAPI = identity.GitHubAPI
 
 func newInviteCommand(options *commandOptions) *cobra.Command {
@@ -41,7 +40,6 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			defer db.Close()
 			store := identityOn(db)
 
-			// An invite is for the account that has the login now, by its ID.
 			var account identity.GitHubAccount
 			if strings.TrimSpace(githubLogin) != "" {
 				client := &http.Client{Timeout: 10 * time.Second}

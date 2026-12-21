@@ -115,7 +115,6 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		}
 	}
 
-	// Secret values must never appear in argv.
 	for _, forbidden := range []string{
 		"--runtime",
 		"--network",
@@ -131,7 +130,6 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		}
 	}
 
-	// Secret values must be present in cmdEnv, with the run's placeholder overriding host GH_TOKEN.
 	envMap := map[string]string{}
 	for _, entry := range env {
 		k, v, _ := strings.Cut(entry, "=")
@@ -288,9 +286,8 @@ func TestProbeHarnessesUsesHardenedContainer(t *testing.T) {
 	var gotArgs []string
 	c := Connector{
 		Config: cfg,
-		// A name that is not a plain program never reaches the probe's script.
-		ACP:  []string{"opencode", "gemini", "x;reboot"},
-		user: func() (string, int, int) { return "1000:1000", 1000, 1000 },
+		ACP:    []string{"opencode", "gemini", "x;reboot"},
+		user:   func() (string, int, int) { return "1000:1000", 1000, 1000 },
 		runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 			gotArgs = append([]string(nil), args...)
 			return []byte("codex\nclaude\nunknown-tool\nclaude\nopencode\nx;reboot\n"), nil
@@ -682,13 +679,10 @@ func TestExecuteCancellationBeforeContainerCreationRemovesOrphan(t *testing.T) {
 			killCh := make(chan struct{})
 			proc := &fakeProc{
 				waitFn: func() error {
-					// Simulates docker run creating the container after the first rm -f
-					// returned "No such container" and remaining attached until killed.
 					<-killCh
 					return errors.New("signal: killed")
 				},
 			}
-			// Intercept Kill via a wrapper so Wait unblocks when proc.Kill() is called.
 			wrapped := &killNotifyProc{
 				fakeProc: proc,
 				onKill: func() {
@@ -713,7 +707,6 @@ func TestExecuteCancellationBeforeContainerCreationRemovesOrphan(t *testing.T) {
 					defer mu.Unlock()
 					rmCalls++
 					if !containerCreated {
-						// Container is created right after the first rm -f misses it.
 						containerCreated = true
 						containerRunning = true
 						return nil, errors.New("Error response from daemon: No such container: " + ContainerName(fixtureRun))
@@ -1036,8 +1029,6 @@ func TestListenForStepsFindsTheAddressContainersReach(t *testing.T) {
 	}
 }
 
-// A container on a network with a way out of its own can go around the proxy,
-// so allowed_hosts alone would promise more than it does.
 func TestAllowedHostsWarnOnANetworkThatIsNotInternal(t *testing.T) {
 	for internal, warns := range map[bool]bool{true: false, false: true} {
 		config := fixtureConfig()

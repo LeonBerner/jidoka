@@ -111,7 +111,6 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 		t.Fatalf("RemainingTimeoutMillis = %v, want %d", paused.RemainingTimeoutMillis, wantRemaining)
 	}
 
-	// Time spent waiting at the gate does not consume the run's budget.
 	now = now.Add(5 * time.Hour)
 	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "looks good", "implement", ""); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
@@ -125,7 +124,6 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 		t.Fatalf("req2 resume = (%q, %+v)", req2.ResumeFromStep, req2.Checkpoint)
 	}
 
-	// 35m used, so 25m remain.
 	now = now.Add(20 * time.Minute)
 	complete(t, e, req2.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
@@ -165,7 +163,6 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 
 		job := newJob(t, e, jobstore.NewJob{})
 
-		// 45m used, so 15m remain.
 		req1 := assignRun(t, e)
 		if req1.TimeoutMillis != (60 * time.Minute).Milliseconds() {
 			t.Fatalf("req1.TimeoutMillis = %d, want %d", req1.TimeoutMillis, (60 * time.Minute).Milliseconds())
@@ -209,7 +206,6 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			t.Fatalf("gate = %+v, want none: the reply runs the job again, as a reply after the run would", got.Gate)
 		}
 
-		// A full follow-up run gets the whole 60m pipeline timeout.
 		req3 := assignRun(t, e)
 		wantFull := (60 * time.Minute).Milliseconds()
 		if req3.TimeoutMillis != wantFull {
@@ -219,7 +215,6 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			t.Fatalf("req3 resume = (%q, %+v), want empty", req3.ResumeFromStep, req3.Checkpoint)
 		}
 
-		// If Run 3 pauses at a gate after 20m, remaining budget is computed from full 60m (40m), not stale 15m.
 		now = now.Add(20 * time.Minute)
 		complete(t, e, req3.RunID, runnerv1.Completion{
 			State:      string(runs.Waiting),
@@ -321,7 +316,6 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			t.Fatalf("req2 = (timeout=%d, resume=%q), want (%d, implement)", req2.TimeoutMillis, req2.ResumeFromStep, wantRemaining)
 		}
 
-		// A runner that shuts down reports its run as cancelled while the job still works.
 		complete(t, e, req2.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 		now = now.Add(time.Minute)
 		req3 := assignRun(t, e)
@@ -365,7 +359,6 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	queueRuns(t, e)
-	// Assign must fail the run rather than returning a 0ms RunRequest.
 	req2, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req2 != nil {
 		t.Fatalf("Assign with exhausted budget = (%+v, %v), want (nil, nil)", req2, err)
@@ -817,7 +810,6 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 			t.Fatalf("Complete(transient error) = %v, want %v", err, transientErr)
 		}
 
-		// The job and its run must stay running so the runner can retry.
 		got, err := e.Store.Job(t.Context(), tk.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -844,9 +836,6 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 	})
 }
 
-// waitAtGates claims a run for each job and ends it waiting at its gate, so
-// the jobs wait the way a run that reached a gate leaves them. The store
-// clock gives each gate its timeout from the time the run stopped.
 func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
 	t.Helper()
 	queueRuns(t, e)

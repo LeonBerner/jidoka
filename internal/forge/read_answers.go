@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// readAnswers remembers the yes or no answers that Permissions.Reads goes by.
-// Several screens ask the same at once, so one question is asked for all of
-// them.
 type readAnswers struct {
 	mu    sync.Mutex
 	known map[string]*readAnswer
@@ -16,11 +13,9 @@ type readAnswers struct {
 
 type readAnswer struct {
 	// mu is held while the forge is asked.
-	mu  sync.Mutex
-	yes bool
-	// at is when the forge answered, and zero when there is no answer to go by.
-	at time.Time
-	// failed is when the forge last gave no answer since, and err why.
+	mu     sync.Mutex
+	yes    bool
+	at     time.Time
 	failed time.Time
 	err    error
 }
@@ -55,8 +50,6 @@ func (a *readAnswers) get(ctx context.Context, key string, now func() time.Time,
 	return false, answer.err
 }
 
-// learn takes an answer the forge gave to another question. While the forge is
-// being asked, that answer is as new.
 func (a *readAnswers) learn(key string, yes bool, at time.Time) {
 	answer := a.entry(key, at)
 	if !answer.mu.TryLock() {
@@ -68,7 +61,6 @@ func (a *readAnswers) learn(key string, yes bool, at time.Time) {
 	}
 }
 
-// entry also forgets the answers too old to go by.
 func (a *readAnswers) entry(key string, now time.Time) *readAnswer {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -79,7 +71,7 @@ func (a *readAnswers) entry(key string, now time.Time) *readAnswer {
 		return found
 	}
 	for each, held := range a.known {
-		// One that is locked is being asked for now.
+		// Another call asks the forge about a locked one now.
 		if !held.mu.TryLock() {
 			continue
 		}

@@ -11,8 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 )
 
-// trials is an eval whose trials ended with these merge gate allows, each out
-// of ended eval jobs.
 func trials(hash string, ended int, allows ...int) EvalSummary {
 	summary := EvalSummary{Hash: hash}
 	for i, allowed := range allows {
@@ -21,8 +19,6 @@ func trials(hash string, ended int, allows ...int) EvalSummary {
 	return summary
 }
 
-// heldOut gives summary held-out tests for jobs: in each trial, the passes
-// of passed, each out of counted eval jobs.
 func heldOut(summary EvalSummary, jobs []string, counted int, passed ...int) EvalSummary {
 	summary.HoldoutJobs = jobs
 	for i := range summary.Trials {

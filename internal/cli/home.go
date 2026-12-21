@@ -15,24 +15,14 @@ import (
 )
 
 const (
-	// maxHomeDocs is how many of the home repository's Markdown files jidoka
-	// agent lists by path. Past it, it lists their folders with a count for each,
-	// so a large wiki costs a run little.
 	maxHomeDocs = 50
 )
 
 var (
-	// homeInstructionFiles are the files at the root of a home repository that an
-	// agent started there would load, and that jidoka agent tells its agent to
-	// read first.
 	homeInstructionFiles = []string{"AGENTS.md", "CLAUDE.md"}
-	// homeSkillFolders are where a home repository keeps skills, in the order
-	// that settles two skills of one name in it.
-	homeSkillFolders = []string{"skills", ".agents/skills", ".claude/skills"}
+	homeSkillFolders     = []string{"skills", ".agents/skills", ".claude/skills"}
 )
 
-// homeClone is where the project's home repository is cloned, and its name, or
-// empty names for a run with no home, or one no step has cloned it for.
 func homeClone() (name, directory string, cloned bool) {
 	name, directory = os.Getenv(runnerv1.HomeRepoEnv), os.Getenv(runnerv1.HomeRepoDirEnv)
 	if name == "" || directory == "" {
@@ -42,8 +32,6 @@ func homeClone() (name, directory string, cloned bool) {
 	return name, directory, err == nil
 }
 
-// homeInstructions are the full paths of the instruction files at the root of
-// the home's clone, a file linked to another named once. None without a clone.
 func homeInstructions() []string {
 	_, directory, cloned := homeClone()
 	if !cloned {
@@ -63,11 +51,6 @@ func homeInstructions() []string {
 	return paths
 }
 
-// homePrompt tells an agent in a project of the project's home repository:
-// which it is, where its clone is, to read its instructions first and that its
-// own repository's win, that the rest of the clone is there to read before it
-// decides what the home may have settled, and the paths of the home's docs. It
-// is empty for a run with no home.
 func homePrompt() string {
 	name, directory, cloned := homeClone()
 	switch {
@@ -100,10 +83,6 @@ func homePrompt() string {
 	return strings.Join(lines, "\n")
 }
 
-// homeDocs lists the Markdown files in the home's clone by their path in it,
-// without its skills, the instructions at its root, which are named already,
-// and hidden folders and node_modules, which hold tools rather than docs. Past maxHomeDocs it lists the top folders instead,
-// each with how many it holds.
 func homeDocs(directory string) string {
 	var docs []string
 	_ = filepath.WalkDir(directory, func(full string, entry fs.DirEntry, err error) error {
@@ -160,17 +139,14 @@ func homeDocs(directory string) string {
 	return strings.Join(lines, "\n")
 }
 
-// A listedSkill is a line of the skills index.
 type listedSkill struct {
 	factory.Skill
 	Path string
 }
 
-// homeSkills are the skills in the home's clone, in skills/, .agents/skills/
-// and .claude/skills/, except those named in taken, the factory's: the shipped
-// agents depend on its skills. A folder two of them link to is listed once. A
-// skill that does not read, or two of one name, are left out with a warning to
-// warn, so one repository's mistake does not stop its projects' jobs.
+// homeSkills leaves out the skills in taken, because the shipped agents depend on the factory's
+// skills. A skill that does not read only gets a warning, so one repository's mistake does not stop
+// its projects' jobs.
 func homeSkills(taken []string, warn io.Writer) []listedSkill {
 	_, directory, cloned := homeClone()
 	if !cloned {

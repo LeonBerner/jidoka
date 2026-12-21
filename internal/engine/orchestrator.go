@@ -9,8 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
 
-// Start records the job, unless the forge does not let whoever it acts for
-// write to its repository. Durable.Start then wakes its workflow.
 func (e *Engine) Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error) {
 	if err := e.mayStart(ctx, job); err != nil {
 		return jobstore.Job{}, false, err
@@ -18,9 +16,6 @@ func (e *Engine) Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, 
 	return e.Store.CreateJob(ctx, job)
 }
 
-// Signal records what a person or a tracker decided, unless the forge does not
-// let them write to the job's repository. Durable.Signal then wakes the job's
-// workflow, which queues the run it asks for.
 func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (jobstore.Job, error) {
 	may := func(actsFor jobs.ActsFor, action string) error { return e.maySignal(ctx, jobID, actsFor, action) }
 	switch s := signal.(type) {

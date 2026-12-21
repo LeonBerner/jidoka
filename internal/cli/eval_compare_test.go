@@ -11,8 +11,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
 
-// Each eval is a column, each trial apart, and each verdict is the control
-// plane's, with both sides' ranges and costs beside it.
 func TestTheEvalComparisonPrintsEachTrialAndTheVerdicts(t *testing.T) {
 	cost := func(amount float64) *float64 { return &amount }
 	router, baseline := strings.Repeat("a", 64), strings.Repeat("b", 64)

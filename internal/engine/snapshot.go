@@ -17,21 +17,15 @@ import (
 // snapshot written by this version could not be read by the one before.
 const snapshotVersion = 2
 
-// maxCachedConfigs bounds how many older configs an engine keeps parsed. The
-// database holds the rest.
 const maxCachedConfigs = 32
 
-// A run keeps the runConfig that was current when it was queued, so a reload, a restart or another
-// replica never changes it. Forges are not part of it. They are credentials and clients, and every
-// run uses the live ones.
+// Forges are not part of runConfig: every run uses the live ones.
 type runConfig struct {
 	factory    *factory.Factory
 	runTimeout time.Duration
 	handle     string
-	// hash is the content address of body, empty for a config with no factory
-	// sources to snapshot.
-	hash string
-	body []byte
+	hash       string
+	body       []byte
 }
 
 func (c *runConfig) builtFrom(o Options) bool {
@@ -45,8 +39,6 @@ type snapshot struct {
 	Handle     string            `json:"handle"`
 }
 
-// newRunConfig makes the config for a factory and its settings. A factory that
-// did not come from Load or FromSources has no sources, and so no snapshot.
 func newRunConfig(loaded *factory.Factory, runTimeout time.Duration, handle string) *runConfig {
 	cfg := &runConfig{factory: loaded, runTimeout: runTimeout, handle: handle}
 	if loaded == nil || len(loaded.Sources) == 0 {
@@ -64,7 +56,6 @@ func newRunConfig(loaded *factory.Factory, runTimeout time.Duration, handle stri
 	return cfg
 }
 
-// decodeSnapshot refuses a body that is not the one hash names.
 func decodeSnapshot(hash string, body []byte) (*runConfig, error) {
 	if sum := sha256.Sum256(body); hex.EncodeToString(sum[:]) != hash {
 		return nil, errors.New("does not match its hash")
@@ -83,9 +74,7 @@ func decodeSnapshot(hash string, body []byte) (*runConfig, error) {
 	return &runConfig{factory: loaded, runTimeout: stored.RunTimeout, handle: stored.Handle, hash: hash, body: body}, nil
 }
 
-// configCache holds recently used configs by hash. It is derived from the
-// database, so losing an entry costs a read and nothing else. The engine's
-// mutex guards it.
+// The engine's mutex guards configCache.
 type configCache struct {
 	byHash map[string]*runConfig
 	order  []string
@@ -108,9 +97,6 @@ func (c *configCache) put(cfg *runConfig) {
 	c.order = append(c.order, cfg.hash)
 }
 
-// currentConfig is the config new runs are queued with. When the factory or a
-// run setting has changed since it was built, it builds the new one and keeps
-// the old one in the cache, for the runs queued with it.
 func (e *Engine) currentConfig() *runConfig {
 	e.mu.RLock()
 	cfg := e.current
@@ -128,8 +114,6 @@ func (e *Engine) currentConfig() *runConfig {
 	return e.current
 }
 
-// resolveConfig is the config run was queued with. When that cannot be had, it
-// is the current config, and the error says why.
 func (e *Engine) resolveConfig(ctx context.Context, run runstore.Run) (*runConfig, error) {
 	current := e.currentConfig()
 	if run.FactorySnapshot == "" {
@@ -143,16 +127,12 @@ func (e *Engine) resolveConfig(ctx context.Context, run runstore.Run) (*runConfi
 }
 
 var (
-	// errNoSnapshot is a run queued before runs kept a factory snapshot.
-	errNoSnapshot = errors.New("it was queued before factory snapshots")
-	// errUnreadableSnapshot is a stored snapshot this engine cannot decode, which reading it
-	// again will not change.
+	errNoSnapshot         = errors.New("it was queued before factory snapshots")
 	errUnreadableSnapshot = errors.New("its factory snapshot is unreadable")
 )
 
-// candidateLost is why an eval job cannot run its candidate, when reading the candidate failed
-// with err for good: it is gone or unreadable. It is "" for an error that a later read may not
-// meet, such as a database that is briefly unreachable, and the job waits for that read.
+// candidateLost is "" for an error that a later read may not meet. Then the
+// job waits for that read.
 func candidateLost(err error) string {
 	if !errors.Is(err, factory.ErrNotFound) && !errors.Is(err, errUnreadableSnapshot) && !errors.Is(err, errNoSnapshot) {
 		return ""
@@ -184,18 +164,13 @@ func (e *Engine) configByHash(ctx context.Context, hash string) (*runConfig, err
 	return cfg, nil
 }
 
-// Candidate is a factory that eval jobs replay past jobs with, stored as a
-// snapshot that every run of those jobs keeps.
 type Candidate struct {
-	// The jobs of one eval share Hash.
 	Hash string
 	// Snapshot stores the candidate in the transaction that creates an eval job.
 	Snapshot factory.RunSnapshot
 	Factory  *factory.Factory
 }
 
-// Candidate validates a factory's source files, as Load would, and makes the
-// snapshot eval jobs run it from: the files with today's run settings.
 func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 	loaded, err := factory.FromSources(files)
 	if err != nil {
@@ -204,7 +179,7 @@ func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 	if len(loaded.Sources) == 0 {
 		return Candidate{}, errors.New("the candidate factory has no files")
 	}
-	// The candidate is cached only once a run asks for it, after an eval job stored it.
+	// The candidate is cached only once a run asks for it.
 	e.mu.RLock()
 	cfg := newRunConfig(loaded, e.RunTimeout, e.Handle)
 	e.mu.RUnlock()
@@ -219,15 +194,11 @@ func (e *Engine) configForRun(ctx context.Context, run runstore.Run) *runConfig 
 	return cfg
 }
 
-// FactoryForRun is the factory run was queued with, or the current one when
-// that is unavailable.
 func (e *Engine) FactoryForRun(ctx context.Context, run runstore.Run) *factory.Factory {
 	cfg, _ := e.resolveConfig(ctx, run)
 	return cfg.factory
 }
 
-// PruneSnapshots deletes the stored snapshots that no queued or running run
-// uses and that are not the current one. It returns how many it deleted.
 func (e *Engine) PruneSnapshots(ctx context.Context) (int64, error) {
 	return e.Snapshots.PruneSnapshots(ctx, e.currentConfig().hash)
 }

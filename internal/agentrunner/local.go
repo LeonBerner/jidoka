@@ -25,41 +25,29 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sandbox"
 )
 
-// The only variables a step inherits from the runner, besides the runner's env.
 var environmentAllowlist = []string{"PATH", "LANG", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "PLAYWRIGHT_BROWSERS_PATH"}
 
-// An unsandboxed login run keeps the OS user's identity, so a tool can find its login.
 var loginAllowlist = []string{"USER", "LOGNAME"}
 
 type Local struct {
 	// Jidoka is the program steps run as jidoka. Empty is this process's
 	// own executable.
-	Jidoka string
-	config config.Runner
-	getenv func(string) string
-	// shared is the seat every run takes when steps run as the runner's own
-	// user.
-	shared seat
-	// seats holds a seat for each step user, when runner.yaml names them. A
-	// run takes one and gives it back when it ends.
-	seats chan seat
-	// users are the OS users a step can have run as: the runner's own, which
-	// is nil, and each step user.
-	users []*syscall.Credential
-	// warm keeps the warm workspaces, when runner.yaml asks for them.
+	Jidoka      string
+	config      config.Runner
+	getenv      func(string) string
+	shared      seat
+	seats       chan seat
+	users       []*syscall.Credential
 	warm        *runner.WarmStore
 	credentials *runner.Credentials
 }
 
-// A seat is what a run's steps run with: the OS user they start as and the
-// sandbox that confines them. A nil user is the runner's own, and a nil
-// sandbox runs steps unsandboxed.
+// A nil user is the runner's own, and a nil sandbox runs steps unsandboxed.
 type seat struct {
 	user    *syscall.Credential
 	sandbox *sandbox.Sandbox
 }
 
-// clear returns once no process of the seat's user is left.
 func (s seat) clear() error {
 	if s.user == nil {
 		return nil
@@ -67,14 +55,8 @@ func (s seat) clear() error {
 	return killProcessesOf(s.user)
 }
 
-// NewLocal checks that every variable this runner passes to steps is set, and
-// that it can read every credential it keeps from them.
-// GH_TOKEN is optional: a control plane with a GitHub App sends each run a
-// token of its own. With the sandbox enabled, it refuses to start a runner
-// that cannot sandbox its steps; it never runs them unsandboxed instead.
-// With step_users, it refuses to start unless it can start steps as each of
-// them, and each slot has a user of its own. log is where its egress proxy
-// says what it refused. Close stops the proxy.
+// With the sandbox enabled, NewLocal refuses to start a runner that cannot
+// sandbox its steps. It never runs them unsandboxed instead.
 func NewLocal(runnerConfig config.Runner, log io.Writer) (*Local, error) {
 	local := &Local{config: runnerConfig, getenv: os.Getenv}
 	for _, name := range runnerConfig.Env {
@@ -148,11 +130,9 @@ func (l *Local) serveCredentials(log io.Writer) error {
 	return err
 }
 
-// No run may be going when Close is called.
+// No run may be open when Close is called.
 func (l *Local) Close() { l.credentials.Close() }
 
-// newSandbox makes the sandbox for steps that run as user, or nil when
-// runner.yaml leaves the sandbox off.
 func (l *Local) newSandbox(user *syscall.Credential) (*sandbox.Sandbox, error) {
 	if !l.config.Sandbox.Enabled {
 		return nil, nil
@@ -176,11 +156,9 @@ func (l *Local) newSandbox(user *syscall.Credential) (*sandbox.Sandbox, error) {
 	})
 }
 
-// lookupStepUsers finds the users steps start as: at least one for each slot,
-// each with a UID of its own. Only root can start a process as another user.
 // From root, the kernel clears every capability, so steps keep none. A runner
-// that holds ambient capabilities without being root would pass them on, so
-// it is refused.
+// that holds ambient capabilities without being root would pass them on, so it
+// is refused.
 func lookupStepUsers(names []string, slots int) ([]*syscall.Credential, error) {
 	if len(names) == 0 {
 		return nil, nil
@@ -218,7 +196,6 @@ func lookupStepUsers(names []string, slots int) ([]*syscall.Credential, error) {
 	return users, nil
 }
 
-// WarmStore returns nil when the runner keeps no warm workspaces.
 func (l *Local) WarmStore() *runner.WarmStore { return l.warm }
 
 func (l *Local) KeepsWarmWorkspaces() bool { return l.warm != nil }
@@ -246,7 +223,6 @@ func (l *Local) openCredentials(request runnerv1.RunRequest) (*runner.RunCredent
 func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, credentials *runner.RunCredentials) (runner.WorkspaceOptions, error) {
 	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, AgentToken: credentials.Agent, ReadTokens: credentials.Read, Access: &credentials.Access, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
 	options.Environment = slices.Concat(l.environment(environmentAllowlist), l.environment(l.config.Env), credentials.Environment)
-	// The variables runner.yaml passes on hold the steps' credentials.
 	options.SecretNames = l.config.Env
 	if !l.config.Login.Enabled {
 		return options, nil
@@ -262,17 +238,13 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, crede
 		return options, nil
 	}
 	// Without the sandbox a step runs as this user and can read the whole home
-	// anyway, so it gets the real one, and the identity a tool needs to find
+	// anyway. So it gets the real one, and the identity a tool needs to find
 	// its login.
 	options.Home, options.SharedHome = home, true
 	options.Environment = append(options.Environment, l.environment(loginAllowlist)...)
 	return options, nil
 }
 
-// Execute takes a seat, prepares an empty workspace, runs the steps and
-// removes the workspace and private home, including anything a step wrote
-// there. With step users, no process of the seat's user is left when the
-// steps start or once the run ends.
 func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	failure := func(err error) runner.RunResult {
 		state := runner.StateFailed
@@ -289,7 +261,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		return failure(err)
 	}
 	defer l.giveBack(held)
-	// A crashed runner can have left a process of this user behind, or the
+	// A crashed runner can leave a process of this user behind, or the
 	// last run one that outlived its clear.
 	if err := held.clear(); err != nil {
 		return failure(fmt.Errorf("step_users: %w", err))
@@ -336,7 +308,6 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	if err := confine(held, root, &workspace); err != nil {
 		return failure(err)
 	}
-	// Steps that run as another user own their run, and nothing else.
 	if err := runner.Chown(root, held.user); err != nil {
 		return failure(err)
 	}
@@ -358,10 +329,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	return result
 }
 
-// setup runs a warm workspace's setup in root as held runs a run's steps: in
-// its sandbox and as its user, with none of the run's secrets, nothing of
-// env and no login. No process of the seat's user outlives it. Its processes
-// are the run's, so owners records them with the run's own.
+// The setup gets none of the run's secrets, nothing of env and no login.
 func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord, root string, setup runnerv1.RunRequest) runner.RunResult {
 	defer func() { _ = held.clear() }()
 	failure := func(err error) runner.RunResult {
@@ -397,9 +365,8 @@ func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord
 	return runner.RunSteps(ctx, setup, workspace, root)
 }
 
-// confine gives workspace's steps held's user and sandbox. A step user
-// without the sandbox keeps its temporary files in root, as the sandbox
-// does, since every step user can read /tmp.
+// A step user without the sandbox keeps its temporary files in root, since every
+// step user can read /tmp.
 func confine(held seat, root string, workspace *runner.Workspace) error {
 	workspace.User = held.user
 	if held.sandbox != nil {
@@ -437,9 +404,8 @@ func values(environment []string) []string {
 	return found
 }
 
-// take returns a seat that no running run holds. The runner SDK runs at most
-// one run per slot, and NewLocal refuses fewer step users than slots, so a
-// run finds one free.
+// The runner SDK runs at most one run per slot. NewLocal refuses fewer step
+// users than slots, so a run always finds a free seat.
 func (l *Local) take(ctx context.Context) (seat, error) {
 	if l.seats == nil {
 		return l.shared, nil
@@ -462,11 +428,7 @@ func (l *Local) giveBack(held seat) {
 // minutes in all, which a restart of the control plane is well within.
 var refreshRetries = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second, 40 * time.Second, 42 * time.Second}
 
-// mayStartStep asks for a step's token, and with it whether the step may start.
-// The control plane refuses for good when whoever the job acts for may no longer
-// write to the repository or the run has ended. Any step may push, so one it gives
-// no answer for does not start either. A control plane with no token to give has
-// let the step start.
+// Any step may push, so a step that gets no answer does not start.
 func mayStartStep(ctx context.Context, waits []time.Duration, ask func(context.Context) error) error {
 	for attempt := 0; ; attempt++ {
 		err := ask(ctx)

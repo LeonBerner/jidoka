@@ -47,7 +47,6 @@ func TestCreateJobOnAnIssue(t *testing.T) {
 		t.Fatalf("history = %v", detail.History)
 	}
 
-	// The same key, and the same issue under another key, find the job.
 	for _, key := range []string{"issue-5", "issue-5-again"} {
 		again, err := f.createJob(t, f.token, issueJob(key, 5))
 		if err != nil || again.Created || again.Job.Id != created.Job.Id {
@@ -135,8 +134,6 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 	}
 }
 
-// A job a runner has not taken is QUEUED and one it is running is RUNNING,
-// though the store calls both working.
 func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -361,8 +358,6 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	}
 }
 
-// The bytes a process printed come back as bytes, not as the text a runner
-// sent them as.
 func TestListRunEventsPagesWithTheCursorAndDecodesData(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)

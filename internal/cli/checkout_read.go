@@ -17,27 +17,14 @@ import (
 )
 
 const (
-	// defaultMaxReadClones is how many repositories jidoka checkout --read --all
-	// clones before it refuses, so a very large home does not fill a runner's disk.
 	defaultMaxReadClones = 50
-	// readClonesAtOnce is how many of them it clones at a time.
-	readClonesAtOnce = 4
+	readClonesAtOnce     = 4
 )
 
-// readRepos are the projects a run in their home repository may read, and those
-// left out of them, as the runner tells the step.
 func readRepos() (may, unreadable []string) {
 	return strings.Fields(os.Getenv(runnerv1.ReadReposEnv)), strings.Fields(os.Getenv(runnerv1.UnreadableReposEnv))
 }
 
-// checkoutRead clones the named repositories the run may read, or every one of
-// them when all is set, each to its ReadDirectory at the tip of its default
-// branch without history, and prints the path of each. One that is there
-// already is left as it is.
-//
-// A named repository that cannot be cloned fails the command. With all, the
-// others are still cloned, the missing ones are printed and kept for jidoka
-// agent to tell its agent, and the command fails only when none could be cloned.
 func checkoutRead(ctx context.Context, stdout, stderr io.Writer, names []string, all bool, limit int) error {
 	control := os.Getenv("JIDOKA_DIR")
 	if control == "" {
@@ -108,8 +95,6 @@ func checkoutRead(ctx context.Context, stdout, stderr io.Writer, names []string,
 	return nil
 }
 
-// readableNamed is name as the run's list of repositories it may read has it,
-// or why it is not one of them.
 func readableNamed(name string, may, unreadable []string) (string, error) {
 	repo, err := forge.ParseRepo(name)
 	if err != nil {
@@ -128,8 +113,6 @@ func readableNamed(name string, may, unreadable []string) (string, error) {
 	return "", fmt.Errorf("%s is not a repository this run may read. It may read: %s", repo, strings.Join(may, ", "))
 }
 
-// readFailures is why jidoka checkout --read could not clone each repository it
-// has not cloned since, by name. No file, or one that is no such list, is none.
 func readFailures(control string) (map[string]string, error) {
 	reasons := map[string]string{}
 	body, err := os.ReadFile(filepath.Join(control, runnerv1.ReadFailuresFile))
@@ -160,10 +143,6 @@ func writeReadFailures(control string, reasons map[string]string) error {
 	return os.WriteFile(path, body, 0o600)
 }
 
-// readReposPrompt tells an agent in a home repository of the projects it may
-// read: where each clone is, how to get the others, which could not be cloned
-// and which were left out, so its work can say what it could not see. It is
-// empty for a run with none.
 func readReposPrompt(control string) string {
 	may, unreadable := readRepos()
 	if len(may) == 0 && len(unreadable) == 0 {
@@ -208,9 +187,6 @@ func readReposPrompt(control string) string {
 	return strings.Join(lines, "\n")
 }
 
-// siblingsPrompt tells an agent in a linked job of the other linked jobs of the
-// same work: the repository, title and state of each, and how to read the
-// branch of one whose pull request is open. It is empty for a run with none.
 func siblingsPrompt() string {
 	found := siblings()
 	if len(found) == 0 {
@@ -242,8 +218,6 @@ func firstLine(text string) string {
 	return line
 }
 
-// siblings are the other linked jobs of the run's work, as the runner tells the
-// step. A run with none, or a value that is no such list, has none.
 func siblings() []runnerv1.Sibling {
 	var found []runnerv1.Sibling
 	if json.Unmarshal([]byte(os.Getenv(runnerv1.SiblingsEnv)), &found) != nil {
@@ -252,11 +226,6 @@ func siblings() []runnerv1.Sibling {
 	return found
 }
 
-// checkoutBranch clones branch of name, which must be the branch of a sibling
-// whose pull request is open, to its BranchDirectory without history, and
-// prints the path and then the commit it is at, so the agent can say what it
-// read. One that is there already is kept: a later step sees what the first one
-// read.
 func checkoutBranch(ctx context.Context, stdout io.Writer, name, branch string) error {
 	control := os.Getenv("JIDOKA_DIR")
 	if control == "" {
@@ -283,8 +252,6 @@ func checkoutBranch(ctx context.Context, stdout io.Writer, name, branch string) 
 	return nil
 }
 
-// siblingBranch is the sibling whose branch in repo is branch, or why the run
-// may not clone it.
 func siblingBranch(siblings []runnerv1.Sibling, repo forge.RepoRef, branch string) (runnerv1.Sibling, error) {
 	var open []string
 	for _, sibling := range siblings {

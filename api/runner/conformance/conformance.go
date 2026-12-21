@@ -59,12 +59,9 @@ type check struct {
 	*testing.T
 	plane     *plane
 	heartbeat time.Duration
-	// secret is Options.SecretVariable.
-	secret string
-	// triggers is Options.TriggerSteps.
-	triggers bool
-	// start launches the runner, once the case has set up its plane.
-	start func()
+	secret    string
+	triggers  bool
+	start     func()
 }
 
 var cases = []struct {
@@ -128,8 +125,6 @@ func (c *check) completion(runID string) received {
 	return c.completions(runID)[0]
 }
 
-// acked is when the plane answered a run's completion without asking for it
-// again, or the zero time.
 func (c *check) acked(runID string) time.Time {
 	acks := c.plane.answers(func(a answered) bool {
 		return a.Ack != nil && a.Ack.RunID == runID && a.Ack.Of == runnerv1.AckCompletion && (a.Ack.Error == "" || !a.Ack.Retry)
@@ -151,8 +146,9 @@ func (c *check) readyAfter(runID string) {
 	})
 }
 
-// stages checks a completion has a stage for each step, in order, in the
-// states given: "stages holds one StageResult for each step of the run".
+// stages checks that a completion has a stage for each step, in order, in the
+// states given. The spec says: "stages holds one StageResult for each step of
+// the run".
 func (c *check) stages(completion runnerv1.Completion, steps []runnerv1.Step, states ...string) {
 	c.Helper()
 	var names, got []string
@@ -344,9 +340,9 @@ func cancelOnTheStream(c *check) {
 	c.readyAfter(run.RunID)
 }
 
-// "While a run executes, the runner sends heartbeat for it every 30 seconds",
-// and the control plane "also answers a heartbeat for such a run with
-// cancel". In the fallback, "cancel arrives only in the answer to a
+// "While a run executes, the runner sends heartbeat for it every 30 seconds".
+// The control plane "also answers a heartbeat for such a run with cancel". In
+// the fallback, "cancel arrives only in the answer to a
 // heartbeat".
 func heartbeats(c *check) {
 	run := newRun(step("wait", "sleep 120"))
@@ -416,7 +412,7 @@ func fallback(c *check) {
 	c.readyAfter(run.RunID)
 }
 
-// "A runner whose token the control plane refuses waits the same way": "Each
+// "A runner whose token the control plane refuses waits the same way". "Each
 // wait is a random time between half a step and the whole step. The first
 // step is 2 seconds, and each failed try doubles it", and "the runner makes
 // one try per step, not one per slot." Over eight seconds it tries at least

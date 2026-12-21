@@ -81,10 +81,6 @@ func TestPushHoldsAStepsOwnSecretAndEndsOnTheFindings(t *testing.T) {
 	}
 }
 
-// An agent may write the repository's .git, and jidoka push holds the token
-// that writes, so nothing there runs during the push: not a hook, an
-// fsmonitor or a hook in config. The step's own credential helper still
-// applies.
 func TestPushRunsNothingTheRepositorySets(t *testing.T) {
 	_, remote := pushWorkspace(t, "README.md", "Hello\n")
 	ran := filepath.Join(t.TempDir(), "ran")
@@ -99,7 +95,6 @@ func TestPushRunsNothingTheRepositorySets(t *testing.T) {
 	runGitCLI(t, ".", "config", "hook.leak.event", "pre-push")
 	runGitCLI(t, ".", "config", "hook.leak.command", program+" hook")
 	runGitCLI(t, ".", "config", "core.hooksPath", ".git/hooks")
-	// The step's command-line config, as the runner sets it, must still win.
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "push.default")
 	t.Setenv("GIT_CONFIG_VALUE_0", "current")
@@ -153,7 +148,6 @@ func TestPushRunsThePipelinesScannerWithoutTheForgeToken(t *testing.T) {
 	}
 }
 
-// A policy that cannot be read must not turn into no policy.
 func TestPushFailsOnAPolicyItCannotRead(t *testing.T) {
 	_, remote := pushWorkspace(t, "notes.txt", "hello\n")
 	t.Setenv(runnerv1.PushGuardEnv, "{")

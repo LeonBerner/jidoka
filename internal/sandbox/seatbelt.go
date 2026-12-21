@@ -19,8 +19,6 @@ var baseProfile string
 //go:embed mktemp.sh
 var mktempShim []byte
 
-// seatbelt enforces a Policy on macOS with a Seatbelt profile that denies by
-// default and takes every path as a parameter.
 var seatbelt = backend{
 	launcher:    seatbeltLauncher,
 	systemPaths: seatbeltSystemPaths,
@@ -34,8 +32,6 @@ var seatbelt = backend{
 	watch: watchUnifiedLog,
 }
 
-// seatbeltSystemPaths are the system locations every step may read, with
-// the active developer directory.
 func seatbeltSystemPaths() []string {
 	paths := []string{
 		"/bin", "/sbin", "/usr", "/System", "/Library", "/opt",
@@ -49,9 +45,7 @@ func seatbeltSystemPaths() []string {
 	return paths
 }
 
-// seatbeltCommand runs command under launcher with the policy's profile. The
-// paths reach Seatbelt only as -D parameters, so no path can change the
-// profile.
+// The paths reach Seatbelt only as -D parameters, so no path can change the profile.
 func seatbeltCommand(launcher string, p Policy, command []string) []string {
 	args := []string{launcher, "-p", p.profile(), "-D", "TAG=" + p.Tag}
 	for _, list := range p.lists() {
@@ -64,11 +58,9 @@ func seatbeltCommand(launcher string, p Policy, command []string) []string {
 }
 
 type pathList struct {
-	param string
-	rule  string
-	paths []string
-	// filter matches each path: subpath for it and everything below it,
-	// literal for it alone.
+	param    string
+	rule     string
+	paths    []string
 	filter   string
 	modifier string
 }
@@ -107,9 +99,8 @@ func (p Policy) profile() string {
 	return profile.String()
 }
 
-// seatbeltLauncher applies a trivial profile. It fails when this process
-// cannot sandbox its children, as inside another sandbox: Seatbelt profiles
-// do not nest. Steps run as another user only on Linux, so it ignores user.
+// Seatbelt profiles do not nest, so inside another sandbox the launcher fails. Steps run as another
+// user only on Linux.
 func seatbeltLauncher(*syscall.Credential) (string, error) {
 	output, err := exec.Command(SandboxExec, "-p", "(version 1)(allow default)", "--", "/usr/bin/true").CombinedOutput()
 	if err == nil {
@@ -122,9 +113,8 @@ func seatbeltLauncher(*syscall.Credential) (string, error) {
 	return "", fmt.Errorf("sandbox: %s cannot apply a profile (%s). Seatbelt sandboxes do not nest, so a runner inside one cannot sandbox its steps; start the runner outside any sandbox, or set sandbox.enabled: false in runner.yaml", SandboxExec, reason)
 }
 
-// developerDirectory is the active Xcode or Command Line Tools directory,
-// which /usr/bin/git and the other xcrun shims run from. Xcode loads
-// frameworks from elsewhere in its bundle, so for Xcode it is the whole app.
+// Xcode loads frameworks from elsewhere in its bundle, so for Xcode the developer directory is the
+// whole app.
 func developerDirectory() string {
 	output, err := exec.Command("/usr/bin/xcode-select", "--print-path").Output()
 	if err != nil {

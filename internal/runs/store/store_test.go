@@ -345,9 +345,6 @@ func TestProgressFollowsTheStepAndTheActionItsAgentNamed(t *testing.T) {
 	}
 }
 
-// PostgreSQL refuses text that holds a NUL or is not UTF-8, and a refused
-// batch is sent again for the rest of the run. So whatever bytes an agent
-// prints, and wherever a chunk of them ends, every batch must be stored.
 func TestEveryBatchOfOutputIsStoredWhateverItsBytes(t *testing.T) {
 	const earlier = "▸ Read go.mod\n"
 	for _, test := range []struct {
@@ -536,7 +533,6 @@ func TestLatestCheckpointIsTheLatestRunsAndOnlyAfterAFailure(t *testing.T) {
 	if found, ok := look(); !ok || found.RunID != failed || found.Checkpoint.FailedStep != "test" {
 		t.Fatalf("latest = (%+v, %v)", found, ok)
 	}
-	// A later run that saved no checkpoint hides the earlier one.
 	later := f.running("job-1", "runner-1")
 	if err := f.finish(runstore.Completion{RunID: later, Status: runs.Failed}); err != nil {
 		t.Fatal(err)
@@ -612,7 +608,6 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 	ctx := t.Context()
 	long := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 
-	// ended makes a run of job that ended a long time ago, with every blob.
 	ended := func(job string) string {
 		t.Helper()
 		f.now = long
@@ -639,7 +634,6 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The old runs ended three months ago, and the recent one today.
 	age := 30 * 24 * time.Hour
 	var pruned runstore.Pruned
 	var checkpoints int64
@@ -652,7 +646,6 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		// The owner of the jobs frees what no job resumes from or protects.
 		var free []string
 		for _, c := range expired {
 			if c.JobID != "protected" && c.RunID != resuming {
@@ -779,8 +772,6 @@ func TestEventStepNameReadsStepEvents(t *testing.T) {
 	}
 }
 
-// An eval job reads its original's home repository as the first run that had one
-// did.
 func TestFirstHomeIsTheOldestRunsThatHadOne(t *testing.T) {
 	f := open(t)
 	if home, err := f.store.FirstHome(t.Context(), "job-1"); err != nil || home != (runstore.Home{}) {

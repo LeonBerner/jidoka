@@ -81,8 +81,8 @@ func (s *Step) RawURL(repo forge.RepoRef, commit, path string) string {
 	return fmt.Sprintf("https://github.com/%s/raw/%s/%s", repo.Path(), commit, path)
 }
 
-// stepFailure classifies a gh failure and reads as GitHub's own answer, so a
-// step's log says what GitHub refused and not how gh was called.
+// stepFailure reads as GitHub's own answer, so a step's log says what GitHub
+// refused and not how gh was called.
 func stepFailure(err error) error {
 	classified := classify(err)
 	var failure *ghclient.Error

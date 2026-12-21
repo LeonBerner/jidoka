@@ -9,8 +9,6 @@ function List({ items }: { items: React.ReactNode[] }) {
   return <ul className="flex min-w-0 flex-col gap-1">{items.map((item, index) => <li key={index} className="min-w-0">{item}</li>)}</ul>;
 }
 
-// The route is the run's, so it says so, and every agent step of the run shows
-// the same one. A route.json that is not valid says why.
 export function Route({ route, run }: { route: RunRoute; run: string }) {
   return <div data-route className="flex min-w-0 max-w-(--size-prose) flex-col gap-3">
     <p className="text-sm text-pretty text-text-secondary">

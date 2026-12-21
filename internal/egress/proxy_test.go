@@ -25,8 +25,6 @@ import (
 
 const realKey = "sk-real-0123456789"
 
-// world is a proxy in front of one HTTPS server, which every host name leads
-// to.
 type world struct {
 	proxy   *Proxy
 	address string
@@ -95,7 +93,6 @@ func newWorld(t *testing.T, options Options, answer http.HandlerFunc) world {
 	return made
 }
 
-// The client trusts only the proxy's authority.
 func (w world) client(run *Run) *http.Client {
 	return clientOf(run.Access(w.address))
 }
@@ -166,8 +163,6 @@ func TestABoundHostGetsTheValueWhereverAKeyGoes(t *testing.T) {
 	}
 }
 
-// A host can store and show a path, a body or a parameter such as body, so
-// the value never goes there.
 func TestTheValueGoesNowhereAHostCouldPublishIt(t *testing.T) {
 	credential := key("api.example.test")
 	body := make(chan string, 1)
@@ -226,8 +221,6 @@ func TestARequestCannotNameAnotherHostInItsHostHeader(t *testing.T) {
 	}
 }
 
-// A connection to a host with no credential is never opened: the client sees
-// the host's own certificate, not the proxy's.
 func TestAHostWithNoCredentialIsTunnelledUnread(t *testing.T) {
 	credential := key("api.example.test")
 	w := newWorld(t, Options{}, nil)
@@ -486,8 +479,6 @@ func TestProxyDeniesUnapprovedAndInternalDestinations(t *testing.T) {
 	}
 }
 
-// curl on Debian refuses a certificate whose issuer has its own name, as a
-// self-signed one.
 func TestACertificateIsNotNamedLikeItsIssuer(t *testing.T) {
 	signer, err := newAuthority()
 	if err != nil {

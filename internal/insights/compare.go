@@ -14,47 +14,34 @@ import (
 var ErrNoEval = errors.New("there is no eval")
 
 type EvalTrial struct {
-	Trial int `json:"trial"`
-	// Jobs counts the trial's eval jobs, and Ended those that are no longer
-	// working or waiting, which Succeeded and MergeGateAllows count.
+	Trial           int `json:"trial"`
 	Jobs            int `json:"jobs"`
 	Ended           int `json:"ended"`
 	Succeeded       int `json:"succeeded"`
 	MergeGateAllows int `json:"merge_gate_allows"`
-	// HoldoutCounted counts the eval jobs that ended and replay one of the
-	// eval's HoldoutJobs, and HoldoutPassed those whose held-out tests passed.
-	HoldoutPassed  int `json:"holdout_passed"`
-	HoldoutCounted int `json:"holdout_counted"`
+	HoldoutPassed   int `json:"holdout_passed"`
+	HoldoutCounted  int `json:"holdout_counted"`
 }
 
-// EvalSummary keeps each trial apart, so the noise between trials shows.
 type EvalSummary struct {
-	Hash string `json:"hash"`
-	// Trials holds each trial that has an eval job, by trial number.
+	Hash   string      `json:"hash"`
 	Trials []EvalTrial `json:"trials"`
-	// SpendPerJob is the mean cost of the eval jobs that ended and reported
-	// one, and CostPerAllowedJob what they cost in all for each the merge gate
-	// would allow. Each is nil when there is nothing to divide.
-	SpendPerJob       *float64 `json:"spend_per_job,omitempty"`
-	CostPerAllowedJob *float64 `json:"cost_per_allowed_job,omitempty"`
-	// MedianRunTime is nil when no eval job that ended ran.
-	MedianRunTime *time.Duration `json:"median_run_time,omitempty"`
-	// HoldoutJobs are the jobs compared that at least one of the eval's eval
-	// jobs ran held-out tests for, in order.
-	HoldoutJobs []string `json:"holdout_jobs,omitempty"`
+	// SpendPerJob is a mean over the eval jobs that reported a cost.
+	// CostPerAllowedJob divides the total cost by the jobs that the merge gate
+	// would allow.
+	SpendPerJob       *float64       `json:"spend_per_job,omitempty"`
+	CostPerAllowedJob *float64       `json:"cost_per_allowed_job,omitempty"`
+	MedianRunTime     *time.Duration `json:"median_run_time,omitempty"`
+	HoldoutJobs       []string       `json:"holdout_jobs,omitempty"`
 }
 
 type Judged string
 
 const (
-	// JudgedByMergeGate is how often the merge gate would allow their eval
-	// jobs.
 	JudgedByMergeGate Judged = "merge_gate"
-	// JudgedByHoldout is how often their eval jobs passed the held-out tests.
-	JudgedByHoldout Judged = "holdout"
+	JudgedByHoldout   Judged = "holdout"
 )
 
-// Better is A or B, or empty when they tie.
 type EvalVerdict struct {
 	A      string `json:"a"`
 	B      string `json:"b"`
@@ -62,16 +49,12 @@ type EvalVerdict struct {
 	Better string `json:"better,omitempty"`
 }
 
-// EvalsCompared sets evals side by side over the jobs every one of them
-// replayed, and judges each pair: each eval against every one after it.
 type EvalsCompared struct {
 	JobIDs   []string      `json:"job_ids"`
 	Evals    []EvalSummary `json:"evals"`
 	Verdicts []EvalVerdict `json:"verdicts"`
 }
 
-// CompareEvals compares the evals whose candidate snapshots are hashes, in
-// that order. It fails with ErrNoEval when one has no eval jobs.
 func (in *Insights) CompareEvals(ctx context.Context, hashes []string, readable jobs.Repos) (EvalsCompared, error) {
 	reports, err := in.evals(ctx, hashes, readable)
 	if err != nil {
@@ -155,13 +138,8 @@ func summarize(report EvalReport, ids []string) EvalSummary {
 	return summary
 }
 
-// judge says a is better than b only when a's lowest per-trial rate is above
-// b's highest, and b better than a the other way round. Anything else, an eval
-// with no trial to rate included, is a tie, because the trials of one eval
-// spread that far by chance. The rate is the share of the eval jobs that
-// passed their held-out tests when both evals ran held-out tests for the same
-// jobs, and else the share the merge gate would allow. The rule is fixed here,
-// so every comparison is judged the same way.
+// judge calls a tie unless one eval's lowest per-trial rate is above the
+// other's highest. The trials of one eval spread that far by chance.
 func judge(a, b EvalSummary) EvalVerdict {
 	verdict := EvalVerdict{A: a.Hash, B: b.Hash, By: JudgedByMergeGate}
 	rate := func(trial EvalTrial) evalRate { return evalRate{Count: trial.MergeGateAllows, Of: trial.Ended} }
@@ -183,12 +161,10 @@ func judge(a, b EvalSummary) EvalVerdict {
 
 type evalRate struct{ Count, Of int }
 
-// below compares two rates exactly, by cross-multiplying.
 func (r evalRate) below(other evalRate) bool {
 	return r.Count*other.Of < other.Count*r.Of
 }
 
-// ok is false when no trial has eval jobs to rate.
 func rateRange(trials []EvalTrial, rate func(EvalTrial) evalRate) (low, high evalRate, ok bool) {
 	for _, trial := range trials {
 		current := rate(trial)

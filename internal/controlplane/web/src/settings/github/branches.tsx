@@ -11,8 +11,6 @@ import { branchProblems, protection } from "../integrations";
 
 const shields: Partial<Record<string, LucideIcon>> = { done: ShieldCheck, attention: ShieldOff };
 
-// Each thing set up wrong sits under its repository, with the guide that fixes
-// it.
 export function Branches({ repositories, app }: { repositories: RepositoryAccess[]; app: boolean }) {
   if (!repositories.length) {
     return <EmptyState title="No projects yet" action={<Button asChild><a href="#/settings/projects">Add a repository</a></Button>}>
@@ -44,14 +42,12 @@ function ProtectionBadge({ repo }: { repo: RepositoryAccess }) {
 function Branch({ repo, app }: { repo: RepositoryAccess; app: boolean }) {
   const problems = branchProblems(repo, { app });
   return <TableRow data-branch={repo.repository}>
-    {/* Every cell keeps its first line in a 24px band, 8px from the top, so a
-        row with no problem keeps the default height and the badge stays level
+    {/* Every cell keeps its first line in a 24px band, 8px from the top. So a
+        row with no problem keeps the default height, and the badge stays level
         with the name when problems stack under it. */}
     <TableRowHead className="py-2 align-top font-normal">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex min-h-6 items-center font-medium break-words">{repo.repository}</span>
-        {/* On a phone the branch and its badge sit under the name, so a
-            problem below them has the row's whole width. */}
         <span className="flex flex-wrap items-center gap-2 sm:hidden">
           {repo.defaultBranch && <Code>{repo.defaultBranch}</Code>}
           <ProtectionBadge repo={repo} />

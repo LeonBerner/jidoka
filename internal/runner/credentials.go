@@ -25,8 +25,6 @@ type Credentials struct {
 	configured []config.Credential
 }
 
-// ServeCredentials serves the egress proxy on listener. Steps reach it at
-// address, and reach the hosts in direct without it.
 func ServeCredentials(configured []config.Credential, options egress.Options, listener net.Listener, address, direct string) (*Credentials, error) {
 	proxy, err := egress.New(options)
 	if err != nil {
@@ -39,33 +37,20 @@ func ServeCredentials(configured []config.Credential, options egress.Options, li
 func (c *Credentials) Close() { c.proxy.Close() }
 
 type RunCredentials struct {
-	Access egress.Access
-	// Token stands in for the run's forge token. It is empty for a run that
-	// names no repository.
-	Token string
-	// Agent stands in for the token the run's agents get, which only reads. It
-	// is empty when the run has none.
-	Agent string
-	// Read stands in for the token of each repository in the request's Read, in
-	// its order.
-	Read []string
-	// Environment holds each configured credential's variable, with its
-	// placeholder.
+	Access      egress.Access
+	Token       string
+	Agent       string
+	Read        []string
 	Environment []string
 
-	run *egress.Run
-	mu  sync.Mutex
-	// token is the forge token as it is now, agent the agents' token, read the
-	// token of each repository the run may read, by its name, and seen every
-	// value the run has had.
+	run   *egress.Run
+	mu    sync.Mutex
 	token string
 	agent string
 	read  map[string]string
 	seen  []string
 }
 
-// forgeHosts are the hosts a token for repo is bound to, and whether its forge is
-// reached over plain HTTP.
 func forgeHosts(repo forge.RepoRef, endpoint forge.Endpoint) (hosts []string, plain bool, err error) {
 	hosts = forge.StepHosts(repo.Host)
 	if endpoint.APIURL == "" {
@@ -83,10 +68,6 @@ func forgeHosts(repo forge.RepoRef, endpoint forge.Endpoint) (hosts []string, pl
 	return append(hosts, net.JoinHostPort(strings.ToLower(parsed.Hostname()), port)), plain, nil
 }
 
-// TokenHosts are the hosts a run's forge token is bound to, nil for a run
-// that names no repository, and those the token of each repository in
-// request.Read is bound to, in its order. plain says whether a forge of the
-// run is reached over plain HTTP.
 func TokenHosts(request runnerv1.RunRequest) (token []string, read [][]string, plain bool, err error) {
 	if request.Repository != "" {
 		repo, err := forge.ParseRepo(request.Repository)
@@ -111,18 +92,12 @@ func TokenHosts(request runnerv1.RunRequest) (token []string, read [][]string, p
 	return token, read, plain, nil
 }
 
-// ReadsWithFallback reports whether the runner's own GH_TOKEN stands in for
-// the token of a repository the run may read, when it came without one: only
-// on GitHub.
 func ReadsWithFallback(each runnerv1.ReadRepository) bool {
 	repo, err := forge.ParseRepo(each.Repository)
 	return err == nil && readEndpoint(each, repo).Kind == forge.KindGitHub
 }
 
-// Open gives a run placeholders for the configured credentials and for its
-// tokens, as RunTokens gives them: its forge token, its agents' token when it
-// has one, and one for each repository in request.Read. Each has a placeholder
-// of its own, even when they go to the same host. Close ends their use.
+// Each token has a placeholder of its own, even when two go to the same host.
 func (c *Credentials) Open(request runnerv1.RunRequest, tokens Tokens) (*RunCredentials, error) {
 	opened := &RunCredentials{read: map[string]string{}}
 	var credentials []egress.Credential
@@ -136,7 +111,6 @@ func (c *Credentials) Open(request runnerv1.RunRequest, tokens Tokens) (*RunCred
 			return value, err
 		}})
 		opened.Environment = append(opened.Environment, each.Name+"="+placeholder)
-		// A value is masked from the run's first line on.
 		if value, err := each.Value(); err == nil {
 			opened.see(value)
 		}
@@ -178,8 +152,6 @@ func (c *Credentials) Open(request runnerv1.RunRequest, tokens Tokens) (*RunCred
 	return opened, nil
 }
 
-// OpenWithout gives a run the proxy and no credential, such as the setup of a
-// warm workspace.
 func (c *Credentials) OpenWithout() *RunCredentials {
 	opened := &RunCredentials{run: c.proxy.Open(nil)}
 	opened.Access = opened.run.Access(c.address)
@@ -189,7 +161,6 @@ func (c *Credentials) OpenWithout() *RunCredentials {
 
 func (c *RunCredentials) Close() { c.run.Close() }
 
-// The new token applies from the run's next request on.
 func (c *RunCredentials) SetToken(token string) {
 	c.see(token)
 	c.mu.Lock()
@@ -211,8 +182,6 @@ func (c *RunCredentials) setRead(repository, token string) {
 	c.read[repository] = token
 }
 
-// Refresh asks for new forge tokens. The run keeps each it has when there is
-// no new one to get, which may still be valid, and the error says why.
 func (c *RunCredentials) Refresh(ctx context.Context, ask func(context.Context) (runnerv1.RefreshedToken, error)) error {
 	fresh, err := ask(ctx)
 	if err != nil {
@@ -248,8 +217,6 @@ func (c *RunCredentials) see(value string) {
 	}
 }
 
-// Secrets are the values the run's credentials have had, which its output and
-// report never show.
 func (c *RunCredentials) Secrets() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()

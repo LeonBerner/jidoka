@@ -2,8 +2,6 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { mergeGateRisk } from "./jobs";
 
-// Low and medium need no one, so they are neutral; high holds the merge for a
-// person, so it is attention.
 export function RiskBadge({ job }: { job: Job | undefined }) {
   const risk = mergeGateRisk(job);
   if (!risk) return null;

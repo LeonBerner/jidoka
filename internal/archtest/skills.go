@@ -7,18 +7,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// skillsRoot is the folder that holds our own skills. Every factory gets a copy,
-// so nothing in it may lean on a file outside it. Jidoka's own rules go in the
-// factory overlay.
 const skillsRoot = "skills"
 
-// jidokaOnly are the strings that tie a skill to Jidoka: its environment
-// variables and its factory.
 var jidokaOnly = []string{"JIDOKA_", "factory/"}
 
-// checkSkills reports what stops a skill under skills/ from working on its own
-// in any harness: a mention of Jidoka, and what factory.CheckSkills finds,
-// which a factory checks too when it loads.
 func checkSkills(files map[string][]byte) []string {
 	var problems []string
 	skills := map[string]string{}

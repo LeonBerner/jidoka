@@ -105,8 +105,6 @@ func TestReceiveAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
 	})
 }
 
-// keeping is a runner that passes its steps one key of the Secret and keeps
-// another from them.
 func keeping() Connector {
 	return Connector{Config: configuration(), Env: []string{"NPM_TOKEN"}, Credentials: []config.Credential{{Name: "ANTHROPIC_API_KEY", Hosts: []string{"api.anthropic.com", "gateway.example.com"}}}}
 }
@@ -139,8 +137,6 @@ func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {
 	}
 }
 
-// A proxy installed before runner.yaml changed would send a new credential's
-// placeholder as it is, and still fill in a removed one, so no run starts.
 func TestAProxyWithOtherCredentialsStopsTheRun(t *testing.T) {
 	installed := func(c Connector) map[string]any {
 		var deployment map[string]any
@@ -231,14 +227,11 @@ func TestInstallAllowsTheHostsOfEachForge(t *testing.T) {
 	}
 }
 
-// fakeEgress is the cluster's egress proxy, which holds the Secret's GH_TOKEN
-// and a model key, and the runs registered with it.
 type fakeEgress struct {
 	proxy         *egress.Proxy
 	registrations []egress.Registration
 	ended         []string
-	// lost has the proxy forget every run, as a restart does.
-	lost bool
+	lost          bool
 }
 
 func (f *fakeEgress) answer(line string, input io.Reader) ([]byte, error) {
@@ -274,7 +267,6 @@ func (f *fakeEgress) answer(line string, input io.Reader) ([]byte, error) {
 	return nil, nil
 }
 
-// open is the number of runs the proxy holds.
 func (f *fakeEgress) open() int {
 	return len(f.registrations) - len(f.ended)
 }
@@ -425,10 +417,6 @@ func TestMissingSecretSaysWhatToCreate(t *testing.T) {
 	}
 }
 
-// The runner registers a run's tokens and keys with the egress proxy before
-// its Job starts, and removes them once the Job is gone. The Pod gets
-// placeholders and the password that picks them, and no container gets a
-// token.
 func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 	deleted := false
 	c := keeping()
@@ -507,8 +495,6 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 	}
 }
 
-// A proxy that restarts loses its runs and its certificate, so a run that
-// fails after it says why.
 func TestARunTheProxyLostSaysSo(t *testing.T) {
 	for _, succeeds := range []bool{true, false} {
 		deleted := false
@@ -551,8 +537,6 @@ func TestTheCloneReadsItsAccessAndRemovesIt(t *testing.T) {
 	}
 }
 
-// A pod keeps the GitHub App token it started with, so a run that could
-// outlast it is refused before a Job exists, not an hour in.
 func TestARunLongerThanItsAppTokenStartsNothing(t *testing.T) {
 	c := Connector{Config: configuration()}
 	deleted := false
@@ -575,16 +559,12 @@ func TestARunLongerThanItsAppTokenStartsNothing(t *testing.T) {
 	if created {
 		t.Fatal("a Job was created")
 	}
-	// Without a run token the Secret's GH_TOKEN applies, and it has no such limit.
 	request.ForgeToken = ""
 	if result := c.Execute(t.Context(), request, t.TempDir()); result.State != runner.StateSucceeded {
 		t.Fatalf("without a run token: result = %+v", result)
 	}
 }
 
-// A step can write into its own event log. Only the event that follows the
-// last one kept reaches the spool, since the control plane refuses a gap for
-// good and the runner SDK stops at a line that is not JSON.
 func TestOnlyTheNextEventReachesTheSpool(t *testing.T) {
 	first := "{\"sequence\":1,\"type\":\"step.started\",\"message\":\"name=build\"}\n"
 	second := "{\"sequence\":2,\"type\":\"step.started\",\"message\":\"name=test\"}\n"
@@ -631,13 +611,11 @@ func TestEventTailerIgnoresTransientErrorsAndRespectsMaxLog(t *testing.T) {
 		waits++
 		switch waits {
 		case 1:
-			// events.jsonl does not exist yet
 			return errors.New("still running")
 		case 2:
 			remoteContent = line1
 			return errors.New("still running")
 		case 3:
-			// transient exec error on tail
 			return errors.New("still running")
 		default:
 			remoteContent = line1 + line2
@@ -772,7 +750,6 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 					t.Fatalf("command error = %v, want runner.ErrOutputLimit", err)
 				}
 
-				// Reset call log and verify eventTailer stops after one overflow.
 				if err := os.WriteFile(callLog, nil, 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -793,8 +770,6 @@ func TestEventTailerStopsWhenRemoteExceedsLimit(t *testing.T) {
 	})
 }
 
-// A Secret without a key that env names leaves the container waiting for good,
-// so the run says so instead of running into its timeout.
 func TestAMissingKeyInTheSecretEndsTheRun(t *testing.T) {
 	c := keeping()
 	c.run = func(context.Context, io.Reader, int, ...string) ([]byte, error) {

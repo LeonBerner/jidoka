@@ -11,8 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// permissionFresh is how long a permission stands. Forgejo cannot say that an
-// answer is unchanged.
+// Forgejo cannot say that an answer is unchanged.
 const permissionFresh = 5 * time.Minute
 
 // team is a team with access to a repository. Units are none, read, write, admin
@@ -172,7 +171,6 @@ func hidden(err error) bool {
 	return status(err) == http.StatusForbidden || status(err) == http.StatusNotFound
 }
 
-// status is the HTTP status Forgejo failed a request with, or 0.
 func status(err error) int {
 	var failure *apiError
 	if errors.As(err, &failure) {

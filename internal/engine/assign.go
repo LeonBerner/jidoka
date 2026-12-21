@@ -13,40 +13,23 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// Assign gives the runner the oldest queued run it can take, as its hello
-// describes it. It returns nil when there is no work.
 func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
 	var assigned *runnerv1.RunRequest
 	_, err := e.AssignMany(ctx, runnerName, hello, 1, func(request *runnerv1.RunRequest) { assigned = request })
 	return assigned, err
 }
 
-// requestBuilders is how many of one claim's run requests are built at once.
-// Each reads the database a few times, so a runner given many runs at once
-// does not wait for them one after another.
 const requestBuilders = 4
 
-// resolved is the config a claimed run runs with, and why it is not its own
-// snapshot's, if it is not.
 type resolved struct {
 	cfg      *runConfig
 	fallback error
 }
 
-// AssignMany gives the runner up to most of the oldest queued runs it can
-// take, as its hello describes it, claimed in one transaction. It returns none
-// when there is no work, and may give fewer than most while more are queued.
-// It gives each run to give as soon as its request is built, one call at a
-// time, and returns how many it gave. It gives every run it claimed and could
-// hand over even when it also returns an error, so a claimed run is never left
-// to its lease.
-//
-// Every runner only claims jobs whose effective runs_on labels it advertises
-// (an empty runs_on matches any runner), and whose pipeline needs no more
-// isolation than it gives. A probed runner, one that said which harnesses it
-// has, also gets only jobs whose pipeline's agents it can run.
+// AssignMany calls give for every run that it claimed and could hand over, also
+// when it returns an error. So no claimed run waits for its lease to end. It
+// calls give for one run at a time.
 func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runnerv1.Hello, most int, give func(*runnerv1.RunRequest)) (int, error) {
-	// Many queued runs share a snapshot, so each is resolved once per call.
 	memo := map[string]resolved{}
 	resolve := func(run runstore.Run) resolved {
 		found, ok := memo[run.FactorySnapshot]
@@ -102,8 +85,6 @@ func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runner
 	return given, errors.Join(failures...)
 }
 
-// runRequest is what the runner needs to carry out claim's run, or nil when
-// the run is refused: the run then fails, and so its job, saying why.
 func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed resolved, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
 	cfg := claimed.cfg
 	if reason := e.startRefusal(ctx, claim.Job); reason != "" {

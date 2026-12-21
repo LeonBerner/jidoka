@@ -11,20 +11,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// PushGuard is what jidoka push checks a pipeline's changes against, as its
-// push_guard: block says after extends. What the block leaves out is nil, and
-// Policy fills it with the default.
+// A nil list in PushGuard takes the default from Policy. An empty one does not.
 type PushGuard struct {
-	// Protect replaces the default list of protected paths, and Allow takes
-	// paths off whichever list applies.
 	Protect, Allow []string
 	MaxFiles       *int
 	MaxBytes       *int64
 	Scanner        *string
 }
 
-// over is g with what it leaves out taken from base, as a pipeline that
-// extends base inherits it.
 func (g PushGuard) over(base PushGuard) PushGuard {
 	if g.Protect == nil {
 		g.Protect = base.Protect
@@ -98,8 +92,6 @@ func parsePushGuard(written pushGuardYAML) (PushGuard, error) {
 	return guard, nil
 }
 
-// checkPathPattern refuses a pattern that git would refuse, which would fail
-// every push, or that can match no path, which would protect nothing.
 func checkPathPattern(pattern string) error {
 	if strings.TrimSpace(pattern) == "" || strings.ContainsRune(pattern, '\x00') {
 		return errors.New("is not a path pattern")

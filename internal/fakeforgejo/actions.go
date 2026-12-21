@@ -30,7 +30,6 @@ func (s *Server) listRuns(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	writeJSON(w, http.StatusOK, map[string]any{"workflow_runs": runs, "total_count": len(runs)})
 }
 
-// listRunJobs answers every job at once, as Forgejo does.
 func (s *Server) listRunJobs(w http.ResponseWriter, r *http.Request, repo *Repo) {
 	for _, run := range repo.Runs {
 		if s.NoJobLogs || r.PathValue("id") != strconv.FormatInt(run.ID, 10) {

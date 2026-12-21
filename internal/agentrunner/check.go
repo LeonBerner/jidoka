@@ -18,15 +18,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// checkStep proves a step can reach the repository on its forge with the
-// runner's token. ParseRepo allows no quote in a host or path, so the clone
-// URL is safe inside single quotes.
+// ParseRepo allows no quote in a host or path, so the clone URL is safe inside
+// single quotes.
 func checkStep(repo forge.RepoRef) string {
 	return "git ls-remote '" + repo.CloneURL() + "' HEAD > /dev/null"
 }
 
-// checkJob is the job of the run Check makes up. The control plane knows no such
-// job, and its own IDs never look like this.
 const checkJob = "check"
 
 func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, repository string, output io.Writer) error {
@@ -80,8 +77,6 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 	return nil
 }
 
-// warmStore returns nil when executor keeps no warm workspaces on this
-// machine's disk.
 func warmStore(executor Executor) *runner.WarmStore {
 	if keeper, ok := executor.(interface{ WarmStore() *runner.WarmStore }); ok {
 		return keeper.WarmStore()

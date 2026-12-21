@@ -15,11 +15,8 @@ type Querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// SQL returns a Querier on db's pool, for the statements a test uses to set up
-// or check a table directly. On PostgreSQL it rewrites each '?' to $1, $2, and
-// so on, so a statement may not hold a '?' that is not a parameter. Production
-// code runs only the statements sqlc generated for each engine, so it never
-// does this.
+// On PostgreSQL it rewrites each '?' to $1, $2 and so on, so a statement may not
+// hold a '?' that is not a parameter.
 func SQL(db *database.DB) Querier {
 	return querier{pool: db.Pool(), postgres: db.Engine() == database.Postgres}
 }

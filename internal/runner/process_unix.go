@@ -16,9 +16,8 @@ import (
 	"time"
 )
 
-// configureProcess starts cmd in a process group of its own, as user. A nil
-// user is the runner's own. From root to any other user, the kernel clears
-// every capability, so a step keeps none of the runner's.
+// From root to any other user, the kernel clears every capability, so a step
+// keeps none of the runner's.
 func configureProcess(cmd *exec.Cmd, user *syscall.Credential) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: user}
 }
@@ -27,9 +26,7 @@ func configureProcess(cmd *exec.Cmd, user *syscall.Credential) {
 // on the machine when they share its CPUs. Without contention it changes nothing.
 const stepNiceness = 10
 
-// lowerPriority sets the niceness of the step's process group just after it
-// starts, because SysProcAttr has no field for it. What the step forks later
-// inherits it.
+// SysProcAttr has no field for the niceness, so it is set just after the start.
 func lowerPriority(process *os.Process) error {
 	if err := syscall.Setpriority(syscall.PRIO_PGRP, process.Pid, stepNiceness); err != nil {
 		return fmt.Errorf("set niceness %d: %w", stepNiceness, err)
@@ -81,8 +78,8 @@ func ignorableProcessTreeTerminationError(err error, probeProcessGroup func() er
 	if runtime.GOOS != "darwin" || !errors.Is(err, syscall.EPERM) {
 		return false
 	}
-	// Darwin can briefly return EPERM while an exited group is being reaped.
-	// Only ignore it once a probe confirms the group is gone; an accessible or
+	// Darwin can briefly return EPERM during the reap of an exited group.
+	// Only ignore it once a probe confirms the group is gone. An accessible or
 	// persistently inaccessible group must still report the cleanup failure.
 	for attempt := 0; attempt < 6; attempt++ {
 		probeErr := probeProcessGroup()
@@ -113,8 +110,7 @@ func terminatedExitCode() int {
 
 type processEntry struct{ pid, parent, group int }
 
-// ps is available on both supported Unix hosts. Bound the scan so an unhealthy
-// host cannot hang cancellation.
+// The scan is bounded so an unhealthy host cannot hang cancellation.
 func processTable() ([]processEntry, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -141,8 +137,7 @@ func processTable() ([]processEntry, error) {
 	return table, nil
 }
 
-// processDescendants lists the processes below root. Only processes connected
-// to it by PPID are selected; names and command lines never confer ownership.
+// Names and command lines never confer ownership: only the PPID does.
 func processDescendants(root int) ([]int, error) {
 	table, err := processTable()
 	if err != nil {
@@ -151,8 +146,6 @@ func processDescendants(root int) ([]int, error) {
 	return descendantsIn(table, root), nil
 }
 
-// descendantsIn lists the processes of table below roots, without the roots,
-// each parent before its children.
 func descendantsIn(table []processEntry, roots ...int) []int {
 	children := map[int][]int{}
 	for _, entry := range table {
@@ -179,12 +172,10 @@ func descendantsIn(table []processEntry, roots ...int) []int {
 	return result
 }
 
-// killFamilies kills owned, the rest of their process groups and everything
-// below those. ps on macOS hides the environment of system programs such as
-// the shell that runs a step, so the marked processes alone would leave that
-// shell to run the rest of its script. A step leads a group of its own, so
-// its group holds nothing else; the runner's own group is left alone. It
-// returns why a kill failed apart from why the processes could not be listed.
+// ps on macOS hides the environment of system programs, such as the shell that
+// runs a step. So the marked processes alone would leave that shell to run the
+// rest of its script, and killFamilies kills their whole groups. A step leads a
+// group of its own, so its group holds nothing else.
 func killFamilies(owned []int) (killErr, scanErr error) {
 	table, err := processTable()
 	if err != nil {
@@ -214,16 +205,11 @@ func killFamilies(owned []int) (killErr, scanErr error) {
 	return killErr, nil
 }
 
-// ownerVariable carries a step's owner marker to every process it starts.
 const ownerVariable = "JIDOKA_PROCESS_OWNER"
 
-// ownedProcesses lists the processes other than this one that carry one of
-// markers. A random per-execution marker is inherited by tools even after their
-// parent exits. Do not log ps output: it contains process environments. This is
-// cleanup ownership, not a sandbox; tools can deliberately remove inherited
-// variables.
-// ps runs as the step's user: a root runner without CAP_SYS_PTRACE cannot read
-// another user's environments, so it would miss every detached process.
+// Do not log ps output: it holds process environments. ps runs as the step's
+// user, since a root runner without CAP_SYS_PTRACE cannot read the environments
+// of another user.
 func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -253,8 +239,6 @@ func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, e
 	return result, nil
 }
 
-// signalProcessGroup sends sig to the command's process group, so a shell
-// step's children get it too.
 func signalProcessGroup(process *os.Process, sig syscall.Signal) error {
 	if process == nil {
 		return nil

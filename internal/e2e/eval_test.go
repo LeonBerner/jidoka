@@ -16,15 +16,11 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-// changingClaude is claudeScript with an agent whose commit changes a file, so the change has a size.
 func changingClaude(output string) string {
 	return strings.Replace(claudeScript(output), "git commit --quiet --allow-empty -m 'use postgres'",
 		"echo postgres >> database.txt && git add database.txt && git commit --quiet -m 'use postgres'", 1)
 }
 
-// historyClaude is changingClaude with an implement step that first records, in files named after
-// its job, what its workspace lets it see: its environment, every ref, every commit a ref or a
-// reflog reaches, every object, and whether it has the commit in the output directory's later file.
 func historyClaude(output string) string {
 	return strings.Replace(changingClaude(output), "env > "+output+"/env\n", "env > "+output+"/env\n"+`job=$JIDOKA_JOB_ID
 env > `+output+`/env-$job
@@ -53,10 +49,6 @@ func (s *system) jidokaCLI(t *testing.T, args ...string) string {
 	return string(output)
 }
 
-// An eval replays a merged job with the factory on disk, from the commit the job started from.
-// Its pull request is closed with its branch deleted, never merged, even though auto-merge is on
-// and the merge gate approves. Its agent sees no history after that commit, though the original's
-// change has landed on main since, and it holds no forge token to fetch it with.
 func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	s := startWith(t, options{claude: historyClaude})
 	base := git(t, t.TempDir(), "ls-remote", s.remote, "refs/heads/main")[:40]
@@ -65,7 +57,6 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 1 {
 		t.Fatalf("merged = %v, want the original's pull request", merged)
 	}
-	// The original's change lands on main and gets a tag, and its branch stays, as on a forge.
 	here := t.TempDir()
 	later := git(t, here, "--git-dir", s.remote, "rev-parse", "refs/heads/"+done.Branch())
 	git(t, here, "--git-dir", s.remote, "update-ref", "refs/heads/main", later)
@@ -92,8 +83,6 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	if replay.BaseSHA != base || replay.ReplayOf != original.Id {
 		t.Fatalf("eval job = %+v, want it to start from %s", replay, base)
 	}
-	// The eval job's agent has base and the history before it, and nothing later: no ref, reflog
-	// or unreachable object holds the original's change, and main and origin/HEAD are at base.
 	if reaches := s.read(t, "reaches-later-"+replay.ID); reaches != "no\n" {
 		t.Errorf("the eval job's agent has %s, a commit after its base", later)
 	}
@@ -112,7 +101,6 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	if refs := sortedLines(s.read(t, "refs-"+replay.ID)); !slices.Equal(refs, wantRefs) {
 		t.Errorf("the eval job's agent has the refs %q, want %q", refs, wantRefs)
 	}
-	// Nor can it fetch what is later: it holds no forge token. The original's agent held one.
 	for _, variable := range forgeauth.TokenVariables {
 		if env := "\n" + s.read(t, "env-"+replay.ID); strings.Contains(env, "\n"+variable+"=") {
 			t.Errorf("the eval job's agent has %s", variable)
@@ -121,8 +109,6 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 			t.Errorf("the original's agent has no %s", variable)
 		}
 	}
-	// The eval job's pull request says nothing of how its agent worked, so
-	// the merge gate cannot tell which factory made it. The original's does.
 	if body := s.github.PRBody(done.PRNumber); !strings.Contains(body, "## Route") {
 		t.Fatalf("the original's pull request has no route:\n%s", body)
 	}
@@ -167,9 +153,6 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	}
 }
 
-// fixingClaude is claudeScript with an agent whose commit fixes calc.txt and
-// adds calc.test.sh, a test of the fix, unless its prompt carries SKIP THE FIX,
-// when it changes notes.txt instead.
 func fixingClaude(output string) string {
 	return strings.Replace(claudeScript(output), "git commit --quiet --allow-empty -m 'use postgres'", `case "$*" in
 *"SKIP THE FIX"*) echo note >> notes.txt && git add notes.txt;;
@@ -178,9 +161,6 @@ esac
 git commit --quiet -m 'use postgres'`, 1)
 }
 
-// heldOutCandidate writes the shipped factory to a new folder with the
-// held-out tests at the end of its merge gate run, as measure_router.py
-// --holdout-command does, and with marker in the implement agent's prompt.
 func heldOutCandidate(t *testing.T, marker string) string {
 	t.Helper()
 	candidate := filepath.Join(t.TempDir(), "factory")
@@ -195,10 +175,6 @@ func heldOutCandidate(t *testing.T, marker string) string {
 	return candidate
 }
 
-// An eval job's merge gate run runs the tests the replayed job's merged pull
-// request added on the eval job's work: they pass for a replay that makes the
-// same fix and fail for one that does not, and the comparison judges the two
-// evals by them.
 func TestAnEvalJobRunsTheHeldOutTestsOfTheJobItReplays(t *testing.T) {
 	s := startWith(t, options{claude: fixingClaude})
 	original := s.createPromptJob(t, "api:held-out-original", "default", "Fix calc\n\nTHE REQUEST")
@@ -241,8 +217,6 @@ func TestAnEvalJobRunsTheHeldOutTestsOfTheJobItReplays(t *testing.T) {
 	if want := "fixed vs skipped: fixed is better on held-out tests. Held-out tests pass a trial 100% against 0%"; !strings.Contains(compared, want) {
 		t.Fatalf("the comparison lacks %q:\n%s", want, compared)
 	}
-	// Only the merge gate run learns which pull request holds the tests; the
-	// agent the eval tries does not.
 	if environment := s.read(t, "env"); strings.Contains(environment, "JIDOKA_REPLAY_PR") || !strings.Contains(environment, "JIDOKA_BASE_SHA") {
 		t.Fatalf("the eval job's agent ran with:\n%s", environment)
 	}

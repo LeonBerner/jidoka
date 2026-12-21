@@ -29,14 +29,13 @@ service RunnerService {
   }
 }
 
-// ListRunnersRequest has no fields.
 message ListRunnersRequest {}
 
 // ListRunnersResponse is the fleet as of now.
 message ListRunnersResponse {
   // runners lists every runner by name.
   repeated Runner runners = 1;
-  // queue is the runs no runner has taken yet.
+  // queue is the runs that no runner took yet.
   RunQueue queue = 2;
 }
 
@@ -56,13 +55,13 @@ message Runner {
   // labels are the host labels the runner advertises in runner.yaml, such as
   // "macos" or "gpu".
   repeated string labels = 4;
-  // probed is true when the runner looked up its harnesses, so a list with no
+  // probed is true when the runner looked up its harnesses. Then a list with no
   // agent harness means it has none, not that it did not say.
   bool probed = 5;
   // slots is how many runs the runner takes at once.
   int32 slots = 6;
   // last_contact is when the runner last asked for work or sent a heartbeat. A
-  // runner that has not made contact for 90 seconds is offline.
+  // runner that made no contact for 90 seconds is offline.
   google.protobuf.Timestamp last_contact = 7;
   // jobs are the runs the runner holds now, but for those in hidden_jobs.
   repeated RunnerJob jobs = 8;
@@ -93,16 +92,14 @@ enum Isolation {
   ISOLATION_MICROVM = 5;
 }
 
-// RunnerJob is one run a runner is doing, with the step it is on and the last
+// RunnerJob is one run that a runner holds, with the step it is on and the last
 // action that step's agent named.
 message RunnerJob {
-  // run_id identifies the run.
   string run_id = 1;
   // job_id identifies the job the run belongs to.
   string job_id = 2;
   // title is the job's title.
   string title = 3;
-  // started_at is when the run started.
   google.protobuf.Timestamp started_at = 4;
   // step is the step the run is on. It is empty before the first step starts.
   string step = 5;
@@ -145,7 +142,7 @@ message AgentRef {
   string advisor = 5;
 }
 
-// RunQueue is the runs no runner has taken yet.
+// RunQueue is the runs that no runner took yet.
 message RunQueue {
   // waiting is how many runs are queued.
   int32 waiting = 1;

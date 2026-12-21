@@ -58,9 +58,6 @@ func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Re
 	return connect.NewResponse(&jidokav1.CreateAutomationResponse{Automation: saved}), nil
 }
 
-// maySaveAutomation checks that the caller may have the automation write to its
-// repository, and makes it act for them from now on. Each scheduled start checks
-// them again.
 func (s *Server) maySaveAutomation(ctx context.Context, automation *factory.SavedAutomation) error {
 	actsFor, err := s.actsFor(ctx)
 	if err != nil {
@@ -70,10 +67,8 @@ func (s *Server) maySaveAutomation(ctx context.Context, automation *factory.Save
 	return s.access.Check(ctx, access.Request{ActsFor: actsFor, Repo: automation.Repo, Action: "save an automation that works", Target: automation.Name})
 }
 
-// checkAutomation checks that the caller may read the repository the automation
-// works in now. Whoever may not is told that there is no such automation. That is
-// enough to move it to another repository, as it is to delete it: Jidoka then does
-// less in the one it leaves.
+// A caller who may not read the repository is told that there is no such
+// automation.
 func (s *Server) checkAutomation(ctx context.Context, name, action string) error {
 	automation, err := s.schedule.Automation(ctx, name)
 	if err != nil {
@@ -174,9 +169,6 @@ func invalidArgument(format string, args ...any) error {
 	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
 }
 
-// connectedRepo is the spelling the connected repository has, which the
-// request may have written in other letter case. It fails with
-// INVALID_ARGUMENT for a repository that is not connected.
 func (s *Server) connectedRepo(ctx context.Context, repo string) (string, error) {
 	connected, err := s.intake.Connected(ctx)
 	if err != nil {
@@ -199,7 +191,6 @@ func (s *Server) loadedPipeline(name string) (factory.Pipeline, error) {
 	return factory.Pipeline{}, invalidArgument("pipeline %q does not exist", name)
 }
 
-// Every fault is INVALID_ARGUMENT.
 func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jidokav1.AutomationSpec) (factory.SavedAutomation, error) {
 	name = strings.TrimSpace(name)
 	if !factory.ValidName(name) {
@@ -282,7 +273,6 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	}, nil
 }
 
-// overrideOf reads the override a request or an automation sets.
 func overrideOf(message interface {
 	GetHarness() string
 	GetModel() string
@@ -292,7 +282,6 @@ func overrideOf(message interface {
 	return harness.TrimOverride(harness.Override{Harness: message.GetHarness(), Model: message.GetModel(), Effort: message.GetEffort(), Advisor: message.GetAdvisor()})
 }
 
-// A field the request leaves unset is not an override.
 func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRequest) (sources.RunOverrides, error) {
 	var overrides sources.RunOverrides
 	if msg.Prompt != nil {
@@ -352,8 +341,6 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 	return overrides, nil
 }
 
-// automationMessages leaves out the automations of repositories the caller may not
-// read.
 func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation, error) {
 	statuses, err := s.schedule.Status(ctx)
 	if err != nil {
@@ -413,7 +400,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			CreatedBy: logins[status.CreatedBy],
 			Paused:    status.Paused,
 		}
-		// The automation may have moved here from a repository they may not read.
+		// The automation may be one that moved here from a repository they may not read.
 		if last := status.LastJob; last != nil && readable.Has(last.Job.Repo) {
 			job := s.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), members)
 			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}

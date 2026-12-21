@@ -20,9 +20,10 @@ service TokenService {
   }
 
   // CreateToken makes a token and returns its plaintext once. It fails with
-  // ALREADY_EXISTS when an active token has the name, and with INVALID_ARGUMENT
-  // for a name that is empty or has a "/", for an operator token with no scope,
-  // and for a runner token with one.
+  // ALREADY_EXISTS when an active token has the name. It fails with
+  // INVALID_ARGUMENT for a name that is empty or has a "/". It also fails with
+  // INVALID_ARGUMENT for an operator token with no scope, and for a runner
+  // token with one.
   rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
@@ -74,7 +75,6 @@ enum TokenScope {
   TOKEN_SCOPE_FULL = 3;
 }
 
-// ListTokensRequest has no fields.
 message ListTokensRequest {}
 
 // ListTokensResponse is every token.
@@ -93,7 +93,6 @@ message Token {
   TokenScope scope = 3;
   // prefix is the first characters of the secret, to tell tokens apart.
   string prefix = 4;
-  // created_at is when the token was made.
   google.protobuf.Timestamp created_at = 5;
   // last_used_at is when the token last made a call. It is unset until it does.
   google.protobuf.Timestamp last_used_at = 6;

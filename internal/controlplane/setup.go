@@ -142,7 +142,6 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 	return setup, nil
 }
 
-// A reload keeps telemetry.otlp_endpoint as the control plane started with it.
 func (s *Server) tracesCheck() *jidokav1.SetupCheck {
 	on := s.state().config.Telemetry.OTLPEndpoint != ""
 	check := &jidokav1.SetupCheck{Name: "OpenTelemetry", Ok: on}
@@ -156,7 +155,6 @@ func (s *Server) tracesCheck() *jidokav1.SetupCheck {
 	return check
 }
 
-// Each check says whether a Forgejo's token signs in as its handle.
 func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	st := s.state()
 	checks := make([]*jidokav1.SetupCheck, len(st.config.Forges))
@@ -213,8 +211,6 @@ func (s *Server) projects(ctx context.Context, refresh bool) ([]*jidokav1.Projec
 	return views, nil
 }
 
-// On GitHub, a repository is out of reach when the GitHub App is not installed
-// on it, and elsewhere, when its forge cannot read it.
 func (s *Server) projectReachable(ctx context.Context, app githubApp, repository string, refresh bool) error {
 	ref, err := forge.ParseRepo(repository)
 	if err != nil {
@@ -232,8 +228,6 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 	return nil
 }
 
-// A runner that did not report harnesses, such as a Kubernetes runner, may
-// have any of them. There is no check while no runner is online.
 func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
 	online := fleet.Online(runners, s.now())
 	if len(online) == 0 || loaded == nil {

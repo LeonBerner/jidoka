@@ -59,8 +59,6 @@ func accountMessages(accounts []identity.ForgeAccount) []*jidokav1.ForgeAccount 
 	return messages
 }
 
-// GitHub is left out, since people sign in with their GitHub account and an
-// admin links only the others by hand.
 func linkableHosts(forges forge.Forges) []string {
 	hosts := slices.Sorted(maps.Keys(forges))
 	return slices.DeleteFunc(hosts, func(host string) bool { return host == identity.GitHubHost })
@@ -240,7 +238,6 @@ func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[
 
 func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.UnlinkForgeAccountRequest]) (*connect.Response[jidokav1.UnlinkForgeAccountResponse], error) {
 	s, msg := a.server, request.Msg
-	// An account on a forge no longer configured can still be unlinked.
 	unlinked, err := s.identity.UnlinkForgeAccount(ctx, msg.MemberId, msg.Host)
 	switch {
 	case errors.Is(err, identity.ErrSignInAccount):

@@ -33,8 +33,7 @@ export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now
 
 const spinner = <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />;
 
-// The gate's details are text in a well, never markup. A viewer reads it and
-// cannot decide.
+// The gate's details are text in a well, never markup.
 export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
   const gate = job.gate ?? create(GateSchema);
   const now = useNow(Boolean(gate.waitingSince || gate.timeoutAt));

@@ -274,8 +274,6 @@ func TestValidateReportsEveryProblem(t *testing.T) {
 	}
 }
 
-// The default pipeline merges only when the project's auto_merge is on, so its
-// description must not promise a merge.
 func TestShippedDefaultPipelineSaysMergingNeedsAutoMerge(t *testing.T) {
 	factory, err := Load(filepath.Join("..", "..", "examples", "factory"))
 	if err != nil {

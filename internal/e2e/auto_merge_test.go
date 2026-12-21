@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// The project is added in the web app, so config.yaml says nothing about it.
 func TestANewProjectIsInObserveModeUntilItsAutoMergeIsTurnedOn(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, repositories: "[]", projects: "projects: {}\n"})
 	setup := jidokav1connect.NewSetupServiceClient(http.DefaultClient, "http://"+s.address+"/api")

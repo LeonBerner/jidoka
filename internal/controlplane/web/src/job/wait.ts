@@ -6,15 +6,12 @@ import { jobsAtOnce } from "../jobs";
 
 type Reason = NonNullable<WaitReason["reason"]["case"]>;
 
-// act says a person has to fix it, rather than it clearing by itself.
 export type WaitRow = { kind: Reason; says: string; fix: string; act: boolean };
 
-// "a", "a and b", "a, b and c".
 function listed(names: readonly string[]): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-// "14:05", with the day in front when it is not today.
 export function clockTime(at: Timestamp | undefined, now = Date.now()): string {
   const time = timestampMillis(at);
   if (!Number.isFinite(time)) return "";
@@ -24,7 +21,6 @@ export function clockTime(at: Timestamp | undefined, now = Date.now()): string {
   return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${hour}`;
 }
 
-// "Claude Code’s usage limit", or "a usage limit" when a step named no harness.
 function usageLimitOf(harness: string): string {
   return harness ? `${harness}’s usage limit` : "a usage limit";
 }
@@ -61,8 +57,6 @@ function rowOf({ reason }: WaitReason, now: number): WaitRow | undefined {
   }
 }
 
-// waitRows are most lasting first, as the control plane ordered them. A reason
-// this app does not know is left out.
 export function waitRows(wait: QueueWait | undefined, now = Date.now()): WaitRow[] {
   return (wait?.reasons ?? []).flatMap(reason => rowOf(reason, now) ?? []);
 }

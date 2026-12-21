@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// The bool is false on first use.
 func (s *Store) Cursor(ctx context.Context, source, repo string) (time.Time, bool, error) {
 	value, err := s.pool.GetCursor(ctx, sqlitedb.GetCursorParams{Source: source, Repo: repo})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -27,10 +26,8 @@ func (s *Store) SetCursor(ctx context.Context, source, repo string, value time.T
 	return s.pool.SetCursor(ctx, sqlitedb.SetCursorParams{Source: source, Repo: repo, Cursor: database.Stamp(value)})
 }
 
-// SeeLabels records the names a tracker scope's labels have now, by label ID,
-// and returns when each took its name. A label the scope has not seen before
-// gets the zero time, as does one whose name has not changed since. A label
-// seen under another name before took this one now.
+// SeeLabels gives the zero time to a label that the scope never saw before, and
+// to one whose name did not change.
 func (s *Store) SeeLabels(ctx context.Context, scope string, names map[string]string, now time.Time) (map[string]time.Time, error) {
 	namedAt := make(map[string]time.Time, len(names))
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -62,8 +59,6 @@ func (s *Store) SeeLabels(ctx context.Context, scope string, names map[string]st
 	return namedAt, err
 }
 
-// parseNamedAt reads a stored named_at, which is empty for a label that has
-// had its name since it was first seen.
 func parseNamedAt(stamp string) time.Time {
 	parsed, _ := time.Parse(time.RFC3339Nano, stamp)
 	return parsed

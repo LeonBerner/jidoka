@@ -13,18 +13,11 @@ import (
 // SecretMask stands in for a secret in run output and reports.
 const SecretMask = "***"
 
-// minSecretLength is the shortest value masked. A shorter one is too likely
-// to be an ordinary word or number in the output.
+// A shorter value is too likely to be an ordinary word or number in the output.
 const minSecretLength = 8
 
-// maxHeld is the most a Masker holds back when a stream ends in what could
-// be the start of a secret. A longer start is let out masked as far as it is
-// known.
 const maxHeld = 4 << 10
 
-// secretShape is a token that looks the same wherever it comes from, so it is
-// masked even when the runner does not know its value: a fixed start, then
-// the characters the rest is made of. name says what it is to a person.
 type secretShape struct {
 	name, start, rest string
 	// least is the fewest characters of rest that make a whole token.
@@ -46,8 +39,8 @@ var (
 	wholeSecret = regexp.MustCompile(shapePattern(func(shape secretShape) string {
 		return regexp.QuoteMeta(shape.start) + shape.rest + "{" + strconv.Itoa(shape.least) + ",}"
 	}))
-	// secretStart matches, at the end of a stream so far, a word that could
-	// still grow into a token of a known shape.
+	// secretStart matches a word at the end of the stream that could still grow
+	// into a token of a known shape.
 	secretStart = regexp.MustCompile(shapePattern(func(shape secretShape) string {
 		var starts []string
 		for length := 1; length < len(shape.start); length++ {
@@ -59,9 +52,7 @@ var (
 	privateKeyBlock = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
 	privateKeyBegin = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
 	privateKeyEnd   = regexp.MustCompile(`-----END [A-Z ]*PRIVATE KEY-----`)
-	// keyMarkerStart matches, at the end of a stream so far, what could still
-	// grow into a private key's first or last line.
-	keyMarkerStart = regexp.MustCompile(`-{1,5}$|-----[A-Z ]*-{0,4}$`)
+	keyMarkerStart  = regexp.MustCompile(`-{1,5}$|-----[A-Z ]*-{0,4}$`)
 )
 
 func shapePattern(each func(secretShape) string) string {
@@ -72,9 +63,9 @@ func shapePattern(each func(secretShape) string) string {
 	return `\b(?:` + strings.Join(parts, "|") + `)`
 }
 
-// MaskSecrets replaces in text each of values that is 8 characters or
-// longer, every token of a known shape, and every private key block, with
-// SecretMask.
+// MaskSecrets replaces with SecretMask each of values in text that is 8
+// characters or longer. It also replaces every token of a known shape and
+// every private key block.
 func MaskSecrets(text string, values ...string) string {
 	text = privateKeyBlock.ReplaceAllString(text, SecretMask)
 	return string(maskText([]byte(text), secretValues(values)))
@@ -166,7 +157,7 @@ func maskText(text []byte, values [][]byte) []byte {
 }
 
 // Masker masks secrets in a stream as it arrives. It lets out at once all
-// but what could be the start of a secret, which it holds back until the
+// but what could be the start of a secret. It holds that back until the
 // stream shows whether it is one, so a secret written in two parts is whole
 // when it is masked. It drops each private key block whole.
 type Masker struct {
@@ -197,9 +188,8 @@ func (m *Masker) Flush() []byte {
 	return ready
 }
 
-// startOfSecret is how many bytes at the end of the held text could still
-// grow into a secret. Write holds back at most maxHeld bytes, so the patterns
-// search only the last maxHeld, not the whole chunk.
+// The patterns search only the last maxHeld bytes, because Write holds back
+// no more than that.
 func (m *Masker) startOfSecret() int {
 	longest := 0
 	for _, value := range m.values {
@@ -219,7 +209,7 @@ func (m *Masker) startOfSecret() int {
 	return longest
 }
 
-// mask masks text, and drops what of it is inside a private key.
+// mask also drops all text inside a private key.
 func (m *Masker) mask(text []byte) []byte {
 	if m.inKey {
 		at := privateKeyEnd.FindIndex(text)

@@ -1,7 +1,5 @@
 // Package labeltracker is the tracker of a code host whose issues a person
-// hands to Jidoka with a label, such as GitHub's issues or a Forgejo's. It
-// implements tracker.Tracker once. Each host gives it a Host: the few reads
-// and writes of the host's issues that the label workflow needs.
+// hands to Jidoka with a label, as on GitHub and Forgejo.
 package labeltracker
 
 import (
@@ -25,15 +23,10 @@ const (
 	finishComment = "Jidoka's pull request was merged. Closing this issue."
 )
 
-// ErrLongTimeline means an issue has more label events than its host reads,
-// so the newest change to a label may be among those left unread.
 var ErrLongTimeline = errors.New("the timeline is longer than Jidoka reads")
 
-// ErrNoTextHistory means a host does not say when an issue's text last changed.
 var ErrNoTextHistory = errors.New("the host does not say when an issue's text changed")
 
-// Status is where an issue stands on a host whose issues have a status, as
-// GitHub's do.
 type Status string
 
 const (
@@ -43,23 +36,20 @@ const (
 	Done       Status = "Done"
 )
 
-// Host is one code host's issues. Each call names a repository on the host,
-// and an issue by its number. An issue the host does not have fails with an
-// error forge.IsNotFound reads.
+// An issue the host does not have fails with an error that forge.IsNotFound
+// reads.
 type Host interface {
 	// Labelled lists the repository's issues that carry label and were
 	// updated after since, or all of them when since is zero. It may list
 	// pull requests and closed issues too: the tracker leaves them out.
 	Labelled(ctx context.Context, repo forge.RepoRef, label string, since time.Time) ([]Issue, error)
 	// NamedAt returns when each of the repository's labels took the name it
-	// has now, by Label.Key, for a host whose label events show a label by
-	// that name even from before a rename, as Forgejo's do. A host whose
+	// has now, by Label.Key. It is for a host whose label events show a label
+	// by that name even from before a rename, as Forgejo's do. A host whose
 	// events keep the name a label had then returns none.
 	NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error)
-	// TextChangedAt returns when an issue's title or body last changed, zero when
-	// neither did since it was opened, and ErrNoTextHistory on a host that does
-	// not keep it. The tracker asks after it read the text, so it learns of a
-	// change made since.
+	// TextChangedAt returns zero when the text did not change since the issue was
+	// opened. It returns ErrNoTextHistory on a host that does not keep it.
 	TextChangedAt(ctx context.Context, repo forge.RepoRef, number int) (time.Time, error)
 	// LabelEvents lists the labels put on and taken off an issue, oldest
 	// first. It fails with ErrLongTimeline when there are more than it reads.
@@ -92,79 +82,59 @@ type Issue struct {
 	Body   string
 	URL    string
 	Open   bool
-	// PR is set for a pull request, which a host may list among its issues.
 	PR     bool
 	Labels []Label
-	// Author is who opened the issue.
 	Author tracker.User
 	// Assignees are logins.
 	Assignees []string
-	// Status is empty on a host with none.
 	Status    Status
 	UpdatedAt time.Time
 }
 
 type Label struct {
 	Name string
-	// Key is how the host's label events name the label: its ID, or its name
-	// in lower case on a host whose events carry no ID.
+	// Key is how the host's label events name the label. It is the label's ID,
+	// or its name in lower case on a host whose events carry no ID.
 	Key string
 }
 
 type LabelEvent struct {
 	Key string
 	On  bool
-	// By is who did it. It is nobody when the account is gone.
-	By tracker.User
-	At time.Time
+	By  tracker.User
+	At  time.Time
 }
 
 type Comment struct {
 	ID string
 	// IssueURL ends in /issues/<number>.
-	IssueURL string
-	// Author is who wrote it. It is nobody when the account is gone.
+	IssueURL  string
 	Author    tracker.User
 	Body      string
 	CreatedAt time.Time
 }
 
-// Options say which issues are Jidoka's. The adapter that owns the host sets
-// Name, Server and Connect; the rest is the caller's configuration.
+// The adapter that owns the host sets Name, Server and Connect.
 type Options struct {
-	// Name is the tracker's job source, such as github.
-	Name string
-	// Server is the host the repositories are on, such as github.com.
-	Server  string
-	Connect string
-	// Repositories are on Server.
-	Repositories []string
-	// Label is the trigger label: putting it on an issue hands the issue to
-	// Jidoka.
-	Label string
-	// InProgressLabel, when set, is on an issue while its job runs.
+	Name            string
+	Server          string
+	Connect         string
+	Repositories    []string
+	Label           string
 	InProgressLabel string
-	// Assignee is the login Start assigns each issue to, so the issue shows it
-	// is Jidoka's. Empty assigns no one.
-	Assignee string
-	// Log hears of a claim or a status the host did not take.
-	Log io.Writer
+	Assignee        string
+	Log             io.Writer
 }
 
-// Tracker is a host's issues as a tracker.Tracker. An issue is Jidoka's while
-// it is open and carries the trigger label, and who put the label on last is
-// read from the issue's label events.
 type Tracker struct {
-	host    Host
-	options Options
-	repos   []forge.RepoRef
-	// cannotAssign and cannotSetStatus log each kind of refusal once.
+	host                          Host
+	options                       Options
+	repos                         []forge.RepoRef
 	cannotAssign, cannotSetStatus sync.Once
 }
 
 var _ tracker.Tracker = (*Tracker)(nil)
 
-// New fails when a repository is not on options.Server.
 func New(host Host, options Options) (*Tracker, error) {
 	t := &Tracker{host: host, options: options}
 	for _, name := range options.Repositories {
@@ -179,9 +149,7 @@ func New(host Host, options Options) (*Tracker, error) {
 
 func (t *Tracker) Name() string { return t.options.Name }
 
-// Scope is the host, as an issue's reference names it: empty on github.com,
-// whose references name no host, so each Forgejo keeps its own cursors and
-// jobs.
+// Scope is empty on github.com, whose references name no host.
 func (t *Tracker) Scope() string {
 	if t.options.Server == forge.GitHubHost {
 		return ""
@@ -193,8 +161,7 @@ func (t *Tracker) Unrouted(reason string) string {
 	return "Jidoka cannot start a job for this issue: " + reason + ".\n\n" + t.options.Connect
 }
 
-// Assignments also says whether an issue's text changed since the trigger label
-// went on. Who put a label on is nobody whenever it is not certain.
+// Who put a label on is nobody whenever it is not certain.
 func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
 	var assignments []tracker.Assignment
 	for _, repo := range t.repos {
@@ -258,8 +225,6 @@ func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.A
 	return assignments, nil
 }
 
-// textSince says whether the text of an issue, as it was read, is what it was
-// when the trigger label went on.
 func (t *Tracker) textSince(ctx context.Context, repo forge.RepoRef, issue Issue, given labelChange) (tracker.Text, error) {
 	if given.by.ID == "" {
 		// Nobody known handed it over, so it starts nothing.
@@ -274,8 +239,8 @@ func (t *Tracker) textSince(ctx context.Context, repo forge.RepoRef, issue Issue
 	case changed.IsZero():
 		return tracker.TextSame, nil
 	// Times are whole seconds, so a change in the second the label went on may
-	// have come after it. One newer than the issue as it was read means the text
-	// in hand is an older one.
+	// be later than the label. One newer than the issue as it was read means
+	// the text in hand is an older one.
 	case !changed.Before(given.at) || changed.After(issue.UpdatedAt):
 		return tracker.TextChanged, nil
 	}
@@ -292,16 +257,13 @@ func (t *Tracker) labelled(ctx context.Context, repo forge.RepoRef, since time.T
 	}), nil
 }
 
-// labelChange is the last time a label went on or came off an issue: by is
-// who put it on, and nobody when it came off or the account is gone.
 type labelChange struct {
 	by tracker.User
 	at time.Time
 }
 
-// labelChanges reads the last change to each label of an issue, by key. It
-// fails closed, with no changes, when the timeline is longer than the host
-// reads.
+// labelChanges fails closed, with no changes, when the timeline is longer than
+// the host reads.
 func (t *Tracker) labelChanges(ctx context.Context, repo forge.RepoRef, number int) (map[string]labelChange, error) {
 	events, err := t.host.LabelEvents(ctx, repo, number)
 	if errors.Is(err, ErrLongTimeline) {
@@ -347,8 +309,7 @@ func (t *Tracker) Start(ctx context.Context, reference, _ string) error {
 	return t.comment(ctx, repo, number, startComment)
 }
 
-// claim adds Assignee to the issue's assignees, unless it is one already. A
-// host drops an account it may not assign without an error, so the answer is
+// A host drops an account it may not assign without an error, so the answer is
 // checked. A claim that does not land is logged, never an error: the trigger
 // label is what makes the issue Jidoka's.
 func (t *Tracker) claim(ctx context.Context, repo forge.RepoRef, number int, assignees []string) {
@@ -368,9 +329,8 @@ func (t *Tracker) claim(ctx context.Context, repo forge.RepoRef, number int, ass
 	}
 }
 
-// setStatus sets the issue's status. A host ignores a status the caller may
-// not set without an error, so the answer is checked. A status that does not
-// land is logged, never an error.
+// A host ignores a status the caller may not set without an error, so the
+// answer is checked. A status that does not land is logged, never an error.
 func (t *Tracker) setStatus(ctx context.Context, repo forge.RepoRef, number int, status Status) {
 	answer, err := t.host.SetStatus(ctx, repo, number, status)
 	if err != nil {
@@ -391,7 +351,6 @@ func (t *Tracker) log() io.Writer {
 	return t.options.Log
 }
 
-// Jidoka's own comments carry its marker and are left out.
 func (t *Tracker) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
 	var replies []tracker.Reply
 	for _, repo := range t.repos {
@@ -441,8 +400,7 @@ func (t *Tracker) Replies(ctx context.Context, since, until time.Time) ([]tracke
 	return replies, nil
 }
 
-// Comment posts body on the issue with Jidoka's marker. The host takes no
-// key, so a repeat comments twice.
+// The host takes no key, so a repeat comments twice.
 func (t *Tracker) Comment(ctx context.Context, reference, body, _ string) error {
 	repo, number, err := t.parse(reference)
 	if err != nil {
@@ -525,7 +483,6 @@ func (t *Tracker) stopProgress(ctx context.Context, repo forge.RepoRef, number i
 	return t.host.RemoveLabel(ctx, repo, number, t.options.InProgressLabel)
 }
 
-// An issue the host no longer has is left out.
 func (t *Tracker) States(ctx context.Context, references []string) (map[string]tracker.IssueState, error) {
 	states := make(map[string]tracker.IssueState, len(references))
 	for _, reference := range references {

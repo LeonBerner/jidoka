@@ -29,7 +29,6 @@ func gitIn(t *testing.T, directory string, args ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
-// warmRemote is a bare remote whose main ignores node_modules, and its tip.
 func warmRemote(t *testing.T) (string, string) {
 	t.Helper()
 	source, remote := t.TempDir(), filepath.Join(t.TempDir(), "repo.git")
@@ -61,8 +60,6 @@ func warmRequest(commit, setup string) runnerv1.RunRequest {
 	return request
 }
 
-// inPlace runs a setup on this machine as a run of its step in root, with
-// nothing from the environment but PATH, as an unsandboxed local runner does.
 func inPlace(ctx context.Context, root string, setup runnerv1.RunRequest) RunResult {
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: setup, Root: root, Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home")})
 	if err != nil {
@@ -112,9 +109,6 @@ func stepOutput(t *testing.T, events, step string) string {
 	return output.String()
 }
 
-// A run starts from a copy of the clone and home its project's setup left at
-// the default branch. Only the first run builds it, and what a run changes
-// never reaches the next.
 func TestAWarmWorkspaceIsBuiltOnceThenCopiedIntoEachRun(t *testing.T) {
 	remote, commit := warmRemote(t)
 	store := warmStore(t, t.TempDir(), remote)
@@ -132,7 +126,6 @@ func TestAWarmWorkspaceIsBuiltOnceThenCopiedIntoEachRun(t *testing.T) {
 	if head := gitIn(t, workspace, "rev-parse", "HEAD"); head != commit {
 		t.Fatalf("HEAD = %s, want %s", head, commit)
 	}
-	// jidoka checkout knows the clone by its origin, the repository's own URL.
 	if origin := gitIn(t, workspace, "config", "--get", "remote.origin.url"); origin != "https://github.com/owner/repo.git" {
 		t.Fatalf("origin = %s", origin)
 	}
@@ -162,9 +155,6 @@ func TestAWarmWorkspaceIsBuiltOnceThenCopiedIntoEachRun(t *testing.T) {
 	}
 }
 
-// What the setup makes must be ignored by git, so it never lands in a
-// commit. A build that leaves anything else is discarded, and the run starts
-// empty.
 func TestABuildThatLeavesAFileGitDoesNotIgnoreIsDiscarded(t *testing.T) {
 	remote, commit := warmRemote(t)
 	store := warmStore(t, t.TempDir(), remote)
@@ -184,9 +174,6 @@ func TestABuildThatLeavesAFileGitDoesNotIgnoreIsDiscarded(t *testing.T) {
 	}
 }
 
-// No file of a warm workspace may hold the run's token or a variable the
-// runner passes to steps. A build that leaves one is discarded, and the run
-// does not show the value.
 func TestABuildThatLeavesASecretInAFileIsDiscarded(t *testing.T) {
 	remote, commit := warmRemote(t)
 	for _, setup := range []string{
@@ -254,9 +241,6 @@ func TestARunWithoutAWarmWorkspaceItCanUseStartsCold(t *testing.T) {
 	}
 }
 
-// A runner that stopped mid-build, or mid-removal, leaves a directory no run
-// can use, and so does an image the runner no longer runs. Opening the store
-// removes them and keeps the ready warm workspaces of its own scope.
 func TestOpeningTheStoreSweepsWhatNoRunCanUse(t *testing.T) {
 	data := t.TempDir()
 	store := warmStore(t, data, "")

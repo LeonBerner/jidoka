@@ -84,7 +84,6 @@ func (h *host) FailCheck(number int, log string) forge.Check {
 	return forge.Check{Name: "ci / test", State: forge.CheckFail, Link: link}
 }
 
-// Reran is empty: Forgejo cannot run a check again.
 func (h *host) Reran() []string { return nil }
 
 func (h *host) AddAccount(login string) string {

@@ -130,7 +130,6 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	newIssueJob(t, e)
 	waiting := newJob(t, e, jobstore.NewJob{Source: "github", IssueNumber: 4, Title: "T", Body: "B", SourceKey: "github:comment:2"})
 	claimed := time.Now().Add(time.Minute)
-	// Every kind's worker reads the clock while the message send moves it.
 	var now atomic.Pointer[time.Time]
 	now.Store(&claimed)
 	e.now = func() time.Time { return *now.Load() }
@@ -138,7 +137,6 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		posted = append(posted, number)
 		if len(posted) == 1 {
-			// The first send runs for its whole timeout and fails.
 			later := now.Load().Add(deliveryTimeout)
 			now.Store(&later)
 			return errors.New("timed out")

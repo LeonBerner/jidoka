@@ -2,9 +2,6 @@ import { defineConfig } from "@playwright/test";
 
 const port = 4173;
 
-// Screenshots are compared against Linux Chromium baselines, so e2e/gate.js
-// runs this config inside the pinned Playwright image on any other platform.
-// See docs/development.md.
 export default defineConfig({
   testDir: "e2e",
   outputDir: "e2e/results",

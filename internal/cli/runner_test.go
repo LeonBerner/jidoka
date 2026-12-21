@@ -475,7 +475,6 @@ func TestRunnerCheckRequiresRepository(t *testing.T) {
 	}
 }
 
-// cancelOnConnect lets runner start finish without contacting a control plane.
 type cancelOnConnect struct {
 	bytes.Buffer
 	cancel context.CancelFunc
@@ -499,7 +498,6 @@ func TestRunnerTokenScopeWarning(t *testing.T) {
 			{"public", "public_repo, workflow", ""},
 			{"no-workflow", "repo", noWorkflowWarning},
 			{"wide-no-workflow", "repo, delete_repo", "jidoka: warning: the GitHub token has extra scopes: delete_repo; use a token limited to the repositories the bot works on\n" + noWorkflowWarning},
-			// GitHub App and fine-grained tokens report no scopes.
 			{"fine-grained", "", ""},
 			{"lookup-failure", "", ""},
 		} {
@@ -557,8 +555,6 @@ func TestRunnerTokenScopeWarning(t *testing.T) {
 	}
 }
 
-// Jidoka cannot narrow a GH_TOKEN, so a runner that has one and no token that
-// only reads says its agents can push.
 func TestARunnerWithoutAReadTokenWarnsThatAgentsCanPush(t *testing.T) {
 	for _, test := range []struct {
 		name string

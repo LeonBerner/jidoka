@@ -15,7 +15,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// adminConfig's database is a new SQLite file.
 func adminConfig(t *testing.T) (cfgPath, dbPath string) {
 	t.Helper()
 	dir := t.TempDir()

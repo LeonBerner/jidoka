@@ -9,7 +9,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// reviewSteps run the shipped review.sh and revise.sh after a commit.
 func reviewSteps(t *testing.T) runnerv1.RunRequest {
 	t.Helper()
 	request := stepsRequest(
@@ -29,8 +28,6 @@ func reviewSteps(t *testing.T) runnerv1.RunRequest {
 	return request
 }
 
-// reviewingJidoka stands in for jidoka: its reviewer says what it was told of
-// the review before, and its reviser fixes one finding and declines the other.
 func reviewingJidoka(t *testing.T) string {
 	return fakeJidoka(t, `case "$1 $2" in
 "agent review")
@@ -63,7 +60,6 @@ func TestARunReportsEachReviewWithItsHeadAndWhatBecameOfItsFindings(t *testing.T
 	if first.Step != "review" || first.Head != reviewed || len(first.Findings) != 2 || !first.Findings[0].Addressed || first.Findings[1].Addressed || first.Findings[1].Reason != "Callers hold the lock." {
 		t.Errorf("first review = %+v, want the head %s before the fix and the reviser's marks", first, reviewed)
 	}
-	// A finding marked addressed that is not fixed still blocks.
 	if second.Step != "revise" || second.Head != fixed || second.Verdict != runnerv1.ReviewRevisionNeeded || second.Findings[0].Addressed {
 		t.Errorf("second review = %+v, want one that still blocks at %s", second, fixed)
 	}

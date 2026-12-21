@@ -25,11 +25,8 @@ const otherRun = "run_0123456789abcdef01234568"
 
 func marker(n int) string { return fmt.Sprintf("owner_%032x", n) }
 
-// linger starts command as a step would, in a process group of its own, with
-// environment, and waits until the test binary it runs as a harness says it
-// lingers. It returns a channel that closes when command has exited. ps on
-// macOS hides the environment of system programs, so a system's sleep would
-// not do.
+// ps on macOS hides the environment of system programs, so a system's sleep
+// would not do.
 func linger(t *testing.T, command *exec.Cmd, environment ...string) <-chan struct{} {
 	t.Helper()
 	command.Env = append(os.Environ(), environment...)
@@ -75,8 +72,6 @@ func stillRuns(t *testing.T, exited <-chan struct{}) {
 	}
 }
 
-// loseRun leaves runID in data as a runner that was killed does, with owners
-// as its record of process owners.
 func loseRun(t *testing.T, data, runID, owners string) {
 	t.Helper()
 	for _, directory := range []string{filepath.Join(data, "runs", runID), filepath.Join(data, "work", runID, "workspace")} {
@@ -92,7 +87,6 @@ func loseRun(t *testing.T, data, runID, owners string) {
 	}
 }
 
-// left are the runs that still have files in data, as runs/<id> and work/<id>.
 func left(t *testing.T, data string) []string {
 	t.Helper()
 	var found []string
@@ -142,8 +136,6 @@ func TestARestartedRunnerStopsReportsAndRemovesALostRun(t *testing.T) {
 	}
 }
 
-// The shell of a step would go on to the rest of its script once the harness
-// is killed, and ps on macOS does not show that it belongs to the step.
 func TestRecoveryStopsTheShellAroundALostHarness(t *testing.T) {
 	local, data := newLocal(t, config.Runner{})
 	loseRun(t, data, localRun, marker(1)+"\n")
@@ -156,7 +148,6 @@ func TestRecoveryStopsTheShellAroundALostHarness(t *testing.T) {
 	}
 }
 
-// A run ID is no proof of ownership, since an unrelated process can carry it.
 func TestRecoveryLeavesProcessesTheRunDoesNotOwn(t *testing.T) {
 	local, data := newLocal(t, config.Runner{})
 	loseRun(t, data, localRun, marker(1)+"\n")
@@ -171,8 +162,6 @@ func TestRecoveryLeavesProcessesTheRunDoesNotOwn(t *testing.T) {
 	stillRuns(t, unmarked)
 }
 
-// A run whose processes cannot be named may still be running, so it is left
-// to its lease. The other lost runs are dealt with all the same.
 func TestRecoveryKeepsARunWithAMalformedOwnerRecord(t *testing.T) {
 	for name, owners := range map[string]string{
 		"not a marker": "owner_1\n",
@@ -239,7 +228,6 @@ func TestRecoveryRemovesAWorkspaceWithoutARun(t *testing.T) {
 	}
 }
 
-// Each runner would take the other's runs for lost ones.
 func TestASecondRunnerOnADataDirectoryRefusesToStart(t *testing.T) {
 	local, data := newLocal(t, config.Runner{})
 	lock, err := local.Lock()
@@ -267,8 +255,6 @@ func TestASecondRunnerOnADataDirectoryRefusesToStart(t *testing.T) {
 	}
 }
 
-// Every process a run starts is named on disk first, its warm workspace's
-// setup included.
 func TestAStepsOwnerIsOnDiskBeforeTheStepStarts(t *testing.T) {
 	data := t.TempDir()
 	executor, _ := buildLocal(t, data)

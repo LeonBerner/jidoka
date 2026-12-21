@@ -9,14 +9,10 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// limitProbe is when to try again after a usage limit whose harness said no
-// time that parses.
 const limitProbe = 15 * time.Minute
 
-// claudeLimit is the usage limit a rate_limit_event reports, or nil when the
-// event does not stop the agent: it is within the limit, the account goes on
-// at overage, or the included usage is gone until someone buys credits,
-// which no wait brings back.
+// Included usage that is gone until someone buys credits is no limit: no wait
+// brings it back.
 func claudeLimit(e event, now time.Time) *runnerv1.UsageLimit {
 	info := e.RateLimit
 	if info.Status != "rejected" || info.IsUsingOverage || info.ErrorCode == "credits_required" {
@@ -30,24 +26,23 @@ func claudeLimit(e event, now time.Time) *runnerv1.UsageLimit {
 }
 
 // hitLimit finds the sentence each harness writes when a usage limit stops
-// it: Claude Code's "You've hit your session limit · resets 3:45pm" (or
-// weekly, Opus, Sonnet) and Codex's "You've hit your usage limit. … Try again
-// at 3:04 PM." A spend cap or a workspace out of credits says otherwise, and
-// does not reset by itself.
+// it. Claude Code writes "You've hit your session limit · resets 3:45pm", or
+// weekly, Opus or Sonnet in place of session. Codex writes
+// "You've hit your usage limit", and later "Try again at 3:04 PM". A spend
+// cap or a workspace out of credits says otherwise, and does not reset by
+// itself.
 var hitLimit = regexp.MustCompile(`(?i)hit your (?:[\w.-]+ )?limit`)
 
 var (
 	// Codex writes a reset later today as "3:04 PM" and a later day as
-	// "Dec 14th, 2026 3:04 PM", in the machine's zone, which it does not name.
+	// "Dec 14th, 2026 3:04 PM". It writes both in the machine's zone, which it
+	// does not name.
 	codexTryAgain = regexp.MustCompile(`(?i)try again at ([^.]+)\.`)
 	ordinal       = regexp.MustCompile(`\b(\d{1,2})(?:st|nd|rd|th),`)
 	// Claude Code writes "resets 3:45pm", or "resets Mon 12:00am" for a later day.
 	claudeResets = regexp.MustCompile(`(?i)resets (?:(mon|tue|wed|thu|fri|sat|sun)[a-z]* )?(\d{1,2})(?::(\d{2}))?\s?(am|pm)`)
 )
 
-// limitInText is the usage limit the harness's message text reports, or nil
-// when it reports none. The time it gives is in zone, the runner's own, and
-// without a time that parses the limit resets limitProbe from now.
 func limitInText(harness, text string, now time.Time, zone *time.Location) *runnerv1.UsageLimit {
 	if !hitLimit.MatchString(text) {
 		return nil
@@ -102,8 +97,6 @@ func claudeReset(text string, now time.Time) (time.Time, bool) {
 	return nextClock(now, weekday, hour, minute), true
 }
 
-// nextClock is the first time after now that the clock shows hour:minute, on
-// weekday when it is not -1.
 func nextClock(now time.Time, weekday, hour, minute int) time.Time {
 	at := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 	for !at.After(now) || weekday >= 0 && int(at.Weekday()) != weekday {

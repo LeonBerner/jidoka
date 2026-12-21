@@ -2,10 +2,7 @@ package forge
 
 import "context"
 
-// Pull is the per-pull-request part of a Forge: what watching one pull
-// request until it merges needs.
 type Pull interface {
-	// Name is what people call the forge: GitHub, or the host.
 	Name() string
 	Read(ctx context.Context) (PullRequest, error)
 	Checks(ctx context.Context) ([]Check, error)

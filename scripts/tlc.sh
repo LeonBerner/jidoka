@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Runs the TLC model checker on one TLA+ spec, with the .cfg of the same name
-# next to it, and fails when any action of the spec never ran: a property that
-# holds only because no step reaches the states it constrains proves nothing.
-#
-# TLC comes from the pinned tla2tools.jar, downloaded once into the cache and
-# checked against its SHA-256 on every run. Set TLA2TOOLS_JAR to use another
-# copy, and JAVA_HOME when the java on PATH is not a Java 11 or later.
+# Fails when any action of the spec never ran: a property that holds only
+# because no step reaches the states it constrains proves nothing. Set
+# TLA2TOOLS_JAR to use another copy of TLC, and JAVA_HOME when the java on PATH
+# is not Java 11 or later.
 
 set -euo pipefail
 

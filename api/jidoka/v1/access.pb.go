@@ -87,16 +87,17 @@ func (Access) EnumDescriptor() ([]byte, []int) {
 }
 
 // ForgePermission is what a method needs its caller to have on the forge, beside
-// Access, for the repository it makes Jidoka act in or tells them about. Every method in the API
-// states one. Jidoka's admins and a token made on the host are not checked.
+// Access. It applies to the repository that the method makes Jidoka act in or
+// tells the caller about. Every method in the API states one. Jidoka's admins and a token made on the host are not checked.
 type ForgePermission int32
 
 const (
 	// FORGE_PERMISSION_UNSPECIFIED is the zero value. A method that carries it is a
 	// bug, and a test fails for it.
 	ForgePermission_FORGE_PERMISSION_UNSPECIFIED ForgePermission = 0
-	// FORGE_PERMISSION_NOT_NEEDED is for a method that makes Jidoka do nothing on a
-	// forge and tells nothing of a repository, or that only an admin may call.
+	// FORGE_PERMISSION_NOT_NEEDED is for a method that only an admin may call. It
+	// is also for a method that makes Jidoka do nothing on a forge and tells
+	// nothing of a repository.
 	ForgePermission_FORGE_PERMISSION_NOT_NEEDED ForgePermission = 1
 	// FORGE_PERMISSION_WRITE needs an account with write access to the repository,
 	// linked to the caller. It fails with PERMISSION_DENIED without one, and with
@@ -106,7 +107,7 @@ const (
 	// FORGE_PERMISSION_READ needs an account that may read the repository, linked
 	// to the caller. What is of another repository is left out of lists, counts
 	// and figures, and asking for it by ID or name fails with NOT_FOUND. Asking
-	// for it fails with UNAVAILABLE when the forge has not answered.
+	// for it fails with UNAVAILABLE when the forge does not answer.
 	ForgePermission_FORGE_PERMISSION_READ ForgePermission = 3
 )
 

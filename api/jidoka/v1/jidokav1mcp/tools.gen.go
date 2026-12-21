@@ -58,7 +58,7 @@ var Tools = []Tool{
 			"type": "integer"
 		},
 		"key": {
-			"description": "key identifies this request. A retry with the same key and the same kind of work (a prompt, or an issue_number) gets the same job instead of starting a second one. It is required, and at most 200 bytes.",
+			"description": "key identifies this request. A retry can have the same key and the same kind of work (a prompt, or an issue_number). Such a retry gets the same job instead of starting a second one. It is required, and at most 200 bytes.",
 			"type": "string"
 		},
 		"model": {
@@ -117,7 +117,6 @@ var Tools = []Tool{
 			"type": "string"
 		},
 		"sort": {
-			"description": "sort orders the jobs.",
 			"enum": [
 				"JOB_SORT_UNSPECIFIED",
 				"JOB_SORT_CREATED",
@@ -163,12 +162,11 @@ var Tools = []Tool{
 	{
 		Name:        "get_job",
 		Procedure:   "/jidoka.v1.JobService/GetJob",
-		Description: "GetJob returns everything about one job: the job, its history, its runs and their steps, the jobs it started and what keeps a queued run from starting. It fails with NOT_FOUND when no job has that ID.",
+		Description: "GetJob returns everything about one job. It returns the job, its history, its runs and their steps, and the jobs it started. It also returns what keeps a queued run from starting. It fails with NOT_FOUND when no job has that ID.",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -179,12 +177,11 @@ var Tools = []Tool{
 	{
 		Name:        "cancel_job",
 		Procedure:   "/jidoka.v1.JobService/CancelJob",
-		Description: "CancelJob stops a job that has not ended, or holds a pull request for review. Its runner stops the work. It fails with NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the job ended already.",
+		Description: "CancelJob stops a job that did not end, or holds a pull request for review. Its runner stops the work. It fails with NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the job ended already.",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -195,7 +192,7 @@ var Tools = []Tool{
 	{
 		Name:        "rerun_job",
 		Procedure:   "/jidoka.v1.JobService/RerunJob",
-		Description: "RerunJob runs a job that ended again, from its first step or from the step that failed. allow_held_push lets a push through that the push guard held. It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION while the job is still running or waiting, and with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was held there to allow.",
+		Description: "RerunJob runs a job that ended again, from its first step or from the step that failed. allow_held_push lets a push through that the push guard held. It fails with NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION while the job is still `running` or `waiting`. It fails with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was held there to allow.",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
@@ -223,7 +220,6 @@ var Tools = []Tool{
 			"type": "string"
 		},
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -234,12 +230,11 @@ var Tools = []Tool{
 	{
 		Name:        "reply_job",
 		Procedure:   "/jidoka.v1.JobService/ReplyJob",
-		Description: "ReplyJob adds a note from the caller to a job, which the job's next run reads. It never stops a run. A job with no run going runs again at once, on the same branch. A job whose run is queued, running or waiting at a gate keeps the note for its next run, and when that run ends the job runs again instead of ending. It fails with NOT_FOUND when no job has that ID, with INVALID_ARGUMENT when the message is empty or over 4096 bytes, and with FAILED_PRECONDITION for an eval job, or for a job that ended while a run of it, or of another job of its automation, is still going.",
+		Description: "ReplyJob adds a note from the caller to a job, which the job's next run reads. It never stops a run. A job with no run going runs again at once, on the same branch. A job whose run is queued, running or waiting at a gate keeps the note for its next run. When that run ends, the job runs again instead of ending. It fails with these codes: - NOT_FOUND when no job has that ID - INVALID_ARGUMENT when the message is empty or over 4096 bytes - FAILED_PRECONDITION for an eval job, or for a job that ended while a run of it, or of another job of its automation, still goes",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		},
 		"message": {
@@ -254,12 +249,11 @@ var Tools = []Tool{
 	{
 		Name:        "approve_gate",
 		Procedure:   "/jidoka.v1.JobService/ApproveGate",
-		Description: "ApproveGate lets a job that waits at an approval gate carry on with the step after it. It fails with NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the job does not wait at a gate or the gate's step is no longer in its pipeline.",
+		Description: "ApproveGate lets a job that waits at an approval gate carry on with the step after it. It fails with NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's step is no longer in its pipeline.",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		},
 		"reason": {
@@ -279,7 +273,6 @@ var Tools = []Tool{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		},
 		"reason": {
@@ -294,12 +287,11 @@ var Tools = []Tool{
 	{
 		Name:        "merge_pull_request",
 		Procedure:   "/jidoka.v1.JobService/MergePullRequest",
-		Description: "MergePullRequest merges a job's pull request that waits for a person, at the head commit the merge gate judged, with Jidoka's own token. The job's log and a comment on the pull request say who merged it. The job ends once Jidoka sees the merge, as after a merge on the forge. It fails with NOT_FOUND when no job has that ID, with FAILED_PRECONDITION when the job's pull request does not wait for a person, the merge gate did not judge it, commits were pushed after it did, or the forge refuses the merge, with the forge's reason, and with UNAVAILABLE when the forge cannot be reached.",
+		Description: "MergePullRequest merges a job's pull request that waits for a person, at the head commit the merge gate judged, with Jidoka's own token. The job's log and a comment on the pull request say who merged it. The job ends once Jidoka sees the merge, as after a merge on the forge. It fails with these codes: - NOT_FOUND when no job has that ID - FAILED_PRECONDITION when the job's pull request does not wait for a person, the merge gate did not judge it, commits were pushed after it did, or the forge refuses the merge, with the forge's reason - UNAVAILABLE when the forge cannot be reached",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
 		"job_id": {
-			"description": "job_id identifies the job.",
 			"type": "string"
 		}
 	},
@@ -321,7 +313,7 @@ var Tools = []Tool{
 	{
 		Name:        "run_automation",
 		Procedure:   "/jidoka.v1.AutomationService/RunAutomation",
-		Description: "RunAutomation starts a job from an automation now, with any field of the request changed for this job alone. The automation itself stays as it is. While the automation has a job that has not ended, it returns that job instead of starting a second. It fails with INVALID_ARGUMENT for an override that is not valid, and with NOT_FOUND when no automation has that name.",
+		Description: "RunAutomation starts a job from an automation now, with any field of the request changed for this job alone. The automation itself stays as it is. While the automation has an active job, it returns that job instead of starting a second. It fails with INVALID_ARGUMENT for an override that is not valid, and with NOT_FOUND when no automation has that name.",
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
@@ -360,7 +352,6 @@ var Tools = []Tool{
 			"type": "string"
 		},
 		"name": {
-			"description": "name is the automation's name.",
 			"type": "string"
 		},
 		"pipeline": {
@@ -380,7 +371,6 @@ var Tools = []Tool{
 			"description": "runs_on replaces the automation's own host labels, which add to the pipeline's. An empty list leaves only the pipeline's.",
 			"properties": {
 				"labels": {
-					"description": "labels names the host labels.",
 					"items": {
 						"type": "string"
 					},
@@ -430,7 +420,6 @@ var Tools = []Tool{
 			"type": "integer"
 		},
 		"run_id": {
-			"description": "run_id identifies the run.",
 			"type": "string"
 		},
 		"step": {

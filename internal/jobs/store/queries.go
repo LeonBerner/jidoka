@@ -10,16 +10,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// The statements the store runs are written once in queries/*.sql and generated
-// for each engine by sqlc. postgresdb aliases sqlitedb's types, so one
-// interface fits both packages and no store method branches on the engine. The
-// names below come from sqlitedb only because it is the package the others
-// alias.
+// postgresdb aliases sqlitedb's types, so one interface fits both engines.
 type (
 	queries = sqlitedb.Querier
-	// conn is a pool or a transaction.
-	conn   = sqlitedb.DBTX
-	jobRow = sqlitedb.Job
+	conn    = sqlitedb.DBTX
+	jobRow  = sqlitedb.Job
 )
 
 func bind(engine database.Engine) func(conn) queries {
@@ -49,9 +44,6 @@ func nullStamp(at *time.Time) sql.NullString {
 	return some(database.Stamp(*at))
 }
 
-// names is a list of strings as the statements that take a list read it: a JSON
-// array, which each engine unpacks with its own function. A list of any length
-// is one argument.
 func names(list []string) string {
 	if list == nil {
 		list = []string{}

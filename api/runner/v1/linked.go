@@ -20,9 +20,9 @@ const MaxLinkedJobTitleBytes = 200
 // LinkedJob is one entry of a trigger step's control file: a linked job to
 // start in Repo with Prompt. Pipeline is one of the step's pipelines, its first
 // when empty, and Vars its inputs. OnPR are the entries that start when this
-// job's pull request opens, and OnMerge those that start when it merges, each
-// a linked job of this one. A step wrote it, so the control plane trusts none
-// of it.
+// job's pull request opens. OnMerge are those that start when it merges. Each
+// is a linked job of this one. A step wrote it, so the control plane trusts
+// none of it.
 type LinkedJob struct {
 	Repo     string            `json:"repo"`
 	Title    string            `json:"title,omitempty"`
@@ -44,8 +44,9 @@ func CountLinkedJobs(entries []LinkedJob) int {
 }
 
 // ParseLinkedJobs reads a trigger step's control file: a JSON array of
-// LinkedJob with no other field, of at most limit entries, counting the ones
-// under on_pr and on_merge. An empty array is valid and starts nothing.
+// LinkedJob with no other field. The array has at most limit entries, with
+// the ones under on_pr and on_merge counted. An empty array is valid and
+// starts nothing.
 func ParseLinkedJobs(body []byte, limit int) ([]LinkedJob, error) {
 	if len(bytes.TrimSpace(body)) == 0 {
 		return nil, errors.New("it is empty, and must be a JSON array")

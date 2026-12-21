@@ -4,18 +4,12 @@ import type { UserRole } from "../../gen/jidoka/v1/identity_pb";
 import { TeamService, type Invite } from "../../gen/jidoka/v1/team_pb";
 import { errorText, useRetry, useRevalidating, useWrite } from "../../query";
 
-// A Busy is the change in flight: which row it is on, and what it is.
 type Busy = { id: string; kind: string };
 
-// An invite names its person by GitHub login or by email.
 export type NewInvite = { role: UserRole; githubLogin?: string; email?: string };
 
 export type InviteLink = { url: string; invite?: Invite };
 
-// useTeam runs one change at a time. busy names the change in flight, so only
-// its own control shows the spinner while every other control waits. A change
-// asks for both lists again before it is done. inviteLink is the one-time link
-// the last invite made: the server never shows it again.
 export function useTeam() {
   const members = useQuery(TeamService.method.listMembers, {});
   const invites = useQuery(TeamService.method.listInvites, {}, { select: reply => reply.invites });
@@ -32,8 +26,6 @@ export function useTeam() {
   const [inviteLink, setInviteLink] = useState<InviteLink | null>(null);
   const loaded = members.data !== undefined && invites.data !== undefined;
 
-  // run makes one change. Why it failed goes above the page, or to fail when
-  // the change has a place of its own to say so.
   async function run(id: string, kind: string, request: () => Promise<unknown>, fail: (reason: string) => void = setActionError): Promise<boolean> {
     if (busy) return false;
     setBusy({ id, kind });

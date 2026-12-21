@@ -25,7 +25,6 @@ function StepLamps({ pipeline }: { pipeline: Pipeline }) {
   </ol>;
 }
 
-// A pipeline's name links to its page, and the link covers its row.
 const nameLink = cn("rounded-inner font-mono font-medium text-text-primary underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline", focusRing);
 
 function PipelineLine({ row, loading }: { row: PipelineRow; loading: boolean }) {

@@ -1,5 +1,3 @@
-// What the Evals page shows about an eval. Pure, so it can be tested apart from
-// the page.
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import type { AndonState } from "@/components/ui/status";
 import type { Eval, EvalComparison, EvalOutcome, EvalTotals } from "@/gen/jidoka/v1/evals_pb";
@@ -8,15 +6,12 @@ import { durationMillis } from "@/lib/timestamp";
 import { formatDuration } from "../jobs";
 import { formatUSD } from "../stats";
 
-// A replay is a whole job, so nothing on the page moves faster than this.
 export const evalPollMillis = 10_000;
 
-// A replay that has not ended is queued, working or waiting.
 export const isRunning = (shown: Pick<Eval, "jobs" | "ended">): boolean => shown.ended < shown.jobs;
 
 export const replayedLine = (shown: Pick<Eval, "jobs" | "ended">): string => `${shown.ended} of ${shown.jobs} replayed`;
 
-// Each side's figure counts only the pairs whose replay ended.
 export type ComparisonRow = { label: string; live: string; candidate: string; change: string };
 
 const none: Pick<EvalTotals, "jobs" | "succeeded" | "mergeGateAllows"> = { jobs: 0, succeeded: 0, mergeGateAllows: 0 };
@@ -26,7 +21,6 @@ function signed(difference: number, format: (size: number) => string): string {
   return `${difference > 0 ? "+" : "−"}${format(Math.abs(difference))}`;
 }
 
-// There is nothing to say unless both sides have a figure.
 function moved(live: number | undefined, candidate: number | undefined, format: (size: number) => string): string {
   return live === undefined || candidate === undefined ? "" : signed(candidate - live, format);
 }
@@ -38,13 +32,11 @@ const runTime = (duration: Duration | undefined) => {
 
 const spend = (dollars: number | undefined) => dollars === undefined ? "None reported" : formatUSD(dollars);
 
-// With trials, the candidate counts each replay and the live factory each job
-// once, so the two sides count as many jobs only when the eval replayed each
-// job once.
+// With trials, the candidate counts each replay, and the live factory counts
+// each job once. So the two sides count as many jobs only when the eval
+// replayed each job once.
 const sameJobs = (shown: Eval) => (shown.live ?? none).jobs === (shown.candidate ?? none).jobs;
 
-// A count moves in jobs when both sides count as many, else in percentage
-// points of each side's jobs.
 function countChange(shown: Eval, count: (side: Pick<EvalTotals, "jobs" | "succeeded" | "mergeGateAllows">) => number): string {
   const live = shown.live ?? none;
   const candidate = shown.candidate ?? none;
@@ -90,8 +82,6 @@ export function countedLine(shown: Eval): string {
   return `The live factory counts each of the ${live.jobs === 1 ? "job" : `${live.jobs} jobs`} with a replay that ended, and the candidate each of those ${candidate.jobs} replays.`;
 }
 
-// A pull request ready is a job that ended well: Jidoka never merges an eval
-// job's, and a person merges the live one's.
 export type OutcomeState = { state: AndonState; label: string };
 
 const outcomeStates: Record<JobState, OutcomeState> = {
@@ -124,8 +114,6 @@ export function pairs(rows: EvalComparison[]): Pair[] {
   return rows.map(row => ({ live: side(row.original), candidate: side(row.eval) }));
 }
 
-// shownName is the eval the address names, else the newest that runs, else the
-// newest.
 export function shownName(evals: Eval[], name?: string): string | undefined {
   return name || (evals.find(isRunning) ?? evals[0])?.name;
 }

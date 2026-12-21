@@ -13,8 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Starter is the person who started the job, by their account on its forge. The
-// zero value is nobody, whom nothing names.
+// The zero Starter is nobody, whom nothing names.
 type Starter struct {
 	Login string
 	// Email is the forge's no-reply address for the account.
@@ -24,14 +23,10 @@ type Starter struct {
 	From string
 }
 
-// Known reports whether the starter can be named on one line of a commit
-// message.
 func (s Starter) Known() bool {
 	return forge.ValidLogin(s.Login) && s.Email != "" && !strings.ContainsAny(s.Email, "<> \t\r\n\x00")
 }
 
-// AddStarter ends a pull request's body with who started its job. A job nobody
-// known started leaves the body as it is.
 func AddStarter(body string, starter Starter, jobID string) string {
 	if !starter.Known() {
 		return body
@@ -43,8 +38,8 @@ func AddStarter(body string, starter Starter, jobID string) string {
 	return appendSection(body, line+" · Job "+jobID+"\n")
 }
 
-// creditStarter adds the starter as a co-author to the commits the push would
-// send, which changes nothing in them but their messages and so their IDs. It
+// creditStarter adds the starter as a co-author to the commits that the push
+// would send. That changes nothing in them but their messages and so their IDs. It
 // leaves out merges, commits committer did not make, such as someone else's that
 // the branch took in, and those that name the starter already. A commit the
 // forge has is never changed, so the push stays a fast-forward.
@@ -101,8 +96,6 @@ func creditStarter(ctx context.Context, options PushOptions, log io.Writer) erro
 
 var errSigned = errors.New("it is signed, and a changed commit would lose its signature")
 
-// creditCommit is a commit object with its parents as they were rewritten and,
-// when committer made it, the trailer.
 func creditCommit(object, trailer, committer string, rewritten map[string]string) (string, error) {
 	headers, message, _ := strings.Cut(object, "\n\n")
 	lines := strings.Split(headers, "\n")

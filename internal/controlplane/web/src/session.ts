@@ -1,7 +1,3 @@
-// Who is signed in, as two reads: whether the control plane knows this browser,
-// and, once it does, who it is. Being signed out is the first read saying no, so
-// a call that is refused for lack of a sign-in ends the session by writing that
-// answer, and every screen that read for the person drops out with it.
 import { createConnectQueryKey, useQuery } from "@connectrpc/connect-query";
 import { matchQuery, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -14,19 +10,12 @@ const defaultMethods: Pick<GetAuthStatusResponse, "methods"> = { methods: [AuthM
 
 const authStatusKey = createConnectQueryKey({ schema: IdentityService.method.getAuthStatus, cardinality: "finite" });
 
-// Everything the cache held but the session is forgotten, so the next person never
-// sees what the last one loaded. It is safe to repeat, since several calls can be
-// refused at once.
+// It is safe to repeat, since several calls can be refused at once.
 export function endSession(client: QueryClient) {
   client.setQueriesData<GetAuthStatusResponse>({ queryKey: authStatusKey }, status => status && { ...status, authenticated: false });
   client.removeQueries({ predicate: query => !matchQuery({ queryKey: authStatusKey }, query) });
 }
 
-// useSession asks who is signed in. checking is true until the first answers,
-// about the session and then about the person, so a person who is signed in
-// never sees the sign-in screen flash by. me is set once the person is known,
-// and error says why asking failed, after which Retry asks again behind the
-// sign-in screen, which a sign-in calls too, to learn who it signed in.
 export function useSession() {
   // The session lasts until a sign-out says otherwise, so it is never stale.
   const status = useQuery(IdentityService.method.getAuthStatus, {}, { staleTime: Infinity });

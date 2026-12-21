@@ -61,7 +61,6 @@ func newFixtureWith(t *testing.T, stores Stores, cfg config.Config) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// It speaks HTTP/2 in the clear as Serve does, so a runner can open a stream.
 	web := httptest.NewUnstartedServer(server.Handler())
 	web.Config.Protocols = serverProtocols()
 	web.Start()
@@ -81,9 +80,6 @@ func testFactory() *factory.Factory {
 	return &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
 }
 
-// curl makes one call to h as curl would: to an absolute url, with the body as
-// JSON, or as it is when it is []byte, a bearer token when token is set, and
-// each cookie that is not nil.
 func curl(t *testing.T, h http.Handler, method, url, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
 	var reader io.Reader
@@ -126,7 +122,6 @@ func (f *fixture) call(t *testing.T, method, path, token string, body any, cooki
 	return response
 }
 
-// advance takes one step of each job's workflow, as the leader does.
 func advance(t *testing.T, e *engine.Engine, jobIDs ...string) {
 	t.Helper()
 	for _, id := range jobIDs {
@@ -178,7 +173,6 @@ func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 	}
 }
 
-// The web app's own files may be cached.
 func TestAPIAnswersAreNeverStored(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
@@ -443,7 +437,6 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 		t.Fatalf("exchange = %+v, err = %v", completed, err)
 	}
 
-	// The commit woke the delivery loop, which is now waiting on the hung webhook.
 	select {
 	case <-started:
 	case <-time.After(5 * time.Second):
@@ -460,7 +453,6 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 		t.Fatal("Serve hung on the webhook instead of stopping its delivery")
 	}
 
-	// The message is not lost: its row is still owed, and the next worker sends it.
 	rows, err := store.Deliveries(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)

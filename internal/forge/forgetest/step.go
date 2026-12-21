@@ -8,11 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Step is an in-memory forge as a step sees it, with one branch's pull
-// request. Calls records each call in a short form, such as "comment 7" or
-// "add-label 7 merge-gate:observe".
 type Step struct {
-	// PR is the branch's pull request, or nil when it has none.
 	PR         *forge.BranchPR
 	Err        error
 	CreateErr  error

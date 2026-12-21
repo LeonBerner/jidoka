@@ -10,8 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// Retrying is how a job in these tests retries: often after a lost runner, so
-// a run that ends a job working keeps it working, and never after a failed run.
 var Retrying = jobs.RetryPolicies{jobs.RunnerLost: {Retries: 5}}
 
 // A job cannot end a run cancelled: use jobs.Cancel.

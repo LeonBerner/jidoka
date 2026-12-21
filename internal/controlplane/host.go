@@ -29,7 +29,6 @@ func isLoopbackListen(listen string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// host may have a port.
 func isLoopbackHost(host string) bool {
 	name := host
 	if i := strings.LastIndexByte(host, ':'); i >= 0 && !strings.HasSuffix(host, "]") {
@@ -46,7 +45,6 @@ func isLoopbackHost(host string) bool {
 	return false
 }
 
-// publicURLHost returns the host[:port] from a configured server.public_url.
 func publicURLHost(publicURL string) string {
 	if publicURL == "" {
 		return ""
@@ -63,9 +61,8 @@ func isPublicNonLoopback(publicURL string) bool {
 	return host != "" && !isLoopbackHost(host)
 }
 
-// privateRanges hold the addresses the internet cannot reach: RFC 1918, the
-// shared space mesh VPNs such as Tailscale use (RFC 6598), unique local,
-// link-local and loopback.
+// privateRanges include the shared space that mesh VPNs such as Tailscale use
+// (RFC 6598).
 var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("10.0.0.0/8"),
 	netip.MustParsePrefix("172.16.0.0/12"),
@@ -78,17 +75,13 @@ var privateRanges = []netip.Prefix{
 	netip.MustParsePrefix("::1/128"),
 }
 
-// lookupTimeout bounds how long start waits for server.public_url's name.
 const lookupTimeout = 2 * time.Second
 
 type Resolver interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
-// PublicTokenSignInWarning warns when token sign-in is all that guards a
-// non-loopback server.public_url and its name resolves to an address outside
-// privateRanges, as it does once a VPN publishes the name or a tunnel serves
-// it. A lookup that fails or outlasts lookupTimeout says nothing, because a
+// A lookup that fails or outlasts lookupTimeout gives no warning, because a
 // private name often has no public record.
 func PublicTokenSignInWarning(ctx context.Context, cfg config.Config, resolver Resolver) string {
 	publicURL, err := url.Parse(cfg.Server.PublicURL)
@@ -131,11 +124,7 @@ func loopbackHostOnly(allowedPublicHost string, next http.Handler) http.Handler 
 	})
 }
 
-// canonicalHostOnly enforces that browser requests on a public deployment
-// arrive on the canonical server.public_url host so another name for the same
-// address cannot break __Host- OAuth cookies. GET /healthz, loopback hosts
-// (used by local CLI commands such as jidoka reload even on wildcard
-// listeners), and bearer-authenticated API calls are exempt.
+// Another name for the same address would break the __Host- OAuth cookies.
 func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 	canonicalHost := publicURLHost(publicURL)
 	if canonicalHost == "" {
@@ -155,9 +144,6 @@ func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// Redirect plain browser navigations (GET/HEAD) on the SPA root or
-		// /auth/github/start to the canonical URL; reject callbacks and API
-		// requests with 421 Misdirected Request.
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 			!isAPI &&
 			r.URL.Path != "/auth/github/callback" {

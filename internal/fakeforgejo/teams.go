@@ -7,15 +7,11 @@ import (
 	"strconv"
 )
 
-// Team is an organization's team with access to a repository. Units are what
-// it may do to each part of the repository, such as repo.code: none, read,
-// write, admin or owner.
 type Team struct {
-	ID    int64             `json:"id"`
-	Name  string            `json:"name"`
-	Units map[string]string `json:"units_map"`
-	// Members are account IDs.
-	Members []int64 `json:"-"`
+	ID      int64             `json:"id"`
+	Name    string            `json:"name"`
+	Units   map[string]string `json:"units_map"`
+	Members []int64           `json:"-"`
 }
 
 var modes = []string{"", "none", "read", "write", "admin", "owner"}
@@ -42,8 +38,6 @@ func (repo *Repo) access(id int64) string {
 	return most
 }
 
-// listAssignees lists who issues can be assigned to: whoever may write, and
-// the members of a team that may write any unit or read pull requests.
 func (s *Server) listAssignees(w http.ResponseWriter, _ *http.Request, repo *Repo) {
 	s.writePeople(w, func(id int64) bool {
 		return atLeast(repo.access(id), "write") || slices.ContainsFunc(repo.Teams, func(team Team) bool {

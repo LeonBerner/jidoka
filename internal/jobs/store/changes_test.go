@@ -38,7 +38,6 @@ func TestOnChangeNamesEachCommittedChangeToAJobAndItsRuns(t *testing.T) {
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	// The run changed, and the job's log gained the run's start.
 	if got, want := fmt.Sprint(*seen), fmt.Sprint([]string{job.ID + "/" + queued.ID, job.ID + "/"}); got != want {
 		t.Fatalf("after claim: %v, want %v", got, want)
 	}
@@ -76,7 +75,6 @@ func TestOnChangeIsNeverCalledForARolledBackTransaction(t *testing.T) {
 	job := createJob(t, store, "api:rollback")
 	seen := changes(store)
 
-	// A change the transaction marked, then undid.
 	failure := errors.New("undo")
 	if err := store.inTx(t.Context(), func(tx transaction) error {
 		tx.changed(job.ID, "r1")
@@ -85,7 +83,6 @@ func TestOnChangeIsNeverCalledForARolledBackTransaction(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 
-	// Refused calls that fail after they took the job's row.
 	if err := store.DeleteJob(t.Context(), job.ID); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("DeleteJob of a working job = %v", err)
 	}

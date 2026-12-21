@@ -88,9 +88,7 @@ type eventLog struct {
 	fileLimit       int64
 	reserveBytes    int64
 	outputTruncated bool
-	// opening is a line the first step to start shows first, such as how
-	// the run's workspace started.
-	opening string
+	opening         string
 }
 
 func newEventLog(path string) (*eventLog, error) {
@@ -114,9 +112,8 @@ func newEventLogForSteps(path string, steps int) (*eventLog, error) {
 	}, nil
 }
 
-// append records a lifecycle event. Lifecycle events are never rejected for
-// exceeding fileLimit, which bounds recorded process output rather than step
-// state transitions.
+// Lifecycle events are never rejected for exceeding fileLimit, which bounds only
+// the output of processes.
 func (log *eventLog) append(eventType, stream, message string) error {
 	log.mu.Lock()
 	defer log.mu.Unlock()
@@ -130,8 +127,6 @@ func (log *eventLog) append(eventType, stream, message string) error {
 	return nil
 }
 
-// The first step to start shows the log's opening line first, so the job page
-// shows it with that step.
 func (log *eventLog) stepStarted(name string) error {
 	if err := log.append("step.started", "", "name="+name); err != nil {
 		return err

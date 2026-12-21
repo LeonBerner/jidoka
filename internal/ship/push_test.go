@@ -18,8 +18,6 @@ func fakeGit(stderr string, err error, calls *[]string) Git {
 	}
 }
 
-// patchGit rejects the push, finds no merge commits and answers format-patch
-// with patch, or with formatErr.
 func patchGit(patch string, formatErr error, calls *[]string) Git {
 	return func(_ context.Context, stdout io.Writer, args ...string) (string, error) {
 		*calls = append(*calls, strings.Join(args, " "))

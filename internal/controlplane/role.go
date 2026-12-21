@@ -8,21 +8,12 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// Role is the part of the control plane a process runs. One process runs all of
-// it by default. On PostgreSQL, the same binary can run each part as processes
-// of its own, which scale apart: the changes channel tells every process what
-// the others commit.
 type Role int
 
 const (
-	// RoleAll serves the API and the streams and runs the scheduler.
 	RoleAll Role = iota
-	// RoleAPI serves the API, the streams, MCP, the runner protocol and the web app.
 	RoleAPI
-	// RoleScheduler runs the work of the leader: the job workflows, the outbox,
-	// the schedules, the pollers and the pruning. It serves only /healthz.
 	RoleScheduler
-	// RoleFanout serves only the streams that watch jobs, and /healthz.
 	RoleFanout
 )
 
@@ -39,8 +30,6 @@ func ParseRole(name string) (Role, error) {
 
 func (r Role) String() string { return roleNames[r] }
 
-// schedules says whether the process runs the leader's work, once it holds
-// the lease.
 func (r Role) schedules() bool { return r == RoleAll || r == RoleScheduler }
 
 func (r Role) serves(method protoreflect.MethodDescriptor) bool {

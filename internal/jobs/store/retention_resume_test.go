@@ -12,8 +12,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// failedWithExpiredCheckpoint makes a failed job whose latest run saved a
-// checkpoint that is past the checkpoint TTL, and returns them.
 func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
 	t.Helper()
 	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
@@ -44,10 +42,6 @@ func TestRetentionKeepsTheCheckpointAJobWillResumeFrom(t *testing.T) {
 	assertCheckpointExists(t, store, runID, true)
 }
 
-// A job's retry commits between the prune's first look and its deletes. That
-// can only happen on PostgreSQL, where transactions interleave at READ
-// COMMITTED. The prune has to wait for the job's row, see the retry, and keep
-// the checkpoint it resumes from. SQLite runs one transaction at a time.
 func TestRetentionWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	databasetest.RequirePostgres(t)
 	store := openStore(t)
@@ -57,7 +51,7 @@ func TestRetentionWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	locked, release := make(chan struct{}), make(chan struct{})
 	retried := make(chan error, 1)
 	go func() {
-		// RerunFromStep, held open once it has locked the job and found the
+		// RerunFromStep, held open once it locked the job and found the
 		// checkpoint, before it commits.
 		_, err := store.applyLocked(ctx, job.ID, store.now(), func(transaction, Job) (jobs.Event, error) {
 			close(locked)

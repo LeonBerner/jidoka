@@ -13,7 +13,6 @@ func skillWith(description string) string {
 	return "---\nname: core\ndescription: " + description + "\n---\nSee [the playbook](playbooks/fix.md).\n"
 }
 
-// overlaid is a factory whose project owner/repo is the one newJob uses.
 func overlaid(projectRules string) map[string]string {
 	files := sourcesWith(quickPipeline, "Shared rules.\n")
 	files["skills/core/SKILL.md"] = skillWith("Shared.")

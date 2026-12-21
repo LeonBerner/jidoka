@@ -40,8 +40,6 @@ function Facts({ facts }: { facts: Fact[] }) {
   </p>;
 }
 
-// An admin can remove a runner that stopped answering with nothing to hand
-// back.
 export function RunnerCard({ runner, canRemove, now }: { runner: Runner; canRemove: boolean; now?: number }) {
   const card = runnerCard(runner, now);
   const removal = useRemoval(runner);

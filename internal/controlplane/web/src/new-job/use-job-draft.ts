@@ -6,9 +6,6 @@ import { errorText, useWrite } from "../query";
 import { jobHref } from "../routes";
 import type { RunOptions } from "./use-run-options";
 
-// The New job form and Home's composer share this draft. Given fields, as from
-// Start one like this, it opens with them. A field it cannot start without says
-// so once check or start has been tried.
 export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   const [opened] = useState(() => formStart(options, fields));
   const [pipeline, setPipeline] = useState(opened.pipeline);
@@ -24,7 +21,6 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const lastKey = useRef<{ key: string; fields: string } | null>(null);
-  // A started job shows in every list of jobs, so they are asked again.
   const createJob = useWrite(JobService.method.createJob);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
@@ -47,15 +43,11 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
     setAdvisor("");
   }
 
-  // check returns the first field the draft cannot start without, as a key of
-  // fieldErrors, or "" when it can start.
   function check(): string {
     setChecked(true);
     return canStart({ pipeline, repo, prompt, inputs, pipelineInputs: declaredInputs }) ? "" : Object.keys(errors)[0] ?? "";
   }
 
-  // start returns the first field to fix when the draft cannot start, and ""
-  // otherwise.
   async function start(): Promise<string> {
     if (pending) return "";
     const fix = check();

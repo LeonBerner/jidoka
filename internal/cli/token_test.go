@@ -117,9 +117,6 @@ func TestTokenCreateGivesARole(t *testing.T) {
 	}
 }
 
-// The Linear credentials live in the service's environment, which a login
-// shell does not have. The token commands only open the database, so they
-// must not need them.
 func TestTokenCommandsRunWithoutLinearCredentials(t *testing.T) {
 	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n\nlinear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  teams:\n    ENG: owner/repo\n")
 	t.Setenv(config.LinearTokenEnv, "")

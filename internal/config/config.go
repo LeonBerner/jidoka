@@ -24,44 +24,28 @@ const (
 	defaultRunTimeout = 60 * time.Minute
 	maxConfigBytes    = 1 << 20
 	maxTokenBytes     = 8 << 10
-	// StateDir holds what Jidoka writes at run time, next to the
-	// configuration. It is kept out of git.
 	StateDir          = ".jidoka"
 	defaultDatabase   = StateDir + "/jobs.db"
 	defaultFactoryDir = "factory"
 
-	DefaultStewardRetries = 2
-	// MaxStewardRetries caps github.steward_retries so a broken pull request
-	// cannot loop indefinitely.
-	MaxStewardRetries = 5
-	// DefaultRetentionDays is how long a finished run keeps its activity events,
-	// patch and progress, and a job event its snapshot, when server.retention_days
-	// is omitted.
-	DefaultRetentionDays = 30
-	// DefaultOutputRetentionDays is how long a finished run keeps all of its
-	// output before it is compacted, when server.output_retention_days is omitted.
-	DefaultOutputRetentionDays = 7
-	// DefaultCheckpointRetentionDays is how long terminal/non-waiting run
-	// checkpoints are kept when server.checkpoint_retention_days is omitted.
+	DefaultStewardRetries          = 2
+	MaxStewardRetries              = 5
+	DefaultRetentionDays           = 30
+	DefaultOutputRetentionDays     = 7
 	DefaultCheckpointRetentionDays = 7
 	MaxRetentionDays               = 3650
 
-	// DatabaseURLEnv overrides server.database with a PostgreSQL connection URL
-	// (or SQLite file path) from the environment.
-	DatabaseURLEnv = "DATABASE_URL"
-	// NotifyWebhookEnv overrides notify.webhook from the environment.
+	// DatabaseURLEnv holds a PostgreSQL connection URL or a SQLite file path.
+	DatabaseURLEnv   = "DATABASE_URL"
 	NotifyWebhookEnv = "NOTIFY_WEBHOOK_URL"
 )
 
-// A Unix socket URL with an empty host counts too.
 func IsPostgresURL(dsn string) bool {
 	lower := strings.ToLower(strings.TrimSpace(dsn))
 	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
 }
 
-// RedactDatabaseURL removes credentials from a PostgreSQL connection URL so it
-// can be safely logged or included in error messages. Non-URL paths are
-// returned unchanged. Malformed PostgreSQL URLs still have credentials stripped.
+// RedactDatabaseURL strips the credentials from a malformed PostgreSQL URL too.
 func RedactDatabaseURL(dsn string) string {
 	trimmed := strings.TrimSpace(dsn)
 	if !IsPostgresURL(trimmed) {
@@ -86,7 +70,7 @@ func RedactDatabaseURL(dsn string) string {
 		}
 		return parsed.String()
 	}
-	// String-level fallback when url.Parse fails (e.g. unescaped password characters).
+	// String-level fallback when url.Parse fails, such as on unescaped password characters.
 	schemeIdx := strings.Index(trimmed, "://")
 	if schemeIdx < 0 {
 		return "postgres://<redacted>"
@@ -142,8 +126,6 @@ func (s Server) EffectiveRetentionDays() int {
 	return *s.RetentionDays
 }
 
-// BlobRetention covers finished run events, patches, progress rows and job event
-// snapshots.
 func (s Server) BlobRetention() time.Duration {
 	return time.Duration(s.EffectiveRetentionDays()) * 24 * time.Hour
 }
@@ -155,8 +137,6 @@ func (s Server) EffectiveOutputRetentionDays() int {
 	return *s.OutputRetentionDays
 }
 
-// OutputRetention returns how long a finished run keeps all of its output
-// before the output of each step is compacted to its end.
 func (s Server) OutputRetention() time.Duration {
 	return time.Duration(s.EffectiveOutputRetentionDays()) * 24 * time.Hour
 }
@@ -173,19 +153,13 @@ func (s Server) CheckpointRetention() time.Duration {
 }
 
 type GitHub struct {
-	Handle       string   `yaml:"handle"`
-	Repositories []string `yaml:"repositories"`
-	// App, when set, gives each run a short-lived token for its repository
-	// alone, in place of a token on the runner.
-	App *GitHubApp `yaml:"app"`
-	// StewardRetries is how many times PR Steward automatically requeues a job
-	// on the same branch when its pull request fails CI or hits a merge
-	// conflict, for a pipeline whose retry.checks_failed does not say. It
-	// defaults to DefaultStewardRetries; 0 disables PR Steward for those pipelines.
-	StewardRetries *int `yaml:"steward_retries"`
-	// ReviewBots are the logins of the review bots whose findings on a job's
-	// pull request may start a fix run. Without any, no bot's do.
-	ReviewBots []string `yaml:"review_bots"`
+	Handle       string     `yaml:"handle"`
+	Repositories []string   `yaml:"repositories"`
+	App          *GitHubApp `yaml:"app"`
+	// StewardRetries applies to a pipeline whose retry.checks_failed does not say. 0 disables PR
+	// Steward for those pipelines.
+	StewardRetries *int     `yaml:"steward_retries"`
+	ReviewBots     []string `yaml:"review_bots"`
 }
 
 func (g GitHub) StewardRetryLimit() int {
@@ -195,57 +169,33 @@ func (g GitHub) StewardRetryLimit() int {
 	return *g.StewardRetries
 }
 
-// GitHubApp names the file that holds the app's private key. The key itself
-// never goes in the configuration.
 type GitHubApp struct {
 	ID             int64  `yaml:"id"`
 	PrivateKeyFile string `yaml:"private_key_file"`
 }
 
-// Linear starts jobs from issues assigned to the Jidoka app, by asking
-// Linear's API for them on an interval. It is off until projects or teams
-// maps at least one repository. The app signs in with LINEAR_CLIENT_ID and
-// LINEAR_CLIENT_SECRET, or a fixed LINEAR_API_TOKEN, never with anything in
-// this file, so the file can live in git.
 type Linear struct {
-	// AppUserID is the Jidoka app's Linear user. Assigning an issue to it
-	// starts a job.
-	AppUserID string `yaml:"app_user_id"`
-	// AllowedUsers are the Linear user IDs whose assignments start jobs. An
-	// assignment by anyone else is ignored.
+	AppUserID    string   `yaml:"app_user_id"`
 	AllowedUsers []string `yaml:"allowed_users"`
-	// Pipeline is the pipeline Linear jobs use. It defaults to server.default_pipeline.
-	Pipeline string `yaml:"pipeline"`
-	// Projects maps a Linear project, by name or ID, to the repository its
-	// jobs work in. It wins over the issue's team.
-	Projects map[string]string `yaml:"projects"`
-	// Teams maps a Linear team key, such as ENG, to the repository its jobs
-	// work in, for issues whose project is not in Projects. An issue that
-	// matches neither is ignored, with a comment saying why.
-	Teams map[string]string `yaml:"teams"`
-	// MaxJobsPerHour caps the jobs Linear can start in any hour.
-	MaxJobsPerHour int `yaml:"max_jobs_per_hour"`
-	// PollInterval is how often Jidoka asks Linear for new assignments,
-	// such as 60s. Poll holds it parsed.
-	PollInterval string        `yaml:"poll_interval"`
-	Poll         time.Duration `yaml:"-"`
-	// ClientID and ClientSecret are the app's client credentials. Jidoka
-	// gets and renews its own access token with them. They are read from the
-	// environment, and take the place of Token when either is set.
+	Pipeline     string   `yaml:"pipeline"`
+	// Projects wins over the issue's team.
+	Projects       map[string]string `yaml:"projects"`
+	Teams          map[string]string `yaml:"teams"`
+	MaxJobsPerHour int               `yaml:"max_jobs_per_hour"`
+	PollInterval   string            `yaml:"poll_interval"`
+	Poll           time.Duration     `yaml:"-"`
+	// ClientID and ClientSecret take the place of Token when either is set.
 	ClientID     string `yaml:"-"`
 	ClientSecret string `yaml:"-"`
-	// Token is a fixed access token. It is read from the environment.
-	Token string `yaml:"-"`
+	Token        string `yaml:"-"`
 }
 
 func (l Linear) UsesClientCredentials() bool { return l.ClientID != "" }
 
-// EffectivePipeline is empty to fall back to server.default_pipeline.
 func (l Linear) EffectivePipeline() string { return strings.TrimSpace(l.Pipeline) }
 
 func (l Linear) Enabled() bool { return len(l.Projects) > 0 || len(l.Teams) > 0 }
 
-// Only the control plane talks to Linear, so only it calls CheckCredentials.
 func (l Linear) CheckCredentials() error {
 	switch {
 	case !l.Enabled():
@@ -265,11 +215,8 @@ const (
 	LinearClientIDEnv     = "LINEAR_CLIENT_ID"
 	LinearClientSecretEnv = "LINEAR_CLIENT_SECRET"
 	LinearTokenEnv        = "LINEAR_API_TOKEN"
-	// GitHubTokenEnv holds a fallback GitHub token when github.app is not set.
-	GitHubTokenEnv = "GH_TOKEN"
-	// ReadTokenEnv holds a runner's own token that only reads, for the agents
-	// of a run that uses its GH_TOKEN, which Jidoka cannot narrow.
-	ReadTokenEnv = "JIDOKA_READ_TOKEN"
+	GitHubTokenEnv        = "GH_TOKEN"
+	ReadTokenEnv          = "JIDOKA_READ_TOKEN"
 )
 
 const (
@@ -282,36 +229,20 @@ const (
 	defaultGitHubIssuesJobsPerHour = 10
 )
 
-// GitHubIssues starts jobs from open GitHub issues carrying a trigger label,
-// by polling the GitHub REST API on an interval. A label starts a job when
-// GitHub lets whoever put it on write to the repository. It is off until the
-// section is there, and "github_issues: {}" turns it on as it is.
 type GitHubIssues struct {
-	// Label is the GitHub label whose application queues a job. Defaults to "jidoka".
-	Label string `yaml:"label"`
-	// InProgressLabel is an optional label added when a job starts and removed
-	// when the job returns, fails, or finishes.
+	Label           string `yaml:"label"`
 	InProgressLabel string `yaml:"in_progress_label"`
-	// AllowedApps are the GitHub account IDs of the apps whose label
-	// applications start jobs, such as a triage bot's. No other app's do, since
-	// an app labels issues for people GitHub would not let.
-	AllowedApps []string `yaml:"allowed_apps"`
-	// Repositories is an optional subset of github.repositories to watch.
-	// When omitted, all repositories in github.repositories are watched.
-	Repositories []string `yaml:"repositories"`
-	// Pipeline is the pipeline GitHub Issues jobs use. Defaults to server.default_pipeline.
-	Pipeline string `yaml:"pipeline"`
-	// PollSeconds is how often Jidoka polls GitHub Issues, in seconds. Defaults to 60.
-	PollSeconds int `yaml:"poll_seconds"`
-	// MaxJobsPerHour caps the jobs GitHub Issues can start in any hour. Defaults to 10.
-	MaxJobsPerHour int `yaml:"max_jobs_per_hour"`
-	// Token is read from GH_TOKEN (or GITHUB_TOKEN) in the environment when github.app is not set.
-	Token string `yaml:"-"`
+	// AllowedApps are account IDs, not logins.
+	AllowedApps    []string `yaml:"allowed_apps"`
+	Repositories   []string `yaml:"repositories"`
+	Pipeline       string   `yaml:"pipeline"`
+	PollSeconds    int      `yaml:"poll_seconds"`
+	MaxJobsPerHour int      `yaml:"max_jobs_per_hour"`
+	Token          string   `yaml:"-"`
 }
 
 func (g *GitHubIssues) Enabled() bool { return g != nil }
 
-// EffectivePipeline is empty to fall back to server.default_pipeline.
 func (g GitHubIssues) EffectivePipeline() string { return strings.TrimSpace(g.Pipeline) }
 
 func (g GitHubIssues) EffectiveLabel() string {
@@ -360,16 +291,14 @@ type AuthGitHub struct {
 type Auth struct {
 	// DisableTokenSignin disables quickstart token sign-in (IdentityService.SignIn).
 	// Defaults to true when auth.github.enabled is true, and false otherwise.
-	DisableTokenSignin *bool `yaml:"disable_token_signin"`
-	// AllowTokenOnlyPublic explicitly permits token-only auth on a non-loopback public_url.
-	AllowTokenOnlyPublic bool `yaml:"allow_token_only_public"`
+	DisableTokenSignin   *bool `yaml:"disable_token_signin"`
+	AllowTokenOnlyPublic bool  `yaml:"allow_token_only_public"`
 	// BootstrapAdmin names the one-time initial admin by GitHub user ID, as
 	// "github-id:<id>". A login can change hands, and an ID never does.
 	// JIDOKA_BOOTSTRAP_ADMIN overrides the YAML value when set.
-	BootstrapAdmin string     `yaml:"bootstrap_admin"`
-	GitHub         AuthGitHub `yaml:"github"`
-	// Proxy signs members in from a header the proxy in front sets (reach.go).
-	Proxy ProxySignIn `yaml:"proxy"`
+	BootstrapAdmin string      `yaml:"bootstrap_admin"`
+	GitHub         AuthGitHub  `yaml:"github"`
+	Proxy          ProxySignIn `yaml:"proxy"`
 }
 
 func (a Auth) TokenSigninEnabled() bool {
@@ -379,7 +308,6 @@ func (a Auth) TokenSigninEnabled() bool {
 	return !a.GitHub.Enabled
 }
 
-// Only the control plane calls CheckCredentials.
 func (a Auth) CheckCredentials() error {
 	if !a.GitHub.Enabled {
 		return nil
@@ -390,26 +318,21 @@ func (a Auth) CheckCredentials() error {
 	return nil
 }
 
-// Notify posts a JSON message to a webhook when a job needs a person: when its
-// pull request waits for a person or the job fails.
 type Notify struct {
 	Webhook string `yaml:"webhook"`
 }
 
 type Config struct {
-	Server       Server        `yaml:"server"`
-	Auth         Auth          `yaml:"auth"`
-	GitHub       GitHub        `yaml:"github"`
-	GitHubIssues *GitHubIssues `yaml:"github_issues"`
-	Linear       Linear        `yaml:"linear"`
-	Notify       Notify        `yaml:"notify"`
-	Telemetry    Telemetry     `yaml:"telemetry"`
-	// Forges are the code hosts besides github.com, which the github
-	// section configures.
-	Forges []Forge `yaml:"forges"`
-	// Projects holds settings of the repositories listed above, by name.
-	Projects map[string]Project `yaml:"projects"`
-	path     string
+	Server       Server             `yaml:"server"`
+	Auth         Auth               `yaml:"auth"`
+	GitHub       GitHub             `yaml:"github"`
+	GitHubIssues *GitHubIssues      `yaml:"github_issues"`
+	Linear       Linear             `yaml:"linear"`
+	Notify       Notify             `yaml:"notify"`
+	Telemetry    Telemetry          `yaml:"telemetry"`
+	Forges       []Forge            `yaml:"forges"`
+	Projects     map[string]Project `yaml:"projects"`
+	path         string
 }
 
 func (c Config) Path() string { return c.path }
@@ -469,8 +392,6 @@ func LoadConfig(path string) (Config, error) {
 	return jidokaConfig, nil
 }
 
-// decodeFile rejects keys the target does not define and names each one, so an
-// old configuration fails at startup with the key to remove.
 func decodeFile(path string, target any) error {
 	body, err := readBoundedFile(path, maxConfigBytes)
 	if err != nil {
@@ -481,8 +402,6 @@ func decodeFile(path string, target any) error {
 
 var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type`)
 
-// DecodeStrict takes one YAML document, and names any key target does not
-// define.
 func DecodeStrict(path string, body []byte, target any) error {
 	decoder := yaml.NewDecoder(bytes.NewReader(body))
 	decoder.KnownFields(true)
@@ -614,9 +533,8 @@ func applyAuthDefaults(auth Auth, getenv func(string) string) (Auth, error) {
 	return auth, nil
 }
 
-// isUserID reports whether id is a forge's numeric user ID, such as GitHub's.
-// A person keeps their ID when they change their login, and nobody else ever
-// gets it, so Jidoka names people by it.
+// A person keeps their user ID when they change their login, and nobody else ever gets it, so
+// Jidoka names people by it.
 func isUserID(id string) bool {
 	number, err := strconv.ParseUint(id, 10, 64)
 	return err == nil && number > 0 && strconv.FormatUint(number, 10) == id
@@ -835,8 +753,6 @@ func readToken(path string) (string, error) {
 	return token, nil
 }
 
-// Jidoka runs from the directory that holds its configuration, usually a git
-// repository.
 func defaultConfigPath(name string) (string, error) {
 	path, err := filepath.Abs(name)
 	if err != nil {

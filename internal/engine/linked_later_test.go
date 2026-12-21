@@ -12,8 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// finish runs the linked job's next run, which ends as status with pr as its
-// pull request.
 func (s *linkedSetup) finish(t *testing.T, job jobstore.Job, status runs.State, pr *forge.PR) {
 	t.Helper()
 	ctx := t.Context()
@@ -32,7 +30,6 @@ func (s *linkedSetup) finish(t *testing.T, job jobstore.Job, status runs.State, 
 	}
 }
 
-// merge merges the job's pull request on the forge, and lets the engine see it.
 func (s *linkedSetup) merge(t *testing.T, job jobstore.Job, sha string) {
 	t.Helper()
 	s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: 7, Merged: true, MergeSHA: sha, ChangedAt: s.clock.UTC()})
@@ -50,9 +47,6 @@ func (s *linkedSetup) only(t *testing.T, parentID string) jobstore.Job {
 
 func openPR() *forge.PR { return &forge.PR{Number: 7, OpenedAt: time.Now().UTC()} }
 
-// The plan lists a chain: the API, then the storefront once the API merged,
-// then the home's docs once the storefront merged. The control plane restarts
-// between the two merges, and the chain goes on.
 func TestAChainOfThreeStartsEachJobWhenTheOneBeforeMerges(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded, runnerv1.LinkedJob{
@@ -91,15 +85,12 @@ func TestAChainOfThreeStartsEachJobWhenTheOneBeforeMerges(t *testing.T) {
 		t.Fatalf("docs job = %+v", docs)
 	}
 
-	// A second look at a merged pull request starts nothing more.
 	engine.AdvanceJobs(t, s.eng, api.ID)
 	if children := s.children(t, api.ID); len(children) != 1 {
 		t.Fatalf("children of the API job = %+v", children)
 	}
 }
 
-// A job in the middle of the chain that fails, or is cancelled, starts nothing
-// after it.
 func TestTheJobsAfterOneThatFailsNeverStart(t *testing.T) {
 	plan := runnerv1.LinkedJob{
 		Repo: "acme/payments-api", Prompt: "Add currency.",
@@ -143,8 +134,6 @@ func TestTheJobsAfterOneThatFailsNeverStart(t *testing.T) {
 	}
 }
 
-// A job under on_pr starts when the pull request above it opens, once,
-// however many runs end with it open, and never if none does.
 func TestAJobUnderOnPRStartsWhenThePullRequestOpens(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded, runnerv1.LinkedJob{
@@ -180,8 +169,6 @@ func TestAJobUnderOnPRStartsWhenThePullRequestOpens(t *testing.T) {
 	}
 }
 
-// A job that starts later is checked against the home again: a project taken
-// out of it since the plan starts nothing, and the jobs beside it still start.
 func TestAJobThatStartsLaterIsCheckedAgainstTheHomeWhenItStarts(t *testing.T) {
 	s := newLinkedSetup(t)
 	parent, err := s.plan(t, runs.Succeeded, runnerv1.LinkedJob{

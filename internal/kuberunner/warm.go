@@ -19,25 +19,16 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// The files of the exchange volume that only warm workspaces use.
 const (
-	// layerFile is a build's warmLayer.
 	layerFile = "warm.json"
-	// coldFile says why CopyWarm could not copy the warm workspace.
-	coldFile = "cold"
+	coldFile  = "cold"
 )
 
-// podRequest is what a Job's Pod gets: the request, with placeholders in place
-// of its tokens, and its way through the egress proxy.
 type podRequest struct {
 	runnerv1.RunRequest
-	// Opening is the line that says how the run's workspace started.
-	Opening string `json:"opening,omitempty"`
-	// Access holds the password that picks the run's credentials in the egress
-	// proxy.
-	Access egress.Access `json:"access"`
-	// Environment holds each credential in runner.yaml as NAME=placeholder.
-	Environment []string `json:"environment,omitempty"`
+	Opening     string        `json:"opening,omitempty"`
+	Access      egress.Access `json:"access"`
+	Environment []string      `json:"environment,omitempty"`
 }
 
 func readPodRequest(exchange string) (podRequest, error) {
@@ -52,8 +43,7 @@ func readPodRequest(exchange string) (podRequest, error) {
 	return request, nil
 }
 
-// startWarm finds the image a run with Warm starts from, and builds it first
-// when the repository has none for the key. It never fails the run.
+// startWarm never fails the run.
 func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, timeout time.Duration) (runner.WarmStart, warmImage) {
 	var builds *runner.WarmBuilds
 	if c.Warm != nil {
@@ -80,10 +70,8 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, t
 	})
 }
 
-// buildWarm runs the setup in a Job of its own, under gVisor and behind the
-// egress proxy as a run's is, and pushes the image of what it left. Only the
-// container that clones gets the password that picks the run's forge token in
-// the proxy, and it has ended before the setup's starts.
+// Only the container that clones gets the password that picks the run's forge token in the proxy,
+// and it ends before the setup's container starts.
 func (c Connector) buildWarm(ctx context.Context, request runnerv1.RunRequest, timeout time.Duration) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
 	defer cancel()
@@ -189,11 +177,6 @@ type exportStream struct {
 
 func (e *exportStream) Close() error { e.close(); return nil }
 
-// Clone is jidoka inside clone, which the build's second init container runs.
-// It clones the repository through the egress proxy with the access the
-// connector sent it, whose password picks the run's forge token. Its container
-// ends before the setup's starts. A clone that fails leaves the result of the
-// build.
 func Clone(ctx context.Context, exchange, root string, cloner runner.WarmCloner) error {
 	request, err := readPodRequest(exchange)
 	if err != nil {
@@ -222,9 +205,7 @@ func writeLayer(exchange string, about warmLayer) error {
 	return os.WriteFile(filepath.Join(exchange, layerFile), body, 0o600)
 }
 
-// SetUp is jidoka inside setup, which the build's container runs. It runs the
-// setup, writes the build's result and then stays alive, so that the connector
-// can export what the setup left, until the Job is deleted.
+// SetUp stays alive until the Job is deleted, so that the connector can export what the setup left.
 func SetUp(ctx context.Context, exchange, root, home string) error {
 	path := filepath.Join(exchange, "result.json")
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
@@ -272,10 +253,7 @@ func setUp(ctx context.Context, exchange, root, home string) error {
 	return writeLayer(exchange, about)
 }
 
-// CopyWarm is jidoka inside warm, which the image of a warm workspace runs
-// before the Pod's other containers. It gives the run its copy of the
-// workspace and home in warm. It never fails the run: one it cannot copy
-// starts with both empty, and coldFile says why.
+// CopyWarm never fails the run: one it cannot copy starts empty, and coldFile says why.
 func CopyWarm(ctx context.Context, exchange, source, home, warm string) error {
 	workspace := filepath.Join(source, "workspace")
 	if err := os.MkdirAll(workspace, 0o700); err != nil {
@@ -297,8 +275,6 @@ func CopyWarm(ctx context.Context, exchange, source, home, warm string) error {
 	return errors.Join(runner.EmptyDirectory(workspace), runner.EmptyDirectory(home), os.WriteFile(filepath.Join(exchange, coldFile), []byte(reason), 0o600))
 }
 
-// howStarted is the line that says how the run in the Pod started, and "" or
-// WarmCold when CopyWarm could not copy the warm workspace after all.
 func howStarted(exchange string, request podRequest) (string, runnerv1.WarmOutcome) {
 	reason, err := os.ReadFile(filepath.Join(exchange, coldFile))
 	if err != nil || request.Warm == nil {
@@ -310,8 +286,7 @@ func howStarted(exchange string, request podRequest) (string, runnerv1.WarmOutco
 
 var errWarmImage = errors.New("the cluster cannot pull its image")
 
-// pullFailed reports whether a container that waits for reason will not get
-// its image. One failed try is not enough to say so.
+// One failed pull is not enough to say the image will not come.
 func pullFailed(reason string) bool {
 	return slices.Contains([]string{"ImagePullBackOff", "InvalidImageName", "ErrImageNeverPull"}, reason)
 }

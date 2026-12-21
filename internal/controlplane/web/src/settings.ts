@@ -4,7 +4,6 @@ import { TokenRole, TokenScope, type Token } from "./gen/jidoka/v1/tokens_pb";
 import { durationMillis, timestampMillis } from "./lib/timestamp";
 import { isForgeCheck } from "./setup";
 
-// page is the address under #/settings/.
 export type SettingsPage = { page: string; label: string; admin: boolean };
 
 // In the side nav's order. A role opens Settings on the first page it may see.
@@ -35,12 +34,10 @@ export function defaultSettingsPage(role: UserRole = UserRole.ADMIN): string {
   return visibleSettingsPages(role)[0].page;
 }
 
-// GitHub's page, integrations/github, sits under integrations.
 export function settingsTopic(page: string): string {
   return page.split("/")[0];
 }
 
-// The page that holds more about each setup check, and what its link is called.
 const checkLinks: Record<string, [string, string]> = {
   GitHub: ["#/settings/integrations/github", "Open GitHub settings"],
   "GitHub Issues": ["#/settings/integrations/github", "Open GitHub settings"],
@@ -52,14 +49,11 @@ const checkLinks: Record<string, [string, string]> = {
   Runner: ["#/runners", "Open Runners"],
 };
 
-// A Forgejo's check links to Integrations, where its card is. A check with no page
-// gets nothing.
 export function checkLink(name: string): [string, string] {
   if (isForgeCheck({ name })) return ["#/settings/integrations", "Open Integrations"];
   return checkLinks[name] ?? ["", ""];
 }
 
-// pollLabel says nothing for an interval the control plane left unset.
 export function pollLabel(interval: Duration | undefined): string {
   const seconds = Math.round((durationMillis(interval) ?? 0) / 1000);
   if (!seconds) return "";
@@ -112,7 +106,6 @@ const roles: Partial<Record<TokenRole, [string, string]>> = {
   [TokenRole.ANY]: ["Person and runner", "Made before roles, so it can do both. Replace it with one of each."],
 };
 
-// A token with one of these scopes is a bot; full access needs no badge.
 const limitedScopes: Partial<Record<TokenScope, [string, string]>> = {
   [TokenScope.RUN]: ["Runs jobs", "Can list, inspect, start, rerun, and cancel jobs via MCP and the API."],
   [TokenScope.READ]: ["Read only", "Read-only access to jobs, automations, stats, and output via MCP and the API."],
@@ -149,7 +142,6 @@ export function revokeConsequence(token: Pick<Token, "current" | "role" | "scope
   return "Its sign-ins end, and the token can’t be brought back";
 }
 
-// A legacy token has no stored prefix.
 export function tokenPrefixLabel(prefix: string): string {
   return prefix ? `${prefix}…` : "No prefix";
 }
@@ -168,7 +160,6 @@ export function dayLabel(value: Timestamp | undefined): string {
   return Number.isFinite(time) ? dateFormat.format(time) : "";
 }
 
-// sentence starts a server message with a capital letter and ends it with a stop.
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1).replace(/([^.])$/, "$1.");
 
 export function resolveSettingsPage(page: string, role: UserRole = UserRole.ADMIN): string {

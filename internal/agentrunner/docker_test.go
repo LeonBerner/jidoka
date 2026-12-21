@@ -70,7 +70,6 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 }
 
 func TestADockerRunnerOffersTheACPProgramsInItsImage(t *testing.T) {
-	// The fake docker runs the probe's script with this PATH as the image's.
 	image := t.TempDir()
 	if err := os.WriteFile(filepath.Join(image, "opencode"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -215,8 +214,6 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
 	}
 
-	// Constructing the Docker executor (shared by runner check and runner start)
-	// must NOT sweep containers.
 	executorA, err := NewDocker(t.Context(), cfgA, io.Discard)
 	if err != nil {
 		t.Fatal(err)

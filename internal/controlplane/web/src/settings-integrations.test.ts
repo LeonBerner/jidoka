@@ -1,5 +1,3 @@
-// The screens render against the e2e fixtures, so these tests and the screenshots
-// read the same data.
 import { expect, test } from "vitest";
 import React from "react";
 import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";

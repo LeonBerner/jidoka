@@ -16,15 +16,12 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// spool is a run's events.jsonl, which its Executor appends to, and the
-// events.jsonl.ack beside it, which holds the cursor and offset of the last
-// batch the control plane stored.
+// The events.jsonl.ack file holds the cursor and offset of the last batch that
+// the control plane stored.
 type spool struct {
-	runID string
-	path  string
-	link  link
-	// refused is set once the control plane refuses the run's events for
-	// good. Sending them again cannot help, so none are sent after.
+	runID   string
+	path    string
+	link    link
 	refused atomic.Bool
 }
 
@@ -40,8 +37,7 @@ func spoolPath(dataDirectory, runID string) string {
 	return filepath.Join(runDirectory(dataDirectory, runID), "events.jsonl")
 }
 
-// flush sends the lines after the acknowledged offset. A torn last line is
-// retried after the next write.
+// A torn last line is retried after the next write.
 func (s *spool) flush(ctx context.Context) error {
 	if s.refused.Load() {
 		return nil
@@ -150,10 +146,8 @@ func (s *spool) flush(ctx context.Context) error {
 	return send()
 }
 
-// stream flushes every interval while a run is live, each flush for at most
-// timeout. The returned function stops further ticks and waits for any
-// in-flight flush to finish, so an acknowledged batch is checkpointed before
-// the final flush runs.
+// The returned function waits for any flush in flight, so an acknowledged
+// batch is checkpointed before the final flush runs.
 func (s *spool) stream(ctx context.Context, interval, timeout time.Duration) func() {
 	stop := make(chan struct{})
 	finished := make(chan struct{})

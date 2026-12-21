@@ -14,9 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
-// Forge is GitHub, reached through gh. With a GitHub App, every gh command
-// uses an installation token for its repository, runs get their own tokens
-// and commit as the app's bot account.
 type Forge struct {
 	client *ghclient.Client
 	// rerunner runs checks again. With an app, it asks for a token that may,
@@ -28,8 +25,6 @@ type Forge struct {
 
 var _ forge.Forge = (*Forge)(nil)
 
-// New returns the GitHub forge. app may be nil, in which case gh uses the
-// process's GH_TOKEN and runs use the runner's own.
 func New(app *githubapp.App) *Forge {
 	f := &Forge{client: ghclient.New(), app: app}
 	f.rerunner = f.client
@@ -93,8 +88,7 @@ func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int,
 	return output, classify(err)
 }
 
-// RerunCheck runs a GitHub Actions job again. GitHub has no call that runs
-// another app's check or a commit status again.
+// GitHub has no call that runs another app's check or a commit status again.
 func (f *Forge) RerunCheck(ctx context.Context, repo forge.RepoRef, _ int, check forge.Check) error {
 	err := f.rerunner.RerunJob(ctx, repo.Path(), check.Link)
 	if errors.Is(err, forge.ErrCannotRerun) {
@@ -103,9 +97,8 @@ func (f *Forge) RerunCheck(ctx context.Context, repo forge.RepoRef, _ int, check
 	return refusal(err)
 }
 
-// UnmetRules reads the review decision and the required checks. GitHub does not
-// say whether mergeStateStatus, which PullRequest reads, counts a rule that the
-// account asking may bypass.
+// GitHub does not say whether mergeStateStatus, which PullRequest reads,
+// counts a rule that the account asking may bypass.
 func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
 	var unmet []string
 	decision, err := f.client.ReviewDecision(ctx, repo.Path(), number)
@@ -228,9 +221,8 @@ func (f *Forge) Access(ctx context.Context, repo forge.RepoRef) (forge.Access, e
 	return forge.Access{DefaultBranch: found.DefaultBranch, Private: found.Private, Protected: found.Protected, Admin: found.Admin}, nil
 }
 
-// permissionFresh is how long a permission stands before GitHub is asked
-// whether it changed. GitHub does not count a question whose answer is no
-// against the rate limit.
+// GitHub does not count a question whose answer is no change against the
+// rate limit.
 const permissionFresh = time.Minute
 
 func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forge.Account) (forge.Permission, error) {
@@ -254,9 +246,7 @@ func (f *Forge) exists(ctx context.Context, repo forge.RepoRef, id string) (bool
 	return err == nil, err
 }
 
-// askPermission asks GitHub, which knows accounts only by login here, and
-// follows a rename. An answer about another account, which has the login now,
-// is never used.
+// An answer about another account, which has the login now, is never used.
 func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, account forge.Account, etag string) (forge.PermissionAnswer, error) {
 	answer, found, err := f.permissionOf(ctx, repo, account, etag)
 	if found || err != nil {
@@ -278,8 +268,6 @@ func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, account f
 	return answer, err
 }
 
-// permissionOf is the answer for the account that has account's login now,
-// and not found when that is another account or none.
 func (f *Forge) permissionOf(ctx context.Context, repo forge.RepoRef, account forge.Account, etag string) (forge.PermissionAnswer, bool, error) {
 	if !forge.ValidLogin(account.Login) {
 		return forge.PermissionAnswer{}, false, nil
@@ -371,8 +359,6 @@ func (f *Forge) AccountByID(ctx context.Context, id string) (forge.Account, erro
 	return f.accountByID(ctx, forge.RepoRef{}, id)
 }
 
-// accountByID uses the credentials for repo, or the process's own when repo is
-// empty.
 func (f *Forge) accountByID(ctx context.Context, repo forge.RepoRef, id string) (forge.Account, error) {
 	if !forge.ValidAccountID(id) {
 		return forge.Account{}, fmt.Errorf("%w: %q is not a GitHub account ID", forge.ErrNoAccount, id)
@@ -393,8 +379,6 @@ func (f *Forge) Credit(ctx context.Context, repo forge.RepoRef, account forge.Ac
 	return forge.Identity{Name: found.Login, Email: found.ID + "+" + found.Login + "@users.noreply.github.com"}, nil
 }
 
-// account reads gh's answer to a lookup. GitHub answers 404 when it has no such
-// account.
 func account(found forge.Account, err error, missing string) (forge.Account, error) {
 	if ghclient.IsNotFound(err) {
 		return forge.Account{}, fmt.Errorf("%w: %s", forge.ErrNoAccount, missing)
@@ -405,8 +389,6 @@ func account(found forge.Account, err error, missing string) (forge.Account, err
 	return found, nil
 }
 
-// Endpoint is GitHub's. A GitHub App's step tokens expire; the runner's own
-// token is the runner's business.
 func (f *Forge) Endpoint() forge.Endpoint {
 	endpoint := forge.Endpoint{Kind: forge.KindGitHub}
 	if f.app != nil {
@@ -436,8 +418,8 @@ func prState(state string) forge.PRState {
 	}
 }
 
-// mergeState reads gh's mergeStateStatus. A value Jidoka does not know reads
-// as MergeBlocked, so Jidoka asks GitHub to merge and reports its answer.
+// A value Jidoka does not know reads as MergeBlocked, so Jidoka asks GitHub to
+// merge and reports its answer.
 func mergeState(status string) forge.MergeState {
 	switch status {
 	case "CLEAN", "HAS_HOOKS", "UNSTABLE":
@@ -453,8 +435,8 @@ func mergeState(status string) forge.MergeState {
 	}
 }
 
-// checkState reads gh's check bucket. A bucket Jidoka does not know reads as
-// skipped: it neither holds a merge nor fails the job.
+// A bucket Jidoka does not know reads as skipped: it neither holds a merge nor
+// fails the job.
 func checkState(bucket string) forge.CheckState {
 	switch bucket {
 	case "pass":
@@ -470,7 +452,6 @@ func checkState(bucket string) forge.CheckState {
 	}
 }
 
-// A failure that fits no kind is returned as it is.
 func classify(err error) error {
 	switch {
 	case err == nil:
@@ -488,9 +469,7 @@ func classify(err error) error {
 	}
 }
 
-// refusal classifies a failed merge, branch update or rerun. A refusal reads as
-// GitHub's own message, which the person sees in why their pull request
-// stays open.
+// A refusal keeps GitHub's own message, which the person sees.
 func refusal(err error) error {
 	classified := classify(err)
 	if classified == nil || forge.IsTransient(classified) {

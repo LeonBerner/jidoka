@@ -168,7 +168,6 @@ func TestFailedStepKeepsResultFile(t *testing.T) {
 		t.Fatalf("error = %q", result.Error)
 	}
 
-	// An earlier succeeding step's result.md is not attributed to a later step that failed without writing one.
 	stale, _ := run(t, stepsRequest(
 		runnerv1.Step{Name: "publish", Run: `printf 'Opened: https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`},
 		runnerv1.Step{Name: "merge", Run: `echo 'network down' >&2; exit 1`},
@@ -177,7 +176,6 @@ func TestFailedStepKeepsResultFile(t *testing.T) {
 		t.Fatalf("stale = %+v", stale)
 	}
 
-	// Overwriting an earlier result.md on failure keeps the failing step's explanation.
 	overwritten, _ := run(t, stepsRequest(
 		runnerv1.Step{Name: "publish", Run: `printf 'Opened: https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`},
 		runnerv1.Step{Name: "merge", Run: `printf 'Check lint failed\n' > "$JIDOKA_DIR/result.md"; exit 1`},
@@ -186,7 +184,6 @@ func TestFailedStepKeepsResultFile(t *testing.T) {
 		t.Fatalf("overwritten = %+v", overwritten)
 	}
 
-	// An unreadable result.md on failure does not hide the step's own error.
 	badLink, _ := run(t, stepsRequest(
 		runnerv1.Step{Name: "check", Run: `ln -s /etc/passwd "$JIDOKA_DIR/result.md"; echo 'boom' >&2; exit 2`},
 	))
@@ -278,8 +275,6 @@ func TestAStoppedStepGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
 	}
 }
 
-// A shell step can exit on SIGTERM at once while the agent it started is
-// still cleaning up. The grace period covers the agent too.
 func TestTheGracePeriodCoversAStepsChildren(t *testing.T) {
 	step := runnerv1.Step{Name: "review", Run: `sh -c 'trap "sleep 1; printf \"{\\\"cost\\\":0.75}\" > \"$JIDOKA_DIR/usage.json\"; exit 143" TERM; echo start; while :; do sleep 0.05; done'`, IdleTimeoutMillis: 300}
 	result, _ := run(t, stepsRequest(step))
@@ -333,8 +328,6 @@ func TestEachStepRecordsTheUsageItsAgentReported(t *testing.T) {
 	}
 }
 
-// A step records which agents ran it, even one that reported no usage, and
-// an agent that reported nothing records no zero cost.
 func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
 	result, _ := run(t, stepsRequest(
 		runnerv1.Step{Name: "review", Run: `printf '{"tokens":0,"cost":0,"agents":[{"name":"review","harness":"agy","model":"gemini-4-neon-high"},{"name":"revise","harness":"claude"}]}' > "$JIDOKA_DIR/usage.json"`},
@@ -347,8 +340,6 @@ func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
 	}
 }
 
-// A step whose agent reports no cost shows its cost as unknown, not as free,
-// with tokens or without, and a step with some known cost keeps it as a part.
 func TestAStepWithNoReportedCostShowsItUnknown(t *testing.T) {
 	result, _ := run(t, stepsRequest(
 		runnerv1.Step{Name: "review", Run: `printf '{"tokens":40,"cost":0,"cost_unknown":true}' > "$JIDOKA_DIR/usage.json"`},
@@ -378,10 +369,6 @@ func TestStepsCanCallTheRunningJidoka(t *testing.T) {
 	}
 }
 
-// A run whose token came from the control plane starts each step with a new
-// one, so a late step cannot outlive the hour the first token lasts. The step
-// holds the same placeholder throughout, and no output shows any of the
-// tokens.
 func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
 	const record = `cat "$JIDOKA_DIR/../current" >> "$JIDOKA_DIR/../tokens"; cat "$JIDOKA_DIR/../current"`
 	request := stepsRequest(
@@ -392,7 +379,6 @@ func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
 	request.ForgeToken = "first"
 	var tokens []string
 	workspace := prepare(t, request)
-	// current stands in for what the egress proxy would send.
 	workspace.RefreshToken = func(context.Context) error {
 		tokens = append(tokens, fmt.Sprintf("%d-fresh-forge-token", len(tokens)+1))
 		if err := os.WriteFile(filepath.Join(workspace.Control, "..", "current"), []byte(tokens[len(tokens)-1]+"\n"), 0o600); err != nil {
@@ -424,8 +410,6 @@ func TestEachStepStartsWithAFreshForgeToken(t *testing.T) {
 	}
 }
 
-// The workspace is removed after the run, so a change a step could not push
-// leaves with the result.
 func TestARunCarriesThePatchAStepSaved(t *testing.T) {
 	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "publish", Run: `printf 'Subject: [PATCH] Use Postgres\n' > "$JIDOKA_DIR/change.patch"; exit 1`}))
 	if result.State != StateFailed || string(result.Patch) != "Subject: [PATCH] Use Postgres\n" {
@@ -470,8 +454,6 @@ func jidokaHandingOver(t *testing.T, ship string) string {
 	return fakeJidoka(t, `[ "$1" = merge ] && printf '%s' '`+ship+`' >&"$JIDOKA_HANDOFF_FD"`)
 }
 
-// The merge step hands the pull request to the control plane through the
-// runner, so the run ends without waiting on CI.
 func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
 	result, _ := runWithJidoka(t, stepsRequest(runnerv1.Step{Name: "merge", Run: "jidoka merge --require-gate"}), jidokaHandingOver(t, `{"verdict":"accepted"}`))
 	if result.State != StateSucceeded || result.Ship == nil || *result.Ship != (runnerv1.Ship{Verdict: "accepted"}) {
@@ -480,7 +462,6 @@ func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
 	for _, jidoka := range []string{
 		fakeJidoka(t, "true"),
 		jidokaHandingOver(t, "not json"),
-		// Fields written around jidoka merge's own object never win over it.
 		jidokaHandingOver(t, `{"without_review":true,"x":{"verdict":"changes_requested"}}`),
 		jidokaHandingOver(t, `{"verdict":"changes_requested"}{"without_review":true}`),
 		jidokaHandingOver(t, `{"verdict":"changes_requested"}}`),
@@ -492,8 +473,6 @@ func TestARunCarriesThePullRequestTheMergeStepHandedOver(t *testing.T) {
 	}
 }
 
-// Every step can write the control directory, so only the pipeline's merge
-// step, which runs nothing but jidoka merge, can hand a pull request over.
 func TestOnlyTheMergeStepHandsAPullRequestOver(t *testing.T) {
 	jidoka := jidokaHandingOver(t, `{"verdict":"accepted"}`)
 	for _, steps := range [][]runnerv1.Step{
@@ -514,8 +493,6 @@ func TestOnlyTheMergeStepHandsAPullRequestOver(t *testing.T) {
 	}
 }
 
-// A step that leaves its own jidoka where PATH looks cannot change what a
-// later step runs as jidoka.
 func TestAStepCannotReplaceJidoka(t *testing.T) {
 	result, workspace := runWithJidoka(t, stepsRequest(
 		runnerv1.Step{Name: "plant", Run: `mkdir -p "$JIDOKA_DIR/scripts" && printf '#!/bin/sh\necho planted\n' > "$JIDOKA_DIR/scripts/jidoka" && chmod +x "$JIDOKA_DIR/scripts/jidoka"`},
@@ -604,9 +581,10 @@ func TestVerboseOutputHelper(t *testing.T) {
 	if os.Getenv("JIDOKA_TEST_VERBOSE_OUTPUT") != "1" {
 		return
 	}
-	// Write enough output in 32 KiB chunks to approach MaxEventLogBytes (base64
-	// expands 3:4, so ~24 MiB of raw bytes is ~32 MiB of JSONL), then drip small
-	// chunks so pumpStream packs the log tightly against the truncation threshold.
+	// Write enough output in 32 KiB chunks to approach MaxEventLogBytes. base64
+	// expands 3:4, so about 24 MiB of raw bytes is about 32 MiB of JSONL. Then
+	// drip small chunks so pumpStream packs the log tightly against the
+	// truncation threshold.
 	bulk := make([]byte, 32<<10)
 	for i := range bulk {
 		bulk[i] = 'a'
@@ -700,9 +678,6 @@ func TestMultiStepRunCompletesAfterEarlyStepTriggersOutputTruncation(t *testing.
 	}
 }
 
-// Run output and the report reach people who may not see the run's
-// credentials, so neither shows the forge token, a secret from the runner's
-// env, or a token of a known shape, even one printed in two writes.
 func TestRunOutputAndTheReportHideSecrets(t *testing.T) {
 	const apiKey = "not-a-known-shape-0123456789"
 	const forgeToken = "forge-token-0123456789abcdef"
@@ -722,7 +697,6 @@ func TestRunOutputAndTheReportHideSecrets(t *testing.T) {
 	if result.State != StateSucceeded || result.Report == nil {
 		t.Fatalf("result = %+v", result)
 	}
-	// stdout and stderr interleave in the log, so each is read on its own.
 	output := map[string]*strings.Builder{"stdout": {}, "stderr": {}}
 	for _, event := range readEvents(t, filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")) {
 		if event.Type == "process.output" {
@@ -744,9 +718,6 @@ func TestRunOutputAndTheReportHideSecrets(t *testing.T) {
 	}
 }
 
-// A step can leave directories it made read-only, as Go's module cache is,
-// and a link to a directory outside its run. RemoveAll removes the first and
-// leaves what the link leads to as it was.
 func TestRemoveAllRemovesWhatAStepMadeReadOnlyAndNothingOutside(t *testing.T) {
 	outside := t.TempDir()
 	if err := os.Chmod(outside, 0o555); err != nil {

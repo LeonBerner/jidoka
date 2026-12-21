@@ -25,9 +25,6 @@ func openDatabase(options *commandOptions) (*database.DB, error) {
 	return database.Open(jidokaConfig.Server.Database)
 }
 
-// identityOn is the identity store on db. A token that ends takes its runner
-// out of the fleet, which is why it needs the fleet store, and that one the
-// run data.
 func identityOn(db *database.DB) *identity.Store {
 	return identity.New(db, fleet.New(db, runstore.New(db)))
 }
@@ -40,7 +37,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		Use:   "create <name>",
 		Short: "Create a token and print it once",
 		Long: "Create a token and print it once. By default a token has full operator access, to sign in and use the API " +
-			"and MCP. Use --scope read or --scope run to limit it to reading or running jobs, or --runner for a runner's " +
+			"and MCP. Use --scope read or --scope run to limit it to reading or running jobs. Use --runner for a runner's " +
 			"token, which can only take runs and report on them.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
@@ -117,7 +114,6 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-// A token from before roles can act as both.
 func displayRole(role string) string {
 	if role == identity.RoleAll {
 		return "any"
@@ -136,7 +132,6 @@ func displayScope(role, scope string) string {
 	return scope
 }
 
-// Tokens made before prefixes were added have none.
 func displayPrefix(prefix string) string {
 	if prefix == "" {
 		return "No prefix"

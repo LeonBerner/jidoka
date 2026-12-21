@@ -15,8 +15,7 @@ type Figures struct {
 	HumanCommits   *int     `json:"human_commits,omitempty"`
 	Tokens         int64    `json:"tokens"`
 	Cost           *float64 `json:"cost,omitempty"`
-	// Elapsed is how long the job's runs ran, added up. Time queued, and
-	// time between runs, is not in it. A run still going counts up to now.
+	// Elapsed adds up the time the runs ran, without the time queued.
 	Elapsed time.Duration `json:"elapsed"`
 	Merged  bool          `json:"merged"`
 }
@@ -81,7 +80,6 @@ func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, erro
 	return figures[0], nil
 }
 
-// A zero time means all history.
 func (in *Insights) Ledger(ctx context.Context, repos jobs.Repos, since time.Time) (Ledger, error) {
 	merged, err := in.jobs.MergedSince(ctx, since, repos)
 	if err != nil {

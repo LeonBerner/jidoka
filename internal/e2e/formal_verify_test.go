@@ -8,9 +8,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// seedFormalCheck commits state.txt, which says safe, to the remote's main
-// branch, then the formal check state, which holds that it does and was in
-// sync at that commit.
 func seedFormalCheck(t *testing.T, remote string) {
 	t.Helper()
 	seed := t.TempDir()
@@ -26,8 +23,6 @@ func seedFormalCheck(t *testing.T, remote string) {
 	git(t, seed, "push", "--quiet", "origin", "main")
 }
 
-// stateClaude is the fake claude whose implement step runs change in the
-// workspace and commits what it did.
 func stateClaude(change string) func(output string) string {
 	return func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + `cat > /dev/null
@@ -39,10 +34,6 @@ git commit --quiet -m 'change the state'
 	}
 }
 
-// The formal-verify pipeline runs the formal checks a change touches before the
-// merge. A change that breaks a checked property, or edits a check, stays open
-// for a person even when the merge gate approves. A change that touches no
-// covered code merges as it does on the default pipeline.
 func TestFormalChecksHoldAPullRequestThatBreaksAProperty(t *testing.T) {
 	for _, test := range []struct {
 		name, change, hold string

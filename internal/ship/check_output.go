@@ -32,9 +32,9 @@ var (
 	openPrivateKey = regexp.MustCompile(`(?m)-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s+[A-Za-z0-9+/=]+$|\s*(?:\\[rn])+[A-Za-z0-9+/=]+|\s+(?:Proc-Type|DEK-Info):.*$)*`)
 )
 
-// QuoteCheckOutput is what a check printed, as a run's prompt quotes it: masked,
-// cut to maxQuotedOutput and in one code fence, since the change's own code may
-// have written any of it. The annotations come first, and the log keeps its
+// QuoteCheckOutput is what a check printed, as a run's prompt quotes it. It is
+// masked, cut to maxQuotedOutput and in one code fence, because the change's own
+// code may write any of it. The annotations come first, and the log keeps its
 // end, where the failure is. It is empty when nothing is left to quote.
 func QuoteCheckOutput(output forge.CheckOutput) string {
 	const heading = "**What the check printed**\n\n" +
@@ -68,7 +68,6 @@ func QuoteCheckOutput(output forge.CheckOutput) string {
 	return heading + fenced(strings.Join(parts, "\n\n"))
 }
 
-// quoteAnnotations puts failures before warnings and leaves notices out.
 func quoteAnnotations(annotations []forge.Annotation) string {
 	var lines []string
 	room := maxAnnotations
@@ -97,8 +96,6 @@ func quoteAnnotations(annotations []forge.Annotation) string {
 	return strings.Join(lines, "\n")
 }
 
-// plain is text as a terminal would leave it: without colors, and with only the
-// last state of a line that was redrawn.
 func plain(text string) string {
 	text = strings.ToValidUTF8(terminalCode.ReplaceAllString(text, ""), "")
 	lines := strings.Split(text, "\n")
@@ -114,8 +111,8 @@ func plain(text string) string {
 	}, strings.Join(lines, "\n"))
 }
 
-// masked is plain text without its secrets. It also masks a private key whose end
-// is missing, and keeps what follows a mere mention of one.
+// masked also masks a private key whose end is missing, and keeps what follows
+// a mere mention of one.
 func masked(text string) string {
 	text = runnerv1.MaskSecrets(longBackticks.ReplaceAllString(plain(text), strings.Repeat("`", maxBackticks)))
 	return openPrivateKey.ReplaceAllString(text, runnerv1.SecretMask)

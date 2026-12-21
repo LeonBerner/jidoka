@@ -20,8 +20,7 @@ const (
 	maxFileBytes        = 1 << 20
 	MaxInputBytes       = 1024
 	MaxGateMessageBytes = 1024
-	// ReservedInputRepo is the built-in repo variable, which pipelines cannot redeclare.
-	ReservedInputRepo = "repo"
+	ReservedInputRepo   = "repo"
 )
 
 var (
@@ -49,27 +48,13 @@ func ValidateInputValue(name, value string) error {
 type Factory struct {
 	Pipelines   map[string]Pipeline
 	Automations []Automation
-	// Agents are agents/*.md by name. A step with agent: <name> runs one.
-	Agents map[string]harness.Agent
-	// Files are agents/*.md, prompts/*.md, scripts/* and the files in each
-	// skill's folder, by path. Every run carries them into its control
-	// directory, where steps read them, with its project's overlay applied
-	// (FilesFor).
-	Files map[string]string
-	// Overlays are the project overlays in projects/: by repository as
-	// stored, owner/name on github.com and host/owner/name elsewhere, each
-	// project's prompts and skill files, by the path in Files they overlay.
+	Agents      map[string]harness.Agent
+	// Files leave out the project overlays. A run carries FilesFor.
+	Files    map[string]string
 	Overlays map[string]map[string]string
-	// Sources are every file the factory was parsed from, by path. They are
-	// all that is needed to rebuild it with FromSources.
-	Sources map[string]string
-	// Prices are prices.yaml: what each model's tokens cost, which a run
-	// carries so jidoka agent can price an agent whose harness reports no
-	// cost.
-	Prices []runnerv1.Price
-	// Updates lists shipped factory files that are out of date, edited against
-	// an older shipped version, or missing from the factory directory.
-	Updates []FileUpdate
+	Sources  map[string]string
+	Prices   []runnerv1.Price
+	Updates  []FileUpdate
 }
 
 func (f *Factory) Pipeline(name string) (Pipeline, bool) {
@@ -100,9 +85,8 @@ func hasTriggers(p Pipeline) bool {
 	return false
 }
 
-// computeInheritedNonEmpty computes inheritedNonEmpty for a pipeline on a Factory
-// constructed directly in Go rather than via Load. It reads f.Pipelines without
-// mutating it so concurrent Pipeline calls remain race-free.
+// computeInheritedNonEmpty does not change f.Pipelines, so concurrent Pipeline
+// calls stay free of races.
 func (f *Factory) computeInheritedNonEmpty(name string) map[string]string {
 	memo := make(map[string]map[string]string)
 	visiting := make(map[string]bool)
@@ -163,8 +147,6 @@ func (f *Factory) computeInheritedNonEmpty(name string) map[string]string {
 	return inherited
 }
 
-// Validate checks what depends on the control plane's own configuration, and
-// reports every problem it finds.
 func (f *Factory) Validate(defaultPipeline string, repositories []string) error {
 	var problems []error
 	if def, ok := f.Pipeline(defaultPipeline); !ok {
@@ -193,9 +175,8 @@ func (f *Factory) Validate(defaultPipeline string, repositories []string) error 
 	return errors.Join(problems...)
 }
 
-// ValidateFor is Validate against a control plane's configuration. jidoka
-// start, jidoka reload, the web app's factory changes and jidoka factory check
-// all check a factory with it, so they agree on what loads.
+// ValidateFor is what every place that loads a factory checks it with, so they
+// agree on what loads.
 func (f *Factory) ValidateFor(jidokaConfig config.Config) error {
 	return f.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories())
 }
@@ -211,9 +192,6 @@ func LoadFor(directory string, jidokaConfig config.Config) (*Factory, error) {
 	return loaded, nil
 }
 
-// WithoutDirectory is a factory's problem without the factory's path on this
-// machine, which is not a reader's business: the path inside the factory says
-// which file it is.
 func WithoutDirectory(err error, directory string) string {
 	return strings.ReplaceAll(err.Error(), filepath.Clean(directory)+string(filepath.Separator), "")
 }

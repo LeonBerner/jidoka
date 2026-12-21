@@ -20,9 +20,6 @@ type Docker struct {
 	dataDirectory string
 }
 
-// NewDocker validates the Docker configuration, verifies every configured env
-// variable is present on the host, and checks that Docker (and any configured
-// runtime such as runsc) is available.
 func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (*Docker, error) {
 	if runnerConfig.Docker == nil {
 		return nil, errors.New("this runner has no docker configuration")
@@ -75,14 +72,13 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 	}, nil
 }
 
-// No run may be going when Close is called.
+// No run may be open when Close is called.
 func (d *Docker) Close() { d.connector.Credentials.Close() }
 
 func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return d.connector.Execute(ctx, request, d.dataDirectory)
 }
 
-// WarmStore returns nil when the runner keeps no warm workspaces.
 func (d *Docker) WarmStore() *runner.WarmStore { return d.connector.Warm }
 
 func (d *Docker) KeepsWarmWorkspaces() bool { return d.connector.Warm != nil }
@@ -91,8 +87,6 @@ func (d *Docker) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	return d.connector.ProbeHarnesses(ctx)
 }
 
-// SweepOrphans removes Docker containers left behind by a prior crashed daemon
-// sharing this runner's data directory.
 func (d *Docker) SweepOrphans(ctx context.Context, log io.Writer) error {
 	_, err := d.connector.SweepOrphans(ctx, log)
 	return err

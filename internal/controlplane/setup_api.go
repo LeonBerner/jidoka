@@ -19,8 +19,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// config.yaml and the factory files stay the source of truth, so every call
-// reads, except the ones that connect and disconnect a repository.
 type setupAPI struct{ server *Server }
 
 func (a setupAPI) GetSetup(ctx context.Context, request *connect.Request[jidokav1.GetSetupRequest]) (*connect.Response[jidokav1.GetSetupResponse], error) {
@@ -236,10 +234,6 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(response), nil
 }
 
-// permissionsReadable says why Jidoka cannot tell what people may do on a
-// repository outside GitHub, where the bot needs to see some teams first. It
-// asks about the bot itself, who may write there, as the people it will ask
-// about may.
 func (s *Server) permissionsReadable(ctx context.Context, ref forge.RepoRef) error {
 	if ref.Host == forge.GitHubHost {
 		return nil

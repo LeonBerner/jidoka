@@ -8,9 +8,6 @@ import { JobState, PullRequestState, RunState, StepKind, StepState, UserRole, ch
 const now = "2026-05-30T12:00:00Z";
 const pr = (number: number, state: PullRequestState, repo: string) => ({ number, state, url: `https://github.com/${repo}/pull/${number}` });
 
-// A plan in acme/home: two jobs started, one merged and one open with a
-// failed check, a job the merged one started, and one that waits for the
-// open one to merge.
 const work = () => [
   child({ id: "j_api", parentId: "j_plan", repo: "acme/payments-api", pipeline: "change", title: "Return the currency", state: JobState.DONE, triggerOrigin: "start-work", pullRequest: pr(32, PullRequestState.MERGED, "acme/payments-api") }),
   child({ id: "j_docs", parentId: "j_api", repo: "acme/home", pipeline: "change", title: "Document the currency", state: JobState.RUNNING, triggerOrigin: "on_merge" }),

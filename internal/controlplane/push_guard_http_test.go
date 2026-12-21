@@ -15,8 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// A push the guard held fails the job and waits for a person. Only a run again
-// from the step that held it can allow it, and that run carries who did.
 func TestAPersonAllowsAHeldPushFromTheStepThatHeldIt(t *testing.T) {
 	f := newFixture(t)
 	var audit bytes.Buffer
@@ -85,7 +83,6 @@ func TestAPersonAllowsAHeldPushFromTheStepThatHeldIt(t *testing.T) {
 		t.Fatalf("request resumes from %q allowed by %q", second.ResumeFromStep, second.PushAllowedBy)
 	}
 
-	// This time another reason failed the step, so there is no push to allow.
 	fail(second, nil)
 	if _, err := allow(job.ID, "publish"); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("allow a push that was not held: err = %v", err)

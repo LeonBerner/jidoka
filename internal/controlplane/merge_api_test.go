@@ -21,21 +21,15 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// heldReport is what the merge gate run of handOver says when it leaves the
-// pull request open.
 const heldReport = "Left open: merge gate requires human review (high risk): Drops a column. https://github.com/owner/repo/pull/7"
 
-// highRisk is a merge gate run's hand-off that the merge gate holds for a person.
 var highRisk = runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Drops a column."}
 
-// handOver runs a job of a pipeline with a merge gate run until that run hands
-// pull request #7 over with handed, at the head it judged, and returns the job.
 func (f *fixture) handOver(t *testing.T, key string, handed runnerv1.Ship) *jidokav1.Job {
 	t.Helper()
 	return f.handOverFor(t, f.token, key, handed)
 }
 
-// handOverFor is handOver for a job that token starts.
 func (f *fixture) handOverFor(t *testing.T, token, key string, handed runnerv1.Ship) *jidokav1.Job {
 	t.Helper()
 	fac := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {
@@ -94,7 +88,6 @@ func (f *fixture) mergePullRequestAs(t *testing.T, token, id string) (*jidokav1.
 	return response.Msg.Job, nil
 }
 
-// The job ends only when its workflow sees the merge.
 func TestAPersonMergesAPullRequestTheMergeGateHeld(t *testing.T) {
 	f := newFixture(t)
 	var audit bytes.Buffer
@@ -243,9 +236,6 @@ func TestTheHoldIsWhatJidokaSaidLast(t *testing.T) {
 	}
 }
 
-// A team member who merges a pull request from Jidoka is kept by their ID, so
-// the pull request names them by the GitHub login they have when it is read,
-// not the one they had when they merged it, and not by their token's name.
 func TestAPullRequestNamesTheTeamMemberWhoMergedIt(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
@@ -302,8 +292,6 @@ func TestAPullRequestSaysWhoMergedIt(t *testing.T) {
 	}
 }
 
-// Where a review is required, the approval of whoever started the job does not
-// count, whoever merges. The pull request names who did by their account.
 func TestAStartersOwnApprovalDoesNotLetTheirPullRequestMerge(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()

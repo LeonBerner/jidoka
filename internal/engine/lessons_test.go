@@ -20,8 +20,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// lessonsPipeline is a lessons pass, as the engine sees one: a step whose
-// whole command is jidoka lessons plan, and no merge step.
 func lessonsPipeline() factory.Pipeline {
 	return factory.Pipeline{Name: "lessons", Steps: []runnerv1.Step{
 		{Name: "checkout", Run: "checkout.sh"}, {Name: "group", Run: "jidoka agent lessons-group"},
@@ -57,9 +55,6 @@ func newLessonsWorld(t *testing.T) *lessonsWorld {
 	return &lessonsWorld{e: e, fake: fakeForge(e), store: kept}
 }
 
-// merged runs a job on repo whose pull request merges an hour ago, after
-// alice commented on it and, unless followed is false, the agent pushed a
-// commit.
 func (w *lessonsWorld) merged(t *testing.T, repo, comment string, followed bool) {
 	t.Helper()
 	w.jobs++
@@ -87,10 +82,6 @@ func (w *lessonsWorld) merged(t *testing.T, repo, comment string, followed bool)
 	}
 }
 
-// run runs one lessons pass. Its agent puts every piece of new evidence in
-// the one lesson the input holds, or a new one, unless stated, which says the
-// factory already states it. The pass opens a pull request when it proposes
-// anything. It returns the pass's job and the input its run carried.
 func (w *lessonsWorld) run(t *testing.T, stated bool) (jobstore.Job, lessons.Input) {
 	t.Helper()
 	w.pass++
@@ -164,8 +155,6 @@ func TestThreeJobsWithOneCorrectionAcrossTwoPassesProposeOneLesson(t *testing.T)
 	}
 }
 
-// A comment PR Steward acted on is in the job's log too, and is read from the
-// forge as it is, so the log's copy is no second correction.
 func TestAPullRequestCommentInTheJobsLogIsNoReply(t *testing.T) {
 	e, _, job := jobWithOpenPR(t)
 	at := time.Now().UTC()

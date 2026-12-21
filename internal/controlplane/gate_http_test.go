@@ -177,7 +177,6 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("malformed json = %d: %s, want 400", resp.Code, resp.Body)
 	}
 
-	// The reason is trimmed and cut to 1 KiB on a character boundary.
 	longReason := "  " + strings.Repeat("a", 1023) + "é overflow  "
 	approved, err := f.approveGate(t, waiting1.ID, longReason, f.token)
 	if err != nil {
@@ -260,8 +259,6 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 }
 
-// Who may decide a gate at all is in
-// TestEveryMethodFollowsTheAccessInTheContract.
 func TestAGateDecisionIsAuditedAsWhoeverMadeIt(t *testing.T) {
 	of := newOAuthFixture(t, "github-id:1")
 	loaded := gatedFactory()
@@ -317,7 +314,6 @@ func TestAGateDecisionIsAuditedAsWhoeverMadeIt(t *testing.T) {
 		return created.Job.ID
 	}
 
-	// The member, with GitHub ID 2, may write on GitHub.
 	of.github.SetAccount(2, "dev")
 	of.github.SetPermission(2, "write")
 	cases := []struct {
@@ -438,7 +434,6 @@ steps:
 	tDeletedStep := pauseFeature("reload-deleted-step")
 	tDeletedPipeline := pauseFeature("reload-deleted-pipeline")
 
-	// Keep the gate step, and rename the step after it.
 	writePipeline("feature", `description: Feature with updated next step
 steps:
   - name: checkout

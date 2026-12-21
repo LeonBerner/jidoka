@@ -22,8 +22,6 @@ import { JobsSkeleton } from "./jobs-skeleton";
 import { currentTab, endedMost, endedPage, groupJobs, hasFilters, matchesState, stateOfTab, suggestedLabel, tabsOf, type ListState } from "./list";
 import { useKeptList, useSavedViews } from "./use-list-state";
 
-// useDetails reads each job as its page does, so a live job's row can show its
-// steps, and the cache that holds them opens its preview and its page at once.
 function useDetails(ids: string[]): Map<string, GetJobResponse> {
   const transport = useTransport();
   const answers = useQueries({
@@ -44,7 +42,6 @@ function rowLink(id: string): HTMLAnchorElement | null {
   return row?.querySelector<HTMLAnchorElement>("a[data-job-title]") ?? null;
 }
 
-// A control takes Enter for itself; anywhere else Enter opens the selected job.
 const controls = "a[href], button, input, select, textarea, summary, [role='button'], [contenteditable]";
 
 type JobsPageProps = {
@@ -53,9 +50,6 @@ type JobsPageProps = {
   me?: Pick<GetMeResponse, "identity">;
 };
 
-// Views and filters narrow the list in the browser, so changing them asks the
-// control plane for nothing. The list reads its jobs once, and again whenever
-// WatchJobs says one changed.
 export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPageProps) {
   const [kept, setKept] = useKeptList();
   const [saved, setSaved] = useSavedViews();
@@ -99,9 +93,6 @@ export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPagePr
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  // A click on a row shows the job beside the list. A click on the row shown,
-  // a key, a click that opens a new tab, or any click while the window is too
-  // narrow for the preview, follows the row's link to the job.
   function openOrSelect(event: MouseEvent<HTMLAnchorElement>, id: string) {
     const plain = event.detail > 0 && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
     const shown = preview.current !== null && getComputedStyle(preview.current).display !== "none";

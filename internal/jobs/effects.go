@@ -7,45 +7,33 @@ import (
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 )
 
-// Effect is something storage does besides saving the job Decide returned,
-// in the same transaction.
+// Storage carries out each Effect in the transaction that saves the job.
 type Effect interface{ String() string }
 
-// Decide returns an Append first for every event it takes.
 type Append struct {
 	Actor string
 	Body  eventsv1.Body
 }
 
-// Post is a message from Jidoka on the job, posted to its issue if it has one.
 type Post struct{ Body string }
 
 type PRComment struct{ Body string }
 
-// Report is the agent's report, added to the job's log.
 type Report struct{ Body string }
 
-// Note adds a person's comment to the job's log.
 type Note struct {
 	By      string
 	Comment Comment
 }
 
-// Prompt adds what PR Steward asks the next run to fix to the job's log.
 type Prompt struct{ Body string }
 
-// StopRuns cancels the job's queued runs and asks its running run to stop.
 type StopRuns struct{}
 
-// DropCheckpoints deletes the job's saved checkpoints, except the one the
-// run that just ended saved when KeepRun is set.
 type DropCheckpoints struct{ KeepRun bool }
 
-// FailRun records the run that just ended as failed at Step, without its checkpoint.
 type FailRun struct{ Step string }
 
-// StartLinked starts the linked jobs the run's trigger steps asked for, or
-// with OnMerge, the ones on_merge rules start.
 type StartLinked struct{ OnMerge bool }
 
 type RecordTouch struct {
@@ -53,20 +41,15 @@ type RecordTouch struct {
 	By    string
 }
 
-// ForgetTouches drops the touches counted against a finished pull request.
 type ForgetTouches struct{}
 
-// Text is what the milestone says: the gate's message, the result of a job that finished
-// without a pull request, or the reason a job failed.
 type Tell struct {
 	Milestone Milestone
 	PR        int
 	Text      string
 }
 
-// Trace asks for spans of the job's trace to be sent (ADR 0011). With Run set it is the
-// subtree of that run, which has just ended. Without, it is the job's own span, which ends at
-// this move into done, failed or cancelled. Decide returns it only for a job with a trace ID.
+// Decide returns Trace only for a job with a trace ID (ADR 0011).
 type Trace struct{ Run string }
 
 type Notify struct{ Reason NotifyReason }

@@ -6,9 +6,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// DeleteJob returns ErrNotFound when the job does not exist and
-// jobs.ErrStillWorking when the job is still working or has a queued or running
-// run.
 func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 	return s.inTx(ctx, func(tx transaction) error {
 		job, err := loadJobForUpdate(ctx, tx, jobID)

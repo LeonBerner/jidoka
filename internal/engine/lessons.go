@@ -19,18 +19,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// readsPerPass caps the merged jobs one lessons pass reads from the forge,
-// so a pass after a long pause reads the oldest first and the next pass the
-// rest.
 const readsPerPass = 50
 
-// isLessonsPass reports whether a pipeline is a lessons pass: one with a step
-// whose whole command is jidoka lessons plan.
 func isLessonsPass(pipeline factory.Pipeline) bool {
 	return slices.ContainsFunc(pipeline.Steps, func(step runnerv1.Step) bool { return runnerv1.IsLessonsPlanStep(step.Run) })
 }
 
-// The job's threshold and min_merged_jobs inputs go over the defaults.
 func lessonsConfig(vars map[string]string) lessons.Config {
 	config := lessons.Defaults
 	for name, field := range map[string]*int{"threshold": &config.Threshold, "min_merged_jobs": &config.MinMergedJobs} {
@@ -41,12 +35,8 @@ func lessonsConfig(vars map[string]string) lessons.Config {
 	return config
 }
 
-// collectLessons runs before a lessons pass's run is queued. It settles each
-// proposed lesson by what became of its pull request, then reads the merged
-// jobs no pass read yet, oldest first, and keeps the corrections each gives.
-// Each job is kept with its evidence in one transaction, so a crash or a
-// forge that fails midway costs only the jobs not yet read. An eval of a
-// lessons pass reads and records nothing.
+// collectLessons keeps each job with its evidence in one transaction, so a
+// crash midway costs only the jobs not yet read.
 func (e *Engine) collectLessons(ctx context.Context, pipeline factory.Pipeline, pass jobstore.Job) error {
 	if e.Lessons == nil || pass.Eval || !isLessonsPass(pipeline) {
 		return nil
@@ -86,10 +76,6 @@ func (e *Engine) collectLessons(ctx context.Context, pipeline factory.Pipeline, 
 	return nil
 }
 
-// settleLessons moves each proposed lesson on once the pull request of the
-// pass that proposed it merged or closed, or the pass ended with none. It
-// reads what the jobs store recorded, so a lesson settles however long ago
-// that happened.
 func (e *Engine) settleLessons(ctx context.Context) error {
 	proposed, err := e.Lessons.Lessons(ctx, lessons.Proposed)
 	if err != nil {
@@ -118,9 +104,6 @@ func (e *Engine) settleLessons(ctx context.Context) error {
 	return nil
 }
 
-// correctionsOf reads one merged job's pull request from its forge and
-// returns the corrections it gives. A job whose repository no forge serves,
-// or whose pull request the forge no longer has, gives none.
 func (e *Engine) correctionsOf(ctx context.Context, facts jobstore.Facts, may func(string) bool) ([]lessons.Evidence, error) {
 	job, err := e.Store.Job(ctx, facts.ID)
 	switch {
@@ -182,8 +165,7 @@ func (e *Engine) correctionsFrom(ctx context.Context, facts jobstore.Facts, prUR
 	return lessons.Corrections(job, comments, commits, may), nil
 }
 
-// mayStartMemo asks Options.MayStartJobs once a login, and never for
-// Jidoka's own. A login it cannot ask about counts for nothing.
+// A login that mayStartMemo cannot ask about counts for nothing.
 func (e *Engine) mayStartMemo(ctx context.Context) func(string) bool {
 	known := map[string]bool{}
 	return func(login string) bool {
@@ -213,9 +195,8 @@ func (e *Engine) lessonsInput(ctx context.Context, job jobstore.Job) (lessons.In
 	return lessons.Input{Config: config, MergedJobs: read, Evidence: free, Lessons: held}, err
 }
 
-// lessonsFiles are files a lessons pass's run carries: the factory's, with
-// the pass's input among the prompts, where no step can change it. Any other
-// run carries the factory's alone.
+// lessonsFiles puts the pass's input among the prompts, where no step can
+// change it.
 func (e *Engine) lessonsFiles(ctx context.Context, files map[string]string, part factory.Pipeline, job jobstore.Job) (map[string]string, error) {
 	if e.Lessons == nil || !isLessonsPass(part) {
 		return files, nil
@@ -236,11 +217,8 @@ func (e *Engine) lessonsFiles(ctx context.Context, files map[string]string, part
 	return files, nil
 }
 
-// applyLessons records what a lessons pass's run decided. It plans the
-// pass again from the store and the groups the run reported, as the run's
-// own jidoka lessons plan did, so the run's word counts only for how the
-// evidence groups, never for which evidence there is or what qualifies. A
-// report it cannot read, and an eval's, change nothing.
+// applyLessons plans the pass again from the store, so the run's word counts
+// only for how the evidence groups, never for what qualifies.
 func (e *Engine) applyLessons(ctx context.Context, fac *factory.Factory, job jobstore.Job, reported string) error {
 	pipeline, ok := fac.Pipeline(job.Agent)
 	if e.Lessons == nil || reported == "" || job.Eval || !ok || !isLessonsPass(pipeline) {

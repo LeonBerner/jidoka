@@ -74,8 +74,6 @@ func TestLaterRunsGetTheReviewsOfTheRunsBefore(t *testing.T) {
 	}
 }
 
-// Reviews a run reports are claims for the next reviewer. What the merge reads
-// is the verdict the merge gate run handed over.
 func TestAReportedReviewCannotChangeTheVerdictTheMergeReads(t *testing.T) {
 	for _, test := range []struct {
 		name, reported, handed string

@@ -20,29 +20,23 @@ import (
 const TrackerName = "github"
 
 const (
-	// pageSize is the most items GitHub's REST API puts in one page.
-	pageSize = 100
-	// maxIssuePages bounds the issues read from one repository in one poll.
+	pageSize      = 100
 	maxIssuePages = 8
-	// maxTimelinePages bounds an issue's timeline. A longer one fails closed.
+	// A longer timeline fails closed.
 	maxTimelinePages = 20
-	// maxReplyPages bounds the comments read from one repository in one
-	// poll. More fail with tracker.ErrTooManyReplies.
+	// More fail with tracker.ErrTooManyReplies.
 	maxReplyPages = 40
 )
 
-// NewIssues returns GitHub's issues as a tracker. It reaches GitHub through
-// gh, as the forge does: with app, each call uses an installation token for
-// its repository, and without one gh's own GH_TOKEN. It sets the options'
-// Name, Server and Connect.
+// NewIssues sets the options' Name, Server and Connect.
 func NewIssues(app *githubapp.App, options labeltracker.Options) (*labeltracker.Tracker, error) {
 	options.Name, options.Server = TrackerName, forge.GitHubHost
 	options.Connect = "Add the repository to Jidoka's config, then hand the issue to Jidoka again."
 	return labeltracker.New(issues{client: New(app).client}, options)
 }
 
-// issues is GitHub's issues as a labeltracker.Host. A label's key is its name
-// in lower case: GitHub's timeline names a label as it was named then.
+// A label's key is its name in lower case: GitHub's timeline names a label as
+// it was named then.
 type issues struct {
 	client *ghclient.Client
 }
@@ -65,7 +59,6 @@ type (
 		Labels    []struct {
 			Name string `json:"name"`
 		} `json:"labels"`
-		// Status is nil where GitHub has no issue statuses.
 		Status *struct {
 			Name string `json:"name"`
 		} `json:"status"`
@@ -91,8 +84,8 @@ type (
 	}
 )
 
-// neutral is the user by their numeric ID, which is who they are: a login can
-// be renamed and then taken by someone else. It is nobody for no user.
+// A login can be renamed and then taken by someone else, so a user is known by
+// their numeric ID.
 func (u *issueUser) neutral() tracker.User {
 	if u == nil || u.ID <= 0 {
 		return tracker.User{}
@@ -119,8 +112,7 @@ func (found issue) neutral() labeltracker.Issue {
 	return neutral
 }
 
-// pages reads up to maxPages, until a page is short or done says it has what it
-// needs. It reports whether the list goes on past the pages it read.
+// pages reports whether the list goes on past the pages it read.
 func pages[T any](ctx context.Context, client *ghclient.Client, repo forge.RepoRef, operation, path string, query url.Values, maxPages int, done func(T) bool) ([]T, bool, error) {
 	if query == nil {
 		query = url.Values{}
@@ -165,8 +157,7 @@ func (h issues) NamedAt(context.Context, forge.RepoRef) (map[string]time.Time, e
 	return nil, nil
 }
 
-// TextChangedAt reads when the body was last edited and when the title was last
-// changed. Only GitHub's GraphQL API says the first.
+// Only GitHub's GraphQL API says when the body was last edited.
 func (h issues) TextChangedAt(ctx context.Context, repo forge.RepoRef, number int) (time.Time, error) {
 	changed, err := h.client.IssueTextChangedAt(ctx, repo.Path(), number)
 	return changed, classify(err)
@@ -189,8 +180,7 @@ func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int)
 	return events, nil
 }
 
-// Comments reads the repository's comments oldest first, so the first past
-// until ends the read.
+// Comments reads oldest first, so the first past until ends the read.
 func (h issues) Comments(ctx context.Context, repo forge.RepoRef, since, until time.Time) ([]labeltracker.Comment, error) {
 	pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
 	query := url.Values{"since": {since.UTC().Format(time.RFC3339)}, "sort": {"created"}, "direction": {"asc"}}
@@ -221,7 +211,6 @@ func (h issues) SetOpen(ctx context.Context, repo forge.RepoRef, number int, ope
 	return h.send(ctx, repo, "edit issue", http.MethodPatch, fmt.Sprintf("/issues/%d", number), change)
 }
 
-// Where GitHub has no issue statuses, the answer has none.
 func (h issues) SetStatus(ctx context.Context, repo forge.RepoRef, number int, status labeltracker.Status) (labeltracker.Issue, error) {
 	return h.send(ctx, repo, "set issue status", http.MethodPatch, fmt.Sprintf("/issues/%d", number), map[string]string{"status": string(status)})
 }

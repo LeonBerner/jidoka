@@ -12,8 +12,7 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// oneAtOnce caps owner/repo, in another case than its jobs name it, at one
-// running job.
+// The jobs name the project in another case than oneAtOnce does.
 var oneAtOnce = ProjectCaps{"owner/repo": 1}
 
 func queuedJob(t *testing.T, store *Store, key, repo string) Job {
@@ -28,7 +27,6 @@ func queuedJob(t *testing.T, store *Store, key, repo string) Job {
 	return job
 }
 
-// claimedJob is "" when ClaimRun gives no run.
 func claimedJob(t *testing.T, store *Store, caps ProjectCaps) string {
 	t.Helper()
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, caps)
@@ -41,8 +39,6 @@ func claimedJob(t *testing.T, store *Store, caps ProjectCaps) string {
 	return claim.Job.ID
 }
 
-// A project at its cap has its next job wait, older though it is, while a job
-// of another project is claimed. The job runs once the first one stops working.
 func TestAProjectAtItsCapHoldsBackItsNextJobButNoOtherProjects(t *testing.T) {
 	store := openStore(t)
 	first := queuedJob(t, store, "api:1", "Owner/Repo")
@@ -78,9 +74,6 @@ func TestAProjectAtItsCapHoldsBackItsNextJobButNoOtherProjects(t *testing.T) {
 	}
 }
 
-// A job that holds a place runs again past its project's cap: its merge gate
-// run, and its retry after a lost runner, are claimed before an older run of
-// another job of the project, which still waits.
 func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 	store := openStore(t)
 	holder := queuedJob(t, store, "api:1", "owner/repo")
@@ -120,8 +113,6 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 	}
 }
 
-// On PostgreSQL the claims run at once and count the places under a lock;
-// SQLite runs one at a time.
 func TestClaimsAtOnceNeverTakeMoreThanAProjectsCap(t *testing.T) {
 	store := openStore(t)
 	const queued, limit = 12, 3

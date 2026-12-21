@@ -88,8 +88,6 @@ function PreviewSkeleton() {
   </div>;
 }
 
-// JobPreview reads the job as its page does, so opening it shows what the
-// preview showed at once.
 export function JobPreview({ jobId, progress, className, ref }: { jobId: string; progress?: RunnerJob; className?: string; ref?: Ref<HTMLElement> }) {
   const answer = useJob(jobId);
   const { retry, retrying } = useRetry(answer.refetch);

@@ -61,7 +61,6 @@ func TestAJobsEventsRecordItsLifeInOrderAndKeepEveryGate(t *testing.T) {
 		}
 	}
 
-	// The job columns hold only the last gate, but the log holds both.
 	var approved eventsv1.Approved
 	if err := json.Unmarshal(records[3].Body, &approved); err != nil {
 		t.Fatal(err)

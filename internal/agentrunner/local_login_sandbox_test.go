@@ -11,10 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 )
 
-// TestSandboxedLoginRunSeesOnlyItsSeededHome runs steps in login mode with
-// the sandbox on, against a fake real home. A step's HOME is the run's own,
-// it holds the copied logins, and the real home stays unreadable and
-// unwritable, including the files the harnesses keep their settings in.
 func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
 	s := newSandboxedLoginRunner(t, config.Sandbox{}, config.Login{Enabled: true, Copy: []string{".claude/skills"}}, "")
 	real := map[string]string{
@@ -42,7 +38,6 @@ func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
 		`cat "$HOME/.codex/auth.json"`,
 		`cat "$HOME/.claude/skills/one/SKILL.md"`,
 		`test ! -e "$HOME/.claude/settings.json" && test ! -e "$HOME/.claude.json" && test ! -e "$HOME/.ssh"`,
-		// What a step edits in its own copies stays in the run.
 		`echo edited > "$HOME/.codex/auth.json" && echo edited > "$HOME/.claude/skills/one/SKILL.md"`,
 	}, "\n"))
 	if output != `{"tokens":"codex"}a skill` {
@@ -73,14 +68,10 @@ func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
 	}
 }
 
-// TestSandboxedLoginRunGivesALaterRunNothingAStepPlanted checks that a link a
-// step makes in its private home grants nothing in the next run, which is
-// seeded afresh from the real home.
 func TestSandboxedLoginRunGivesALaterRunNothingAStepPlanted(t *testing.T) {
 	s := newSandboxedLoginRunner(t, config.Sandbox{}, config.Login{Enabled: true}, "")
 	secret := filepath.Join(s.home, ".ssh", "id_ed25519")
 	s.mustSucceed(t, `ln -s `+quote(secret)+` "$HOME/link" && ln -s `+quote(s.home)+` "$HOME/home-link"`)
-	// The link was made, and the sandbox still keeps it from reaching the secret.
 	s.mustFail(t, "cat "+quote(secret))
 	output := s.mustSucceed(t, `ls -A "$HOME"`)
 	if strings.Contains(output, "link") {

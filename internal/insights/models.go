@@ -16,8 +16,6 @@ type modelKey struct {
 	model   string
 }
 
-// jobOutcome is how far a job got and how much help it needed, which every
-// model that worked on it shares.
 type jobOutcome struct {
 	opened   bool
 	merged   bool
@@ -45,7 +43,6 @@ func newModelAccum(key modelKey) *modelAccum {
 	return &modelAccum{key: key, runs: map[string]struct{}{}, jobs: map[string]struct{}{}}
 }
 
-// record counts only the model's share of the stage's tokens and cost.
 func (acc *modelAccum) record(runID, jobID string, stage runstore.AgentStage, tokenShare int64, costShare float64) {
 	acc.runs[runID] = struct{}{}
 	acc.jobs[jobID] = struct{}{}
@@ -56,7 +53,7 @@ func (acc *modelAccum) record(runID, jobID string, stage runstore.AgentStage, to
 	case runs.Cancelled:
 		acc.cancelled++
 	case runs.Waiting:
-		// Gate pause stage is not a failure.
+		// A stage that paused at a gate did not fail.
 	default:
 		acc.failed++
 	}
@@ -76,7 +73,6 @@ func (acc *modelAccum) record(runID, jobID string, stage runstore.AgentStage, to
 	}
 }
 
-// The touches are the reviews people left and the replies and reruns up to the merge.
 func (b *builder) outcomeOf(job jobstore.Facts) jobOutcome {
 	replyReruns := 0
 	for _, touch := range b.touches[job.ID] {
@@ -109,8 +105,8 @@ func uniqueModels(agents []runnerv1.Agent) []modelKey {
 	return unique
 }
 
-// When a single stage ran multiple distinct (harness, model) pairs, its tokens and cost are split
-// evenly across them so totals across models are never double-counted.
+// countModels splits a stage's tokens and cost evenly across the models it
+// ran, so totals across models never count them twice.
 func (b *builder) countModels() {
 	overall := map[modelKey]*modelAccum{}
 	byStep := map[modelKey]*modelAccum{}

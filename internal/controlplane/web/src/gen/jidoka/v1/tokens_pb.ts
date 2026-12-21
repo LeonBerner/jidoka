@@ -16,8 +16,6 @@ export const file_jidoka_v1_tokens: GenFile = /*@__PURE__*/
   fileDesc("ChZqaWRva2EvdjEvdG9rZW5zLnByb3RvEglqaWRva2EudjEiEwoRTGlzdFRva2Vuc1JlcXVlc3QiNgoSTGlzdFRva2Vuc1Jlc3BvbnNlEiAKBnRva2VucxgBIAMoCzIQLmppZG9rYS52MS5Ub2tlbiKSAgoFVG9rZW4SDAoEbmFtZRgBIAEoCRIiCgRyb2xlGAIgASgOMhQuamlkb2thLnYxLlRva2VuUm9sZRIkCgVzY29wZRgDIAEoDjIVLmppZG9rYS52MS5Ub2tlblNjb3BlEg4KBnByZWZpeBgEIAEoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldm9rZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYCCABKAgibAoSQ3JlYXRlVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSIgoEcm9sZRgCIAEoDjIULmppZG9rYS52MS5Ub2tlblJvbGUSJAoFc2NvcGUYAyABKA4yFS5qaWRva2EudjEuVG9rZW5TY29wZSJoChNDcmVhdGVUb2tlblJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRIfCgV0b2tlbhgCIAEoCzIQLmppZG9rYS52MS5Ub2tlbhIgCgZ0b2tlbnMYAyADKAsyEC5qaWRva2EudjEuVG9rZW4iJgoWUmVnZW5lcmF0ZVRva2VuUmVxdWVzdBIMCgRuYW1lGAEgASgJImwKF1JlZ2VuZXJhdGVUb2tlblJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRIfCgV0b2tlbhgCIAEoCzIQLmppZG9rYS52MS5Ub2tlbhIgCgZ0b2tlbnMYAyADKAsyEC5qaWRva2EudjEuVG9rZW4iIgoSUmV2b2tlVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkiNwoTUmV2b2tlVG9rZW5SZXNwb25zZRIgCgZ0b2tlbnMYASADKAsyEC5qaWRva2EudjEuVG9rZW4qawoJVG9rZW5Sb2xlEhoKFlRPS0VOX1JPTEVfVU5TUEVDSUZJRUQQABIXChNUT0tFTl9ST0xFX09QRVJBVE9SEAESFQoRVE9LRU5fUk9MRV9SVU5ORVIQAhISCg5UT0tFTl9ST0xFX0FOWRADKmoKClRva2VuU2NvcGUSGwoXVE9LRU5fU0NPUEVfVU5TUEVDSUZJRUQQABIUChBUT0tFTl9TQ09QRV9SRUFEEAESEwoPVE9LRU5fU0NPUEVfUlVOEAISFAoQVE9LRU5fU0NPUEVfRlVMTBADMvoCCgxUb2tlblNlcnZpY2USVgoKTGlzdFRva2VucxIcLmppZG9rYS52MS5MaXN0VG9rZW5zUmVxdWVzdBodLmppZG9rYS52MS5MaXN0VG9rZW5zUmVzcG9uc2UiC5ACAYi1GASYtRgBElYKC0NyZWF0ZVRva2VuEh0uamlkb2thLnYxLkNyZWF0ZVRva2VuUmVxdWVzdBoeLmppZG9rYS52MS5DcmVhdGVUb2tlblJlc3BvbnNlIgiItRgEmLUYARJiCg9SZWdlbmVyYXRlVG9rZW4SIS5qaWRva2EudjEuUmVnZW5lcmF0ZVRva2VuUmVxdWVzdBoiLmppZG9rYS52MS5SZWdlbmVyYXRlVG9rZW5SZXNwb25zZSIIiLUYBJi1GAESVgoLUmV2b2tlVG9rZW4SHS5qaWRva2EudjEuUmV2b2tlVG9rZW5SZXF1ZXN0Gh4uamlkb2thLnYxLlJldm9rZVRva2VuUmVzcG9uc2UiCIi1GASYtRgBQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
- * ListTokensRequest has no fields.
- *
  * @generated from message jidoka.v1.ListTokensRequest
  */
 export type ListTokensRequest = Message<"jidoka.v1.ListTokensRequest"> & {
@@ -86,8 +84,6 @@ export type Token = Message<"jidoka.v1.Token"> & {
   prefix: string;
 
   /**
-   * created_at is when the token was made.
-   *
    * @generated from field: google.protobuf.Timestamp created_at = 5;
    */
   createdAt?: Timestamp | undefined;
@@ -397,9 +393,10 @@ export const TokenService: GenService<{
   },
   /**
    * CreateToken makes a token and returns its plaintext once. It fails with
-   * ALREADY_EXISTS when an active token has the name, and with INVALID_ARGUMENT
-   * for a name that is empty or has a "/", for an operator token with no scope,
-   * and for a runner token with one.
+   * ALREADY_EXISTS when an active token has the name. It fails with
+   * INVALID_ARGUMENT for a name that is empty or has a "/". It also fails with
+   * INVALID_ARGUMENT for an operator token with no scope, and for a runner
+   * token with one.
    *
    * @generated from rpc jidoka.v1.TokenService.CreateToken
    */

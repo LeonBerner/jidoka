@@ -1,5 +1,3 @@
-// The control plane here pages events the way the real one does: 128 to a page, and
-// an empty page that answers with the cursor it was asked from.
 import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { useRunsEvents } from "@/job/use-runs-events";
@@ -33,8 +31,6 @@ function Probe({ runs }: { runs: Run[] }) {
 
 const shown = () => Number(query("[data-count]").textContent);
 
-// The run says it sent more through the job's stream, and nothing else makes the
-// page ask.
 async function watch(first: number) {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => { vi.useRealTimers(); });

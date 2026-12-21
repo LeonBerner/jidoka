@@ -19,10 +19,8 @@ import (
 )
 
 const (
-	// RepositoryChecksPath is where a repository declares its checks.
 	RepositoryChecksPath = ".jidoka/checks.yaml"
-	// ChecksFile is what RunChecks found, in the control directory.
-	ChecksFile = "checks.json"
+	ChecksFile           = "checks.json"
 
 	maxRepositoryChecks = 20
 	// maxCheckOutput is how much of the end of one check's output checks.json
@@ -32,19 +30,16 @@ const (
 
 var checkNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
-// RepositoryCheck is a command the repository declares, such as its linter or
-// its unit tests. Unlike a FormalCheck it runs on every change.
 type RepositoryCheck struct {
 	Name string
-	// Command runs with sh from the repository's root, and passes when it
-	// exits 0.
+	// Command runs with sh from the repository's root.
 	Command string
 	// Timeout is 0 when only the step's own timeout counts.
 	Timeout time.Duration
 }
 
 // ParseRepositoryChecks refuses a key it does not know and a file with no
-// checks, so a misspelled file never passes as one that asks for nothing.
+// checks. So a misspelled file never passes as one that asks for nothing.
 func ParseRepositoryChecks(body string) ([]RepositoryCheck, error) {
 	var file struct {
 		Checks []struct {
@@ -95,12 +90,10 @@ func ParseRepositoryChecks(body string) ([]RepositoryCheck, error) {
 type RepositoryCheckReport struct {
 	Name    string `json:"name"`
 	Command string `json:"command"`
-	// Result is CheckPass or CheckFail.
-	Result Result `json:"result"`
+	Result  Result `json:"result"`
 	// ExitCode is -1 when the command did not run to an end of its own.
-	ExitCode int `json:"exit_code"`
-	// Output is the end of what the command printed, with secrets masked.
-	Output string `json:"output"`
+	ExitCode int    `json:"exit_code"`
+	Output   string `json:"output"`
 	// OutputCut says that Output lacks the start of what the command printed.
 	OutputCut bool `json:"output_cut,omitempty"`
 }
@@ -130,8 +123,7 @@ type ChecksOptions struct {
 	Run CheckCommand
 	// Base is the base branch's ref. The checks come from it, never from the
 	// change, so a change cannot turn off the checks that run on it.
-	Base string
-	// Control is the control directory.
+	Base    string
 	Control string
 	// Secrets are the values checks.json never shows. The runner masks the
 	// step's log, but not a control file.
@@ -175,7 +167,6 @@ func RunChecks(ctx context.Context, options ChecksOptions) (RepositoryChecks, er
 	return checks, os.WriteFile(path, body, 0o600)
 }
 
-// repositoryChecksAt is empty when the commit has no RepositoryChecksPath.
 func repositoryChecksAt(ctx context.Context, git Git, ref string) ([]RepositoryCheck, error) {
 	base, err := commitOf(ctx, git, ref)
 	if err != nil {
@@ -253,13 +244,11 @@ func (c RepositoryChecks) encode() ([]byte, error) {
 	return nil, fmt.Errorf("%s does not fit in %d KiB even without output: shorten the commands in %s", ChecksFile, runnerv1.MaxControlFileBytes>>10, RepositoryChecksPath)
 }
 
-// endOf cuts between characters, never inside one.
 func endOf(text string, limit int) string {
 	return strings.ToValidUTF8(text[max(0, len(text)-limit):], "")
 }
 
-// maskedTail keeps the end of what is written to it. It masks before it cuts,
-// so no secret is cut into an unknown one.
+// maskedTail masks before it cuts, so no secret is cut into an unknown one.
 type maskedTail struct {
 	masker *runnerv1.Masker
 	kept   []byte

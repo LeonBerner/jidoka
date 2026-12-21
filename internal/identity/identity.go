@@ -16,25 +16,19 @@ import (
 
 var ErrNotFound = errors.New("not found")
 
-// Runners is the part of the fleet that identity tells when a token ends: a
-// runner that used it has no way to come back, so it leaves the fleet.
 type Runners interface {
-	// ForgetRunner removes a runner by name inside identity's transaction tx.
-	// It is no error when there is none.
 	ForgetRunner(ctx context.Context, tx *sql.Tx, name string) error
 }
 
 type Store struct {
-	db      *database.DB
-	bind    func(conn) queries
-	pool    queries
-	runners Runners
-	now     func() time.Time
-	// signInAttempts is how many attempts to sign in a client may make at once.
+	db             *database.DB
+	bind           func(conn) queries
+	pool           queries
+	runners        Runners
+	now            func() time.Time
 	signInAttempts int
 }
 
-// The caller opened db and closes it.
 func New(db *database.DB, runners Runners) *Store {
 	bind := bind(db.Engine())
 	return &Store{db: db, bind: bind, pool: bind(db.Pool()), runners: runners, now: time.Now, signInAttempts: DefaultSignInAttempts}

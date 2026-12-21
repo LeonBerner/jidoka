@@ -30,8 +30,6 @@ function Prefix({ value }: { value: string }) {
   return <Code>{tokenPrefixLabel(value)}</Code>;
 }
 
-// On a phone, where the other columns hide, the line under the name says when
-// the token was last used.
 function TokenName({ token, revoked = false }: { token: Token; revoked?: boolean }) {
   const [role, about] = roleLabel(token.role, token.scope);
   const scope = scopeLabel(token.scope);
@@ -112,7 +110,6 @@ function Head({ children }: { children: ReactNode }) {
   </TableHeader>;
 }
 
-// The prefix is there to match a token against a config file.
 export function TokensTable({ tokens, busy, confirm, onRegenerate, onRevoke }: { tokens: Token[]; busy: Tokens["busy"]; confirm: Confirm; onRegenerate: (name: string) => Promise<boolean>; onRevoke: (name: string) => Promise<boolean> }) {
   return <Table label="Tokens" flush>
     <Head>

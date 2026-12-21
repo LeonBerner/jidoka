@@ -96,8 +96,8 @@ func checkModuleGuides(files map[string][]byte) []string {
 var tiers = []string{"unit", "contract", "e2e"}
 
 // checkTestTiers reports each package with tests that the tier list leaves out
-// or names twice, and each line that names an unknown tier or a folder with no
-// tests. A package is the folder of its test files.
+// or names twice. It also reports each line that names an unknown tier or a
+// folder with no tests. A package is the folder of its test files.
 func checkTestTiers(files map[string][]byte, list []byte) []string {
 	tested := map[string]bool{}
 	for name := range files {
@@ -137,9 +137,9 @@ func checkTestTiers(files map[string][]byte, list []byte) []string {
 	return problems
 }
 
-// readsDocs matches a test that opens a doc of the repository: a path into docs/, a
-// Markdown file at the root such as ARCHITECTURE.md, or "docs" joined to the root. A bare
-// "docs" is no read: a pipeline or step may be called that.
+// readsDocs matches a test that opens a doc of the repository. The test can name a path
+// into docs/ or a Markdown file at the root, such as ARCHITECTURE.md. It can also join
+// "docs" to the root. A bare "docs" is no read: a pipeline or step may be called that.
 var readsDocs = regexp.MustCompile(`"(\.\./)+(docs/|[A-Z][A-Z_-]*\.md")|Join\([^)]*"docs"`)
 
 // checkDocsTests reports each package whose tests read the docs but which list does not

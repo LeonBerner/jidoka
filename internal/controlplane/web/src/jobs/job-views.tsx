@@ -9,8 +9,6 @@ type JobViewsProps = {
   tabs: Tab[];
   current: string;
   onChoose: (id: string) => void;
-  // suggested is the name Save view offers. It is empty when there is nothing
-  // to save: no filter is set, or a saved view already shows this list.
   suggested: string;
   onSave: (label: string) => void;
   onRemove?: () => void;

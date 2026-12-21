@@ -2,8 +2,6 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Figure, type FigureName } from "@/components/ui/figure";
 
-// title says what belongs here, and action is the one thing that fills it.
-// children may hold several blocks, such as a sentence and a snippet to copy.
 export function EmptyState({ title, figure, action, className, children }: {
   title: string;
   figure?: FigureName;

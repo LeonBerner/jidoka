@@ -6,11 +6,8 @@ export const viewports = {
   phone: { width: 390, height: 844 },
 };
 
-// The themes the app follows from prefers-color-scheme. A screen is shot in
-// dark only until its redesign moves it onto the tokens; then it lists both.
 export const themes = ["dark", "light"];
 
-// shell is what the app loads before it shows a page.
 const shell = new Set(["/api/jidoka.v1.IdentityService/GetAuthStatus", "/api/jidoka.v1.IdentityService/GetMe", "/api/jidoka.v1.SetupService/GetSetup"]);
 
 const scenarios = new Map();
@@ -19,9 +16,6 @@ function scenario(name) {
   return scenarios.get(name);
 }
 
-// open holds the clock at the fixtures' now, and waits until no skeleton or
-// busy region is left. held, when given, is a promise: answers past sign-in
-// wait for it, so the test can see the page's loading state.
 export async function open(page, hash, { scenario: name = "factory", storage = {}, held } = {}) {
   const fixtures = scenario(name);
   await page.clock.setFixedTime(new Date(now));

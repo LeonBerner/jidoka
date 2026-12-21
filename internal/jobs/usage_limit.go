@@ -11,23 +11,14 @@ import (
 // starts, so the harness's clock and the control plane's need not agree.
 const limitGrace = time.Minute
 
-// placeHeld is the longest a job waits for a usage limit holding its
-// project's place.
 const placeHeld = time.Hour
 
-// stoppedByLimit reports a run that failed, reporting no failure of its own,
-// because a usage limit stopped its failed step.
 func stoppedByLimit(e RunEnded) bool {
 	return e.Status == runs.Failed && e.UsageLimit != nil && e.Report == nil
 }
 
-// waitOutLimit is the end of a run a usage limit stopped, when the job's
-// UsageLimit policy lets it wait: the job works on, holding no runner, and its
-// next run starts once the limit has reset. It resumes at the step that hit
-// the limit, from the checkpoint the run saved there, with the run timeout
-// that was left. Without a checkpoint it runs the run that ended again, as a
-// retry does. As a retry, it drops no checkpoint. It returns false when the job has waited as often as the policy
-// allows, or the limit resets later than its MaxWait.
+// Without a checkpoint, waitOutLimit runs the run that ended again, as a retry
+// does, and drops no checkpoint.
 func waitOutLimit(job Job, e RunEnded, now time.Time) (Job, []Effect, bool) {
 	policy, limit := e.Retry[UsageLimit], *e.UsageLimit
 	if job.Retried[UsageLimit] >= policy.Retries || limit.ResetsAt.Sub(now) > policy.MaxWait {
@@ -60,7 +51,6 @@ func waitOutLimit(job Job, e RunEnded, now time.Time) (Job, []Effect, bool) {
 	return next, append(effects, Post{Body: body}), true
 }
 
-// pastLimit says why a job a usage limit stopped does not wait for it.
 func pastLimit(job Job, e RunEnded, now time.Time) string {
 	limit, policy := *e.UsageLimit, e.Retry[UsageLimit]
 	resets := hitLimit(limit, e.FailedStep) + ", which resets at " + clock(limit.ResetsAt, now)
@@ -83,7 +73,6 @@ func hitLimit(limit Limit, step string) string {
 	return "A step hit a usage limit"
 }
 
-// clock is at in UTC, with its date when it is not on now's day.
 func clock(at, now time.Time) string {
 	at, now = at.UTC(), now.UTC()
 	if y, m, d := at.Date(); y == now.Year() && m == now.Month() && d == now.Day() {

@@ -18,34 +18,30 @@ import (
 // count afresh.
 const MaxReruns = 2
 
-// Rerun is a failed check that Jidoka runs again at the watch's head, with no
-// push. A cancelled check is run again before any agent looks at it; a failed
-// one only once a PR Steward run's agent said it is flaky.
+// Jidoka runs a cancelled check again before any agent looks at it. It runs a
+// failed one again only once a PR Steward run's agent said it is flaky.
 type Rerun struct {
 	Check string `json:"check"`
 	Link  string `json:"link,omitempty"`
 	// Flaky says an agent said the check is flaky, with Evidence, and that the
 	// failure is in Paths, which may be empty.
-	Flaky    bool     `json:"flaky,omitempty"`
-	Evidence string   `json:"evidence,omitempty"`
-	Paths    []string `json:"paths,omitempty"`
-	// At is when the forge was asked to run the check again, or zero until it
-	// is asked.
-	At time.Time `json:"at,omitzero"`
+	Flaky    bool      `json:"flaky,omitempty"`
+	Evidence string    `json:"evidence,omitempty"`
+	Paths    []string  `json:"paths,omitempty"`
+	At       time.Time `json:"at,omitzero"`
 }
 
-// RerunFlaky is watch, as it was when check failed, with the check to run
-// again because the agent of a PR Steward run gave cause, which says it is
-// flaky. The next look asks the forge, unless a rule held in code refuses.
+// The next look asks the forge, unless a rule held in code refuses.
 func RerunFlaky(watch Watch, check forge.Check, cause runnerv1.CheckCause) Watch {
 	watch.Rerun = &Rerun{Check: check.Name, Link: check.Link, Flaky: true, Evidence: cause.Evidence, Paths: slices.Clone(cause.Paths)}
 	watch.UnknownSince = time.Time{}
 	return watch
 }
 
-// askRerun asks the forge to run watch.Rerun again. Nothing an agent said
-// runs a check more than MaxReruns times at one head, or calls a failure in a
-// test file the change adds or edits flaky.
+// askRerun asks the forge to run watch.Rerun again. Nothing that an agent said
+// runs a check more than MaxReruns times at one head. And nothing that an agent
+// said calls a failure flaky when it is in a test file that the change adds or
+// edits.
 func askRerun(ctx context.Context, pull forge.Pull, pr forge.PullRequest, watch Watch, now time.Time) (Look, error) {
 	rerun := *watch.Rerun
 	check := forge.Check{Name: rerun.Check, Link: rerun.Link}
@@ -92,8 +88,8 @@ func askRerun(ctx context.Context, pull forge.Pull, pr forge.PullRequest, watch 
 
 // rerunCancelled asks the forge to run a cancelled check again, before any
 // agent is sent to fix it. It reports false when the check is to fail as any
-// other would: the head ran checks again MaxReruns times, or the forge cannot
-// or would not run it again.
+// other would. That is when the head ran checks again MaxReruns times, or when
+// the forge cannot or would not run it again.
 func rerunCancelled(ctx context.Context, pull forge.Pull, watch Watch, check forge.Check, now time.Time) (Look, bool, error) {
 	if watch.Reruns >= MaxReruns {
 		return Look{}, false, nil
@@ -119,9 +115,8 @@ func rerunNotStarted(rerun *Rerun, check forge.Check) bool {
 	return check.State == forge.CheckFail || check.State == forge.CheckCancelled
 }
 
-// failsInChangedTest names a test file the change adds or edits that the
-// failure is in, or is empty: one the agent named, one the check annotated,
-// or one its log names, by its path or, as Go prints it, its name and a colon.
+// The log can name the file by its path or, as Go prints it, by its name and a
+// colon.
 func failsInChangedTest(diff string, output forge.CheckOutput, named []string) string {
 	for _, file := range parseDiff(diff) {
 		changed := file.newPath

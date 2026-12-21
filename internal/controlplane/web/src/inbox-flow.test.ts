@@ -1,7 +1,3 @@
-// The inbox and the command palette, in the whole app. Everything but the jobs
-// comes from the browser tests' fixture scenarios (e2e/fixtures/), so both kinds
-// of test read the same install; the jobs are the factory's, served the way
-// JobService answers them.
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DescMethodUnary } from "@bufbuild/protobuf";
 import { loadScenario, now, respond } from "../e2e/fixtures.js";
@@ -10,7 +6,6 @@ import { AgentService, AutomationService, IdentityService, InsightsService, job,
 import { mockApi } from "./test-api";
 import { buttonNamed, click, eventually, openApp, press, query, queryAll, setValue } from "./test-dom";
 
-// The clock the fixtures are written against.
 beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(Date.parse(now)); });
 
 const gateJob = job({
@@ -50,11 +45,8 @@ function fromFixtures(scenario = "factory") {
   return api;
 }
 
-// A decision removes a job from the ones that wait, as the control plane does once a
-// gate is decided.
 function serve(scenario = "factory") {
   const api = fromFixtures(scenario);
-  // The error scenario fails the list on its own.
   if (scenario === "error") return api;
   const jobs = ["empty", "no-jobs"].includes(scenario) ? [] : factoryJobs;
   const decided = new Set<string>();

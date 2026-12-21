@@ -19,8 +19,7 @@ type Entry struct {
 	Body          string    `json:"body"`
 	CreatedAt     time.Time `json:"created_at"`
 	ConsumedByRun string    `json:"consumed_by_run,omitempty"`
-	// SourceKey names where the entry came from, if it came from outside.
-	SourceKey string `json:"-"`
+	SourceKey     string    `json:"-"`
 }
 
 func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) {
@@ -48,9 +47,6 @@ func (s *Store) Entries(ctx context.Context, jobID string) ([]Entry, error) {
 	return loadEntries(ctx, s.pool, jobID)
 }
 
-// Request is what a person first asked a job to do: the first request in its
-// log that says something, or its title when there is none or the log cannot
-// be read.
 func (s *Store) Request(ctx context.Context, job Job) string {
 	entries, err := s.Entries(ctx, job.ID)
 	if err == nil {
@@ -63,7 +59,6 @@ func (s *Store) Request(ctx context.Context, job Job) string {
 	return job.Title
 }
 
-// An empty sourceKey stores none.
 func insertEntry(ctx context.Context, q queries, jobID, kind, author, body, sourceKey string, now time.Time) error {
 	return q.InsertEntry(ctx, sqlitedb.InsertEntryParams{
 		JobID: jobID, Kind: kind, Author: author, Body: body, SourceKey: orNull(sourceKey), CreatedAt: database.Stamp(now),
@@ -74,7 +69,6 @@ func (s *Store) LatestMessage(ctx context.Context, jobID string) (string, error)
 	return s.latestEntry(ctx, jobID, EntryMessage)
 }
 
-// latestEntry is empty when the log has no entry of the kind.
 func (s *Store) latestEntry(ctx context.Context, jobID, kind string) (string, error) {
 	body, err := s.pool.GetLatestEntryBody(ctx, sqlitedb.GetLatestEntryBodyParams{JobID: jobID, Kind: kind})
 	if errors.Is(err, sql.ErrNoRows) {

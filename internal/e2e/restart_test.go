@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// pausingScript waits for the test to release it, so a restart lands mid-run.
 func pausingScript(output string) string {
 	return `#!/bin/sh
 ` + fakeLaterSteps(output) + `
@@ -20,7 +19,6 @@ while [ ! -f ` + output + `/release ]; do sleep 0.05; done
 `
 }
 
-// CUJ 8.
 func TestControlPlaneRestartDoesNotDisturbARun(t *testing.T) {
 	s := startWith(t, options{claude: pausingScript})
 	job := s.createJobRecord(t)

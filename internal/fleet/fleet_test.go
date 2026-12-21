@@ -59,9 +59,6 @@ func TestRecordRunnerKeepsTheLatestDescription(t *testing.T) {
 	}
 }
 
-// A runner names its own labels and isolation, so a stolen runner token could
-// claim runs meant for other runners. Its first hello pins the most it may
-// claim: later hellos may say less, never more, until an admin removes it.
 func TestARunnerClaimsNoMoreThanItsFirstHello(t *testing.T) {
 	store, _ := openStore(t, nil)
 	now := time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
@@ -178,8 +175,6 @@ func TestForgettingAMissingRunnerIsNotAnError(t *testing.T) {
 	}
 }
 
-// openStoreWithIdentity opens identity beside the fleet on one database, as the
-// control plane does: identity tells the fleet when a token ends.
 func openStoreWithIdentity(t *testing.T) (*Store, *identity.Store) {
 	t.Helper()
 	db := databasetest.Open(t)

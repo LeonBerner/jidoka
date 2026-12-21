@@ -1,12 +1,4 @@
-// Package runstore stores runs and what each leaves behind. It knows no job:
-// the core in package runs decides what becomes of a run, and this package
-// records it.
-//
-// A run's job changes together with the run in some transactions, such as
-// claiming and completing a run. The module that owns the jobs opens those
-// transactions and calls the methods here that take a tx, so the order in
-// which rows are locked stays in one place: the job's row first, then the
-// run's. A method that takes a tx says what it needs the caller to hold.
+// Package runstore stores runs and what each leaves behind.
 package runstore
 
 import (
@@ -28,17 +20,15 @@ import (
 const KindAgent = "agent"
 
 var (
-	// ErrNotFound means there is no such run, or it saved no patch or checkpoint.
 	ErrNotFound  = errors.New("not found")
 	ErrNotActive = errors.New("run is not active")
 	// ErrInvalidEvents means a batch of run events breaks the rules: too many,
 	// malformed, out of sequence, or unlike the events already stored under
 	// their numbers. Sending the batch again cannot help.
 	ErrInvalidEvents = errors.New("invalid run events")
-	// ErrContended means another claim took the run first.
-	ErrContended = errors.New("claim contended")
+	ErrContended     = errors.New("claim contended")
 	// ErrNotQueued means the run is no longer queued, because a runner claimed
-	// it or it ended, or its queue timeout has not passed.
+	// it or it ended, or its queue timeout did not end yet.
 	ErrNotQueued = errors.New("run is not queued past its queue timeout")
 )
 
@@ -57,64 +47,47 @@ func New(db *database.DB) *Store {
 
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
-// OnOutput calls hook with the IDs of a job and its run after IngestEvents
-// commits at least one new event of the run. The store knows no job beyond its
-// ID; the hook says only that the run has output to read. hook runs on the
-// ingesting goroutine, so it must return quickly. Set it before the store is
-// used; it does not synchronise.
+// OnOutput sets a hook that runs on the goroutine that ingests the events, so
+// it must return quickly. Set it before the store is used: it does not
+// synchronise.
 func (s *Store) OnOutput(hook func(job, run string)) { s.onOutput = hook }
 
 // Stages is filled only by ForJob.
 type Run struct {
-	ID       string
-	JobID    string
-	Kind     string
-	Reviewer string
-	Harness  string
-	Runner   string
-	Status   runs.State
-	Tokens   *int64
-	Cost     *float64
-	Report   *runnerv1.Report
-	// Route is the route.json the run's agent left, set once the run ends.
-	Route  *runnerv1.Route
-	Stages []runnerv1.StageResult
-	// Patch says the run saved its change as a patch, which Patch reads.
-	Patch bool
-	// Checkpoint says the run saved a workspace checkpoint for resuming from a failed step.
+	ID              string
+	JobID           string
+	Kind            string
+	Reviewer        string
+	Harness         string
+	Runner          string
+	Status          runs.State
+	Tokens          *int64
+	Cost            *float64
+	Report          *runnerv1.Report
+	Route           *runnerv1.Route
+	Stages          []runnerv1.StageResult
+	Patch           bool
 	Checkpoint      bool
 	FailedStep      string
 	ResumeFromStep  string
 	CheckpointRunID string
-	// CancelRequested says someone cancelled the run while it was running.
-	// It stops at its next heartbeat and its result never moves the job.
 	CancelRequested bool
-	// FactorySnapshot is the hash of the factory and settings that were current
-	// when the run was queued. It is empty for a run queued before snapshots.
 	FactorySnapshot string
-	// Head is the pull request head a merge gate run judges. Every other run
-	// has none.
-	Head string
-	// Home is the project's home repository as the run got it. It is empty for a
-	// run that got none.
-	Home     Home
-	QueuedAt *time.Time
-	// QueueTimeoutAt is when the run fails its job if no runner has claimed it
-	// by then. It is nil for a run that may wait for a runner without limit.
-	QueueTimeoutAt *time.Time
-	StartedAt      *time.Time
-	EndedAt        *time.Time
+	Head            string
+	Home            Home
+	QueuedAt        *time.Time
+	QueueTimeoutAt  *time.Time
+	StartedAt       *time.Time
+	EndedAt         *time.Time
 }
 
-// Home is a home repository at the commit a run got.
 type Home struct {
 	Repo string
 	SHA  string
 }
 
-// newRun reads a run from what the queries return. Every query that lists
-// runs returns the same columns, so each of its row types converts to
-// GetRunRow.
+// Every query that lists runs returns the same columns, so each of its row
+// types converts to GetRunRow.
 func newRun(row sqlitedb.GetRunRow) (Run, error) {
 	run := Run{
 		ID:              row.ID,
@@ -176,7 +149,6 @@ func (s *Store) GetTx(ctx context.Context, tx *sql.Tx, id string) (Run, error) {
 	return get(ctx, s.bind(tx), id)
 }
 
-// ForJob lists a job's runs with their stages, oldest first.
 func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	rows, err := s.pool.ListJobRuns(ctx, jobID)
 	if err != nil {
@@ -204,8 +176,6 @@ func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	return found, nil
 }
 
-// Reviews lists the reviews each of a job's runs reported, oldest run first. A
-// run that reported none is left out.
 func (s *Store) Reviews(ctx context.Context, jobID string) ([][]runnerv1.Review, error) {
 	rows, err := s.pool.ListJobReviews(ctx, jobID)
 	if err != nil {

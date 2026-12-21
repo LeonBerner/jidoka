@@ -11,9 +11,6 @@ import (
 	"time"
 )
 
-// fakeLog makes watches read a stream that prints lines and then waits to be
-// stopped, as log stream does. Without the header it prints nothing, like a
-// stream that never starts.
 func fakeLog(t *testing.T, header bool, messages ...string) (predicates *[]string) {
 	t.Helper()
 	var body strings.Builder

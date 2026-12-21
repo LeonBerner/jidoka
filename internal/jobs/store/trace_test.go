@@ -107,8 +107,6 @@ func TestACancelledTracedJobOwesItsSpan(t *testing.T) {
 	}
 }
 
-// A run cancelled while it runs never moves its job, and adds nothing to its log. Its end still
-// owes its subtree, once, whether its runner reports it or its lease runs out.
 func TestARunCancelledWhileItRunsOwesItsSubtreeOnce(t *testing.T) {
 	store := openStore(t)
 	store.SetTracing(true)

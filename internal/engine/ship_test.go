@@ -24,9 +24,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// handedOver runs a job whose run hands its pull request, #42, to the
-// control plane, as jidoka merge does. A request with no head names the pull
-// request's head, sha1, as jidoka merge would.
 func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Job) {
 	t.Helper()
 	if request != nil && request.Head == "" {
@@ -37,9 +34,6 @@ func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, 
 	return handedOverOn(t, newMergingEngine(t), autoMerge, request)
 }
 
-// handedOverOn is handedOver on an engine the test set up. A pipeline with a
-// merge gate run hands the pull request over from that run, and one without
-// reports request from its only run.
 func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Job) {
 	t.Helper()
 	e.AutoMerges = autoMerging(autoMerge)
@@ -64,8 +58,6 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 	return e, pull, job
 }
 
-// handOver ends run, which opened the job's pull request, then gives the job's
-// merge gate run to a runner and ends it with completion.
 func handOver(t *testing.T, e *Engine, run *runnerv1.RunRequest, completion runnerv1.Completion) *runnerv1.RunRequest {
 	t.Helper()
 	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
@@ -77,8 +69,6 @@ func handOver(t *testing.T, e *Engine, run *runnerv1.RunRequest, completion runn
 	return gate
 }
 
-// checkPRs takes one step of each job that waits on its open pull request,
-// so each job's pull request is looked at once.
 func checkPRs(t *testing.T, e *Engine) {
 	t.Helper()
 	live, err := e.Store.LiveJobs(t.Context())
@@ -95,8 +85,6 @@ func checkPRs(t *testing.T, e *Engine) {
 	}
 }
 
-// The run ends as soon as the pull request is handed over, so its runner slot
-// is free, and the control plane merges it once its checks pass.
 func TestAHandedOverPullRequestMergesOnceItsChecksPass(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	runList, err := e.Runs.ForJob(t.Context(), job.ID)
@@ -136,8 +124,6 @@ func TestAControlPlaneAutoMergeRecordsHumanReviews(t *testing.T) {
 	}
 }
 
-// A failed check fails the job, even when the pull request would have stayed
-// open, and nothing merges.
 func TestAFailedCheckOnAHandedOverPullRequestFailsTheJob(t *testing.T) {
 	for name, request := range map[string]runnerv1.Ship{
 		"accepted":        {Verdict: ship.Accepted},
@@ -194,9 +180,6 @@ func enginePipelineSteps(t *testing.T, steps ...runnerv1.Step) *Engine {
 	return e
 }
 
-// A container runner reports its own result, so a pipeline with no jidoka
-// merge step never hands its pull request to the control plane, whatever its
-// run reports.
 func TestAPipelineWithoutAMergeStepNeverHandsOverItsPullRequest(t *testing.T) {
 	e := enginePipelineSteps(t, runnerv1.Step{Name: "implement", Run: "claude -p"}, runnerv1.Step{Name: "publish", Run: "publish.sh"})
 	e, pull, job := handedOverOn(t, e, true, &runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow})
@@ -208,8 +191,6 @@ func TestAPipelineWithoutAMergeStepNeverHandsOverItsPullRequest(t *testing.T) {
 	}
 }
 
-// The merge rules come from the pipeline's merge step, not from what the run
-// wrote: a run cannot drop the review or the merge gate the pipeline asks for.
 func TestThePipelinesMergeStepSetsTheMergeRules(t *testing.T) {
 	for name, tc := range map[string]struct {
 		run     string
@@ -293,8 +274,6 @@ func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
 	}
 }
 
-// When GitHub reports a new pull request on the branch, the look that follows
-// is still recorded, so the wait goes on from where it got to.
 func TestALookAfterANewPullRequestResultIsKept(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 43}, nil }
@@ -383,9 +362,6 @@ func TestATransientMergeFailureKeepsShippingAndRetries(t *testing.T) {
 	}
 }
 
-// If a transient merge error happens on the first look after a branch update,
-// the adopted head commit is persisted so a subsequent unreviewed push is
-// rejected instead of mistaken for Jidoka's own branch update.
 func TestATransientMergeFailureAfterBranchUpdateLocksTheNewHead(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	pull.PR.MergeState = forge.MergeBehind
@@ -395,8 +371,6 @@ func TestATransientMergeFailureAfterBranchUpdateLocksTheNewHead(t *testing.T) {
 		t.Fatalf("expected old_head after branch update: %+v", got)
 	}
 
-	// Branch update lands as sha2, a merge of sha1 and the base, with passing
-	// checks, but Merge times out.
 	pull.PR.HeadSHA = "sha2"
 	pull.Parents, pull.Base = map[string][]string{"sha2": {"sha1", "base1"}}, []string{"base1"}
 	pull.PR.MergeState = forge.MergeReady
@@ -409,7 +383,6 @@ func TestATransientMergeFailureAfterBranchUpdateLocksTheNewHead(t *testing.T) {
 		t.Fatalf("normalized head was not persisted: %+v", got)
 	}
 
-	// An unreviewed commit sha3 is pushed before the retry.
 	pull.PR.HeadSHA = "sha3"
 	pull.MergeErr = nil
 	checkPRs(t, e)
@@ -793,9 +766,6 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 }
 
-// A stale LookOnce result must not overwrite a newer PR generation's watch or
-// mark the newer generation failed when StewardRequeue declines due to a
-// concurrent rerun completing during LookOnce.
 func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	e.StewardRetries = 2

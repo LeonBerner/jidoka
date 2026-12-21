@@ -173,7 +173,6 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 		t.Fatalf("expected 1 approval comment after first run, got %+v", gh.PR.Comments)
 	}
 
-	// Simulate an unrelated comment and a PR Steward rebase pushing a new commit.
 	gh.PR.Comments = append(gh.PR.Comments, forge.PRComment{Body: "CI check passed."})
 	gh.PR.HeadSHA = "e976d43567890"
 	gh.Calls = nil
@@ -184,7 +183,6 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	if req := handedOver(t, dir); req == nil || req.Head != "e976d43567890" || req.MergeGateDecision != GateApprove {
 		t.Fatalf("handed over %+v, want updated head e976d43567890", req)
 	}
-	// The pull request already carries the label, so the step only looks.
 	if !slices.Equal(gh.Calls, []string{"find jidoka/j_1"}) {
 		t.Fatalf("expected no duplicate pr comment after approval, calls = %q", gh.Calls)
 	}
@@ -291,7 +289,6 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 	})
 }
 
-// A forge may answer with other line endings than it was sent.
 func TestAHeldCommentIsRecognizedAsTheForgeKeepsIt(t *testing.T) {
 	held := FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches auth."}, "", false, "")
 	kept := []forge.PRComment{{Body: strings.ReplaceAll(forge.Mark(held), "\n", "\r\n")}}

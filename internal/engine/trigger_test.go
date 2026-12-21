@@ -222,7 +222,6 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("childReq.ParentJobID = %q, want %q", childReq.ParentJobID, parent.ID)
 	}
 
-	// The resumed run has only finish and no trigger, so the parent keeps its one child.
 	if _, err := store.ApproveGate(ctx, parent.ID, "alice", "lgtm", "finish", ""); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
@@ -556,7 +555,6 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			t.Fatalf("child environment = %q, want staging", children[0].Vars["environment"])
 		}
 
-		// The run resumes at post-trigger, so it must not report the trigger before it.
 		if _, err := store.ApproveGate(ctx, parent.ID, "alice", "approved", "post-trigger", ""); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
@@ -876,7 +874,6 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 	eng.Reload(reloadedFactory, 30*time.Minute, 0, "jidoka-bot", 0, nil)
 	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Pipeline)
 
-	// In-flight run completes with the trigger step from its pre-reload pipeline.
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
 		GateStep: "approve",
@@ -972,7 +969,6 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			t.Fatalf("Assign = %+v, err = %v", req, err)
 		}
 
-		// A new engine remembers nothing, and its factory has no trigger step.
 		changed := triggerFactorySources()
 		changed["pipelines/parent.yaml"] = "description: Parent without a trigger.\nsteps:\n  - name: finish\n    run: \"true\"\n"
 		changedFactory, err := factory.FromSources(changed)

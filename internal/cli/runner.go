@@ -56,7 +56,6 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			store := jobstore.New(db, runs)
 			runners := fleet.New(db, runs)
 			people := identity.New(db, runners)
-			// Queued and running runs use snapshots, and so do the eval jobs that keep one.
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
 			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runs, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Lessons: lessonstore.New(db), Database: db}, loaded, options.version, log)
@@ -66,7 +65,6 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if warning := controlplane.PublicTokenSignInWarning(command.Context(), jidokaConfig, net.DefaultResolver); warning != "" {
 				fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
 			}
-			// If the interfaces cannot be listed, a loopback entry still warns.
 			own, _ := net.InterfaceAddrs()
 			routes, _ := os.ReadFile("/proc/net/route")
 			for _, warning := range controlplane.TrustedProxyWarnings(jidokaConfig.Server.TrustedProxies, own, controlplane.DefaultGateways(string(routes))) {
@@ -98,7 +96,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			})
 		},
 	}
-	start.Flags().StringVar(&roleName, "role", controlplane.RoleAll.String(), "the part of the control plane to run: "+controlplane.Roles()+"; a role other than all needs PostgreSQL")
+	start.Flags().StringVar(&roleName, "role", controlplane.RoleAll.String(), "the part of the control plane to run: "+controlplane.Roles()+". A role other than all needs PostgreSQL")
 	return start
 }
 
@@ -179,10 +177,6 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 	return runnerConfig, executor, err
 }
 
-// warnAboutAgentToken warns when a run on the runner's GH_TOKEN would leave
-// its agents a token that can push: Jidoka cannot narrow a GH_TOKEN, so only a
-// second token, JIDOKA_READ_TOKEN, gives them one that only reads. A run with
-// a GitHub App token gets one from the control plane.
 func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {
 	if strings.TrimSpace(getenv(config.GitHubTokenEnv)) == "" || strings.TrimSpace(getenv(config.ReadTokenEnv)) != "" {
 		return
@@ -191,8 +185,6 @@ func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {
 		config.GitHubTokenEnv, config.ReadTokenEnv, config.GitHubTokenEnv, config.ReadTokenEnv)
 }
 
-// warnAboutTokenScopes warns about a classic token's scopes. GitHub App and
-// fine-grained tokens report no scopes, so they get no warning.
 func warnAboutTokenScopes(stderr io.Writer, scopes []string) {
 	if len(scopes) == 0 {
 		return

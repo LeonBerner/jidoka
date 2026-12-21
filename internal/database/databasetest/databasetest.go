@@ -19,9 +19,6 @@ import (
 
 const Env = "TEST_POSTGRES_URL"
 
-// Open returns a fresh migrated database that closes when the test ends. It is
-// a PostgreSQL schema of its own when TEST_POSTGRES_URL is set, and a SQLite
-// file in the test's directory otherwise.
 func Open(t testing.TB) *database.DB {
 	t.Helper()
 	if pgURL := strings.TrimSpace(os.Getenv(Env)); pgURL != "" {
@@ -35,7 +32,6 @@ func SQLitePath(t testing.TB) string {
 	return filepath.Join(t.TempDir(), "jidoka.db")
 }
 
-// RequirePostgres skips the test when TEST_POSTGRES_URL is not set.
 func RequirePostgres(t testing.TB) string {
 	t.Helper()
 	pgURL := strings.TrimSpace(os.Getenv(Env))
@@ -45,8 +41,6 @@ func RequirePostgres(t testing.TB) string {
 	return pgURL
 }
 
-// PostgresDSN creates a schema of its own in the database at pgURL, drops it
-// when the test ends, and returns a URL whose connections use it.
 func PostgresDSN(t testing.TB, pgURL string) string {
 	t.Helper()
 	suffix := make([]byte, 8)
@@ -84,7 +78,6 @@ func PostgresDSN(t testing.TB, pgURL string) string {
 	return parsed.String()
 }
 
-// OpenSQLite is Open on SQLite, whatever TEST_POSTGRES_URL says.
 func OpenSQLite(t testing.TB) *database.DB {
 	t.Helper()
 	path := SQLitePath(t)
@@ -100,16 +93,11 @@ var migrated = NewTemplate(func(path string) error {
 	return db.Close()
 })
 
-// A Template is a SQLite database file that a test process makes once and then
-// copies for each test that wants one. Under the race detector, migrating a new
-// database takes most of a second, and most tests want a database of their own.
 type Template struct {
 	file func() ([]byte, error)
 }
 
-// NewTemplate returns the template that prepare makes, at the path it is given,
-// when the process first copies it. prepare must close what it opened, so the
-// whole database is in the one file.
+// prepare must close what it opened, so the whole database is in the one file.
 func NewTemplate(prepare func(path string) error) *Template {
 	return &Template{file: sync.OnceValues(func() ([]byte, error) {
 		directory, err := os.MkdirTemp("", "jidoka-databasetest-")

@@ -25,14 +25,12 @@ type RunRequest struct {
 	BaseBranch string            `json:"base_branch,omitempty"`
 	Vars       map[string]string `json:"vars"`
 	Prompt     string            `json:"prompt"`
-	// Title is the prompt's first line when empty.
-	Title string `json:"title,omitempty"`
+	Title      string            `json:"title,omitempty"`
 	harness.Override
 	RunsOn []string `json:"runs_on,omitempty"`
-	// Origin is jobstore.OriginWeb for the web app, and jobstore.OriginAPI
-	// otherwise. The caller sets it, not the body.
+	// The caller sets Origin, not the body.
 	Origin string `json:"-"`
-	// ActsFor is who the job acts for, which the caller sets too.
+	// The caller sets ActsFor too.
 	ActsFor jobs.ActsFor `json:"-"`
 }
 
@@ -75,13 +73,11 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 	})
 }
 
-// TriggerRequest starts a child job from a parent job's trigger step or on_merge
-// rule. A repeated Key starts no second job.
+// A repeated Key starts no second job.
 type TriggerRequest struct {
-	Key      string
-	Pipeline string
-	Repo     string
-	// Title is the child's title. Empty takes it from Prompt.
+	Key         string
+	Pipeline    string
+	Repo        string
 	Title       string
 	Prompt      string
 	Vars        map[string]string
@@ -89,14 +85,10 @@ type TriggerRequest struct {
 	MergeSHA    string
 	SourceURL   string
 	By          string
-	// ActsFor is whom the parent job acts for.
-	ActsFor jobs.ActsFor
-	// Later are the linked jobs the child starts when its pull request opens
-	// or merges.
-	Later jobstore.Later
+	ActsFor     jobs.ActsFor
+	Later       jobstore.Later
 }
 
-// The bool reports whether this call created the job.
 func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
 	if request.Key == "" {
 		return jobstore.Job{}, false, invalid("key is required")
@@ -126,8 +118,6 @@ func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.
 	})
 }
 
-// origin is where the job came from, such as web or linear, and link is the URL
-// of the original issue or message, if there is one.
 type start struct {
 	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, by string
 	parentJobID, mergeSHA                                                    string

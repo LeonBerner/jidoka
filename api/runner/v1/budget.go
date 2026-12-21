@@ -21,7 +21,6 @@ type Budget struct {
 	USD    *float64 `json:"usd,omitempty"`
 }
 
-// The units a budget caps.
 const (
 	UnitTokens = "tokens"
 	UnitUSD    = "usd"
@@ -35,7 +34,6 @@ type Spend struct {
 	USD    float64
 }
 
-// Add is s with more spent.
 func (s Spend) Add(more Spend) Spend {
 	return Spend{Tokens: s.Tokens + more.Tokens, USD: s.USD + more.USD}
 }
@@ -159,7 +157,6 @@ func ParseBudget(value string) (*Budget, error) {
 	return &budget, nil
 }
 
-// The scopes of a budget a run can go over.
 const (
 	// ScopeStep is a step's own budget, for one run.
 	ScopeStep = "step"
@@ -208,8 +205,6 @@ func FormatAmount(unit string, amount float64) string {
 	return formatCount(amount) + " tokens"
 }
 
-// formatCount writes a count of tokens with a k or M suffix and at most one
-// decimal, as in 2.1M or 850k.
 func formatCount(count float64) string {
 	switch {
 	case count >= 1e6:
@@ -224,7 +219,6 @@ func trimDecimal(value float64) string {
 	return strings.TrimSuffix(strconv.FormatFloat(math.Round(value*10)/10, 'f', 1, 64), ".0")
 }
 
-// BudgetsEqual reports whether a and b cap the same amounts.
 func BudgetsEqual(a, b *Budget) bool {
 	if a.IsZero() || b.IsZero() {
 		return a.IsZero() == b.IsZero()

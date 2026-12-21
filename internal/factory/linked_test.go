@@ -53,8 +53,6 @@ steps:
 			t.Errorf("step %s trigger = %+v, want %+v", step.Name, got, want[index])
 		}
 	}
-	// A careful job needs a reference, which only an entry can give, so loading
-	// does not ask the plan for one.
 	if _, err := plan.ResolveVars(nil); err != nil {
 		t.Fatalf("plan asks for inputs: %v", err)
 	}
@@ -92,7 +90,6 @@ func TestATriggerWithFromKeepsToItsRules(t *testing.T) {
 			}
 		})
 	}
-	// on_merge starts one pipeline it names, never a file's jobs.
 	_, err := FromSources(map[string]string{
 		"pipelines/change.yaml": linkedChange,
 		"pipelines/plan.yaml":   "description: Plan.\non_merge:\n  from: jobs.json\nsteps:\n  - name: plan\n    run: \"true\"\n",
@@ -102,8 +99,6 @@ func TestATriggerWithFromKeepsToItsRules(t *testing.T) {
 	}
 }
 
-// Every pipeline an entry may ask for is an edge, so a plan that may start
-// itself again, directly or through another pipeline, does not load.
 func TestEveryPipelineATriggerMayStartCountsForTheCycleCheck(t *testing.T) {
 	_, err := FromSources(map[string]string{
 		"pipelines/change.yaml": "description: Change.\nsteps:\n  - name: again\n    trigger: plan\n",

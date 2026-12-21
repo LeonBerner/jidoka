@@ -8,7 +8,7 @@ import (
 )
 
 // PricesEnv names the variable that carries a run's Prices to its steps, as
-// JSON, so jidoka agent can price what an agent spent when its harness
+// JSON. With it, jidoka agent can price what an agent spent when its harness
 // reports no cost.
 const PricesEnv = "JIDOKA_PRICES"
 
@@ -53,7 +53,6 @@ func validPrice(value float64) bool {
 	return value >= 0 && !math.IsInf(value, 0) && !math.IsNaN(value)
 }
 
-// PriceOf finds model's price.
 func PriceOf(prices []Price, model string) (Price, bool) {
 	for _, price := range prices {
 		if price.Model == model {

@@ -11,41 +11,26 @@ const MaxRetries = config.MaxStewardRetries
 
 const MaxBackoff = time.Hour
 
-// MaxUsageLimitWait is the longest retry.usage_limit.max_wait: a weekly limit
-// resets within a week.
 const MaxUsageLimitWait = 7 * 24 * time.Hour
 
-// Retry is how a pipeline's jobs retry after each kind of failure, as its
-// retry: block says after extends. What the block leaves out is nil, and the
-// engine fills it with its default.
+// A nil field in Retry takes the engine's default.
 type Retry struct {
 	RunnerLost RetryPolicy
-	// RunFailed is a run that failed or timed out.
-	RunFailed RetryPolicy
-	// ChecksFailed is a pull request whose checks failed or that conflicts with
-	// its base branch, which PR Steward runs the job again to fix. Its retries
+	RunFailed  RetryPolicy
+	// ChecksFailed covers a conflict with the base branch too. Its retries
 	// default to github.steward_retries.
-	ChecksFailed RetryPolicy
-	// ReviewRequested is an allowed review bot asking for changes on the pull
-	// request, which PR Steward runs the job again to make.
+	ChecksFailed    RetryPolicy
 	ReviewRequested RetryPolicy
-	// UsageLimit is a harness's usage limit stopping a step, which the job
-	// waits out and resumes at that step. It has a MaxWait, not a Backoff.
+	// UsageLimit has a MaxWait, not a Backoff.
 	UsageLimit RetryPolicy
 }
 
 type RetryPolicy struct {
-	// Retries is how many times a job runs again after its first try.
 	Retries *int
-	// Backoff is the wait before the first retry. It doubles for each retry
-	// after that, up to an hour.
 	Backoff *time.Duration
-	// MaxWait is the longest a job waits for a usage limit to reset.
 	MaxWait *time.Duration
 }
 
-// over is r with what it leaves out taken from base, as a pipeline that
-// extends base inherits it.
 func (r Retry) over(base Retry) Retry {
 	return Retry{
 		RunnerLost:      r.RunnerLost.over(base.RunnerLost),

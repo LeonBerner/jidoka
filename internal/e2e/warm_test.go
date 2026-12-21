@@ -8,11 +8,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// The job's first run builds the warm workspace and its merge gate run starts
-// from a copy.
 func TestARunStartsFromTheWarmWorkspaceItsProjectsSetupLeft(t *testing.T) {
 	s := startWith(t, options{warm: true, claude: func(output string) string {
-		// Each agent says what it found of the setup's install.
 		return strings.Replace(claudeScript(output), "#!/bin/sh\n", "#!/bin/sh\n{ cat deps/log 2>/dev/null || echo missing; } >> "+output+"/deps\n", 1)
 	}})
 	clone := t.TempDir()

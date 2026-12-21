@@ -2,9 +2,6 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import { andon, type AndonState } from "@/components/ui/status";
 
-// Notice is news about the page that does not stop it, in the colours of the
-// state it is about (a job that will wait is queued). A failure is an
-// ErrorBanner instead.
 export function Notice({ state = "queued", className, children, ...props }: ComponentProps<"div"> & { state?: AndonState }) {
   const { icon: Icon, spins } = andon[state];
   return <div data-slot="notice" data-andon={state} role="status" className={cn(

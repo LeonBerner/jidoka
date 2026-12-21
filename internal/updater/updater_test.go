@@ -48,7 +48,6 @@ func TestUpdateRefusesChecksumsNotSignedByTheReleaseKey(t *testing.T) {
 		{name: "not signed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// The archive matches checksums.txt, but the checksums are not the release's.
 			release := serveRelease(t, "v1.2.3", testArchive(t, []byte("other jidoka")), tc.signer)
 			executable := oldExecutable(t)
 			_, err := Update(t.Context(), release.options(executable, "v1.0.0", key.public))
@@ -217,9 +216,6 @@ type testRelease struct {
 	server *httptest.Server
 }
 
-// serveRelease serves version as the latest release, with archive as its
-// linux/amd64 archive and a checksums.txt that matches it. signer signs
-// checksums.txt; without one there is no checksums.txt.sig.
 func serveRelease(t *testing.T, version string, archive []byte, signer ed25519.PrivateKey) testRelease {
 	t.Helper()
 	digest := sha256.Sum256(archive)

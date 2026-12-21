@@ -29,7 +29,6 @@ func (f *fixture) mcpCall(t *testing.T, token string, payload any) (*http.Respon
 	return response.Result(), response.Body.Bytes()
 }
 
-// A tool that fails is a result with IsError set, not a failure of the test.
 func (f *fixture) mcpTool(t *testing.T, token, name string, args map[string]any) mcpCallResult {
 	t.Helper()
 	resp, body := f.mcpCall(t, token, map[string]any{
@@ -311,7 +310,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	if record, err := f.store.Job(t.Context(), jobID); err != nil || record.Origin != jobstore.OriginMCP {
 		t.Fatalf("stored job = %+v, err = %v", record, err)
 	}
-	// A call to the same procedure with the same token is not MCP.
 	if direct, err := f.createJob(t, run, promptJob("direct")); err != nil || direct.Job.Source != jobstore.OriginAPI {
 		t.Fatalf("direct = %v, err = %v", direct, err)
 	}
@@ -320,7 +318,6 @@ func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
 	if got.Job.Id != jobID || got.Job.Repository != "owner/repo" {
 		t.Fatalf("get_job = %v", got)
 	}
-	// The text is compact JSON, the same on every call.
 	if text := f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}).Content[0].Text; !strings.HasPrefix(text, `{"job":{"id":"`+jobID+`","title"`) {
 		t.Fatalf("get_job text = %s", text)
 	}

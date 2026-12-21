@@ -17,10 +17,6 @@ import (
 
 const welcomeTimeout = 10 * time.Second
 
-// stream is the link over one Connect stream to the control plane. A call
-// that finds no stream open dials one, so a stream that broke is opened again
-// by whatever needs it next. A slot that waits for a run sends its Ready on
-// the stream it waits on, and again on the next if that one breaks.
 type stream struct {
 	client *client
 	hello  runnerv1.Hello
@@ -32,11 +28,9 @@ type stream struct {
 	lifetime context.Context
 	shutdown context.CancelFunc
 
-	// dialing holds one token, which a caller takes to read live or open a
-	// session in its place.
 	dialing chan struct{}
 	live    *session
-	// worked says a session has opened, so the control plane holds streams.
+	// worked says a session opened, so the control plane holds streams.
 	worked atomic.Bool
 }
 
@@ -46,14 +40,12 @@ func newStream(client *client, hello runnerv1.Hello, stop func(string), log io.W
 }
 
 type session struct {
-	bidi *connect.BidiStreamForClient[runnerv1.RunnerMessage, runnerv1.ControlMessage]
-	// context ends with the session, and close ends it.
+	bidi    *connect.BidiStreamForClient[runnerv1.RunnerMessage, runnerv1.ControlMessage]
 	context context.Context
 	close   context.CancelFunc
 	runs    chan runnerv1.RunRequest
-	// done closes when the session ends, and err then says why.
-	done chan struct{}
-	err  error
+	done    chan struct{}
+	err     error
 
 	sending sync.Mutex
 	mu      sync.Mutex
@@ -86,8 +78,7 @@ func (s *stream) session(ctx context.Context) (*session, error) {
 	return live, nil
 }
 
-// open dials a stream, says hello and waits for the welcome, for at most
-// welcomeTimeout and while ctx lasts. The session it opens outlives both.
+// The session that open starts outlives welcomeTimeout and ctx.
 func (s *stream) open(ctx context.Context) (*session, error) {
 	sessionContext, end := context.WithCancel(s.lifetime)
 	live := &session{
@@ -99,7 +90,7 @@ func (s *stream) open(ctx context.Context) (*session, error) {
 		waiting: map[ackKey]chan runnerv1.Ack{},
 	}
 	// A cancelled context alone does not end a stream whose request is still
-	// open; closing both sides does.
+	// open. Closing both sides does.
 	context.AfterFunc(sessionContext, func() {
 		_ = live.bidi.CloseRequest()
 		_ = live.bidi.CloseResponse()
@@ -136,8 +127,6 @@ func (s *session) greet(hello runnerv1.Hello) (*runnerv1.ControlMessage, error) 
 	return s.bidi.Receive()
 }
 
-// read hands on each message until the stream ends: a run to the slot that
-// waits for it, a Cancel to stop and an Ack to the call that waits for it.
 func (s *session) read(stop func(string), ended func(error)) {
 	for {
 		message, err := s.bidi.Receive()
@@ -180,7 +169,6 @@ func (s *session) ended() bool {
 	}
 }
 
-// When the stream has broken, send returns why.
 func (s *session) send(message runnerv1.RunnerMessage) error {
 	s.sending.Lock()
 	err := s.bidi.Send(&message)
@@ -193,9 +181,8 @@ func (s *session) send(message runnerv1.RunnerMessage) error {
 	return &streamEnded{s.err}
 }
 
-// streamEnded is why a stream ended before the message sent on it was
-// answered. The message goes again on the next stream, whatever ended this
-// one, even a close of its own that came before the control plane's error.
+// streamEnded means the message goes again on the next stream, whatever ended
+// this one, even a close of its own before the control plane's error.
 type streamEnded struct{ err error }
 
 func (e *streamEnded) Error() string { return e.err.Error() }

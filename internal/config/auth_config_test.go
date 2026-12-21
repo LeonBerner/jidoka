@@ -35,7 +35,6 @@ github:
 		t.Fatalf("quickstart cfg = %+v", cfg)
 	}
 
-	// LoadConfig succeeds without the OAuth secrets, so the CLI works.
 	path = writeTempConfig(t, `
 server:
   listen: 0.0.0.0:8080

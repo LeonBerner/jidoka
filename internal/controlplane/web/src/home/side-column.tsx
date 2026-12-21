@@ -9,7 +9,7 @@ import { formatDueAt, formatNextDue } from "../automations";
 import { errorText, pollEvery } from "../query";
 import { fleetFigures, statsRequest, upNext, weekFigures } from "./home";
 
-// A schedule's next run changes only when it fires, which starts a job, so
+// A schedule's next run changes only when it fires, which starts a job. So
 // the automations are asked again once a minute rather than every second.
 const automationsPollMillis = 60_000;
 
@@ -25,7 +25,6 @@ function Glance({ id, title, href, link, loading, error, children }: { id: strin
   </section>;
 }
 
-// title is a fuller form of the value, for a tooltip.
 type FigureRow = [term: ReactNode, value: ReactNode, title?: string];
 
 function Figures({ label, rows }: { label: string; rows: FigureRow[] }) {

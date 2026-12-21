@@ -14,7 +14,6 @@ import { SourceIcon } from "../source-mark";
 import type { StepView } from "../step-log";
 import type { Group } from "./list";
 
-// The lamps are read out as one sentence.
 function Lamps({ steps }: { steps: StepView[] }) {
   const said = steps.map(step => `${step.name} ${(stepWords[step.state] || step.state).toLowerCase()}`).join(", ");
   return <span data-job-lamps role="img" aria-label={`Steps: ${said}`} className="flex items-center gap-1">
@@ -22,27 +21,21 @@ function Lamps({ steps }: { steps: StepView[] }) {
   </span>;
 }
 
-// The row draws its link's focus ring inside its own edges, so the ring goes
-// round the whole row and the list does not cut it off.
+// The ring goes inside the row's edges, so the list does not cut it off.
 const rowRing = "has-[[data-job-title]:focus-visible]:outline-2 has-[[data-job-title]:focus-visible]:-outline-offset-2 has-[[data-job-title]:focus-visible]:outline-solid has-[[data-job-title]:focus-visible]:outline-(color:--focus-outline-color)";
 
-// The selected row is lit. A row selected only because it comes first is lit
-// only while the preview beside the list shows it.
 const lit = "border-l-text-primary bg-background-hover";
 const litBesidePreview = "@4xl/page:border-l-text-primary @4xl/page:bg-background-hover";
 
 type RowProps = {
   job: Job;
   selected: boolean;
-  // chosen says a person chose the selected row, with a click or a key.
   chosen: boolean;
   steps?: StepView[];
   now: number;
   onOpen: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
 };
 
-// The title links to the job and covers the row; the pull request is a link of
-// its own above it. In a narrow list a row keeps its state, title and age.
 function JobRow({ job, selected, chosen, steps, now, onOpen }: RowProps) {
   const state = jobState(job);
   const andon = jobAndon(state, job);

@@ -36,10 +36,7 @@ type triggerEdge struct {
 	varSource string
 	target    string
 	vars      map[string]string
-	// linked means the target is one a trigger step's control file may ask
-	// for. Each entry gives its own vars, so the control plane checks the
-	// target's inputs when the step runs.
-	linked bool
+	linked    bool
 }
 
 func pipelineTriggerEdges(p Pipeline) []triggerEdge {
@@ -76,14 +73,8 @@ func pipelineTriggerEdges(p Pipeline) []triggerEdge {
 	return edges
 }
 
-// validateTriggers checks every trigger step and on_merge entry after extends
-// resolution: target pipelines exist, trigger vars match declared child inputs
-// (without repo) and satisfy value limits, every required child input is
-// provided via non-empty trigger vars or a same-named non-empty input on the
-// parent pipeline (including across chained trigger/on_merge graphs), and the
-// combined trigger + on_merge graph is acyclic. It also records inherited
-// non-empty input constraints on each pipeline so ResolveVars rejects empty
-// overrides up front.
+// validateTriggers also sets inheritedNonEmpty on each pipeline, so ResolveVars
+// refuses an empty value up front.
 func validateTriggers(pipelines map[string]Pipeline, names []string) error {
 	for _, name := range names {
 		pipeline := pipelines[name]
@@ -159,9 +150,6 @@ func validateTriggers(pipelines map[string]Pipeline, names []string) error {
 		}
 	}
 
-	// Propagate non-empty input constraints bottom-up along the acyclic trigger
-	// graph so chained inheritance (A -> B -> C) rejects empty defaults or empty
-	// vars overrides and marks optional parent inputs that cannot accept "".
 	nonEmpty := make(map[string]map[string]string, len(pipelines))
 	for _, name := range postOrder {
 		pipeline := pipelines[name]

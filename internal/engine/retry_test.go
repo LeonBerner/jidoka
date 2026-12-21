@@ -34,7 +34,6 @@ func failRun(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1"})
 }
 
-// A run its runner stopped by itself counts as one whose runner was lost.
 func loseRunner(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
@@ -110,8 +109,6 @@ func TestARunRetriesAsTheFactoryItWasQueuedWithSays(t *testing.T) {
 	}
 }
 
-// A pipeline's checks_failed policy wins over github.steward_retries, even
-// when that turns PR Steward off, and PR Steward's run waits for its backoff.
 func TestPRStewardRetriesAsThePipelineSays(t *testing.T) {
 	e := newEngine(t)
 	pipeline := mergingPipeline()

@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// A badFactory is a factory that must not load, with every substring its
-// problem says.
 type badFactory struct {
 	name  string
 	files map[string]string
@@ -54,7 +52,6 @@ func withPushGuard(block string) map[string]string {
 	return files
 }
 
-// FromSources reports the same problem as Load, since both validate alike.
 func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 	for _, test := range []badFactory{
 		{

@@ -1,8 +1,6 @@
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { useWrite } from "../query";
 
-// Every screen that shows the job reads it again once the decision is made.
-// busy names the decision in flight.
 export function useGateDecision() {
   const approve = useWrite(JobService.method.approveGate);
   const deny = useWrite(JobService.method.denyGate);

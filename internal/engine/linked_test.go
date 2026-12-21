@@ -24,7 +24,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// A home plans a change and starts a linked job in each project it touches.
 func linkedFactorySources() map[string]string {
 	return map[string]string{
 		"pipelines/plan.yaml": `description: Plan a change across projects.
@@ -61,27 +60,18 @@ steps:
 }
 
 type linkedSetup struct {
-	store  *jobstore.Store
-	intake *sources.Intake
-	eng    *engine.Engine
-	clock  *time.Time
-	// forge holds each linked job's pull request, and projects the projects
-	// of acme/home, which a test may change.
+	store    *jobstore.Store
+	intake   *sources.Intake
+	eng      *engine.Engine
+	clock    *time.Time
 	forge    *forgetest.Forge
 	projects []string
-	// issue, when set, is the issue of acme/home the plan works on.
-	issue int
-	// atGate, when set, is jobs.json as the gate shows it, which the trigger
-	// step's report then differs from.
-	atGate string
-	// restart makes a new engine on the same database, as a control plane
-	// that restarted would.
-	restart func()
-	// starts is how often each linked job's key was asked for, and fail lets
-	// a test fail a start after it made the job, as a crash would.
-	mu     sync.Mutex
-	starts map[string]int
-	fail   func(key string, attempt int) error
+	issue    int
+	atGate   string
+	restart  func()
+	mu       sync.Mutex
+	starts   map[string]int
+	fail     func(key string, attempt int) error
 }
 
 func newLinkedSetup(t *testing.T) *linkedSetup {
@@ -142,8 +132,6 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	return setup
 }
 
-// plan starts a job in the home and runs it to the trigger step, which reports
-// jobs. It returns the parent.
 func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.LinkedJob) (jobstore.Job, error) {
 	t.Helper()
 	ctx := t.Context()
@@ -165,7 +153,6 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 		t.Fatalf("assign = %+v, %v", request, err)
 	}
 	if request.ResumeFromStep == "" {
-		// The first run pauses at the gate, and the run after it starts the jobs.
 		if err := s.eng.Complete(ctx, request.RunID, runnerv1.Completion{
 			State: string(runs.Waiting), GateStep: "approve",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", ControlFiles: map[string]string{"jobs.json": s.shown(t, linked)}},
@@ -199,8 +186,6 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 	return parent, err
 }
 
-// shown is jobs.json as it stood at the gate: the jobs the trigger step
-// reports, unless the test changes it after the gate with atGate.
 func (s *linkedSetup) shown(t *testing.T, linked []runnerv1.LinkedJob) string {
 	t.Helper()
 	if s.atGate != "" {
@@ -216,7 +201,6 @@ func (s *linkedSetup) shown(t *testing.T, linked []runnerv1.LinkedJob) string {
 	return string(body)
 }
 
-// message is the job's last message.
 func (s *linkedSetup) message(t *testing.T, jobID string) string {
 	t.Helper()
 	entries, err := s.store.Entries(t.Context(), jobID)
@@ -287,7 +271,6 @@ func TestATriggerWithAnEmptyListStartsNothingAndPasses(t *testing.T) {
 	}
 }
 
-// One entry the control plane refuses stops them all, and fails the job with why.
 func TestALinkedJobThatIsRefusedStartsNone(t *testing.T) {
 	good := runnerv1.LinkedJob{Repo: "acme/storefront", Prompt: "Show the currency."}
 	for name, test := range map[string]struct {
@@ -337,8 +320,6 @@ func TestALinkedJobThatIsRefusedStartsNone(t *testing.T) {
 	}
 }
 
-// A crash after the first linked job started, before its delivery was recorded,
-// starts it once and the second one too.
 func TestACrashBetweenTwoLinkedJobsStartsEachOnce(t *testing.T) {
 	s := newLinkedSetup(t)
 	s.fail = func(key string, attempt int) error {
@@ -382,8 +363,6 @@ func (l testLog) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// A step between the gate and the trigger may not change the jobs a person
-// approved.
 func TestJobsThatChangedAfterTheGateShowedThemStartNone(t *testing.T) {
 	for name, atGate := range map[string]string{
 		"another entry": `[{"repo":"acme/storefront","prompt":"Show the currency."}]`,
@@ -414,8 +393,6 @@ func TestJobsThatChangedAfterTheGateShowedThemStartNone(t *testing.T) {
 	}
 }
 
-// The gate shows the jobs the trigger after it would start, as the file stood
-// when the run paused.
 func TestAGateShowsTheJobsTheTriggerAfterItWouldStart(t *testing.T) {
 	fac, err := factory.FromSources(linkedFactorySources())
 	if err != nil {

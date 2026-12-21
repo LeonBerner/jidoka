@@ -6,26 +6,19 @@ import (
 	"strings"
 )
 
-// DeliverWork looks, after a linked job's pull request merged, whether that was
-// the last part of its work, and then owes the work's issue one comment with
-// every pull request. Its payload is a WorkMerged.
+// DeliverWork carries a WorkMerged.
 const DeliverWork = "work"
 
-// WorkMerged names the linked job whose pull request merged.
 type WorkMerged struct {
 	Job string `json:"job"`
 }
 
-// workMerged is the row a linked job owes when its pull request merges. A merge
-// is seen once, and its key keeps a second sight from owing another.
+// The key of workMerged keeps a second sight of a merge from owing another row.
 func workMerged(job Job) outbound {
 	return outbound{kind: DeliverWork, key: DeliverWork + ":" + job.ID, payload: WorkMerged{Job: job.ID}}
 }
 
-// ForgeIssue is the issue on a forge that job works on, by its repository and
-// number, or false when it works on none there: an issue number, or a
-// tracker's issue that a forge holds, as a github or forgejo key names it. An
-// eval job works on none.
+// An eval job works on no ForgeIssue.
 func (s *Store) ForgeIssue(ctx context.Context, job Job) (string, int, bool, error) {
 	switch {
 	case job.Eval:
@@ -48,8 +41,6 @@ func (s *Store) ForgeIssue(ctx context.Context, job Job) (string, int, bool, err
 	return repo, parsed, true, nil
 }
 
-// OwesTriggers says a linked job that job started is still to start: an outbox
-// row that starts one is not delivered yet.
 func (s *Store) OwesTriggers(ctx context.Context, jobID string) (bool, error) {
 	deliveries, err := s.Deliveries(ctx, jobID)
 	if err != nil {

@@ -19,18 +19,16 @@ import (
 
 const HoldoutFile = "holdout.json"
 
-// HoldoutCommand runs the held-out tests from the repository's root, with
-// files, the held-out files in place, named one to a line in
-// JIDOKA_HOLDOUT_FILES. It returns the command's exit code and the end of what
-// it printed, or -1 and why when the command did not run to an end of its own.
+// HoldoutCommand gets the held-out files named one to a line in
+// JIDOKA_HOLDOUT_FILES. When the command did not run to an end of its own, it
+// returns -1 and why.
 type HoldoutCommand func(ctx context.Context, files []string) (exitCode int, output string)
 
 type HoldoutOptions struct {
-	// Git runs git at the root of the workspace's repository, with the step's
-	// own forge token, which the fetch of the pull request needs.
-	Git Git
-	Run HoldoutCommand
-	// Command is what Run runs, as holdout.json records it.
+	// Git runs with the step's own forge token, which the fetch of the pull request
+	// needs.
+	Git     Git
+	Run     HoldoutCommand
 	Command []string
 	// Base is the commit the replayed job started from: the eval job's
 	// JIDOKA_BASE_SHA.
@@ -38,19 +36,18 @@ type HoldoutOptions struct {
 	// PullRequest is the replayed job's merged pull request, JIDOKA_REPLAY_PR,
 	// or 0 when it has none.
 	PullRequest int
-	// Control is the control directory.
-	Control string
-	Log     io.Writer
+	Control     string
+	Log         io.Writer
 }
 
-// Holdout runs the replayed job's tests on the eval job's work. The held-out
-// files are the test files (isHeldOutFile) that the replayed job's own commits
-// changed: the commits on the first-parent line of its pull request's head
-// since Base, without merges, so tests its base branch brought in stay out.
-// When there are none, nothing runs. Holdout returns an error only when it
-// cannot fetch the pull request or write holdout.json; tests that fail, or
-// files that cannot be put in place, are a result. It removes any holdout.json
-// first, so one left by an earlier step never stands for its result.
+// The held-out files are the test files (isHeldOutFile) that the replayed job's
+// own commits changed. Those commits are on the first-parent line of its pull
+// request's head since Base, without merges. So tests that its base branch brought in
+// stay out.
+//
+// Holdout returns an error only when it cannot fetch the pull request or write
+// holdout.json. It removes any holdout.json first, so one left by an earlier
+// step never stands for its result.
 func Holdout(ctx context.Context, options HoldoutOptions) (runnerv1.Holdout, error) {
 	log := options.Log
 	if log == nil {
@@ -132,7 +129,6 @@ func putInPlace(ctx context.Context, git Git, head string, files, gone []string)
 	return err
 }
 
-// outputTail cuts between characters, never inside one.
 func outputTail(output string) string {
 	if len(output) <= runnerv1.MaxHoldoutOutput {
 		return output

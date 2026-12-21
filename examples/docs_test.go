@@ -94,10 +94,10 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if mergeStep.Run != "jidoka merge --without-review --require-gate" {
 			t.Fatalf("default merge step run = %q, want jidoka merge --without-review --require-gate", mergeStep.Run)
 		}
-		// jidoka init stays small: the default pipeline, formal-verify, which
-		// does nothing in a repository without formal checks, and lessons,
-		// which runs only when an automation starts it. Recipes stay in
-		// examples/pipelines.
+		// jidoka init stays small. Its pipelines are the default pipeline,
+		// formal-verify and lessons. formal-verify does nothing in a
+		// repository without formal checks, and lessons runs only when an
+		// automation starts it. Recipes stay in examples/pipelines.
 		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify", "lessons"}) {
 			t.Fatalf("shipped pipelines = %v, want default, formal-verify and lessons", got)
 		}
@@ -400,7 +400,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	if trigger := acrossRepos.Steps[4].Trigger; trigger == nil || trigger.From != "jobs.json" || !slices.Equal(trigger.Pipelines, []string{"default"}) {
 		t.Fatalf("plan-across-repos start-work trigger = %+v, want from jobs.json with pipelines [default]", trigger)
 	}
-	// The plan's job opens no pull request of its own: each linked job opens one.
 	if acrossRepos.MergeGateRun != "" || slices.ContainsFunc(acrossRepos.Steps, func(step runnerv1.Step) bool {
 		_, merges := runnerv1.ParseMergeStep(step.Run)
 		return merges || strings.Contains(step.Run, "publish") || strings.Contains(step.Run, "pr open")
@@ -408,8 +407,6 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatal("plan-across-repos opens or merges a pull request of its own")
 	}
 
-	// Verify standalone recipes also load cleanly on their own without needing
-	// unrelated gallery pipelines.
 	for _, tc := range []struct {
 		pipeline string
 		agents   []string
@@ -633,11 +630,6 @@ func itoa(n int) string {
 	return string(buf[i:])
 }
 
-// Docker gives a container that asks for no address any free one in its
-// network's --ip-range, or in the whole subnet without one. The container
-// example in docs/remote-access.md trusts the proxy's address, so Docker must
-// never give that address to Jidoka's container, whose steps connect from its
-// own address and could then name any address.
 func TestTheContainerExampleTrustsAnAddressNoOtherContainerGets(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "remote-access.md"))
 	if err != nil {

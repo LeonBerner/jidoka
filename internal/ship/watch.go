@@ -19,8 +19,9 @@ import (
 
 // StartGrace is how long checks have to appear, on a new pull request or on
 // an updated branch, before a repository counts as having none. It is also
-// how long an updated branch has to show its new head commit, and how long
-// the forge has to finish computing mergeability when it reports MergeUnknown.
+// how long an updated branch has to show its new head commit. And it is how
+// long the forge has to finish computing mergeability when it reports
+// MergeUnknown.
 const StartGrace = 150 * time.Second
 
 const maxBranchUpdates = 3
@@ -29,7 +30,6 @@ func isTransient(ctx context.Context, err error) bool {
 	return ctx.Err() != nil || forge.IsTransient(err)
 }
 
-// Watch is what the control plane keeps about a pull request between looks.
 type Watch struct {
 	// Hold says why the pull request must stay open once its checks pass, or
 	// is empty when it may merge.
@@ -44,7 +44,7 @@ type Watch struct {
 	// OldHead is the head commit before the last branch update. Until the forge
 	// reports a new head, gh still shows the old head's passed checks. The new
 	// head counts as the update's only when it merges OldHead with a commit on
-	// the base branch, and the pull request's diff still makes OldEdits.
+	// the base branch. The pull request's diff must also still make OldEdits.
 	OldHead string `json:"old_head,omitempty"`
 	// OldEdits is what the pull request's diff edited at OldHead, as editsOf
 	// reduces it.
@@ -54,25 +54,19 @@ type Watch struct {
 	// or the one the last branch update made. A commit pushed after that
 	// leaves the pull request for a person. It is empty only on a held watch,
 	// since a hand-off that names no head is held (ErrNoHead).
-	Head string `json:"head,omitempty"`
-	// BaseBranch is the pull request's custom target base branch, or empty
-	// when targeting the repository's default branch.
-	BaseBranch string `json:"base_branch,omitempty"`
-	// UnknownSince is when LookOnce first waited on the forge reporting
-	// MergeUnknown after checks had passed.
+	Head         string    `json:"head,omitempty"`
+	BaseBranch   string    `json:"base_branch,omitempty"`
 	UnknownSince time.Time `json:"unknown_since,omitzero"`
 	// Rerun is a check to run again at Head, or the one run again until its
 	// new result shows.
-	Rerun *Rerun `json:"rerun,omitempty"`
-	// Reruns counts the checks run again at Head.
-	Reruns int `json:"reruns,omitempty"`
+	Rerun  *Rerun `json:"rerun,omitempty"`
+	Reruns int    `json:"reruns,omitempty"`
 }
 
 // ErrNoHead holds a handed-over pull request that names no head commit, so
 // the control plane never merges whatever head the branch has by then.
 var ErrNoHead = errors.New("the merge step named no head commit")
 
-// autoMerge is the project's, as the control plane reads it.
 func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 	hold := Blocker(autoMerge, request)
 	if hold == "" && request.Head == "" {
@@ -82,71 +76,56 @@ func NewWatch(autoMerge bool, request runnerv1.Ship, now time.Time) Watch {
 }
 
 const (
-	// Waiting means look again later, with Look.Watch.
-	Waiting = "waiting"
-	// Merged means this look merged the pull request.
-	Merged = "merged"
-	// LeftOpen means the pull request stays open for a person.
-	LeftOpen = "left_open"
-	// CheckFailed means a check failed, which fails the job.
+	Waiting     = "waiting"
+	Merged      = "merged"
+	LeftOpen    = "left_open"
 	CheckFailed = "check_failed"
-	// Settled means a person merged or closed the pull request, which the
-	// pull request watcher records.
-	Settled = "settled"
+	Settled     = "settled"
 )
 
-// Reasons PR Steward may requeue a job to shepherd its pull request back to green.
 const (
 	StewardCheckFailed   = "check_failed"
 	StewardMergeConflict = "merge_conflict"
 )
 
-// Steward describes a pull request problem that PR Steward can attempt to fix
-// automatically by requeueing the job on the same branch.
 type Steward struct {
 	Reason string
-	// Check is the failed check's name when Reason is StewardCheckFailed.
-	Check string
-	// Link is empty when the forge gave the check none.
+	Check  string
 	Link   string
 	Detail string
 	PRURL  string
 }
 
 type Look struct {
-	Outcome string
-	// Watch is what to keep for the next look, when Outcome is Waiting.
-	Watch Watch
-	// MergeSHA is the commit SHA landed on the base branch when Outcome is Merged.
+	Outcome  string
+	Watch    Watch
 	MergeSHA string
 	// Message tells the person what happened, or is empty when the run's own
 	// result already said it.
 	Message string
-	// Log says what the look did, for the control plane's log.
-	Log string
-	// Steward is set when the failing check or merge conflict can be retried
-	// automatically by PR Steward. It is nil for outcomes that require a
-	// person, such as unreviewed commits pushed after the review, missing
-	// human approval, or auto-merge being off.
+	Log     string
+	// Steward is nil for outcomes that require a person, such as unreviewed
+	// commits pushed after the review, missing human approval, or auto-merge being
+	// off.
 	Steward *Steward
 }
 
-// LookOnce looks at the pull request once and does what its checks call for.
-// It never waits: a check still running returns Waiting, and the control plane
-// looks again later. A failed check is CheckFailed whether or not the pull
-// request may merge, so a pull request left for a person never hides one. A
-// passing pull request merges when the watch has no hold, naming the head
-// commit whose checks passed, so the forge refuses any other. Only the head the
-// review saw, or the one Jidoka's own branch update made from it, may
-// merge: a commit pushed after that leaves the pull request for a person. A
-// branch behind its base is updated, and its new head's checks must pass in
-// turn. The first new head after an update counts as the update's only when
-// its parents are the old head and a commit on the base branch, and the pull
-// request's diff makes the edits it made at the old head.
+// LookOnce never waits: a check still running returns Waiting. A failed check
+// is CheckFailed whether or not the pull request may merge, so a pull request
+// left for a person never hides one.
 //
-// When LookOnce returns a non-nil error after normalizing the watch (such as
-// adopting a branch update's new head), Look.Outcome is Waiting with the
-// updated Watch so the caller persists it before retrying.
+// The merge names the head commit whose checks passed, so the forge refuses any
+// other. Only the head the review saw, or the one Jidoka's own branch update
+// made from it, may merge.
+//
+// The first new head after a branch update counts as the update's only on two
+// conditions. Its parents must be the old head and a commit on the base branch.
+// The pull request's diff must also make the edits that it made at the old
+// head.
+//
+// LookOnce can return a non-nil error after it normalizes the watch. Then
+// Look.Outcome equals Waiting with the updated Watch, so the caller persists it
+// before it retries.
 func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) (Look, error) {
 	pr, err := pull.Read(ctx)
 	if err != nil {
@@ -242,10 +221,10 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	missing := absent(watch.Seen, names)
 	switch {
 	case pending > 0:
-		// Keep waiting while any check is still running. Advance Since when
-		// previously-seen checks have not registered yet (such as an aggregator
-		// job that depends on upstream jobs) so StartGrace does not expire
-		// before those upstream checks finish.
+		// Keep waiting while any check still runs. Advance Since when checks seen
+		// before did not register yet, such as an aggregator job that depends on
+		// upstream jobs. Then StartGrace does not expire before those upstream
+		// checks finish.
 		if len(missing) > 0 {
 			watch.Since = now
 		}
@@ -359,9 +338,8 @@ func baseBehindMessage(baseBranch string) string {
 	return "the branch fell behind the base branch three times"
 }
 
-// fromUpdate reports whether head is the merge commit a branch update made
-// from old: its parents are old and a commit on the base branch, and nothing
-// else.
+// The parents of a branch update's merge commit are old and a commit on the
+// base branch, and nothing else.
 func fromUpdate(ctx context.Context, pull forge.Pull, head, old string) (bool, error) {
 	parents, err := pull.Parents(ctx, head)
 	if err != nil {
@@ -374,13 +352,15 @@ func fromUpdate(ctx context.Context, pull forge.Pull, head, old string) (bool, e
 	return pull.OnBase(ctx, parents[1-at])
 }
 
-// editsOf is a digest of the edits a pull request's diff makes: for each
-// file, its header lines, which name it and its mode, then its removed and
-// added lines in order, with a mark between two that an unchanged line or a
-// hunk header separates. Merging the base into the branch without a conflict
-// keeps these. It can change line numbers, unchanged lines, blob ids and a
-// rename's similarity, so those are left out, except a binary file's blob
-// ids, the only part of the diff that shows what it holds.
+// editsOf is a digest of the edits that a pull request's diff makes. For each
+// file, it holds the file's header lines, which name it and its mode. Then it
+// holds the file's removed and added lines in order, with a mark between two
+// that an unchanged line or a hunk header separates. Merging the base into the
+// branch without a conflict keeps these.
+//
+// That merge can change line numbers, unchanged lines, blob ids and a rename's
+// similarity, so the digest leaves those out. The exception is a binary file's
+// blob ids, the only part of the diff that shows what it holds.
 func editsOf(diff string) string {
 	sum := sha256.New()
 	// Each part is written after its length, so no two lists of parts write
@@ -389,7 +369,7 @@ func editsOf(diff string) string {
 		sum.Write(binary.BigEndian.AppendUint64(nil, uint64(len(part))))
 		io.WriteString(sum, part)
 	}
-	// edited is set once the file has a removed or added line, and gap once
+	// edited is set once the file has a removed or added line. gap is set once
 	// an unchanged line or a hunk header follows the last one.
 	edited, gap, index := false, false, ""
 	for kind, raw := range diffLines(diff) {
@@ -457,8 +437,6 @@ func (err *CheckFailedError) Error() string {
 	return fmt.Sprintf("check %q failed", err.Check)
 }
 
-// missingChecksError names checks seen before a branch update that never
-// started on the updated branch.
 type missingChecksError struct{ Checks []string }
 
 func (err *missingChecksError) Error() string {

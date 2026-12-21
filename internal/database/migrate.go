@@ -12,15 +12,12 @@ import (
 	"github.com/pressly/goose/v3/lock"
 )
 
-// migrations holds one history for both engines: migrations/<engine>/NNNNN_name.sql.
-// Every version has a file for each engine, and TestEnginesShareOneSchema
-// checks that the two engines end up with the same schema.
+// Every version has a file for each engine. TestEnginesShareOneSchema checks
+// that both engines get the same schema.
 //
 //go:embed migrations
 var migrations embed.FS
 
-// migrationLockID is the Postgres advisory lock that lets one replica migrate
-// at a time.
 const migrationLockID = int64(73310202601)
 
 func migrate(ctx context.Context, db *sql.DB, engine Engine) error {
@@ -45,8 +42,8 @@ func migrate(ctx context.Context, db *sql.DB, engine Engine) error {
 	if _, err := provider.Up(ctx); err != nil {
 		return err
 	}
-	// goose leaves a database ahead of this build as it is. A newer Jidoka made it, this
-	// build does not know its schema, and Jidoka never migrates down (ADR 0004).
+	// A newer Jidoka made a database ahead of this build, and Jidoka never migrates
+	// down (ADR 0004).
 	current, target, err := provider.GetVersions(ctx)
 	if err != nil {
 		return err

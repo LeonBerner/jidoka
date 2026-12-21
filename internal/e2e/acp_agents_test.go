@@ -16,20 +16,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// acpAgentsEnv lists the commands of real agents that speak the Agent Client
-// Protocol, separated by commas, such as "opencode acp,gemini
-// --experimental-acp". TestACPAgents runs each.
 const acpAgentsEnv = "JIDOKA_ACP_AGENTS"
 
 const acpAgentTask = "Create a file named hello.txt in the current directory that holds the one word hello. Change nothing else, then stop."
 
-// TestACPAgents runs each real agent JIDOKA_ACP_AGENTS lists through jidoka
-// agent, as a step does, on a small task in a throwaway repository. It fails
-// when something every agent must do does not hold: it starts, ends its turn,
-// edits a file and writes a log the transcript can read. It prints a line for
-// each thing an agent may leave out: a choice of model, tokens and cost. It is
-// the check a team runs before a factory trusts a new agent. Each agent must
-// be signed in, or have its key in the environment.
+// TestACPAgents is the check a team runs before a factory trusts a new agent. Each agent must be
+// signed in, or have its key in the environment.
 func TestACPAgents(t *testing.T) {
 	var commands []string
 	for command := range strings.SplitSeq(os.Getenv(acpAgentsEnv), ",") {
@@ -45,8 +37,6 @@ func TestACPAgents(t *testing.T) {
 	}
 }
 
-// startedLine is an acp agent's first line, with the model when it offers a
-// choice of one.
 var startedLine = regexp.MustCompile(`^\S+ \(ACP\) started(?: with (\S+))?$`)
 
 func checkACPAgent(t *testing.T, command string) {

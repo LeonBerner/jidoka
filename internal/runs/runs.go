@@ -1,6 +1,5 @@
 // Package runs is the lifecycle of a run: one attempt to carry out a job on a
-// runner. Decide is the whole state table. It does no I/O: storage loads a
-// run, asks Decide what becomes of it, and records the answer.
+// runner.
 package runs
 
 import (
@@ -11,22 +10,17 @@ import (
 type State string
 
 const (
-	// Queued waits for a runner to claim it.
-	Queued State = "queued"
-	// Running is held by a runner under a lease.
+	Queued  State = "queued"
 	Running State = "running"
 	// Waiting stopped at a gate with a saved checkpoint. A later run resumes it.
-	Waiting State = "waiting"
-	// Succeeded ran every step.
+	Waiting   State = "waiting"
 	Succeeded State = "succeeded"
 	// Failed stopped at a step that failed, or never started.
 	Failed State = "failed"
 	// Cancelled was stopped by a person, or before it was claimed: by a person,
 	// or because no runner claimed it within its queue timeout.
-	Cancelled State = "cancelled"
-	// TimedOut ran past its deadline.
-	TimedOut State = "timed_out"
-	// Interrupted lost its runner. Its job queues another run.
+	Cancelled   State = "cancelled"
+	TimedOut    State = "timed_out"
 	Interrupted State = "interrupted"
 )
 
@@ -59,13 +53,11 @@ type Claimed struct{}
 
 type LeaseLost struct{}
 
-// Cancel is a person cancelling the run's job.
 type Cancel struct{}
 
 type QueueTimedOut struct{}
 
-// Ended is a runner saying the run ended in Reported. Turn says the run's job
-// is still working, so the run is its current turn.
+// Turn says the run's job is still working, so the run is its current turn.
 type Ended struct {
 	Reported State
 	Turn     bool
@@ -141,9 +133,7 @@ func Decide(run Run, event Event) (Run, error) {
 	return run, nil
 }
 
-// Next is the state every run in from moves to on event, for storage that
-// moves many runs at once. It panics when the table has no such move, which
-// is a bug in the caller.
+// Next panics when the table has no such move, which is a bug in the caller.
 func Next(from State, event Event) State {
 	next, err := Decide(Run{State: from}, event)
 	if err != nil {

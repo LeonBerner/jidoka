@@ -91,7 +91,6 @@ func TestAutomationsAPIBaseBranch(t *testing.T) {
 		t.Fatalf("run automation = %v, err = %v", first, err)
 	}
 
-	// Cancel active job so we can test per-run base_branch override and validation.
 	if _, err := f.cancelJob(t, first.Job.Id, f.token); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}

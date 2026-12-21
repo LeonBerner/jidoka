@@ -8,9 +8,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// A step can leave anything in the control directory, and the runner reads it
-// outside any sandbox. A link there, or in place of the directory itself, must
-// never make the runner read a file of its own, such as its token.
 func TestControlFilesNeverFollowALinkOutOfTheControlDirectory(t *testing.T) {
 	secret := filepath.Join(t.TempDir(), "runner.token")
 	if err := os.WriteFile(secret, []byte("mch_secret"), 0o600); err != nil {
@@ -35,8 +32,6 @@ func TestControlFilesNeverFollowALinkOutOfTheControlDirectory(t *testing.T) {
 		t.Error("readCheckpointControlFiles read a gate's details through a link")
 	}
 
-	// The control directory itself replaced by a link to a directory holding
-	// a file of the same name.
 	elsewhere := t.TempDir()
 	if err := os.WriteFile(filepath.Join(elsewhere, "result.md"), []byte("mch_secret"), 0o600); err != nil {
 		t.Fatal(err)

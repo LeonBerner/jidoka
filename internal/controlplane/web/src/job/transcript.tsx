@@ -4,7 +4,6 @@ import { StatusIcon } from "@/components/ui/status-icon";
 import { outputLimit, repeatWords } from "../step-log";
 import { transcript, type TranscriptEntry } from "../transcript";
 
-// A verb not listed is a tool the agent used by name.
 const verbIcons: Record<string, LucideIcon> = {
   Run: Terminal,
   Read: FileText,
@@ -35,8 +34,6 @@ function Call({ entry }: { entry: Extract<TranscriptEntry, { kind: "call" }> }) 
   </div>;
 }
 
-// A repeat may be a loop, so it takes the attention colour, but it is no failure
-// of the step: the agent may still get on.
 function RepeatNote({ entry }: { entry: Extract<TranscriptEntry, { kind: "repeat" }> }) {
   return <p data-call-repeat className="flex min-w-0 items-start gap-2 px-3 text-sm text-(--status-attention-fg)">
     <span className="flex h-(--text-sm--line-height) shrink-0 items-center"><Repeat2 className="size-(--size-icon-sm)" aria-hidden="true" /></span>

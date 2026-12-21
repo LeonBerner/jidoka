@@ -237,10 +237,6 @@ var controlMessage = ControlMessage{
 	Ack:     &Ack{RunID: "run_0123456789abcdef01234567", Of: AckEvents, Cursor: 7, Error: "run is not active", Retry: true},
 }
 
-// payloads is every message on the wire, by the testdata file that pins its
-// JSON. Each sets every field, so a field nobody pinned fails the test. A
-// RunnerMessage or ControlMessage on the wire sets one field; the samples set
-// them all to pin every name.
 var payloads = map[string]any{
 	"hello":          hello,
 	"runner_message": runnerMessage,
@@ -308,8 +304,6 @@ func TestEveryPayloadMatchesItsGoldenJSON(t *testing.T) {
 	}
 }
 
-// zeroFields names each field below value that holds its zero value, so a
-// sample payload cannot leave a field out of its golden file.
 func zeroFields(value reflect.Value, path string, within ...reflect.Type) []string {
 	switch value.Kind() {
 	case reflect.Pointer:
@@ -319,8 +313,6 @@ func zeroFields(value reflect.Value, path string, within ...reflect.Type) []stri
 		return zeroFields(value.Elem(), path, within...)
 	case reflect.Struct:
 		if slices.Contains(within, value.Type()) {
-			// A type that holds itself, as a linked job holds the ones after
-			// it, is pinned where it first appears.
 			return nil
 		}
 		within = append(within, value.Type())

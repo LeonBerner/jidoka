@@ -36,10 +36,6 @@ func (s *system) mergeFromJidoka(t *testing.T, id string) error {
 	return err
 }
 
-// A person merges a pull request the merge gate held, from Jidoka, after the
-// forge refused it once. The refusal leaves the pull request held with the
-// forge's reason. The merge ends the job once its workflow sees it, and the
-// job's history says who merged it.
 func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	held := s.holdForAPerson(t)
@@ -72,7 +68,6 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 	}
 }
 
-// The merge gate has to judge the new commits first.
 func TestCommitsPushedAfterTheMergeGateKeepAPullRequestFromMergingFromJidoka(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	held := s.holdForAPerson(t)

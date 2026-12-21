@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// permissionForge gives one account's permission, which a test changes
-// between questions, with an ETag unless noETag is set.
 type permissionForge struct {
 	may    Permission
 	noETag bool
@@ -52,7 +50,6 @@ func wantPermission(t *testing.T, p *Permissions, account Account, want Permissi
 	}
 }
 
-// The login the account has now goes with the ETag.
 func TestAPermissionIsAskedForAgainOnlyOnceItIsNoLongerFresh(t *testing.T) {
 	f := newPermissionForge()
 	p := f.permissions(time.Minute)
@@ -68,7 +65,6 @@ func TestAPermissionIsAskedForAgainOnlyOnceItIsNoLongerFresh(t *testing.T) {
 	}
 }
 
-// An unchanged answer is still read again whole after five minutes.
 func TestAnUnchangedPermissionIsReadAgainWhole(t *testing.T) {
 	f := newPermissionForge()
 	p := f.permissions(time.Minute)
@@ -90,8 +86,6 @@ func TestNoPermissionStandsForSeconds(t *testing.T) {
 	wantPermission(t, p, alice, PermissionWrite)
 }
 
-// Once an answer is no longer fresh, a forge that fails leaves none, and the
-// failure is not remembered.
 func TestAFailingForgeGivesNoPermission(t *testing.T) {
 	f := newPermissionForge()
 	p := f.permissions(time.Minute)
@@ -120,7 +114,6 @@ func TestAPermissionJidokaDoesNotKnowIsAnError(t *testing.T) {
 	}
 }
 
-// A slow answer never replaces one asked for after it.
 func TestASlowAnswerDoesNotReplaceANewerOne(t *testing.T) {
 	f := newPermissionForge()
 	p := f.permissions(time.Minute)

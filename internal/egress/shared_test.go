@@ -11,8 +11,6 @@ import (
 	"testing"
 )
 
-// sharedWorld is a cluster's proxy in front of the world's server, with its
-// registrations served on a listener of their own.
 func sharedWorld(t *testing.T, w world, held map[string]func() (string, error)) (shared *Proxy, address, registrations string) {
 	t.Helper()
 	shared, err := NewShared([]string{"registry.example.com"}, held, w.log)
@@ -20,7 +18,6 @@ func sharedWorld(t *testing.T, w world, held map[string]func() (string, error)) 
 		t.Fatal(err)
 	}
 	t.Cleanup(shared.Close)
-	// The test's server stands in for every public host.
 	shared.through, shared.upstream.TLSClientConfig = w.proxy.through, w.proxy.upstream.TLSClientConfig
 	listen := func() net.Listener {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -57,9 +54,6 @@ func withPassword(access Access, proxy, password string) Access {
 	return access
 }
 
-// Each run of a cluster has a token of its own, which the runner registers
-// with the proxy, and the proxy fills it in only for that run, until the
-// runner removes the run.
 func TestARunsTokenIsFilledInOnlyForThatRun(t *testing.T) {
 	w := newWorld(t, Options{}, nil)
 	_, proxy, registrations := sharedWorld(t, w, map[string]func() (string, error){"API_KEY": fixed(realKey)})
@@ -90,7 +84,6 @@ func TestARunsTokenIsFilledInOnlyForThatRun(t *testing.T) {
 	if status, _ := get(t, firstClient, "https://api.example.com/v1", func(r *http.Request) { r.Header.Set("X-Api-Key", model) }); status != http.StatusOK || (<-w.seen).Header.Get("X-Api-Key") != realKey {
 		t.Fatal("the proxy did not fill in the key it holds")
 	}
-	// The second run cannot use the first's token, nor the key it was not given.
 	for _, placeholder := range []string{firstToken, model} {
 		if status, _ := get(t, secondClient, "https://forge.example.com/user", bearer(placeholder)); status != http.StatusForbidden {
 			t.Fatalf("another run's placeholder: status = %d", status)
@@ -114,8 +107,6 @@ func TestARunsTokenIsFilledInOnlyForThatRun(t *testing.T) {
 	}
 }
 
-// A step reaches the proxy too, but never the registrations, and a
-// registration the proxy cannot keep starts no run.
 func TestOnlyTheRunnerRegistersARun(t *testing.T) {
 	w := newWorld(t, Options{}, nil)
 	_, proxy, registrations := sharedWorld(t, w, map[string]func() (string, error){"GH_TOKEN": func() (string, error) { return "", errors.New("no such file") }})
@@ -145,8 +136,6 @@ func TestOnlyTheRunnerRegistersARun(t *testing.T) {
 	}
 }
 
-// Even an allowed or bound host must be public: a name that points inside the
-// cluster would otherwise open it to every run.
 func TestASharedProxyReachesOnlyPublicHosts(t *testing.T) {
 	shared, err := NewShared([]string{"127.0.0.2"}, nil, nil)
 	if err != nil {

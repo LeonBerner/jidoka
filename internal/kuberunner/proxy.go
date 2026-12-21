@@ -17,15 +17,10 @@ import (
 )
 
 const (
-	egressName = "jidoka-egress"
-	// credentialsDirectory is where the egress proxy's Pod mounts the keys in
-	// credentials, and forgeTokenDirectory the Secret's GH_TOKEN, if it has
-	// one. Kubernetes updates the files when the Secret changes.
+	egressName           = "jidoka-egress"
 	credentialsDirectory = "/credentials"
 	forgeTokenDirectory  = "/forge"
 	proxyAddress         = ":3128"
-	// registrationsAddress is where the runner registers its runs, through
-	// kubectl exec. Only the proxy's own Pod reaches it.
 	registrationsAddress = "127.0.0.1:3129"
 	credentialFlag       = "--credential="
 )
@@ -45,9 +40,6 @@ func (c Connector) credentialFlags() []string {
 	return flags
 }
 
-// ServeProxy serves the cluster's egress proxy until ctx ends. It holds the
-// value of each name in credentials and the Secret's GH_TOKEN, as files, and
-// fills them in for the runs the runner registers.
 func ServeProxy(ctx context.Context, allowed, credentials []string, log io.Writer) error {
 	held := map[string]func() (string, error){
 		config.GitHubTokenEnv: config.Credential{Name: config.GitHubTokenEnv, File: path.Join(forgeTokenDirectory, config.GitHubTokenEnv)}.Value,
@@ -78,10 +70,6 @@ func ServeProxy(ctx context.Context, allowed, credentials []string, log io.Write
 	return nil
 }
 
-// Register is jidoka kubernetes register, which the runner runs in the egress
-// proxy's Pod. It passes each egress.Registration of the list on input to the
-// proxy, or none when one fails, and writes the certificate the runs trust to
-// output.
 func Register(ctx context.Context, input io.Reader, output io.Writer) error {
 	var registrations []egress.Registration
 	if err := json.NewDecoder(io.LimitReader(input, 1<<20)).Decode(&registrations); err != nil {
@@ -104,8 +92,6 @@ func Register(ctx context.Context, input io.Reader, output io.Writer) error {
 	return err
 }
 
-// Unregister is jidoka kubernetes unregister, which ends each run of the list
-// of egress.Unregistration on input. It says when the proxy knew one not.
 func Unregister(ctx context.Context, input io.Reader) error {
 	var ended []egress.Unregistration
 	if err := json.NewDecoder(io.LimitReader(input, 1<<20)).Decode(&ended); err != nil {
@@ -132,9 +118,6 @@ func Unregister(ctx context.Context, input io.Reader) error {
 // run, so the runner tells it from a failed kubectl.
 const errUnknownRunLine = "jidoka: the egress proxy does not know the run"
 
-// checkProxy reports whether the installed egress proxy holds exactly this
-// runner's credentials. One it lacks would start no run, and one it still
-// holds would wait in the cluster for nothing.
 func (c Connector) checkProxy(deployment map[string]any) error {
 	var installed []string
 	command, _ := firstContainer(deployment)["command"].([]any)

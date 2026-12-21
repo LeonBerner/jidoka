@@ -5,8 +5,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEMD_DIR = Path(__file__).resolve().parent
 
-# Directives both services need: neither writes outside its own home or
-# gains privileges, and neither sees another user's home or processes.
 SHARED_HARDENING = {
     "UMask": "0077",
     "NoNewPrivileges": "yes",

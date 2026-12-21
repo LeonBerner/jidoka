@@ -195,7 +195,6 @@ func TestGetMeNamesTheTokenAndHowItSignedIn(t *testing.T) {
 	}
 }
 
-// GetAuthStatus is the one call a signed-out page makes.
 func TestGetAuthStatusSaysHowToSignInAndWhetherYouHave(t *testing.T) {
 	f := newFixture(t)
 	status := func(token string) *connect.Response[jidokav1.GetAuthStatusResponse] {

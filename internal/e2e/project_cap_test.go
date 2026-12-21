@@ -9,8 +9,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
 
-// heldFactory adds the pipeline held, whose one step says the job started in
-// signals and holds its runner slot until the test releases the job there.
 func heldFactory(signals string) func(t *testing.T, directory string) {
 	return func(t *testing.T, directory string) {
 		step := fmt.Sprintf(`touch %[1]s/started-$JIDOKA_JOB_ID; until test -e %[1]s/release-$JIDOKA_JOB_ID; do sleep 0.1; done`, signals)

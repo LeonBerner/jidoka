@@ -10,7 +10,6 @@ import type { AgreementRow } from "./insights";
 const title = "Merge gate";
 const num = "text-right";
 
-// Too loose comes before too strict, because it says whether auto-merge is safe.
 export function AgreementTable({ rows, loading, empty }: { rows: AgreementRow[]; loading: boolean; empty?: string }) {
   return <Panel title={title} titleId="agreement-table" aria-busy={loading || undefined}>
     {loading

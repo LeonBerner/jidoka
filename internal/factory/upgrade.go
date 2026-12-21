@@ -20,8 +20,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// ManifestName is the hash manifest stored inside the factory directory,
-// recording the SHA-256 of each shipped file as last installed or upgraded.
 const ManifestName = "manifest.yaml"
 
 const manifestHeader = "# Written by jidoka init and jidoka factory upgrade.\n" +
@@ -30,17 +28,12 @@ const manifestHeader = "# Written by jidoka init and jidoka factory upgrade.\n" 
 type FileStatus string
 
 const (
-	// FileCurrent matches the binary's shipped file.
 	FileCurrent FileStatus = "current"
-	// FileCustomized was edited by the team on top of the current shipped
-	// version (the manifest already matches the binary's shipped copy).
+	// FileCustomized was edited on top of the current shipped version.
 	FileCustomized FileStatus = "customized"
-	// FileOutdated matches the older shipped hash in the manifest (unedited).
-	FileOutdated FileStatus = "outdated"
-	// FileEdited differs from both the binary's shipped copy and the manifest
-	// (or has no manifest entry), so upgrading would overwrite local edits.
-	FileEdited FileStatus = "edited"
-	// FileMissing is a shipped file that does not exist in the factory.
+	FileOutdated   FileStatus = "outdated"
+	// An upgrade of a FileEdited would overwrite local edits.
+	FileEdited  FileStatus = "edited"
 	FileMissing FileStatus = "missing"
 )
 
@@ -65,9 +58,7 @@ type UpgradeEntry struct {
 	Path   string
 	Status FileStatus
 	Action UpgradeAction
-	// Diff is the unified diff from the installed file to the shipped file
-	// when Action is ActionSkipped.
-	Diff string
+	Diff   string
 }
 
 type UpgradeResult struct {
@@ -75,8 +66,6 @@ type UpgradeResult struct {
 	ManifestUpdated bool
 }
 
-// Shipped copies the starter factory and the skills into one map, which is
-// smaller than a file system that joins them.
 func Shipped() fs.FS {
 	starter, err := fs.Sub(jidokaexamples.Files, "factory")
 	if err != nil {
@@ -97,7 +86,6 @@ func Shipped() fs.FS {
 		}
 	}
 	add(starter, "", func(string) bool { return true })
-	// Of skills/, only the files a run can carry ship.
 	add(jidokaskills.Files, skillsKind.directory+"/", runnerv1.FilePath.MatchString)
 	return shipped
 }
@@ -107,8 +95,6 @@ func HashBytes(body []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// LoadManifest reads <directory>/manifest.yaml. A missing manifest is not an
-// error and returns an empty manifest with exists == false.
 func LoadManifest(directory string) (Manifest, bool, error) {
 	path := filepath.Join(directory, ManifestName)
 	info, err := os.Lstat(path)
@@ -138,7 +124,6 @@ func LoadManifest(directory string) (Manifest, bool, error) {
 	return manifest, true, nil
 }
 
-// WriteManifest writes <directory>/manifest.yaml atomically.
 func WriteManifest(directory string, manifest Manifest) error {
 	path := filepath.Join(directory, ManifestName)
 	if info, err := os.Lstat(path); err == nil {
@@ -159,9 +144,6 @@ func WriteManifest(directory string, manifest Manifest) error {
 	return writeFileAtomic(path, body, 0o600)
 }
 
-// InitManifest records hashes for shipped files in directory that currently
-// match the binary's shipped copy, without replacing entries already recorded
-// in manifest.yaml. It returns true when manifest.yaml was created or updated.
 func InitManifest(directory string) (bool, error) {
 	return InitManifestAgainst(directory, Shipped())
 }
@@ -210,8 +192,6 @@ func InitManifestAgainst(directory string, shipped fs.FS) (bool, error) {
 	return true, nil
 }
 
-// Check returns every file that is outdated, edited against an older shipped
-// version, or missing, sorted by path.
 func Check(directory string) ([]FileUpdate, error) {
 	return CheckAgainst(directory, Shipped())
 }
@@ -242,9 +222,6 @@ func CheckAgainst(directory string, shipped fs.FS) ([]FileUpdate, error) {
 	return updates, nil
 }
 
-// Upgrade updates unedited outdated files and creates missing shipped files in
-// directory. Edited files are never overwritten unless force is true; when
-// skipped, their entry includes a unified diff against the shipped file.
 func Upgrade(directory string, force bool) (UpgradeResult, error) {
 	return UpgradeAgainst(directory, Shipped(), force)
 }

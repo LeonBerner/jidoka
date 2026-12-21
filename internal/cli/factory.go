@@ -34,8 +34,8 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	check := &cobra.Command{
 		Use:   "check",
 		Short: "Check that the factory loads against config.yaml, with no server and no database",
-		Long: "Check runs the checks jidoka start and jidoka reload run on the factory directory and config.yaml,\n" +
-			"and prints every problem it finds. Run it before a restart or a reload, and in CI.",
+		Long: "Run the checks that jidoka start and jidoka reload run on the factory directory and config.yaml,\n" +
+			"and print every problem that they find. Run it before a restart or a reload, and in CI.",
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			jidokaConfig, err := config.LoadConfig(options.configPath)
@@ -53,7 +53,6 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-// When the factory does not load, the error names each problem on its own line.
 func checkFactory(directory string, jidokaConfig config.Config, output io.Writer) error {
 	loaded, err := factory.LoadFor(directory, jidokaConfig)
 	if err != nil {

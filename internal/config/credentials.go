@@ -10,13 +10,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Credential is a secret the runner keeps from its steps, and the hosts that
-// may receive it.
 type Credential struct {
 	// Name is the variable a step sees, which holds a placeholder. Without
 	// File, the value is in the runner's own variable of the same name.
-	Name string `yaml:"name"`
-	// Hosts are the HTTPS hosts the value goes to, each with an optional port.
+	Name  string   `yaml:"name"`
 	Hosts []string `yaml:"hosts"`
 	// File holds the value. On Kubernetes the value is the key Name of the
 	// Secret instead. It is read at each use, so a new value applies
@@ -24,7 +21,6 @@ type Credential struct {
 	File string `yaml:"file"`
 }
 
-// Value reads the secret, which is one line.
 func (c Credential) Value() (string, error) {
 	value, source := os.Getenv(c.Name), "the variable "+c.Name
 	if c.File != "" {
@@ -46,8 +42,6 @@ func (c Credential) Value() (string, error) {
 	return value, nil
 }
 
-// checkCredentials reads no value: NewLocal and NewDocker do, when the runner
-// starts, and a Kubernetes runner never does.
 func (r *Runner) checkCredentials() error {
 	seen := map[string]bool{}
 	for index := range r.Credentials {
@@ -89,8 +83,6 @@ func (r *Runner) checkCredentials() error {
 	return nil
 }
 
-// CheckCredentials reads every credential once, so a runner that cannot give
-// one to its proxy fails when it starts.
 func (r Runner) CheckCredentials() error {
 	var failed []error
 	for _, credential := range r.Credentials {

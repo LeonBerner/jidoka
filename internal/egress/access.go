@@ -12,12 +12,8 @@ import (
 
 // Access holds no credential, only the run's own password for the proxy.
 type Access struct {
-	// Proxy is the proxy's URL, with the run's password.
-	Proxy string `json:"proxy"`
-	// Authority is the certificate, in PEM, that the proxy signs with.
+	Proxy     string `json:"proxy"`
 	Authority string `json:"authority"`
-	// Direct lists the hosts a step reaches without the proxy, as NO_PROXY
-	// does.
 	Direct    string `json:"direct,omitempty"`
 	PlainHTTP bool   `json:"plain_http,omitempty"`
 }
@@ -31,10 +27,6 @@ var systemRoots = []string{
 	"/etc/ssl/cert.pem",
 }
 
-// Environment writes the certificates a step trusts into directory and
-// returns base with the variables that send the step's HTTPS through the
-// proxy. A root that SSL_CERT_FILE or NODE_EXTRA_CA_CERTS in base names stays
-// trusted.
 func (a Access) Environment(base []string, directory string) ([]string, error) {
 	named := map[string]string{}
 	for _, entry := range base {
@@ -91,9 +83,8 @@ func (a Access) Environment(base []string, directory string) ([]string, error) {
 	), nil
 }
 
-// StepTransport sends the HTTP of jidoka's own commands inside a step. It
-// uses the step's proxy for every host, loopback included, and trusts
-// SSL_CERT_FILE on macOS too. Go does neither by itself.
+// Go does not send loopback through a proxy, and on macOS before Go 1.27 it
+// ignores SSL_CERT_FILE.
 func StepTransport() (*http.Transport, error) {
 	roots, err := trustedRoots()
 	if err != nil {

@@ -152,8 +152,6 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 	}
 }
 
-// A token name stays with the token that had it, so a new token never takes
-// over what a revoked one's runner held. Only regenerating reuses a name.
 func TestATokenNameIsNeverReused(t *testing.T) {
 	store := openStore(t)
 	token, err := store.CreateToken(t.Context(), "alice", RoleOperator)
@@ -379,8 +377,6 @@ func TestATokenStaysValidWhenItsRunnerCannotBeForgotten(t *testing.T) {
 	}
 }
 
-// A token belongs to the user who was shown its secret, or to the owner of the
-// token they made it with.
 func TestDisablingAUserRevokesTheTokensTheyOwn(t *testing.T) {
 	store, runners := openStoreWithRunners(t)
 	ctx := t.Context()
@@ -493,8 +489,6 @@ func TestDemotingAUserRevokesTheTokensTheirRoleCannotHold(t *testing.T) {
 	}
 }
 
-// Regenerating a token gives it to the user who regenerated it, since they
-// are the one shown the new secret.
 func TestRegeneratingATokenGivesItToWhoeverRegeneratedIt(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

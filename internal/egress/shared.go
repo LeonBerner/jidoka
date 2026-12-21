@@ -16,15 +16,9 @@ import (
 const (
 	registrationsPath = "/runs"
 	maxRegistration   = 1 << 20
-	// minPassword is the shortest password a run may have, 128 random bits
-	// as hex.
-	minPassword = 32
+	minPassword       = 32
 )
 
-// NewShared makes the proxy of a cluster, which serves every run of it. A run
-// uses it once its runner has registered it (ServeRegistrations). held are
-// the values the proxy reads itself (Options.Held). It sends HTTPS only, and
-// only to public hosts.
 func NewShared(allowed []string, held map[string]func() (string, error), log io.Writer) (*Proxy, error) {
 	// An empty list would allow every host.
 	proxy, err := New(Options{Log: log, PublicOnly: true, Allowed: append([]string{""}, allowed...), Held: held})
@@ -35,37 +29,26 @@ func NewShared(allowed []string, held map[string]func() (string, error), log io.
 	return proxy, nil
 }
 
-// Registration is what a runner tells a shared proxy about one of its runs.
 type Registration struct {
-	// Password is the one the run's steps give the proxy.
-	Password string `json:"password"`
-	// Seconds is how long the run may last. The proxy ends it then, should
-	// the runner never remove it.
+	Password    string       `json:"password"`
 	Seconds     int64        `json:"seconds"`
 	Credentials []Registered `json:"credentials,omitempty"`
 }
 
-// Registered is one credential of a registered run.
 type Registered struct {
 	Name        string   `json:"name"`
 	Placeholder string   `json:"placeholder"`
 	Hosts       []string `json:"hosts"`
-	// Value is the secret. Without one the proxy reads the value it holds by
-	// Name.
+	// Without a value the proxy reads the value it holds by Name.
 	Value string `json:"value,omitempty"`
 }
 
-// Unregistration ends a registered run.
 type Unregistration struct {
 	Password string `json:"password"`
 }
 
-// ErrUnknownRun says a shared proxy does not know a run: it ended, or the
-// proxy restarted and lost it.
 var ErrUnknownRun = errors.New("the egress proxy does not know the run")
 
-// Register opens a run on a shared proxy. It returns the certificate, in PEM,
-// that the run's steps trust.
 func (p *Proxy) Register(registration Registration) ([]byte, error) {
 	if len(registration.Password) < minPassword || strings.ContainsAny(registration.Password, ":@/ \r\n") {
 		return nil, errors.New("a run's password must be 32 characters or more, with no separator")
@@ -103,15 +86,12 @@ func (p *Proxy) credentialOf(registered Registered) (Credential, error) {
 	} else if credential.Value = p.options.Held[registered.Name]; credential.Value == nil {
 		return Credential{}, fmt.Errorf("the egress proxy holds no %s; run jidoka kubernetes install again", registered.Name)
 	}
-	// One the proxy cannot use now fails the run at its start, not at its
-	// first request.
 	if _, err := resolve([]Credential{credential}); err != nil {
 		return Credential{}, err
 	}
 	return credential, nil
 }
 
-// Unregister ends a registered run and every connection it has open.
 func (p *Proxy) Unregister(password string) error {
 	p.mu.Lock()
 	run := p.runs[password]
@@ -123,8 +103,7 @@ func (p *Proxy) Unregister(password string) error {
 	return nil
 }
 
-// ServeRegistrations serves Register and Unregister on listener, which only
-// the runner may reach: never a run's steps, which reach the proxy too.
+// Only the runner may reach listener, never a run's steps.
 func (p *Proxy) ServeRegistrations(listener net.Listener) {
 	server := &http.Server{ReadHeaderTimeout: 30 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != registrationsPath {
@@ -164,9 +143,6 @@ func (p *Proxy) ServeRegistrations(listener net.Listener) {
 	p.closers = append(p.closers, server.Close)
 }
 
-// SendRegistration sends what a runner asks of a shared proxy, a Registration
-// with PUT or an Unregistration with DELETE, to the proxy's ServeRegistrations
-// at address, a host and port. It returns the answer's body.
 func SendRegistration(ctx context.Context, address, method string, body []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
@@ -195,5 +171,4 @@ func SendRegistration(ctx context.Context, address, method string, body []byte) 
 
 const maxAuthority = 64 << 10
 
-// NewPassword is a random password for a run to give a shared proxy.
 func NewPassword() string { return randomHex() }

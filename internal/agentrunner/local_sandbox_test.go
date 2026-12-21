@@ -26,15 +26,11 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// sandboxedRunner is a local runner with the sandbox on, set up the way
-// jidoka init lays one out: runner.yaml beside .jidoka/, which holds the
-// token and the data directory. The user's home is home, or a fake one.
 type sandboxedRunner struct {
-	local *Local
-	home  string
-	state string
-	data  string
-	// output is where steps leave what they saw; the sandbox lets them write it.
+	local  *Local
+	home   string
+	state  string
+	data   string
 	output string
 }
 
@@ -93,8 +89,6 @@ func sandboxedRequest(script string) runnerv1.RunRequest {
 	return request
 }
 
-// run runs one step and returns what it wrote to stdout and stderr, through
-// a file in the output directory.
 func (s sandboxedRunner) run(t *testing.T, script string) (runner.RunResult, string) {
 	t.Helper()
 	path := filepath.Join(s.output, "out")
@@ -117,8 +111,7 @@ func (s sandboxedRunner) mustSucceed(t *testing.T, script string) string {
 	return output
 }
 
-// mustFail runs each script in a subshell of its own, all in one sandboxed step, since a run
-// takes seconds to set up. Each must fail because the sandbox denied it.
+// All scripts run in one sandboxed step, since a run takes seconds to set up.
 func (s sandboxedRunner) mustFail(t *testing.T, scripts ...string) {
 	t.Helper()
 	var step strings.Builder
@@ -165,8 +158,6 @@ func TestSandboxedStepsCannotReadOutsideTheirRun(t *testing.T) {
 		"cat "+filepath.Join(s.state, "runner.token"),
 		"cat "+filepath.Join(s.data, "work", "run_other", "workspace", "f"),
 	)
-	// On Linux a step sees the directories down to its own run, and nothing
-	// else in them.
 	if _, output := s.run(t, "ls -aR "+s.state); strings.Contains(output, "runner.token") || strings.Contains(output, "run_other") {
 		t.Fatalf("a step listed the runner's state:\n%s", output)
 	}
@@ -177,7 +168,7 @@ var httpStatusLine = regexp.MustCompile(`\n[1-5][0-9]{2}\n$`)
 func TestSandboxedStepsReachTheNetworkOverTLS(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	output := s.mustSucceed(t, "/usr/bin/git ls-remote https://github.com/git/git HEAD\ncurl -sS -o /dev/null -w '%{http_code}\\n' https://api.github.com/zen")
-	// Any HTTP status proves the TLS handshake went through; api.github.com
+	// Any HTTP status proves the TLS handshake went through. api.github.com
 	// answers 403 to unauthenticated callers on shared CI addresses.
 	if !strings.Contains(output, "\tHEAD\n") || !httpStatusLine.MatchString(output) {
 		t.Fatalf("output:\n%s", output)
@@ -202,9 +193,6 @@ func TestSandboxedMktempUsesTheRunsTemporaryDirectory(t *testing.T) {
 	}
 }
 
-// A warm workspace's setup runs in the sandbox a run's steps do: it writes
-// its own workspace, home and temporary files, and reads and writes nothing
-// outside them.
 func TestASandboxedSetupStaysInItsBuild(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	warm, err := runner.OpenWarmStore(s.data, "local", s.local.environment(environmentAllowlist))
@@ -267,7 +255,6 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 
-	// Even a home granted outright keeps its container engines out of reach.
 	s := newSandboxedRunner(t, config.Sandbox{Read: []string{canonical(t, home)}}, home)
 	if output, err := exec.Command("curl", "-sS", "--unix-socket", socket, "http://engine/").CombinedOutput(); err != nil || string(output) != "reached" {
 		t.Fatalf("the fake engine does not answer outside the sandbox: %v %s", err, output)
@@ -278,8 +265,6 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 	}
 }
 
-// A sandboxed step that times out gets SIGTERM first, and the grace to save
-// its usage, as an unsandboxed one does.
 func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	request := sandboxedRequest("")
@@ -293,9 +278,6 @@ func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T)
 	}
 }
 
-// TestSandboxDetachHelper starts a copy of itself in a new session and exits,
-// as a daemon would, when a sandboxed step asks it to. The copy sleeps, with
-// the step's mark among its arguments.
 func TestSandboxDetachHelper(t *testing.T) {
 	switch os.Getenv("JIDOKA_SANDBOX_DETACH") {
 	case "":
@@ -314,9 +296,8 @@ func TestSandboxDetachHelper(t *testing.T) {
 	os.Exit(0)
 }
 
-// processWithArgument is the process that has argument on its command line,
-// or 0. A step's own idea of a PID is not the host's on Linux, where the step
-// has a PID namespace of its own.
+// A step's own idea of a PID is not the host's on Linux, where the step has a
+// PID namespace of its own.
 func processWithArgument(t *testing.T, argument string) int {
 	t.Helper()
 	output, err := exec.Command("ps", "-axo", "pid=,command=").Output()
@@ -373,8 +354,6 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 	}
 }
 
-// A step clones the home repository, and from then on the sandbox keeps it as it
-// was cloned.
 func TestSandboxedStepsCannotChangeTheHomeOnceItIsCloned(t *testing.T) {
 	setup := newSandboxedRunner(t, config.Sandbox{}, t.TempDir())
 	seen := filepath.Join(setup.output, "seen")

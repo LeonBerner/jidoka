@@ -11,8 +11,6 @@ const (
 	KindForgejo = "forgejo"
 )
 
-// HostKind is the kind of forge a host has with no configuration. It is "" for
-// any host but github.com, whose kind only config.yaml says.
 func HostKind(host string) string {
 	if host == GitHubHost {
 		return KindGitHub
@@ -20,18 +18,14 @@ func HostKind(host string) string {
 	return ""
 }
 
-// Endpoint is how a run's steps reach a forge.
 type Endpoint struct {
-	Kind string
-	// APIURL is the forge's API root, for a kind that has no fixed one.
+	Kind   string
 	APIURL string
 	// TokenLifetime is how long a step token lasts, or 0 when it does not
 	// expire.
 	TokenLifetime time.Duration
 }
 
-// StepHosts are the hosts a run's steps reach for the forge on host: the
-// host itself and, for GitHub, the hosts its API and downloads live on.
 func StepHosts(host string) []string {
 	if HostKind(host) == KindGitHub {
 		return []string{GitHubHost, "api.github.com", "codeload.github.com", "uploads.github.com"}
@@ -43,8 +37,6 @@ func (r RepoRef) CloneURL() string {
 	return fmt.Sprintf("https://%s/%s.git", r.Host, r.Path())
 }
 
-// Step is the part of a forge a run's steps use, with the step's own token for
-// the job's repository.
 type Step interface {
 	// Clone clones the repository into directory, which must be empty.
 	Clone(ctx context.Context, repo RepoRef, directory string) error
@@ -66,9 +58,6 @@ type Step interface {
 	// to. An account the forge cannot assign there is an error.
 	Assign(ctx context.Context, repo RepoRef, number int, login string) error
 	PRURL(repo RepoRef, number int) string
-	// RawURL is where the browser of someone who can read the repository
-	// gets the file at path in commit, such as a screenshot a pull request
-	// shows.
 	RawURL(repo RepoRef, commit, path string) string
 }
 
@@ -92,8 +81,7 @@ type BranchPR struct {
 }
 
 type PRComment struct {
-	Body string
-	// Hidden means a person hid it, such as GitHub's minimized comments.
+	Body   string
 	Hidden bool
 }
 

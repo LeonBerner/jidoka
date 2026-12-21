@@ -89,7 +89,6 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		t.Fatalf("run2 = %+v", run2)
 	}
 
-	// Complete run2 as failed WITHOUT a checkpoint (e.g. checkout failed).
 	f.mustComplete(t, f.token, run2.RunID, runnerv1.Completion{
 		State:      string(runs.Failed),
 		Error:      "step checkout: exit 1",

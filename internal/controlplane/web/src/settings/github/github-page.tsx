@@ -11,7 +11,6 @@ import { Connection } from "./connection";
 import { GitHubSkeleton } from "./github-skeleton";
 import { Issues } from "./issues";
 
-// The page is read only: config.yaml and GitHub itself change these.
 export function GitHubPage() {
   const query = useQuery(SetupService.method.getGitHubSettings);
   const { retry, retrying } = useRetry(query.refetch);

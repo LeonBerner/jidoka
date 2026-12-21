@@ -21,7 +21,6 @@ type diffOp struct {
 	text string
 }
 
-// UnifiedDiff returns "" when the texts are identical.
 func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 	if oldText == newText {
 		return ""
@@ -36,11 +35,8 @@ func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 		lines              []string
 	}
 
-	// Changes with at most 2*diffContextLines equal lines between them share a
-	// hunk.
 	var hunks []hunk
 	oldLine, newLine := 1, 1
-	// Track each op's 1-based line numbers before the op runs.
 	oldPos := make([]int, len(ops)+1)
 	newPos := make([]int, len(ops)+1)
 	for i, op := range ops {
@@ -120,7 +116,6 @@ func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 		i = end
 	}
 
-	// If only the trailing newline differed, emit a single hunk on the last line.
 	if len(hunks) == 0 && oldNoNL != newNoNL && len(oldLines) > 0 {
 		last := len(oldLines) - 1
 		start := max(0, last-diffContextLines)
@@ -172,9 +167,8 @@ func splitDiffLines(text string) ([]string, bool) {
 	return strings.Split(trimmed, "\n"), noTrailingNL
 }
 
-// diffLines computes a minimal edit script between a and b using Myers' O((N+M)D) algorithm.
+// diffLines uses Myers' O((N+M)D) algorithm.
 func diffLines(a, b []string) []diffOp {
-	// Trim common prefix and suffix to keep the search small.
 	prefix := 0
 	for prefix < len(a) && prefix < len(b) && a[prefix] == b[prefix] {
 		prefix++
@@ -198,10 +192,8 @@ func diffLines(a, b []string) []diffOp {
 	return ops
 }
 
-// maxDiffEdits bounds the search for the shortest edit script, whose cost
-// grows with the square of the edits. A change bigger than that, such as a
-// file rewritten from scratch, shows the lines between its common prefix and
-// suffix as removed, then added.
+// maxDiffEdits bounds the search, whose cost grows with the square of the
+// edits.
 const maxDiffEdits = 1000
 
 func myersDiff(a, b []string) []diffOp {

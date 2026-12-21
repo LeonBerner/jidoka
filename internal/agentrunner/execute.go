@@ -8,7 +8,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-// Cancelling ctx stops the run.
 type Executor interface {
 	Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult
 }

@@ -149,7 +149,6 @@ func (FactoryFileChangeKind) EnumDescriptor() ([]byte, []int) {
 	return file_jidoka_v1_pipelines_proto_rawDescGZIP(), []int{1}
 }
 
-// ListPipelinesRequest has no fields.
 type ListPipelinesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -409,8 +408,7 @@ func (x *Pipeline) GetSteps() []*StepDefinition {
 // PipelineInput is one input a pipeline asks a job for.
 type PipelineInput struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the input's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// description says what to put in it.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// default_value is the value a job gets when it gives none. It is unset for an
@@ -557,12 +555,12 @@ func (x *PipelineTrigger) GetMax() int32 {
 	return 0
 }
 
-// StepDefinition is a step as its pipeline file defines it: a command, an
-// approval gate or a trigger, with the agents it runs and the scripts it names.
+// StepDefinition is a step as its pipeline file defines it. A step is a
+// command, an approval gate or a trigger, with the agents it runs and the
+// scripts it names.
 type StepDefinition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name is the step's name.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// run is the shell command the step runs, without its trailing newline. It is
 	// empty for a gate or a trigger.
 	Run string `protobuf:"bytes,2,opt,name=run,proto3" json:"run,omitempty"`
@@ -742,8 +740,7 @@ func (x *StepGate) GetDetails() string {
 type StepScript struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// path is the file's path, relative to the factory directory.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// content is the file's text.
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	Content       string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -848,7 +845,6 @@ func (x *FactoryUpdate) GetStatus() FactoryFileStatus {
 	return FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED
 }
 
-// ReloadRequest has no fields.
 type ReloadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -962,7 +958,6 @@ func (x *ReloadResponse) GetWarnings() []string {
 	return nil
 }
 
-// GetFactoryChangesRequest has no fields.
 type GetFactoryChangesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1010,17 +1005,18 @@ type GetFactoryChangesResponse struct {
 	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
 	// pipelines names the candidate's pipelines the changes touch, sorted: the
 	// ones whose jobs could run differently, and so the ones an eval replays. A
-	// pipeline is touched when it is new or its definition differs, when an agent
-	// or a script one of its steps uses differs, or, for a pipeline with an agent
-	// step, when a prompt, a skill or a project overlay differs. It is empty when
-	// the changes touch none, such as a change to automations alone, and when
-	// the files do not load.
+	// change touches a pipeline when the pipeline is new or its definition
+	// differs. It also touches it when an agent or a script that one of its steps
+	// uses differs. For a pipeline with an agent step, a change to a prompt, a
+	// skill or a project overlay touches it too. It is empty when the changes
+	// touch none, such as a change to automations alone, and when the files do
+	// not load.
 	Pipelines []string `protobuf:"bytes,3,rep,name=pipelines,proto3" json:"pipelines,omitempty"`
 	// candidate names the candidate's snapshot, as an eval of it is named. It is
 	// empty when the files do not load.
 	Candidate string `protobuf:"bytes,4,opt,name=candidate,proto3" json:"candidate,omitempty"`
 	// restart_to_apply says the control plane runs as processes of separate
-	// roles, each with the factory it loaded, so a reload, or an eval of the
+	// roles, each with the factory it loaded. So a reload, or an eval of the
 	// factory directory, would reach only the process that answers. Restart the
 	// processes to apply the changes.
 	RestartToApply bool `protobuf:"varint,5,opt,name=restart_to_apply,json=restartToApply,proto3" json:"restart_to_apply,omitempty"`

@@ -5,8 +5,6 @@ import { durationMillis } from "@/lib/timestamp";
 import { harnessLabel } from "./agents";
 import { formatDuration } from "./jobs";
 
-// Plain is a generated message as a screen reads it: int64 counts are numbers,
-// durations are milliseconds, and the generated bookkeeping is gone.
 type Plain<T> = T extends bigint ? number
   : T extends Duration ? number
   : T extends readonly (infer Item)[] ? Plain<Item>[]
@@ -33,12 +31,10 @@ function plain(value: unknown): unknown {
   return value;
 }
 
-// statsView is the one place a screen meets bigint and Duration.
 export function statsView(stats: GetStatsResponse): StatsView {
   return plain(stats) as StatsView;
 }
 
-// A reported figure, or nothing when the API had none to report.
 type Figure = number | null | undefined;
 
 export function formatPercent(rate: Figure): string {
@@ -57,7 +53,6 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
 }
 
-// A compact token count: 950, 12.3k, 4.1M.
 export function formatTokens(value: number | undefined): string {
   const count = value || 0;
   if (count < 1000) return String(count);
@@ -67,7 +62,6 @@ export function formatTokens(value: number | undefined): string {
 
 export const contextTitle = "What Jidoka gives each agent before its task: its instructions with the factory’s rules and skills index, the router skill, and the repository’s CLAUDE.md and AGENTS.md. Estimated at 4 bytes a token.";
 
-// Such as $0.004, $0.42, $12.50 and $1,234.50.
 export function formatUSD(value: Figure): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "None yet";
   if (value >= 1000) {
@@ -79,7 +73,6 @@ export function formatUSD(value: Figure): string {
 
 export type Spend = { costUsd?: number; hasCost?: boolean; costUnknown?: number; tokens?: number };
 
-// Runs that are unmetered or whose cost is unknown are never presented as $0.00.
 export function formatSpend({ costUsd = 0, hasCost = false, costUnknown: unknown = 0, tokens = 0 }: Spend = {}): string {
   const reported = hasCost || costUsd > 0;
   if (reported && costUsd > 0) return `${formatUSD(costUsd)}${unknown > 0 ? "+" : ""}`;
@@ -96,7 +89,6 @@ export function formatMedianCost({ medianCostUsd, hasCost = false, costUnknown: 
   return "None yet";
 }
 
-// auto counts the merged pull requests that landed without a person's review.
 export function handsFreeMerges(cycle: { merged?: number; reviewed?: number } | undefined = {}): { merged: number; auto: number; rate: number } {
   const merged = cycle?.merged || 0;
   const reviewed = Math.min(Math.max(cycle?.reviewed || 0, 0), merged);
@@ -115,8 +107,7 @@ export function modelLabel(entry: { model?: string; harness?: string } | undefin
   return entry?.model || `${harnessLabel(entry?.harness || "")} default`;
 }
 
-// How often the merge gate's verdict matched what a person did with the pull
-// request it judged. rate is NaN until a person answered a verdict.
+// rate is NaN until a person answered a verdict.
 export type AgreementFigures = { agreed: number; tooLoose: number; tooStrict: number; verdicts: number; rate: number };
 
 export function agreementOf(counted: { agreed?: number; tooLoose?: number; tooStrict?: number } | undefined): AgreementFigures {
@@ -129,7 +120,7 @@ export function verdictsLine({ agreed, verdicts }: AgreementFigures): string {
   return `${formatCount(agreed)} of ${plural(verdicts, "verdict")}`;
 }
 
-// agreementFor is a repository's agreement. A forge takes its name in any case.
+// A forge takes its name in any case.
 export function agreementFor(groups: StatsGroup[], repository: string): AgreementFigures {
   return agreementOf(groups.find(group => group.name.toLowerCase() === repository.toLowerCase())?.agreement);
 }

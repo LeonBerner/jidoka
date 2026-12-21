@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// signIn bootstraps boss as the first admin and brings dev in through an invite,
-// as GitHub sign-in does.
 func signIn(t *testing.T, store *Store) (boss, dev User) {
 	t.Helper()
 	ctx := t.Context()
@@ -39,8 +37,6 @@ func accountsOfEveryone(t *testing.T, store *Store) map[string][]ForgeAccount {
 	return accounts
 }
 
-// Signing in again keeps the login current, so a rename on GitHub shows and the
-// old login finds no one.
 func TestSignInKeepsEachPersonsGitHubAccount(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -120,8 +116,6 @@ func TestAnAdminLinksAndUnlinksAForgeAccount(t *testing.T) {
 	}
 }
 
-// One forge account belongs to one person, so nobody can act as another
-// person's account.
 func TestAForgeAccountBelongsToOnePerson(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -137,8 +131,6 @@ func TestAForgeAccountBelongsToOnePerson(t *testing.T) {
 	}
 }
 
-// Only signing in sets a person's github.com account, so an admin can neither
-// link nor unlink it.
 func TestTheGitHubAccountComesOnlyFromSigningIn(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

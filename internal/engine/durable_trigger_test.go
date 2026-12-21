@@ -18,10 +18,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// linkingEngine opens an engine whose pipelines start a deploy from a
-// trigger: step and from an on_merge: rule. It looks at pull requests once an
-// hour, so after a leader's launch the supervisor gives no job a workflow
-// while a test runs.
 func (d durableDatabase) linkingEngine(t *testing.T) *Engine {
 	t.Helper()
 	e := d.engine(t)
@@ -37,10 +33,6 @@ func (d durableDatabase) linkingEngine(t *testing.T) *Engine {
 	return e
 }
 
-// startLinkedJobs has e start linked jobs through an intake whose orchestrator
-// is d, as the control plane does. The first trigger it is sent makes the
-// linked job but fails before it starts the job's workflow, so the outbox sends
-// the row again.
 func startLinkedJobs(t *testing.T, e *Engine, d *Durable) {
 	t.Helper()
 	intake := func(starts orchestrator.Orchestrator) *sources.Intake {
@@ -90,9 +82,6 @@ func runsTheLinkedJob(t *testing.T, e *Engine, d *Durable, parentID string) {
 	}
 }
 
-// A trigger: step whose first delivery made the linked job but did not start
-// its workflow starts it when the row is sent again, long before the
-// supervisor would look.
 func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.linkingEngine(t)
@@ -106,10 +95,6 @@ func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
 	runsTheLinkedJob(t, e, d, parent.ID)
 }
 
-// An on_merge: rule's row, written when one leader merged the parent's pull
-// request, is sent by the next leader, which makes the linked job once and
-// starts it, though its first delivery failed before the job's workflow
-// started.
 func TestAMergeStartsOneLinkedJobUnderTheNextLeader(t *testing.T) {
 	db := newDurableDatabase(t)
 	first := db.linkingEngine(t)
@@ -123,7 +108,6 @@ func TestAMergeStartsOneLinkedJobUnderTheNextLeader(t *testing.T) {
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
 	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
 	handsOver(t, first, completion)
-	// The first leader starts no linked jobs, so it stops with the row unsent.
 	reaches(t, first, parent.ID, jobs.Done)
 	stop()
 

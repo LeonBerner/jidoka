@@ -13,8 +13,6 @@ func TestEveryFormalCheckCoversCodeThatExists(t *testing.T) {
 }
 
 func TestCheckFormalChecks(t *testing.T) {
-	// skill is a check's SKILL.md that covers covers. ship.ParseFormalCheck's own tests hold
-	// every rule of the front matter, so only the name and covers vary here.
 	skill := func(name, covers string) []byte {
 		return []byte("---\nname: " + name + "\ndescription: Use when changing the outbox.\ntool: tlc\ncommand: just verify-" + name +
 			"\ncovers: " + covers + "\nsync_commit: 4f2c9e1\n---\nProperty: a row is never lost.\n")

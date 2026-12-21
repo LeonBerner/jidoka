@@ -7,7 +7,7 @@ import (
 )
 
 // Marker ends every comment Jidoka posts, so its own comments never read as a
-// person's, whichever account posted them. A forge shows it to nobody.
+// person's, whichever account posted them.
 const Marker = "<!-- jidoka -->"
 
 func Mark(body string) string {
@@ -38,31 +38,25 @@ const (
 )
 
 type ReviewComment struct {
-	// ID names the text among all those on its forge, and never changes.
-	ID string
-	// Account wrote the text. It is empty when the account is gone.
+	ID      string
 	Account Account
 	Kind    CommentKind
-	// Review is the state of the review a CommentReview or CommentDiff
-	// belongs to, and empty for a CommentConversation.
-	Review ReviewState
-	// Path is the file a CommentDiff is on.
-	Path string
+	Review  ReviewState
+	Path    string
 	// Line is the line a CommentDiff is on: of the file as changed, or of the
 	// file before the change when the line was removed. It is 0 when the
-	// comment is on the whole file or its line has left the diff.
+	// comment is on the whole file or its line left the diff.
 	Line int
 	Body string
 	URL  string
 	At   time.Time
 	// PostedAt is when others could first read it. A comment in a draft review
-	// is written at At and posted with the review, which may be days later, so
+	// is written at At and posted with the review. That may be days later, so
 	// only PostedAt says what is new since an earlier look.
 	PostedAt time.Time
 }
 
-// CommentID is the ReviewComment.ID of a text a forge numbers number. A forge
-// numbers its kinds of text apart, so the number alone may name two.
+// A forge numbers its kinds of text apart, so the number alone may name two.
 func CommentID(kind CommentKind, number int64) string {
 	return string(kind) + "-" + strconv.FormatInt(number, 10)
 }

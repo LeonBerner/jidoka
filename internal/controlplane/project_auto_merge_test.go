@@ -22,7 +22,6 @@ func (f *fixture) setProjectAutoMerge(t *testing.T, token, repository string, on
 	return response.Msg.Setup, nil
 }
 
-// autoMergingIn lists the projects in setup that auto-merge, in its order.
 func autoMergingIn(setup *jidokav1.Setup) []string {
 	var on []string
 	for _, project := range setup.Projects {

@@ -34,13 +34,13 @@ type Completion struct {
 	Ship *Ship `json:"ship,omitempty"`
 	// FailedStep names the step that failed or timed out, when any.
 	FailedStep string `json:"failed_step,omitempty"`
-	// GateStep names the gate step that paused the run, when State is waiting.
+	// GateStep names the gate step that paused the run, when State is `waiting`.
 	GateStep string `json:"gate_step,omitempty"`
 	// GateDetails holds the optional details file body read at a gate step.
 	GateDetails string `json:"gate_details,omitempty"`
 	// Checkpoint carries workspace commits, uncommitted changes and control
-	// files saved when a step after checkout fails or pauses at a gate, so the
-	// job can resume from a later step.
+	// files. The runner saves them when a step after checkout fails or pauses
+	// at a gate, so the job can resume from a later step.
 	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
 	// Warm is how a run whose request had Warm started. It is empty for one
 	// without.
@@ -52,7 +52,7 @@ type Completion struct {
 	// LessonGroups is what the run left in LessonGroupsFile, at most
 	// MaxControlFileBytes, when it succeeded. Only a lessons pass's is read.
 	LessonGroups string `json:"lesson_groups,omitempty"`
-	// Route is the route.json the run's agent left, however the run ended.
+	// Route is the route.json the run's agent left, whatever way the run ended.
 	// It is nil when the run left none.
 	Route *Route `json:"route,omitempty"`
 	// CheckCause is why the failed check the run was sent to fix failed, as
@@ -60,9 +60,9 @@ type Completion struct {
 	// for any other end.
 	CheckCause *CheckCause `json:"check_cause,omitempty"`
 	// Reviews are the reviews the run's steps left in review.json, oldest
-	// first, however the run ended, with what was done about each.
+	// first, whatever way the run ended, with what was done about each.
 	Reviews []Review `json:"reviews,omitempty"`
-	// Holdout is the holdout.json jidoka holdout left, however the run ended.
+	// Holdout is the holdout.json jidoka holdout left, whatever way the run ended.
 	// It is nil when the run left none, or none that is valid. The control
 	// plane keeps it only from an eval job's merge gate run.
 	Holdout *Holdout `json:"holdout,omitempty"`
@@ -70,7 +70,7 @@ type Completion struct {
 	// a person instead of retrying. It is nil for any other end.
 	PushHeld *PushHeld `json:"push_held,omitempty"`
 	// UsageLimit is the usage limit that stopped the failed step, which exited
-	// ExitUsageLimit, so the job waits for it to reset and resumes at that
+	// ExitUsageLimit. The job waits for the limit to reset and resumes at that
 	// step. It is nil for any other end.
 	UsageLimit *UsageLimit `json:"usage_limit,omitempty"`
 	// OverBudget is the cap a step went past, which failed the run at that
@@ -80,8 +80,9 @@ type Completion struct {
 }
 
 // Change is the committed difference between a job's branch and the commit it
-// started from: the job's base commit when it has one, and else the merge base
-// of HEAD and the run's base branch. Uncommitted work is not in it.
+// started from. That commit is the job's base commit when it has one, and else
+// the merge base of HEAD and the run's base branch. Uncommitted work is not in
+// it.
 type Change struct {
 	BaseSHA   string `json:"base_sha"`
 	Files     int    `json:"files"`
@@ -89,7 +90,7 @@ type Change struct {
 	Deletions int    `json:"deletions"`
 }
 
-// Validate reports a change no git could have measured: a base that is not a
+// Validate reports a change that no git could measure: a base that is not a
 // full commit SHA, or a count below zero.
 func (c Change) Validate() error {
 	if c.BaseSHA == "" {
@@ -248,8 +249,8 @@ type Agent struct {
 	// cache, which InputTokens includes. It is nil when the harness reported
 	// none apart.
 	CachedInputTokens *int64 `json:"cached_input_tokens,omitempty"`
-	// ContextTokens estimates, at four bytes a token, what Jidoka put into
-	// the agent's context before its task: its instructions, the router
+	// ContextTokens estimates what Jidoka put into the agent's context before
+	// its task, at four bytes a token. That is its instructions, the router
 	// skill, and the repository's CLAUDE.md and AGENTS.md. It is zero when
 	// nothing measured it.
 	ContextTokens int64 `json:"context_tokens,omitempty"`
@@ -266,8 +267,8 @@ type Agent struct {
 const MaxToolRepeats = 32
 
 // ToolRepeat is a tool call an agent made Count times in a row with the same
-// input and got the same result, other calls in between aside. Failed says
-// the result was an error. It never holds the input or the result.
+// input. Each time, the call got the same result, other calls in between
+// aside. Failed says the result was an error. It never holds the input or the result.
 type ToolRepeat struct {
 	Name   string `json:"name"`
 	Count  int    `json:"count"`

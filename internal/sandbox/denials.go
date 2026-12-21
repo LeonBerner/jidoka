@@ -14,7 +14,6 @@ import (
 	"time"
 )
 
-// Tests replace streamLog.
 var streamLog = func(predicate string) *exec.Cmd {
 	stream := exec.Command("/usr/bin/log", "stream", "--style", "ndjson", "--predicate", predicate)
 	// It runs beside the step, which could read its environment.
@@ -23,15 +22,11 @@ var streamLog = func(predicate string) *exec.Cmd {
 }
 
 var (
-	watchStart = 3 * time.Second
-	// watchSettle is how long a watch keeps reading after a process ends, for
-	// its last denials to arrive. They take milliseconds.
+	watchStart  = 3 * time.Second
 	watchSettle = 500 * time.Millisecond
 )
 
 const (
-	// shownDenials caps the denials a block names; the block's header and
-	// footer bring it to at most 20 lines.
 	shownDenials = 17
 	shownTarget  = 200
 	keptDenials  = 1000
@@ -51,15 +46,8 @@ func (p Policy) predicate() string {
 	return fmt.Sprintf(`senderImagePath ENDSWITH "/Sandbox" AND eventMessage ENDSWITH "%s"`, p.Tag)
 }
 
-// watchUnifiedLog records what Seatbelt denies the policy from now until the
-// returned stop is called. The kernel reports Seatbelt denials only to live
-// log streams, never to log show, so a watch streams the log for as long as a
-// process runs.
-//
-// stop(false) discards what was recorded and returns "". stop(true) returns a
-// short block naming each distinct denial, for the output of a process that
-// failed; "" when there were none; or a hint naming the command to run when
-// the log could not be read.
+// The kernel reports Seatbelt denials only to live log streams, never to log show. So a watch
+// streams the log for as long as a process runs.
 func watchUnifiedLog(p Policy) (stop func(explain bool) string) {
 	w := &watch{policy: p, seen: map[denial]string{}, done: make(chan struct{})}
 	w.start()
@@ -69,12 +57,10 @@ func watchUnifiedLog(p Policy) (stop func(explain bool) string) {
 type watch struct {
 	policy  Policy
 	command *exec.Cmd
-	// failure says why the log could not be read, when it could not.
 	failure string
 	done    chan struct{}
 
-	mu sync.Mutex
-	// seen maps each distinct denial to the process it first denied.
+	mu    sync.Mutex
 	seen  map[denial]string
 	order []denial
 }
@@ -102,8 +88,6 @@ func (w *watch) start() {
 	}
 }
 
-// The stream's first line says which predicate it filters with, once it is
-// ready.
 func (w *watch) read(output io.Reader, started chan<- struct{}) {
 	defer close(w.done)
 	lines := bufio.NewScanner(output)
@@ -157,10 +141,7 @@ func (w *watch) stop(explain bool) string {
 	return w.block()
 }
 
-// block names each distinct denial. File denials come first, since
-// runner.yaml can allow them; every process the sandbox starts is denied a few
-// harmless sysctl reads and services, which come after, each group in the
-// order it happened.
+// File denials come first, since runner.yaml can allow them.
 func (w *watch) block() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -194,7 +175,6 @@ func rank(key denial) int {
 	return 1
 }
 
-// shorten keeps the end of a long target, where its file name is.
 func shorten(target string) string {
 	if len(target) <= shownTarget {
 		return target

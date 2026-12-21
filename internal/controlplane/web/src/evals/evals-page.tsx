@@ -26,8 +26,6 @@ function NoEvals() {
   </EmptyState>;
 }
 
-// The page opens on the eval the address names, or else the newest that runs,
-// or else the newest.
 export function EvalsPage({ role = UserRole.ADMIN, name }: { role?: UserRole; name?: string }) {
   const listed = useQuery(EvalService.method.listEvals, {}, {
     refetchInterval: query => query.state.data?.evals.some(isRunning) ? pollEvery(evalPollMillis)(query) : false,

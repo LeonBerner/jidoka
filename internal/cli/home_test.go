@@ -14,7 +14,6 @@ import (
 
 const homeCommit = "0123456789abcdef0123456789abcdef01234567"
 
-// writeFiles writes each body to its path under root.
 func writeFiles(t *testing.T, root string, files map[string]string) {
 	t.Helper()
 	for path, body := range files {
@@ -28,9 +27,6 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 	}
 }
 
-// homeControl is a control directory with an agent, rules, the factory's core
-// skill and a job's prompt, for a run of owner/repo whose home is acme/home,
-// cloned with files. The environment says so.
 func homeControl(t *testing.T, files map[string]string) (control, home string) {
 	t.Helper()
 	control = t.TempDir()
@@ -59,11 +55,6 @@ func homeControl(t *testing.T, files map[string]string) (control, home string) {
 	return control, home
 }
 
-// A project's agent is told of its home first, after where it is working: which
-// repository it is, where its clone is, to read its AGENTS.md first and that
-// the project's own instructions win, that the clone is there to read before it
-// decides, and the paths of the home's docs, without its skills, the AGENTS.md
-// already named and hidden folders.
 func TestAgentNamesTheHomeAndItsDocsAtTheTop(t *testing.T) {
 	control, home := homeControl(t, map[string]string{
 		"AGENTS.md":                        "Repositories are in ~/repos.\n",
@@ -99,8 +90,6 @@ func TestAgentNamesTheHomeAndItsDocsAtTheTop(t *testing.T) {
 	}
 }
 
-// A home with more docs than the limit lists its top folders, each with how many
-// docs it holds, and never the text of any.
 func TestAgentListsTheFoldersOfAHomeWithManyDocs(t *testing.T) {
 	files := map[string]string{"AGENTS.md": "Read the wiki.\n", "README.md": "# Home\n"}
 	for index := range maxHomeDocs {
@@ -133,10 +122,6 @@ func TestAgentListsTheFoldersOfAHomeWithManyDocs(t *testing.T) {
 	}
 }
 
-// The home's skills join the index from skills/, .agents/skills/ and
-// .claude/skills/, a folder two of them link to is listed once, the factory's
-// skill wins over the home's of the same name, and a broken skill is left out
-// with a warning, as is a second skill of one name, and the turn goes on.
 func TestAgentAddsTheHomesSkillsAndTheFactorysWin(t *testing.T) {
 	control, home := homeControl(t, map[string]string{
 		"AGENTS.md":                        "Shared rules.\n",
@@ -181,8 +166,6 @@ func TestAgentAddsTheHomesSkillsAndTheFactorysWin(t *testing.T) {
 	}
 }
 
-// A project with no home gets the prompt it had before homes, and a home no step
-// cloned is named, with what to do without it.
 func TestAgentWithoutAHomeClone(t *testing.T) {
 	control, home := homeControl(t, nil)
 	t.Setenv(runnerv1.HomeRepoEnv, "")
@@ -212,9 +195,6 @@ func TestAgentWithoutAHomeClone(t *testing.T) {
 	}
 }
 
-// The context jidoka agent records counts the home's AGENTS.md and a CLAUDE.md
-// that is another file, beside the list of docs and the index in the system
-// prompt. Docs the agent opens itself are not counted.
 func TestAgentCountsTheHomesInstructionsInItsContext(t *testing.T) {
 	control, home := homeControl(t, map[string]string{
 		"AGENTS.md":        strings.Repeat("Shared rule.\n", 100),

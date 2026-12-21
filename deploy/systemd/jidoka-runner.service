@@ -20,7 +20,6 @@ EnvironmentFile=/etc/jidoka/runner.env
 ExecStart=/usr/local/bin/jidoka runner start
 Restart=always
 RestartSec=5s
-# If the runner crashes, stop the agents it started.
 KillMode=control-group
 
 # Steps write only the runner's home and see no other home. Agents run

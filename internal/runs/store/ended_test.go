@@ -27,8 +27,6 @@ func TestEndedListsTheRunsThatEndedInTheWindowWithWhatTheyUsed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A run that reported no total takes the sums of its stages, and a stage that
-	// ran no agent, or was skipped, is not an agent stage.
 	f.now = f.now.Add(time.Hour)
 	unreported := f.running("job-2", "runner-1")
 	f.now = f.now.Add(30 * time.Minute)
@@ -79,7 +77,6 @@ func TestTotalsByJobAddUpWhatTheRunsReportedAndNothingElse(t *testing.T) {
 	if err := f.finish(completion(second, runs.Succeeded, &tokens, nil)); err != nil {
 		t.Fatal(err)
 	}
-	// A run's stages are not added in: only what the run itself reported counts.
 	third := f.running("job-2", "runner-1")
 	finish := completion(third, runs.Succeeded, nil, nil)
 	finish.Stages = []runnerv1.StageResult{{Name: "implement", Kind: "agent", State: string(runs.Succeeded), Tokens: &stageTokens}}
@@ -112,7 +109,6 @@ func TestChangesByJobKeepTheFirstBaseAndTheLatestChange(t *testing.T) {
 	if err := f.finish(finish); err != nil {
 		t.Fatal(err)
 	}
-	// A run that measured nothing, such as one that failed before checkout, does not count.
 	unmeasured := f.running("job-1", "runner-1")
 	if err := f.finish(completion(unmeasured, runs.Failed, nil, nil)); err != nil {
 		t.Fatal(err)
@@ -150,7 +146,6 @@ func TestRanByJobCountsOnlyTheTimeEachRunSpentRunning(t *testing.T) {
 	if err := f.finish(completion(queued.ID, runs.Succeeded, &tokens, &cost)); err != nil {
 		t.Fatal(err)
 	}
-	// A run still going counts up to now.
 	f.now = start.Add(2 * time.Hour)
 	going := f.running("job-1", "runner-1")
 	f.enqueue("job-2", "claude")

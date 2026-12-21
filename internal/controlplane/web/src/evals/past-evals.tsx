@@ -10,7 +10,6 @@ import { replayedLine, succeededLine } from "./evals";
 
 const num = "text-right";
 
-// An eval's name links to it, and the link covers its row.
 const nameLink = cn("rounded-inner font-mono font-medium text-text-primary underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline", focusRing);
 
 export function PastEvals({ title, evals }: { title: string; evals: Eval[] }) {

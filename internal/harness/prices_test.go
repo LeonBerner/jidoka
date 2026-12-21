@@ -13,8 +13,6 @@ import (
 
 var codexPrice = runnerv1.Price{Model: "gpt-5.2-codex", Input: 2, CachedInput: new(0.5), Output: 10}
 
-// A Codex agent reports no cost, so the factory's price for its model gives
-// it one, with its cached tokens at their own rate.
 func TestAPricedCodexAgentGetsACost(t *testing.T) {
 	program := filepath.Join(t.TempDir(), "codex")
 	stream := `{"type":"turn.completed","usage":{"input_tokens":1000000,"cached_input_tokens":600000,"output_tokens":100000}}`

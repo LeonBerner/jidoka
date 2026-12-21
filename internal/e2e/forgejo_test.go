@@ -16,9 +16,6 @@ import (
 
 const forgejoToken = "fixture-forgejo"
 
-// startWithForgejo runs a system whose control plane has github.com, served
-// by the fake gh, and forgejo.test, served by a fake Forgejo whose
-// owner/app is backed by a local Git remote.
 func startWithForgejo(t *testing.T) (*system, *fakeforgejo.Server, *fakeforgejo.Repo) {
 	t.Helper()
 	server := fakeforgejo.New(t, forgejoToken, fakeforgejo.User{Login: "jidoka", Email: "jidoka@forgejo.test"})
@@ -199,8 +196,6 @@ forges:
 	}
 }
 
-// linkForgejoMember makes a member of Jidoka's team of the person with a login on
-// the fake Forgejo.
 func (s *system) linkForgejoMember(t *testing.T, login string) identity.User {
 	t.Helper()
 	ctx := t.Context()

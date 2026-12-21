@@ -11,8 +11,6 @@ function initials(name = ""): string {
   return words.slice(0, 2).map(word => word[0]).join("").toUpperCase();
 }
 
-// An avatar sits beside the person's name, so it says nothing to a screen
-// reader.
 export function Avatar({ src, name, size = "sm", className = "" }: {
   src?: string;
   name?: string;

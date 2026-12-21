@@ -28,7 +28,6 @@ function FilterChip({ id, label, any, options, value, onChange }: { id: FacetId;
   </label>;
 }
 
-// A facet no job has a value for cannot be chosen.
 export function JobFilters({ jobs, filters, onChange }: { jobs: Job[]; filters: Filters; onChange: (filters: Filters) => void }) {
   return <div data-job-filters role="group" aria-label="Filters" className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-2">
     {facets.map(({ id, label, any }) => <FilterChip

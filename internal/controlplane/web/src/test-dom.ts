@@ -13,8 +13,6 @@ export function found<T>(item: T | null | undefined, what = "match"): T {
   return item;
 }
 
-// Name the element type when the test reads what only it has, such as value or
-// click: query<HTMLInputElement>("#name").value.
 export function query<T extends Element = HTMLElement>(selector: string, scope: ParentNode = document): T {
   return found(scope.querySelector<T>(selector), `element matching ${selector}`);
 }
@@ -30,8 +28,6 @@ export const active = () => found(document.activeElement, "focused element");
 export const buttonNamed = (name: string, scope: ParentNode = document) =>
   found(queryAll<HTMLButtonElement>("button", scope).find(button => button.textContent?.trim() === name), `button named ${name}`);
 
-// What a person does. Each one runs inside act, so the page has rendered what
-// the event caused when it returns.
 export const click = (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
 
 export const focus = (element: HTMLElement) => act(async () => { element.focus(); });
@@ -51,8 +47,8 @@ export function setValue(element: HTMLInputElement | HTMLTextAreaElement | HTMLS
 
 export const hover = (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
 
-// The app listens for hashchange, which jsdom fires a task later; it is fired inside
-// act so the page has moved on when this returns.
+// The app listens for hashchange, which jsdom fires a task later. navigate fires it
+// inside act, so the page already moved on when this returns.
 export const navigate = (hash: string) => act(async () => {
   window.location.hash = hash;
   window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -62,7 +58,6 @@ export const navigate = (hash: string) => act(async () => {
 export const selectTab = (name: string) =>
   act(async () => { found(queryAll('[role="tab"]').find(tab => tab.textContent === name), `tab named ${name}`).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
 
-// eventually lets the page's own timers and requests run until check stops throwing.
 export async function eventually(check: () => void, attempts = 100) {
   for (let i = 0; i < attempts; i++) {
     try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
@@ -70,9 +65,7 @@ export async function eventually(check: () => void, attempts = 100) {
   }
 }
 
-// drawFigures lets Hairline figures draw, which jsdom stops for want of
-// IntersectionObserver and matchMedia. It returns the boxes figures watch
-// for whether they are on screen: a figure taken down stops watching its box.
+// jsdom has no IntersectionObserver or matchMedia, so Hairline figures do not draw without these stubs.
 export function drawFigures() {
   const watched = new Set<Element>();
   vi.stubGlobal("IntersectionObserver", class {
@@ -88,22 +81,14 @@ export function deferred<T = Response>() {
   return Promise.withResolvers<T>();
 }
 
-// signedOut is every time the app, put on screen with render, routed a call the
-// control plane refused for lack of a sign-in to the sign-in screen. The whole
-// app, put on screen with openApp, shows that screen itself.
 export const signedOut = vi.fn();
 
 function withData(element: ReactElement, client: QueryClient): ReactElement {
   return createElement(DataProvider, { client, children: element });
 }
 
-// answered puts a reply in the cache before the element renders, as if the screen
-// had been open before.
 export type Answered = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, reply: MessageInitShape<O>, input?: MessageInitShape<I>) => void;
 
-// Nothing is mounted, so no script runs, nothing is loaded and nothing needs to be
-// taken down: a component that asks the control plane for something renders as it
-// does before the answer, or from what answered says the cache already holds.
 export function staticHtml(element: ReactElement, cached?: (answered: Answered) => void): string {
   const client = createQueryClient(signedOut);
   try {
@@ -122,20 +107,14 @@ export function markup(element: ReactElement): HTMLElement {
   return container;
 }
 
-// The environment gives a test file one document, so what a test showed is taken
-// down when it ends: see resetDocument, which the setup file runs after every test.
 let page: { root: Root; of: "component" | "app" } | undefined;
 
-// The cache the components a test shows load into. It lasts until the test ends,
-// whatever is on screen, so leaving a page and coming back finds what it loaded.
 let cache: QueryClient | undefined;
 
 function ensureRoot() {
   if (!document.getElementById("root")) document.body.innerHTML = '<div id="root"></div>';
 }
 
-// Rendering again in the same test replaces the page, as new props would, and keeps
-// what the cache holds, as moving between screens does, even after an unmount.
 export async function render(element: ReactElement) {
   if (page?.of === "app") throw new Error("render: the app is already on screen, from openApp");
   ensureRoot();

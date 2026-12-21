@@ -16,10 +16,10 @@ func newAdminCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{Use: "admin", Short: "Maintain the database"}
 	root.AddCommand(&cobra.Command{
 		Use:   "rebuild-projections",
-		Short: "Rebuild the job tables the board, the job page and the stats read from the job event log",
+		Short: "Rebuild the job tables that the board, the job page and the stats read, from the job event log",
 		Long: "Rebuild the jobs table and the human touches from each job's event log, which is where they come from. " +
-			"A job whose row or touches differ from its log is written to match it. A job whose log was written before " +
-			"events carried the job is skipped. It is safe to run while the control plane runs, and a second run changes nothing.",
+			"The command writes a job whose row or touches differ from its log to match the log. It skips a job whose log " +
+			"Jidoka wrote before events carried the job. It is safe to run while the control plane runs, and a second run changes nothing.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			db, err := openDatabase(options)
@@ -44,7 +44,7 @@ func newAdminCommand(options *commandOptions) *cobra.Command {
 		Short: "Write the event logs of jobs as JSON lines, for an audit",
 		Long: "Write each job's whole event log to standard output, oldest event first, one JSON object a line: the " +
 			"event's job, seq, type, version, actor, time and body, and the job as the event left it. import-events " +
-			"reads the lines back into another database. A job with no events is an error, and then nothing is written.",
+			"reads the lines back into another database. A job with no events is an error, and then the command writes nothing.",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(command *cobra.Command, ids []string) error {
 			db, err := openDatabase(options)
@@ -76,11 +76,12 @@ func newAdminCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(&cobra.Command{
 		Use:   "import-events [file|-]",
 		Short: "Write exported event logs into this database and rebuild their jobs from them",
-		Long: "Read the JSON lines export-events wrote, from the file or from standard input when there is none or it is -, " +
-			"and write each job's event log into this database. The job's row and touches are rebuilt from its log, as " +
-			"rebuild-projections does. Its entries and runs are not in the log, and nothing is sent. Every log is checked " +
-			"before any is written: its seq runs from 1 with no gap, and its last event carries the job. A job that already " +
-			"has the same log is unchanged, so a second run changes nothing. A job that is here with a different log is an error.",
+		Long: "Read the JSON lines that export-events wrote, from the file, or from standard input when there is no file or it is -. " +
+			"Write each job's event log into this database. The command rebuilds the job's row and touches from its log, as " +
+			"rebuild-projections does. The job's entries and runs are not in the log, and the command sends nothing. The command " +
+			"checks every log before it writes any: its seq must run from 1 with no gap, and its last event must carry the job. " +
+			"A job that already has the same log stays the same, so a second run changes nothing. A job that is here with a " +
+			"different log is an error.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			input := options.stdin

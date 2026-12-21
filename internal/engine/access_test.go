@@ -20,16 +20,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// fakeAccess lets everyone write until a test sets answer, and keeps what it
-// was asked.
 type fakeAccess struct {
-	answer error
-	asked  []access.Request
-	// credits are how the forge names people, and creditErr why it does not say.
+	answer    error
+	asked     []access.Request
 	credits   map[jobs.ActsFor]forge.Identity
 	creditErr error
-	// reads, when set, are the only other repositories anyone may read.
-	reads []string
+	reads     []string
 }
 
 func (f *fakeAccess) ReadFor(_ context.Context, _ jobs.ActsFor, repos []string) ([]string, error) {
@@ -61,7 +57,6 @@ var (
 
 var alice = jobs.ActsForUser("u-alice")
 
-// guarded gives e an Access, and a job that acts for alice.
 func guarded(t *testing.T, e *Engine) (*fakeAccess, jobstore.Job) {
 	t.Helper()
 	may := &fakeAccess{}
@@ -69,8 +64,6 @@ func guarded(t *testing.T, e *Engine) (*fakeAccess, jobstore.Job) {
 	return may, newJob(t, e, jobstore.NewJob{ActsFor: alice})
 }
 
-// A signal is recorded only when whoever sends it may write, and it is they the
-// forge is asked about, not whoever started the job.
 func TestASignalIsRefusedForWhoMayNotWrite(t *testing.T) {
 	bob := jobs.ActsForUser("u-bob")
 	for _, signal := range []orchestrator.Signal{
@@ -98,8 +91,6 @@ func TestASignalIsRefusedForWhoMayNotWrite(t *testing.T) {
 	}
 }
 
-// A job whose starter lost write access while it waited starts no run. Neither
-// does one the forge gives no answer about.
 func TestARunDoesNotStartForWhoMayNoLongerWrite(t *testing.T) {
 	for _, refusal := range []*access.Refusal{mayNotWrite, noAnswer} {
 		e := newEngine(t)
@@ -118,9 +109,6 @@ func TestARunDoesNotStartForWhoMayNoLongerWrite(t *testing.T) {
 	}
 }
 
-// A runner asks for a token before each step, and gets an answer only while
-// whoever the job acts for may write. A refusal ends the run, and no answer
-// leaves it for the runner to ask again.
 func TestARunTokenIsRefusedForWhoMayNoLongerWrite(t *testing.T) {
 	for _, test := range []struct {
 		refusal *access.Refusal
@@ -137,7 +125,6 @@ func TestARunTokenIsRefusedForWhoMayNoLongerWrite(t *testing.T) {
 			t.Fatalf("job = %s after %q, want %s", got, test.refusal.Reason, test.want)
 		}
 	}
-	// Without a GitHub App there is no token to give, and the check comes first.
 	e := newEngine(t)
 	may, _ := guarded(t, e)
 	run := assignRun(t, e)
@@ -150,8 +137,6 @@ func TestARunTokenIsRefusedForWhoMayNoLongerWrite(t *testing.T) {
 	}
 }
 
-// A heartbeat stops a run whose job acts for someone who may no longer write,
-// whatever its runner asks for. No answer from the forge stops nothing.
 func TestAHeartbeatStopsARunOfWhoMayNoLongerWrite(t *testing.T) {
 	e := newEngine(t)
 	may, job := guarded(t, e)
@@ -169,9 +154,6 @@ func TestAHeartbeatStopsARunOfWhoMayNoLongerWrite(t *testing.T) {
 	}
 }
 
-// Jidoka merges a pull request it was handed only while whoever the job acts
-// for may write. It asks again when the forge gives no answer, and leaves the
-// pull request open when the answer is no.
 func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
 	for _, test := range []struct {
 		name            string
@@ -218,8 +200,6 @@ func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
 	}
 }
 
-// An approval covers the commit the job's branch had when it was given. A push
-// after it cancels it, and so does a forge that cannot say there was none.
 func TestAnApprovalCoversOnlyTheHeadItWasGivenFor(t *testing.T) {
 	const branch = "before"
 	for _, test := range []struct {
@@ -262,7 +242,6 @@ func TestAnApprovalCoversOnlyTheHeadItWasGivenFor(t *testing.T) {
 	}
 }
 
-// A gate is not approved while the forge cannot say what the approval covers.
 func TestAGateIsNotApprovedForAHeadNobodyCanRead(t *testing.T) {
 	e, job := waitingForApproval(t)
 	fakeForge(e).BlobsFunc = func(context.Context, forge.RepoRef, string, []string) (string, map[string]string, error) {
@@ -275,7 +254,6 @@ func TestAGateIsNotApprovedForAHeadNobodyCanRead(t *testing.T) {
 	}
 }
 
-// waitingForApproval is a job waiting at the gate approve-spec, before implement.
 func waitingForApproval(t *testing.T) (*Engine, jobstore.Job) {
 	t.Helper()
 	e := newEngine(t)
@@ -297,9 +275,6 @@ func waitingForApproval(t *testing.T) (*Engine, jobstore.Job) {
 	return e, job
 }
 
-// A child job acts for whoever its parent acts for, whom the forge is asked
-// about as each child starts. A refusal that will not change is delivered as
-// one, and any other is tried again.
 func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 	for _, test := range []struct {
 		name     string
@@ -351,8 +326,6 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 	}
 }
 
-// The run names who started the job, not the reviewer it acts for since, and
-// nobody when the forge names nobody or does not answer.
 func TestARunNamesWhoStartedItsJob(t *testing.T) {
 	bob := jobs.ActsForUser("u-bob")
 	credits := map[jobs.ActsFor]forge.Identity{

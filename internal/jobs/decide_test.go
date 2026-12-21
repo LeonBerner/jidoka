@@ -28,23 +28,16 @@ func at(t time.Time) *time.Time { return &t }
 
 func millis(n int64) *int64 { return &n }
 
-// jobIn has a job per state, plus an automation's working job, since
-// automations never wait for a person.
 var jobIn = []struct {
 	name string
 	job  Job
 }{
 	{"working", Job{State: Working, UpdatedAt: t0}},
 	{"working (automation)", Job{State: Working, Automation: true, UpdatedAt: t0}},
-	// A job whose runner was lost, or whose run failed, as often as retrying allows. Its first
-	// run took one of its project's places.
 	{"working (retries used up)", Job{
 		State: Working, Retried: Retries{RunnerLost: 2, RunFailed: 2}, RetryAt: at(t0.Add(time.Hour)), HoldsPlace: true, UpdatedAt: t0,
 	}},
-	// A person replied while the job's run ran, and no run has read the reply yet. Its runs
-	// have failed as often as retrying allows, so a run that ends on a failure would end the job.
 	{"working (replied)", Job{State: Working, Replied: true, Retried: Retries{RunnerLost: 2, RunFailed: 2}, HoldsPlace: true, UpdatedAt: t0}},
-	// A reply came in after a run opened a pull request, before its merge gate run ends.
 	{"working (replied, merge gate run next)", Job{
 		State: Working, Replied: true, MergeGateHead: "abc123", PRNumber: 7, PROpenedAt: at(t0), HoldsPlace: true, UpdatedAt: t0,
 	}},
@@ -62,7 +55,6 @@ var jobIn = []struct {
 		Retried:   Retries{ChecksFailed: 1},
 		UpdatedAt: t0,
 	}},
-	// The merge gate's verdicts below wait for what a person does with the pull request.
 	{"pr_ready (verdict allows)", Job{
 		State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), Shipping: "watch-1",
 		MergeGateDecision: "approve", MergeGateRisk: "low", MergeGateReason: "small", MergeGateAt: at(t0), UpdatedAt: t0,
@@ -73,14 +65,12 @@ var jobIn = []struct {
 	}},
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
 	{"failed", Job{State: Failed, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
-	// A run of the job went over its budget, after spending some of it.
 	{"failed (over budget)", Job{
 		State: Failed, Spent: runnerv1.Spend{Tokens: 2_100_000, USD: 3}, Budget: &runnerv1.Budget{Tokens: new(int64(2_000_000))},
 		OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000, Step: "implement"},
 		UpdatedAt:  t0,
 	}},
 	{"failed (push held)", Job{State: Failed, PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}, UpdatedAt: t0}},
-	// A person allowed the held push, and the run that makes it is going.
 	{"working (push allowed)", Job{State: Working, ResumeFromStep: "publish", ResumeCheckpointRun: "run_1", PushAllowedBy: "ana", UpdatedAt: t0}},
 	{"cancelled", Job{State: Cancelled, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	// A traced job owes spans (ADR 0011). The rows above, which have no trace ID, owe none.
@@ -110,8 +100,6 @@ func with(e RunEnded, change func(*RunEnded)) RunEnded {
 
 var openPR = &PR{Number: 7, OpenedAt: t0}
 
-// Each event is built for the job it is given, so events that name the job's
-// generation name the one it is in.
 var events = []struct {
 	name  string
 	event func(Job) Event
@@ -290,9 +278,6 @@ var events = []struct {
 	{"merged by a person, another pull request", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 8, Head: "abc123"} }},
 }
 
-// TestDecideMatchesTheGoldenTable runs every event against a job in every
-// state and compares the results with testdata/decide.golden. Run with
-// -update to rewrite it, then read the diff: it is the change in behavior.
 func TestDecideMatchesTheGoldenTable(t *testing.T) {
 	got := table()
 	path := "testdata/decide.golden"
@@ -333,8 +318,6 @@ func TestEveryAcceptedEventAppendsExactlyOneLogEntryFirst(t *testing.T) {
 	}
 }
 
-// ADR 0011 sends spans at two moments: a run's subtree when it ends, and the job's own
-// span when the job moves into a state it ended in.
 func TestOnlyATracedJobOwesSpans(t *testing.T) {
 	for _, in := range jobIn {
 		for _, e := range events {
@@ -366,7 +349,6 @@ func TestOnlyATracedJobOwesSpans(t *testing.T) {
 }
 
 func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
-	// outsideEffect names the effects an eval job must never get, apart from the code it tests.
 	outsideEffect := func(effect Effect) bool {
 		switch effect.(type) {
 		case StartLinked, Notify, Tell, PRComment:
@@ -423,7 +405,6 @@ func TestAnEvalJobMovesAlikeAndReachesNothingOutside(t *testing.T) {
 	}
 }
 
-// A traced job is sent the run's subtree and never its own span, an untraced one nothing.
 func TestARunOutOfTurnOwesOnlyItsSubtree(t *testing.T) {
 	for _, in := range jobIn {
 		var want []Effect
@@ -443,7 +424,6 @@ func btoi(b bool) int {
 	return 0
 }
 
-// The job span's row follows its children's.
 func TestTheRunSubtreeIsSentBeforeTheJobSpan(t *testing.T) {
 	_, effects, err := Decide(Job{State: Working, TraceID: traceID, UpdatedAt: t0}, RunEnded{Run: "run_9", Status: runs.Failed}, now)
 	if err != nil {
@@ -539,7 +519,6 @@ func show(v reflect.Value) string {
 	return fmt.Sprintf("%q", fmt.Sprint(v.Interface()))
 }
 
-// failureNames name each kind of failure as a pipeline's retry: block does.
 var failureNames = [failures]string{RunnerLost: "runner_lost", RunFailed: "run_failed", ChecksFailed: "checks_failed", UsageLimit: "usage_limit"}
 
 func firstDifference(got, want []byte) string {

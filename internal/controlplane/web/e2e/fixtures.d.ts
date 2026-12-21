@@ -1,11 +1,8 @@
-// Types for fixtures.js, which the browser gate runs as plain Node and the unit
-// tests import. A response body is whatever JSON a fixture file holds.
 import type { JsonValue } from "@bufbuild/protobuf";
 
 export interface FixtureResponse {
   status?: number;
   body?: JsonValue;
-  // from names the scenario whose answers to this key's path it takes.
   from?: string;
 }
 

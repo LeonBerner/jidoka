@@ -46,8 +46,6 @@ func TestReadableIsWhatTheirOwnAccountMayRead(t *testing.T) {
 	}
 }
 
-// What the forge does not answer about is left out and told once, and is an
-// error, not a no, to someone who asks for it.
 func TestARepositoryTheForgeDoesNotAnswerAboutIsHidden(t *testing.T) {
 	f := newFixture()
 	var unread []string
@@ -75,9 +73,6 @@ func TestARepositoryTheForgeDoesNotAnswerAboutIsHidden(t *testing.T) {
 	}
 }
 
-// A job reads other repositories for whoever it acts for: everything for those
-// Check lets write without asking a forge, what their own account may read for a
-// team member, and nothing for anyone Check would refuse outright.
 func TestReadForIsWhatAJobMayReadForWhoeverItActsFor(t *testing.T) {
 	repos := []string{"owner/other", "owner/repo"}
 	for _, test := range []struct {

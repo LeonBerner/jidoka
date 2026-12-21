@@ -5,7 +5,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// Actor is who an event is logged to when it has no person: Jidoka itself.
 const Actor = "jidoka"
 
 // The body records what the job's columns overwrite, so the history of a gate, a merge

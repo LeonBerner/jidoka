@@ -5,8 +5,6 @@ import { SetupService } from "../gen/jidoka/v1/setup_pb";
 import { errorText, useRetry } from "../query";
 import type { EditorOptions } from "./automation-form";
 
-// The options are shown from the cache when an earlier dialog loaded them, and
-// asked again behind it.
 export function useEditorOptions() {
   const repositories = useQuery(SetupService.method.listRepositories);
   const pipelines = useQuery(PipelineService.method.listPipelines);

@@ -76,15 +76,9 @@ type mcpContent struct {
 	Text string `json:"text"`
 }
 
-// mcpCallKey marks a context as the context of a tool call, so a handler can
-// tell a call from MCP from one with a token. A header could be set by any
-// client.
+// A header cannot mark a tool call, since any client can set a header.
 type mcpCallKey struct{}
 
-// mcpHandler serves the MCP Streamable HTTP endpoint (JSON-RPC 2.0 over POST
-// /mcp) using Jidoka's bearer tokens. api is the handler of the Connect API: a
-// tool runs the procedure it is generated from through it, so it meets the same
-// access check, handler and audit as a call to /api.
 func (s *Server) mcpHandler(api http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := bearerToken(r)
@@ -178,7 +172,6 @@ func (s *Server) dispatchMCPRaw(api http.Handler, r *http.Request, raw []byte) (
 	if request.JSONRPC != "2.0" || request.Method == "" {
 		return jsonRPCErrorResponse(request.ID, jsonRPCInvalidRequest, "jsonrpc must be \"2.0\" and method is required"), true
 	}
-	// JSON-RPC notifications omit "id" and receive no response body.
 	if request.ID == nil {
 		return jsonRPCResponse{}, false
 	}
@@ -243,8 +236,6 @@ func (s *Server) dispatchMCPRequest(api http.Handler, r *http.Request, request j
 	}
 }
 
-// The response is the tool's text. A failure of any kind is a tool error that
-// says what it was, so the caller can read it and try again.
 func callMCPTool(api http.Handler, r *http.Request, tool jidokav1mcp.Tool, arguments json.RawMessage) mcpCallResult {
 	method, err := procedureMethod(tool.Procedure)
 	if err != nil {
@@ -265,8 +256,7 @@ func callMCPTool(api http.Handler, r *http.Request, tool jidokav1mcp.Tool, argum
 		return mcpToolError(err.Error())
 	}
 
-	// Only what the call needs comes along: who is calling, and from where. No
-	// cookie does, so a call is always the bearer token's.
+	// No cookie comes along, so a call always uses the bearer token.
 	call, err := http.NewRequestWithContext(context.WithValue(r.Context(), mcpCallKey{}, true), http.MethodPost, "/api"+tool.Procedure, bytes.NewReader(body))
 	if err != nil {
 		return mcpToolError(err.Error())
@@ -300,7 +290,6 @@ func callMCPTool(api http.Handler, r *http.Request, tool jidokav1mcp.Tool, argum
 	return mcpCallResult{Content: []mcpContent{{Type: "text", Text: text.String()}}}
 }
 
-// procedure is a path such as /jidoka.v1.JobService/GetJob.
 func procedureMethod(procedure string) (protoreflect.MethodDescriptor, error) {
 	service, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
 	descriptor, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(service + "." + method))
@@ -321,9 +310,6 @@ func newMessage(descriptor protoreflect.MessageDescriptor) (protoreflect.ProtoMe
 	return kind.New().Interface(), nil
 }
 
-// connectErrorText is a refusal of a Connect call as one line, such as
-// "not_found: job not found". It is the code and message of the Connect error
-// body, or the status when the body is not one.
 func connectErrorText(status int, body []byte) string {
 	var failure struct {
 		Code    string `json:"code"`

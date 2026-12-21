@@ -47,10 +47,6 @@ function buildOAuthStartURL(startUrl: string | undefined, hash: string): string 
 
 type SignInProps = {
   authStatus?: Pick<GetAuthStatusResponse, "methods">;
-  // Why the control plane refuses the person the proxy in front named. While
-  // the proxy names someone, only that person can be signed in, so a token
-  // would not help and its form is hidden. GitHub stays, since accepting an
-  // invite with it can make them a member.
   proxyRefusal?: string;
   error?: string;
   onRetry?: () => unknown;
@@ -62,9 +58,7 @@ export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error:
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
   const [showingBootError, setShowingBootError] = useState(() => !parseHashError(window.location.hash) && Boolean(initialError));
   const [retrying, setRetrying] = useState(false);
-  // Both calls take a secret the person holds, and answer to it: an invite
-  // that is no good, or a token that is no good, is a refusal to sign in, which
-  // here is the answer and not a sign-out.
+  // A secret that is no good is a refusal to sign in, not a sign-out.
   const prepare = useMutation(IdentityService.method.prepareInvite, { meta: answersSignedOut });
   const signIn = useMutation(IdentityService.method.signIn, { meta: answersSignedOut });
   const invite = prepare.data;
@@ -185,8 +179,6 @@ function InviteSkeleton() {
   </PanelSection>;
 }
 
-// The control plane answers, but has every way in turned off, so only its config can
-// let anyone in.
 function NoMethod() {
   return <PanelSection>
     <p className="text-base font-medium text-text-primary">No way to sign in is turned on</p>

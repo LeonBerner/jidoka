@@ -3,8 +3,6 @@ import { jobHref } from "../routes";
 
 const jobIdPattern = /\b(j_[0-9a-f]+)\b/g;
 
-// LinkedMessage links each job ID in a server error, so a refusal that names
-// another job leads to it.
 export function LinkedMessage({ text }: { text: string }) {
   const parts = text.split(jobIdPattern);
   // split with one capture group puts the IDs at the odd positions.

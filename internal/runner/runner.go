@@ -23,10 +23,7 @@ import (
 const (
 	outputChunkBytes = 32 << 10
 	outputDrainGrace = time.Second
-	// stopGrace is how long a step has to exit after SIGTERM, on a timeout or
-	// when it goes quiet, before it is killed. A step can use it to write
-	// usage.json or clean up.
-	stopGrace = 5 * time.Second
+	stopGrace        = 5 * time.Second
 )
 
 type State string
@@ -43,13 +40,10 @@ type Command struct {
 	Name    string
 	Args    []string
 	Timeout time.Duration
-	// IdleTimeout stops the process once it has printed nothing for this
-	// long. Zero means no idle limit.
+	// Zero means no idle limit.
 	IdleTimeout time.Duration
 }
 
-// Sandbox confines a process: it rewrites the command that starts it, for
-// example to run it under macOS Seatbelt.
 type Sandbox interface {
 	Wrap(command []string) []string
 	// Watch records what the sandbox denies from now until stop. stop(true)
@@ -59,8 +53,7 @@ type Sandbox interface {
 }
 
 type Options struct {
-	Environment []string
-	// Prompt is written to the process's stdin.
+	Environment   []string
 	Prompt        string
 	RunID         string
 	Command       Command
@@ -68,23 +61,13 @@ type Options struct {
 	DataDirectory string
 	Stdout        io.Writer
 	Stderr        io.Writer
-	// Sandbox, when set, confines the process and everything it starts.
-	Sandbox Sandbox
-	// User, when set, is the OS user the process runs as. Nil is the
-	// runner's own user.
-	User *syscall.Credential
-	// ExtraFiles are open to the process from descriptor 3 on.
-	ExtraFiles []*os.File
-	// Secrets are values the process's output never shows, in the event log
-	// or in Stdout and Stderr. Tokens of a known shape are masked as well.
-	Secrets []string
+	Sandbox       Sandbox
+	User          *syscall.Credential
+	ExtraFiles    []*os.File
+	Secrets       []string
 
-	// Owners, when set, records the process's owner marker before it starts,
-	// so a runner that starts after this one crashed can stop what it left.
 	Owners *OwnerRecord
 
-	// log is the open event log of a run with steps. Execute appends to it
-	// and leaves it open, so every step writes to one file.
 	log *eventLog
 }
 
@@ -127,9 +110,6 @@ func (err *RuntimeError) Unwrap() error { return err.Cause }
 
 type processCleanupError struct{ error }
 
-// processOwner names the processes of one step. Each process the step starts
-// inherits marker as JIDOKA_PROCESS_OWNER, and runs as user, or as the
-// runner's own user when user is nil.
 type processOwner struct {
 	marker string
 	user   *syscall.Credential
@@ -140,8 +120,6 @@ type processWait struct {
 	err   error
 }
 
-// Execute starts one process in a directory, sends it the prompt on stdin,
-// records its output and stops its whole process tree on timeout or cancel.
 func Execute(ctx context.Context, options Options) (result Result, returnErr error) {
 	if options.Stdout == nil || options.Stderr == nil {
 		return Result{}, errors.New("stdout and stderr are required")
@@ -249,9 +227,6 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 				stopWatch(false)
 			}
 		}()
-		// explainDenials appends what the sandbox denied a process that
-		// failed to its recorded output, after everything the process wrote.
-		// The live stream keeps the process's own last line for its error.
 		explainDenials = func(state State) {
 			explain := state == StateFailed || state == StateTimedOut
 			if denied := stopWatch(explain); denied != "" {
@@ -324,8 +299,6 @@ func supervise(ctx context.Context, process *os.Process, owner processOwner, tim
 	setOutputDeadline(timeoutAt, outputWriters...)
 	inputDone := false
 	var inputErr error
-	// abort stops the process immediately, releases every pipe, and returns the
-	// process result so callers can decide how to report the failure.
 	abort := func() processWait {
 		setOutputDeadline(time.Now(), outputWriters...)
 		cleanupErr := terminateProcessTree(process, owner)
@@ -337,10 +310,8 @@ func supervise(ctx context.Context, process *os.Process, owner processOwner, tim
 		}
 		return waited
 	}
-	// stop asks the process group to exit with SIGTERM, gives the whole group
-	// stopGrace, and then stops whatever is left as abort does. A shell can exit
-	// at once while its child is still cleaning up, so the grace lasts until the
-	// group is empty, not only until the shell exits.
+	// A shell can exit at once while its child still cleans up, so the grace lasts
+	// until the group is empty.
 	stop := func() processWait {
 		if signalProcessGroup(process, syscall.SIGTERM) == nil {
 			deadline := time.Now().Add(stopGrace)
@@ -452,10 +423,8 @@ func waitForStreams(done <-chan struct{}, closeStreams func(), grace time.Durati
 	}
 }
 
-// awaitAbortedStreams gives the output streams a bounded time to finish after
-// an abort. Closing the source pipes cannot interrupt a destination writer that
-// blocks inside Write and has no write deadline, so the run must not wait for
-// such a writer forever.
+// Closing the source pipes cannot interrupt a writer that blocks inside Write
+// without a write deadline. So the run must not wait for it forever.
 func awaitAbortedStreams(done <-chan struct{}) {
 	timer := time.NewTimer(outputDrainGrace)
 	defer timer.Stop()
@@ -698,7 +667,6 @@ func createDurableDirectory(path string) error {
 	return nil
 }
 
-// sanitizedEnvironment removes settings that would point Git at another repository.
 func sanitizedEnvironment(environ []string) []string {
 	clean := make([]string, 0, len(environ))
 	for _, entry := range environ {

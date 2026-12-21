@@ -3,11 +3,6 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { appStyles, scanned } from "./test-files";
 
-// The design system's tokens live in docs/design-system/tokens.css. These
-// tests hold every colour pair the system promises to WCAG AA, in both themes.
-// Hairlines, the hover ground and the status tints are translucent, so each is
-// laid over what it sits on, the way a browser blends it, before it is measured.
-
 const docs = readFileSync(join(import.meta.dirname, "../../../../docs/design-system/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const states = ["stopped", "attention", "running", "queued", "done", "cancelled"];
 const surfaces = ["sunken", "body", "surface", "overlay"];
@@ -23,7 +18,6 @@ function themes() {
   return { light: block(`:root, [data-theme="light"]`), dark: block(`[data-theme="dark"]`) };
 }
 
-// oklch reads oklch(L C H) or oklch(L C H / A) as linear sRGB and its alpha.
 function oklch(value: string) {
   const m = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/.exec(value);
   expect(m, `oklch(), got ${value}`).toBeTruthy();
@@ -44,8 +38,6 @@ function oklch(value: string) {
 const encode = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
-// over lays a colour on an opaque ground, both gamma-encoded sRGB, and gives
-// the opaque colour a person sees.
 function over(value: string, ground: number[]) {
   const { linear, alpha } = oklch(value);
   return linear.map((c, i) => encode(Math.min(1, Math.max(0, c))) * alpha + ground[i] * (1 - alpha));
@@ -53,8 +45,6 @@ function over(value: string, ground: number[]) {
 
 const white = [1, 1, 1];
 
-// grounds are what text and marks sit on: each surface, which must be opaque,
-// and the hover ground laid over each.
 function grounds(theme: Theme) {
   const flat = surfaces.map((surface) => {
     const token = `--color-background-${surface}`;
@@ -77,8 +67,6 @@ function contrast(x: number[], y: number[]) {
   return (a + 0.05) / (b + 0.05);
 }
 
-// atLeast checks fg, laid over ground, against the ground. It is soft, so one
-// run lists every pair that falls short.
 function atLeast(name: string, theme: Theme, fg: string, ground: { name: string; rgb: number[] }, ratio: number) {
   expect(theme[fg], `${name}: ${fg} is declared`).toBeTruthy();
   const got = contrast(over(theme[fg], ground.rgb), ground.rgb);
@@ -126,8 +114,6 @@ test("every ink passes AA on every ground, and controls and focus stand out", ()
   }
 });
 
-// declarations reads the custom properties in css from the first line that
-// starts with opener to the closing brace at its indent.
 function declarations(css: string, opener: string) {
   const start = css.indexOf(opener);
   expect(start, opener).not.toBe(-1);
@@ -146,10 +132,6 @@ test("the app's tokens are the design system's, in both themes", () => {
   expect(declarations(appStyles, "@media (prefers-color-scheme: dark) {")).toStrictEqual(declarations(docs, `[data-theme="dark"] {`));
 });
 
-// The token layer is styles.css, and every class is a Tailwind utility on its
-// tokens. A screen or primitive that writes its own colour or length has
-// stepped outside it. The few that must are named beside the rule, and each
-// must still need it.
 test("every screen and primitive draws from the tokens: no class of its own, colour literal, length or inline style", () => {
   expect(appStyles.replace(/\/\*[\s\S]*?\*\//g, ""), "styles.css styles no class: the old screens' blocks are gone").not.toMatch(/(?:^|[\s,{}])\.[a-z]/);
   const sources = scanned(import.meta.glob<string>(["./**/*.{ts,tsx}", "!./gen/**", "!./**/*.test.ts", "!./test-*.ts"], { query: "?raw", import: "default", eager: true }),

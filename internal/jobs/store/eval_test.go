@@ -54,14 +54,12 @@ func TestAnEvalJobKeepsItsSnapshotAndBaseCommit(t *testing.T) {
 	}
 	checkProjection(t, store, job.ID)
 
-	// Its runs fail and it tells nobody: no tracker row, no webhook row.
 	claim := claimRun(t, store, job)
 	completeRun(t, store, claim.Run.ID, jobs.Failed)
 	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
 		t.Fatalf("a failed eval job owes %+v, want nothing", rows)
 	}
 	checkProjection(t, store, job.ID)
-	// The job it replays, failing the same way, owes the webhook its notice.
 	claim = claimRun(t, store, original)
 	completeRun(t, store, claim.Run.ID, jobs.Failed)
 	if rows := deliveries(t, store, original.ID); len(rows) == 0 {

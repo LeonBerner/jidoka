@@ -11,10 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// A pipeline:<name> label chooses an assignment's pipeline when someone who
-// may start jobs put it on. The prefix matches in any case and the name is
-// trimmed. Labels that disagree, name nothing, or were put on by anyone else
-// choose none, and say why. With no such label the source's default runs.
 func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
 	rules := TrackerRules{DefaultPipeline: "default"}
 	may := func(user tracker.User) (bool, error) { return user.ID == "alice", nil }
@@ -53,8 +49,6 @@ func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
 	}
 }
 
-// The Poller tells an issue why its label starts nothing once each time it is handed over, and
-// tells nothing to one someone not allowed handed over.
 func TestThePollerRunsTheLabelledPipelineOrSaysOnceWhyNot(t *testing.T) {
 	p := newFakePolling(t)
 	region := "us-east-1"
@@ -115,8 +109,6 @@ func TestThePollerRunsTheLabelledPipelineOrSaysOnceWhyNot(t *testing.T) {
 		t.Fatalf("jobs = %+v, want spec on spec-and-build with its region", jobs)
 	}
 
-	// Edits after the handover, such as a comment or labels that now disagree on the issue
-	// whose job started, tell no one again.
 	p.now = p.now.Add(time.Minute)
 	for _, id := range []string{"spec", "unknown", "inputs", "conflict", "later", "outsider"} {
 		p.tracker.edit(id, func(issue *tracker.Assignment) { issue.UpdatedAt = p.now })

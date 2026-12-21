@@ -12,8 +12,9 @@ option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 // and how they are set up. Pipelines come from files in factory/pipelines/, so
 // the service reads them and reloads them after an edit.
 service PipelineService {
-  // ListPipelines returns every pipeline in the factory, the one a job runs
-  // when it names none, and the shipped factory files that are out of date. The
+  // ListPipelines returns every pipeline in the factory and the one that a job
+  // runs when it names none. It also returns the shipped factory files that are
+  // out of date. The
   // list is empty when the factory has no pipelines.
   rpc ListPipelines(ListPipelinesRequest) returns (ListPipelinesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -32,9 +33,9 @@ service PipelineService {
   // ListPipelines is where a person sees the result. It needs ACCESS_ADMIN,
   // because it also applies config.yaml.
   //
-  // A reload reaches only the process that answers it, so it fails with
+  // A reload reaches only the process that answers it. So it fails with
   // FAILED_PRECONDITION when the control plane runs as processes of separate
-  // roles: restart them to apply a change (ADR 0016).
+  // roles. Restart them to apply a change (ADR 0016).
   rpc Reload(ReloadRequest) returns (ReloadResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
@@ -54,7 +55,6 @@ service PipelineService {
   }
 }
 
-// ListPipelinesRequest has no fields.
 message ListPipelinesRequest {}
 
 // ListPipelinesResponse is the factory's pipelines.
@@ -108,7 +108,6 @@ message Pipeline {
 
 // PipelineInput is one input a pipeline asks a job for.
 message PipelineInput {
-  // name is the input's name.
   string name = 1;
   // description says what to put in it.
   string description = 2;
@@ -135,10 +134,10 @@ message PipelineTrigger {
   int32 max = 5;
 }
 
-// StepDefinition is a step as its pipeline file defines it: a command, an
-// approval gate or a trigger, with the agents it runs and the scripts it names.
+// StepDefinition is a step as its pipeline file defines it. A step is a
+// command, an approval gate or a trigger, with the agents it runs and the
+// scripts it names.
 message StepDefinition {
-  // name is the step's name.
   string name = 1;
   // run is the shell command the step runs, without its trailing newline. It is
   // empty for a gate or a trigger.
@@ -177,7 +176,6 @@ message StepGate {
 message StepScript {
   // path is the file's path, relative to the factory directory.
   string path = 1;
-  // content is the file's text.
   string content = 2;
 }
 
@@ -208,7 +206,6 @@ message FactoryUpdate {
   FactoryFileStatus status = 2;
 }
 
-// ReloadRequest has no fields.
 message ReloadRequest {}
 
 // ReloadResponse says what a reload applied and what it left.
@@ -227,7 +224,6 @@ message ReloadResponse {
   repeated string warnings = 4;
 }
 
-// GetFactoryChangesRequest has no fields.
 message GetFactoryChangesRequest {}
 
 // GetFactoryChangesResponse is how the factory directory differs from the live
@@ -240,17 +236,18 @@ message GetFactoryChangesResponse {
   string problem = 2;
   // pipelines names the candidate's pipelines the changes touch, sorted: the
   // ones whose jobs could run differently, and so the ones an eval replays. A
-  // pipeline is touched when it is new or its definition differs, when an agent
-  // or a script one of its steps uses differs, or, for a pipeline with an agent
-  // step, when a prompt, a skill or a project overlay differs. It is empty when
-  // the changes touch none, such as a change to automations alone, and when
-  // the files do not load.
+  // change touches a pipeline when the pipeline is new or its definition
+  // differs. It also touches it when an agent or a script that one of its steps
+  // uses differs. For a pipeline with an agent step, a change to a prompt, a
+  // skill or a project overlay touches it too. It is empty when the changes
+  // touch none, such as a change to automations alone, and when the files do
+  // not load.
   repeated string pipelines = 3;
   // candidate names the candidate's snapshot, as an eval of it is named. It is
   // empty when the files do not load.
   string candidate = 4;
   // restart_to_apply says the control plane runs as processes of separate
-  // roles, each with the factory it loaded, so a reload, or an eval of the
+  // roles, each with the factory it loaded. So a reload, or an eval of the
   // factory directory, would reach only the process that answers. Restart the
   // processes to apply the changes.
   bool restart_to_apply = 5;

@@ -30,8 +30,7 @@ type Access struct {
 	// Private is set for an internal repository too.
 	Private   bool
 	Protected bool
-	// An admin can change settings, and so get around branch protection.
-	Admin bool
+	Admin     bool
 }
 
 func (c *Client) RepositoryAccess(ctx context.Context, repository string) (Access, error) {

@@ -19,8 +19,6 @@ func jobIDs(listed []Job) []string {
 	return ids
 }
 
-// An eval is as new as its first eval job, so a job added to an old eval later
-// does not move it up.
 func TestEvalsListTheNewestFirstAndTheirJobsOldestFirst(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
@@ -55,9 +53,6 @@ func TestEvalsListTheNewestFirstAndTheirJobsOldestFirst(t *testing.T) {
 	}
 }
 
-// An eval replays work that is over: a job of the pipelines it names that is
-// done, has a pull request ready or failed. A cancelled or working job, a job of
-// another pipeline and an eval job are left out.
 func TestFinishedJobsOfListsTheJobsAnEvalMayReplayNewestFirst(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
@@ -107,9 +102,6 @@ func TestFinishedJobsOfListsTheJobsAnEvalMayReplayNewestFirst(t *testing.T) {
 	}
 }
 
-// A job's first turn ends when it first leaves working and waiting. PR Steward
-// running it again later starts a second turn, whose runs and merge gate are
-// not the first's.
 func TestFirstTurnsEndWhereEachJobFirstLeftWorkingAndWaiting(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

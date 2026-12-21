@@ -107,8 +107,6 @@ func TestNewRejectsAStepThatCouldOutliveAnAppToken(t *testing.T) {
 	}
 }
 
-// A local runner takes a new token before each step, so a run may last longer
-// than one token when no single step can.
 func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
 	long := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Timeout: 3 * time.Hour, Steps: []runnerv1.Step{
 		{Name: "work", Run: "true", TimeoutMillis: time.Hour.Milliseconds()},
@@ -117,7 +115,6 @@ func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
 	if _, err := New(appConfig(t, "4h"), Stores{Workflows: workflowsPath(t)}, long, "v", io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	// A step timeout past the end of the run is cut to the run.
 	short := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Timeout: 50 * time.Minute, Steps: []runnerv1.Step{{Name: "work", Run: "true", TimeoutMillis: (2 * time.Hour).Milliseconds()}}}}}
 	if _, err := New(appConfig(t, ""), Stores{Workflows: workflowsPath(t)}, short, "v", io.Discard); err != nil {
 		t.Fatal(err)

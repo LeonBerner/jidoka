@@ -1,10 +1,6 @@
-// Layout promises a screenshot shows but does not name, asserted on the
-// rendered page so a refactor that keeps them passes and a regression fails.
 import { expect, test } from "@playwright/test";
 import { open, settled, viewports } from "./app.js";
 
-// The nav's pages, in order, with the address each opens and the last step of
-// the trail to it. Settings opens its first page.
 const nav = [
   ["Home", "#/home", "Home"],
   ["Jobs", "#/jobs", "Jobs"],
@@ -316,7 +312,6 @@ test.describe("desktop", () => {
     await page.setViewportSize({ width: 1920, height: 900 });
     for (const [hash, capped] of [["#/home", true], ["#/insights", true], ["#/pipelines", true], ["#/pipelines/default", true], ["#/agents", true], ["#/evals", true], ["#/jobs", false]]) {
       await open(page, hash);
-      // The inside of the panel, within its hairline.
       const main = await page.locator(".app-main").evaluate(element => {
         const left = element.getBoundingClientRect().left + element.clientLeft;
         return { left, right: left + element.clientWidth, width: element.clientWidth };
@@ -367,8 +362,6 @@ test.describe("loading", () => {
 });
 
 test.describe("figures", () => {
-  // drawing is the figure's SVG as it stands, after moving the pointer across
-  // it, so two readings differ only if the figure moved.
   async function drawing(page, figure) {
     const { x, y, width, height } = await figure.boundingBox();
     for (const [fx, fy] of [[0.2, 0.8], [0.5, 0.5], [0.8, 0.2]]) await page.mouse.move(x + width * fx, y + height * fy, { steps: 4 });

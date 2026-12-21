@@ -37,15 +37,12 @@ func TestBinaryInitWritesConfiguration(t *testing.T) {
 	}
 }
 
-// Every process of the user could otherwise read the runner's secrets: on macOS
-// a sandboxed step can, whatever its profile says.
 func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
 	binary := buildBinary(t)
 	directory := t.TempDir()
 	if err := os.WriteFile(filepath.Join(directory, "runner.token"), []byte("token"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Nothing answers at the control plane, so the runner keeps trying.
 	body := "control_plane: http://127.0.0.1:1\ntoken_file: runner.token\ndata_directory: data\ncredentials:\n  - name: HIDDEN_KEY\n    hosts: [api.example.test]\n"
 	if err := os.WriteFile(filepath.Join(directory, "runner.yaml"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -60,7 +57,7 @@ func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = command.Process.Kill(); _ = command.Wait() }()
-	// It says this only once it has read HIDDEN_KEY.
+	// It says this only after it reads HIDDEN_KEY.
 	lines := bufio.NewScanner(stderr)
 	for !strings.Contains(lines.Text(), "runner connecting") {
 		if !lines.Scan() {

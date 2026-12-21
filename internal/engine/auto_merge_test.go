@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// autoMerging gives every project the same setting.
 func autoMerging(on bool) func(context.Context, string) (bool, error) {
 	return func(context.Context, string) (bool, error) { return on, nil }
 }
@@ -26,7 +25,6 @@ func TestARunIsToldWhetherItsOwnProjectAutoMergesWhenItGoesOut(t *testing.T) {
 		newJob(t, e, jobstore.NewJob{Repo: repo, Source: "api:" + repo})
 	}
 	queueRuns(t, e)
-	// The setting changes after the runs were queued.
 	merging["owner/other"] = true
 	for range 2 {
 		run := assignRun(t, e)

@@ -13,13 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// commentWriter says whom a comment on a pull request of repo counts as. A
-// person counts when they could start a job there, as access.Checker says. A bot
-// counts when review_bots lists its login. Jidoka's own account never counts,
-// and nor does anyone else.
-//
-// Most comments ask Jidoka for nothing, so only one that gives jobID's job a
-// command is refused in the audit log.
 func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
 	st := s.state()
 	handle, bots := st.config.CommentAccounts(repo.Host)

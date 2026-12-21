@@ -4,8 +4,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// The cases of trigger steps, which run only for a runner that runs them.
-
 func (c *check) startTriggers() {
 	c.Helper()
 	if !c.triggers {

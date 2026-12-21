@@ -15,24 +15,18 @@ import (
 
 const LinearTokenEndpoint = "https://api.linear.app/oauth/token"
 
-// linearScope is what the Jidoka app asks for: it reads issues and writes
-// their states and comments, and app:assignable and app:mentionable let people
-// delegate or assign issues to it. Without those two, Linear refuses to give
-// the app an issue.
+// Without app:assignable and app:mentionable, Linear refuses to give the app an issue.
 const linearScope = "read,write,app:assignable,app:mentionable"
 
 // maxRenewMargin is how long before a token expires Jidoka gets a new one.
 // A short-lived token is renewed at half its life instead.
 const maxRenewMargin = time.Hour
 
-// LinearCredentials gets the Jidoka app's Linear access token with the
-// client_credentials grant. Tokens are held in memory only.
 type LinearCredentials struct {
 	ClientID     string
 	ClientSecret string
-	// Endpoint defaults to LinearTokenEndpoint.
-	Endpoint string
-	Client   *http.Client
+	Endpoint     string
+	Client       *http.Client
 
 	now     func() time.Time
 	mu      sync.Mutex
@@ -49,9 +43,8 @@ func (c *LinearCredentials) Token(ctx context.Context) (string, error) {
 	return c.fetch(ctx)
 }
 
-// Renew fetches a new token in place of stale, the one Linear turned down. If
-// another caller has already replaced stale, its token is used instead, so one
-// rejection fetches one token.
+// If another caller has already replaced stale, Renew uses its token, so one rejection fetches one
+// token.
 func (c *LinearCredentials) Renew(ctx context.Context, stale string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

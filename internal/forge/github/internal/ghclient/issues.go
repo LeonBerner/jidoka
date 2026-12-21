@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// IssueTextChangedAt reads when an issue's body or title last changed, whichever
-// is later. It is zero when neither did since the issue was opened.
 func (c *Client) IssueTextChangedAt(ctx context.Context, repository string, number int) (time.Time, error) {
 	const operation = "read when the issue changed"
 	query := fmt.Sprintf("query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issue(number: %d) { lastEditedAt timelineItems(last: 1, itemTypes: [RENAMED_TITLE_EVENT]) { nodes { ... on RenamedTitleEvent { createdAt } } } } } }", number)

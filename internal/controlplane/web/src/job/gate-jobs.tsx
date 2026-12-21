@@ -35,8 +35,6 @@ function Later({ title, jobs, path }: { title: string; jobs: PlannedJob[]; path:
   </div>;
 }
 
-// GateJobs shows the jobs each trigger step after the gate would start, from the
-// file as it stood when the run paused, so a person approves what will start.
 export function GateJobs({ triggers }: { triggers: GateTrigger[] }) {
   if (!triggers.length) return null;
   return <div data-gate-jobs className="flex min-w-0 flex-col gap-4">

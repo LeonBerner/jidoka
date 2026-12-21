@@ -15,9 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-// Host is a forge adapter under test, working on Repo as the account jidoka,
-// and the fake that stands in for its server. Its other methods seed the fake
-// and read it back, and fail the test rather than return an error.
 type Host interface {
 	Forge() forge.Forge
 	Step() forge.Step
@@ -28,15 +25,12 @@ type Host interface {
 	// repository.
 	AddPull(head string, state forge.PRState, fork bool) int
 	Discuss(number int, reviews []Review, comments []forge.ReviewComment)
-	// SetCommits sets a pull request's commits, which the forge links.
 	SetCommits(number int, commits ...forge.Commit)
 	// FailCheck gives a pull request's head a failed CI job with that log.
 	FailCheck(number int, log string) forge.Check
-	// Reran lists the links of the checks the forge was asked to run again.
 	Reran() []string
 	AddAccount(login string) string
 	RenameAccount(id, login string)
-	// SetPermission sets what the account with an ID may do on Repo.
 	SetPermission(id string, permission forge.Permission)
 	RefuseBranchDeletion(refusal string)
 	// FailLookups makes every lookup fail from now on, as a forge's gateway does.
@@ -52,13 +46,10 @@ type Host interface {
 	// RefuseAssignees makes the forge leave out whom a pull request would be
 	// assigned to, as it does an account that cannot be.
 	RefuseAssignees()
-	// NoReply is the no-reply address the forge gives an account.
 	NoReply(id, login string) string
 	RepoLabels() []forge.Label
 }
 
-// Review is a review on a pull request with its comments on lines of the diff,
-// submitted at At. A pending one is a draft only its author sees.
 type Review struct {
 	Login   string
 	Bot     bool
@@ -69,10 +60,8 @@ type Review struct {
 	Lines   []forge.ReviewComment
 }
 
-// bot is the account the adapter works as. A forge with bot accounts makes it one.
 const bot = "jidoka"
 
-// Contract runs each case as a subtest of t on a fresh Host.
 func Contract(t *testing.T, newHost func(t *testing.T) Host) {
 	t.Helper()
 	for _, each := range cases {
@@ -103,8 +92,6 @@ var cases = []struct {
 	{"StepClonesTheRepository", stepClones},
 }
 
-// Closing again finds both done, and a merged pull request and a fork's
-// branch are left alone.
 func closeOnce(t *testing.T, h Host) {
 	ctx, repo := t.Context(), h.Repo()
 	open := h.AddPull("jidoka/j_1", forge.PROpen, false)
@@ -150,8 +137,6 @@ func checkOutput(t *testing.T, h Host) {
 	}
 }
 
-// A forge that can run its own check again does; one that cannot says so and
-// asks for nothing. Nothing can run a check the forge does not run itself.
 func rerunCheck(t *testing.T, h Host) {
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
 	check := h.FailCheck(number, "--- FAIL: TestAdd\n")
@@ -174,8 +159,6 @@ func rerunCheck(t *testing.T, h Host) {
 	}
 }
 
-// A merge of the base into the branch has the old head and the base's head
-// as its parents, and only the base's commits are on the base.
 func parentsAndOnBase(t *testing.T, h Host) {
 	remote, work := newRemote(t)
 	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
@@ -206,8 +189,6 @@ func parentsAndOnBase(t *testing.T, h Host) {
 	}
 }
 
-// A path with no file is left out of Blobs or is ErrNoFile, and a ref that
-// names no commit is not found.
 func blobsAndFile(t *testing.T, h Host) {
 	remote, work := newRemote(t)
 	commit := func(files map[string]string) string {
@@ -269,10 +250,6 @@ func blobsAndFile(t *testing.T, h Host) {
 	}
 }
 
-// Each text has its author and whether a bot wrote it, its place, the state of
-// its review, and an ID and a link of its own. A comment on the diff written
-// in a draft is posted with its review. A draft and a review with no text are
-// left out.
 func reviewComments(t *testing.T, h Host) {
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
 	at := func(minute int) time.Time { return time.Date(2026, 11, 20, 10, minute, 0, 0, time.UTC) }
@@ -326,7 +303,6 @@ func reviewComments(t *testing.T, h Host) {
 	}
 }
 
-// A commit's author is none when the forge matched no account to it.
 func pullCommits(t *testing.T, h Host) {
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
 	at := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
@@ -347,8 +323,6 @@ func pullCommits(t *testing.T, h Host) {
 	}
 }
 
-// Account finds a login in any case. After a rename the old login finds
-// nothing and AccountByID finds the new one.
 func accountRename(t *testing.T, h Host) {
 	ctx, f := t.Context(), h.Forge()
 	id := h.AddAccount("octocat")
@@ -366,7 +340,6 @@ func accountRename(t *testing.T, h Host) {
 		t.Fatalf("AccountByID of no account = %v, want ErrNoAccount", err)
 	}
 
-	// An outage is never taken for an account that is gone.
 	h.FailLookups()
 	if _, err := f.Account(ctx, "octo-renamed"); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
 		t.Fatalf("Account while the forge fails = %v (%s), want a transient failure", err, forge.KindOf(err))
@@ -374,8 +347,6 @@ func accountRename(t *testing.T, h Host) {
 	if _, err := f.AccountByID(ctx, id); errors.Is(err, forge.ErrNoAccount) || !forge.IsTransient(err) {
 		t.Fatalf("AccountByID while the forge fails = %v (%s), want a transient failure", err, forge.KindOf(err))
 	}
-	// A login or ID that would change the path asked for names no account,
-	// without asking the forge, which now fails.
 	if _, err := f.Account(ctx, "../repos/owner/repo"); !errors.Is(err, forge.ErrNoAccount) {
 		t.Fatalf("Account of a path = %v, want ErrNoAccount without asking the forge", err)
 	}
@@ -384,8 +355,6 @@ func accountRename(t *testing.T, h Host) {
 	}
 }
 
-// Permission reads each level, follows a rename, and never gives an account
-// what the next owner of its login has. An outage is an error, not none.
 func permissions(t *testing.T, h Host) {
 	ctx, f := t.Context(), h.Forge()
 	want := func(id, login string, want forge.Permission) {
@@ -440,8 +409,6 @@ func reads(t *testing.T, h Host) {
 	}
 }
 
-// The login linked to the account may be an old one, which someone else has
-// now.
 func credit(t *testing.T, h Host) {
 	ctx, f := t.Context(), h.Forge()
 	id := h.AddAccount("Octocat")
@@ -522,7 +489,6 @@ func prURL(t *testing.T, h Host) {
 	}
 }
 
-// EditPR keeps the base when it is given none.
 func stepEdits(t *testing.T, h Host) {
 	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
 	for _, edit := range []struct{ change, want forge.PRChange }{
@@ -564,7 +530,6 @@ func newRemote(t *testing.T) (remote, work string) {
 	return remote, work
 }
 
-// Git runs without the user's config.
 func Git(t *testing.T, directory string, args ...string) string {
 	t.Helper()
 	command := exec.Command("git", args...)

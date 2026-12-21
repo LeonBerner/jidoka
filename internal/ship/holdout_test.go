@@ -15,12 +15,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// holdoutOrigin makes a remote whose main has calc.txt broken and the test
-// old.test.sh, and pull request 7, which started from main's commit then: it
-// fixes calc.txt, adds calc.test.sh and testdata/want.txt, which check the
-// fix, removes old.test.sh, and then merges main, where another pull request
-// had added other.test.sh, which fails. It returns the remote and the commit
-// the pull request started from.
 func holdoutOrigin(t *testing.T) (string, string) {
 	t.Helper()
 	origin := filepath.Join(t.TempDir(), "origin.git")
@@ -67,8 +61,6 @@ func evalWorkspace(t *testing.T, origin, base string, work func(directory string
 	return directory
 }
 
-// holdoutIn also fails the test when holdout.json does not say what Holdout
-// returned. The command runs calc.test.sh when it is in place.
 func holdoutIn(t *testing.T, directory, base string, number int) (runnerv1.Holdout, []string, string, error) {
 	t.Helper()
 	control := t.TempDir()
@@ -174,7 +166,6 @@ func TestAHoldoutThatCannotBeFetchedRecordsNothing(t *testing.T) {
 	}
 }
 
-// Rust keeps tests beside the code, so there the copy would carry a fix.
 func TestATestFileIsOneTableForTheTripwireAndTheHeldOutTests(t *testing.T) {
 	for _, test := range []struct {
 		path              string

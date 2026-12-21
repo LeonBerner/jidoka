@@ -10,65 +10,42 @@ import (
 type Permission string
 
 const (
-	// PermissionNone is also what an account the forge does not have gets.
 	PermissionNone Permission = "none"
 	// PermissionRead is what every account has on a public repository, so it
 	// never means the account was given anything.
-	PermissionRead Permission = "read"
-	// PermissionWrite is also an admin's and the owner's.
+	PermissionRead  Permission = "read"
 	PermissionWrite Permission = "write"
 )
 
 const (
-	// maxPermissionAge is the longest an answer stands without being read
-	// again whole.
 	maxPermissionAge = 5 * time.Minute
 	// maxNoneAge is how long PermissionNone stands, so someone who was just
 	// given access is not kept out.
-	maxNoneAge = 5 * time.Second
-	// readFresh is how long Reads goes by an answer, a no too, which bounds
-	// what reading costs: one question an hour for each account and private
-	// repository.
-	readFresh = time.Hour
-	// maxReadAge is how long Reads goes by an answer while the forge gives no
-	// new one.
-	maxReadAge = 2 * time.Hour
-	// readRetry is how long Reads waits before it asks a failing forge again.
-	readRetry = time.Minute
-	// readTimeout is how long Reads waits for one answer.
+	maxNoneAge  = 5 * time.Second
+	readFresh   = time.Hour
+	maxReadAge  = 2 * time.Hour
+	readRetry   = time.Minute
 	readTimeout = 10 * time.Second
 )
 
 type PermissionAnswer struct {
 	Permission Permission
 	Login      string
-	// ETag lets the next question ask only whether the answer changed. It is
-	// empty when the forge gives none.
-	ETag string
+	ETag       string
 	// Unchanged means the answer the ETag came with still stands, and the
 	// other fields are empty.
 	Unchanged bool
 }
 
-// Permissions answers Forge.Permission for an adapter and remembers answers
-// for a short while. Create it once for each Forge.
+// Create one Permissions for each Forge.
 type Permissions struct {
-	// Ask reads the permission of the account with account.ID, whatever its
-	// login is now. etag is empty, or one Ask gave.
-	Ask func(ctx context.Context, repo RepoRef, account Account, etag string) (PermissionAnswer, error)
-	// Public reports whether anyone may read repo.
-	Public func(ctx context.Context, repo RepoRef) (bool, error)
-	// Exists reports whether the forge has the account with that ID, asked with
-	// the credentials for repo.
-	Exists func(ctx context.Context, repo RepoRef, id string) (bool, error)
-	// ReadsPrivate reports whether account may read repo, which is not public.
-	// Nil asks Ask, with the ETag of its last answer.
+	// Ask asks about the account with account.ID, whatever its login is now.
+	Ask          func(ctx context.Context, repo RepoRef, account Account, etag string) (PermissionAnswer, error)
+	Public       func(ctx context.Context, repo RepoRef) (bool, error)
+	Exists       func(ctx context.Context, repo RepoRef, id string) (bool, error)
 	ReadsPrivate func(ctx context.Context, repo RepoRef, account Account) (bool, error)
-	// Fresh is how long an answer stands before the forge is asked again, at
-	// most maxPermissionAge.
-	Fresh time.Duration
-	// Now is the clock, time.Now when nil.
-	Now func() time.Time
+	Fresh        time.Duration
+	Now          func() time.Time
 
 	mu    sync.Mutex
 	known map[string]knownPermission
@@ -77,14 +54,12 @@ type Permissions struct {
 }
 
 type knownPermission struct {
-	answer PermissionAnswer
-	// read is when the forge gave the whole answer, and checked when it last
-	// did, or said that it had not changed.
+	answer        PermissionAnswer
 	read, checked time.Time
 }
 
-// Of is account's permission on repo. An answer is at most Fresh old, and an
-// error means the forge gave none: an older one is never used in its place.
+// An error means the forge gave no answer. An older answer is never used in
+// its place.
 func (p *Permissions) Of(ctx context.Context, repo RepoRef, account Account) (Permission, error) {
 	if !ValidAccountID(account.ID) {
 		return PermissionNone, nil
@@ -112,8 +87,6 @@ func (p *Permissions) Of(ctx context.Context, repo RepoRef, account Account) (Pe
 	return may, err
 }
 
-// ask asks the forge, with known's ETag when etag is set, and remembers the
-// answer.
 func (p *Permissions) ask(ctx context.Context, repo RepoRef, account Account, key string, known knownPermission, etag string, asked time.Time) (Permission, error) {
 	answer, err := p.Ask(ctx, repo, account, etag)
 	if err != nil {
@@ -140,12 +113,6 @@ func (p *Permissions) now() time.Time {
 	return time.Now()
 }
 
-// Reads reports whether account may read repo, by an answer at most readFresh
-// old. While the forge cannot answer, the last one stands until it is
-// maxReadAge old. An error means there is none to go by.
-//
-// Anyone the forge has may read a public repository, so it asks about each
-// account only on a private one.
 func (p *Permissions) Reads(ctx context.Context, repo RepoRef, account Account) (bool, error) {
 	if !ValidAccountID(account.ID) {
 		return false, nil

@@ -40,13 +40,10 @@ func TestOnlyMaxLookersOfOneKindLookAtOnce(t *testing.T) {
 		t.Fatal("lookers of one kind kept a runner of another from looking")
 	}
 
-	// A looker whose runner still has a free slot looks again on its next
-	// wake, so it nudges no one.
 	l.leave(looking[0], false)
 	if nudged(kept) {
 		t.Fatal("a looker whose runner has a free slot nudged a kept stream")
 	}
-	// One whose runner is full leaves a run that may wait to a kept stream.
 	l.leave(looking[1], true)
 	if !nudged(kept) {
 		t.Fatal("a looker whose runner is full nudged no kept stream")
@@ -99,9 +96,6 @@ func TestARunnersKindIsWhatDecidesTheRunsItMayTake(t *testing.T) {
 	}
 }
 
-// More runners of one kind wait than may look at once. Each has one free slot,
-// so each looker's runner is full once it takes a run, and the runs queued
-// after still reach every runner before the backstop would look.
 func TestEveryWaitingRunnerGetsARunThoughOnlySomeLookAtOnce(t *testing.T) {
 	f := newFixture(t)
 	var streams []*testStream
@@ -128,8 +122,6 @@ func TestEveryWaitingRunnerGetsARunThoughOnlySomeLookAtOnce(t *testing.T) {
 	}
 }
 
-// A runner with several free slots gets a run for each, claimed at once, and
-// no more.
 func TestAStreamClaimsARunForEachWaitingReadyAtOnce(t *testing.T) {
 	f := newFixture(t)
 	jobs := map[string]bool{}

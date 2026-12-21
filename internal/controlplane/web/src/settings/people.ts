@@ -1,5 +1,3 @@
-// What Team and My account show for people. Pure, so the tests read it without
-// a page.
 import { AuthMethod, UserRole, type ForgeAccount, type GetMeResponse, type Profile } from "../gen/jidoka/v1/identity_pb";
 import type { Invite, Member } from "../gen/jidoka/v1/team_pb";
 
@@ -9,7 +7,6 @@ export const roles: [UserRole, string][] = [
   [UserRole.VIEWER, "Viewer"],
 ];
 
-// displayRole is empty for a role the control plane left unset.
 export function displayRole(role: UserRole | undefined): string {
   return roles.find(([value]) => value === role)?.[1] ?? "";
 }
@@ -24,12 +21,10 @@ export function teamLine(members: Pick<Member, "disabledAt">[] = [], invites: un
   return parts.join(", ");
 }
 
-// signedInProfile is undefined for a browser signed in with a token.
 export function signedInProfile(me: GetMeResponse | undefined): Profile | undefined {
   return me?.identity.case === "user" ? me.identity.value : undefined;
 }
 
-// signedInToken is empty for a browser signed in with a GitHub account.
 export function signedInToken(me: GetMeResponse | undefined): string {
   return me?.identity.case === "tokenName" ? me.identity.value : "";
 }
@@ -46,18 +41,14 @@ export function memberName(member: Pick<Member, "name" | "githubLogin" | "id">):
   return member.name || member.githubLogin || member.id;
 }
 
-// A person signs in with their github.com account, so only signing in sets it.
 export const githubHost = "github.com";
 
 export function forgeName(host: string): string {
   return host === githubHost ? "GitHub" : host;
 }
 
-// A line without a login is a forge an admin may link the member on.
 export type AccountLine = { host: string; login?: string };
 
-// GitHub's account, which a member signs in with, comes first, then by host
-// each account they have and each forge in linkable where they have none.
 export function accountLines(accounts: Pick<ForgeAccount, "host" | "login">[], linkable: string[]): AccountLine[] {
   const lines: AccountLine[] = accounts.map(({ host, login }) => ({ host, login }));
   for (const host of linkable) if (!accounts.some(account => account.host === host)) lines.push({ host });
@@ -65,9 +56,6 @@ export function accountLines(accounts: Pick<ForgeAccount, "host" | "login">[], l
   return lines.sort((a, b) => rank(a) - rank(b) || a.host.localeCompare(b.host));
 }
 
-// Team needs a column for forge accounts when an admin may link one, or someone
-// has one besides GitHub's. A team on GitHub alone sees each login under the
-// member's name.
 export function showsAccounts(members: Pick<Member, "accounts">[], linkable: string[]): boolean {
   return linkable.length > 0 || members.some(member => member.accounts.some(account => account.host !== githubHost));
 }
@@ -95,9 +83,6 @@ const systems: [RegExp, string][] = [
   [/Linux/, "Linux"],
 ];
 
-// deviceName says a browser's User-Agent in words: "Chrome on macOS". Anything
-// that is not a browser's User-Agent (a CLI, a name already readable) is shown
-// as it is.
 export function deviceName(userAgent = ""): string {
   const agent = userAgent.trim();
   if (!agent) return "Unknown browser";

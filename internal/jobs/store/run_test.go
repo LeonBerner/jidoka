@@ -129,8 +129,6 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 	}
 }
 
-// A reply during a run never stops it. The run that ends runs the job again
-// instead of ending it, and the next run reads the reply.
 func TestAReplyDuringARunWaitsForTheNextRun(t *testing.T) {
 	for _, state := range []jobs.State{jobs.PRReady, jobs.Done, jobs.Failed} {
 		t.Run(string(state), func(t *testing.T) {
@@ -173,7 +171,6 @@ func TestEndedJobIgnoresTheCompletionOfItsCancelledRun(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	// Its run has not stopped yet, so a reply cannot run the job again.
 	if _, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "early"}}); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Reply before the run stopped: err = %v, want %v", err, jobs.ErrStillWorking)
 	}

@@ -120,8 +120,16 @@ instructions, and some file systems ignore case.
 
 ## Code, help text and commits
 
+- Do not write a comment by default. Make the code clear with good names, small functions and
+  tests whose names are sentences.
+- Write a comment only when a competent reader would make a mistake without it. Such a reader
+  could break a contract, remove a workaround or a security measure, or misread a value.
+- Keep the comment to the sentence that prevents the mistake. Give a link to an ADR or an issue
+  where one exists.
+- Do not write a doc comment on a test, a test helper or an unexported name. Write one on an
+  exported name only in `api/`, where clients read it, or where the rule above asks for it.
 - A doc comment starts with the name of the thing that it describes, as Go expects: "Advance
-  queues the next run". It says what the thing does and why, not how the code works line by line.
+  queues the next run".
 - A comment follows the sentence rules. A code example in a comment does not.
 - Help text of the CLI says what a command does, in the imperative: "Start a job".
 - A commit title is a Conventional Commit, such as `feat(ship): add a marker`. The body says what
@@ -162,17 +170,26 @@ after `implement`. `review` runs the shipped `review.sh` on a second model famil
 
 ## The check
 
-`go test ./internal/archtest` checks the rules that a program can check, in every Markdown file
-that a person writes. It fails on each of these in prose:
+`go test ./internal/archtest` checks the rules that a program can check. It reads two kinds of
+text that people write:
+
+- the prose of every Markdown file
+- the comments in Go, proto, TypeScript, shell and Python files
+
+It fails on each of these:
 
 - a semicolon, a dash, a contraction, a filler word or a Latin abbreviation
+- a progressive verb form, such as "is running", or a perfect one, such as "has failed"
 - a sentence of more than 25 words, or of more than 20 words in a numbered step
 - a paragraph or a list item of more than six sentences
 - a numbered step of more than three sentences
 
-It does not read code blocks, code spans, link targets, HTML or front matter. A table cell and a
-heading can be fragments, so it does not count their words. It skips text in quotes for
-contractions, because that text is what a program prints or a person types.
+It does not read code blocks, code spans, link targets, HTML or front matter. In a comment, it
+does not read a tool directive or an indented line, because `go doc` shows an indented line as
+code. A comment after code on the same line counts as a paragraph of its own. A table cell and a
+heading can be fragments, so the check does not count their words. It skips text in quotes for
+verb forms and contractions, because that text is what a program prints or a person types.
 
-The check cannot see the verb forms, the voice, the meaning of a word or the shape of a page. A
-reviewer checks those rules against this page.
+The check cannot see the other verb rules, the voice, the meaning of a word or the shape of a
+page. It does not read the help text of the CLI or the text that Jidoka posts. A reviewer checks
+those rules against this page.

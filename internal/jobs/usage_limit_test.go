@@ -13,8 +13,6 @@ import (
 
 var limitPolicy = RetryPolicies{UsageLimit: {Retries: 2, MaxWait: 24 * time.Hour}, RunFailed: {Retries: 3}}
 
-// limited is a run that implement passed and a usage limit stopped at review,
-// which saved a checkpoint there with 20 minutes of the run timeout left.
 func limited(run string, resets time.Time) RunEnded {
 	return RunEnded{
 		Run: run, Status: runs.Failed, Reason: "step review: exit status 75", Retry: limitPolicy,
@@ -22,10 +20,6 @@ func limited(run string, resets time.Time) RunEnded {
 	}
 }
 
-// A usage limit keeps the job working, holding no runner until the limit
-// resets, then resumes at the step that hit it, from that run's checkpoint.
-// It counts apart from failed runs, tells nobody, and fails the job once the
-// policy's waits are used up.
 func TestAJobWaitsOutAUsageLimitAndResumesAtTheStepThatHitIt(t *testing.T) {
 	resets := now.Add(3*time.Hour + 30*time.Minute)
 	job := Job{State: Working, ResumeFromStep: "implement", ResumeCheckpointRun: "run_0", UpdatedAt: t0}
@@ -97,9 +91,6 @@ func TestAUsageLimitPastTheLongestWaitFailsTheJob(t *testing.T) {
 	}
 }
 
-// A limit hit before or at checkout saved no checkpoint, so the run that
-// ended runs again, as a retry does, once the limit resets. A short wait
-// keeps the job's place.
 func TestAUsageLimitWithoutACheckpointRunsTheRunAgain(t *testing.T) {
 	ended := limited("run_2", now.Add(10*time.Minute))
 	ended.Checkpoint, ended.UsageLimit.Harness = false, ""
@@ -116,8 +107,6 @@ func TestAUsageLimitWithoutACheckpointRunsTheRunAgain(t *testing.T) {
 	}
 }
 
-// Only a failed run that reported no failure of its own waits: a limit the
-// step reported with a failure, or one that timed out, is a failed run.
 func TestOnlyARunThatALimitStoppedWaits(t *testing.T) {
 	reported := limited("run_1", now.Add(time.Hour))
 	reported.Report = &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Out of ideas."}
@@ -133,8 +122,6 @@ func TestOnlyARunThatALimitStoppedWaits(t *testing.T) {
 	}
 }
 
-// A reply while the job waits for a limit counts from zero but keeps the
-// wait, since the limit has not reset.
 func TestAReplyKeepsTheWaitForAUsageLimit(t *testing.T) {
 	waiting, _ := decide(t, Job{State: Working, UpdatedAt: t0}, limited("run_1", now.Add(time.Hour)), now)
 	next, _ := decide(t, waiting, Reply{By: "ana", Comments: []Comment{{Body: "Also fix the docs."}}}, now)

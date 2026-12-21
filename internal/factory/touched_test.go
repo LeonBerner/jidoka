@@ -9,8 +9,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// touchedFactory has a pipeline for each way a step can use the factory's
-// files: an agent step, a script that runs an agent, and plain shell.
 func touchedFactory() map[string]string {
 	return map[string]string{
 		"agents/implement.md":    "---\nharness: claude\n---\nMake the change.\n",

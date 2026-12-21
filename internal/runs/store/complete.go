@@ -16,24 +16,17 @@ type Completion struct {
 	RunID  string
 	Status runs.State
 
-	Report *runnerv1.Report
-	Tokens *int64
-	Cost   *float64
-	Stages []runnerv1.StageResult
-	// Patch is the change the run saved because it could not push it.
+	Report     *runnerv1.Report
+	Tokens     *int64
+	Cost       *float64
+	Stages     []runnerv1.StageResult
 	Patch      []byte
 	FailedStep string
-	// Checkpoint is the workspace snapshot captured when a step after checkout failed.
 	Checkpoint *runnerv1.Checkpoint
-	// Change is what the job's branch held beyond the commit it started from,
-	// or nil when the runner measured nothing.
-	Change *runnerv1.Change
-	// Route is the route.json the run's agent left, or nil when it left none.
-	Route *runnerv1.Route
-	// Reviews are the reviews the run's steps left, oldest first.
-	Reviews []runnerv1.Review
-	// Holdout is the held-out tests an eval job's merge gate run ran, or nil.
-	Holdout *runnerv1.Holdout
+	Change     *runnerv1.Change
+	Route      *runnerv1.Route
+	Reviews    []runnerv1.Review
+	Holdout    *runnerv1.Holdout
 }
 
 // JobOf is for the caller to lock the job's row before the run's. ErrNotFound
@@ -64,9 +57,9 @@ func (s *Store) LockRunning(ctx context.Context, tx *sql.Tx, runID string) (runs
 	return runs.Run{State: runs.Running, CancelRequested: row.CancelRequestedAt.Valid}, nil
 }
 
-// The caller of Finish holds the run from LockRunning, and has decided the
-// status the run ends in, which is c.Status. It returns ErrNotActive when the
-// run stopped running meanwhile.
+// The caller of Finish holds the run from LockRunning, and decided the status
+// the run ends in, which is c.Status. It returns ErrNotActive when the run
+// stopped running meanwhile.
 func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.Time) error {
 	var report sql.NullString
 	if c.Report != nil {
@@ -157,7 +150,6 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 			}
 			agents = string(body)
 		}
-		// A step that never ran has no start, and a runner that reports none leaves it NULL.
 		var startedAt sql.NullString
 		if !stage.StartedAt.IsZero() {
 			startedAt = stamp(stage.StartedAt)

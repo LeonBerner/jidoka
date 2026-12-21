@@ -18,15 +18,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// lessonsBrief is the control file jidoka lessons plan writes for the
-// lessons-write agent, only when the pass proposes a change.
 const lessonsBrief = "lessons-plan.md"
 
-// newLessonsCommand holds the commands of a lessons pass's steps. Both plan
-// from the pass's input, which the control plane put among the run's
-// read-only prompts, and the groups the lessons-group agent wrote, so what
-// they say of the evidence comes from the input, never from a file a step
-// could have changed.
+// What the steps say of the evidence comes from the pass's read-only input, never from a file that
+// a step could change.
 func newLessonsCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "lessons",
@@ -38,7 +33,7 @@ func newLessonsCommand(options *commandOptions) *cobra.Command {
 		Long: "Read the pass's input, $JIDOKA_DIR/" + runnerv1.LessonsInputFile + ", and the groups the lessons-group agent wrote to " +
 			"$JIDOKA_DIR/" + runnerv1.LessonGroupsFile + ", and decide which lessons qualify. When any does, write " +
 			"$JIDOKA_DIR/" + lessonsBrief + " for the lessons-write agent: each change, the folder it goes in, and its evidence. " +
-			"When none does, write so in result.md. The control plane reads the same groups when the run ends.",
+			"When none does, say so in result.md. The control plane reads the same groups when the run ends.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			control := os.Getenv("JIDOKA_DIR")
@@ -62,8 +57,8 @@ func newLessonsCommand(options *commandOptions) *cobra.Command {
 	command.AddCommand(&cobra.Command{
 		Use:   "pr",
 		Short: "Open the pass's pull request, with a body that cites every piece of evidence",
-		Long: "Plan the pass again from its input and groups and open a ready-for-review pull request from the current branch, " +
-			"with a title and body Jidoka writes: each lesson's statement and every piece of its evidence, linked and quoted. " +
+		Long: "Plan the pass again from its input and groups. Then open a ready-for-review pull request from the current branch. " +
+			"Jidoka writes its title and body: each lesson's statement and every piece of its evidence, linked and quoted. " +
 			"It refuses a branch that changes anything outside factory/. When the pass proposes nothing, it opens nothing.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -98,7 +93,6 @@ func newLessonsCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// Groups the agent did not write are none.
 func planPass(control string) (lessons.PassPlan, error) {
 	var input lessons.Input
 	body, err := os.ReadFile(filepath.Join(control, runnerv1.LessonsInputFile))
@@ -122,8 +116,6 @@ func planPass(control string) (lessons.PassPlan, error) {
 	return lessons.Plan(input, groups, os.Getenv("JIDOKA_JOB_ID"), time.Now()), nil
 }
 
-// factoryOnly refuses a branch that changes a file outside factory/ since
-// base, so a lessons pass proposes changes to the factory and nothing else.
 func factoryOnly(command *cobra.Command, base string) error {
 	var stdout strings.Builder
 	stderr, err := runGit(command.Context(), &stdout, "diff", "--name-only", base+"...HEAD")

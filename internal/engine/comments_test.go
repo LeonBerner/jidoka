@@ -16,21 +16,16 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// reviewed is a job whose pull request waits for checks and would merge once
-// they pass. Ana may give Jidoka work, and lint[bot] is an allowed review bot.
 type reviewed struct {
 	*testing.T
-	e        *Engine
-	pull     *forgetest.Pull
-	job      jobstore.Job
-	now      time.Time
-	comments []forge.ReviewComment
-	updated  time.Time
-	// reads counts the reads of the comments, and unsure fails every question
-	// about who wrote one.
-	reads  int
-	unsure error
-	// commanded are who gave which job a command, each time it was asked.
+	e         *Engine
+	pull      *forgetest.Pull
+	job       jobstore.Job
+	now       time.Time
+	comments  []forge.ReviewComment
+	updated   time.Time
+	reads     int
+	unsure    error
 	commanded []string
 }
 
@@ -59,7 +54,6 @@ func newReviewed(t *testing.T) *reviewed {
 	return r
 }
 
-// says posts a comment now, as a comment on the diff unless it is a command.
 func (r *reviewed) says(login, body string) {
 	r.Helper()
 	kind := forge.CommentDiff
@@ -86,8 +80,6 @@ func (r *reviewed) looks(want jobs.State) jobstore.Job {
 	return job
 }
 
-// fixes ends the fix run the job has queued, so its pull request is in review
-// again, and returns what the run was told.
 func (r *reviewed) fixes() string {
 	r.Helper()
 	run := assignRun(r.T, r.e)
@@ -150,7 +142,6 @@ func TestAReviewBotsRoundsEndWithThePullRequestLeftForAPerson(t *testing.T) {
 	if told := strings.Count(strings.Join(messages(t, r.e, r.job.ID), "\n"), "Review rounds used up (2 of 2). Left for a person."); told != 1 {
 		t.Fatalf("said %d times that the rounds are used up", told)
 	}
-	// A person's word starts the count again, and their run reads the findings.
 	r.says("ana", "/jidoka fix")
 	r.passes(5 * time.Second)
 	if job := r.looks(jobs.Working); job.Retried[jobs.ReviewRequested] != 0 {

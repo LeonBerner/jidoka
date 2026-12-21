@@ -1,6 +1,6 @@
 // Package prometheus is the adapter that serves the metrics of the metrics
-// port in the Prometheus text format, which Prometheus and most other
-// collectors and agents scrape. It writes the format itself: the Prometheus Go
+// port in the Prometheus text format. Prometheus and most other collectors and
+// agents scrape that format. It writes the format itself: the Prometheus Go
 // client would add megabytes to the binary for a page of text.
 package prometheus
 
@@ -19,10 +19,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/metrics"
 )
 
-// ContentType is the text exposition format, version 0.0.4.
 const ContentType = "text/plain; version=0.0.4; charset=utf-8"
 
-// Registry is a Meter whose metrics WriteTo writes, sorted by name.
 type Registry struct {
 	mu       sync.Mutex
 	families map[string]family
@@ -88,8 +86,6 @@ func (r *Registry) CounterFunc(name, help string, read func() float64) {
 	r.add(name, &reading{header: header(name, help, "counter"), name: name, read: read})
 }
 
-// Names lists every metric made in the registry, with a value or not, sorted.
-// The runtime's figures are listed by each name they may be written under.
 func (r *Registry) Names() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -105,7 +101,6 @@ func (r *Registry) Names() []string {
 	return names
 }
 
-// WriteTo writes every metric that has a value, in the text format.
 func (r *Registry) WriteTo(w io.Writer) (int64, error) {
 	r.mu.Lock()
 	names := make([]string, 0, len(r.families))
@@ -125,8 +120,6 @@ func (r *Registry) WriteTo(w io.Writer) (int64, error) {
 	return out.WriteTo(w)
 }
 
-// Handler serves GET /metrics and nothing else. With a token, a request must
-// carry it as a bearer token or it gets 401.
 func Handler(registry *Registry, token string) http.Handler {
 	want := []byte("Bearer " + token)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -187,7 +180,6 @@ func labelSet(names, values []string) string {
 	return "{" + strings.Join(pairs, ",") + "}"
 }
 
-// key is one series' label values as a map key.
 func key(name string, labels, values []string) string {
 	if len(values) != len(labels) {
 		panic(fmt.Sprintf("metric %q: %d label values for labels %v", name, len(values), labels))
@@ -195,8 +187,6 @@ func key(name string, labels, values []string) string {
 	return strings.Join(values, "\xff")
 }
 
-// sortedKeys orders the series by their label values, so a scrape reads the
-// same order each time.
 func sortedKeys[V any](series map[string]V) []string {
 	keys := make([]string, 0, len(series))
 	for k := range series {
@@ -305,7 +295,6 @@ func (h *histogram) write(w *bytes.Buffer) {
 	}
 }
 
-// reading is a gauge or a counter whose value its read gives at each scrape.
 type reading struct {
 	header string
 	name   string

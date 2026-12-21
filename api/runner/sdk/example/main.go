@@ -96,8 +96,8 @@ func (s shell) Execute(ctx context.Context, run runnerv1.RunRequest) runnerv1.Co
 	return completion
 }
 
-// runStep runs one step in its own process group, so that stopping it stops
-// whatever it started, and returns the stage's state.
+// runStep runs a step in its own process group, so that stopping it stops
+// whatever it started.
 func runStep(ctx context.Context, workspace string, run runnerv1.RunRequest, step runnerv1.Step, events *sdk.EventLog) (string, error) {
 	if step.Run == "" {
 		return "failed", errors.New("this runner runs only shell steps")
@@ -123,7 +123,6 @@ func runStep(ctx context.Context, workspace string, run runnerv1.RunRequest, ste
 	return "succeeded", nil
 }
 
-// output records what a step prints as process.output events.
 type output struct {
 	events *sdk.EventLog
 	stream string

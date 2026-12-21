@@ -15,8 +15,6 @@ import (
 
 type tokenAPI struct{ server *Server }
 
-// current is the name of the token that made the call, or empty when a person
-// did.
 func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
 	message := &jidokav1.Token{
 		Name:       token.Name,
@@ -33,7 +31,6 @@ func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
 	return message
 }
 
-// named is the active token with name, if there is one.
 func (s *Server) tokenMessages(ctx context.Context, name string) (all []*jidokav1.Token, named *jidokav1.Token, err error) {
 	tokens, err := s.identity.ListTokens(ctx)
 	if err != nil {
@@ -118,8 +115,6 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	}
 	fmt.Fprintf(s.log, "jidoka: %s regenerated token %q from the web app\n", caller.Name, name)
 	s.auditAPI(ctx, request, "token.regenerated", name)
-	// The browser that signed in as this token holds a session for its old
-	// secret, so it moves to a session for the new one.
 	var cookie string
 	if caller.Kind == "token" && caller.ViaCookie && caller.Name == name {
 		r := callRequest(ctx, request)
@@ -159,8 +154,6 @@ func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jido
 	}
 	reply := connect.NewResponse(&jidokav1.RevokeTokenResponse{Tokens: tokens})
 	if caller.Kind == "token" && caller.Name == name {
-		// The token that signed this browser in is gone, so its sign-in ends here.
-		// A person's GitHub session is never touched.
 		reply.Header().Add("Set-Cookie", s.sessionCookie(callRequest(ctx, request), "", -time.Second).String())
 	}
 	return reply, nil

@@ -10,22 +10,17 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// Claude runs Claude Code headless and reads its stream-json output. It loads
-// only the runner's own settings, since a workspace's .claude/ and .mcp.json
-// can start hooks and MCP servers before the agent's first turn.
+// Claude Code loads only the runner's own settings, since a workspace's .claude/
+// and .mcp.json can start hooks and MCP servers before the agent's first turn.
 type Claude struct{}
 
-// claudeEnv is what Claude Code runs with, on its command line and through
-// its adapter. With no ceiling on how long it waits for background work after
-// the last turn, the step's idle_timeout and timeout bound that work, instead
-// of Claude Code stopping it after 10 minutes and exiting 0.
+// With no ceiling on its wait for background work, the step's idle_timeout and
+// timeout bound that work. Claude Code then does not stop it after 10 minutes
+// and exit 0.
 var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
 
-// claudeDisallowed are the tools Claude Code's agent cannot call, on its
-// command line and through its adapter. A wake-up it schedules holds the run
-// open, printing nothing, until it fires, up to an hour later, so a finished
-// agent with one pending hits the step's idle_timeout. Background commands and
-// monitors wait for what an agent waits on, and end when it does.
+// A wake-up holds the run open, printing nothing, up to an hour later. So a
+// finished agent with one pending hits the step's idle_timeout.
 var claudeDisallowed = []string{"ScheduleWakeup", "CronCreate"}
 
 func (Claude) Command(request Request) ([]string, string) {
@@ -46,7 +41,6 @@ func (Claude) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage,
 	return Format(r, w, cwd, meter)
 }
 
-// cwd shortens file paths in actions.
 func Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
 	return formatClaude(r, w, cwd, meter, time.Now)
 }
@@ -71,14 +65,12 @@ type event struct {
 	TotalCost  float64     `json:"total_cost_usd"`
 	Usage      claudeUsage `json:"usage"`
 	RateLimit  struct {
-		Status      string  `json:"status"`
-		ResetsAt    int64   `json:"resetsAt"`
-		Type        string  `json:"rateLimitType"`
-		Utilization float64 `json:"utilization"`
-		// ErrorCode credits_required means the included usage is gone
-		// until someone buys credits.
-		ErrorCode      string `json:"errorCode"`
-		IsUsingOverage bool   `json:"isUsingOverage"`
+		Status         string  `json:"status"`
+		ResetsAt       int64   `json:"resetsAt"`
+		Type           string  `json:"rateLimitType"`
+		Utilization    float64 `json:"utilization"`
+		ErrorCode      string  `json:"errorCode"`
+		IsUsingOverage bool    `json:"isUsingOverage"`
 	} `json:"rate_limit_info"`
 }
 
@@ -89,7 +81,6 @@ type claudeUsage struct {
 	CacheRead     int64 `json:"cache_read_input_tokens"`
 }
 
-// usage is what u counts, at no cost the stream says.
 func (u claudeUsage) usage() *Usage {
 	return &Usage{
 		Tokens:      u.Input + u.Output + u.CacheCreation + u.CacheRead,
@@ -99,10 +90,8 @@ func (u claudeUsage) usage() *Usage {
 	}
 }
 
-// claudeMessages adds up the usage of each assistant message as the stream
-// goes, before the result says the turn's total. One message can come in
-// several events with the same ID, so each ID counts once, at its latest
-// usage.
+// One message can come in several events with the same ID, so each ID counts
+// once, at its latest usage.
 type claudeMessages struct {
 	order []string
 	byID  map[string]claudeUsage
@@ -141,16 +130,11 @@ type block struct {
 }
 
 // formatClaude reports the usage of the last result, as Claude Code can take
-// another turn after one when background work ends. Once the stream ends it
-// says how background work ended, and lists what did not finish in the
-// usage's Unfinished. It reports a usage limit that stopped the agent: one a
-// rate_limit_event rejected, or a failed result's text names, unless the
-// agent called a tool or finished its turn after it.
+// another turn after one when background work ends.
 func formatClaude(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time.Time) (*Usage, error) {
 	var usage *Usage
 	var model string
 	var limit *runnerv1.UsageLimit
-	// running is what the messages of a turn with no result yet have spent.
 	var running *Usage
 	var messages claudeMessages
 	calls := newToolLog(now)
@@ -207,7 +191,6 @@ func formatClaude(r io.Reader, w io.Writer, cwd string, meter Meter, now func() 
 			usage = parsed.Usage.usage()
 			usage.Cost = parsed.TotalCost
 			metered(meter, usage)
-			// A turn after this one counts its messages afresh.
 			messages, running = claudeMessages{}, nil
 		}
 		for _, b := range parsed.Message.Content {
@@ -283,8 +266,6 @@ func describe(e event, cwd string) []string {
 	return nil
 }
 
-// rateLimit says when Claude Code is near or over its rate limit. Within the
-// limit, which it reports often, it says nothing.
 func rateLimit(e event) []string {
 	limit := "the rate limit"
 	if e.RateLimit.Type != "" {
@@ -349,7 +330,6 @@ func action(b block, cwd string) string {
 	return "Use " + b.Name
 }
 
-// A tool result is a string or a list of text blocks.
 func resultText(raw json.RawMessage) string {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {

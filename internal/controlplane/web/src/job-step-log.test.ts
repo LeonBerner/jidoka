@@ -35,7 +35,7 @@ test("a log keeps following when its lines lengthen between its own pin and that
   expect(layout.scrollTop, "a new log opens at its end").toBe(600);
 
   // The mono face arrives and re-wraps the lines before the pin's scroll
-  // event lands, so the event sees a log taller than the one it pinned.
+  // event lands. So the event sees a log taller than the one it pinned.
   layout.scrollHeight = 1400;
   await scroll();
   expect(layout.scrollTop, "the log treats its own scroll as its own and pins to the new end").toBe(1000);

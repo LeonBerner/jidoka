@@ -20,14 +20,12 @@ var ErrHeadMoved = errors.New("the pull request's head is not the commit the mer
 var ErrNoHandoff = errors.New("jidoka merge can hand a pull request over only as a step's whole command")
 
 type MergeOptions struct {
-	// Control is the control directory.
 	Control string
 	// Handoff is where the step hands the pull request to the runner, which
 	// passes it to the control plane: the descriptor runnerv1.HandoffFDEnv
 	// names.
-	Handoff io.Writer
-	Branch  string
-	// AutoMerge is JIDOKA_AUTO_MERGE.
+	Handoff   io.Writer
+	Branch    string
 	AutoMerge bool
 	// WithoutReview merges with no review.json, for pipelines with no review
 	// step. Otherwise a missing review leaves the pull request open.
@@ -35,7 +33,7 @@ type MergeOptions struct {
 	// RequireGate requires a valid merge-gate.json before auto-merging. When
 	// false, a missing one is ignored, while a present one is still enforced.
 	RequireGate bool
-	// Head is the commit the workspace has checked out, which the review
+	// Head is the commit that the workspace checked out, which the review
 	// and merge gate judged. A pull request whose head is another commit
 	// stays open. Empty skips the check.
 	Head  string
@@ -44,11 +42,9 @@ type MergeOptions struct {
 	Log   io.Writer
 }
 
-// Merge hands the job's pull request to the control plane, which waits for its
-// checks and merges it. The step ends at once, so the runner's slot is free
-// while CI runs. result.md says whether the pull request will merge or stays
-// open, and why. One that a person already merged or closed is recorded and not
-// handed over.
+// The step ends at once, so the runner's slot is free while CI runs. A pull
+// request that a person already merged or closed is recorded and not handed
+// over.
 func Merge(ctx context.Context, options MergeOptions) error {
 	if options.Log == nil {
 		options.Log = io.Discard
@@ -105,8 +101,8 @@ func Merge(ctx context.Context, options MergeOptions) error {
 	return writeResult(options.Control, "Merges once its checks pass: "+pr.URL)
 }
 
-// When the pipeline ran jidoka verify, every formal check must have passed at
-// the workspace's head.
+// When the pipeline ran jidoka verify, every formal check must pass at the
+// workspace's head.
 func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 	request := runnerv1.Ship{WithoutReview: options.WithoutReview}
 	if !options.AutoMerge {

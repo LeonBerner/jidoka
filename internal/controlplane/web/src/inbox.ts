@@ -4,32 +4,20 @@ import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobSort, JobState, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/lib/timestamp";
 
-// The inbox is what waits on the person signed in: every job paused at a gate they
-// may decide, every pull request held for a person to merge, every push the push
-// guard held in the last week, every job over its budget in the last week that they
-// started or that an automation did, then every other job they started that failed
-// in the last week. It is worked out here from one job list, so the nav count,
-// Home's Needs you and the command palette all say the same thing.
-
 export const inboxRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
   states: [JobState.WAITING, JobState.PR_READY, JobState.FAILED],
   sort: JobSort.UPDATED,
   limit: 100,
 };
 
-// A rerun moves a failed job out sooner; after a week it is history, and the Jobs
-// list's Failed filter still has it.
 export const failedWindowMillis = 7 * 24 * 60 * 60 * 1000;
 
-// The API lets anyone with run access decide; a viewer reads only.
 export function canDecideGates(role: UserRole | undefined): boolean {
   return role !== UserRole.VIEWER;
 }
 
 type Me = Pick<GetMeResponse, "identity"> | null | undefined;
 
-// viewerHandle is the name the API records in a job's createdBy for the person
-// signed in.
 export function viewerHandle(me: Me): string {
   const identity = me?.identity;
   if (identity?.case === "user") return identity.value.githubLogin;
@@ -37,26 +25,16 @@ export function viewerHandle(me: Me): string {
   return "";
 }
 
-// since is when the item began waiting or failing.
 export type InboxItem = { kind: "gate" | "hold" | "push" | "budget" | "failed"; job: Job; since: Timestamp | undefined };
 
-// A job a schedule or a trigger started has nobody who started it, and the team
-// set the cap it hit.
 function byAutomation(job: Job): boolean {
   return job.source === "schedule" || job.source === "trigger";
 }
 
-// A held pull request waits for a person to merge it, rather than for its checks.
 function isHeld(job: Job): boolean {
   return job.state === JobState.PR_READY && !job.pullRequest?.waitsForChecks;
 }
 
-// Gates come first, then held pull requests, then held pushes, then jobs over
-// budget, the longest waiting on top of each; then failures, the newest on top. A
-// held push waits on anyone who may run jobs, whoever started the job, so an
-// automation's is seen too. A job over budget waits on whoever started it, and an
-// automation's on anyone who may run jobs. A viewer reads only, so only their
-// failures wait on them.
 export function inboxItems(list: Job[] = [], { me, role, now = Date.now() }: { me?: Me; role?: UserRole; now?: number } = {}): InboxItem[] {
   const handle = viewerHandle(me);
   const decides = canDecideGates(role);

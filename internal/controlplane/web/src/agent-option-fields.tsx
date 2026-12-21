@@ -3,8 +3,6 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { effortLevels, takesAdvisor } from "./new-job";
 
-// EffortSelect offers the levels the harness takes. A value it does not take,
-// such as one saved before, still shows as the one chosen.
 export function EffortSelect({ harness, value, onValue, unset = "Pipeline default", disabled, ...props }: Omit<ComponentProps<"select">, "value" | "onChange"> & {
   harness: string;
   value: string;

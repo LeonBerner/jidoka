@@ -29,9 +29,6 @@ const patience = 60 * time.Second
 // exchangeStream is the stream number of a message that came in an Exchange.
 const exchangeStream = 0
 
-// plane is the control plane of one case. It serves the runner protocol over
-// a stream, or only by Exchange, records every call and message, answers as
-// the case scripts it, and notes each message that breaks the spec.
 type plane struct {
 	t       *testing.T
 	token   string
@@ -57,8 +54,7 @@ type plane struct {
 
 	rejecting    bool
 	welcomeDelay time.Duration
-	// onEvents, onCompletion and onHeartbeat script the answers. Each is
-	// called with the plane locked and must not call it. onCompletion's
+	// Each is called with the plane locked and must not call it. onCompletion's
 	// drop ends the stream instead of answering.
 	onEvents     func(events runnerv1.Events, ack *runnerv1.Ack)
 	onCompletion func(completion runnerv1.Completion, ack *runnerv1.Ack) (drop bool)
@@ -78,14 +74,11 @@ type answered struct {
 }
 
 type runState struct {
-	// stored is the sequence of the last event the plane stored, or claimed
-	// to have stored.
-	stored int64
-	// unanswered says an events message waits for its ack.
+	// stored includes the events that the plane only claimed to store.
+	stored     int64
 	unanswered bool
 	completed  bool
-	// refused holds the sequences of events refused for good.
-	refused map[int64]bool
+	refused    map[int64]bool
 }
 
 func newPlane(t *testing.T, streams bool) *plane {
@@ -115,8 +108,7 @@ func (p *plane) target() Target {
 	return Target{ControlPlane: p.server.URL, Token: p.token}
 }
 
-// problem notes a break of the spec, reported when the case ends. The plane
-// must be locked.
+// The plane must be locked.
 func (p *plane) problem(format string, args ...any) {
 	if problem := fmt.Sprintf(format, args...); !slices.Contains(p.problems, problem) {
 		p.problems = append(p.problems, problem)
@@ -162,8 +154,6 @@ func (p *plane) give(runs ...runnerv1.RunRequest) {
 	p.queue = append(p.queue, runs...)
 }
 
-// take waits for a queued run while ctx lasts, and gives it out for a ready
-// on stream.
 func (p *plane) take(ctx context.Context, stream int) *runnerv1.RunRequest {
 	for {
 		p.mu.Lock()
@@ -196,7 +186,6 @@ func (p *plane) take(ctx context.Context, stream int) *runnerv1.RunRequest {
 	}
 }
 
-// putBack queues a run again that never reached the runner.
 func (p *plane) putBack(run runnerv1.RunRequest) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -205,9 +194,9 @@ func (p *plane) putBack(run runnerv1.RunRequest) {
 	p.queue = append([]runnerv1.RunRequest{run}, p.queue...)
 }
 
-// sayHello records a hello and checks it: "harnesses: steps, and every agent
-// harness the runner found" and "slots: How many runs the runner executes at
-// once". The plane must be locked.
+// sayHello records a hello and checks it against two rules. They are
+// "harnesses: steps, and every agent harness the runner found" and "slots: How
+// many runs the runner executes at once". The plane must be locked.
 func (p *plane) sayHello(hello runnerv1.Hello) {
 	p.hellos = append(p.hellos, hello)
 	if !slices.Contains(hello.Harnesses, runnerv1.StepsHarness) {
@@ -273,8 +262,8 @@ func (p *plane) ready(stream int) {
 	}
 }
 
-// actOn checks a message names a run the runner was given: "A runner can act
-// only on runs that the control plane assigned to that name."
+// actOn checks that a message names a run that the runner got. The spec says:
+// "A runner can act only on runs that the control plane assigned to that name."
 func (p *plane) actOn(runID string) {
 	switch {
 	case p.invalid[runID]:
@@ -293,10 +282,11 @@ func (p *plane) run(runID string) *runState {
 	return state
 }
 
-// checkEvents checks one events message: "events holds at most 128 RunEvent
-// objects and 512 KiB in all", "Sequences increase by one from 1 within a
-// run", "Only one events message per run is unanswered at a time" and "the
-// runner sends its last events, then completion".
+// checkEvents checks one events message against these rules of the spec:
+//   - "events holds at most 128 RunEvent objects and 512 KiB in all"
+//   - "Sequences increase by one from 1 within a run"
+//   - "Only one events message per run is unanswered at a time"
+//   - "the runner sends its last events, then completion"
 func (p *plane) checkEvents(message runnerv1.Events) {
 	state := p.run(message.RunID)
 	if len(message.Events) == 0 {
@@ -349,7 +339,6 @@ func decode(batch []json.RawMessage) ([]runnerv1.RunEvent, error) {
 	return events, nil
 }
 
-// states are the ends a completion may report.
 var states = []string{"succeeded", "failed", "cancelled", "timed_out", "waiting"}
 
 var warmOutcomes = []runnerv1.WarmOutcome{runnerv1.WarmHit, runnerv1.WarmBuilt, runnerv1.WarmCold}
@@ -556,7 +545,6 @@ func (p *plane) exchange(ctx context.Context, request *connect.Request[runnerv1.
 	}
 	p.waiting += readies
 	p.mu.Unlock()
-	// unanswered counts the readies take gave no run, which still wait.
 	unanswered := readies
 	defer func() {
 		p.mu.Lock()

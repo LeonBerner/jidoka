@@ -374,13 +374,11 @@ type Post struct {
 	Body   string
 }
 
-// GitHub is one fake repository at owner/repo.
 type GitHub struct {
 	t   testing.TB
 	dir string
 }
 
-// The fake's token belongs to login.
 func Install(t testing.TB, login string) *GitHub {
 	t.Helper()
 	dir := t.TempDir()
@@ -424,14 +422,11 @@ func (g *GitHub) read(name string) string {
 	return string(body)
 }
 
-// Setting an account with an ID GitHub has renames that account.
 func (g *GitHub) SetAccount(id int64, login string) {
 	g.t.Helper()
 	g.write("account-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "login": login, "type": "User"})
 }
 
-// SetPermission sets what the account with an ID may do on every repository:
-// none, read, write or admin. An account has none until it is set.
 func (g *GitHub) SetPermission(id int64, permission string) {
 	g.t.Helper()
 	g.writeText("permission-"+strconv.FormatInt(id, 10), permission)
@@ -442,8 +437,6 @@ func (g *GitHub) SetIssue(number int, title, body string) {
 	g.write("issue-"+strconv.Itoa(number), map[string]string{"title": title, "body": body})
 }
 
-// SetIssueChanged sets when an issue's body was last edited and when its title
-// last changed. A zero time is never.
 func (g *GitHub) SetIssueChanged(number int, body, title time.Time) {
 	g.t.Helper()
 	var edited *time.Time
@@ -458,17 +451,11 @@ func (g *GitHub) SetIssueChanged(number int, body, title time.Time) {
 	g.write("issue-changed-"+strconv.Itoa(number), map[string]any{"data": map[string]any{"repository": map[string]any{"issue": issue}}})
 }
 
-// SetIssueFields sets all GitHub answers for an issue, such as its state, labels,
-// assignees and status. An edit of the issue answers with it too.
 func (g *GitHub) SetIssueFields(number int, fields map[string]any) {
 	g.t.Helper()
 	g.write("issue-"+strconv.Itoa(number), fields)
 }
 
-// SetPage sets one page of a REST list: "issues" for a repository's issues,
-// "timeline-<number>" for an issue's timeline, and "comments" for the
-// comments on a repository's issues. Page 0 sets every page, for a list
-// longer than any reader reads.
 func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
 	g.t.Helper()
 	name := list + "-page-" + strconv.Itoa(page)
@@ -478,11 +465,8 @@ func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
 	g.write(name, append([]map[string]any{}, items...))
 }
 
-// Writes returns each API call that was not a read, oldest first, as its method,
-// endpoint and JSON body.
 func (g *GitHub) Writes() []string { return lines(g.read("writes")) }
 
-// SetIssuePR makes an issue number belong to a PR.
 func (g *GitHub) SetIssuePR(number int) {
 	g.t.Helper()
 	g.write("issue-"+strconv.Itoa(number), map[string]any{"title": "A PR", "body": "PR text", "pull_request": map[string]string{"url": "x"}})
@@ -512,33 +496,26 @@ func (g *GitHub) SetMergeSHA(number int, sha string) {
 	g.writeText("merge-sha-"+strconv.Itoa(number), sha)
 }
 
-// SetReviews sets a PR's reviews, as GitHub's REST API lists them.
 func (g *GitHub) SetReviews(number int, reviews ...map[string]any) {
 	g.t.Helper()
 	g.write("reviews-"+strconv.Itoa(number), [][]map[string]any{reviews})
 }
 
-// SetReviewComments sets the comments on a PR's diff, as GitHub's REST API
-// lists them.
 func (g *GitHub) SetReviewComments(number int, comments ...map[string]any) {
 	g.t.Helper()
 	g.write("review-comments-"+strconv.Itoa(number), [][]map[string]any{comments})
 }
 
-// SetIssueComments sets the comments on an issue or PR, as GitHub's REST API
-// lists them.
 func (g *GitHub) SetIssueComments(number int, comments ...map[string]any) {
 	g.t.Helper()
 	g.write("issue-comments-"+strconv.Itoa(number), [][]map[string]any{comments})
 }
 
-// SetCommits sets a PR's commits, as GitHub's REST API lists them.
 func (g *GitHub) SetCommits(number int, commits ...map[string]any) {
 	g.t.Helper()
 	g.write("commits-"+strconv.Itoa(number), [][]map[string]any{commits})
 }
 
-// SetDiff sets what gh pr diff prints for a PR.
 func (g *GitHub) SetDiff(number int, diff string) {
 	g.t.Helper()
 	g.writeText("diff-"+strconv.Itoa(number), diff)
@@ -550,8 +527,6 @@ func (g *GitHub) SetAccess(protected, admin bool) {
 	g.write("repository", map[string]any{"default_branch": "main", "permissions": map[string]bool{"admin": admin}})
 }
 
-// SetRepository sets fields of the repository's API answer, such as its merge
-// settings.
 func (g *GitHub) SetRepository(fields map[string]any) {
 	g.t.Helper()
 	g.write("repository", fields)
@@ -562,8 +537,6 @@ func (g *GitHub) Fail(message string) {
 	g.writeText("fail", message+"\n")
 }
 
-// FailOn makes calls whose command line contains pattern fail with this error
-// text.
 func (g *GitHub) FailOn(pattern, message string) {
 	g.t.Helper()
 	g.writeText("fail-on", pattern+"\n"+message+"\n")
@@ -578,7 +551,6 @@ func (g *GitHub) Recover() {
 	}
 }
 
-// SetRemote makes gh repo clone clone this Git remote.
 func (g *GitHub) SetRemote(remote string) {
 	g.t.Helper()
 	g.writeText("remote", remote)
@@ -586,10 +558,8 @@ func (g *GitHub) SetRemote(remote string) {
 
 func (g *GitHub) Calls() []string { return lines(g.read("calls")) }
 
-// Tokens returns the GH_TOKEN each gh call so far had, in the order of Calls.
 func (g *GitHub) Tokens() []string { return lines(g.read("tokens")) }
 
-// Posted is oldest first.
 func (g *GitHub) Posted() []Post {
 	g.t.Helper()
 	posts := []Post{}
@@ -610,27 +580,21 @@ func (g *GitHub) Posted() []Post {
 	return posts
 }
 
-// SetChecks sets what gh pr checks --json prints.
 func (g *GitHub) SetChecks(checks []map[string]string) {
 	g.t.Helper()
 	g.write("checks", checks)
 }
 
-// SetRequiredChecks sets the checks the base branch's rules require. There are
-// none until it is called.
 func (g *GitHub) SetRequiredChecks(checks []map[string]string) {
 	g.t.Helper()
 	g.write("required-checks", checks)
 }
 
-// SetReviewDecision sets GitHub's reviewDecision for every pull request, such as
-// REVIEW_REQUIRED. It is empty until it is called, as when no review is required.
 func (g *GitHub) SetReviewDecision(decision string) {
 	g.t.Helper()
 	g.writeText("review-decision", decision)
 }
 
-// SetCheckRun puts a check run on every commit, with its annotations.
 func (g *GitHub) SetCheckRun(id int64, fields map[string]any, annotations ...map[string]any) {
 	g.t.Helper()
 	run := map[string]any{"id": id}
@@ -644,16 +608,12 @@ func (g *GitHub) SetCheckRun(id int64, fields map[string]any, annotations ...map
 	}
 }
 
-// SetJob sets a GitHub Actions job's steps and log.
 func (g *GitHub) SetJob(id int64, log string, steps ...map[string]any) {
 	g.t.Helper()
 	g.write("job-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "steps": steps})
 	g.writeText("job-log-"+strconv.FormatInt(id, 10), log)
 }
 
-// SetApprovals sets the IDs of the people with write access whose approvals of
-// every pull request stand, and how many the branch protection rule and the
-// rulesets of the base branch want.
 func (g *GitHub) SetApprovals(protection, rulesets int, by ...int64) {
 	g.t.Helper()
 	reviews := []map[string]any{}
@@ -672,19 +632,15 @@ func (g *GitHub) SetApprovals(protection, rulesets int, by ...int64) {
 	g.write("rules", [][]map[string]any{rules})
 }
 
-// RefuseAssignees makes GitHub leave out every account a pull request would be
-// assigned to, as it does one that cannot read the repository.
 func (g *GitHub) RefuseAssignees() {
 	g.t.Helper()
 	g.writeText("cannot-assign", "")
 }
 
-// Assignees are the logins a pull request was assigned to, in order.
 func (g *GitHub) Assignees(number int) []string {
 	return lines(g.read("pr-assignees-" + strconv.Itoa(number)))
 }
 
-// SetNoChecks makes gh pr checks say no checks were reported.
 func (g *GitHub) SetNoChecks() {
 	g.t.Helper()
 	g.writeText("checks", "none")
@@ -694,18 +650,14 @@ func (g *GitHub) Merged() []string { return lines(g.read("merged")) }
 
 func (g *GitHub) Closed() []string { return lines(g.read("closed")) }
 
-// DeletedBranches are oldest first.
 func (g *GitHub) DeletedBranches() []string { return lines(g.read("deleted-branches")) }
 
-// PRBody is the body a step last gave pr create or pr edit.
 func (g *GitHub) PRBody(number int) string { return g.read("pr-body-" + strconv.Itoa(number)) }
 
-// PRTitle is the title a step last gave pr create or pr edit.
 func (g *GitHub) PRTitle(number int) string {
 	return strings.TrimSuffix(g.read("pr-title-"+strconv.Itoa(number)), "\n")
 }
 
-// PRBase is the base a step last gave pr edit, or empty.
 func (g *GitHub) PRBase(number int) string { return g.read("pr-base-" + strconv.Itoa(number)) }
 
 type Label struct {
@@ -714,7 +666,6 @@ type Label struct {
 	Description string `json:"description"`
 }
 
-// RepoLabels are oldest first.
 func (g *GitHub) RepoLabels() []Label {
 	g.t.Helper()
 	var labels []Label
@@ -728,7 +679,6 @@ func (g *GitHub) RepoLabels() []Label {
 	return labels
 }
 
-// Labels are in the order they went on.
 func (g *GitHub) Labels(number int) []string {
 	g.t.Helper()
 	var labels []string
@@ -753,7 +703,6 @@ func lines(text string) []string {
 	return strings.Split(strings.TrimRight(text, "\n"), "\n")
 }
 
-// SetScopes sets the X-OAuth-Scopes header of API answers.
 func (g *GitHub) SetScopes(scopes string) {
 	g.t.Helper()
 	g.writeText("scopes", scopes)

@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// fakeCodex puts a codex on a directory of its own that records how it was
-// run: its arguments, and what came on its stdin, in its home.
 func fakeCodex(t *testing.T, exit string) string {
 	t.Helper()
 	bin := t.TempDir()

@@ -14,21 +14,16 @@ import (
 
 const (
 	ownerRecordFile = "process-owners"
-	// stopAttempts and stopPause bound how long Stop waits for killed
-	// processes to be gone.
-	stopAttempts = 50
-	stopPause    = 100 * time.Millisecond
+	stopAttempts    = 50
+	stopPause       = 100 * time.Millisecond
 )
 
 var validOwner = regexp.MustCompile(`^owner_[0-9a-f]{32}$`)
 
-// OwnerRecord is the file in a run's directory that holds the owner marker of
-// each process the run started, one per line. It outlives the runner, so one
-// that starts after a crash can find the processes the run left.
+// OwnerRecord outlives the runner, so a runner that starts after a crash can
+// find the processes the run left.
 type OwnerRecord struct{ path string }
 
-// NewOwnerRecord makes the directory of a run, runs/<run id>, and returns the
-// record in it.
 func NewOwnerRecord(dataDirectory, runID string) (*OwnerRecord, error) {
 	directory := filepath.Join(dataDirectory, "runs", runID)
 	if err := createDurableDirectory(directory); err != nil {
@@ -41,7 +36,6 @@ func OwnerRecordIn(runDirectory string) *OwnerRecord {
 	return &OwnerRecord{path: filepath.Join(runDirectory, ownerRecordFile)}
 }
 
-// A nil record keeps none.
 func (r *OwnerRecord) add(marker string) error {
 	if r == nil {
 		return nil
@@ -57,7 +51,6 @@ func (r *OwnerRecord) add(marker string) error {
 	return syncDirectory(filepath.Dir(r.path))
 }
 
-// markers is empty when the run started no process.
 func (r *OwnerRecord) markers() (map[string]bool, error) {
 	body, err := os.ReadFile(r.path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -77,10 +70,8 @@ func (r *OwnerRecord) markers() (map[string]bool, error) {
 	return markers, nil
 }
 
-// Stop kills the processes the run left and returns once none carries one of
-// its markers. users are the OS users its steps can have run as, where nil is
-// the runner's own. A process that dropped its marker is found only through
-// one that kept it: the marker is cleanup ownership, not a sandbox.
+// A process that dropped its marker is found only through one that kept it: the
+// marker is cleanup ownership, not a sandbox.
 func (r *OwnerRecord) Stop(users []*syscall.Credential) error {
 	markers, err := r.markers()
 	if err != nil || len(markers) == 0 {

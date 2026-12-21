@@ -76,32 +76,35 @@ type SetupServiceClient interface {
 	AddProject(context.Context, *connect.Request[v1.AddProjectRequest]) (*connect.Response[v1.AddProjectResponse], error)
 	// SetProjectCap sets how many of a project's jobs may run at once, or lets
 	// any number when max_running_jobs is unset. It fails with
-	// FAILED_PRECONDITION for a project config.yaml lists, whose cap only
-	// config.yaml sets, with NOT_FOUND for one that is not connected, and with
-	// INVALID_ARGUMENT for a cap under 1.
+	// FAILED_PRECONDITION for a project that config.yaml lists, because only
+	// config.yaml sets its cap. It fails with NOT_FOUND for one that is not
+	// connected, and with INVALID_ARGUMENT for a cap under 1.
 	SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error)
 	// SetProjectHome sets a project's home repository, or clears it when home is
-	// empty. It fails with FAILED_PRECONDITION for a project config.yaml lists,
-	// whose home repository only config.yaml sets, with NOT_FOUND for one that is
-	// not connected, and with INVALID_ARGUMENT when home is not a project, is the
-	// project itself, or has a home repository, and when the project is another's
-	// home repository.
+	// empty. It fails with FAILED_PRECONDITION for a project that config.yaml
+	// lists, because only config.yaml sets its home repository. It fails with
+	// NOT_FOUND for one that is not connected. It fails with INVALID_ARGUMENT
+	// when home is not a project, is the project itself, or has a home
+	// repository. It also fails with INVALID_ARGUMENT when the project is
+	// another's home repository.
 	SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error)
 	// SetProjectDailyBudget sets what a project's runs may spend in a UTC day,
-	// or caps nothing. It fails with FAILED_PRECONDITION for a project
-	// config.yaml lists, whose daily budget only config.yaml sets, with NOT_FOUND
-	// for one that is not connected, and with INVALID_ARGUMENT for a budget that
-	// sets no unit or one below zero.
+	// or caps nothing. It fails with FAILED_PRECONDITION for a project that
+	// config.yaml lists, because only config.yaml sets its daily budget. It fails
+	// with NOT_FOUND for one that is not connected, and with INVALID_ARGUMENT for
+	// a budget that sets no unit or one below zero.
 	SetProjectDailyBudget(context.Context, *connect.Request[v1.SetProjectDailyBudgetRequest]) (*connect.Response[v1.SetProjectDailyBudgetResponse], error)
 	// SetProjectAutoMerge lets Jidoka merge a project's pull requests, or puts the
 	// project in observe mode, where a person merges them. It fails with
-	// FAILED_PRECONDITION for a project config.yaml lists, whose auto-merge only
-	// config.yaml sets, and with NOT_FOUND for one that is not connected.
+	// FAILED_PRECONDITION for a project that config.yaml lists, because only
+	// config.yaml sets its auto-merge. It fails with NOT_FOUND for one that is
+	// not connected.
 	SetProjectAutoMerge(context.Context, *connect.Request[v1.SetProjectAutoMergeRequest]) (*connect.Response[v1.SetProjectAutoMergeResponse], error)
 	// RemoveProject disconnects a repository that was added in the web app. It
 	// fails with FAILED_PRECONDITION for one that config.yaml lists, which only
-	// config.yaml can remove, and for one that is another project's home
-	// repository, and with NOT_FOUND for one that is not connected.
+	// config.yaml can remove. It also fails with FAILED_PRECONDITION for one that
+	// is another project's home repository. It fails with NOT_FOUND for one that
+	// is not connected.
 	RemoveProject(context.Context, *connect.Request[v1.RemoveProjectRequest]) (*connect.Response[v1.RemoveProjectResponse], error)
 	// ListRepositories returns the names of the repositories a job can work on,
 	// for a form's choices. It does not check that Jidoka can reach them.
@@ -270,32 +273,35 @@ type SetupServiceHandler interface {
 	AddProject(context.Context, *connect.Request[v1.AddProjectRequest]) (*connect.Response[v1.AddProjectResponse], error)
 	// SetProjectCap sets how many of a project's jobs may run at once, or lets
 	// any number when max_running_jobs is unset. It fails with
-	// FAILED_PRECONDITION for a project config.yaml lists, whose cap only
-	// config.yaml sets, with NOT_FOUND for one that is not connected, and with
-	// INVALID_ARGUMENT for a cap under 1.
+	// FAILED_PRECONDITION for a project that config.yaml lists, because only
+	// config.yaml sets its cap. It fails with NOT_FOUND for one that is not
+	// connected, and with INVALID_ARGUMENT for a cap under 1.
 	SetProjectCap(context.Context, *connect.Request[v1.SetProjectCapRequest]) (*connect.Response[v1.SetProjectCapResponse], error)
 	// SetProjectHome sets a project's home repository, or clears it when home is
-	// empty. It fails with FAILED_PRECONDITION for a project config.yaml lists,
-	// whose home repository only config.yaml sets, with NOT_FOUND for one that is
-	// not connected, and with INVALID_ARGUMENT when home is not a project, is the
-	// project itself, or has a home repository, and when the project is another's
-	// home repository.
+	// empty. It fails with FAILED_PRECONDITION for a project that config.yaml
+	// lists, because only config.yaml sets its home repository. It fails with
+	// NOT_FOUND for one that is not connected. It fails with INVALID_ARGUMENT
+	// when home is not a project, is the project itself, or has a home
+	// repository. It also fails with INVALID_ARGUMENT when the project is
+	// another's home repository.
 	SetProjectHome(context.Context, *connect.Request[v1.SetProjectHomeRequest]) (*connect.Response[v1.SetProjectHomeResponse], error)
 	// SetProjectDailyBudget sets what a project's runs may spend in a UTC day,
-	// or caps nothing. It fails with FAILED_PRECONDITION for a project
-	// config.yaml lists, whose daily budget only config.yaml sets, with NOT_FOUND
-	// for one that is not connected, and with INVALID_ARGUMENT for a budget that
-	// sets no unit or one below zero.
+	// or caps nothing. It fails with FAILED_PRECONDITION for a project that
+	// config.yaml lists, because only config.yaml sets its daily budget. It fails
+	// with NOT_FOUND for one that is not connected, and with INVALID_ARGUMENT for
+	// a budget that sets no unit or one below zero.
 	SetProjectDailyBudget(context.Context, *connect.Request[v1.SetProjectDailyBudgetRequest]) (*connect.Response[v1.SetProjectDailyBudgetResponse], error)
 	// SetProjectAutoMerge lets Jidoka merge a project's pull requests, or puts the
 	// project in observe mode, where a person merges them. It fails with
-	// FAILED_PRECONDITION for a project config.yaml lists, whose auto-merge only
-	// config.yaml sets, and with NOT_FOUND for one that is not connected.
+	// FAILED_PRECONDITION for a project that config.yaml lists, because only
+	// config.yaml sets its auto-merge. It fails with NOT_FOUND for one that is
+	// not connected.
 	SetProjectAutoMerge(context.Context, *connect.Request[v1.SetProjectAutoMergeRequest]) (*connect.Response[v1.SetProjectAutoMergeResponse], error)
 	// RemoveProject disconnects a repository that was added in the web app. It
 	// fails with FAILED_PRECONDITION for one that config.yaml lists, which only
-	// config.yaml can remove, and for one that is another project's home
-	// repository, and with NOT_FOUND for one that is not connected.
+	// config.yaml can remove. It also fails with FAILED_PRECONDITION for one that
+	// is another project's home repository. It fails with NOT_FOUND for one that
+	// is not connected.
 	RemoveProject(context.Context, *connect.Request[v1.RemoveProjectRequest]) (*connect.Response[v1.RemoveProjectResponse], error)
 	// ListRepositories returns the names of the repositories a job can work on,
 	// for a form's choices. It does not check that Jidoka can reach them.

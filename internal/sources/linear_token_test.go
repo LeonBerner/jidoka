@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// fakeTokens is Linear's OAuth token endpoint. Each grant hands out a new token.
 type fakeTokens struct {
 	mu        sync.Mutex
 	grants    int

@@ -77,8 +77,6 @@ func TestGetFactoryChangesSaysWhyTheDirectoryDoesNotLoad(t *testing.T) {
 		t.Fatalf("changes = %v, want the file's diff and why it does not load", changes)
 	}
 
-	// A file the factory cannot even read is named by its path in the factory,
-	// not on the control plane's machine.
 	if err := os.Symlink(filepath.Join(rf.dir, "config.yaml"), filepath.Join(rf.factoryDir, "prompts", "linked.md")); err != nil {
 		t.Fatal(err)
 	}
@@ -88,8 +86,6 @@ func TestGetFactoryChangesSaysWhyTheDirectoryDoesNotLoad(t *testing.T) {
 	}
 }
 
-// The candidate is checked against the live config.yaml too, so a change the
-// reload would refuse shows its problem before anyone presses Reload.
 func TestGetFactoryChangesSaysWhatTheReloadWouldRefuse(t *testing.T) {
 	rf := newReloadFixture(t)
 	if err := os.Remove(filepath.Join(rf.factoryDir, "pipelines", "default.yaml")); err != nil {
@@ -123,8 +119,6 @@ func TestGetFactoryChangesLeavesOutDiffsPastItsCap(t *testing.T) {
 	}
 }
 
-// A process of one role loaded the factory itself, so it neither reloads nor
-// claims the changes are its to apply.
 func TestASplitControlPlaneSaysToRestartInsteadOfReloading(t *testing.T) {
 	rf := newReloadFixture(t)
 	writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")

@@ -8,7 +8,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 )
 
-// fleet records the runners identity asked to forget, and fails with err.
 type fleet struct {
 	forgotten []string
 	err       error
@@ -19,7 +18,6 @@ func (f *fleet) ForgetRunner(_ context.Context, _ *sql.Tx, name string) error {
 	return f.err
 }
 
-// q runs the hand-written SQL that tests use to set up and inspect tables.
 func (s *Store) q() databasetest.Querier { return databasetest.SQL(s.db) }
 
 func openStore(t *testing.T) *Store {

@@ -21,33 +21,26 @@ import (
 
 const maxRequestIDBytes = 200
 
-// ErrInvalidRequest means the caller must change the request to succeed.
 var ErrInvalidRequest = errors.New("invalid request")
 
-// AssignRequest starts a job on an issue of a connected repository.
 type AssignRequest struct {
 	Key         string
 	Repo        string
 	BaseBranch  string
 	Pipeline    string
 	IssueNumber int
-	// Title is the issue's title when empty.
-	Title  string
-	Inputs map[string]string
+	Title       string
+	Inputs      map[string]string
 	harness.Override
-	RunsOn []string
-	// ActsFor is who the job acts for.
+	RunsOn  []string
 	ActsFor jobs.ActsFor
 }
 
-// Intake is the one way the Assign box, the run API and schedules create jobs.
 type Intake struct {
-	Forges       forge.Forges
-	Orchestrator orchestrator.Orchestrator
-	Store        *jobstore.Store
-	// Runs says which commit each job started from, for an eval.
-	Runs *runstore.Store
-	// FactoryStore holds the repositories added in the web app.
+	Forges          forge.Forges
+	Orchestrator    orchestrator.Orchestrator
+	Store           *jobstore.Store
+	Runs            *runstore.Store
 	FactoryStore    *factory.Store
 	DefaultPipeline string
 	Repositories    []string
@@ -95,7 +88,6 @@ func issueText(issue forge.Issue, number int, link, author, request string) stri
 	return fmt.Sprintf("%s\n\n%s\n\nIssue #%d: %s\n\nRequest from %s:\n%s", issue.Title, issue.Body, number, link, author, request)
 }
 
-// repository finds a connected repository by name, in any case.
 func (i *Intake) repository(ctx context.Context, name string) (string, bool, error) {
 	repositories, err := i.Connected(ctx)
 	if err != nil {
@@ -109,8 +101,6 @@ func (i *Intake) repository(ctx context.Context, name string) (string, bool, err
 	return "", false, nil
 }
 
-// Connected lists the repositories Jidoka works on: the ones in
-// config.yaml, then the ones added in the web app.
 func (i *Intake) Connected(ctx context.Context) ([]string, error) {
 	repositories := i.ConfigRepositories()
 	projects, err := i.FactoryStore.Projects(ctx)
@@ -214,7 +204,6 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	})
 }
 
-// existing finds a job before reading GitHub, so a retry costs no GitHub call.
 func (i *Intake) existing(ctx context.Context, key, repository string, issue int) (jobstore.Job, bool, error) {
 	job, err := i.Store.JobBySourceKey(ctx, key)
 	if err == nil {

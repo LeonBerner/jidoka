@@ -74,8 +74,6 @@ function GateRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
-// As the design system words it, low and medium need no one and are neutral;
-// high holds the merge and is attention.
 function HoldRisk({ job }: { job: Job }) {
   const risk = mergeGateRisk(job);
   if (!risk) return null;
@@ -83,7 +81,6 @@ function HoldRisk({ job }: { job: Job }) {
   return <Badge data-risk={risk.level}>{risk.label} risk</Badge>;
 }
 
-// Merge shows only when the merge gate judged the pull request.
 function HoldRow({ job, now }: { job: Job; now: number }) {
   const pullRequest = job.pullRequest;
   const reason = job.mergeGate?.reason.trim();
@@ -144,7 +141,6 @@ function BudgetRow({ job, now }: { job: Job; now: number }) {
   </div>;
 }
 
-// The step a job stopped at, and why, show once its runs are read.
 function FailedRow({ row, now }: { row: Extract<NeedsYouRow, { kind: "failed" }>; now: number }) {
   const { job, failure, loading } = row;
   return <div role="listitem" data-inbox-failed={job.id} aria-busy={loading || undefined} className="flex gap-3 px-4 py-3">

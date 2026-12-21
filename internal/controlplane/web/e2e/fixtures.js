@@ -1,27 +1,11 @@
-// Fixture scenarios answer the app's /api/* calls without a Go server.
-//
 // Each e2e/fixtures/<scenario>.json holds "responses", keyed by
-// "<METHOD> <path>[?<query>][ <message>]". A key matches a request when the
-// method and path are the same and
-//
-//   - every query parameter the key names has that value, and
-//   - every field of the key's message, a JSON object written after the path,
-//     equals the same field of the request's Connect message: the "message"
-//     query parameter of a GET, the JSON body of a POST. Other fields of the
-//     request do not matter, so `{"view":"JOB_LIST_VIEW_BOARD"}` answers every
-//     board request, whatever else it asks for.
-//
-// The key that names the most parameters and fields wins, and a key that names
-// none matches any request to its path. A scenario can extend another. A path
-// it answers replaces everything its base answers for that path, so one key
-// can fail every call to a procedure. A key answered with {"from": "<scenario>"}
-// takes every key that scenario answers its path with.
+// "<METHOD> <path>[?<query>][ <message>]". A key matches a request whose query
+// and Connect message hold every parameter and field that the key names. The
+// key that names the most wins.
 import { readFileSync, readdirSync } from "node:fs";
 
 const fixtureDir = new URL("./fixtures/", import.meta.url);
 
-// now is the moment every fixture is written against. The browser's clock is
-// held here so "9m ago" reads the same on every run.
 export const now = "2026-06-01T12:00:00.000Z";
 
 export const scenarioNames = readdirSync(fixtureDir).filter(name => name.endsWith(".json")).map(name => name.slice(0, -".json".length)).sort();
@@ -43,10 +27,7 @@ function borrow(key, from) {
   return keys;
 }
 
-// isStream says a procedure answers with a stream of messages, not one. A
-// fixture says nothing on a stream, and neither does a scenario: the app waits
-// on it, as it does on a control plane with no change to report. The request's
-// framed body is not JSON, so it is never read as a fixture's message.
+// A stream's framed body is not JSON, so it is never read as a fixture's message.
 export const isStream = pathname => /\/jidoka\.v1\.JobService\/Watch(Jobs|Job)$/.test(pathname);
 
 export function parseKey(key) {
@@ -60,7 +41,6 @@ function routeOf(key) {
   return `${method} ${pathname}`;
 }
 
-// A request without a message has no fields.
 function requestMessage(url, body) {
   const text = body || url.searchParams.get("message");
   return text ? JSON.parse(text) : {};
@@ -68,8 +48,6 @@ function requestMessage(url, body) {
 
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// A request with no fixture gets a 404 whose error names the missing key, so a
-// new API call shows up in the screenshot and in the failing test's output.
 export function respond(scenario, method, href, body) {
   const url = new URL(href, "http://fixture");
   const message = requestMessage(url, body);
@@ -90,8 +68,6 @@ export function respond(scenario, method, href, body) {
   return { status, body: eventsAfter(reply, url, message) };
 }
 
-// A run's events are paged by cursor, and a live run polls for more. Asking
-// from the fixture's cursor on returns no events, so polling never repeats them.
 function eventsAfter(body, url, message) {
   if (!url.pathname.endsWith("/ListRunEvents") || !Array.isArray(body?.events)) return body;
   return Number(message.afterCursor || 0) >= Number(body.nextCursor || 0) ? { events: [], nextCursor: body.nextCursor } : body;

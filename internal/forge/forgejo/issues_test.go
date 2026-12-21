@@ -23,9 +23,7 @@ const (
 	watched    = "forgejo.test/owner/app"
 )
 
-// tracking is the fake Forgejo's issues as a tracker, with a real store to
-// remember label names. Times are real, so the fake's clock agrees with the
-// tracker's; people act a little after the test started.
+// Times are real, so the fake's clock agrees with the tracker's.
 type tracking struct {
 	server  *fakeforgejo.Server
 	app     *fakeforgejo.Repo
@@ -63,8 +61,6 @@ func (p *tracking) labelled(title, login string, seconds int) (*fakeforgejo.Issu
 	return issue, watched + "#" + strconv.Itoa(number)
 }
 
-// actors gives, by issue title, who gave the issue to Jidoka and who put each of
-// its labels on.
 func (p *tracking) actors(t *testing.T) map[string]string {
 	t.Helper()
 	assignments, err := p.tracker.Assignments(t.Context(), p.start)
@@ -88,8 +84,6 @@ func (p *tracking) read(issue *fakeforgejo.Issue) (labels []string, closed bool,
 	return labels, closed, comments, assignees
 }
 
-// A label event's body says whether the label went on, the last event wins, and
-// an account Forgejo no longer has is no one.
 func TestForgejoIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	p := newTracking(t)
 	given, reference := p.labelled("Fix the toasts", "Alice", 1)
@@ -97,8 +91,6 @@ func TestForgejoIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	relabelled, _ := p.labelled("Relabelled", "alice", 2)
 	p.server.Label(relabelled, "alice", trigger, true, p.at(3))
 	p.server.Label(relabelled, "eve", trigger, false, p.at(3))
-	// The timeline's last word on the label is that it came off, though the
-	// issue still shows it.
 	stale, _ := p.labelled("Stale label", "alice", 4)
 	p.server.Update(func() {
 		stale.Events = append(stale.Events, fakeforgejo.LabelEvent{Login: "alice", Label: trigger, Removed: true, At: p.at(5)})
@@ -126,14 +118,9 @@ func TestForgejoIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	}
 }
 
-// Forgejo's timeline shows a label by its current name, even for an event
-// from before a rename. So a label someone put on, and someone else then
-// renamed to the trigger or a pipeline label, is not theirs under that name.
-// A label put on after it took its name still counts.
 func TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn(t *testing.T) {
 	p := newTracking(t)
 	p.server.Update(func() { p.app.Labels = append(p.app.Labels, fakeforgejo.Label{ID: 5, Name: "triage"}) })
-	// Jidoka sees the labels' names before the renames.
 	if _, err := p.tracker.Assignments(t.Context(), p.start); err != nil {
 		t.Fatal(err)
 	}
@@ -141,9 +128,6 @@ func TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn(t *testing.T) {
 	p.server.AddIssue(p.app, issue)
 	p.server.Label(issue, "alice", "bug", false, p.at(-30))
 	p.server.Label(issue, "alice", "triage", false, p.at(-30))
-	// eve, who may edit labels but not start jobs, swaps names so alice's
-	// labels read as the trigger and a pipeline label, and comments so the
-	// issue shows as updated.
 	p.server.RenameLabel(p.app, trigger, "retired")
 	p.server.RenameLabel(p.app, "bug", trigger)
 	p.server.RenameLabel(p.app, "triage", "pipeline:default")
@@ -157,8 +141,6 @@ func TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn(t *testing.T) {
 	}
 }
 
-// A Forgejo whose MAX_RESPONSE_ITEMS is below Jidoka's page size answers with
-// short pages. A timeline longer than Jidoka reads fails closed.
 func TestForgejoIssuesReadTheWholeTimelineInShortPages(t *testing.T) {
 	p := newTracking(t)
 	p.server.Update(func() { p.server.MaxResponseItems = 1 })
@@ -229,8 +211,6 @@ func TestForgejoIssuesFollowAJob(t *testing.T) {
 	}
 }
 
-// A bot Forgejo will not assign, such as one without write access, is logged
-// once, and the start still lands.
 func TestForgejoIssuesABotForgejoCannotAssignIsLoggedOnce(t *testing.T) {
 	p := newTracking(t)
 	p.server.Update(func() { p.app.CannotAssign = true })

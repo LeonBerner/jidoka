@@ -140,7 +140,6 @@ func (TokenScope) EnumDescriptor() ([]byte, []int) {
 	return file_jidoka_v1_tokens_proto_rawDescGZIP(), []int{1}
 }
 
-// ListTokensRequest has no fields.
 type ListTokensRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -233,8 +232,7 @@ type Token struct {
 	// scope is how much an operator token may do. A runner token has no scope.
 	Scope TokenScope `protobuf:"varint,3,opt,name=scope,proto3,enum=jidoka.v1.TokenScope" json:"scope,omitempty"`
 	// prefix is the first characters of the secret, to tell tokens apart.
-	Prefix string `protobuf:"bytes,4,opt,name=prefix,proto3" json:"prefix,omitempty"`
-	// created_at is when the token was made.
+	Prefix    string                 `protobuf:"bytes,4,opt,name=prefix,proto3" json:"prefix,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// last_used_at is when the token last made a call. It is unset until it does.
 	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`

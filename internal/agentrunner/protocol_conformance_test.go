@@ -15,15 +15,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 )
 
-// realDockerImageEnv names a runner image built from this tree, such as
-// docker build --target runner -f deploy/docker/Dockerfile makes. With it set,
-// TestProtocolConformanceOnRealDocker runs the suite on the real docker.
 const realDockerImageEnv = "JIDOKA_TEST_DOCKER_IMAGE"
 
-// Every runner kind speaks the runner protocol as the spec says. The daemon
-// runs as jidoka runner start runs it, with its real executor; only docker,
-// kubectl and the image registry are fake. The kinds run side by side. Every
-// kind keeps warm workspaces and passes ANTHROPIC_API_KEY to its steps.
 func TestProtocolConformance(t *testing.T) {
 	for _, kind := range runnerTypes {
 		t.Run(kind.name, func(t *testing.T) {
@@ -33,8 +26,6 @@ func TestProtocolConformance(t *testing.T) {
 	}
 }
 
-// The Docker runner speaks the runner protocol on the real docker too, in
-// the image realDockerImageEnv names, and keeps warm workspaces there.
 func TestProtocolConformanceOnRealDocker(t *testing.T) {
 	image := useRealDocker(t)
 	protocolConformance(t, func(t *testing.T, data string) (Executor, config.Runner) {
@@ -48,8 +39,6 @@ func TestProtocolConformanceOnRealDocker(t *testing.T) {
 	})
 }
 
-// useRealDocker takes the fake docker off PATH and returns the image to run,
-// or skips the test when realDockerImageEnv names none.
 func useRealDocker(t *testing.T) string {
 	t.Helper()
 	image := os.Getenv(realDockerImageEnv)

@@ -24,8 +24,6 @@ const SourceDirectory = "/source/repository"
 
 const HomeDirectory = "/home/agent"
 
-// Receive stores the request the connector sends to the init container. It
-// holds placeholders in place of the run's tokens.
 func Receive(input io.Reader, directory string) error {
 	body, err := io.ReadAll(io.LimitReader(input, runner.MaxRequestBytes+1))
 	if err != nil {
@@ -45,13 +43,9 @@ func Receive(input io.Reader, directory string) error {
 	return os.WriteFile(filepath.Join(directory, "ready"), []byte("ready"), 0o600)
 }
 
-// accessFile holds the egress.Access of a build's clone, which the connector
-// sends to the clone's container once it starts: its password picks the run's
-// forge token. The setup that follows has an access of its own, without it.
 const accessFile = "access"
 
-// ReceiveAccess stores the clone's access sent on stdin. It writes a new file
-// and renames it, so a retried send replaces the first.
+// ReceiveAccess writes a new file and renames it, so a retried send replaces the first.
 func ReceiveAccess(input io.Reader, directory string) error {
 	body, err := io.ReadAll(io.LimitReader(input, maxAccess+1))
 	if err != nil {
@@ -74,8 +68,7 @@ func ReceiveAccess(input io.Reader, directory string) error {
 
 const maxAccess = 128 << 10
 
-// readAccess waits for the access ReceiveAccess stored and removes it from the
-// exchange volume, which outlives the clone.
+// readAccess removes the access from the exchange volume, which outlives the clone.
 func readAccess(ctx context.Context, exchange string) (egress.Access, error) {
 	var access egress.Access
 	path := filepath.Join(exchange, accessFile)
@@ -104,8 +97,6 @@ func waitFile(ctx context.Context, path string) error {
 	}
 }
 
-// Prepare runs in the init container. It proves the network is locked down
-// before any container that runs a step starts.
 func Prepare(ctx context.Context, exchange, source string) error {
 	if err := waitFile(ctx, filepath.Join(exchange, "ready")); err != nil {
 		return err
@@ -120,7 +111,6 @@ func Prepare(ctx context.Context, exchange, source string) error {
 	return os.MkdirAll(source, 0o700)
 }
 
-// proxyPassword is the password in access, which the run's output never shows.
 func proxyPassword(access egress.Access) string {
 	proxy, err := url.Parse(access.Proxy)
 	if err != nil || proxy.User == nil {
@@ -130,8 +120,6 @@ func proxyPassword(access egress.Access) string {
 	return password
 }
 
-// useProxy has what this container runs, a run's steps or a build's clone and
-// setup, use the egress proxy through access and trust its certificate.
 func useProxy(access egress.Access) error {
 	encoded, err := json.Marshal(access)
 	if err != nil {
@@ -140,10 +128,6 @@ func useProxy(access egress.Access) error {
 	return os.Setenv(runner.AccessEnv, string(encoded))
 }
 
-// Inside runs in the agent container, whose steps reach HTTPS hosts through
-// the egress proxy. They hold placeholders for the run's tokens and for the
-// credentials in runner.yaml, which the proxy fills in. It writes the result
-// and then stays alive until the connector has read it and deletes the Job.
 func Inside(ctx context.Context, exchange, root, home string) error {
 	request, err := readPodRequest(exchange)
 	if err != nil {
@@ -172,8 +156,6 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 	return stayDone(ctx, exchange)
 }
 
-// stayDone says the container's work is done, and keeps it alive until the
-// connector deletes the Job.
 func stayDone(ctx context.Context, exchange string) error {
 	if err := os.WriteFile(filepath.Join(exchange, "done"), []byte("done"), 0o600); err != nil {
 		return err

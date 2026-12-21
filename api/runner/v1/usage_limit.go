@@ -44,7 +44,7 @@ const (
 
 var usageLimitWord = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:@/ ()-]*$`)
 
-// Validate reports a usage limit a step could have written but no harness
+// Validate reports a usage limit that a step could write but no harness
 // would: a step can write usage.json, so the control plane checks it.
 func (l UsageLimit) Validate() error {
 	if l.ResetsAt.IsZero() {

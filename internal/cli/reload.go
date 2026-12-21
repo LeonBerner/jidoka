@@ -47,9 +47,8 @@ func controlPlaneURL(listen string, tls bool) string {
 	return scheme + "://" + net.JoinHostPort(host, port)
 }
 
-// writeControlPlaneState records the running control plane's bound address and
-// database path so local commands such as jidoka reload can still reach it
-// even after server.listen or server.database is edited in config.yaml.
+// Local commands such as jidoka reload read this state, so they still reach the control plane after
+// an edit to server.listen or server.database.
 func writeControlPlaneState(jidokaConfig config.Config, addr net.Addr) func() {
 	dbPath := jidokaConfig.Server.Database
 	if config.IsPostgresURL(dbPath) {
@@ -131,9 +130,10 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "reload",
 		Short: "Reload config.yaml and the factory on a running control plane",
-		Long: "Ask a running Jidoka control plane to re-read config.yaml and the factory directory without restarting. " +
-			"By default it finds the control plane from the current configuration directory (or --config) and authenticates " +
-			"using the local database. Pass --url and --token (or set JIDOKA_URL and JIDOKA_TOKEN) to reload a remote control plane.",
+		Long: "Ask a running Jidoka control plane to read config.yaml and the factory directory again, without a restart. " +
+			"By default the command finds the control plane from the current configuration directory (or --config). It " +
+			"authenticates with the local database. To reload a remote control plane, pass --url and --token (or set " +
+			"JIDOKA_URL and JIDOKA_TOKEN).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runReload(cmd.Context(), options, serverURL, token)

@@ -9,28 +9,34 @@ import "jidoka/v1/jobs.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 
-// EvalService replays past jobs with a candidate factory, so a change to the
-// factory can be tried on real past work before it reaches every job. Each
-// replay is an eval job: a normal job with source eval that runs from the
-// commit its job started from, with the candidate for every run. An eval job is
-// never merged by Jidoka, starts no linked job, and tells no tracker and no
-// webhook. An eval is named by the hash of its candidate's snapshot.
+// EvalService replays past jobs with a candidate factory. A team can thus try a
+// change to the factory on real past work before the change reaches every job.
+// Each replay is an eval job: a normal job with source eval. It runs from the
+// commit that its job started from, with the candidate for every run. An eval
+// job is never merged by Jidoka, starts no linked job, and tells no tracker and
+// no webhook. An eval is named by the hash of its candidate's snapshot.
 service EvalService {
   // StartEval creates an eval job for each trial of each job named, with the
   // same prompt, repository, pipeline, inputs and overrides. With no job named,
-  // it picks the
-  // newest jobs of the pipelines the candidate changes that are done, have a
-  // pull request ready or failed, leaving out eval jobs and jobs none of whose
-  // runs got as far as a checkout. It checks every job before it creates any,
-  // and fails with INVALID_ARGUMENT when the candidate is not a valid factory or
-  // a job cannot be replayed with it: it is unknown, it is an eval job, its
-  // pipeline is not in the candidate or no longer in the factory, the
-  // candidate's pipeline asks for less isolation or fewer runs_on labels than
-  // the factory's, or no run of it got as far as a checkout. It fails with
-  // FAILED_PRECONDITION when it has no job to pick, and, for a candidate on
-  // disk, when the factory directory matches the loaded factory or the control
-  // plane runs as separate processes. Starting the same eval again starts no
-  // second eval job for a trial of a job it already replays.
+  // it picks the newest jobs of the pipelines that the candidate changes. It
+  // picks only jobs that are done, have a pull request ready or failed. It
+  // leaves out eval jobs, and jobs none of whose runs got as far as a checkout.
+  //
+  // It checks every job before it creates any. It fails with INVALID_ARGUMENT
+  // when the candidate is not a valid factory or a job cannot be replayed with
+  // it. A job cannot be replayed when one of these is true:
+  //   - it is unknown
+  //   - it is an eval job
+  //   - its pipeline is not in the candidate or no longer in the factory
+  //   - the candidate's pipeline asks for less isolation or fewer runs_on
+  //     labels than the factory's
+  //   - no run of it got as far as a checkout
+  //
+  // It fails with FAILED_PRECONDITION when it has no job to pick. For a
+  // candidate on disk, it also fails with that code when the factory directory
+  // matches the loaded factory. It does so too when the control plane runs as
+  // separate processes. Starting the same eval again starts no second eval job
+  // for a trial of a job that it already replays.
   //
   // It needs ACCESS_ADMIN, because the candidate's scripts run on runners with
   // each repository's token, as a reload would let them.
@@ -55,14 +61,15 @@ service EvalService {
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
   }
 
-  // CompareEvals sets evals side by side over the jobs every one of them
-  // replayed: each trial of each eval, so the noise between trials shows, and
-  // what its eval jobs spent and how long they ran. Then it judges each pair
-  // by one fixed rule: an eval is better only when its lowest per-trial rate
-  // is above the other's highest, and otherwise they tie. The rate is the
-  // share of eval jobs that passed their held-out tests when both evals ran
-  // held-out tests for the same jobs, and else the share the merge gate would
-  // allow.
+  // CompareEvals sets evals side by side over the jobs that every one of them
+  // replayed. It shows each trial of each eval, so the noise between trials
+  // shows. It also shows what the eval jobs spent and how long they ran.
+  //
+  // Then it judges each pair by one fixed rule. An eval is better only when its
+  // lowest per-trial rate is above the other's highest, and otherwise they tie.
+  // When both evals ran held-out tests for the same jobs, the rate is the share
+  // of eval jobs that passed their held-out tests. Else the rate is the share
+  // that the merge gate would allow.
   // It fails with INVALID_ARGUMENT unless it names 2 to 20 evals, each once,
   // and with NOT_FOUND when an eval has no jobs.
   rpc CompareEvals(CompareEvalsRequest) returns (CompareEvalsResponse) {
@@ -81,7 +88,7 @@ message StartEvalRequest {
   // control plane picks them.
   repeated string job_ids = 2;
   // candidate_on_disk makes the candidate the control plane's own factory
-  // directory as it is on disk now, with the changes it has not reloaded.
+  // directory as it is on disk now, with the changes that it did not reload.
   // factory_files must then be empty.
   bool candidate_on_disk = 3;
   // count is how many past jobs the control plane picks when job_ids is empty:
@@ -106,7 +113,6 @@ message StartEvalResponse {
 message EvalPair {
   // original_job_id is the past job.
   string original_job_id = 1;
-  // eval_job_id is the eval job.
   string eval_job_id = 2;
   // trial is which of the job's replays in the eval the eval job is, from 1.
   int32 trial = 3;
@@ -149,7 +155,6 @@ message CompareEvalsResponse {
 
 // EvalSummary is one eval in a comparison, over the jobs compared.
 message EvalSummary {
-  // name names the eval.
   string name = 1;
   // trials adds up each trial that has an eval job, by trial number.
   repeated EvalTrial trials = 2;
@@ -163,9 +168,10 @@ message EvalSummary {
   // median_run_time is the median run time of the eval jobs that ended. It is
   // unset when none ran.
   google.protobuf.Duration median_run_time = 5;
-  // holdout_job_ids are the jobs compared that at least one of the eval's eval
-  // jobs ran held-out tests for: the tests the job's merged pull request
-  // added, which the eval job's merge gate run ran on its work.
+  // holdout_job_ids are the compared jobs for which at least one of the eval's
+  // eval jobs ran held-out tests. The held-out tests are the tests that the
+  // job's merged pull request added. The eval job's merge gate run ran them on
+  // its work.
   repeated string holdout_job_ids = 6;
 }
 
@@ -194,9 +200,9 @@ message EvalTrial {
 // EvalJudgedBy names what a verdict judged two evals by.
 enum EvalJudgedBy {
   EVAL_JUDGED_BY_UNSPECIFIED = 0;
-  // EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs the merge gate would
-  // allow, which a verdict judges by when the evals did not both run held-out
-  // tests for the same jobs.
+  // EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs that the merge gate
+  // would allow. A verdict judges by it when the evals did not both run
+  // held-out tests for the same jobs.
   EVAL_JUDGED_BY_MERGE_GATE = 1;
   // EVAL_JUDGED_BY_HOLDOUT is the share of eval jobs that passed their
   // held-out tests.
@@ -221,9 +227,9 @@ message ListEvalsResponse {
   repeated Eval evals = 1;
 }
 
-// Eval is one eval: its name, who started it and when, how far it got, and
-// each side's totals over the eval jobs that ended: each of them on the
-// candidate's side, and each job they replay once on the live side.
+// Eval is one eval: its name, who started it and when, and how far it got. It
+// also has each side's totals over the eval jobs that ended. The candidate's
+// side counts each of them, and the live side counts each job they replay once.
 message Eval {
   // name is the candidate snapshot's hash, as StartEval returns it.
   string name = 1;
@@ -244,8 +250,8 @@ message Eval {
 
 // EvalTotals adds up one side of an eval. Run time and spend count only the
 // runs of each job's first turn, until it was first no longer working or
-// waiting, because an eval job never gets the runs PR Steward or a reply would
-// add later.
+// waiting. The reason is that an eval job never gets the runs that PR Steward
+// or a reply would add later.
 message EvalTotals {
   // succeeded counts the jobs that are done or have a pull request ready.
   int32 succeeded = 1;
@@ -281,7 +287,6 @@ message EvalComparison {
 // EvalOutcome is what one job did. Its tokens, cost, merge gate and run time
 // count only its first turn, as EvalTotals does.
 message EvalOutcome {
-  // job_id names the job.
   string job_id = 1;
   // state is where the job is now. It is JOB_STATE_UNSPECIFIED when the job
   // was deleted.
@@ -304,12 +309,12 @@ message EvalOutcome {
   EvalHoldout holdout = 8;
 }
 
-// EvalHoldout is what an eval job's held-out tests did: the tests the job it
-// replays added in its merged pull request, which its merge gate run ran on its
-// work with jidoka holdout.
+// EvalHoldout is what an eval job's held-out tests did. The held-out tests are
+// the tests that the replayed job added in its merged pull request. The eval
+// job's merge gate run ran them on its work with jidoka holdout.
 enum EvalHoldout {
-  // EVAL_HOLDOUT_UNSPECIFIED means it ran none: the job it replays added none,
-  // its merge gate run did not get to them, or it is not an eval job.
+  // EVAL_HOLDOUT_UNSPECIFIED means it ran none. Either the job it replays added
+  // none, or its merge gate run did not get to them, or it is not an eval job.
   EVAL_HOLDOUT_UNSPECIFIED = 0;
   EVAL_HOLDOUT_PASSED = 1;
   EVAL_HOLDOUT_FAILED = 2;

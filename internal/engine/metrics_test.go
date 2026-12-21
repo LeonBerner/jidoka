@@ -20,8 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// recorded is a Meter that keeps what the engine records, by metric name and
-// then its label values, as name{value,value}.
 type recorded struct {
 	mu       sync.Mutex
 	counts   map[string]int
@@ -87,7 +85,6 @@ func measuredEngine(t *testing.T) (*Engine, *recorded) {
 	return e, meter
 }
 
-// observeWork has the engine record the work its store commits.
 func observeWork(e *Engine) *recorded {
 	meter := &recorded{counts: map[string]int{}, observed: map[string][]float64{}}
 	e.Store.Observe(measureWork(meter))

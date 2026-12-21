@@ -17,7 +17,6 @@ import { sentence } from "../settings";
 import { factoryFilesLine, showsFactoryChanges } from "./factory";
 import { FactoryDiffDialog } from "./factory-diff-dialog";
 
-// The banner names this many paths, and how many more the diff holds.
 const shownPaths = 6;
 
 const kindNotes: Partial<Record<FactoryFileChangeKind, string>> = {
@@ -35,7 +34,6 @@ function ChangedPaths({ files }: { files: FactoryFileChange[] }) {
   </ul>;
 }
 
-// A reload applies config.yaml as well, so not every line is a file.
 function ReloadOutcome({ outcome }: { outcome: ReloadResponse }) {
   const waits = outcome.restartNeeded.length > 0 || outcome.factoryWarning !== "" || outcome.warnings.length > 0;
   return <Notice state={waits ? "attention" : "done"} data-reload-outcome className="[&_code]:bg-transparent [&_code]:px-0 [&_code]:text-current">
@@ -51,10 +49,6 @@ function ReloadOutcome({ outcome }: { outcome: ReloadResponse }) {
   </Notice>;
 }
 
-// The changes are drawn as a draft: a dashed hairline and no hue, since nothing
-// in them runs yet. Run eval and Reload are for an admin, while the files load
-// and one process holds the whole control plane. Run eval also needs a pipeline
-// the changes touch, whose jobs it replays.
 function ChangesBanner({ changes, admin, reloading, onReload }: { changes: GetFactoryChangesResponse; admin: boolean; reloading: boolean; onReload: () => void }) {
   const { files, problem, pipelines, restartToApply } = changes;
   const [evaluating, setEvaluating] = useState(false);
@@ -88,8 +82,6 @@ function ChangesBanner({ changes, admin, reloading, onReload }: { changes: GetFa
   </section>;
 }
 
-// FactoryChanges shows on each page of the Factory, and on a pipeline's page
-// while the changes touch it. A reload refreshes every read of the factory.
 export function FactoryChanges({ role, pipeline }: { role: UserRole; pipeline?: string }) {
   const changes = useQuery(PipelineService.method.getFactoryChanges);
   const reload = useWrite(PipelineService.method.reload, { invalidates: [PipelineService, AgentService, AutomationService] });

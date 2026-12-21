@@ -16,8 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// SavedAutomation is an automation created in the web app or API. Automations
-// in factory/automations/*.md live on disk and are Automation values.
 type SavedAutomation struct {
 	Name       string `json:"name"`
 	Repo       string `json:"repo"`
@@ -27,14 +25,12 @@ type SavedAutomation struct {
 	Schedule   string `json:"schedule,omitempty"`
 	Timezone   string `json:"timezone,omitempty"`
 	harness.Override
-	RunsOn []string          `json:"runs_on,omitempty"`
-	Vars   map[string]string `json:"vars,omitempty"`
-	// Budget and DailyBudget are as on Automation.
-	Budget      *runnerv1.Budget `json:"budget,omitempty"`
-	DailyBudget *runnerv1.Budget `json:"daily_budget,omitempty"`
-	// CreatedBy is the ID of the user the automation acts for: the person
-	// who saved it, or the owner of the token they saved it with. It is empty
-	// for one saved with a token made on the host.
+	RunsOn      []string          `json:"runs_on,omitempty"`
+	Vars        map[string]string `json:"vars,omitempty"`
+	Budget      *runnerv1.Budget  `json:"budget,omitempty"`
+	DailyBudget *runnerv1.Budget  `json:"daily_budget,omitempty"`
+	// CreatedBy is the user the automation acts for. It is empty for one saved
+	// with a token made on the host.
 	CreatedBy string    `json:"created_by,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -72,13 +68,10 @@ func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
 	return a, nil
 }
 
-// storedAutomation is what the database keeps of a saved automation's
-// columns that are not plain text.
 type storedAutomation struct {
 	runsOn, vars, budget, dailyBudget string
 }
 
-// stored checks a and returns the columns the database keeps for it.
 func (a SavedAutomation) stored() (storedAutomation, error) {
 	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
 		return storedAutomation{}, err
@@ -192,7 +185,6 @@ func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedA
 	return s.Automation(ctx, a.Name)
 }
 
-// DeleteAutomation reports whether there was one to delete.
 func (s *Store) DeleteAutomation(ctx context.Context, name string) (bool, error) {
 	removed, err := s.pool.DeleteAutomation(ctx, name)
 	return removed > 0, err

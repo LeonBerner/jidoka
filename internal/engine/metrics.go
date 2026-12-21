@@ -11,16 +11,12 @@ import (
 // hours a run can wait for a free slot.
 var claimBuckets = []float64{0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 300, 900, 3600, 4 * 3600}
 
-// Outcomes of an outbox attempt, the outcome label of jidoka_outbox_attempts_total.
 const (
 	attemptDelivered = "delivered"
 	attemptFailed    = "failed"
 	attemptDropped   = "dropped"
 )
 
-// measured is what the engine records as it works: the claims it commits, the
-// runs whose lease ran out and each attempt to deliver an outbox row. Each
-// process records only what it did itself.
 type measured struct {
 	claim    metrics.Histogram
 	lost     metrics.Counter

@@ -13,21 +13,15 @@ const (
 	// RunnerLost is a run whose runner was lost: its lease ran out, or the runner
 	// stopped the run by itself.
 	RunnerLost Failure = iota
-	// RunFailed is a run that failed or timed out.
 	RunFailed
-	// ChecksFailed is a pull request whose checks failed or that conflicts with
-	// its base branch, which PR Steward runs the job again to fix.
+	// ChecksFailed is also a merge conflict with the base branch.
 	ChecksFailed
-	// ReviewRequested is a review bot asking for changes, which PR Steward runs
-	// the job again to make. It counts one past the policy's retries once the job
-	// has said that they are used up.
+	// ReviewRequested counts one past the policy's retries once the job said
+	// that they are used up.
 	ReviewRequested
-	// UsageLimit is a run that a harness's usage limit stopped, which the job
-	// waits out and resumes at the step that hit it.
 	UsageLimit
-	// OverBudget is a run that went past a budget, or that a spent budget kept
-	// from starting. It never retries: a retry would spend the budget again.
-	// The pipeline has no policy for it, so its policy is always zero.
+	// OverBudget never retries: a retry would spend the budget again. Its
+	// policy is always zero.
 	OverBudget
 	failures
 )
@@ -35,14 +29,10 @@ const (
 const MaxBackoff = time.Hour
 
 type RetryPolicy struct {
-	// Retries is how many times the job runs again after its first try. Zero
-	// never retries.
 	Retries int
-	// Backoff is the wait before the first retry. It doubles for each retry
-	// after that, up to MaxBackoff.
 	Backoff time.Duration
-	// MaxWait is the longest a job waits for a usage limit to reset. A limit
-	// that resets later fails the job. Only a UsageLimit policy has one.
+	// MaxWait is set only on a UsageLimit policy. A limit that resets later
+	// fails the job.
 	MaxWait time.Duration
 }
 
@@ -59,7 +49,6 @@ type RetryPolicies [failures]RetryPolicy
 
 type Retries [failures]int
 
-// retry returns false when the job has retried as often as policy allows.
 func (j Job) retry(failure Failure, policy RetryPolicy, now time.Time) (Job, bool) {
 	if j.Retried[failure] >= policy.Retries {
 		return j, false
@@ -73,9 +62,7 @@ func (j Job) retry(failure Failure, policy RetryPolicy, now time.Time) (Job, boo
 	return j, true
 }
 
-// newTurn is the job set to work again by a person, or by PR Steward: it
-// counts lost runners, failed runs and usage limits from zero again, and
-// nothing waits to retry but a usage limit, which no turn resets.
+// newTurn keeps a wait for a usage limit, because no turn resets the limit.
 func (j Job) newTurn() Job {
 	j.Retried[RunnerLost], j.Retried[RunFailed], j.Retried[UsageLimit] = 0, 0, 0
 	if j.UsageLimit == nil {
@@ -99,8 +86,6 @@ func runnerLost(runs int) string {
 	return fmt.Sprintf("Stopped after %d attempts, because the runner was lost each time.", runs)
 }
 
-// overBudget is what a job that went over a budget says: who spent how much
-// of which cap, and how to carry on.
 func overBudget(over runnerv1.OverBudget) string {
 	spent := runnerv1.FormatAmount(over.Unit, over.Spent)
 	limit := runnerv1.FormatAmount(over.Unit, over.Limit)

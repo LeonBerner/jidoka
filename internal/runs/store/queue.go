@@ -13,23 +13,20 @@ import (
 )
 
 type NewRun struct {
-	JobID   string
-	Harness string
-	// ResumeFromStep and CheckpointRunID say where the run starts, when it
-	// resumes an earlier run's checkpoint. Empty starts afresh.
+	JobID           string
+	Harness         string
 	ResumeFromStep  string
 	CheckpointRunID string
 	FactorySnapshot string
-	// Head makes the run a merge gate run, which judges this pull request
-	// head. Empty for every other run.
+	// Head makes the run a merge gate run, which judges this pull request head.
 	Head string
 	// QueueTimeout is how long the run may wait for a runner before it fails
 	// its job. Zero waits without limit.
 	QueueTimeout time.Duration
 }
 
-// The caller of Enqueue holds the row of the job in the same transaction and
-// has checked that the job may take a run, so a job that was cancelled a
+// The caller of Enqueue holds the row of the job in the same transaction. It
+// also checked that the job may take a run, so a job that was cancelled a
 // moment ago gets none.
 func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Time) (Run, error) {
 	id, err := randomHex(12)
@@ -60,7 +57,6 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 	return get(ctx, queries, id)
 }
 
-// Queued returns the oldest runs first.
 func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset int) ([]Run, error) {
 	wanted, err := names(harnesses)
 	if err != nil {
@@ -86,8 +82,8 @@ func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset in
 	return found, nil
 }
 
-// The caller of Claim holds the row of the run's job in the same transaction,
-// so a cancel that ended the run's job commits before it or after it. It
+// The caller of Claim holds the row of the run's job in the same transaction.
+// So a cancel that ended the run's job commits before it or after it. It
 // returns ErrContended when the run is no longer queued.
 func (s *Store) Claim(ctx context.Context, tx *sql.Tx, runID, runner string, leaseUntil, now time.Time) error {
 	claimed, err := s.bind(tx).ClaimRun(ctx, sqlitedb.ClaimRunParams{
@@ -119,10 +115,10 @@ func (s *Store) QueuedFor(ctx context.Context, jobID string) (Run, bool, error) 
 	return run, err == nil, err
 }
 
-// The caller of TimeOut holds the row of the run's job, as a claim does, so
-// of a claim and a timeout of the same run the one that commits second finds
-// the run gone from the queue. It returns ErrNotQueued when the run is no
-// longer queued, or its queue timeout has not passed.
+// The caller of TimeOut holds the row of the run's job, as a claim does. So
+// when a claim and a timeout of the same run both commit, the one that commits
+// second finds the run gone from the queue. It returns ErrNotQueued when the
+// run is no longer queued, or its queue timeout did not end yet.
 func (s *Store) TimeOut(ctx context.Context, tx *sql.Tx, runID string, now time.Time) error {
 	ended, err := s.bind(tx).TimeOutQueuedRun(ctx, sqlitedb.TimeOutQueuedRunParams{
 		Status:     string(runs.Next(runs.Queued, runs.QueueTimedOut{})),
@@ -161,9 +157,9 @@ func (s *Store) Expired(ctx context.Context) ([]Run, error) {
 	return expired, nil
 }
 
-// The caller of Expire holds the run from LockRunning, and has decided the
-// status, which runs.Decide gives a lost lease. It returns ErrNotActive when
-// the run's runner renewed the lease meanwhile.
+// The caller of Expire holds the run from LockRunning, and decided the status,
+// which runs.Decide gives a lost lease. It returns ErrNotActive when the run's
+// runner renewed the lease meanwhile.
 func (s *Store) Expire(ctx context.Context, tx *sql.Tx, runID string, status runs.State, now time.Time) error {
 	expired, err := s.bind(tx).ExpireRun(ctx, sqlitedb.ExpireRunParams{
 		Status:     string(status),
@@ -203,13 +199,10 @@ func (s *Store) StopForJob(ctx context.Context, tx *sql.Tx, jobID string, now ti
 type Queue struct {
 	Waiting int
 	Oldest  *time.Time
-	// Blocked is the waiting runs no online runner can take, because none
-	// has the harnesses, host labels or isolation they need. The control
-	// plane fills it in.
+	// The control plane fills in Blocked, not the store.
 	Blocked []HarnessWait
 }
 
-// Isolation is IsolationNone when the runs do not wait for it.
 type HarnessWait struct {
 	Harnesses []string
 	Labels    []string
@@ -237,7 +230,6 @@ type RunningRun struct {
 	Action        string
 }
 
-// Running returns the oldest runs first.
 func (s *Store) Running(ctx context.Context) ([]RunningRun, error) {
 	rows, err := s.pool.ListRunning(ctx, string(runs.Running))
 	if err != nil {
@@ -263,25 +255,19 @@ func (s *Store) Running(ctx context.Context) ([]RunningRun, error) {
 	return running, nil
 }
 
-// RunningOn implements fleet.Runs.
 func (s *Store) RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, error) {
 	running, err := s.bind(tx).CountRunningOn(ctx, sqlitedb.CountRunningOnParams{Runner: runner, Status: string(runs.Running)})
 	return int(running), err
 }
 
-// ActiveSnapshots lists hashes. The jobs store reports them to the factory's
-// prunes, with the snapshots its eval jobs keep.
 func (s *Store) ActiveSnapshots(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	return s.bind(tx).ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
 }
 
-// SetHome records the home repository a run gets, before its runner has it.
 func (s *Store) SetHome(ctx context.Context, runID string, home Home) error {
 	return s.pool.SetRunHome(ctx, sqlitedb.SetRunHomeParams{HomeRepo: home.Repo, HomeSha: home.SHA, ID: runID})
 }
 
-// FirstHome is the home repository the oldest of a job's runs that had one got,
-// or empty when none did.
 func (s *Store) FirstHome(ctx context.Context, jobID string) (Home, error) {
 	row, err := s.pool.GetFirstRunHome(ctx, jobID)
 	if errors.Is(err, sql.ErrNoRows) {

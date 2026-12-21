@@ -8,11 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// After ApproveGate the job works again, resuming at nextStep from the
-// checkpoint its last run saved. It returns jobs.ErrNotWaiting when the job is
-// not waiting, ErrInvalidResumeStep when nextStep is empty, or
-// jobs.ErrNoCheckpoint when no resumable checkpoint exists. head is the commit
-// the job's branch has on the forge, which the approval covers.
+// head is the commit on the forge that the approval covers.
 func (s *Store) ApproveGate(ctx context.Context, jobID, by, reason, nextStep, head string) (Job, error) {
 	nextStep = strings.TrimSpace(nextStep)
 	if nextStep == "" {
@@ -31,8 +27,6 @@ func (s *Store) DenyGate(ctx context.Context, jobID, by, reason string) (Job, er
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
 }
 
-// ExpireGate cancels a job whose gate timed out by now. It returns the job as
-// it now stands, and false when the job is not waiting at a gate that timed out.
 func (s *Store) ExpireGate(ctx context.Context, jobID string, now time.Time) (Job, bool, error) {
 	return s.applyAt(ctx, jobID, jobs.GateTimedOut{}, now)
 }

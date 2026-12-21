@@ -48,7 +48,6 @@ service RunService {
 
 // ListRunEventsRequest names the run and where to read from.
 message ListRunEventsRequest {
-  // run_id identifies the run.
   string run_id = 1;
   // after_cursor is the next_cursor of the previous page. It is 0 to read from
   // the start.
@@ -86,7 +85,6 @@ message RunEvent {
 
 // GetRunOutputRequest names the run and which part of its output to read.
 message GetRunOutputRequest {
-  // run_id identifies the run.
   string run_id = 1;
   // step keeps the output of the step with this name. It is empty for every
   // step.
@@ -101,7 +99,6 @@ message GetRunOutputRequest {
 
 // GetRunOutputResponse is a page of a run's output.
 message GetRunOutputResponse {
-  // run_state is the state of the run now.
   RunState run_state = 1;
   // output is the text the run printed in this page, in order.
   string output = 2;
@@ -119,15 +116,12 @@ message GetRunOutputResponse {
 
 // StepOutput is the text one step printed.
 message StepOutput {
-  // name is the step's name.
   string name = 1;
-  // output is the text it printed.
   string output = 2;
 }
 
 // GetRunPatchRequest names the run.
 message GetRunPatchRequest {
-  // run_id identifies the run.
   string run_id = 1;
 }
 

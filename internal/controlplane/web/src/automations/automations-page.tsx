@@ -17,16 +17,12 @@ import { RunAutomationDialog } from "./run-automation-dialog";
 
 const pollMillis = 2000;
 
-// now is when the list last arrived, which the relative times in it are read
-// against.
 function useAutomations() {
   const list = useQuery(AutomationService.method.listAutomations, {}, { refetchInterval: pollEvery(pollMillis) });
   const { retry, retrying } = useRetry(list.refetch);
   return { automations: list.data?.automations ?? [], loaded: list.data !== undefined, loadError: errorText(list.error), now: list.dataUpdatedAt, retry, retrying };
 }
 
-// createOpen opens the editor on a new automation, for the page's New
-// automation button.
 type AutomationsViewProps = {
   runners?: Runner[];
   role?: UserRole;
@@ -42,7 +38,6 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpe
   const [actionError, setActionError] = useState("");
   const [selected, setSelected] = useState<Automation | null>(null);
   const [editing, setEditing] = useState<Automation | null>(null);
-  // A deleted automation leaves the list once the list has been asked again.
   const removeAutomation = useWrite(AutomationService.method.deleteAutomation);
 
   async function deleteAutomation(automation: Automation) {
@@ -54,8 +49,6 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpe
     }
   }
 
-  // The open run dialog follows the automation's live metadata, such as its
-  // last run, without touching what has been typed into it.
   const selectedLive = selected ? automations.find(item => item.name === selected.name) || selected : null;
 
   return <>

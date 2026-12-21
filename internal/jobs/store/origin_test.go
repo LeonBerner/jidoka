@@ -18,8 +18,6 @@ func TestCreateJobRecordsItsSourceAndLink(t *testing.T) {
 		t.Fatalf("source = %q, link = %q", got.Origin, got.SourceURL)
 	}
 
-	// A link that is not http or https is never stored, so the UI cannot be
-	// made to run script.
 	bad := request("linear:bad")
 	bad.Source, bad.Origin, bad.SourceURL = "linear", "linear", "javascript:alert(1)"
 	created, _, err = store.CreateJob(t.Context(), bad)
@@ -30,7 +28,6 @@ func TestCreateJobRecordsItsSourceAndLink(t *testing.T) {
 		t.Fatalf("link = %q", got.SourceURL)
 	}
 
-	// With no origin given, it is worked out from the intake and the key.
 	if got := createJob(t, store, "api:plain"); got.Origin != OriginAPI {
 		t.Fatalf("source = %q", got.Origin)
 	}

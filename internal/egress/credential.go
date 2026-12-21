@@ -16,27 +16,18 @@ import (
 	"strings"
 )
 
-// Credential is a secret the proxy holds for a run. The run's steps hold
-// Placeholder, which is worth nothing anywhere else.
 type Credential struct {
-	// Name says which credential this is in the log, such as ANTHROPIC_API_KEY.
 	Name        string
 	Placeholder string
-	// Hosts may receive the value, each a lowercase host name with an optional
-	// port. Without one the port is 443.
+	// Each host is lowercase, with an optional port. Without a port the port is 443.
 	Hosts []string
-	// Value reads the secret. The proxy calls it for each request, so a value
-	// that changes applies to the next one.
 	Value func() (string, error)
 }
 
-// placeholderShape is every placeholder of every run, so one that belongs to
-// another run or another credential is known for what it is.
 var placeholderShape = regexp.MustCompile(`jidoka-placeholder-[0-9a-f]{32}`)
 
-// NewPlaceholder is a random stand-in for one secret of one run. No tool
-// checks a key's shape before it sends one (docs/credentials.md, "Spike
-// results"), so it says what it is.
+// No tool checks a key's shape before it sends it (docs/credentials.md, "Spike
+// results"), so the placeholder says what it is.
 func NewPlaceholder() string { return "jidoka-placeholder-" + randomHex() }
 
 func randomHex() string {
@@ -55,7 +46,6 @@ func (c Credential) boundTo(host, port string) bool {
 	})
 }
 
-// secret is a credential with the value it has for one request.
 type secret struct{ name, placeholder, value string }
 
 func resolve(credentials []Credential) ([]secret, error) {
@@ -73,14 +63,11 @@ func resolve(credentials []Credential) ([]secret, error) {
 	return secrets, nil
 }
 
-// errForeignPlaceholder says a request carries a placeholder to a host its
-// credential is not bound to: the sign of a key on its way out.
 var errForeignPlaceholder = errors.New("this request carries the placeholder of a credential that is not bound to this host")
 
-// fill replaces the placeholders in header, in a Basic pair too, and in the
-// query parameters that carry keys. It leaves the path, other parameters and
-// the body alone: a host can store and show those, such as a comment on a
-// forge, and the value would leave with them.
+// fill does not touch the path, other parameters or the body. A host can store
+// and show those, such as a comment on a forge, and the value would leave with
+// them.
 func fill(header http.Header, address *url.URL, secrets []secret) error {
 	replace := func(text string) string {
 		for _, each := range secrets {
@@ -139,14 +126,9 @@ func hide(text string, secrets []secret) string {
 	return text
 }
 
-// hider reads source with the placeholder in place of each value. It holds
-// bytes back only while they could be the start of a value, so a stream's
-// events pass as they arrive.
 type hider struct {
-	source  io.ReadCloser
-	secrets []secret
-	// held could be the start of a value, and ready is searched and not yet
-	// returned.
+	source      io.ReadCloser
+	secrets     []secret
 	held, ready []byte
 	buffer      []byte
 	err         error
@@ -180,7 +162,6 @@ func (h *hider) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// partial is how many bytes at the end of held could be the start of a value.
 func (h *hider) partial() int {
 	longest := 0
 	for _, each := range h.secrets {

@@ -21,7 +21,6 @@ func (f *Forge) SetBranch(repo, branch, commit string) {
 	f.heads[ref(repo).String()+" "+branch] = commit
 }
 
-// at is a branch or a commit.
 func (f *Forge) tree(repo forge.RepoRef, at string) (string, map[string]string, error) {
 	commit, ok := f.heads[repo.String()+" "+at]
 	if !ok {
@@ -34,7 +33,6 @@ func (f *Forge) tree(repo forge.RepoRef, at string) (string, map[string]string, 
 	return commit, files, nil
 }
 
-// Blobs gives each file the blob ID Git would: the hash of its content.
 func (f *Forge) Blobs(ctx context.Context, repo forge.RepoRef, at string, paths []string) (string, map[string]string, error) {
 	if f.BlobsFunc != nil {
 		return f.BlobsFunc(ctx, repo, at, paths)

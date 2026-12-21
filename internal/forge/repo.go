@@ -23,9 +23,7 @@ type RepoRef struct {
 	Name  string
 }
 
-// ParseRepo reads owner/name (on github.com), host/owner/name, or an http(s)
-// URL to a repository. A trailing ".git" or "/" is dropped. Owner and name keep
-// their case; the host is lowercased.
+// Owner and name keep their case. The host is lowercased.
 func ParseRepo(text string) (RepoRef, error) {
 	raw := text
 	text = strings.TrimSpace(text)
@@ -67,7 +65,6 @@ func validSegment(segment string) bool {
 	return segmentPattern.MatchString(segment) && !strings.Contains(segment, "..")
 }
 
-// ParseGitHubRepo is ParseRepo for a setting that only names GitHub repositories.
 func ParseGitHubRepo(text string) (RepoRef, error) {
 	ref, err := ParseRepo(text)
 	if err != nil {
@@ -79,8 +76,6 @@ func ParseGitHubRepo(text string) (RepoRef, error) {
 	return ref, nil
 }
 
-// String is owner/name on github.com and host/owner/name elsewhere, so it
-// parses back to the same RepoRef.
 func (r RepoRef) String() string {
 	if r.Host == GitHubHost {
 		return r.Path()

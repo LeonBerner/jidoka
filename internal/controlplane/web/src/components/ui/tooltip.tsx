@@ -1,8 +1,7 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
-// A tooltip never holds anything a person must read to finish a task. Offsets
-// are the spacing steps in px, the unit Radix takes.
+// Offsets are the spacing steps in px, the unit Radix takes.
 export function Tooltip({ content, side = "top", children }: { content?: ReactNode; side?: ComponentProps<typeof TooltipPrimitive.Content>["side"]; children: ReactElement }) {
   if (!content) return children;
   return <TooltipPrimitive.Provider delayDuration={400} skipDelayDuration={200}>

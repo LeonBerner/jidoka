@@ -231,7 +231,6 @@ test("Editing an automation preserves saved inputs when saved before pipeline me
   await render(React.createElement(AutomationsPage, { runners: [] }));
   await eventually(() => expect(document.querySelector('button[aria-label="Edit deploy-staging"]')).toBeTruthy());
 
-  // ListPipelines is still in flight when this saves.
   await click(query('button[aria-label="Edit deploy-staging"]'));
   await eventually(() => expect(document.querySelector("#automation-edit-prompt")).toBeTruthy());
   await setValue(query("#automation-edit-prompt"), "Deploy staging build with smoke checks.");

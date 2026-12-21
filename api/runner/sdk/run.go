@@ -31,7 +31,7 @@ type Config struct {
 	Hello runnerv1.Hello
 	// DataDirectory holds each run's spool at runs/<run id>/events.jsonl,
 	// where the Executor appends the run's events. Run sends them, and
-	// removes runs/<run id> once it has reported the run.
+	// removes runs/<run id> once it reported the run.
 	DataDirectory string
 	// Log receives a line for each thing an operator should know, such as a
 	// refused token. Nil discards them.
@@ -42,21 +42,23 @@ type Config struct {
 	HeartbeatInterval time.Duration
 	EventInterval     time.Duration
 	// Recover, when set, runs once before the first ask for a run. A runner
-	// that finds runs an earlier process took and never reported calls report
-	// for each, so their jobs retry now rather than when the leases run out.
-	// It may report several at once. report sends what is left of the run's
-	// spool, then the completion, which names the run in its RunID. It returns
-	// nil once the control plane has recorded the completion, or has said it
-	// never will, such as for a run that is no longer active. The run's files
-	// are then the caller's to remove. After an error, the run is still
-	// unreported and its files should stay for the next start.
+	// that finds runs that an earlier process took and never reported calls
+	// report for each. Then their jobs retry now rather than when the leases
+	// run out. It may report several at once.
+	//
+	// report sends what is left of the run's spool, then the completion,
+	// which names the run in its RunID. It returns nil once the control plane
+	// recorded the completion. It also returns nil once the control plane said
+	// that it never will, such as for a run that is no longer active. The
+	// run's files are then the caller's to remove. After an error, the run is
+	// still unreported and its files should stay for the next start.
 	Recover func(ctx context.Context, report func(ctx context.Context, completion runnerv1.Completion) error)
 }
 
 type Executor interface {
 	// Execute runs one run and returns how it ended. Cancelling ctx stops it.
 	// While it runs, it appends the run's events to the spool as JSON lines
-	// of runnerv1.RunEvent, with sequences from 1; EventLog does that. Run
+	// of runnerv1.RunEvent, with sequences from 1. EventLog does that. Run
 	// fills in the completion's RunID.
 	Execute(ctx context.Context, run runnerv1.RunRequest) runnerv1.Completion
 }
@@ -98,18 +100,12 @@ type daemon struct {
 	retryInterval     time.Duration
 	retryMaxBackoff   time.Duration
 	retryTimeout      time.Duration
-	// callTimeout bounds a heartbeat or a batch of events, and
-	// completeTimeout a completion, which can take the control plane longer.
-	callTimeout     time.Duration
-	completeTimeout time.Duration
-	reconnect       *reconnect
-	// rejected is set while the control plane rejects the runner's token, so
-	// the slots explain it once rather than on every request.
-	rejected atomic.Bool
+	callTimeout       time.Duration
+	completeTimeout   time.Duration
+	reconnect         *reconnect
+	rejected          atomic.Bool
 
-	mu sync.Mutex
-	// running holds the stop of each run the daemon executes, so a Cancel
-	// from the control plane stops it.
+	mu      sync.Mutex
 	running map[string]context.CancelFunc
 }
 
@@ -162,8 +158,7 @@ func (d *daemon) run(ctx context.Context) {
 	slots.Wait()
 }
 
-// serveSlot asks for a run whenever the slot is free. The link waits after a
-// failed ask, so a slot asks again at once.
+// The link waits after a failed ask, so a slot asks again at once.
 func (d *daemon) serveSlot(ctx context.Context) {
 	for ctx.Err() == nil {
 		asked := time.Now()
@@ -200,7 +195,6 @@ func (d *daemon) serveSlot(ctx context.Context) {
 	}
 }
 
-// A run that already ended is left alone.
 func (d *daemon) stop(runID string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -263,9 +257,6 @@ func (d *daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
 	}
 }
 
-// keepLease renews the lease. The control plane answers a heartbeat with a
-// Cancel when the run should stop, which stop handles. A control plane it
-// cannot reach changes nothing.
 func (d *daemon) keepLease(ctx context.Context, runID string) {
 	ticker := time.NewTicker(d.heartbeatInterval)
 	defer ticker.Stop()
@@ -284,8 +275,7 @@ func (d *daemon) keepLease(ctx context.Context, runID string) {
 	}
 }
 
-// report sends the run's last events, then its completion. Events that cannot
-// be sent do not hold the completion back.
+// Events that cannot be sent do not hold the completion back.
 func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.Completion) error {
 	eventsErr := d.retry(ctx, d.callTimeout, min(d.retryTimeout, eventRetryTimeout), events.flush)
 	err := d.retry(ctx, d.completeTimeout, d.retryTimeout, func(call context.Context) error {
@@ -298,7 +288,6 @@ func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.
 	return err
 }
 
-// reportLost reports a run an earlier process took, for Config.Recover.
 func (d *daemon) reportLost(ctx context.Context, completion runnerv1.Completion) error {
 	if !runnerv1.ValidRunID(completion.RunID) {
 		return fmt.Errorf("invalid run ID %q", completion.RunID)
@@ -309,10 +298,8 @@ func (d *daemon) reportLost(ctx context.Context, completion runnerv1.Completion)
 	return nil
 }
 
-// retry repeats work while the control plane is unreachable, using exponential
-// backoff with jitter within totalBudget. Once
-// ctx has ended it makes at most one attempt and gives up so the lease can
-// expire and the runner slot is freed.
+// Once ctx ended, retry makes at most one attempt and gives up, so the lease
+// can expire and the runner slot is freed.
 func (d *daemon) retry(ctx context.Context, attemptTimeout, totalBudget time.Duration, work func(context.Context) error) error {
 	deadline := time.Now().Add(totalBudget)
 	backoff := d.retryInterval
@@ -348,8 +335,6 @@ func (d *daemon) retry(ctx context.Context, attemptTimeout, totalBudget time.Dur
 	}
 }
 
-// jitteredBackoff returns a duration in [backoff/2, backoff] to spread retries
-// without collapsing delays to zero.
 func jitteredBackoff(backoff time.Duration) time.Duration {
 	if backoff <= 1 {
 		return backoff

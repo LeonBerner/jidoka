@@ -52,7 +52,6 @@ function AddProject({ busy, adding, onAdd }: { busy: boolean; adding: boolean; o
   </form>;
 }
 
-// Escape, or Keep, puts the Remove button back and focus on it.
 function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy: boolean; removing: boolean; onRemove: (repository: string) => void }) {
   const [confirming, setConfirming] = useState(false);
   const group = useRef<HTMLSpanElement>(null);
@@ -87,8 +86,6 @@ function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy:
   </span>;
 }
 
-// An empty field means no cap. The field shows the saved cap until someone
-// types, and again once what they typed is saved.
 function ProjectCap({ project, busy, saving, onSave }: { project: Project; busy: boolean; saving: boolean; onSave: (repository: string, cap?: number) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? (project.maxRunningJobs === undefined ? "" : String(project.maxRunningJobs));
@@ -118,8 +115,6 @@ function ProjectCap({ project, busy, saving, onSave }: { project: Project; busy:
   </form>;
 }
 
-// Off is observe mode. The switch saves at once, and shows the new setting once
-// it is saved. config.yaml's projects are changed there.
 function AutoMerge({ project, busy, saving, onSave }: { project: Project; busy: boolean; saving: boolean; onSave: (repository: string, autoMerge: boolean) => void }) {
   const text = project.autoMerge ? "Auto-merge on" : "Auto-merge off (observe mode)";
   if (project.source !== ProjectSource.APP) {
@@ -138,10 +133,8 @@ function AutoMerge({ project, busy, saving, onSave }: { project: Project; busy: 
   </label>;
 }
 
-// The days a project's agreement covers.
 const agreementDays = 30;
 
-// Agreement is what an admin weighs before turning auto-merge on.
 function Agreement({ figures }: { figures: AgreementFigures }) {
   return <span data-agreement className="text-xs text-text-secondary" title={`How often the merge gate's verdict matched what a person did, for jobs of the last ${agreementDays} days`}>
     {figures.verdicts
@@ -150,9 +143,6 @@ function Agreement({ figures }: { figures: AgreementFigures }) {
   </span>;
 }
 
-// A home repository has none itself, so only a project without one can be chosen,
-// and a project that others name shows how many do instead. config.yaml's
-// projects are changed there.
 function HomeRepository({ project, projects, busy, saving, onSave }: { project: Project; projects: Project[]; busy: boolean; saving: boolean; onSave: (repository: string, home: string) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const home = draft ?? project.home;
@@ -249,10 +239,6 @@ function ProjectsSkeleton() {
   </div>;
 }
 
-// Each change answers with the new Setup, which is what the page and the nav
-// show, so it replaces the cached answer without asking again. busyAction names
-// the change in flight, so only its own control shows the spinner while every
-// other control waits.
 function useProjectChanges() {
   const seed = useSeed();
   const addProject = useWrite(SetupService.method.addProject, { invalidates: [] });

@@ -34,7 +34,6 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	bare := filepath.Join(root, "origin.git")
 	runGitCLI(t, root, "init", "--bare", "--initial-branch=main", bare)
 
-	// With no push getting through, `jidoka push` saves change.patch.
 	hookPath := filepath.Join(bare, "hooks", "pre-receive")
 	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\nwhile read old new ref; do\n  case \"$ref\" in refs/heads/jidoka/*) echo 'remote: rejected for test' >&2; exit 1;; esac\ndone\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -49,8 +48,6 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	runGitCLI(t, seed, "commit", "-m", "Initial main commit")
 	runGitCLI(t, seed, "push", "-u", "origin", "main")
 
-	// The workflow file and merge-policy edit already on develop must not count as the job's
-	// change.
 	runGitCLI(t, seed, "switch", "-c", "develop")
 	if err := os.MkdirAll(filepath.Join(seed, ".github", "workflows"), 0o755); err != nil {
 		t.Fatal(err)
@@ -88,7 +85,6 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	t.Setenv("JIDOKA_BASE_BRANCH", "develop")
 	t.Setenv("JIDOKA_BASE_REF", "origin/develop")
 
-	// The saved change.patch holds the change against origin/develop only.
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"push"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 {
 		t.Fatalf("expected push to fail, stdout=%s stderr=%s", stdout.String(), stderr.String())
@@ -105,8 +101,6 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 		t.Fatalf("patch must not include commits already on origin/develop:\n%s", patch)
 	}
 
-	// The tripwire defaults to JIDOKA_BASE_REF (origin/develop), so ci.yml, which
-	// is already on develop, does not trip it.
 	if err := os.WriteFile(filepath.Join(control, "merge-gate.json"), []byte(`{"decision":"approve","risk":"low","reason":"Safe feature."}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

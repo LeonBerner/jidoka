@@ -17,11 +17,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sandbox"
 )
 
-// sandboxDenial is how a step's tools report what Seatbelt denied them.
 var sandboxDenial = regexp.MustCompile(`Operation not permitted`)
 
-// requireSandbox lets the sandbox tests fail where Seatbelt cannot run, such
-// as inside another sandbox, since every Mac has Seatbelt.
+// Every Mac has Seatbelt, so the sandbox tests fail where it cannot run.
 func requireSandbox(*testing.T) {}
 
 func (s sandboxedRunner) recordedStderr(t *testing.T, runID string) string {
@@ -70,8 +68,6 @@ func TestSandboxedStepThatFailsRecordsWhatTheSandboxDenied(t *testing.T) {
 	}
 }
 
-// TestSandboxCheckHelper runs the runner's startup check from inside another
-// sandbox, when TestSandboxRefusesToStartInsideAnotherSandbox asks it to.
 func TestSandboxCheckHelper(t *testing.T) {
 	if os.Getenv("JIDOKA_SANDBOX_CHECK_HELPER") == "" {
 		t.Skip("helper process")

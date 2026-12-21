@@ -16,8 +16,6 @@ export const file_jidoka_v1_identity: GenFile = /*@__PURE__*/
   fileDesc("ChhqaWRva2EvdjEvaWRlbnRpdHkucHJvdG8SCWppZG9rYS52MSIWChRHZXRBdXRoU3RhdHVzUmVxdWVzdCJtChVHZXRBdXRoU3RhdHVzUmVzcG9uc2USFQoNYXV0aGVudGljYXRlZBgBIAEoCBImCgdtZXRob2RzGAIgAygOMhUuamlkb2thLnYxLkF1dGhNZXRob2QSFQoNcHJveHlfcmVmdXNhbBgDIAEoCSIeCg1TaWduSW5SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIiQKDlNpZ25JblJlc3BvbnNlEhIKCnRva2VuX25hbWUYASABKAkiEAoOU2lnbk91dFJlcXVlc3QiEQoPU2lnbk91dFJlc3BvbnNlIg4KDEdldE1lUmVxdWVzdCK1AQoNR2V0TWVSZXNwb25zZRIqCgthdXRoX21ldGhvZBgBIAEoDjIVLmppZG9rYS52MS5BdXRoTWV0aG9kEiEKBHJvbGUYAiABKA4yEy5qaWRva2EudjEuVXNlclJvbGUSDwoHdmVyc2lvbhgDIAEoCRIiCgR1c2VyGAQgASgLMhIuamlkb2thLnYxLlByb2ZpbGVIABIUCgp0b2tlbl9uYW1lGAUgASgJSABCCgoIaWRlbnRpdHkihwEKB1Byb2ZpbGUSCgoCaWQYASABKAkSFAoMZ2l0aHViX2xvZ2luGAIgASgJEgwKBG5hbWUYAyABKAkSDQoFZW1haWwYBCABKAkSEgoKYXZhdGFyX3VybBgFIAEoCRIpCghhY2NvdW50cxgGIAMoCzIXLmppZG9rYS52MS5Gb3JnZUFjY291bnQiPwoMRm9yZ2VBY2NvdW50EgwKBGhvc3QYASABKAkSEgoKYWNjb3VudF9pZBgCIAEoCRINCgVsb2dpbhgDIAEoCSIXChVMaXN0TXlTZXNzaW9uc1JlcXVlc3QiRQoWTGlzdE15U2Vzc2lvbnNSZXNwb25zZRIrCghzZXNzaW9ucxgBIAMoCzIZLmppZG9rYS52MS5Ccm93c2VyU2Vzc2lvbiLjAQoOQnJvd3NlclNlc3Npb24SCgoCaWQYASABKAkSKgoLYXV0aF9tZXRob2QYAiABKA4yFS5qaWRva2EudjEuQXV0aE1ldGhvZBISCgp1c2VyX2FnZW50GAMgASgJEhIKCmlwX2FkZHJlc3MYBCABKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF9zZWVuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdjdXJyZW50GAcgASgIIiQKFlJldm9rZU15U2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiGQoXUmV2b2tlTXlTZXNzaW9uUmVzcG9uc2UiJQoUUHJlcGFyZUludml0ZVJlcXVlc3QSDQoFdG9rZW4YASABKAkiYgoVUHJlcGFyZUludml0ZVJlc3BvbnNlEiEKBHJvbGUYASABKA4yEy5qaWRva2EudjEuVXNlclJvbGUSEwoLdGFyZ2V0X2hpbnQYAiABKAkSEQoJc3RhcnRfdXJsGAMgASgJKm8KCkF1dGhNZXRob2QSGwoXQVVUSF9NRVRIT0RfVU5TUEVDSUZJRUQQABIVChFBVVRIX01FVEhPRF9UT0tFThABEhYKEkFVVEhfTUVUSE9EX0dJVEhVQhACEhUKEUFVVEhfTUVUSE9EX1BST1hZEAMqZgoIVXNlclJvbGUSGQoVVVNFUl9ST0xFX1VOU1BFQ0lGSUVEEAASEwoPVVNFUl9ST0xFX0FETUlOEAESFAoQVVNFUl9ST0xFX01FTUJFUhACEhQKEFVTRVJfUk9MRV9WSUVXRVIQAzL2BAoPSWRlbnRpdHlTZXJ2aWNlEl8KDUdldEF1dGhTdGF0dXMSHy5qaWRva2EudjEuR2V0QXV0aFN0YXR1c1JlcXVlc3QaIC5qaWRva2EudjEuR2V0QXV0aFN0YXR1c1Jlc3BvbnNlIguQAgGItRgBmLUYARJHCgZTaWduSW4SGC5qaWRva2EudjEuU2lnbkluUmVxdWVzdBoZLmppZG9rYS52MS5TaWduSW5SZXNwb25zZSIIiLUYAZi1GAESSgoHU2lnbk91dBIZLmppZG9rYS52MS5TaWduT3V0UmVxdWVzdBoaLmppZG9rYS52MS5TaWduT3V0UmVzcG9uc2UiCIi1GAKYtRgBEkcKBUdldE1lEhcuamlkb2thLnYxLkdldE1lUmVxdWVzdBoYLmppZG9rYS52MS5HZXRNZVJlc3BvbnNlIguQAgGItRgCmLUYARJiCg5MaXN0TXlTZXNzaW9ucxIgLmppZG9rYS52MS5MaXN0TXlTZXNzaW9uc1JlcXVlc3QaIS5qaWRva2EudjEuTGlzdE15U2Vzc2lvbnNSZXNwb25zZSILkAIBiLUYApi1GAESYgoPUmV2b2tlTXlTZXNzaW9uEiEuamlkb2thLnYxLlJldm9rZU15U2Vzc2lvblJlcXVlc3QaIi5qaWRva2EudjEuUmV2b2tlTXlTZXNzaW9uUmVzcG9uc2UiCIi1GAKYtRgBElwKDVByZXBhcmVJbnZpdGUSHy5qaWRva2EudjEuUHJlcGFyZUludml0ZVJlcXVlc3QaIC5qaWRva2EudjEuUHJlcGFyZUludml0ZVJlc3BvbnNlIgiItRgBmLUYAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
- * GetAuthStatusRequest has no fields.
- *
  * @generated from message jidoka.v1.GetAuthStatusRequest
  */
 export type GetAuthStatusRequest = Message<"jidoka.v1.GetAuthStatusRequest"> & {
@@ -56,9 +54,9 @@ export type GetAuthStatusResponse = Message<"jidoka.v1.GetAuthStatusResponse"> &
    * proxy_refusal says why the control plane does not sign in the person the
    * proxy in front named, such as someone who is not a member. It is empty
    * when the proxy named nobody, or a member it signed in. While the proxy
-   * names a person, the control plane signs in that person or nobody, so
-   * another way in helps only by changing the members, as accepting an invite
-   * with GitHub does.
+   * names a person, the control plane signs in that person or nobody. So
+   * another way in helps only when it changes the members, as accepting an
+   * invite with GitHub does.
    *
    * @generated from field: string proxy_refusal = 3;
    */
@@ -117,8 +115,6 @@ export const SignInResponseSchema: GenMessage<SignInResponse> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_identity, 3);
 
 /**
- * SignOutRequest has no fields.
- *
  * @generated from message jidoka.v1.SignOutRequest
  */
 export type SignOutRequest = Message<"jidoka.v1.SignOutRequest"> & {
@@ -132,8 +128,6 @@ export const SignOutRequestSchema: GenMessage<SignOutRequest> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_identity, 4);
 
 /**
- * SignOutResponse has no fields.
- *
  * @generated from message jidoka.v1.SignOutResponse
  */
 export type SignOutResponse = Message<"jidoka.v1.SignOutResponse"> & {
@@ -147,8 +141,6 @@ export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_identity, 5);
 
 /**
- * GetMeRequest has no fields.
- *
  * @generated from message jidoka.v1.GetMeRequest
  */
 export type GetMeRequest = Message<"jidoka.v1.GetMeRequest"> & {
@@ -313,8 +305,6 @@ export const ForgeAccountSchema: GenMessage<ForgeAccount> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_identity, 9);
 
 /**
- * ListMySessionsRequest has no fields.
- *
  * @generated from message jidoka.v1.ListMySessionsRequest
  */
 export type ListMySessionsRequest = Message<"jidoka.v1.ListMySessionsRequest"> & {
@@ -592,9 +582,9 @@ export const UserRoleSchema: GenEnum<UserRole> = /*@__PURE__*/
   enumDesc(file_jidoka_v1_identity, 1);
 
 /**
- * IdentityService is who is calling: how a person or a token signs in to the web
- * app, who the control plane takes the caller for, and the browser sessions the
- * caller has open. A runner or a script sends its token with each call instead
+ * IdentityService is about the caller. It covers how a person or a token signs
+ * in to the web app, and who the control plane takes the caller for. It also
+ * covers the browser sessions that the caller has open. A runner or a script sends its token with each call instead
  * and never signs in.
  *
  * @generated from service jidoka.v1.IdentityService
@@ -615,10 +605,12 @@ export const IdentityService: GenService<{
   /**
    * SignIn trades a token for a browser session. The control plane answers with
    * a session cookie, so later calls from the browser need no token. It fails
-   * with PERMISSION_DENIED when token sign-in is off on this instance, when the
-   * token is a runner's, and when its scope is below full; with UNAUTHENTICATED
-   * for a token it does not know; and with RESOURCE_EXHAUSTED, and a Retry-After
-   * header, after too many attempts from one address.
+   * with these codes:
+   *   - PERMISSION_DENIED when token sign-in is off on this instance, when the
+   *     token is a runner's, and when its scope is below full
+   *   - UNAUTHENTICATED for a token that it does not know
+   *   - RESOURCE_EXHAUSTED, with a Retry-After header, after too many attempts
+   *     from one address
    *
    * @generated from rpc jidoka.v1.IdentityService.SignIn
    */
@@ -676,12 +668,12 @@ export const IdentityService: GenService<{
     output: typeof RevokeMySessionResponseSchema;
   },
   /**
-   * PrepareInvite checks an invite link's secret and, when it is good, stages
-   * the invite for the GitHub sign-in that follows, in a cookie, so the secret
-   * never goes in a URL. The caller then sends the browser to start_url. It fails
-   * with NOT_FOUND when the invite is invalid or expired, and when GitHub sign-in
-   * is off on this instance, and with RESOURCE_EXHAUSTED after too many attempts
-   * from one address.
+   * PrepareInvite checks an invite link's secret. When the secret is good, it
+   * stages the invite in a cookie for the GitHub sign-in that follows. So the
+   * secret never goes in a URL. The caller then sends the browser to start_url.
+   * It fails with NOT_FOUND when the invite is invalid or expired, and when
+   * GitHub sign-in is off on this instance. It fails with RESOURCE_EXHAUSTED
+   * after too many attempts from one address.
    *
    * @generated from rpc jidoka.v1.IdentityService.PrepareInvite
    */

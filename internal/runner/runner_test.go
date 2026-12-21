@@ -244,7 +244,6 @@ func TestExecuteFinishesWhenSessionDetachedDescendantKeepsAllPipesOpen(t *testin
 		Stdout:        io.Discard,
 		Stderr:        io.Discard,
 	})
-	// The descendant never reads stdin. The step does not need it to.
 	if err != nil || result.State != StateSucceeded || time.Since(started) > 3*time.Second {
 		t.Fatalf("result = %#v, err = %v, duration = %s", result, err, time.Since(started))
 	}
@@ -586,8 +585,6 @@ func TestExecuteCancellationReturnsWhenOutputWriterBlocks(t *testing.T) {
 	assertBlockingWriterStops(t, ctx, time.Minute, StateCancelled, 130)
 }
 
-// blockingWriter is an io.Writer without SetWriteDeadline whose Write blocks
-// until release is closed.
 type blockingWriter struct{ release chan struct{} }
 
 func (writer blockingWriter) Write(data []byte) (int, error) {

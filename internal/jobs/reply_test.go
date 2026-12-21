@@ -26,9 +26,6 @@ func TestAReplyNeverStopsTheRunThatIsGoing(t *testing.T) {
 	}
 }
 
-// A run that ends while a reply waits does not end the job, send it to review
-// or leave it to its merge gate run. The job runs again from its first step,
-// and that run reads the reply. Nobody is told the job needs them.
 func TestARunThatEndsWhileAReplyWaitsRunsTheJobAgain(t *testing.T) {
 	replied := Job{State: Working, Replied: true, HoldsPlace: true, UpdatedAt: t0}
 	for name, ended := range map[string]RunEnded{
@@ -51,8 +48,6 @@ func TestARunThatEndsWhileAReplyWaitsRunsTheJobAgain(t *testing.T) {
 	}
 }
 
-// A run that ended while a reply waited and merged its pull request lets go of
-// it, as a reply just after the run would: the next run opens its own.
 func TestARunThatMergedWhileAReplyWaitedLetsGoOfItsPullRequest(t *testing.T) {
 	replied := Job{State: Working, Replied: true, UpdatedAt: t0}
 	merged := with(succeeded(runnerv1.OutcomeNoChange, "Merged it."), func(e *RunEnded) {
@@ -67,8 +62,6 @@ func TestARunThatMergedWhileAReplyWaitedLetsGoOfItsPullRequest(t *testing.T) {
 	}
 }
 
-// A run reads every reply sent before a runner takes it, so it ends the job as
-// any run would.
 func TestRepliesDuringOneRunLeadToOneMoreRun(t *testing.T) {
 	job := Job{State: Working, UpdatedAt: t0}
 	job, _ = decide(t, job, RunStarted{Run: "run_1"}, now)
@@ -86,7 +79,6 @@ func TestRepliesDuringOneRunLeadToOneMoreRun(t *testing.T) {
 	}
 }
 
-// A denial drops the reply with the job.
 func TestAReplyAtAGateWaitsForTheRunAfterIt(t *testing.T) {
 	waiting := Job{State: Waiting, Gate: &Gate{Step: "approve", WaitingSince: at(t0)}, HoldsPlace: true, UpdatedAt: t0}
 	job, _ := decide(t, waiting, reply("Keep the migration reversible."), now)
@@ -104,8 +96,6 @@ func TestAReplyAtAGateWaitsForTheRunAfterIt(t *testing.T) {
 	}
 }
 
-// A reply to a job with no run going runs it again at once, unless a run of it,
-// or of another job of its automation, is still going.
 func TestAReplyToAJobWithNoRunGoingRunsItAgain(t *testing.T) {
 	for _, job := range []Job{
 		{State: PRReady, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), Shipping: "watch-1", UpdatedAt: t0},

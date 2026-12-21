@@ -18,9 +18,6 @@ import (
 
 var errConfigProjectHome = errors.New("this repository is listed in config.yaml; set its home under projects there")
 
-// projectHomes gives the home repository of each project that has one, and the
-// names of all projects. As with caps, config.yaml decides for the
-// repositories it lists, and added, from Settings, for the others.
 func projectHomes(cfg config.Config, added []factory.Project) (homes map[string]string, projects []string) {
 	homes = map[string]string{}
 	for repository, project := range cfg.Projects {
@@ -42,8 +39,6 @@ func projectHomes(cfg config.Config, added []factory.Project) (homes map[string]
 	return homes, projects
 }
 
-// checkAddedHomes checks cfg against the projects added in the web app, whose
-// home repository can be one cfg lists. LoadConfig cannot see them.
 func checkAddedHomes(ctx context.Context, cfg config.Config, store *factory.Store) error {
 	if store == nil {
 		return nil
@@ -58,8 +53,6 @@ func checkAddedHomes(ctx context.Context, cfg config.Config, store *factory.Stor
 	return nil
 }
 
-// projectHome is the home repository of repository's project now, or empty when
-// it has none.
 func (s *Server) projectHome(ctx context.Context, repository string) (string, error) {
 	added, err := s.factoryStore.Projects(ctx)
 	if err != nil {
@@ -74,8 +67,6 @@ func (s *Server) projectHome(ctx context.Context, repository string) (string, er
 	return "", nil
 }
 
-// homeProjects are the projects whose home repository is repository now, in
-// order: the ones a run in repository may read.
 func (s *Server) homeProjects(ctx context.Context, repository string) ([]string, error) {
 	added, err := s.factoryStore.Projects(ctx)
 	if err != nil {
@@ -85,15 +76,11 @@ func (s *Server) homeProjects(ctx context.Context, repository string) ([]string,
 	return homeUsers(homes, repository), nil
 }
 
-// homeWarningTimeout bounds asking the forges which repositories are private.
 const homeWarningTimeout = 20 * time.Second
 
-// homeWarnings says which public projects have a private home repository, or a
-// private project in the same home, since an agent that reads one may quote it
-// in a pull request everyone can read: a job in a project reads its home, and a
-// linked job of work planned in the home reads the home's other projects. A
-// forge that gives no answer leaves a warning too, so silence means the pairs
-// are fine.
+// An agent that reads a private repository can quote it in a public pull
+// request. A forge that gives no answer also gives a warning, so no warning means
+// that the pairs are safe.
 func (s *Server) homeWarnings(ctx context.Context) []string {
 	if s.factoryStore == nil {
 		return nil
@@ -151,7 +138,6 @@ func (s *Server) homeWarnings(ctx context.Context) []string {
 	return warnings
 }
 
-// homeUsers lists the projects whose home repository is repository, in order.
 func homeUsers(homes map[string]string, repository string) []string {
 	var users []string
 	for project, home := range homes {
@@ -163,8 +149,6 @@ func homeUsers(homes map[string]string, repository string) []string {
 	return users
 }
 
-// setProjectHome sets the home repository of a project added in the web app,
-// or clears it when name is empty. It reports whether there is such a project.
 func (s *Server) setProjectHome(ctx context.Context, repository, name string) (bool, error) {
 	// A reload checks config.yaml against what is set here, so neither runs
 	// during the other.

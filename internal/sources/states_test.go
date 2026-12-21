@@ -6,9 +6,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// These build the events that put a working job in the state a test needs,
-// for Store.Apply, without a run that reaches it.
-
 func noChange(summary string) jobs.RunEnded {
 	return jobs.RunEnded{
 		Status: runs.Succeeded,

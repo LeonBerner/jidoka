@@ -34,8 +34,6 @@ func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request
 	if errors.As(err, &refusal) {
 		response.ProxyRefusal = refusal.text
 	}
-	// The web app asks first thing, so this is when a person the proxy names
-	// signs in, as far as the audit log goes.
 	if err == nil && caller.AuthMethod == authMethodProxy {
 		s.audit(r, "auth.login.succeeded", caller.UserID, caller.Name, caller.UserID, "succeeded", slog.String("method", authMethodProxy))
 	}
@@ -206,8 +204,7 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 	if err != nil {
 		return nil, apiError(err)
 	}
-	// The invite goes in an OAuth transaction cookie, so /auth/github/start picks
-	// it up without ever placing the invite's secret in a URL or a log.
+	// The invite's secret never goes in a URL or a log.
 	cookieSecret, err := s.identity.CreateOAuthTransaction(ctx, "github", "", "", "/", invite.ID)
 	if err != nil {
 		return nil, apiError(err)

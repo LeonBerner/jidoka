@@ -32,7 +32,7 @@ type Hello struct {
 	// Harnesses is "steps" and, when Probed, every agent harness the runner
 	// found installed, such as "claude".
 	Harnesses []string `json:"harnesses"`
-	// Labels are optional host tags configured on this runner (e.g. macos, gpu).
+	// Labels are optional host tags configured on this runner (such as macos or gpu).
 	Labels []string `json:"labels,omitempty"`
 	// Isolation is how strongly the runner keeps a run from its host. The
 	// control plane gives it only jobs whose pipeline needs no more.
@@ -97,7 +97,6 @@ type Cancel struct {
 	RunID string `json:"run_id"`
 }
 
-// AckOf names what an Ack answers.
 type AckOf string
 
 const (
@@ -111,7 +110,7 @@ const (
 type Ack struct {
 	RunID string `json:"run_id"`
 	Of    AckOf  `json:"of"`
-	// Cursor is the sequence of the last event the run has stored, for
+	// Cursor is the sequence of the last event the run stored, for
 	// AckEvents. The runner sends only events after it.
 	Cursor int64  `json:"cursor,omitempty"`
 	Error  string `json:"error,omitempty"`
@@ -120,17 +119,19 @@ type Ack struct {
 
 // ExchangeRequest is the fallback's call: the runner's Hello and the messages
 // it has to send. When they include a Ready and no run is queued for the
-// runner, the control plane holds the call up to WaitMillis, capped at
-// MaxExchangeWait, and answers as soon as one is.
+// runner, the control plane holds the call up to WaitMillis. MaxExchangeWait
+// caps that wait. The control plane answers as soon as a run is queued.
 type ExchangeRequest struct {
 	Hello      Hello           `json:"hello"`
 	Messages   []RunnerMessage `json:"messages"`
 	WaitMillis int64           `json:"wait_millis,omitempty"`
 }
 
-// ExchangeResponse holds the control plane's answers to an ExchangeRequest:
-// a Run for each Ready it could fill, a Cancel for a heartbeat whose run
-// stops, and an Ack for each Events and Completion.
+// ExchangeResponse holds the control plane's answers to an ExchangeRequest.
+// It has these:
+//   - a Run for each Ready it could fill
+//   - a Cancel for a heartbeat whose run stops
+//   - an Ack for each Events and Completion
 type ExchangeResponse struct {
 	Messages []ControlMessage `json:"messages"`
 }

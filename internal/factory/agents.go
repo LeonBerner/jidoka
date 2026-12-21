@@ -11,11 +11,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-// Needs lists the harnesses a pipeline's agents run, sorted, so the control
-// plane sends its jobs only to a runner that has them. An agent of a native
-// harness that names its own program is left out: a runner cannot tell
-// whether it has that program. An acp agent's harness, acp:<program>, names
-// the program a runner lists under acp:.
+// Needs leaves out an agent of a native harness that names its own program,
+// because a runner cannot tell whether it has that program.
 func (f *Factory) Needs(pipeline Pipeline) []string {
 	seen := map[string]bool{}
 	for _, step := range pipeline.Steps {
@@ -40,8 +37,6 @@ type StepScript struct {
 	Content string `json:"content"`
 }
 
-// StepScripts returns the files from factory/scripts/ named by step.Run, in
-// order of first appearance, ignoring shell comments.
 func (f *Factory) StepScripts(step runnerv1.Step) []StepScript {
 	text := withoutComments(step.Run)
 	var scripts []StepScript
@@ -59,11 +54,6 @@ func (f *Factory) StepScripts(step runnerv1.Step) []StepScript {
 	return scripts
 }
 
-// StepAgents names the agents a step runs, in order, with any override
-// applied, so a job can show them before it starts. It reads the
-// step's command and any script from scripts/ that the command names for
-// "jidoka agent <name>", leaving out shell comments. A step that runs no
-// agent, or one Jidoka cannot see into, has none.
 func (f *Factory) StepAgents(step runnerv1.Step) []runnerv1.Agent {
 	resolved := f.stepResolvedAgents(step)
 	agents := make([]runnerv1.Agent, 0, len(resolved))
@@ -73,8 +63,6 @@ func (f *Factory) StepAgents(step runnerv1.Step) []runnerv1.Agent {
 	return agents
 }
 
-// checkAgents reports each agent of the pipeline whose harness does not take
-// the options its step's override leaves it with.
 func (f *Factory) checkAgents(pipeline Pipeline) error {
 	var problems []error
 	for _, step := range pipeline.Steps {
@@ -98,8 +86,6 @@ func (f *Factory) stepResolvedAgents(step runnerv1.Step) []harness.Agent {
 	return agents
 }
 
-// stepFileAgents are the agents a step runs as their files say, before its
-// override.
 func (f *Factory) stepFileAgents(step runnerv1.Step) []harness.Agent {
 	text := withoutComments(step.Run)
 	for _, word := range strings.Fields(text) {
@@ -116,8 +102,6 @@ func (f *Factory) stepFileAgents(step runnerv1.Step) []harness.Agent {
 	return agents
 }
 
-// withoutComments drops shell comments from a script: a # that starts a word,
-// outside quotes, to the end of its line.
 func withoutComments(script string) string {
 	var out strings.Builder
 	var quote rune

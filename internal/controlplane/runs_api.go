@@ -18,9 +18,7 @@ import (
 const (
 	defaultOutputBytes = 32 << 10
 	maxOutputBytes     = 128 << 10
-	// maxOutputPages bounds how many pages of events one GetRunOutput call reads
-	// while it looks for output, so a run of silent events cannot hold the call.
-	maxOutputPages = 64
+	maxOutputPages     = 64
 )
 
 type runAPI struct{ server *Server }
@@ -96,13 +94,11 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 	}), nil
 }
 
-// outputReader gathers the text a run printed from its events, up to a budget
-// of bytes, and remembers where it stopped.
 type outputReader struct {
-	filter string // the step to keep, or "" for every step
+	filter string
 	budget int
-	step   string // the step the events being read belong to
-	cursor int64  // the sequence of the last event read
+	step   string
+	cursor int64
 
 	text      strings.Builder
 	steps     []*jidokav1.StepOutput
@@ -110,8 +106,6 @@ type outputReader struct {
 	truncated bool
 }
 
-// read reports true when the budget is spent and the caller should stop
-// reading.
 func (r *outputReader) read(raw []json.RawMessage) bool {
 	for index, line := range raw {
 		var event runnerv1.RunEvent
@@ -129,11 +123,9 @@ func (r *outputReader) read(raw []json.RawMessage) bool {
 		}
 		if r.text.Len()+len(chunk) > r.budget {
 			if r.text.Len() > 0 {
-				// The event stays unread, for the next page to start with.
 				r.hasMore = true
 				return true
 			}
-			// One event is longer than the budget. Keep what fits of it.
 			r.add(truncateUTF8(chunk, r.budget))
 			r.cursor = event.Sequence
 			r.truncated = true
@@ -186,8 +178,6 @@ func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidoka
 	return connect.NewResponse(&jidokav1.GetRunPatchResponse{Patch: patch, FileName: patchName(run.JobID)}), nil
 }
 
-// The runner sends the bytes of process output as base64 text and says so in
-// the event's encoding.
 func runEventMessage(event runnerv1.RunEvent) *jidokav1.RunEvent {
 	message := &jidokav1.RunEvent{
 		Sequence: event.Sequence,
@@ -208,8 +198,6 @@ func runEventMessage(event runnerv1.RunEvent) *jidokav1.RunEvent {
 	return message
 }
 
-// patchName names a job's patch file after the job, keeping only characters
-// that are safe in a header and a file name.
 func patchName(jobID string) string {
 	safe := strings.Map(func(r rune) rune {
 		if r == '_' || r == '-' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {

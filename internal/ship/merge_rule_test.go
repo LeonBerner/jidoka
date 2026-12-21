@@ -17,8 +17,9 @@ import (
 )
 
 // The merge rule, searched against the real NewWatch and LookOnce. Every hand-off
-// starts a watch, and the search then looks at a fake pull request in every state
-// it can reach, trying every answer the forge can give to each call a look makes.
+// starts a watch. Then the search looks at a fake pull request in every state it
+// can reach. It tries every answer that the forge can give to each call that a
+// look makes.
 // .jidoka/verify/merge-rule/SKILL.md states the properties and the bounds.
 
 const (
@@ -26,8 +27,6 @@ const (
 	stewardRule = "PR Steward never overwrites a commit a person pushed"
 )
 
-// A head is named for who made it: the review, Jidoka's branch update n, or a
-// person's push n.
 const reviewed = "reviewed"
 
 func updateHead(n int) string { return fmt.Sprintf("update%d", n) }
@@ -69,36 +68,30 @@ func (c checks) list() []forge.Check {
 	return nil
 }
 
-// passedWith reports whether every check in c passed and every check in seen
-// is among them. Each set of names holds the one before it.
 func (c checks) passedWith(seen checks) bool {
 	registered := func(c checks) int { return min(int(c), 2) }
 	return c != testRunning && c != testFailed && registered(c) >= registered(seen)
 }
 
-// pull is the pull request as the fake forge holds it between looks.
 type pull struct {
 	head    string
 	checks  checks
 	merge   forge.MergeState
 	updates int
-	// landing is set from a branch update until the forge shows its head.
 	landing bool
 	// seen are the checks on the head the last branch update replaced.
 	seen    checks
 	pushes  int
 	parents [2]string
-	// patch is the forge's diff of the head against the base.
-	patch string
+	patch   string
 }
 
-// baseHead is the base branch's head, which a branch update merges in.
 const baseHead = "base"
 
-// push has a person push a commit on top of the branch that leaves its diff
-// as it was, as an empty commit does, so only its parents tell it from the
-// head under it. While a branch update lands, the branch already ends in the
-// update's commit, though no look has seen it.
+// push has a person push a commit on top of the branch. The commit leaves the
+// branch's diff as it was, as an empty commit does. So only its parents tell it
+// from the head under it. While a branch update lands, the branch already ends
+// in the update's commit, though no look saw it.
 func (p *pull) push(checks checks, merge forge.MergeState) {
 	parent := p.head
 	if p.landing {
@@ -131,7 +124,7 @@ func events(p pull) []event {
 			p.head, p.parents, p.patch, p.checks, p.merge, p.landing = updateHead(p.updates), [2]string{p.head, baseHead}, updatedEdit, noChecks, forge.MergeReady, false
 		}})
 		// A merge of the old head and the base that a person made has the
-		// parents of the update's own, so only its diff tells it apart.
+		// parents of the update's own merge. So only its diff tells it apart.
 		if p.pushes < maxPushes {
 			all = append(all, event{"a person pushes a merge of the old head and the base with edits of their own", time.Minute, func(p *pull) {
 				p.pushes++
@@ -157,9 +150,10 @@ func events(p pull) []event {
 	return all
 }
 
-// The diffs the forge shows: the reviewed edit, the same edit at other lines
-// after a branch update, the edit with a person's own added, and a tripwire
-// hit.
+// The diffs that the forge shows. codeEdit is the reviewed edit, and
+// updatedEdit is the same edit at other lines after a branch update.
+// personEdit is the edit with a person's own added, and workflowEdit is a
+// tripwire hit.
 const (
 	codeEdit     = "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1 +1 @@\n-package main\n+package main // edited\n"
 	updatedEdit  = "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1,2 +1,2 @@\n-package main\n+package main // edited\n import \"os\"\n"
@@ -168,7 +162,7 @@ const (
 )
 
 // The forge's answers to the calls a look makes. An answer that has a person
-// push is last, so it can be left out once they have pushed enough.
+// push is last, so it can be left out once the person pushed enough.
 var (
 	diffAnswers   = []string{"clean", "a tripwire hit", "unreadable"}
 	mergeAnswers  = []string{"merged", "refused", "refused, then behind", "refused, then conflicting", "refused, then unknown", "refused after a person's push"}
@@ -182,8 +176,8 @@ type mergeCall struct {
 	merged bool
 }
 
-// fakePull is the forge for one look. Diff, Merge and UpdateBranch answer from
-// script, in the order the look calls them, so the search can try each answer.
+// Diff, Merge and UpdateBranch answer from script, in the order the look calls
+// them, so the search can try each answer.
 type fakePull struct {
 	pull
 	script []int
@@ -295,8 +289,6 @@ func (f *fakePull) describe(look Look) string {
 	return text
 }
 
-// node is one state of the search: the pull request, the watch the control
-// plane keeps, the time of the look that left them, and how they came about.
 type node struct {
 	pull  pull
 	watch Watch
@@ -333,8 +325,6 @@ type observed struct {
 	trace  []string
 }
 
-// explore looks at the pull request from watch in every state the search
-// reaches, and calls visit with each look. It returns how many looks it took.
 func explore(t *testing.T, watch Watch, visit func(observed)) int {
 	t.Helper()
 	start := node{pull: pull{head: reviewed, merge: forge.MergeReady, patch: codeEdit}, watch: watch, now: watch.Since}
@@ -387,7 +377,6 @@ func eachAnswer(t *testing.T, p pull, watch Watch, now time.Time, visit func(*fa
 	walk(nil)
 }
 
-// autoMerge is the project's, as the control plane reads it.
 type handOff struct {
 	autoMerge bool
 	request   runnerv1.Ship
@@ -439,7 +428,6 @@ type root struct{ hold, head string }
 
 var handedOverAt = time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 
-// roots groups the hand-offs by the watch each starts, in a fixed order.
 func roots(all []handOff) ([]root, map[root][]handOff) {
 	byRoot := map[root][]handOff{}
 	for _, h := range all {
@@ -600,8 +588,6 @@ func TestMergeRuleOffersPRStewardOnlyAHeadJidokaMayMerge(t *testing.T) {
 	t.Logf("%d looks", looks)
 }
 
-// The fix run PR Steward queues pushes with Push. A push without force is
-// refused when a person pushed after the run's checkout, so their commit stays.
 func requireAPushWithoutForce(t *testing.T) {
 	t.Helper()
 	var args []string

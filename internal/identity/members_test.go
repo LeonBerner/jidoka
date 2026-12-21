@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// A member is found by the GitHub user ID they signed in with, and by the
-// email GitHub verified when they last signed in. An address two active
-// members hold names neither, and a member turned off holds none.
 func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -33,8 +30,6 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 		}
 	}
 
-	// The address moves on GitHub to another account, which is invited and
-	// signs in, while the first member has not signed in since.
 	invite, _, err := store.CreateInvite(ctx, UserRoleViewer, GitHubAccount{ID: "202", Login: "hubot"}, "", admin.User.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -47,9 +42,6 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 		t.Fatalf("UserByEmail of an address two members hold = %v, want ErrSeveralUsers", err)
 	}
 
-	// Turning one of them off leaves the address to the other. Once no
-	// member who holds it is active, it names one turned off, so the caller
-	// can say so.
 	off, on := true, false
 	if _, err := store.UpdateUser(ctx, hubot.User.ID, nil, &off); err != nil {
 		t.Fatal(err)
@@ -61,8 +53,6 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Once the first member signs in with their new address, the old one
-	// names only the account that holds it now.
 	if _, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "101", Login: "octocat", PrimaryEmail: "octo@new.example", VerifiedEmails: []string{"octo@new.example"}}, "", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +67,6 @@ func TestAMemberIsFoundByGitHubIDOrByAnEmailNoOneElseHolds(t *testing.T) {
 	}
 }
 
-// An email is the same address only with the same letters, whatever their
-// case. A letter outside ASCII never stands for an ASCII one, as İ (U+0130)
-// would for i and the Kelvin sign (U+212A) for k if Unicode case rules folded
-// them: kate@ is not \u212Aate@, on GitHub or at the proxy in front.
 func TestAnEmailNamesOnlyTheAddressWithItsLetters(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
@@ -95,9 +81,6 @@ func TestAnEmailNamesOnlyTheAddressWithItsLetters(t *testing.T) {
 		}
 	}
 
-	// An invite to kim@example.com is not for an account whose address is
-	// \u212Aim@example.com, and a member who signs in with \u212Aate@example.com
-	// keeps that address as it is.
 	invite, _, err := store.CreateInvite(ctx, UserRoleViewer, GitHubAccount{}, "kim@example.com", kate.User.ID)
 	if err != nil {
 		t.Fatal(err)

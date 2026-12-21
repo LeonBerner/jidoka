@@ -14,7 +14,7 @@ import (
 )
 
 func TestAStepAndWhatItStartsRunAtALowerPriority(t *testing.T) {
-	// Reading the prompt first waits until the runner has lowered the priority.
+	// Reading the prompt first waits until the runner lowered the priority.
 	script := `cat >/dev/null; ps -o nice= -p $$; sh -c 'ps -o nice= -p $$'`
 	var stdout bytes.Buffer
 	_, err := Execute(t.Context(), Options{

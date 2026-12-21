@@ -13,9 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// holdoutWorkspace makes a remote whose pull request 3 added sub/calc_test.go
-// to the commit the repository started from, and an eval job's clone of it
-// at that commit. It returns the clone and the commit.
 func holdoutWorkspace(t *testing.T) (string, string) {
 	t.Helper()
 	origin := filepath.Join(t.TempDir(), "origin.git")
@@ -45,9 +42,6 @@ func holdoutWorkspace(t *testing.T) (string, string) {
 	return clone, base
 }
 
-// The held-out tests run the eval job's own code, so jidoka holdout runs them
-// from the repository's root without the step's forge token, names the files
-// in JIDOKA_HOLDOUT_FILES, and records a failure without failing the step.
 func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *testing.T) {
 	clone, base := holdoutWorkspace(t)
 	control := t.TempDir()
@@ -81,8 +75,6 @@ func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *te
 	}
 }
 
-// Tests that run too long stop and count as failed, so a step's idle timeout
-// never fails the run.
 func TestHeldOutTestsThatRunTooLongFail(t *testing.T) {
 	clone, base := holdoutWorkspace(t)
 	control := t.TempDir()
@@ -101,8 +93,6 @@ func TestHeldOutTestsThatRunTooLongFail(t *testing.T) {
 	}
 }
 
-// jidoka holdout outside an eval job is no error, so a pipeline can keep the step
-// for every job.
 func TestHoldoutDoesNothingOutsideAnEvalJob(t *testing.T) {
 	control := t.TempDir()
 	t.Setenv("JIDOKA_DIR", control)

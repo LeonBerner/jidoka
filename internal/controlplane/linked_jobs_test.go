@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// linkedJob makes a job that parent's trigger step started in repo.
 func (f *fixture) linkedJob(t *testing.T, parent, repo, title string, later jobstore.Later) jobstore.Job {
 	t.Helper()
 	return f.linkedJobWithKey(t, parent, repo, title, "trigger:run_1:start-work:"+title, later)
@@ -40,9 +39,6 @@ func (f *fixture) endAs(t *testing.T, jobID string, end jobstest.RunEnd) {
 	}
 }
 
-// A job's page lists every job of its work, each after the job that started
-// it, with its repository, pull request and checks, and the jobs still to start
-// with what they wait for.
 func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
 	f := newFixture(t)
 	fake := forgetest.New()
@@ -97,8 +93,6 @@ func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
 	}
 }
 
-// The jobs still to start wait for the job before them until it can no longer
-// open or merge its pull request.
 func TestWhyALaterJobWillNotStart(t *testing.T) {
 	merged, now := time.Now(), time.Now()
 	for name, test := range map[string]struct {
@@ -125,8 +119,6 @@ func TestWhyALaterJobWillNotStart(t *testing.T) {
 	}
 }
 
-// A linked job in a repository the caller may not read is left out, with the
-// jobs it started.
 func TestALinkedJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 	f := newFixture(t)
 	dev, open, _ := f.twoRepos(t)
@@ -145,8 +137,6 @@ func TestALinkedJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 	}
 }
 
-// The gate before a trigger step that reads a file shows the jobs it would
-// start, as the file stood when the run paused.
 func TestAGateShowsTheJobsItWouldStart(t *testing.T) {
 	f := newFixture(t)
 	job := f.waitingJobWith(t, "gate-shown", map[string]string{
@@ -166,8 +156,6 @@ func TestAGateShowsTheJobsItWouldStart(t *testing.T) {
 	}
 }
 
-// waitingJobWith is a job that waits at a gate before a trigger step that
-// reads jobs.json, with files in the gate's checkpoint.
 func (f *fixture) waitingJobWith(t *testing.T, key string, files map[string]string) string {
 	t.Helper()
 	pipeline := factory.Pipeline{Name: "default", Steps: []runnerv1.Step{

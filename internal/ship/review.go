@@ -62,8 +62,7 @@ func ParseReview(body []byte) (Review, error) {
 	}
 }
 
-// mergeBlocker says why a review stops a merge, or "" when it allows one. A
-// revision is re-reviewed before publish, so a verdict other than accepted
+// A revision is re-reviewed before publish, so a verdict other than accepted
 // means the change still needs work or a person.
 func mergeBlocker(review Review) string {
 	switch review.Verdict {

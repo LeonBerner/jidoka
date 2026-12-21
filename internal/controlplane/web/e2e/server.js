@@ -1,6 +1,3 @@
-// serve holds the page's clock at the fixtures' now. Playwright replaces the
-// API per page with page.route, so this scenario only matters to sloplint,
-// which renders pages on its own, and to a person looking.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, normalize } from "node:path";
@@ -8,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { isStream, loadScenario, now, respond } from "./fixtures.js";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
-// heldClock runs before the app, so "9m ago" reads the same on every render.
 const heldClock = `<script>(() => {
   const fixed = Date.parse(${JSON.stringify(now)});
   const RealDate = Date;

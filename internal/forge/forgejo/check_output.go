@@ -15,12 +15,11 @@ import (
 
 const maxLogBytes = 1 << 20
 
-// actionsJobLink is the link of a commit status that is a Forgejo Actions job:
-// the run's number in the repository, and the job's place among the run's jobs.
+// The link holds the run's number in the repository, and the job's place among
+// the run's jobs.
 var actionsJobLink = regexp.MustCompile(`/([^/]+/[^/]+)/actions/runs/([0-9]+)/jobs/([0-9]+)(?:[/?#]|$)`)
 
-// CheckOutput reads a commit status's description and, for a Forgejo Actions
-// job, the end of the job's log. Forgejo before v16 does not give out logs.
+// Forgejo before v16 does not give out logs.
 func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error) {
 	var output forge.CheckOutput
 	statuses, err := f.client.headStatuses(ctx, repo, number)
@@ -48,13 +47,11 @@ func (f *Forge) CheckOutput(ctx context.Context, repo forge.RepoRef, number int,
 	return output, nil
 }
 
-// RerunCheck cannot run a check again: Forgejo's API has no call that runs a
-// job of Forgejo Actions again.
+// Forgejo's API has no call that runs a job of Forgejo Actions again.
 func (f *Forge) RerunCheck(context.Context, forge.RepoRef, int, forge.Check) error {
 	return forge.ErrCannotRerun
 }
 
-// jobLog reads the end of a job's log, and whether its start was cut off.
 func (c *client) jobLog(ctx context.Context, repo forge.RepoRef, runNumber string, jobIndex int) (string, bool, error) {
 	actions := repoPath(repo) + "/actions"
 	var runs struct {

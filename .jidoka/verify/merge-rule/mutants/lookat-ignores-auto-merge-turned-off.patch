@@ -4,7 +4,7 @@ Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head
 diff --git a/internal/engine/pulls.go b/internal/engine/pulls.go
 --- a/internal/engine/pulls.go
 +++ b/internal/engine/pulls.go
-@@ -243,11 +243,7 @@
+@@ -268,11 +268,7 @@
  	if watchForLook.BaseBranch == "" && job.BaseBranch != "" {
  		watchForLook.BaseBranch = job.BaseBranch
  	}
@@ -15,5 +15,5 @@ diff --git a/internal/engine/pulls.go b/internal/engine/pulls.go
 -	autoMergeTurnedOff := !autoMerge && watchForLook.Hold == ""
 +	autoMergeTurnedOff := false
  	if autoMergeTurnedOff {
- 		// Every look asks again, so turning a project's auto-merge off stops
- 		// its in-flight pull requests from merging, while still failing the
+ 		// Every look asks again. So when a person turns a project's auto-merge
+ 		// off, its in-flight pull requests do not merge. A failed check still

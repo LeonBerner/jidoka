@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
 
-// The implement agent's context holds the shipped router skill at least.
 func TestARunsContextTokensReachInsights(t *testing.T) {
 	s := start(t)
 	created := s.createPromptJob(t, "linear:ENG-1", "default", "Add a thing")

@@ -11,8 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 )
 
-// A read goes as a GET, as the web app sends it.
-
 func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
 	return jidokav1connect.NewIdentityServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }

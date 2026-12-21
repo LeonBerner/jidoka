@@ -25,8 +25,6 @@ func (s *system) startJob(t *testing.T, key, pipeline string) jobstore.Job {
 	return job
 }
 
-// gatedFactory adds the pipeline gated: it clones, notes a step, waits at a
-// gate with gate's settings, and notes a second step once the gate opens.
 func gatedFactory(output, gate string) func(t *testing.T, directory string) {
 	return func(t *testing.T, directory string) {
 		writeFile(t, filepath.Join(directory, "pipelines", "gated.yaml"), fmt.Sprintf(`description: Test.

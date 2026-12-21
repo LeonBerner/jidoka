@@ -77,7 +77,6 @@ func (h *host) SetCommits(number int, commits ...forge.Commit) {
 	h.github.SetCommits(number, found...)
 }
 
-// user is null for an account that is gone or an author no account matches.
 func user(login string, bot bool) any {
 	if login == "" {
 		return nil
@@ -140,8 +139,6 @@ func (h *host) Closed() (closed []int) {
 
 func (h *host) DeletedBranches() []string { return h.github.DeletedBranches() }
 
-// Pull reads what a step last gave the pull request. AddPull opened it into
-// main.
 func (h *host) Pull(number int) forge.PRChange {
 	base := h.github.PRBase(number)
 	if base == "" {

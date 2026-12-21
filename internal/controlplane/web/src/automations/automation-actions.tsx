@@ -5,8 +5,6 @@ import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { IconButton } from "@/components/ui/icon-button";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 
-// On a phone, where the actions sit on a row of their own, each is as big as a
-// finger.
 const touchButton = "max-md:h-(--size-hit-target)";
 const touchIcon = "max-md:size-(--size-hit-target)";
 
@@ -16,8 +14,6 @@ export type AutomationActionHandlers = {
   onDelete: (automation: Automation) => Promise<void> | void;
 };
 
-// Keep, or Escape, puts focus back on Delete; a delete that fails does too, and
-// the page says why.
 function useDelete(automation: Automation, onDelete: AutomationActionHandlers["onDelete"]) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,8 +42,6 @@ function useDelete(automation: Automation, onDelete: AutomationActionHandlers["o
   return { confirming, busy, trigger, ask: () => setConfirming(true), keep, confirm };
 }
 
-// An automation from a file has no Edit or Delete, because its file is where it
-// changes.
 export function AutomationActions({ automation, onRun, onEdit, onDelete }: AutomationActionHandlers & { automation: Automation }) {
   const removal = useDelete(automation, onDelete);
   if (removal.confirming) {

@@ -9,8 +9,6 @@ import { errorText, keyOf, useWrite } from "../query";
 import { newJobHref } from "../routes";
 import { LinkedMessage } from "./linked-message";
 
-// A sign-out shows no error, since the app is already on its way to the sign-in
-// screen.
 function useAction() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -35,8 +33,6 @@ function ActionError({ message }: { message: string }) {
   return <p role="alert" className="basis-full text-sm text-pretty text-(--status-stopped-fg) sm:text-right"><LinkedMessage text={message} /></p>;
 }
 
-// Escape, Keep, or the action finishing puts the button back with focus on it,
-// so the keyboard never drops to the page.
 function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyLabel, busy, onConfirm }: {
   icon: ComponentType<{ "aria-hidden": "true" }>;
   label: string;
@@ -77,8 +73,6 @@ function Confirmable({ icon: Icon, label, question, message, confirmLabel, busyL
   </span>;
 }
 
-// RunAgain starts the pipeline again from its first step, or, given a step,
-// carries on from that step in the workspace the failed run saved.
 export function RunAgain({ jobId, fromStep = "", primary = true }: { jobId: string; fromStep?: string; primary?: boolean }) {
   const { busy, error, run } = useAction();
   const rerunJob = useWrite(JobService.method.rerunJob);
@@ -110,8 +104,7 @@ export function CancelJob({ jobId }: { jobId: string }) {
   </>;
 }
 
-// The job is forgotten, not read again, since there is nothing left to read,
-// and the lists that held it are asked again as the list opens.
+// The job is forgotten, not read again, since there is nothing left to read.
 export function DeleteJob({ jobId }: { jobId: string }) {
   const { busy, error, run } = useAction();
   const client = useQueryClient();

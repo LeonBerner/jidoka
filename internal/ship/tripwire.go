@@ -78,10 +78,10 @@ func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) 
 		base = "origin/HEAD"
 	}
 	diffRange := base + "...HEAD"
-	// Disable rename detection so renaming a protected file out of its folder
-	// (e.g. .github/workflows/ci.yml -> ci.yml.disabled) still surfaces the
-	// protected source path as a deletion, and use -z so non-ASCII paths are
-	// never quoted or escaped by core.quotePath.
+	// Disable rename detection. Then a protected file that moves out of its
+	// folder (such as .github/workflows/ci.yml -> ci.yml.disabled) still shows
+	// as a deletion of its protected source path. Use -z, so core.quotePath
+	// never quotes or escapes non-ASCII paths.
 	namesOut, err := gitOutput(ctx, git, "diff", "--no-renames", "--name-only", "-z", diffRange)
 	if err != nil {
 		return nil, fmt.Errorf("tripwire could not inspect changed files: %w", err)
@@ -99,7 +99,7 @@ func CheckTripwire(ctx context.Context, git Git, base string) ([]string, error) 
 	}
 	if len(testFiles) > 0 {
 		// Here a moved test file must show only the lines it changed, or the
-		// skips it already had read as added. Renames are found only between
+		// skips it held before the move read as added. Renames are found only between
 		// test files, so a file that becomes a test by its move still shows
 		// every line.
 		args := append([]string{"diff", "--find-renames", "--unified=0", "--no-color", diffRange, "--"}, testFiles...)
@@ -196,7 +196,7 @@ func TripwireFindings(diff string) []string {
 		}
 		// A forge's diff finds renames, so a file moved into a test name
 		// shows only the lines it changed, not skips it already had. The
-		// step's own check reads every line of it; here only the move shows.
+		// step's own check reads every line of it. Here only the move shows.
 		if file.oldPath != "" && file.oldPath != file.newPath && isTestFile(file.newPath) && !isTestFile(file.oldPath) {
 			findings = addFinding(findings, fmt.Sprintf("moves %s into test file %s", file.oldPath, file.newPath))
 		}
@@ -238,8 +238,8 @@ const (
 )
 
 // diffLines yields each line with its line ending. It counts each hunk's lines
-// as its @@ header gives them, as patch tools do, so a removed line that reads
-// like a header is never taken for one.
+// as its @@ header gives them, as patch tools do. So diffLines never takes a
+// removed line that reads like a header for one.
 func diffLines(diff string) iter.Seq2[lineKind, string] {
 	return func(yield func(lineKind, string) bool) {
 		oldLeft, newLeft := 0, 0
@@ -360,8 +360,8 @@ func hunkLength(field, sign string) int {
 }
 
 // gitHeaderPaths reads the two paths of a "diff --git a/X b/Y" line. An
-// unquoted header is only unambiguous when both sides are the same path;
-// otherwise the rename or ---/+++ lines that follow name them.
+// unquoted header is only unambiguous when both sides are the same path.
+// Otherwise the rename or ---/+++ lines that follow name them.
 func gitHeaderPaths(rest string) (string, string) {
 	if strings.HasPrefix(rest, `"`) {
 		oldPath, tail := quotedPrefix(rest)

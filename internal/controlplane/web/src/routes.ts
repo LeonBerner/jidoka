@@ -1,10 +1,7 @@
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { defaultSettingsPage, openSettingsPages, resolveSettingsPage, settingsTopic } from "./settings";
 
-// navigation is the app's primary nav, in order: the work (what waits on you,
-// then every job), the factory that does it, and how it runs. Settings sits
-// apart, at the foot of the sidebar and in the phone's top bar.
-// docs/design-system.md (Information architecture) says why.
+// docs/design-system.md (Information architecture) says why the nav has this order.
 export const navigation = [
   { page: "home", label: "Home", group: "work" },
   { page: "jobs", label: "Jobs", group: "work" },
@@ -21,29 +18,16 @@ export type NavPage = (typeof navigation)[number]["page"];
 
 export type NavGroup = (typeof navigation)[number]["group"];
 
-// The work leads the nav without a heading, and Settings sits apart.
 export const groupHeadings: Partial<Record<NavGroup, string>> = { factory: "Factory", operate: "Operate" };
 
-// Search and Settings are in the top bar instead, so the bar keeps five.
 export const phoneBarPages: NavPage[] = ["home", "jobs", "pipelines", "runners", "insights"];
 
 export type View = NavPage | "job" | "pipeline" | "eval" | "new";
 
-// page is the Settings page. pipeline is the one to open, or the one the new job
-// form starts on. from is the job that form starts from.
 export type Route = { view: View; jobID: string; page?: string; pipeline?: string; eval?: string; from?: string };
 
-// The views an address names by itself. A job and a Settings page are named under
-// theirs.
 const views = new Set<string>([...navigation.map(item => item.page), "new"]);
 
-// #/<page> opens a page of the nav, #/jobs/<id> opens one job,
-// #/pipelines/<name> one pipeline, #/evals/<name> Evals on one eval, #/new
-// starts a job, #/new?from=<id> starts one like that job,
-// #/new?pipeline=<name> one on that pipeline, and
-// #/settings/<page> shows one page of settings, such as
-// #/settings/integrations/github. #/, and any address the app does not know,
-// opens Home.
 export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Route {
   const value = hash.replace(/^#\//, "");
   if (value.startsWith("new?")) {
@@ -79,8 +63,6 @@ export function routeFromHash(hash: string, role: UserRole = UserRole.ADMIN): Ro
   return { view: views.has(value) ? value as View : "home", jobID: "" };
 }
 
-// redirectFor is the hash a route moved to, or "" when it has not moved: a
-// Settings address names the page it opened, and a viewer has no new job form.
 export function redirectFor(hash: string, role: UserRole = UserRole.ADMIN): string {
   const value = hash.replace(/^#\/?/, "");
   if (role === UserRole.VIEWER && (value === "new" || value.startsWith("new?"))) return "#/jobs";
@@ -89,7 +71,6 @@ export function redirectFor(hash: string, role: UserRole = UserRole.ADMIN): stri
   return "";
 }
 
-// Nothing links to the gallery.
 export const galleryHash = "#/gallery";
 
 export function jobHref(id: string): string {
@@ -112,7 +93,6 @@ export function evalHref(name: string): string {
   return `#/evals/${encodeURIComponent(name)}`;
 }
 
-// The first seven characters of the candidate's hash, as git shortens a commit.
 export function shortEvalName(name: string): string {
   return name.slice(0, 7);
 }
@@ -131,7 +111,6 @@ export function navPage(route: Route): NavPage {
   return route.view === "job" || route.view === "new" ? "jobs" : route.view;
 }
 
-// The page itself and a group's heading have no href.
 export type Crumb = { label: string; href?: string };
 
 const settingsLabels = new Map(openSettingsPages().map(entry => [entry.page, entry.label]));

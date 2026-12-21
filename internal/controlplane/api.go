@@ -27,10 +27,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-// mountAPI serves a procedure at /api/jidoka.v1.<Service>/<Method>. Every
-// service goes through requireAccess, so a method the contract gives no access
-// is never served, and every request body is capped at maxRequestBytes, except
-// a StartEval's, which carries a whole factory.
 func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount := func(path string, handler http.Handler) {
 		mux.Handle("/api"+path, http.StripPrefix("/api", s.requireAccess(role, handler)))
@@ -51,10 +47,8 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{server: s, role: role}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
 }
 
-// requireAccess authenticates a call to a Connect procedure as the method's
-// (jidoka.v1.access) option says, and puts the caller in the request context. An
-// unknown procedure is a 404. A method with no access is refused, so a
-// forgotten option can only close a method, never open one.
+// A method with no access is refused, so a forgotten option can only close a
+// method, never open one.
 func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(context.WithValue(r.Context(), viaTLSKey{}, r.TLS != nil))
@@ -71,8 +65,6 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 	})
 }
 
-// authorized lets through a call whose caller has the access the method's
-// (jidoka.v1.access) option says.
 func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		needed := methodAccess(method)
@@ -104,9 +96,8 @@ func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Hand
 		}
 		ctx := context.WithValue(withPrincipal(r.Context(), p), requestKey{}, r)
 		if method.IsStreamingServer() {
-			// A stream outlives the check that opened it, so it checks again
-			// before each message: a revoked token, a session that ended or a
-			// user disabled since then ends it.
+			// A stream outlives the check that opened it, so it checks again before each
+			// message.
 			ctx = context.WithValue(ctx, recheckKey{}, func() error {
 				_, status, err := check()
 				if err != nil {
@@ -121,8 +112,6 @@ func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Hand
 
 type recheckKey struct{}
 
-// recheck is nil while the caller who opened a stream may still watch it,
-// and the error to end it with once they may not.
 func recheck(ctx context.Context) error {
 	if again, ok := ctx.Value(recheckKey{}).(func() error); ok {
 		return again()
@@ -141,7 +130,6 @@ func connectCode(status int) connect.Code {
 	}
 }
 
-// contractMethod takes a path such as /jidoka.v1.RunnerService/ListRunners.
 func contractMethod(path string) (protoreflect.MethodDescriptor, bool) {
 	service, method, ok := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	if !ok || strings.Contains(method, "/") {
@@ -155,7 +143,6 @@ func contractMethod(path string) (protoreflect.MethodDescriptor, bool) {
 	return m, ok
 }
 
-// A method that has no access option is ACCESS_UNSPECIFIED.
 func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
 	options, _ := m.Options().(*descriptorpb.MethodOptions)
 	if options == nil {
@@ -164,10 +151,7 @@ func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
 	return proto.GetExtension(options, jidokav1.E_Access).(jidokav1.Access)
 }
 
-// methodForgePermission reads the (jidoka.v1.forge_permission) option of a
-// method. A method that has none is FORGE_PERMISSION_UNSPECIFIED. The handler of
-// one that needs write access checks it, since only the handler knows which
-// repository it is for (access.go).
+// The handler checks write access, since only the handler knows the repository.
 func methodForgePermission(m protoreflect.MethodDescriptor) jidokav1.ForgePermission {
 	options, _ := m.Options().(*descriptorpb.MethodOptions)
 	if options == nil {
@@ -176,8 +160,6 @@ func methodForgePermission(m protoreflect.MethodDescriptor) jidokav1.ForgePermis
 	return proto.GetExtension(options, jidokav1.E_ForgePermission).(jidokav1.ForgePermission)
 }
 
-// accessScope is false for ACCESS_PUBLIC, which needs no scope, and for
-// ACCESS_UNSPECIFIED.
 func accessScope(access jidokav1.Access) (string, bool) {
 	switch access {
 	case jidokav1.Access_ACCESS_READ:
@@ -190,8 +172,6 @@ func accessScope(access jidokav1.Access) (string, bool) {
 	return "", false
 }
 
-// writeConnectError refuses a Connect unary call the way Connect does, for a
-// refusal that comes before any handler runs.
 func writeConnectError(w http.ResponseWriter, status int, err error) {
 	code := connectCode(status)
 	w.Header().Set("Content-Type", "application/json")
@@ -199,7 +179,6 @@ func writeConnectError(w http.ResponseWriter, status int, err error) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code.String(), "message": err.Error()})
 }
 
-// An error apiError does not know is internal.
 func apiError(err error) error {
 	var coded *connect.Error
 	switch {
@@ -222,8 +201,6 @@ func apiError(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
 
-// The stores' ErrNotFound does not say what was missing, so a NOT_FOUND error
-// names the kind and the ID.
 func lookupError(kind, id string, err error) error {
 	if errors.Is(err, jobstore.ErrNotFound) || errors.Is(err, runstore.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s %q not found", kind, id))
@@ -231,6 +208,4 @@ func lookupError(kind, id string, err error) error {
 	return apiError(err)
 }
 
-// A Connect handler is not given the connection, and the cookies it sets
-// depend on whether the call arrived over TLS.
 type viaTLSKey struct{}

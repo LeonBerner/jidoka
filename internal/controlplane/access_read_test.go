@@ -22,9 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// readSays is what the forge answers about the member who reads, the member
-// "dev" of teamSessions. The code is how a method that is asked for one thing
-// refuses them, and empty lets them read it.
 var readSays = []struct {
 	name string
 	set  func(*fixture)
@@ -42,18 +39,12 @@ var readSays = []struct {
 	}, "unavailable"},
 }
 
-// readCall is a call of a method that reads, and what its answer has of the
-// repository owner/repo. A call for one thing has an ID or a name in it, which
-// a refusal may repeat. One that is listed is looked for among what the caller
-// may read, so it is not found when the forge does not answer either.
 type readCall struct {
 	body        map[string]any
 	sees        string
 	one, listed bool
 }
 
-// readCalls set up what each method that reads shows. The two streams have a test
-// of their own.
 var readCalls = map[string]func(*testing.T, *fixture) readCall{
 	"jidoka.v1.JobService.ListJobs": func(t *testing.T, f *fixture) readCall {
 		return readCall{sees: f.assign(t, "read").ID}
@@ -163,9 +154,6 @@ func (f *fixture) evalOf(t *testing.T, job, description string) string {
 	return started.Msg.Eval
 }
 
-// A method that reads shows what is of a repository only to someone the forge
-// lets read it. One thing they may not read is not found, as one that is not
-// there.
 func TestAReadNeedsReadAccessOnTheForge(t *testing.T) {
 	for _, method := range contractMethods() {
 		name := string(method.FullName())
@@ -220,8 +208,6 @@ func TestAReadNeedsReadAccessOnTheForge(t *testing.T) {
 	}
 }
 
-// twoRepos has the member dev, who may read owner/repo and not owner/secret, and
-// a job in each.
 func (f *fixture) twoRepos(t *testing.T) (dev string, open, secret *jidokav1.Job) {
 	t.Helper()
 	f.teamSessions(t)
@@ -248,8 +234,6 @@ func (f *fixture) twoRepos(t *testing.T) (dev string, open, secret *jidokav1.Job
 	return dev, start("owner/repo"), start("owner/secret")
 }
 
-// Totals and counts are of the jobs a person may read too, in each view, and so is
-// what a token of theirs reads through MCP.
 func TestListsCountOnlyTheJobsAPersonMayRead(t *testing.T) {
 	f := newFixture(t)
 	dev, open, secret := f.twoRepos(t)
@@ -280,7 +264,6 @@ func TestListsCountOnlyTheJobsAPersonMayRead(t *testing.T) {
 	}
 }
 
-// Another person's key is not a way to read the job it started.
 func TestARepeatedKeyDoesNotShowAJobThePersonMayNotRead(t *testing.T) {
 	f := newFixture(t)
 	dev, _, _ := f.twoRepos(t)
@@ -294,7 +277,6 @@ func TestARepeatedKeyDoesNotShowAJobThePersonMayNotRead(t *testing.T) {
 	}
 }
 
-// A runner's slots still show as taken.
 func TestARunnerCountsTheJobsAPersonMayNotRead(t *testing.T) {
 	f := newFixture(t)
 	_, member, _ := f.teamSessions(t)
@@ -311,8 +293,6 @@ func TestARunnerCountsTheJobsAPersonMayNotRead(t *testing.T) {
 	}
 }
 
-// The streams name only jobs the person may read, and WatchJob ends once they
-// lose access.
 func TestStreamsShowOnlyTheJobsAPersonMayRead(t *testing.T) {
 	f := newFixture(t)
 	dev, open, secret := f.twoRepos(t)
@@ -351,7 +331,6 @@ func TestStreamsShowOnlyTheJobsAPersonMayRead(t *testing.T) {
 	}
 }
 
-// What a job's state allows does not tell that the job is there.
 func TestAWriteToAHiddenJobDoesNotTellItsState(t *testing.T) {
 	f := newFixture(t)
 	dev, _, secret := f.twoRepos(t)
@@ -366,8 +345,6 @@ func TestAWriteToAHiddenJobDoesNotTellItsState(t *testing.T) {
 	}
 }
 
-// Someone who could read a job a moment ago is told why they cannot write while
-// the forge is down.
 func TestARefusedWriteSaysWhyWhileTheLastAnswerLetsThePersonRead(t *testing.T) {
 	f := newFixture(t)
 	_, member, _ := f.teamSessions(t)
@@ -386,8 +363,6 @@ func TestARefusedWriteSaysWhyWhileTheLastAnswerLetsThePersonRead(t *testing.T) {
 	}
 }
 
-// readsButNoAnswer is a forge that is down, whose last answer still lets everyone
-// read.
 type readsButNoAnswer struct{ *forgetest.Forge }
 
 func (readsButNoAnswer) Permission(context.Context, forge.RepoRef, forge.Account) (forge.Permission, error) {
@@ -398,9 +373,6 @@ func (readsButNoAnswer) Reads(context.Context, forge.RepoRef, forge.Account) (bo
 	return true, nil
 }
 
-// An automation of a repository the caller may not read is not found, also when
-// the call names another that they may write to. Reading the one it leaves is
-// enough to move it.
 func TestAnAutomationIsActedOnOnlyByWhoMayReadItsRepository(t *testing.T) {
 	for _, says := range []struct {
 		name       string
@@ -460,8 +432,6 @@ func TestAnAutomationIsActedOnOnlyByWhoMayReadItsRepository(t *testing.T) {
 	}
 }
 
-// Running an automation returns the job it still has, which may be of the
-// repository it was in before.
 func TestRunningAnAutomationDoesNotShowAHiddenJob(t *testing.T) {
 	f := newFixture(t)
 	dev, _, _ := f.twoRepos(t)

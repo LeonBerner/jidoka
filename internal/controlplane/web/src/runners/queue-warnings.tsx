@@ -7,10 +7,8 @@ import { cn, focusRing } from "@/lib/utils";
 import { jobHref } from "../routes";
 import { blockedHint, blockedLine, labelWaits, queueLine, runnerStartCommand, stalled, type LabelWait } from "./fleet";
 
-// A label's line names this many of the jobs that wait for it, and counts the rest.
 const jobsNamed = 2;
 
-// "Train the model and 3 more need label gpu."
 function Waiting({ wait }: { wait: LabelWait }) {
   const named = wait.jobs.slice(0, jobsNamed);
   const more = wait.jobs.length - named.length;
@@ -24,8 +22,6 @@ function Waiting({ wait }: { wait: LabelWait }) {
   </p>;
 }
 
-// Runs that cannot start mean the line has stopped and a person must act, so
-// the warning leads the screen.
 export function QueueWarnings({ runners, queue, queued, now }: { runners: Runner[]; queue?: RunQueue; queued?: Job[]; now?: number }) {
   const stopped = stalled(runners, queue, now);
   const blocked = blockedLine(queue);

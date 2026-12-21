@@ -10,9 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
-// maxFactoryDiffBytes caps the diffs GetFactoryChanges answers with. The
-// factory's files add up to a few MiB, and a person reads a diff, so a file
-// whose diff would pass the cap is named without it.
 const maxFactoryDiffBytes = 1 << 20
 
 // Each process loaded the factory itself (ADR 0016).
@@ -39,7 +36,6 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	}
 	candidate, err := a.server.engine.Candidate(sources)
 	if err == nil {
-		// What the reload would refuse shows before anyone asks for one.
 		err = candidate.Factory.ValidateFor(st.config)
 	}
 	if err != nil {
@@ -51,8 +47,6 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	return connect.NewResponse(response), nil
 }
 
-// The files are in order of path, each with its diff while the diffs fit
-// maxFactoryDiffBytes.
 func factoryFileChanges(live, candidate map[string]string) []*jidokav1.FactoryFileChange {
 	var changes []*jidokav1.FactoryFileChange
 	left := maxFactoryDiffBytes

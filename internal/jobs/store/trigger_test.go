@@ -153,7 +153,6 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 			t.Fatalf("CompleteRun: transitioned=%v err=%v", transitioned, err)
 		}
 
-		// Insertion order is preserved (step-b before step-a).
 		pending := triggersOf(t, store, parent.ID)
 		if len(pending) != 2 {
 			t.Fatalf("triggers = %+v", pending)
@@ -307,8 +306,6 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 	})
 }
 
-// A linked job keeps the jobs it starts later, and a rebuild from its log
-// keeps them, so neither a restart nor a rebuild loses one.
 func TestALinkedJobKeepsTheJobsItStartsLater(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

@@ -25,7 +25,6 @@ type OAuthTransaction struct {
 	CreatedAt    time.Time
 }
 
-// CreateOAuthTransaction returns the cookie secret (moauth_<64 hex>).
 func (s *Store) CreateOAuthTransaction(ctx context.Context, provider, state, pkceVerifier, returnTo, inviteID string) (string, error) {
 	secretHex, err := randomHex(32)
 	if err != nil {
@@ -53,8 +52,8 @@ func (s *Store) CreateOAuthTransaction(ctx context.Context, provider, state, pkc
 	return secret, nil
 }
 
-// Reading and deleting the transaction is atomic, which prevents callback replay.
-// An expired one is ErrNotFound.
+// Reading and deleting the transaction is atomic, so a callback cannot replay
+// it.
 func (s *Store) ConsumeOAuthTransaction(ctx context.Context, secret string) (OAuthTransaction, error) {
 	if !strings.HasPrefix(secret, OAuthCookiePrefix) {
 		return OAuthTransaction{}, ErrNotFound

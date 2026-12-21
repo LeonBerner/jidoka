@@ -9,7 +9,6 @@ import (
 
 const maxCronSearchMinutes = 8 * 366 * 24 * 60
 
-// Cron is a parsed five-field cron schedule in a specific IANA timezone.
 // Next evaluates candidates in UTC so repeated local times remain distinct and
 // nonexistent local times never appear.
 type Cron struct {
@@ -49,8 +48,6 @@ func names(words []string, start int) map[string]int {
 	return result
 }
 
-// ParseCron takes exactly five fields: minute, hour, day of month, month, and day of week. The
-// timezone must be loadable from the IANA database.
 func ParseCron(expression, timezone string) (*Cron, error) {
 	if strings.ContainsAny(expression, "\r\n") {
 		return nil, fmt.Errorf("cron schedule must be on one line")

@@ -13,16 +13,11 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// fleetView is where the runners, which come from the fleet, meet the jobs and
-// the queue, which come from the run data.
 type fleetView struct {
 	Runners []fleet.Runner
-	// Jobs are the running jobs by runner name, oldest first. Only the names in
-	// Runners are read, so the jobs of a runner removed meanwhile drop out.
-	Jobs map[string][]jobstore.RunnerJob
-	// Hidden counts, by runner name, the running jobs the caller may not read.
-	Hidden map[string]int
-	Queue  runstore.Queue
+	Jobs    map[string][]jobstore.RunnerJob
+	Hidden  map[string]int
+	Queue   runstore.Queue
 }
 
 func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
@@ -67,7 +62,6 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 	return fleetView{Runners: runners, Jobs: jobs, Hidden: hidden, Queue: queue}, nil
 }
 
-// lacking is what the closest online runner lacks of each queued run.
 func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	byMissing := map[string]*runstore.HarnessWait{}
 	for _, missing := range lacking {

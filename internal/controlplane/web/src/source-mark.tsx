@@ -4,7 +4,6 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { sourceLabel } from "./jobs";
 
-// A tracker added later gets the generic mark until it has its own.
 const icons: Record<string, LucideIcon> = {
   web: Globe,
   api: Terminal,

@@ -17,8 +17,6 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-// checkProjection fails unless the job's row and touches are what its events alone
-// project, and returns the projection's JSON.
 func checkProjection(t *testing.T, store *Store, jobID string) string {
 	t.Helper()
 	rows, err := store.pool.ListJobEvents(t.Context(), jobID)
@@ -43,9 +41,6 @@ func checkProjection(t *testing.T, store *Store, jobID string) string {
 	return want
 }
 
-// everyEvent drives jobs through every event type the log has, checking after each
-// change that the job's events alone still project to its live state. It returns the
-// job IDs, and the touches' job.
 func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	t.Helper()
 	ctx := t.Context()
@@ -136,8 +131,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(unclaimed)
 
-	// A reply waits for the next run of a job whose run is going, so the run that
-	// ends runs the job again.
 	replied := start("project:reply")
 	running := claimRun(t, store, replied).Run
 	if _, err := store.Reply(ctx, replied.ID, "bob", "", []jobs.Comment{{Body: "Rename it."}}); err != nil {
@@ -149,8 +142,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(replied)
 
-	// A pull request seen open, then checks pending and merged, then a reply and a rerun,
-	// which release the merged pull request and count the person's time.
 	shipped := start("project:ship")
 	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetPRState(ctx, listed(shipped), PRUpdate{Number: 7, State: jobs.PROpen, At: clock, OpenedAt: t0}); err != nil || !ok {
@@ -181,7 +172,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	checkTouches(t, store, shipped.ID, 1)
 
-	// Checks that fail, and a pull request that merges outside Jidoka.
 	failing := start("project:checks-failed")
 	apply(failing, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetShipping(ctx, listed(failing), Shipped{Failed: true, Message: "Check test failed."}); err != nil || !ok {
@@ -221,7 +211,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(reviewed)
 
-	// A run that fails and retries after a wait, and the retry, whose runner's lease runs out.
 	retried := start("project:retried")
 	failed := claimRun(t, store, retried).Run
 	retry := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 1}, jobs.RunFailed: {Retries: 1, Backoff: time.Minute}}}
@@ -244,7 +233,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("retries = %v, want one after a failed run and one after a lost runner", got.Retried)
 	}
 
-	// A run a usage limit stopped, which waits for the limit and resumes at the step that hit it.
 	limited := start("project:usage-limit")
 	stopped := claimRun(t, store, limited).Run
 	limit := &jobs.Limit{Harness: "Claude Code", ResetsAt: clock.Add(3 * time.Hour)}
@@ -301,9 +289,6 @@ func checkTouches(t *testing.T, store *Store, jobID string, want int) {
 	}
 }
 
-// Every change to a job's row or touches is in the same transaction as an event whose
-// snapshot holds the result, so the board, the job page and the stats can be rebuilt from
-// the log alone.
 func TestEveryJobProjectsFromItsEventsAlone(t *testing.T) {
 	everyEvent(t, openStore(t))
 }
@@ -342,8 +327,6 @@ func TestRebuildProjectionsRestoresRowsAndTouchesFromTheLog(t *testing.T) {
 			t.Fatalf("%s: %v", query, err)
 		}
 	}
-	// Scramble the rows and the touches of some jobs, delete the row of one, and
-	// leave the rest alone.
 	scrambled := []string{ids[0], ids[1], ids[2], ids[3]}
 	for _, id := range scrambled[:3] {
 		exec(`UPDATE jobs SET state='failed', title='scrambled', pr_number=99, gate_step='nowhere', steward_retries=5 WHERE id=?`, id)
@@ -352,7 +335,6 @@ func TestRebuildProjectionsRestoresRowsAndTouchesFromTheLog(t *testing.T) {
 	exec(`DELETE FROM human_touches WHERE job_id=?`, touched)
 	exec(`INSERT INTO human_touches(job_id, kind, author, at) VALUES(?, 'reply', 'mallory', '2026-01-01T00:00:00Z')`, ids[4])
 	changed := len(scrambled) + 2
-	// A job whose log predates snapshots is left as it is, however wrong it is.
 	old := ids[len(ids)-1]
 	exec(`UPDATE job_events SET job='' WHERE job_id=?`, old)
 	exec(`UPDATE jobs SET title='left alone' WHERE id=?`, old)
@@ -390,7 +372,6 @@ func TestRebuildProjectionsRestoresRowsAndTouchesFromTheLog(t *testing.T) {
 	}
 }
 
-// A rebuild writes the log's last snapshot, so it must write every column of it.
 func TestRestoreWritesEveryColumnOfARow(t *testing.T) {
 	store := openStore(t)
 	var row sqlitedb.Job

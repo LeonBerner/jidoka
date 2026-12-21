@@ -20,13 +20,10 @@ import (
 const fixtureRun = "run_0123456789abcdef01234567"
 
 var transports = map[string]func(http.Handler) *httptest.Server{
-	"stream": h2cServer,
-	// An HTTP/1.1 server holds no stream, so the daemon falls back to it.
+	"stream":    h2cServer,
 	"long poll": httptest.NewServer,
 }
 
-// h2cServer serves handler over HTTP/1.1 and over HTTP/2 in the clear, as the
-// control plane does.
 func h2cServer(handler http.Handler) *httptest.Server {
 	server := httptest.NewUnstartedServer(handler)
 	server.Config.Protocols = new(http.Protocols)
@@ -141,9 +138,6 @@ func TestDaemonRemovesARunsFilesOnceItIsReported(t *testing.T) {
 	})
 }
 
-// The control plane is out of reach for the run's first three heartbeats, and
-// back for its completion. On the stream, each failed heartbeat ends the
-// stream, so one failing later could end the completion's stream as well.
 func TestDaemonKeepsWorkingWhenHeartbeatsFail(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane(fixtureRun)
@@ -223,7 +217,6 @@ func (b *lockedBuffer) String() string {
 	return b.buffer.String()
 }
 
-// How often a runner asks with a rejected token is in the conformance suite.
 func TestDaemonExplainsARejectedTokenOnce(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane()
@@ -272,10 +265,6 @@ func TestDaemonRecoversWhenItsTokenIsAcceptedAgain(t *testing.T) {
 	})
 }
 
-// While the control plane is down, a runner with eight slots tries to reach
-// it once per step, not once per slot. Each wait is a random time in the
-// upper half of a step that starts at 2 seconds and doubles up to a minute.
-// The first answer ends the wait, and the next failure starts from 2 seconds.
 func TestDaemonTriesOncePerStepWhileTheControlPlaneIsDown(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		const slots = 8
@@ -382,11 +371,8 @@ func TestDaemonSlowCompletionSucceedsPastTheCallTimeout(t *testing.T) {
 	})
 }
 
-// waitLeaseStops fails unless the run's heartbeat count holds still for a
-// window several heartbeat intervals long. A heartbeat the daemon sent just
-// before it stopped the lease can reach the control plane a moment later, so
-// the count may still grow once or twice; a lease that is still renewed never
-// holds still.
+// A heartbeat sent just before the lease stopped can arrive a moment later.
+// So the count must hold still for a window, not just once.
 func waitLeaseStops(t *testing.T, plane *fakeControlPlane, runID string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -483,7 +469,6 @@ func TestDaemonGivesUpOnACompletionNeverAnsweredAndFreesTheSlot(t *testing.T) {
 	})
 }
 
-// That a message refused for good is sent once is in the conformance suite.
 func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 	for name, permanent := range map[string]error{
 		"a permission error":         connect.NewError(connect.CodePermissionDenied, errors.New("not a runner token")),
@@ -523,10 +508,8 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 		}
 	})
 
-	// A message whose stream ended before its answer goes again on the next
-	// stream, even when the end the runner saw was its own close. The
-	// conformance suite's broken stream ends with an error of the control
-	// plane's, which is retryable on its own.
+	// The conformance suite's broken stream ends with a retryable error of the
+	// control plane, so only this test covers the runner's own close.
 	t.Run("retries a message whose stream ended", func(t *testing.T) {
 		d := &daemon{retryInterval: time.Millisecond, retryMaxBackoff: 4 * time.Millisecond}
 		attempts := 0
@@ -553,9 +536,6 @@ func TestRetryBoundsAndNonRetryableErrors(t *testing.T) {
 	})
 }
 
-// A run an earlier process took is reported as any other is, before the first
-// ask for a run: what is left of its spool, then its completion, sent again
-// while the control plane says it may succeed.
 func TestALostRunIsReportedBeforeTheFirstAskForARun(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane()
@@ -599,8 +579,6 @@ func TestALostRunIsReportedBeforeTheFirstAskForARun(t *testing.T) {
 	})
 }
 
-// A control plane that says the run is not active has nothing more to learn
-// of it. One that could not be told is told on the next start.
 func TestALostRunCountsAsReportedOnlyWhenTheControlPlaneAnswered(t *testing.T) {
 	for name, test := range map[string]struct {
 		prepare func(*fakeControlPlane)

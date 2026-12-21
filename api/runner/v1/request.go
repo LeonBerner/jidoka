@@ -59,9 +59,9 @@ type Step struct {
 	TraceParent string `json:"trace_parent,omitempty"`
 }
 
-// DefaultIdleTimeout stops a step that has printed nothing for this long. An
-// agent prints a line for every message and action, so only a hung one, or a
-// single tool call this long, stays quiet for it.
+// DefaultIdleTimeout stops a step that printed nothing for this long. An
+// agent prints a line for every message and action. So only a hung agent, or
+// a single tool call this long, stays quiet for this long.
 const DefaultIdleTimeout = 15 * time.Minute
 
 // RunRequest is everything a runner needs to start one run. It carries no
@@ -80,28 +80,31 @@ type RunRequest struct {
 	// such as the commit an eval job's original job started from. Steps get it
 	// as JIDOKA_BASE_SHA and as JIDOKA_BASE_REF. Empty starts from the tip.
 	BaseSHA string `json:"base_sha,omitempty"`
-	// HeadSHA is set only for a merge gate run: the head of the job's pull
-	// request that the runs before it left, which the run checks out and
-	// judges. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint
+	// HeadSHA is set only for a merge gate run. It is the head of the job's
+	// pull request that the runs before it left. The run checks it out and
+	// judges it. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint
 	// and saves none.
 	HeadSHA string `json:"head_sha,omitempty"`
-	// ReplayPR is set only for an eval job's merge gate run: the number of the
-	// pull request that merged the work of the job the eval job replays, which
-	// holds the tests that work added. Steps get it as JIDOKA_REPLAY_PR. No
+	// ReplayPR is set only for an eval job's merge gate run. It is the number
+	// of the pull request that merged the work of the job the eval job
+	// replays. That pull request holds the tests that work added. Steps get it
+	// as JIDOKA_REPLAY_PR. No
 	// other run gets it, so the agent an eval tries cannot look up the change
 	// it is meant to make.
 	ReplayPR int `json:"replay_pr,omitempty"`
 	// Issue names the issue the job works on, the way its pull request links
-	// it: #12 in the job's own repository, owner/repo#12 in another, or a
-	// tracker's identifier such as ENG-123. Steps get it as JIDOKA_ISSUE.
+	// it. That is #12 in the job's own repository, owner/repo#12 in another,
+	// or a tracker's identifier such as ENG-123. Steps get it as JIDOKA_ISSUE.
 	// Empty when the job works on no issue, as an eval job never does.
 	Issue string `json:"issue,omitempty"`
 	// PartOf names, in the same forms as Issue, the issue the job's work is a
-	// part of, and that its pull request must not close: the issue of the job
-	// that planned it, for a linked job, or the job's own issue when it plans
-	// linked jobs. Steps get it as JIDOKA_PART_OF. A job with it has no Issue.
-	// Empty when there is none, or when the job's repository is public and the
-	// planning job's repository is not.
+	// part of. The job's pull request must not close it. For a linked job, it
+	// is the issue of the job that planned it. For a job that plans linked
+	// jobs, it is the job's own issue. Steps get it as JIDOKA_PART_OF. A job
+	// with it has no Issue.
+	//
+	// It is empty when there is none, or when the job's repository is public
+	// and the planning job's repository is not.
 	PartOf string `json:"part_of,omitempty"`
 	// ParentJobURL links the job's parent job in the web app, for its pull
 	// request to name. Steps get it as JIDOKA_PARENT_JOB_URL. Empty for a job
@@ -127,9 +130,9 @@ type RunRequest struct {
 	// kind follows from Repository's host.
 	ForgeKind   string `json:"forge_kind,omitempty"`
 	ForgeAPIURL string `json:"forge_api_url,omitempty"`
-	// ForgeToken is the token for Repository: on GitHub, a short-lived one
-	// for Repository alone when the control plane has a GitHub App, and on
-	// Forgejo, the bot's token. Without it, the runner uses GH_TOKEN.
+	// ForgeToken is the token for Repository. On GitHub, it is a short-lived
+	// token for Repository alone when the control plane has a GitHub App. On
+	// Forgejo, it is the bot's token. Without it, the runner uses GH_TOKEN.
 	ForgeToken string `json:"forge_token,omitempty"`
 	// AgentToken is the token the run's agents get for Repository, which only
 	// reads: on GitHub, a short-lived one with the GitHub App's read
@@ -138,20 +141,20 @@ type RunRequest struct {
 	AgentToken string `json:"agent_token,omitempty"`
 	// Read are the other repositories the run may read, and never write to.
 	Read []ReadRepository `json:"read,omitempty"`
-	// Unreadable are the projects a run in their home repository would read, and
-	// does not: whoever the job acts for may not read them on the forge, or the
-	// control plane got no token for them. Steps get them as UnreadableReposEnv,
+	// Unreadable are the projects that a run in their home repository would
+	// read, and does not. Either whoever the job acts for may not read them on
+	// the forge, or the control plane got no token for them. Steps get them as UnreadableReposEnv,
 	// so an agent can say what it could not see.
 	Unreadable []string `json:"unreadable,omitempty"`
 	// Siblings are the other linked jobs of the work a job in a home repository
-	// planned, in the repositories the run may read, for a linked job of that
-	// work alone. Steps get them as SiblingsEnv, and jidoka checkout --read
+	// planned, in the repositories the run may read. Only a linked job of that
+	// work gets them. Steps get them as SiblingsEnv, and jidoka checkout --read
 	// --branch clones the Branch of one.
 	Siblings []Sibling `json:"siblings,omitempty"`
 	// FailedCheck names the failed check that PR Steward sent this run to fix,
 	// or is empty. The run's agent may say in CheckCauseFile why the check
-	// failed, and a cause other than CauseRegression ends the run after that
-	// step, with nothing pushed. Steps get it as FailedCheckEnv.
+	// failed. A cause other than CauseRegression ends the run after that step,
+	// with nothing pushed. Steps get it as FailedCheckEnv.
 	FailedCheck string `json:"failed_check,omitempty"`
 	// ResumeFromStep, when set, runs checkout (if present), restores
 	// Checkpoint, skips earlier steps, and executes from this step onward.
@@ -170,7 +173,7 @@ type RunRequest struct {
 	// Prices are the factory's prices.yaml. Steps get them as PricesEnv, so
 	// an agent whose harness reports no cost is priced by its tokens.
 	Prices []Price `json:"prices,omitempty"`
-	// Budget is what the run may spend: what its job's budget has left. Nil
+	// Budget is what the run may spend: what is left of its job's budget. Nil
 	// sets no cap. A step that takes the run past it fails the run with
 	// Completion.OverBudget.
 	Budget *Budget `json:"budget,omitempty"`
@@ -192,22 +195,21 @@ type ReadRepository struct {
 	// than the job's, as RunRequest's do for Repository.
 	ForgeKind   string `json:"forge_kind,omitempty"`
 	ForgeAPIURL string `json:"forge_api_url,omitempty"`
-	// Token reads Repository: on GitHub, a short-lived one that can do nothing
-	// else, when the control plane has a GitHub App, and on Forgejo, the bot's
-	// token, which can write too. Without it, the runner uses GH_TOKEN.
+	// Token reads Repository. On GitHub, it is a short-lived token that can do
+	// nothing else, when the control plane has a GitHub App. On Forgejo, it is
+	// the bot's token, which can write too. Without it, the runner uses GH_TOKEN.
 	Token string `json:"token,omitempty"`
 }
 
 // ReadDirectory is where a run keeps its clone of a repository it may only
-// read: in its control directory, outside the workspace, so no commit and no
-// checkpoint picks it up.
+// read. The clone is in its control directory, outside the workspace, so no
+// commit and no checkpoint picks it up.
 func ReadDirectory(control, repository string) string {
 	return filepath.Join(control, "repositories", filepath.FromSlash(repository))
 }
 
-// Sibling is another linked job of the same work as the run's job: one that
-// the job in the home repository started, or one that such a job started in
-// turn.
+// Sibling is another linked job of the same work as the run's job. Either the
+// job in the home repository started it, or such a job started it in turn.
 type Sibling struct {
 	JobID      string `json:"job_id"`
 	Repository string `json:"repository"`
@@ -227,7 +229,6 @@ type Sibling struct {
 // run with none gets an empty value.
 const SiblingsEnv = "JIDOKA_SIBLINGS"
 
-// jobID is the form of a job's ID: j_ and 16 hex digits.
 var jobID = regexp.MustCompile(`^j_[0-9a-f]{16}$`)
 
 // ValidateSibling checks a sibling's job and its branch, which git gets as an
@@ -269,18 +270,20 @@ const (
 	HomeRepoCommitEnv = "JIDOKA_HOME_REPO_SHA"
 )
 
-// The variables that tell a step in a home repository of its projects, each a
-// list of repository names with a space between them: those the run may read,
-// which jidoka checkout --read clones, and those left out of them. A run with
-// none has neither.
+// The variables that tell a step in a home repository of its projects. Each is
+// a list of repository names with a space between them. ReadReposEnv lists
+// those the run may read, which jidoka checkout --read clones.
+// UnreadableReposEnv lists those left out of them. A run with none has
+// neither.
 const (
 	ReadReposEnv       = "JIDOKA_READ_REPOS"
 	UnreadableReposEnv = "JIDOKA_UNREADABLE_REPOS"
 )
 
 // ReadFailuresFile is where jidoka checkout --read --all leaves, in the control
-// directory, why it could not clone each repository it could not: a JSON object
-// of reasons by repository name. jidoka agent tells its agent of them.
+// directory, why it could not clone a repository. It is a JSON object of
+// reasons by repository name, with one for each repository it could not clone.
+// jidoka agent tells its agent of them.
 const ReadFailuresFile = "read-failures.json"
 
 // WithoutTokens is the request with no token in it, for a runner to write to a
@@ -330,12 +333,11 @@ const (
 	StartedFromEnv    = "JIDOKA_STARTED_FROM"
 )
 
-// fileName is one part of a factory file's path. It never starts with a dot.
 const fileName = `[A-Za-z0-9][A-Za-z0-9_.-]*`
 
-// FilePath is the form of a factory file a run carries: a file in agents/,
-// prompts/ or scripts/, or a file at any depth in one skill's folder under
-// skills/, such as skills/core/playbooks/bug-fix.md.
+// FilePath is the form of a factory file a run carries. It is a file in
+// agents/, prompts/ or scripts/, or a file at any depth in one skill's folder
+// under skills/, such as skills/core/playbooks/bug-fix.md.
 var FilePath = regexp.MustCompile(`^((agents|prompts|scripts)/` + fileName + `|skills/` + fileName + `(/` + fileName + `)+)$`)
 
 // ValidRunID reports whether value has the form run_ and 24 hex characters.

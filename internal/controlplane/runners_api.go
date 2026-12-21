@@ -30,8 +30,6 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 	return connect.NewResponse(response), nil
 }
 
-// RemoveRunner forgets a runner that is offline and holds no running job, so a
-// machine taken out of service stops counting in the fleet.
 func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[jidokav1.RemoveRunnerRequest]) (*connect.Response[jidokav1.RemoveRunnerResponse], error) {
 	s := a.server
 	name := request.Msg.GetName()
@@ -104,7 +102,6 @@ func queueMessage(queue runstore.Queue) *jidokav1.RunQueue {
 	return message
 }
 
-// A zero time is unset.
 func timestamp(at time.Time) *timestamppb.Timestamp {
 	if at.IsZero() {
 		return nil

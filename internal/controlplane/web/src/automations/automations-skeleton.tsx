@@ -4,8 +4,6 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { columnClass, columns, rowClass } from "./automation-columns";
 import { AutomationHead } from "./automation-list";
 
-// Row widths vary, so the skeleton reads as automations and not as a grid of
-// identical bars.
 const rows = [
   ["w-32", "w-24", "w-16", "w-28", "w-12", "w-24"],
   ["w-40", "w-28", "w-20", "w-24", "w-16", "w-20"],
@@ -13,8 +11,6 @@ const rows = [
   ["w-36", "w-24", "w-20", "w-24", "w-16", "w-20"],
 ];
 
-// The schedule and the last run take two lines, as they do once loaded, so the
-// rows are as tall as the real ones and nothing below them moves.
 const twoLines = new Set(["schedule", "last"]);
 
 function Lines({ width, two }: { width: string; two: boolean }) {

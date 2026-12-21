@@ -13,12 +13,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-// callBuckets reach from a cached answer to the minute an outbox send may take.
 var callBuckets = []float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
 
-// Outcomes of a call to a service. A forge's adapter classifies its failures,
-// so a forge call can end in any of them; a call that failed with no class is
-// error.
 const (
 	outcomeOK          = "ok"
 	outcomeCanceled    = "canceled"
@@ -30,9 +26,6 @@ const (
 	outcomeError       = "error"
 )
 
-// calls times each call Jidoka makes to a forge, a tracker or a collector, by
-// the port's methods. It wraps the ports, not the adapters, so a new forge or
-// tracker is measured under the same names with no change here.
 type calls struct {
 	forge, tracker, collector metrics.Histogram
 }
@@ -87,8 +80,7 @@ func timedErr(ctx context.Context, h metrics.Histogram, service, operation strin
 	return err
 }
 
-// measureForges wraps every forge. A forge is named by its kind, never its
-// host, which config.yaml names.
+// A forge is named by its kind and never by its host.
 func (c calls) measureForges(forges forge.Forges) forge.Forges {
 	measured := make(forge.Forges, len(forges))
 	for host, f := range forges {
@@ -105,7 +97,6 @@ func (c calls) measureTracker(t tracker.Tracker) tracker.Tracker {
 	return measuredTracker{next: t, calls: c.tracker, service: t.Name()}
 }
 
-// measurePollers has each poller's tracker measured.
 func (c calls) measurePollers(pollers []*sources.Poller) {
 	for _, poller := range pollers {
 		if poller != nil && poller.Tracker != nil {
@@ -257,7 +248,6 @@ func (m measuredForge) Credit(ctx context.Context, repo forge.RepoRef, account f
 	return timed(ctx, m.calls, m.service, "credit", func() (forge.Identity, error) { return m.next.Credit(ctx, repo, account) })
 }
 
-// Endpoint, PRURL and IssueURL call nothing, so they are not timed.
 func (m measuredForge) Endpoint() forge.Endpoint { return m.next.Endpoint() }
 
 func (m measuredForge) PRURL(repo forge.RepoRef, number int) string {
@@ -319,7 +309,6 @@ func (m measuredTracker) States(ctx context.Context, issues []string) (map[strin
 	return timed(ctx, m.calls, m.service, "states", func() (map[string]tracker.IssueState, error) { return m.next.States(ctx, issues) })
 }
 
-// measuredExporter is the OTLP collector's: the only collector Jidoka has.
 type measuredExporter struct {
 	next  engine.SpanExporter
 	calls metrics.Histogram

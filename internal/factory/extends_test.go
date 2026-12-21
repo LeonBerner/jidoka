@@ -49,8 +49,6 @@ steps:
   - name: verify
     run: go test ./...
 `,
-		// Base with pipeline-level override and a pinned step, extended by a child
-		// with a different pipeline-level override.
 		"pipelines/base-pinned.yaml": `description: Base pinned.
 harness: claude
 model: sonnet
@@ -238,11 +236,9 @@ func TestPipelineWithOverridePreservesClearedStepModel(t *testing.T) {
 
 func TestEffortAndAdvisorFollowTheOverrideLayers(t *testing.T) {
 	loaded, err := FromSources(map[string]string{
-		"agents/implement.md": "---\nharness: claude\nmodel: sonnet\neffort: medium\n---\nImplement.\n",
-		"pipelines/base.yaml": "description: Base.\neffort: high\nadvisor: opus\nsteps:\n  - name: plan\n    agent: implement\n  - name: build\n    agent: implement\n    effort: low\n",
-		// It changes the pipeline's effort and one step's advisor.
+		"agents/implement.md":  "---\nharness: claude\nmodel: sonnet\neffort: medium\n---\nImplement.\n",
+		"pipelines/base.yaml":  "description: Base.\neffort: high\nadvisor: opus\nsteps:\n  - name: plan\n    agent: implement\n  - name: build\n    agent: implement\n    effort: low\n",
 		"pipelines/child.yaml": "extends: base\neffort: max\nsteps:\n  - name: build\n    advisor: fable\n",
-		// Another harness drops what the base and its steps set.
 		"pipelines/codex.yaml": "extends: base\nharness: codex\n",
 	})
 	if err != nil {
@@ -322,8 +318,6 @@ Run nightly checks.
 	}
 }
 
-// A pipeline that sets its own isolation replaces its base's, even with a
-// weaker one.
 func TestPipelineIsolationInheritanceAndOverride(t *testing.T) {
 	loaded, err := Load(writeFiles(t, map[string]string{
 		"pipelines/base.yaml": `description: Untrusted input.

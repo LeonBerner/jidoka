@@ -8,9 +8,6 @@ import (
 	"time"
 )
 
-// Pi runs the Pi coding agent in print mode and reads its --mode json events.
-// The task is the last argument, since Pi reads its message from the command
-// line.
 type Pi struct{}
 
 func (Pi) Command(request Request) ([]string, string) {
@@ -25,14 +22,13 @@ func (Pi) Command(request Request) ([]string, string) {
 }
 
 type piEvent struct {
-	Type       string         `json:"type"`
-	ToolCallID string         `json:"toolCallId"`
-	ToolName   string         `json:"toolName"`
-	Args       map[string]any `json:"args"`
-	IsError    bool           `json:"isError"`
-	// Result is what a tool call got back, which only repeats.go reads.
-	Result  json.RawMessage `json:"result"`
-	Message struct {
+	Type       string          `json:"type"`
+	ToolCallID string          `json:"toolCallId"`
+	ToolName   string          `json:"toolName"`
+	Args       map[string]any  `json:"args"`
+	IsError    bool            `json:"isError"`
+	Result     json.RawMessage `json:"result"`
+	Message    struct {
 		Role    string `json:"role"`
 		Content []struct {
 			Type string `json:"type"`
@@ -114,8 +110,6 @@ func formatPi(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time
 	return calls.into(usage), err
 }
 
-// result is nil when the event carries no result, so the call counts towards
-// no repeat.
 func (e piEvent) result() any {
 	if len(e.Result) == 0 {
 		return nil
@@ -123,8 +117,6 @@ func (e piEvent) result() any {
 	return e.Result
 }
 
-// callID pairs a tool's start with its end. Pi names each call; without an id
-// the tool's name pairs them.
 func (e piEvent) callID() string {
 	if e.ToolCallID != "" {
 		return e.ToolCallID

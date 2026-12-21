@@ -11,12 +11,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// appendEvent writes body to the job's event log, numbered after its last event.
-// The transaction must already hold the job, which is how two appends to one job
-// never run at once. A missed lock fails on the primary key, and never leaves a gap
-// or a duplicate. It stores the job as the transaction left it, so it comes after every
-// write to the job's row and touches. It marks the job changed, which OnChange reports
-// once the transaction commits.
+// The transaction must already hold the job, so two appends to one job never run at
+// once. appendEvent stores the job as the transaction left it, so it comes after every
+// write to the job's row and touches.
 func appendEvent(ctx context.Context, tx transaction, jobID, actor string, body eventsv1.Body, now time.Time) error {
 	encoded, err := json.Marshal(body)
 	if err != nil {
@@ -50,7 +47,6 @@ func (s *Store) Events(ctx context.Context, jobID string) ([]eventsv1.Record, er
 	return records(rows)
 }
 
-// A job that has no event after seq, or does not exist, has none.
 func (s *Store) EventsAfter(ctx context.Context, jobID string, seq int64, limit int) ([]eventsv1.Record, error) {
 	rows, err := s.pool.ListJobEventsAfter(ctx, sqlitedb.ListJobEventsAfterParams{JobID: jobID, After: seq, Page: int64(limit)})
 	if err != nil {
@@ -59,7 +55,6 @@ func (s *Store) EventsAfter(ctx context.Context, jobID string, seq int64, limit 
 	return records(rows)
 }
 
-// LastEventSeq is 0 for a job with no event.
 func (s *Store) LastEventSeq(ctx context.Context, jobID string) (int64, error) {
 	return s.pool.LastJobEventSeq(ctx, jobID)
 }

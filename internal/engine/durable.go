@@ -19,11 +19,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
 
-// How Jidoka names itself to DBOS (ADR 0013). The application version is a
-// constant, never DBOS's hash of the binary, so a new binary recovers the
-// workflows an old one left. It changes only together with a fresh database.
-// Every leader runs as the one executor, so a new leader recovers the
-// workflows of the one before it.
+// The application version is a constant, never DBOS's hash of the binary, so
+// a new binary recovers the workflows an old one left (ADR 0013).
 const (
 	durableApp      = "jidoka"
 	durableVersion  = "1"
@@ -31,37 +28,24 @@ const (
 	jobQueue        = "jobs"
 	jobWorkflow     = "job"
 	wakeTopic       = "wake"
-	// maxSteps bounds a workflow's history, so a recovery replays little. A
-	// workflow that took this many steps ends, and the supervisor starts the
-	// job's next one.
 	maxSteps        = 100
 	shutdownTimeout = 3 * time.Second
 )
 
-// Durable is the Orchestrator that runs each job as a DBOS workflow (ADR 0013).
-// A workflow holds no job state: it decides when to look at its job, and the
-// jobs store and jobs.Decide decide what a look does to the job. Start, Signal
-// and Cancel record the command as the engine does and then wake the job's
-// workflow. Only the leader runs workflows (Run); every process wakes them.
+// A Durable workflow holds no job state (ADR 0013). It decides only when to
+// look at its job.
 type Durable struct {
 	engine *Engine
 	config dbos.Config
-	// client wakes workflows. It is a DBOS context that is never launched.
 	client dbos.Context
 }
 
 var _ orchestrator.Orchestrator = (*Durable)(nil)
 
-// NewDurable keeps DBOS's tables in database, Jidoka's own as server.database names it: in the same
-// SQLite file, or in the dbos schema of a PostgreSQL URL. It creates or migrates those tables. From
-// now on e wakes a job's workflow whenever it changes the job outside it. Close releases DBOS's
-// connections.
 func NewDurable(e *Engine, database string) (*Durable, error) {
 	return newDurable(e, database, "")
 }
 
-// newDurable is NewDurable with DBOS's tables in a PostgreSQL schema of its
-// own, so tests that share a database do not share workflows.
 func newDurable(e *Engine, database, schema string) (*Durable, error) {
 	address, err := systemDatabase(database)
 	if err != nil {
@@ -82,8 +66,6 @@ func newDurable(e *Engine, database, schema string) (*Durable, error) {
 	return d, nil
 }
 
-// DBOS opens its own connections: Jidoka keeps one connection to a SQLite file, and DBOS reads on a
-// second one inside its transactions.
 func systemDatabase(database string) (string, error) {
 	if config.IsPostgresURL(database) {
 		return database, nil
@@ -95,8 +77,6 @@ func systemDatabase(database string) (string, error) {
 	return (&url.URL{Scheme: "sqlite", Path: path}).String(), nil
 }
 
-// changed reports a change to a job made outside the job's workflow. Without a durable orchestrator
-// it does nothing.
 func (e *Engine) changed(jobID string) {
 	if e.jobChanged != nil {
 		e.jobChanged(jobID)
@@ -123,7 +103,6 @@ func (d *Durable) Signal(ctx context.Context, jobID string, signal orchestrator.
 	return job, err
 }
 
-// Cancel wakes the workflow, which ends unless the job's pull request is still open.
 func (d *Durable) Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error) {
 	job, err := d.engine.Cancel(ctx, jobID, by)
 	if err == nil {
@@ -132,19 +111,16 @@ func (d *Durable) Cancel(ctx context.Context, jobID, by string) (jobstore.Job, e
 	return job, err
 }
 
-// wake makes sure the job has a workflow and has it look at the job now. It
-// follows a store command that has already committed, so a failure is logged
-// rather than returned: the supervisor or the workflow's recheck catches up.
+// wake follows a store command that has already committed, so it logs a
+// failure: the supervisor or the workflow's recheck catches up.
 func (d *Durable) wake(jobID string) {
 	if err := d.ensure(d.client, jobID, true); err != nil {
 		fmt.Fprintf(d.engine.Log, "jidoka: job %s: wake its workflow: %v\n", jobID, err)
 	}
 }
 
-// ensure enqueues a workflow for the job unless it has one: the job's ID is the
-// workflow's deduplication ID, so a job has one workflow at a time. With wake,
-// a workflow the job already had is sent a wake. A new one looks at the job
-// first thing, so it needs none.
+// ensure uses the job's ID as the workflow's deduplication ID, so a job has one
+// workflow at a time.
 func (d *Durable) ensure(client dbos.Client, jobID string, wake bool) error {
 	id := jobID + "-" + rand.Text()
 	handle, err := dbos.Enqueue[string](client, jobQueue, jobWorkflow, jobID,
@@ -158,10 +134,8 @@ func (d *Durable) ensure(client dbos.Client, jobID string, wake bool) error {
 	return dbos.Send(client, handle.GetWorkflowID(), "", wakeTopic)
 }
 
-// Run moves jobs until ctx ends. Only the leader runs it (ADR 0013). It
-// launches DBOS, which recovers the workflows the last leader left, runs the
-// supervisor, expires leases and delivers the outbox. It stops DBOS before it
-// returns, so the next leader can recover the workflows.
+// Only the leader runs Run (ADR 0013). It stops DBOS before it returns, so the
+// next leader can recover the workflows.
 func (d *Durable) Run(ctx context.Context) {
 	runtime := d.launch(ctx)
 	if runtime == nil {
@@ -178,7 +152,6 @@ func (d *Durable) Run(ctx context.Context) {
 	d.engine.serve(ctx)
 }
 
-// launch tries again until it can launch DBOS or ctx ends. It returns nil when ctx ended first.
 func (d *Durable) launch(ctx context.Context) dbos.Context {
 	wait := time.Second
 	for {
@@ -210,10 +183,9 @@ func (d *Durable) start(ctx context.Context) (dbos.Context, error) {
 	return runtime, nil
 }
 
-// supervise gives every live job a workflow, at launch and then as often as
-// pull requests are checked. It waits on nothing itself. A live job can be left
-// without a workflow by a crash between a store command and its wake, by a wake
-// that reached a workflow as it ended, or by a workflow ending after maxSteps.
+// supervise repairs a live job without a workflow. A crash between a store
+// command and its wake leaves one, and so does a workflow that ended after
+// maxSteps.
 func (d *Durable) supervise(ctx context.Context, runtime dbos.Context) {
 	for {
 		if err := d.adopt(ctx, runtime); err != nil && ctx.Err() == nil {
@@ -225,8 +197,6 @@ func (d *Durable) supervise(ctx context.Context, runtime dbos.Context) {
 	}
 }
 
-// adopt enqueues a workflow for each live job that has none. It sends no wake:
-// a new workflow looks at its job first thing.
 func (d *Durable) adopt(ctx context.Context, runtime dbos.Context) error {
 	live, err := d.engine.Store.LiveJobs(ctx)
 	if err != nil || len(live) == 0 {
@@ -252,11 +222,8 @@ func (d *Durable) adopt(ctx context.Context, runtime dbos.Context) error {
 	return errors.Join(failures...)
 }
 
-// jobWorkflow is the workflow of one job. Each step looks at the job, does what
-// the job waits for calls for, and says how long to wait; the workflow then
-// waits for a wake or for that time to pass. It ends when the job needs it no
-// more, or after maxSteps. Workflow code is deterministic: what it does between
-// steps depends only on what the steps returned, so a recovery replays it.
+// jobWorkflow must be deterministic: what it does between steps depends only
+// on what the steps returned, so a recovery replays it.
 func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 	failures := 0
 	for range maxSteps {

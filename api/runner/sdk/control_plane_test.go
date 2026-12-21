@@ -13,33 +13,22 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// fakeControlPlane serves the runner protocol from memory, over a stream and by
-// long poll. A test changes how it answers with the hooks.
 type fakeControlPlane struct {
 	mu          sync.Mutex
 	queue       []runnerv1.RunRequest
 	heartbeats  map[string]int
 	completions map[string]runnerv1.Completion
-	// done receives the ID of each run whose completion it records.
-	done chan string
-	// streams counts the streams it welcomed, and live holds the drop of each
-	// stream and waiting exchange still open.
-	streams int
-	live    map[any]context.CancelFunc
-	// calls counts the streams the runner opened and the exchanges it sent,
-	// and readies the readies it sent on either.
-	calls   int
-	readies int
+	done        chan string
+	streams     int
+	live        map[any]context.CancelFunc
+	calls       int
+	readies     int
 
-	rejecting bool
-	down      bool
-	// refusingStreams refuses every stream as a proxy that holds none would.
+	rejecting       bool
+	down            bool
 	refusingStreams bool
-	// heartbeat answers a heartbeat: whether to cancel the run, or an error
-	// that fails the call.
-	heartbeat func(runID string) (bool, error)
-	// complete answers a completion. It records one by calling record.
-	complete func(ctx context.Context, completion runnerv1.Completion) runnerv1.Ack
+	heartbeat       func(runID string) (bool, error)
+	complete        func(ctx context.Context, completion runnerv1.Completion) runnerv1.Ack
 }
 
 func newFakeControlPlane(queue ...string) *fakeControlPlane {
@@ -98,8 +87,6 @@ func (p *fakeControlPlane) admit() error {
 	return nil
 }
 
-// goDown ends every open stream and waiting exchange and refuses every call
-// until comeBack, as a control plane that restarts does.
 func (p *fakeControlPlane) goDown() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -157,8 +144,6 @@ func (p *fakeControlPlane) streamCount() int {
 	return p.streams
 }
 
-// drop ends every open stream and waiting exchange, as a control plane that
-// restarts does.
 func (p *fakeControlPlane) drop() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -167,8 +152,6 @@ func (p *fakeControlPlane) drop() {
 	}
 }
 
-// take returns nil once ctx ends. A stream that ended takes no run that was
-// queued after.
 func (p *fakeControlPlane) take(ctx context.Context) *runnerv1.RunRequest {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -233,10 +216,6 @@ func (p *fakeControlPlane) exchange(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(&runnerv1.ExchangeResponse{Messages: answers}), nil
 }
 
-// hold counts the ready of an exchange and waits for a run to answer it, for
-// as long as the exchange asks. goDown and drop end the wait, as a control
-// plane that restarts ends every exchange it holds, and the exchange fails as
-// one out of reach does.
 func (p *fakeControlPlane) hold(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*runnerv1.RunRequest, error) {
 	ctx, drop := context.WithCancel(ctx)
 	defer drop()

@@ -13,22 +13,18 @@ import (
 
 const (
 	// commentQuiet is how old the newest comment that asks for a change must be
-	// before a fix run starts, so comments left one by one go into one run.
+	// before a fix run starts. So comments left one by one go into one run.
 	commentQuiet = 2 * time.Minute
 	// commentSettle is how old a comment must be before it is acted on. A forge
 	// tells times to the second, so by then every comment of that second is read.
-	commentSettle = 5 * time.Second
-	// maxCommentQuote caps the text kept of one comment, and maxBatchQuote that of
-	// all the comments one run is given.
+	commentSettle   = 5 * time.Second
 	maxCommentQuote = 2000
 	maxBatchQuote   = 16 << 10
 )
 
 // The zero Writer is someone whose comments count for nothing.
 type Writer struct {
-	// By is the team member, or the review bot's login.
-	By string
-	// User is the team member's ID, and empty for a bot.
+	By   string
 	User string
 	// Bot means an allowed review bot wrote the comment. A bot's findings may
 	// start a fix run, but it gives no commands.
@@ -48,9 +44,10 @@ const (
 	ActRetry Act = "retry"
 )
 
-// Command is the command a comment with that body gives: its first line is /jidoka fix, with
-// or without a note, /jidoka stop or /jidoka retry. A quoted line or one in a
-// code fence is not the first line, so it gives none.
+// Command is the command that a comment with that body gives. The command is
+// the first line: /jidoka fix, with or without a note, /jidoka stop or /jidoka
+// retry. A quoted line or one in a code fence is not the first line, so it
+// gives none.
 func Command(body string) (Act, bool) {
 	line, _, _ := strings.Cut(strings.TrimLeft(body, "\r\n"), "\n")
 	words := strings.Fields(line)
@@ -80,8 +77,9 @@ func (c Comment) counts() bool {
 	return c.Writer.By != "" && !forge.Marked(c.Body) && !(c.Writer.Bot && c.Kind == forge.CommentConversation)
 }
 
-// asks reports whether a comment asks for a change by itself: a review that
-// requests changes, or a comment on the diff that is not part of an approval.
+// asks reports whether a comment asks for a change by itself. Such a comment is
+// a review that requests changes, or a comment on the diff that is not part of
+// an approval.
 func (c Comment) asks() bool {
 	switch c.Kind {
 	case forge.CommentReview:
@@ -96,25 +94,21 @@ type Batch struct {
 	// Wait says comments ask for something, but more may be on their way. The
 	// pull request must not merge meanwhile. The other fields are empty.
 	Wait bool
-	// Act is what to do, or empty for nothing.
-	Act Act
-	// By is who asked, and Bot says that only review bots did.
-	By  string
-	Bot bool
-	// User is the ID of the team member who asked, and empty for a bot.
+	Act  Act
+	// Bot says that only review bots asked.
+	By   string
+	Bot  bool
 	User string
 	// Through is when the last of the comments was posted. Every later comment
 	// is still to be read.
-	Through time.Time
-	// Comments are the comments that count, oldest first.
+	Through  time.Time
 	Comments []Comment
 }
 
-// ReadComments is what the comments posted since a job last acted on any ask
-// for at now. It ends at the first command. Without one, they ask for a fix
-// when one of them asks for a change, and only of a job in review: one that
-// failed or was stopped takes commands alone. Other comments start nothing and
-// go along with the next batch.
+// ReadComments ends at the first command. Without a command, the comments ask
+// for a fix when one of them asks for a change, and only of a job in review. A
+// job that failed or was stopped takes commands alone. Other comments start
+// nothing and go along with the next batch.
 func ReadComments(comments []Comment, inReview bool, now time.Time) Batch {
 	read := slices.DeleteFunc(slices.Clone(comments), func(c Comment) bool { return !c.counts() })
 	slices.SortStableFunc(read, func(a, b Comment) int {
@@ -161,20 +155,16 @@ func ReadComments(comments []Comment, inReview bool, now time.Time) Batch {
 }
 
 type Quoted struct {
-	// People are what people wrote, oldest first.
-	People []QuotedComment
-	// Findings are what review bots wrote, as one text, or empty.
+	People   []QuotedComment
 	Findings string
-	// Omitted counts the oldest comments left out, to keep the log short.
-	Omitted int
+	Omitted  int
 }
 
 type QuotedComment struct {
 	ID, By, Body string
 }
 
-// Quote masks secrets and cuts long texts. The newest comments are kept when
-// there are too many.
+// The newest comments are kept when there are too many.
 func (b Batch) Quote() Quoted {
 	var quoted Quoted
 	var findings []string

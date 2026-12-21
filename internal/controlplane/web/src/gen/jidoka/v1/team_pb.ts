@@ -18,8 +18,6 @@ export const file_jidoka_v1_team: GenFile = /*@__PURE__*/
   fileDesc("ChRqaWRva2EvdjEvdGVhbS5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RNZW1iZXJzUmVxdWVzdCJRChNMaXN0TWVtYmVyc1Jlc3BvbnNlEiIKB21lbWJlcnMYASADKAsyES5qaWRva2EudjEuTWVtYmVyEhYKDmxpbmthYmxlX2hvc3RzGAIgAygJIoADCgZNZW1iZXISCgoCaWQYASABKAkSIQoEcm9sZRgCIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZRIUCgxnaXRodWJfbG9naW4YAyABKAkSDQoFZW1haWwYBCABKAkSDAoEbmFtZRgFIAEoCRISCgphdmF0YXJfdXJsGAYgASgJEhIKCmludml0ZWRfYnkYByABKAkSLwoLZGlzYWJsZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3Rfc2Vlbl9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKQoIYWNjb3VudHMYDCADKAsyFy5qaWRva2EudjEuRm9yZ2VBY2NvdW50InYKE1VwZGF0ZU1lbWJlclJlcXVlc3QSCgoCaWQYASABKAkSJgoEcm9sZRgCIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZUgAiAEBEhUKCGRpc2FibGVkGAMgASgISAGIAQFCBwoFX3JvbGVCCwoJX2Rpc2FibGVkIjkKFFVwZGF0ZU1lbWJlclJlc3BvbnNlEiEKBm1lbWJlchgBIAEoCzIRLmppZG9rYS52MS5NZW1iZXIiFAoSTGlzdEludml0ZXNSZXF1ZXN0IjkKE0xpc3RJbnZpdGVzUmVzcG9uc2USIgoHaW52aXRlcxgBIAMoCzIRLmppZG9rYS52MS5JbnZpdGUi0AEKBkludml0ZRIKCgJpZBgBIAEoCRIhCgRyb2xlGAIgASgOMhMuamlkb2thLnYxLlVzZXJSb2xlEhQKDGdpdGh1Yl9sb2dpbhgDIAEoCRINCgVlbWFpbBgEIAEoCRISCgpjcmVhdGVkX2J5GAUgASgJEi4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIl0KE0NyZWF0ZUludml0ZVJlcXVlc3QSIQoEcm9sZRgBIAEoDjITLmppZG9rYS52MS5Vc2VyUm9sZRIUCgxnaXRodWJfbG9naW4YAiABKAkSDQoFZW1haWwYAyABKAkiTQoUQ3JlYXRlSW52aXRlUmVzcG9uc2USIQoGaW52aXRlGAEgASgLMhEuamlkb2thLnYxLkludml0ZRISCgppbnZpdGVfdXJsGAIgASgJIiUKF1JlZ2VuZXJhdGVJbnZpdGVSZXF1ZXN0EgoKAmlkGAEgASgJIlEKGFJlZ2VuZXJhdGVJbnZpdGVSZXNwb25zZRIhCgZpbnZpdGUYASABKAsyES5qaWRva2EudjEuSW52aXRlEhIKCmludml0ZV91cmwYAiABKAkiIQoTUmV2b2tlSW52aXRlUmVxdWVzdBIKCgJpZBgBIAEoCSIWChRSZXZva2VJbnZpdGVSZXNwb25zZSJJChdMaW5rRm9yZ2VBY2NvdW50UmVxdWVzdBIRCgltZW1iZXJfaWQYASABKAkSDAoEaG9zdBgCIAEoCRINCgVsb2dpbhgDIAEoCSI9ChhMaW5rRm9yZ2VBY2NvdW50UmVzcG9uc2USIQoGbWVtYmVyGAEgASgLMhEuamlkb2thLnYxLk1lbWJlciI8ChlVbmxpbmtGb3JnZUFjY291bnRSZXF1ZXN0EhEKCW1lbWJlcl9pZBgBIAEoCRIMCgRob3N0GAIgASgJIj8KGlVubGlua0ZvcmdlQWNjb3VudFJlc3BvbnNlEiEKBm1lbWJlchgBIAEoCzIRLmppZG9rYS52MS5NZW1iZXIyjwYKC1RlYW1TZXJ2aWNlElkKC0xpc3RNZW1iZXJzEh0uamlkb2thLnYxLkxpc3RNZW1iZXJzUmVxdWVzdBoeLmppZG9rYS52MS5MaXN0TWVtYmVyc1Jlc3BvbnNlIguQAgGItRgEmLUYARJZCgxVcGRhdGVNZW1iZXISHi5qaWRva2EudjEuVXBkYXRlTWVtYmVyUmVxdWVzdBofLmppZG9rYS52MS5VcGRhdGVNZW1iZXJSZXNwb25zZSIIiLUYBJi1GAESWQoLTGlzdEludml0ZXMSHS5qaWRva2EudjEuTGlzdEludml0ZXNSZXF1ZXN0Gh4uamlkb2thLnYxLkxpc3RJbnZpdGVzUmVzcG9uc2UiC5ACAYi1GASYtRgBElkKDENyZWF0ZUludml0ZRIeLmppZG9rYS52MS5DcmVhdGVJbnZpdGVSZXF1ZXN0Gh8uamlkb2thLnYxLkNyZWF0ZUludml0ZVJlc3BvbnNlIgiItRgEmLUYARJlChBSZWdlbmVyYXRlSW52aXRlEiIuamlkb2thLnYxLlJlZ2VuZXJhdGVJbnZpdGVSZXF1ZXN0GiMuamlkb2thLnYxLlJlZ2VuZXJhdGVJbnZpdGVSZXNwb25zZSIIiLUYBJi1GAESWQoMUmV2b2tlSW52aXRlEh4uamlkb2thLnYxLlJldm9rZUludml0ZVJlcXVlc3QaHy5qaWRva2EudjEuUmV2b2tlSW52aXRlUmVzcG9uc2UiCIi1GASYtRgBEmUKEExpbmtGb3JnZUFjY291bnQSIi5qaWRva2EudjEuTGlua0ZvcmdlQWNjb3VudFJlcXVlc3QaIy5qaWRva2EudjEuTGlua0ZvcmdlQWNjb3VudFJlc3BvbnNlIgiItRgEmLUYARJrChJVbmxpbmtGb3JnZUFjY291bnQSJC5qaWRva2EudjEuVW5saW5rRm9yZ2VBY2NvdW50UmVxdWVzdBolLmppZG9rYS52MS5VbmxpbmtGb3JnZUFjY291bnRSZXNwb25zZSIIiLUYBJi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_identity]);
 
 /**
- * ListMembersRequest has no fields.
- *
  * @generated from message jidoka.v1.ListMembersRequest
  */
 export type ListMembersRequest = Message<"jidoka.v1.ListMembersRequest"> & {
@@ -68,8 +66,6 @@ export const ListMembersResponseSchema: GenMessage<ListMembersResponse> = /*@__P
  */
 export type Member = Message<"jidoka.v1.Member"> & {
   /**
-   * id identifies the member.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -170,8 +166,6 @@ export const MemberSchema: GenMessage<Member> = /*@__PURE__*/
  */
 export type UpdateMemberRequest = Message<"jidoka.v1.UpdateMemberRequest"> & {
   /**
-   * id is the member's id.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -221,8 +215,6 @@ export const UpdateMemberResponseSchema: GenMessage<UpdateMemberResponse> = /*@_
   messageDesc(file_jidoka_v1_team, 4);
 
 /**
- * ListInvitesRequest has no fields.
- *
  * @generated from message jidoka.v1.ListInvitesRequest
  */
 export type ListInvitesRequest = Message<"jidoka.v1.ListInvitesRequest"> & {
@@ -307,8 +299,6 @@ export type Invite = Message<"jidoka.v1.Invite"> & {
   expiresAt?: Timestamp | undefined;
 
   /**
-   * created_at is when the invite was made.
-   *
    * @generated from field: google.protobuf.Timestamp created_at = 7;
    */
   createdAt?: Timestamp | undefined;
@@ -392,8 +382,6 @@ export const CreateInviteResponseSchema: GenMessage<CreateInviteResponse> = /*@_
  */
 export type RegenerateInviteRequest = Message<"jidoka.v1.RegenerateInviteRequest"> & {
   /**
-   * id is the invite's id.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -441,8 +429,6 @@ export const RegenerateInviteResponseSchema: GenMessage<RegenerateInviteResponse
  */
 export type RevokeInviteRequest = Message<"jidoka.v1.RevokeInviteRequest"> & {
   /**
-   * id is the invite's id.
-   *
    * @generated from field: string id = 1;
    */
   id: string;
@@ -456,8 +442,6 @@ export const RevokeInviteRequestSchema: GenMessage<RevokeInviteRequest> = /*@__P
   messageDesc(file_jidoka_v1_team, 12);
 
 /**
- * RevokeInviteResponse has no fields.
- *
  * @generated from message jidoka.v1.RevokeInviteResponse
  */
 export type RevokeInviteResponse = Message<"jidoka.v1.RevokeInviteResponse"> & {
@@ -477,8 +461,6 @@ export const RevokeInviteResponseSchema: GenMessage<RevokeInviteResponse> = /*@_
  */
 export type LinkForgeAccountRequest = Message<"jidoka.v1.LinkForgeAccountRequest"> & {
   /**
-   * member_id is the member's id.
-   *
    * @generated from field: string member_id = 1;
    */
   memberId: string;
@@ -533,8 +515,6 @@ export const LinkForgeAccountResponseSchema: GenMessage<LinkForgeAccountResponse
  */
 export type UnlinkForgeAccountRequest = Message<"jidoka.v1.UnlinkForgeAccountRequest"> & {
   /**
-   * member_id is the member's id.
-   *
    * @generated from field: string member_id = 1;
    */
   memberId: string;
@@ -583,7 +563,7 @@ export const UnlinkForgeAccountResponseSchema: GenMessage<UnlinkForgeAccountResp
  */
 export const TeamService: GenService<{
   /**
-   * ListMembers returns every person who has signed in. The answer is never
+   * ListMembers returns every person who signed in. The answer is never
    * cached.
    *
    * @generated from rpc jidoka.v1.TeamService.ListMembers
@@ -607,7 +587,7 @@ export const TeamService: GenService<{
     output: typeof UpdateMemberResponseSchema;
   },
   /**
-   * ListInvites returns the invites no one has accepted or revoked yet. The
+   * ListInvites returns the invites that no one accepted or revoked yet. The
    * answer is never cached.
    *
    * @generated from rpc jidoka.v1.TeamService.ListInvites

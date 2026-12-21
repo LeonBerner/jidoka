@@ -130,7 +130,6 @@ printf 'Spec details\n' > "$JIDOKA_DIR/spec.md"
 		t.Fatalf("BaseSHA = %q, want %q", res1.Checkpoint.BaseSHA, initialBaseSHA)
 	}
 
-	// While waiting at the gate, someone pushes a conflicting commit to origin/main.
 	advancer := t.TempDir()
 	runTestGit(t, advancer, "clone", "--quiet", bare, ".")
 	if err := os.WriteFile(filepath.Join(advancer, "README.md"), []byte("upstream conflicting change on main\n"), 0o644); err != nil {
@@ -219,7 +218,6 @@ printf 'Deployed multi-gate cleanly.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("res1.Checkpoint.BaseSHA = %q, want %q", res1.Checkpoint.BaseSHA, initialBaseSHA)
 	}
 
-	// While waiting at the first gate, origin/main advances with a conflicting commit on README.md.
 	advancer := t.TempDir()
 	runTestGit(t, advancer, "clone", "--quiet", bare, ".")
 	if err := os.WriteFile(filepath.Join(advancer, "README.md"), []byte("upstream conflicting change on main\n"), 0o644); err != nil {
@@ -233,8 +231,6 @@ printf 'Deployed multi-gate cleanly.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatal("expected origin/main to advance")
 	}
 
-	// Run 2: resume from implement on a fresh workspace where origin/HEAD is now advancedMainSHA,
-	// commit additional work, and pause at the second gate.
 	req2 := stepsRequest(steps(true, false)...)
 	req2.ResumeFromStep = "implement"
 	req2.Checkpoint = res1.Checkpoint
@@ -247,8 +243,6 @@ printf 'Deployed multi-gate cleanly.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("res2.Checkpoint.BaseSHA = %q, want merge-base %q (not advanced origin/HEAD %q)", res2.Checkpoint.BaseSHA, initialBaseSHA, advancedMainSHA)
 	}
 
-	// Run 3: resume from deploy on another fresh workspace; restoreCheckpoint must reset
-	// to initialBaseSHA and apply both commits without conflicting with advancedMainSHA.
 	req3 := stepsRequest(steps(true, true)...)
 	req3.ResumeFromStep = "deploy"
 	req3.Checkpoint = res2.Checkpoint
@@ -265,7 +259,6 @@ printf 'Deployed multi-gate cleanly.\n' > "$JIDOKA_DIR/result.md"
 func TestGateCheckpointEmptyPatchPinsHeadSHA(t *testing.T) {
 	bare := initBareRemote(t)
 
-	// Push a second commit to bare so there is an older commit behind origin/HEAD.
 	advancer := t.TempDir()
 	runTestGit(t, advancer, "clone", "--quiet", bare, ".")
 	olderSHA := runTestGit(t, advancer, "rev-parse", "HEAD")
@@ -276,8 +269,6 @@ func TestGateCheckpointEmptyPatchPinsHeadSHA(t *testing.T) {
 	runTestGit(t, advancer, "commit", "-m", "Advance main")
 	runTestGit(t, advancer, "push", "origin", "main")
 
-	// Checkout detaches at olderSHA (like deploy.yaml with JIDOKA_MERGE_SHA),
-	// makes no commits (Patch is empty), writes an uncommitted marker, and pauses at gate.
 	req1 := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: `git clone --quiet '` + bare + `' . && git checkout --detach '` + olderSHA + `'`},
 		runnerv1.Step{Name: "staging", Run: `echo "staged" > marker.txt`},
@@ -295,8 +286,6 @@ func TestGateCheckpointEmptyPatchPinsHeadSHA(t *testing.T) {
 		t.Fatalf("checkpoint BaseSHA=%q HeadSHA=%q, want %q", res1.Checkpoint.BaseSHA, res1.Checkpoint.HeadSHA, olderSHA)
 	}
 
-	// Resume on fresh checkout starting at newer origin/main -> restoreCheckpoint must
-	// reset to olderSHA and restore marker.txt.
 	req2 := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "staging", Run: `exit 99`},
@@ -333,7 +322,6 @@ git commit -m "Legacy commit"
 	if res1.State != StateWaiting || res1.Checkpoint == nil {
 		t.Fatalf("res1 = %+v", res1)
 	}
-	// Simulate a legacy checkpoint from before BaseSHA existed.
 	res1.Checkpoint.BaseSHA = ""
 
 	req2 := stepsRequest(

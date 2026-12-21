@@ -33,8 +33,6 @@ func labelled(event string, id int, label string, seconds int) map[string]any {
 	return map[string]any{"event": event, "actor": person(id, "someone"), "label": map[string]any{"name": label}, "created_at": since.Add(time.Duration(seconds) * time.Second)}
 }
 
-// Pull requests and closed issues are no assignments, and a timeline longer than
-// Jidoka reads fails closed.
 func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	jidoka := []map[string]any{{"name": "Jidoka"}, {"name": "pipeline:fast"}}
@@ -82,8 +80,6 @@ func TestGitHubIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	}
 }
 
-// Jidoka's own comments carry its marker, and a backlog longer than Jidoka reads
-// is ErrTooManyReplies.
 func TestGitHubIssuesReadRepliesFromTheRepositorysComments(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	github.SetPage("issues", 1, map[string]any{"number": 5, "state": "open", "labels": []map[string]any{{"name": "jidoka"}}})
@@ -167,8 +163,6 @@ func TestGitHubIssuesFollowAJob(t *testing.T) {
 	}
 }
 
-// GitHub drops an assignee it cannot take, such as a GitHub App, without an
-// error. The start reads the assignees back, logs that once and still lands.
 func TestGitHubIssuesAnAssigneeGitHubDropsIsLoggedOnce(t *testing.T) {
 	github, issues, log := newIssues(t)
 	for _, number := range []int{1, 2} {
@@ -185,8 +179,6 @@ func TestGitHubIssuesAnAssigneeGitHubDropsIsLoggedOnce(t *testing.T) {
 	}
 }
 
-// An issue's text is the same only when neither its title nor its body changed
-// since the label went on.
 func TestGitHubIssuesSayWhetherTheTextChangedSinceTheLabel(t *testing.T) {
 	label := time.Date(2026, 11, 20, 9, 0, 10, 0, time.UTC)
 	before, after := label.Add(-time.Minute), label.Add(time.Minute)

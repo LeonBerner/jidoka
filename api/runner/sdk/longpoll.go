@@ -11,9 +11,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// longPoll is the link for a network that cannot hold a stream, such as one
-// behind a proxy that speaks only HTTP/1.1: every message is its own exchange,
-// and a slot that is ready waits in one until a run comes.
 type longPoll struct {
 	client *client
 	hello  runnerv1.Hello
@@ -65,8 +62,6 @@ func (p *longPoll) ack(ctx context.Context, runID string, of runnerv1.AckOf, mes
 	return runnerv1.Ack{}, fmt.Errorf("the control plane did not acknowledge the %s of run %s", of, runID)
 }
 
-// exchange lets the control plane hold the call up to wait for a run. It hands
-// each Cancel in the answers to stop.
 func (p *longPoll) exchange(ctx context.Context, wait time.Duration, messages ...runnerv1.RunnerMessage) ([]runnerv1.ControlMessage, error) {
 	response, err := p.client.exchange.CallUnary(ctx, connect.NewRequest(&runnerv1.ExchangeRequest{Hello: p.hello, Messages: messages, WaitMillis: wait.Milliseconds()}))
 	if err != nil {

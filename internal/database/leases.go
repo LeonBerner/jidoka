@@ -9,9 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/internal/sqlitedb"
 )
 
-// Leases is leader election over the leader_leases table: replicas of the
-// control plane compete for a named lease, and the holder of an unexpired one
-// is the leader.
 type Leases struct {
 	queries queries
 	now     func() time.Time
@@ -23,8 +20,6 @@ func NewLeases(db *DB) *Leases {
 
 func (l *Leases) SetClock(now func() time.Time) { l.now = now }
 
-// AcquireOrRenew reports whether holderID holds the lease after the call. Two
-// replicas never both get true.
 func (l *Leases) AcquireOrRenew(ctx context.Context, name, holderID string, ttl time.Duration) (bool, error) {
 	name = strings.TrimSpace(name)
 	holderID = strings.TrimSpace(holderID)
@@ -37,9 +32,8 @@ func (l *Leases) AcquireOrRenew(ctx context.Context, name, holderID string, ttl 
 	now := l.now().UTC()
 	nowStamp := Stamp(now)
 	expStamp := Stamp(now.Add(ttl))
-	// Each statement changes a row only when no other holder has an unexpired
-	// lease, so two replicas never both win, whichever order their statements
-	// interleave in.
+	// Each statement changes a row only when no other holder has an unexpired lease,
+	// so two replicas never both win.
 	taken, err := l.queries.TakeLease(ctx, sqlitedb.TakeLeaseParams{
 		HolderID: holderID, LeaseExpiresAt: expStamp, Name: name, Now: nowStamp,
 	})
@@ -50,7 +44,6 @@ func (l *Leases) AcquireOrRenew(ctx context.Context, name, holderID string, ttl 
 	return created > 0, err
 }
 
-// Release does nothing when holderID does not hold the lease.
 func (l *Leases) Release(ctx context.Context, name, holderID string) error {
 	name = strings.TrimSpace(name)
 	holderID = strings.TrimSpace(holderID)

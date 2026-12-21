@@ -26,8 +26,6 @@ var operatorCallTimeout = 30 * time.Second
 // delete its token leaves nothing that works for long.
 const ownTokenLifetime = 5 * time.Minute
 
-// controlPlane is a running control plane an operator command calls. close
-// deletes a token the command made for itself.
 type controlPlane struct {
 	url, token string
 	close      func()
@@ -37,8 +35,6 @@ func (p controlPlane) authorize(request connect.AnyRequest) {
 	request.Header().Set("Authorization", "Bearer "+p.token)
 }
 
-// failed is what an operator reads about a call that failed: that the control
-// plane could not be reached, or why it refused.
 func (p controlPlane) failed(err error) error {
 	switch connect.CodeOf(err) {
 	case connect.CodeUnknown, connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeCanceled:
@@ -51,11 +47,7 @@ func (p controlPlane) failed(err error) error {
 	return err
 }
 
-// dialControlPlane finds the control plane an operator command calls, and a
-// token to call it with: --url and --token, else JIDOKA_URL and JIDOKA_TOKEN,
-// else the control plane this configuration runs and a short-lived operator
-// token, named after purpose, made in its local database. A token it makes is
-// sent only to a control plane on this machine.
+// dialControlPlane sends a token that it makes only to a control plane on this machine.
 func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, flagToken, purpose string) (controlPlane, error) {
 	targetURL := strings.TrimSpace(flagURL)
 	if targetURL == "" {
@@ -120,8 +112,6 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 	return plane, nil
 }
 
-// isLoopbackHost reports whether host names this machine: localhost or a
-// loopback address.
 func isLoopbackHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true

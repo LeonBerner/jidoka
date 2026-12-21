@@ -188,9 +188,6 @@ func (e *onMergeTestEnv) handOver(t *testing.T, req *runnerv1.RunRequest) {
 	e.judge(t, req, &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"})
 }
 
-// judge ends req, which opened the parent's pull request #42, then runs the
-// parent's merge gate run, which hands over handed, or leaves the pull request
-// open for a person when handed is nil.
 func (e *onMergeTestEnv) judge(t *testing.T, req *runnerv1.RunRequest, handed *runnerv1.Ship) {
 	t.Helper()
 	e.pr = &forge.PR{Number: 42}
@@ -559,8 +556,6 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			t.Fatalf("children after partial failure = %d (err=%v), want 2", len(children), err)
 		}
 
-		// The failed row is tried again once its backoff has passed, and creates target 0
-		// without duplicating 1 or 2.
 		env.eng.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
 		deliverOutbox(t, env.eng)
 		deliverOutbox(t, env.eng)
@@ -601,7 +596,6 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			t.Fatalf("children after cancelled Trigger = %+v (err=%v), want 0", children, err)
 		}
 
-		// A restarted engine finds the row that failed, once its backoff has passed.
 		restarted := engine.New(engine.Options{
 			Store:      env.store,
 			Runs:       env.eng.Runs,
@@ -699,8 +693,6 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		Pipelines:       fac.Pipeline,
 	}
 
-	// Empty caller override for inherited required input is rejected up front instead
-	// of producing a parent job that silently drops its on_merge child.
 	if _, _, err := intake.Run(ctx, sources.RunRequest{
 		Key:      "onmerge-empty-env",
 		Pipeline: "feature",

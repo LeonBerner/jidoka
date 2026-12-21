@@ -5,8 +5,6 @@ import { jobHref, navHref, navigation, settingsHref } from "./routes";
 import { openSettingsPages } from "./settings";
 import { shortcutKeys } from "./shortcuts";
 
-// Every command goes somewhere (href); none of them decides a gate.
-
 export type PaletteCommand = {
   id: string;
   group: string;
@@ -18,14 +16,11 @@ export type PaletteCommand = {
   job?: boolean;
 };
 
-// Capped, so pages and gates stay in view.
 export const jobResultLimit = 8;
 
 const jobIDPattern = /^j_[\w-]+$/;
 
 export function paletteCommands({ role = UserRole.ADMIN, inbox = [], jobs = [], apple }: { role?: UserRole; inbox?: InboxItem[]; jobs?: Job[]; apple?: boolean } = {}): PaletteCommand[] {
-  // A gate opens its job, where the gate panel shows the question, the details
-  // and the reason before anyone approves or denies it.
   const gates = inbox.filter(item => item.kind === "gate").map(({ job }): PaletteCommand => ({
     id: `gate:${job.id}`,
     group: "Waiting on you",
@@ -41,8 +36,6 @@ export function paletteCommands({ role = UserRole.ADMIN, inbox = [], jobs = [], 
   return [...gates, ...actions, ...pages, ...settings, ...found];
 }
 
-// The best match comes first in each group. With no query it lists all but the jobs.
-// A query shaped like a job ID that no listed job has still offers to open that job.
 export function filterCommands(commands: PaletteCommand[], query = ""): PaletteCommand[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return commands.filter(command => !command.job);

@@ -2,8 +2,6 @@ package forge
 
 import "testing"
 
-// A login or ID that could change the path an adapter asks for names no
-// account, so an adapter answers ErrNoAccount without asking the forge.
 func TestOnlyALoginOrIDThatNamesAnAccountIsValid(t *testing.T) {
 	for login, want := range map[string]bool{
 		"octocat": true, "Octo-Cat": true, "ana_b.c": true, "dependabot[bot]": true,

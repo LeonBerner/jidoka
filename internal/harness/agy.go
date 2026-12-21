@@ -10,9 +10,8 @@ import (
 	"time"
 )
 
-// Agy runs Google's Antigravity CLI in print mode and reads its stream-json
-// events. agy has no system prompt flag, so the instructions come first in the
-// prompt, then the task, as with Codex. The prompt is the value of --print.
+// agy has no system prompt flag, so the instructions come first in the prompt,
+// then the task.
 type Agy struct{}
 
 func (Agy) Command(request Request) ([]string, string) {
@@ -23,8 +22,6 @@ func (Agy) Command(request Request) ([]string, string) {
 	return args, ""
 }
 
-// agyEvent is one line of agy's stream-json output: an init, a step update or
-// the result. Each names its kind in "event", not "type".
 type agyEvent struct {
 	Event string `json:"event"`
 	Init  struct {
@@ -51,9 +48,8 @@ type agyEvent struct {
 	} `json:"result"`
 }
 
-// agyUsage is what agy reports spending. total_tokens is input plus output;
-// cache reads are counted apart, so they are added here, as for the other
-// harnesses. agy reports no cost.
+// total_tokens is input plus output. agy counts cache reads apart, so they are
+// added here, as for the other harnesses.
 type agyUsage struct {
 	InputTokens     int64 `json:"input_tokens"`
 	OutputTokens    int64 `json:"output_tokens"`
@@ -63,16 +59,13 @@ type agyUsage struct {
 
 var agyEvents = map[string]bool{"init": true, "step_update": true, "result": true}
 
-// agyExit finds the exit code in a run_command result, which agy writes as
-// "Command exited with code N."
 var agyExit = regexp.MustCompile(`exited with code (-?\d+)`)
 
-// agyCreatedAt is the time agy starts a command's result with, which differs
-// on every call, so it is no part of the result a repeat compares.
+// agyCreatedAt is the time agy starts a command's result with. It differs on
+// every call, so it is no part of the result a repeat compares.
 var agyCreatedAt = regexp.MustCompile(`(?m)^Created At: .*\n?`)
 
-// Format copies agy's stream-json events from r to w as readable lines. The
-// agent's text arrives in pieces across a step's updates, so it is written
+// The agent's text arrives in pieces across a step's updates, so it is written
 // when the step is done.
 func (Agy) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
 	return formatAgy(r, w, cwd, meter, time.Now)
@@ -151,14 +144,13 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, meter Meter, now func() tim
 		}
 		return nil, true
 	}))
-	// A run cut off mid-answer still shows what the agent had said.
+	// A run cut off mid-answer still shows what the agent said.
 	if said := strings.TrimSpace(text.String()); err == nil && said != "" {
 		_, err = fmt.Fprintln(w, unlinkFiles(cwd, said))
 	}
 	return calls.into(withModel(usage, model)), err
 }
 
-// The error of a failed result may be a string or an object with a message.
 func agyError(e agyEvent) string {
 	switch value := e.Result.Error.(type) {
 	case string:

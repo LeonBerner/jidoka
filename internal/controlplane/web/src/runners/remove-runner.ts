@@ -2,9 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { RunnerService, type Runner } from "@/gen/jidoka/v1/runners_pb";
 import { errorText, useWrite } from "../query";
 
-// useRemoval asks before it forgets a runner, since the fleet shows it again
-// only once it asks for work. Keep, or Escape, puts focus back on Remove. A
-// removal refreshes the fleet, so the row goes without the page being told.
 export function useRemoval(runner: Runner) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");

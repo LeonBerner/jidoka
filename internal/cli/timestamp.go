@@ -7,11 +7,9 @@ import (
 	"time"
 )
 
-// logTimeFormat is the time at the start of each control plane log line. It
-// is RFC 3339 in UTC with milliseconds, so lines sort and compare as text.
+// RFC 3339 in UTC with milliseconds, so lines sort and compare as text.
 const logTimeFormat = "2006-01-02T15:04:05.000Z07:00"
 
-// timestampWriter starts every line written through it with the time it began.
 // The control plane logs from several goroutines, so writes are serialised.
 type timestampWriter struct {
 	mu      sync.Mutex

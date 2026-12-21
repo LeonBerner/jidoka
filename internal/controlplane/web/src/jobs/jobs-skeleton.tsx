@@ -1,6 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Title widths vary, so the skeleton reads as jobs and not as identical bars.
 const titles = ["w-2/3", "w-1/2", "w-3/4", "w-3/5", "w-2/3", "w-1/2"];
 const chips = ["w-20", "w-20", "w-16", "w-20", "w-24", "w-16"];
 

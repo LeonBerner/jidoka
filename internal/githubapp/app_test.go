@@ -240,8 +240,6 @@ func TestTokenIsAlwaysNew(t *testing.T) {
 	}
 }
 
-// GitHub shows the app, not a person, as the author of commits that name its
-// bot account.
 func TestIdentityIsTheAppsBotAccount(t *testing.T) {
 	app, fake := newApp(t)
 	for range 2 {
@@ -260,8 +258,6 @@ func TestInstalledSaysWhyTheAppCannotReachARepository(t *testing.T) {
 	if err := app.Installed(t.Context(), "owner/repo"); err != nil {
 		t.Fatal(err)
 	}
-	// Removing the app from a repository shows up at once, even after a
-	// token for it was cached.
 	if _, err := app.Token(t.Context(), "owner/repo", Permissions); err != nil {
 		t.Fatal(err)
 	}
@@ -291,8 +287,6 @@ func TestATokenToReadCodeReadsContentsAlone(t *testing.T) {
 	}
 }
 
-// The token a run's agents get reads what the run's own token may change, and
-// writes nothing, so GitHub refuses an agent's push, comment or merge.
 func TestTheAgentsTokenWritesNothing(t *testing.T) {
 	app, fake := newApp(t)
 	if _, err := app.Token(t.Context(), "owner/repo", ReadPermissions); err != nil {
@@ -310,8 +304,6 @@ func TestTheAgentsTokenWritesNothing(t *testing.T) {
 	}
 }
 
-// A run that reads many repositories of one owner gets one token for them all,
-// which reads contents alone.
 func TestOneTokenReadsManyRepositoriesOfAnOwner(t *testing.T) {
 	app, fake := newApp(t)
 	if _, err := app.ReadToken(t.Context(), []string{"owner/repo", "Owner/other"}); err != nil {

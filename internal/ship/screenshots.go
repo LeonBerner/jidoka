@@ -15,7 +15,6 @@ import (
 	"unicode/utf8"
 )
 
-// ScreenshotsDir is a folder in the control directory.
 const ScreenshotsDir = "screenshots"
 
 const (
@@ -53,41 +52,35 @@ func (screen Screen) files() []string {
 	return []string{screen.Light, screen.Dark, screen.BeforeLight, screen.BeforeDark}
 }
 
-// shownScreen is a screen as the pull request shows it. NoBefore says why a
-// screen that had a "before" shows without it.
+// NoBefore says why a screen that had a "before" shows without it.
 type shownScreen struct {
 	Screen
 	NoBefore string
 }
 
-// ScreenshotsRef is the ref that holds a job's screenshots. It is not the
-// job's branch, so a pull request shows the screenshots without carrying them
-// in its diff, and not a branch at all, so it stays out of branch lists and
-// default clones. It is never deleted: it keeps the commit a pull request's
-// images link to from being collected once the pull request has merged.
+// ScreenshotsRef is not the job's branch, so a pull request shows the
+// screenshots without carrying them in its diff. It is not a branch at all, so
+// it stays out of branch lists and default clones. It is never deleted, so the
+// commit that a pull request's images link to is not collected after a merge.
 func ScreenshotsRef(jobID string) string {
 	return "refs/jidoka/screenshots/" + jobID
 }
 
 type ScreenshotOptions struct {
-	// Git runs git in the workspace, whose origin is the job's repository.
 	Git Git
 	// Log gets what git said when it failed. It can name the remote, so only
 	// the step log gets it, never the pull request.
 	Log     io.Writer
 	Control string
 	JobID   string
-	// URL is where a reader of the repository sees a file in a commit.
-	URL func(commit, file string) string
+	URL     func(commit, file string) string
 }
 
-// AddScreenshots replaces what the job's screenshots ref held, but keeps its
-// "before" of a screen the route lists by the same name without one, so a
-// later run of the job need not take it again. With no route.json, one that is
-// not valid or one that lists no screens, the body stays as it is, and AddRoute
-// says what is wrong with the route. Screenshots never stop a pull request from
-// opening: when they cannot be pushed, the section says why instead, and a
-// "before" that cannot be shown leaves its screen with the "after" alone.
+// AddScreenshots keeps the earlier "before" of a screen that the route lists by
+// the same name without one. So a later run of the job need not take it again.
+//
+// Screenshots never stop a pull request from opening. When they cannot be
+// pushed, the section says why instead.
 func AddScreenshots(ctx context.Context, body string, options ScreenshotOptions) string {
 	if options.Control == "" {
 		return body
@@ -136,8 +129,8 @@ func checkScreens(screens []Screen) error {
 
 // pushScreenshots force-pushes one commit with no parent. It builds the commit
 // in a repository of its own, so the workspace's index and worktree stay as
-// they are, and fetches it into the workspace to push it with the workspace's
-// own credentials.
+// they are. Then it fetches the commit into the workspace to push it with the
+// workspace's own credentials.
 func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []Screen) (string, []shownScreen, error) {
 	if options.JobID == "" {
 		return "", nil, errors.New("the step has no job ID to name their ref after")
@@ -191,8 +184,6 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []S
 	return commit, shown, nil
 }
 
-// stageBefore stages a screen's "before", or leaves the screen without it and
-// says why.
 func stageBefore(screen Screen, stage string, take func(file, to string) error) shownScreen {
 	for _, file := range []string{screen.BeforeLight, screen.BeforeDark} {
 		if err := take(file, filepath.Join(stage, file)); err != nil {
@@ -215,7 +206,6 @@ func writeScreens(path string, shown []shownScreen) error {
 	return os.WriteFile(path, body, 0o644)
 }
 
-// earlier is what the job's screenshots ref held before this run, if anything.
 type earlier struct {
 	ctx     context.Context
 	git     Git
@@ -260,8 +250,6 @@ func (e earlier) before(screen Screen, listed map[string]bool) (Screen, bool) {
 	return screen, false
 }
 
-// stage copies a file of the earlier commit and checks it as it would one of
-// this run's.
 func (e earlier) stage(file, to string) error {
 	var body bytes.Buffer
 	if _, err := e.git(e.ctx, &body, "cat-file", "blob", e.commit+":"+file); err != nil {
@@ -273,8 +261,7 @@ func (e earlier) stage(file, to string) error {
 	return stageScreenshot(to, to)
 }
 
-// screenshotsCommit commits files in stage, a folder that holds only them, as
-// HEAD's author. Its message skips CI, since the commit holds no code to check.
+// The message skips CI, since the commit holds no code to check.
 func screenshotsCommit(ctx context.Context, git Git, stage string, files []string, jobID string) (string, error) {
 	if _, err := gitOutput(ctx, git, "init", "--quiet", stage); err != nil {
 		return "", err
@@ -341,8 +328,6 @@ func stageScreenshot(from, to string) error {
 	return nil
 }
 
-// screenshotTable pairs each screen's "before" and "after", one row for each
-// color scheme.
 func screenshotTable(screens []shownScreen, url func(file string) string) string {
 	var table strings.Builder
 	table.WriteString("| Screen | Before | After |\n| --- | --- | --- |\n")

@@ -35,7 +35,6 @@ func TestAPipelineSaysWhatItsPushGuardHolds(t *testing.T) {
 		}
 	}
 
-	// A job keeps its factory as sources, so its guard is the one it started with.
 	snapshot, err := FromSources(loaded.Sources)
 	if err != nil {
 		t.Fatal(err)

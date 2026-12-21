@@ -11,28 +11,22 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// VerifyDir is where a repository keeps its formal checks: a folder for each
-// check, named after it, with a SKILL.md whose front matter FormalCheck reads.
+// VerifyDir holds a folder for each formal check, named after it, with a
+// SKILL.md whose front matter FormalCheck reads.
 const VerifyDir = ".jidoka/verify"
 
 type FormalCheck struct {
-	// Name is the check's folder in VerifyDir.
-	Name string
-	// Description says when an agent should read the check.
+	Name        string
 	Description string
-	// Tool names what the check runs on, such as tlc.
-	Tool string
-	// Command runs the check from the repository's root. It passes when it
-	// exits 0.
-	Command string
-	Covers  []Cover
+	Tool        string
+	Command     string
+	Covers      []Cover
 	// SyncCommit is the commit at which the check last described the code it
 	// covers.
 	SyncCommit string
 }
 
-// Cover is code a formal check describes: a file or folder, or one top-level
-// declaration in a Go file, written path#symbol.
+// Cover is written path#symbol, or path alone.
 type Cover struct {
 	Path string
 	// Symbol names a function, a method (as Type.Method or Method), a type, a

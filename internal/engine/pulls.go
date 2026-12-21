@@ -18,16 +18,12 @@ import (
 
 var errShippingStopped = errors.New("job is no longer shipping")
 
-// guardedPull wraps a forge.Pull so Merge and UpdateBranch re-verify that the
-// job is still waiting to ship on the same generation, for someone who may
-// still write to the repository, before mutating the forge.
+// guardedPull checks the job again right before each write to the forge.
 type guardedPull struct {
 	inner   forge.Pull
 	store   *jobstore.Store
 	job     jobstore.Job
 	stopped bool
-	// mayShip checks that whoever the job acts for may still write, and refused
-	// is why they may not.
 	mayShip func(context.Context, jobstore.Job) error
 	refused error
 }
@@ -69,8 +65,8 @@ func (g *guardedPull) UnmetRules(ctx context.Context, starter forge.Account) ([]
 	return g.inner.UnmetRules(ctx, starter)
 }
 
-// checkMayWrite comes right before each write. No answer from the forge is
-// transient, so the next look asks again.
+// In checkMayWrite, no answer from the forge is transient, so the next look
+// asks again.
 func (g *guardedPull) checkMayWrite(ctx context.Context) error {
 	if err := g.checkStillShipping(ctx); err != nil {
 		return err
@@ -149,11 +145,8 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// checkPR asks the forge about the pull request on the job's branch, and
-// records when it merges or closes. When one merges, it also reads who
-// reviewed it. It closes an eval job's pull request and records it closed in
-// the same look. Jidoka finds the pull request by the branch it named, never
-// by asking the agent. listed is the job as the step read it.
+// checkPR finds the pull request by the branch Jidoka named, never by asking
+// the agent.
 func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	pr, err := e.lookUpPR(ctx, listed)
 	if err != nil {
@@ -189,7 +182,6 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 		if listed.MergeGateAt != nil {
 			count, err := e.peopleCommits(ctx, listed.Repo, pr.Number, *listed.MergeGateAt)
 			if err != nil {
-				// The merge is recorded all the same, and the verdict is not counted.
 				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: cannot tell whether a person changed it after the merge gate: %v\n", listed.ID, pr.Number, err)
 			} else {
 				update.PeopleCommits = &count
@@ -213,10 +205,8 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", job.ID, pr.Number, state)
 		return nil
 	}
-	// The job as it now stands, so a cancel or rerun is seen and a look
-	// is recorded against its newest pull request result. Terminal jobs
-	// (failed or cancelled) only reconcile PR state and take commands from
-	// the pull request, and never run shipping checks, auto-merge, or PR Steward.
+	// A failed or cancelled job takes commands from its pull request, and
+	// never gets shipping checks, auto-merge or PR Steward.
 	if over, err := e.actOnComments(ctx, job, *pr); over || err != nil {
 		if err != nil {
 			return fmt.Errorf("job %s (%s): pull request #%d: %w", job.ID, listed.Repo, pr.Number, err)
@@ -231,9 +221,6 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	return nil
 }
 
-// startWatch is what a job keeps while the control plane waits for the
-// checks of the pull request its run handed over. The run is over, so no
-// runner waits on CI.
 func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runnerv1.Ship) (string, error) {
 	autoMerge, err := e.autoMerges(ctx, job)
 	if err != nil {
@@ -244,10 +231,6 @@ func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runne
 	return string(body), nil
 }
 
-// lookAt takes one look at the checks of a job's open pull request. It merges
-// the pull request once every check passed, when the watch allows it, and
-// fails the job when a check failed. A check still running waits for the
-// next look.
 func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error {
 	forges := e.forges()
 	if forges == nil || job.State != jobs.PRReady {
@@ -274,9 +257,9 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	}
 	autoMergeTurnedOff := !autoMerge && watchForLook.Hold == ""
 	if autoMergeTurnedOff {
-		// Every look asks again, so turning a project's auto-merge off stops
-		// its in-flight pull requests from merging, while still failing the
-		// job if a check fails.
+		// Every look asks again. So when a person turns a project's auto-merge
+		// off, its in-flight pull requests do not merge. A failed check still
+		// fails the job.
 		watchForLook.Hold = "auto-merge is off"
 	}
 	guarded := &guardedPull{inner: forge.PullOn(host, repo, number), store: e.Store, job: job, mayShip: e.mayShip}
@@ -285,9 +268,8 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		return nil
 	}
 	if err != nil {
-		// Persist any normalized watch state (for example, a branch update's
-		// new head) before retrying so a later push cannot be mistaken for
-		// Jidoka's own branch update.
+		// Keep a branch update's new head before the retry, so a later push
+		// cannot be mistaken for Jidoka's own branch update.
 		if look.Outcome == ship.Waiting {
 			if autoMergeTurnedOff {
 				look.Watch.Hold = watch.Hold
@@ -382,9 +364,6 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	return e.setShipping(ctx, job, shipped)
 }
 
-// fixingCheck is the failed check a PR Steward run goes to fix, with the
-// watch the look kept, for a check run again to go back to. A merge conflict
-// has none.
 func fixingCheck(look ship.Look) *jobs.FixingCheck {
 	if look.Steward == nil || look.Steward.Reason != ship.StewardCheckFailed {
 		return nil
@@ -394,11 +373,10 @@ func fixingCheck(look ship.Look) *jobs.FixingCheck {
 	return &jobs.FixingCheck{Check: look.Steward.Check, Link: look.Steward.Link, Watch: string(watch)}
 }
 
-// checkOutputTimeout bounds how long a fix run waits for what its check printed.
 const checkOutputTimeout = 20 * time.Second
 
-// checkOutput quotes what the failed check printed, or is empty. A fix run goes
-// out without it, so a failure is only logged.
+// A fix run goes out without what the check printed, so checkOutput only logs
+// a failure.
 func (e *Engine) checkOutput(ctx context.Context, host forge.Forge, repo forge.RepoRef, number int, jobID string, s *ship.Steward) string {
 	if s.Reason != ship.StewardCheckFailed {
 		return ""
@@ -412,10 +390,6 @@ func (e *Engine) checkOutput(ctx context.Context, host forge.Forge, repo forge.R
 	return ship.QuoteCheckOutput(output)
 }
 
-// closeEvalPR closes an eval job's pull request and deletes its branch, so no
-// eval leaves one open or a workflow watching it. One still open first gets a
-// comment that says why. A person who closed it first, or a look that closed
-// it and failed to delete the branch, leaves a branch that this deletes.
 func (e *Engine) closeEvalPR(ctx context.Context, job jobstore.Job, pr forge.PR) error {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
@@ -434,7 +408,6 @@ func (e *Engine) closeEvalPR(ctx context.Context, job jobstore.Job, pr forge.PR)
 	return host.Close(ctx, repo, pr.Number)
 }
 
-// lookUpPR returns nil when the job's branch has no pull request.
 func (e *Engine) lookUpPR(ctx context.Context, job jobstore.Job) (*forge.PR, error) {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
@@ -443,7 +416,6 @@ func (e *Engine) lookUpPR(ctx context.Context, job jobstore.Job) (*forge.PR, err
 	return host.FindPR(ctx, repo, job.Branch())
 }
 
-// humanReviews counts reviews up to until, when it is not zero. Bots' reviews are left out.
 func (e *Engine) humanReviews(ctx context.Context, repository string, number int, until time.Time) (jobs.Reviews, error) {
 	host, repo, err := e.forges().Resolve(repository)
 	if err != nil {
@@ -467,10 +439,8 @@ func (e *Engine) humanReviews(ctx context.Context, repository string, number int
 	return reviews, nil
 }
 
-// peopleCommits counts the commits people added to a pull request after since:
-// those of logins that may start jobs, as for a correction. A commit by anyone
-// else but a bot or Jidoka may be a person's too, so with no other to count it is
-// an error and not a guess.
+// In peopleCommits, a commit by anyone but a bot or Jidoka may be a person's.
+// So when no other commit counts, such a commit is an error and not a guess.
 func (e *Engine) peopleCommits(ctx context.Context, repository string, number int, since time.Time) (int, error) {
 	host, repo, err := e.forges().Resolve(repository)
 	if err != nil {
@@ -546,8 +516,6 @@ func stewardSummary(number, attempt, maxRetries int, baseBranch string, s *ship.
 	}
 }
 
-// fallbackURL links the pull request when the look did not report its URL.
-// printed is what the failed check printed, quoted, or empty.
 func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBranch string, s *ship.Steward, printed string) string {
 	prURL := s.PRURL
 	if prURL == "" {
@@ -596,9 +564,6 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 	return b.String()
 }
 
-// causeSteps asks a fix run's agent why the check failed before it changes
-// any code, in runnerv1.CheckCauseFile, which the runner and the control plane
-// act on.
 func causeSteps(check, baseRef string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Before you change any code, find out why check %q failed, and write `$JIDOKA_DIR/%s` with one JSON object: "+

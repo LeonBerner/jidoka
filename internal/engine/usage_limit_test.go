@@ -11,9 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// A run a usage limit stopped at work keeps the job working, gives no runner
-// its run until the limit resets, says why it waits, and then resumes at work
-// from the checkpoint the run saved there, with the run timeout that was left.
 func TestAJobWaitsOutAUsageLimitAndResumesAtTheStep(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -57,7 +54,6 @@ func TestAJobWaitsOutAUsageLimitAndResumesAtTheStep(t *testing.T) {
 	}
 }
 
-// A limit that names a secret or no word is no completion a runner sends.
 func TestACompletionWithAUsageLimitThatIsNotValidIsRefused(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, jobstore.NewJob{})

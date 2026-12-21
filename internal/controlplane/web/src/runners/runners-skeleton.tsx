@@ -1,8 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { cardGrid } from "@/lib/utils";
 
-// Widths and slot counts vary per card, so the skeleton reads as runners and
-// not as a grid of identical boxes.
 const cards = [["w-28", "w-40", 2], ["w-36", "w-32", 1], ["w-24", "w-44", 3]] as const;
 
 export function RunnersSkeleton() {

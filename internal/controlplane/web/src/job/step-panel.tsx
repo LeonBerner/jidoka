@@ -16,7 +16,6 @@ import { LogSkeleton, StepLog } from "./step";
 import { stepAndon, stepWords } from "./states";
 import { Transcript } from "./transcript";
 
-// Only a state where a person should look colours its word.
 const wordTones: Partial<Record<AndonState, string>> = {
   stopped: "text-(--status-stopped-fg)",
   attention: "text-(--status-attention-fg)",
@@ -28,7 +27,6 @@ const quietNotes: Partial<Record<StepView["state"], string>> = {
   skipped: "This step did not run.",
 };
 
-// Running again from the step is primary when it is the job's next move.
 type RerunFrom = false | "primary" | "secondary";
 
 function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: number; jobId: string; rerunFrom: RerunFrom }) {
@@ -53,8 +51,6 @@ function StepSummary({ step, now, jobId, rerunFrom }: { step: StepView; now: num
   </div>;
 }
 
-// Until its run's events are read, a step may not know it has started. A gate
-// prints nothing, so its summary is all it has.
 function StepOutput({ step, loaded, read }: { step: StepView; loaded: boolean; read: Reading }) {
   if (step.output && read === "transcript") return <Transcript output={step.output} trimmed={step.trimmed} label={`Transcript of ${step.name}`} />;
   if (step.output) return <StepLog text={step.output} trimmed={step.trimmed} label={`Output of ${step.name}`} />;
@@ -67,7 +63,6 @@ function StepOutput({ step, loaded, read }: { step: StepView; loaded: boolean; r
 
 type Reading = Extract<StepTab, "log" | "transcript">;
 
-// A tab the picked step does not have shows its log.
 export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry, jobId, rerunFrom, pullRequest }: {
   view: RunView;
   step: StepView | undefined;

@@ -14,8 +14,7 @@ import { sentence } from "../settings";
 
 const formId = "run-eval-form";
 
-// An eval replays 20 jobs unless asked for another count, enough for a median
-// without much spend. The control plane replays at most 100.
+// The control plane replays at most 100.
 const defaultReplays = 20;
 const maxReplays = 100;
 
@@ -26,8 +25,6 @@ function Pipelines({ names }: { names: string[] }) {
   </Fragment>);
 }
 
-// The control plane picks the newest jobs that finished on the pipelines the
-// changes touch, as many as asked.
 export function RunEvalDialog({ pipelines, onStarted }: { pipelines: string[]; onStarted: () => void }) {
   const [count, setCount] = useState(String(defaultReplays));
   const start = useWrite(EvalService.method.startEval);

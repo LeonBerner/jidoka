@@ -22,7 +22,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ListMembersRequest has no fields.
 type ListMembersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -118,8 +117,7 @@ func (x *ListMembersResponse) GetLinkableHosts() []string {
 // Member is a person who signed in with GitHub.
 type Member struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// id identifies the member.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// role is what the member may do.
 	Role UserRole `protobuf:"varint,2,opt,name=role,proto3,enum=jidoka.v1.UserRole" json:"role,omitempty"`
 	// github_login is the login of the GitHub account the member signs in with.
@@ -267,8 +265,7 @@ func (x *Member) GetAccounts() []*ForgeAccount {
 // both.
 type UpdateMemberRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// id is the member's id.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// role is the role to give the member. It is unset to keep their role.
 	Role *UserRole `protobuf:"varint,2,opt,name=role,proto3,enum=jidoka.v1.UserRole,oneof" json:"role,omitempty"`
 	// disabled is true to disable the member and false to enable them again. It is
@@ -375,7 +372,6 @@ func (x *UpdateMemberResponse) GetMember() *Member {
 	return nil
 }
 
-// ListInvitesRequest has no fields.
 type ListInvitesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -474,8 +470,7 @@ type Invite struct {
 	// created_by names who made the invite.
 	CreatedBy string `protobuf:"bytes,5,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// expires_at is when the link stops working.
-	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	// created_at is when the invite was made.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -682,9 +677,8 @@ func (x *CreateInviteResponse) GetInviteUrl() string {
 
 // RegenerateInviteRequest names the invite to give a new link.
 type RegenerateInviteRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// id is the invite's id.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -783,9 +777,8 @@ func (x *RegenerateInviteResponse) GetInviteUrl() string {
 
 // RevokeInviteRequest names the invite to withdraw.
 type RevokeInviteRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// id is the invite's id.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -827,7 +820,6 @@ func (x *RevokeInviteRequest) GetId() string {
 	return ""
 }
 
-// RevokeInviteResponse has no fields.
 type RevokeInviteResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -866,9 +858,8 @@ func (*RevokeInviteResponse) Descriptor() ([]byte, []int) {
 
 // LinkForgeAccountRequest names the member, the forge and the login.
 type LinkForgeAccountRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// member_id is the member's id.
-	MemberId string `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	MemberId string                 `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
 	// host is the forge's host, one of ListMembers' linkable_hosts.
 	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
 	// login is the member's login on the forge now.
@@ -976,9 +967,8 @@ func (x *LinkForgeAccountResponse) GetMember() *Member {
 
 // UnlinkForgeAccountRequest names the member and the forge.
 type UnlinkForgeAccountRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// member_id is the member's id.
-	MemberId string `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	MemberId string                 `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
 	// host is the forge's host.
 	Host          string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields

@@ -39,7 +39,6 @@ func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
 		t.Fatalf("log = %q, want the store's error", log.String())
 	}
 
-	// A failure to check the caller's token is no different.
 	if _, err := db.Pool().ExecContext(t.Context(), `ALTER TABLE tokens RENAME TO tokens_moved`); err != nil {
 		t.Fatal(err)
 	}

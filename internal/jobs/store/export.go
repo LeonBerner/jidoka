@@ -12,27 +12,21 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// A job's event log can leave the database and come back. An export reads it as it is
-// stored, for an audit, and an import writes it into a database that does not have the job,
-// then writes the job's row and touches from it the way a rebuild does (projection.go). The
-// job's entries, runs and outbox rows stay behind, so an import sends nothing.
+// An import leaves behind the job's entries, runs and outbox rows, so it sends nothing.
 
-// ExportedEvent is one event of a job's log as an export writes it. Body and Job are the JSON
-// the store holds, so a log that is exported, imported and exported again is the same bytes.
+// Body and Job are the JSON the store holds, so a log that is exported, imported and exported
+// again is the same bytes.
 type ExportedEvent struct {
-	JobID   string `json:"job_id"`
-	Seq     int64  `json:"seq"`
-	Type    string `json:"type"`
-	Version int    `json:"version"`
-	Actor   string `json:"actor"`
-	// At is the event's time as the store stamped it.
-	At   string          `json:"at"`
-	Body json.RawMessage `json:"body"`
-	// Job is the snapshot of the job the event left. It is absent when the event has none.
-	Job json.RawMessage `json:"job,omitempty"`
+	JobID   string          `json:"job_id"`
+	Seq     int64           `json:"seq"`
+	Type    string          `json:"type"`
+	Version int             `json:"version"`
+	Actor   string          `json:"actor"`
+	At      string          `json:"at"`
+	Body    json.RawMessage `json:"body"`
+	Job     json.RawMessage `json:"job,omitempty"`
 }
 
-// ExportEvents returns ErrNotFound for a job that has no events.
 func (s *Store) ExportEvents(ctx context.Context, jobID string) ([]ExportedEvent, error) {
 	rows, err := s.pool.ListJobEvents(ctx, jobID)
 	if err != nil {
@@ -55,19 +49,12 @@ func (s *Store) ExportEvents(ctx context.Context, jobID string) ([]ExportedEvent
 }
 
 type Imported struct {
-	// New is how many jobs it wrote: their logs, and the row and touches each log projects.
-	New int
-	// Unchanged is how many already had exactly the log it was given.
+	New       int
 	Unchanged int
 }
 
-// ImportEvents writes the logs of jobs this database does not have. The events of each job
-// must be its whole log in order, seq 1 to n, and its last event must carry a snapshot of the
-// job, which becomes the job's row and touches. It checks every log before it writes one. A
-// job that already has exactly its log is unchanged, so a second import changes nothing, and
-// a job that has a row or other events is an error naming the job. Each job is written in its
-// own transaction that holds its row, as every append does, so the jobs before an error stay
-// written.
+// ImportEvents writes each job in its own transaction, so the jobs before an error stay
+// written. A second import changes nothing.
 func (s *Store) ImportEvents(ctx context.Context, events []ExportedEvent) (Imported, error) {
 	logs, err := importedLogs(events)
 	if err != nil {
@@ -88,7 +75,6 @@ func (s *Store) ImportEvents(ctx context.Context, events []ExportedEvent) (Impor
 	return imported, nil
 }
 
-// importLog writes nothing when the job has exactly that log already.
 func (s *Store) importLog(ctx context.Context, log []sqlitedb.JobEvent) (written bool, err error) {
 	id := log[0].JobID
 	err = s.inTx(ctx, func(tx transaction) error {
@@ -122,8 +108,6 @@ func (s *Store) importLog(ctx context.Context, log []sqlitedb.JobEvent) (written
 	return written, err
 }
 
-// importedLogs groups events into one log per job, in the order the jobs first appear, as the
-// rows the store would hold, and checks that each is a whole log.
 func importedLogs(events []ExportedEvent) ([][]sqlitedb.JobEvent, error) {
 	var logs [][]sqlitedb.JobEvent
 	index := map[string]int{}
@@ -177,8 +161,6 @@ func (e ExportedEvent) row() (sqlitedb.JobEvent, error) {
 	return row, nil
 }
 
-// checkLog fails unless log is a job's whole log: seq 1 to n in order, every snapshot one of
-// this job that the store can read, and one on the last event, which the job projects to.
 func checkLog(log []sqlitedb.JobEvent) error {
 	id := log[0].JobID
 	for i, event := range log {

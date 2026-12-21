@@ -28,9 +28,9 @@ type EvalJudgedBy int32
 
 const (
 	EvalJudgedBy_EVAL_JUDGED_BY_UNSPECIFIED EvalJudgedBy = 0
-	// EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs the merge gate would
-	// allow, which a verdict judges by when the evals did not both run held-out
-	// tests for the same jobs.
+	// EVAL_JUDGED_BY_MERGE_GATE is the share of eval jobs that the merge gate
+	// would allow. A verdict judges by it when the evals did not both run
+	// held-out tests for the same jobs.
 	EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE EvalJudgedBy = 1
 	// EVAL_JUDGED_BY_HOLDOUT is the share of eval jobs that passed their
 	// held-out tests.
@@ -78,14 +78,14 @@ func (EvalJudgedBy) EnumDescriptor() ([]byte, []int) {
 	return file_jidoka_v1_evals_proto_rawDescGZIP(), []int{0}
 }
 
-// EvalHoldout is what an eval job's held-out tests did: the tests the job it
-// replays added in its merged pull request, which its merge gate run ran on its
-// work with jidoka holdout.
+// EvalHoldout is what an eval job's held-out tests did. The held-out tests are
+// the tests that the replayed job added in its merged pull request. The eval
+// job's merge gate run ran them on its work with jidoka holdout.
 type EvalHoldout int32
 
 const (
-	// EVAL_HOLDOUT_UNSPECIFIED means it ran none: the job it replays added none,
-	// its merge gate run did not get to them, or it is not an eval job.
+	// EVAL_HOLDOUT_UNSPECIFIED means it ran none. Either the job it replays added
+	// none, or its merge gate run did not get to them, or it is not an eval job.
 	EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED EvalHoldout = 0
 	EvalHoldout_EVAL_HOLDOUT_PASSED      EvalHoldout = 1
 	EvalHoldout_EVAL_HOLDOUT_FAILED      EvalHoldout = 2
@@ -142,7 +142,7 @@ type StartEvalRequest struct {
 	// control plane picks them.
 	JobIds []string `protobuf:"bytes,2,rep,name=job_ids,json=jobIds,proto3" json:"job_ids,omitempty"`
 	// candidate_on_disk makes the candidate the control plane's own factory
-	// directory as it is on disk now, with the changes it has not reloaded.
+	// directory as it is on disk now, with the changes that it did not reload.
 	// factory_files must then be empty.
 	CandidateOnDisk bool `protobuf:"varint,3,opt,name=candidate_on_disk,json=candidateOnDisk,proto3" json:"candidate_on_disk,omitempty"`
 	// count is how many past jobs the control plane picks when job_ids is empty:
@@ -282,8 +282,7 @@ type EvalPair struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// original_job_id is the past job.
 	OriginalJobId string `protobuf:"bytes,1,opt,name=original_job_id,json=originalJobId,proto3" json:"original_job_id,omitempty"`
-	// eval_job_id is the eval job.
-	EvalJobId string `protobuf:"bytes,2,opt,name=eval_job_id,json=evalJobId,proto3" json:"eval_job_id,omitempty"`
+	EvalJobId     string `protobuf:"bytes,2,opt,name=eval_job_id,json=evalJobId,proto3" json:"eval_job_id,omitempty"`
 	// trial is which of the job's replays in the eval the eval job is, from 1.
 	Trial         int32 `protobuf:"varint,3,opt,name=trial,proto3" json:"trial,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -594,8 +593,7 @@ func (x *CompareEvalsResponse) GetVerdicts() []*EvalVerdict {
 // EvalSummary is one eval in a comparison, over the jobs compared.
 type EvalSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// name names the eval.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// trials adds up each trial that has an eval job, by trial number.
 	Trials []*EvalTrial `protobuf:"bytes,2,rep,name=trials,proto3" json:"trials,omitempty"`
 	// spend_per_job is the mean cost of the eval jobs that ended and reported
@@ -608,9 +606,10 @@ type EvalSummary struct {
 	// median_run_time is the median run time of the eval jobs that ended. It is
 	// unset when none ran.
 	MedianRunTime *durationpb.Duration `protobuf:"bytes,5,opt,name=median_run_time,json=medianRunTime,proto3" json:"median_run_time,omitempty"`
-	// holdout_job_ids are the jobs compared that at least one of the eval's eval
-	// jobs ran held-out tests for: the tests the job's merged pull request
-	// added, which the eval job's merge gate run ran on its work.
+	// holdout_job_ids are the compared jobs for which at least one of the eval's
+	// eval jobs ran held-out tests. The held-out tests are the tests that the
+	// job's merged pull request added. The eval job's merge gate run ran them on
+	// its work.
 	HoldoutJobIds []string `protobuf:"bytes,6,rep,name=holdout_job_ids,json=holdoutJobIds,proto3" json:"holdout_job_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -911,9 +910,9 @@ func (x *ListEvalsResponse) GetEvals() []*Eval {
 	return nil
 }
 
-// Eval is one eval: its name, who started it and when, how far it got, and
-// each side's totals over the eval jobs that ended: each of them on the
-// candidate's side, and each job they replay once on the live side.
+// Eval is one eval: its name, who started it and when, and how far it got. It
+// also has each side's totals over the eval jobs that ended. The candidate's
+// side counts each of them, and the live side counts each job they replay once.
 type Eval struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name is the candidate snapshot's hash, as StartEval returns it.
@@ -1016,8 +1015,8 @@ func (x *Eval) GetCandidate() *EvalTotals {
 
 // EvalTotals adds up one side of an eval. Run time and spend count only the
 // runs of each job's first turn, until it was first no longer working or
-// waiting, because an eval job never gets the runs PR Steward or a reply would
-// add later.
+// waiting. The reason is that an eval job never gets the runs that PR Steward
+// or a reply would add later.
 type EvalTotals struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// succeeded counts the jobs that are done or have a pull request ready.
@@ -1190,8 +1189,7 @@ func (x *EvalComparison) GetTrial() int32 {
 // count only its first turn, as EvalTotals does.
 type EvalOutcome struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// job_id names the job.
-	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// state is where the job is now. It is JOB_STATE_UNSPECIFIED when the job
 	// was deleted.
 	State JobState `protobuf:"varint,2,opt,name=state,proto3,enum=jidoka.v1.JobState" json:"state,omitempty"`

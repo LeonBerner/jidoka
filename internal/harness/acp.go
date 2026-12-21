@@ -20,53 +20,32 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// acpAdapter is how Jidoka starts an agent of the Agent Client Protocol
-// (ACP): a program that takes JSON-RPC requests on its stdin and answers on
-// its stdout. Through it Jidoka sets the model, approves what the agent asks
-// permission for, and reads the agent's messages, tool calls and usage as
-// typed updates instead of parsing a harness's own stream. An acp agent's file
-// names its program and args; a native harness with an adapter runs through
-// the adapter when it is on PATH.
 type acpAdapter struct {
-	// program is the adapter's program, and args what makes it speak ACP.
 	program string
 	args    []string
 	title   string
-	// harness is the agent's harness, which a usage limit names.
 	harness string
-	// signIn is the program a person signs in to on the runner, as Jidoka
-	// never signs an agent in.
-	signIn string
+	signIn  string
 	// appendsSystem says session/new takes the instructions as
 	// _meta.systemPrompt.append, to add to the harness's own. Otherwise they
 	// go first in the prompt, then the task, as Codex takes them.
 	appendsSystem bool
-	// modelMeta is the _meta key of a usage_update that names the model.
-	modelMeta string
-	// executableEnv names the variable that points the adapter at the
-	// harness's program on PATH, the one the runner was matched for, in place
-	// of the copy the adapter bundles.
+	modelMeta     string
+	// executableEnv points the adapter at the harness's program on PATH, the one the
+	// runner was matched for, in place of the copy the adapter bundles.
 	executableEnv string
-	// claudeOptions are the Claude Agent SDK options session/new sends as
-	// _meta.claudeCode.options.
 	claudeOptions map[string]any
 	// advisorSince is the first version of the adapter that ends a turn whose
 	// agent consulted its advisor. An earlier one fails that turn once the
 	// work is done.
-	advisorSince string
-	// env is what the adapter runs with, on top of the runner's environment.
-	env []string
-	// capabilitiesMeta is the _meta of the client's capabilities, in which
-	// the client asks for updates outside ACP.
+	advisorSince     string
+	env              []string
 	capabilitiesMeta map[string]any
 }
 
-// acpAdapters are the harnesses that can run through ACP, by harness name.
-// Claude Code loads only the runner's own settings, cannot schedule wake-ups
-// and waits on background work as long as the step lets it, as on its
-// command line. Its adapter tells
-// the client about background commands (async_task_* updates) only when the
-// client asks with the asyncTasks capability of JetBrains' AIR extension.
+// The adapter of Claude Code tells the client about background commands
+// (async_task_* updates) only when the client asks. The asyncTasks capability
+// of JetBrains' AIR extension asks.
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
@@ -78,24 +57,12 @@ var acpAdapters = map[string]acpAdapter{
 }
 
 const (
-	acpVersion = 1
-	// acpStderrTail bounds how much of the adapter's stderr a failed turn
-	// shows. The adapter logs every phase of a session there.
-	acpStderrTail = 8 << 10
-	// acpExitWait is how long the adapter has to end its turn once the step
-	// is stopped, and to exit once its stdin closes, before it is killed.
-	acpExitWait = 5 * time.Second
-	// acpAuthRequired is the error code of a request the agent cannot answer
-	// until someone signs it in.
+	acpVersion      = 1
+	acpStderrTail   = 8 << 10
+	acpExitWait     = 5 * time.Second
 	acpAuthRequired = -32000
 )
 
-// runACP runs one turn through the adapter at program, pointed at the
-// harness's own program at executable when that is set. It writes readable
-// lines to stdout, adds the usage the turn reports to usagePath, when set,
-// and returns 0 when the agent ended its turn, or 1. The adapter's stderr
-// shows only when the turn fails. When ctx ends, the agent is asked to cancel
-// its turn and has acpExitWait to stop before it is killed.
 func runACP(ctx context.Context, adapter acpAdapter, program, executable string, turn Request, stdout, stderr io.Writer, usagePath string, prices []runnerv1.Price, meter Meter, now func() time.Time) (int, error) {
 	alive, kill := context.WithCancel(context.WithoutCancel(ctx))
 	defer kill()
@@ -180,24 +147,17 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	return 1, nil
 }
 
-// acpSession is one turn's conversation with an ACP agent. It sends one
-// request at a time and, while it waits for the answer, handles what the
-// agent sends: it approves permission requests, refuses any other request and
-// logs session updates.
 type acpSession struct {
 	adapter acpAdapter
 	// sending guards encoder and turn, since cancel sends from the goroutine
 	// that sees the step end.
 	sending sync.Mutex
 	encoder *json.Encoder
-	// turn is the session whose prompt has been sent, which cancel stops.
 	turn    string
 	receive *json.Decoder
 	lastID  int
 	now     func() time.Time
 	log     *acpLog
-	// refused are the methods the agent asked the client for, quoted, which
-	// a failed turn's error names.
 	refused []string
 }
 
@@ -207,7 +167,6 @@ func (s *acpSession) send(message rpcRequest) error {
 	return s.encoder.Encode(message)
 }
 
-// cancel says whether a turn was going.
 func (s *acpSession) cancel() bool {
 	s.sending.Lock()
 	defer s.sending.Unlock()
@@ -237,7 +196,6 @@ type acpTokens struct {
 	Total       int64 `json:"totalTokens"`
 }
 
-// run returns why the agent stopped.
 func (s *acpSession) run(turn Request) (string, error) {
 	var initialized struct {
 		ProtocolVersion int `json:"protocolVersion"`
@@ -316,8 +274,6 @@ func (s *acpSession) run(turn Request) (string, error) {
 	return answer.StopReason, s.log.write(lines...)
 }
 
-// setModel asks for model on the session's model option, when model is set,
-// and returns the model the session runs and the options it has then.
 func (s *acpSession) setModel(sessionID string, options []acpConfigOption, model string) (string, []acpConfigOption, error) {
 	at := slices.IndexFunc(options, func(option acpConfigOption) bool { return option.Category == "model" })
 	switch {
@@ -335,9 +291,7 @@ func (s *acpSession) setModel(sessionID string, options []acpConfigOption, model
 	return model, options, nil
 }
 
-// setEffort asks for effort on the session's option for how hard the model
-// thinks, when effort is set. The levels depend on the model, so it comes
-// after setModel.
+// The levels depend on the model, so setEffort comes after setModel.
 func (s *acpSession) setEffort(sessionID string, options []acpConfigOption, effort string) error {
 	if effort == "" {
 		return nil
@@ -352,9 +306,8 @@ func (s *acpSession) setEffort(sessionID string, options []acpConfigOption, effo
 	return nil
 }
 
-// setOption returns the session's options after the change, since one option's
-// value can change what another offers. An agent that does not list them
-// leaves them as they were.
+// One option's value can change what another offers, so setOption returns the
+// options after the change.
 func (s *acpSession) setOption(sessionID string, options []acpConfigOption, id, value string) ([]acpConfigOption, error) {
 	var changed struct {
 		ConfigOptions []acpConfigOption `json:"configOptions"`
@@ -369,8 +322,6 @@ func (s *acpSession) setOption(sessionID string, options []acpConfigOption, id, 
 	return changed.ConfigOptions, nil
 }
 
-// rpcRequest is a JSON-RPC 2.0 message Jidoka sends: a request, or the answer
-// to one of the agent's.
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
@@ -380,8 +331,6 @@ type rpcRequest struct {
 	Error   *rpcError       `json:"error,omitempty"`
 }
 
-// rpcMessage is a JSON-RPC 2.0 message the agent sends: the answer to a
-// request, a request of its own, or a notification, which has no id.
 type rpcMessage struct {
 	ID     json.RawMessage `json:"id"`
 	Method string          `json:"method"`
@@ -396,8 +345,6 @@ type rpcError struct {
 	Data    json.RawMessage `json:"data,omitempty"`
 }
 
-// Error is the details the agent gave, when it gave any: the message of an
-// internal error says only that.
 func (e *rpcError) Error() string {
 	var data struct {
 		Details string `json:"details"`
@@ -408,8 +355,6 @@ func (e *rpcError) Error() string {
 	return e.Message
 }
 
-// call sends a request and handles what the agent sends until it answers,
-// then decodes the answer into result, when result is not nil.
 func (s *acpSession) call(method string, params, result any) error {
 	s.lastID++
 	id := strconv.Itoa(s.lastID)
@@ -439,9 +384,8 @@ func (s *acpSession) call(method string, params, result any) error {
 	}
 }
 
-// handle takes a notification or request from the agent. It approves a
-// permission request and refuses any other request, since Jidoka offers the
-// agent no files or terminals of its own.
+// handle refuses every request but a permission request, since Jidoka offers
+// the agent no files or terminals of its own.
 func (s *acpSession) handle(message rpcMessage) error {
 	if len(message.ID) == 0 || string(message.ID) == "null" {
 		var notification struct {
@@ -464,9 +408,9 @@ func (s *acpSession) handle(message rpcMessage) error {
 	return s.send(reply)
 }
 
-// approve picks the option that allows the call once, and allows it always
-// only when the agent offers nothing else: claude-agent-acp saves an always
-// rule to the settings in the workspace, where a commit could pick it up.
+// approve allows a call always only when the agent offers nothing else.
+// claude-agent-acp saves an always rule to the settings in the workspace, where
+// a commit could pick it up.
 func approve(params json.RawMessage) any {
 	var request struct {
 		Options []struct {
@@ -485,66 +429,45 @@ func approve(params json.RawMessage) any {
 	return map[string]any{"outcome": map[string]string{"outcome": "cancelled"}}
 }
 
-// acpUpdate is the update in a session/update notification. Which fields it
-// has depends on its sessionUpdate.
 type acpUpdate struct {
-	SessionUpdate string `json:"sessionUpdate"`
-	// agent_message_chunk
-	MessageID string          `json:"messageId"`
-	Content   json.RawMessage `json:"content"`
-	// tool_call and tool_call_update. Name is the harness's own name for the
-	// tool, which claude-agent-acp adds to ACP's kind.
-	ToolCallID string          `json:"toolCallId"`
-	Name       string          `json:"name"`
-	Title      string          `json:"title"`
-	Kind       string          `json:"kind"`
-	Status     string          `json:"status"`
-	RawInput   json.RawMessage `json:"rawInput"`
-	RawOutput  json.RawMessage `json:"rawOutput"`
-	// usage_update. Cost is what the session has cost so far.
+	SessionUpdate string          `json:"sessionUpdate"`
+	MessageID     string          `json:"messageId"`
+	Content       json.RawMessage `json:"content"`
+	ToolCallID    string          `json:"toolCallId"`
+	Name          string          `json:"name"`
+	Title         string          `json:"title"`
+	Kind          string          `json:"kind"`
+	Status        string          `json:"status"`
+	RawInput      json.RawMessage `json:"rawInput"`
+	RawOutput     json.RawMessage `json:"rawOutput"`
+	// Cost is what the session has cost so far, not what one update added.
 	Cost *struct {
 		Amount   float64 `json:"amount"`
 		Currency string  `json:"currency"`
 	} `json:"cost"`
-	Meta map[string]json.RawMessage `json:"_meta"`
-	// async_task_spawned and async_task_state_update, of a background
-	// command or workflow. Name says what it does.
-	AsyncTaskID string `json:"asyncTaskId"`
-	TaskType    string `json:"taskType"`
-	State       string `json:"state"`
+	Meta        map[string]json.RawMessage `json:"_meta"`
+	AsyncTaskID string                     `json:"asyncTaskId"`
+	TaskType    string                     `json:"taskType"`
+	State       string                     `json:"state"`
 }
 
-// acpLog turns an ACP agent's session updates into readable lines, as a
-// formatter does with a harness's stream, and keeps what the turn reports for
-// its usage.
 type acpLog struct {
-	w io.Writer
-	// said is the agent's last message, which says why a turn that broke off did.
+	w         io.Writer
 	said      string
 	cwd       string
 	modelMeta string
-	// meter is told the session's cost each time a usage_update says it.
-	meter Meter
-	calls *toolLog
-	// open are the tool calls that have not ended, by id.
-	open map[string]*acpToolCall
-	// message is the agent's message so far. It shows when it ends.
+	meter     Meter
+	calls     *toolLog
+	open      map[string]*acpToolCall
 	messageID string
 	message   strings.Builder
-	// cost is what the last usage_update said, and tokens what the prompt's
-	// answer said. model is the session's model, or the one the last
-	// usage_update named.
-	cost   *float64
-	model  string
-	tokens *acpTokens
-	// tasks are the background tasks the agent started, by id, and
-	// taskOrder their ids as they started.
+	cost      *float64
+	model     string
+	tokens    *acpTokens
 	tasks     map[string]*acpTask
 	taskOrder []string
 }
 
-// acpTask is a background task: a command or a workflow that runs on after
-// the call that started it.
 type acpTask struct {
 	kind, name string
 	ended      bool
@@ -553,13 +476,9 @@ type acpTask struct {
 type acpToolCall struct {
 	name, title, kind string
 	shown             bool
-	// output and content are the last raw output and content the call
-	// reported, which only repeats.go reads.
-	output, content json.RawMessage
+	output, content   json.RawMessage
 }
 
-// result is what the call got back, its raw output before its content, or
-// nil when the agent reported neither.
 func (c *acpToolCall) result() any {
 	switch {
 	case c.output != nil:
@@ -614,10 +533,8 @@ func (l *acpLog) update(u acpUpdate) error {
 	return nil
 }
 
-// toolCall shows a call once its input is known, as the input names what it
-// does, or when it ends without one. A call still pending may have only part
-// of its input, under a title that stands in for the one to come, so it
-// shows once it is no longer pending.
+// A call still pending may have only part of its input, under a title that
+// stands in for the one to come. So a call shows once it is no longer pending.
 func (l *acpLog) toolCall(u acpUpdate) error {
 	call, ok := l.open[u.ToolCallID]
 	if !ok {
@@ -671,7 +588,6 @@ func hasInput(raw json.RawMessage) bool {
 	return len(raw) > 0 && !bytes.Equal(raw, []byte("null")) && !bytes.Equal(raw, []byte("{}"))
 }
 
-// title is a call's title with paths in the workspace made relative.
 func (l *acpLog) title(call *acpToolCall) string {
 	if l.cwd == "" {
 		return call.title
@@ -679,7 +595,6 @@ func (l *acpLog) title(call *acpToolCall) string {
 	return strings.ReplaceAll(call.title, l.cwd+"/", "")
 }
 
-// action names a call as the formatters do. A command's title is the command.
 func (l *acpLog) action(call *acpToolCall) string {
 	title := firstLine(l.title(call), 160)
 	switch {
@@ -691,10 +606,8 @@ func (l *acpLog) action(call *acpToolCall) string {
 	return title
 }
 
-// cutOff names the background tasks still running when the turn ended. The
-// adapter holds the end of a turn until the subagents it started end, but not
-// its commands, which stop when the adapter does. A dev server left running
-// is normal, so they are only noted.
+// The adapter holds the end of a turn until its subagents end, but not its
+// commands. A dev server left running is normal, so the commands are only noted.
 func (l *acpLog) cutOff() []string {
 	var lines []string
 	for _, id := range l.taskOrder {
@@ -705,8 +618,6 @@ func (l *acpLog) cutOff() []string {
 	return lines
 }
 
-// summary is the last line of the turn. It says so when the agent reported no
-// cost, which is not a cost of nothing.
 func (l *acpLog) summary(stopReason string, took time.Duration) string {
 	summary := "Finished in " + took.Round(time.Second).String()
 	if stopReason != "end_turn" {
@@ -721,7 +632,6 @@ func (l *acpLog) summary(stopReason string, took time.Duration) string {
 	return summary
 }
 
-// write shows lines after the message they follow.
 func (l *acpLog) write(lines ...string) error {
 	if len(lines) == 0 {
 		return nil
@@ -748,10 +658,8 @@ func (l *acpLog) flush() error {
 	return err
 }
 
-// usage is what the turn reported: the tokens only from the prompt's answer,
-// and the cost only from the last usage_update. A turn whose task was sent
-// and that reported no cost has an unknown cost, with or without tokens, so
-// it never reads as free. A turn that broke off keeps the cost it reported.
+// A turn whose task was sent and that reported no cost has an unknown cost, so
+// it never reads as free.
 func (l *acpLog) usage(sent bool) *Usage {
 	usage := &Usage{Model: l.model, CostUnknown: sent && l.cost == nil}
 	if t := l.tokens; t != nil {
@@ -783,7 +691,6 @@ func (t *tail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// writeTo writes what it kept, from the first whole line.
 func (t *tail) writeTo(w io.Writer) {
 	data := t.data
 	if t.cut {

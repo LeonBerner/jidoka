@@ -8,9 +8,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// withReviewHistory adds to a run's files what the runs of its job before it
-// reported of their reviews, when they reported any. A merge gate run gets it
-// too: its own review still gives the only verdict the merge reads (ADR 0025).
+// A merge gate run gets the review history too: its own review still gives the
+// only verdict the merge reads (ADR 0025).
 func (e *Engine) withReviewHistory(ctx context.Context, files map[string]string, jobID string) (map[string]string, error) {
 	byRun, err := e.Runs.Reviews(ctx, jobID)
 	if err != nil {
@@ -32,10 +31,8 @@ func (e *Engine) withReviewHistory(ctx context.Context, files map[string]string,
 	return files, nil
 }
 
-// reviewHistory joins the reviews of a job's runs, oldest first. A run that
-// resumed from a checkpoint reports a review of the run before it again, with
-// no head, when it marked that review's findings. Those marks go on the review
-// that names its head.
+// A resumed run reports the review of the run before it again, with no head,
+// when it marked that review's findings.
 func reviewHistory(byRun [][]runnerv1.Review) []runnerv1.Review {
 	var history []runnerv1.Review
 	for _, reviews := range byRun {

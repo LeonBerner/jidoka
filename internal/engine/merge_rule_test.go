@@ -15,11 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-// The merge rule through the control plane. Each case runs one job on a fresh
-// engine: its runs end through Complete and its looks go through lookAt, so a
-// hand-off meets the job store, the factory and the live settings as it does
-// in production. The search in internal/ship covers what one look does.
-// .jidoka/verify/merge-rule/SKILL.md states the properties.
+// .jidoka/verify/merge-rule/SKILL.md states the properties that these tests check.
 
 const (
 	mergeRule     = "a merge needs auto-merge, a low-risk gate and passing checks at the head"
@@ -31,8 +27,6 @@ func approved(head string) *runnerv1.Ship {
 	return &runnerv1.Ship{Verdict: ship.Accepted, Head: head, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "judged the diff"}
 }
 
-// toMergeGateRun runs a new job until its merge gate run has a runner. The run
-// before it opened pull request #42 at sha1.
 func toMergeGateRun(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	pull := judgedPull(e)
@@ -173,8 +167,6 @@ func TestMergeRuleOnlyAMergeGateRunHandsAPullRequestOver(t *testing.T) {
 }
 
 func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
-	// How the merge gate run, given sha1, reports the head the forge showed
-	// its merge step.
 	reports := []struct {
 		name string
 		of   func(head string) *runnerv1.Ship

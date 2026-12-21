@@ -25,7 +25,6 @@ test("a runner that stopped answering is removed from the keyboard, and Escape k
   await expect(confirm).toHaveCount(0);
   await expect(remove).toBeFocused();
 
-  // The job on the runner below comes next in the reading order, and opens.
   await focusTo(page, firstJob, 5);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/jobs\/j_running$/);

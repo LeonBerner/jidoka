@@ -17,8 +17,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// checksRepo makes a repository whose main branch has declared as its
-// checks.yaml, or none when declared is empty, with a job branch checked out.
 func checksRepo(t *testing.T, declared string) string {
 	t.Helper()
 	repo := t.TempDir()
@@ -54,7 +52,6 @@ func runChecksIn(t *testing.T, repo, control string, secrets ...string) (Reposit
 	})
 }
 
-// readChecks also fails the test when checks.json is too big for a control file.
 func readChecks(t *testing.T, control string) RepositoryChecks {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join(control, ChecksFile))
@@ -105,7 +102,6 @@ func TestRunChecksStopsACheckAtItsTimeout(t *testing.T) {
 	}
 }
 
-// The runner masks the step's log, but checks.json reaches an agent as it is.
 func TestChecksFileMasksSecretsAndKeepsTheEnd(t *testing.T) {
 	const secret = "hunter2-hunter2"
 	token := "ghp_" + strings.Repeat("a", 36)
@@ -124,7 +120,6 @@ func TestChecksFileMasksSecretsAndKeepsTheEnd(t *testing.T) {
 	}
 }
 
-// Escapes make JSON up to six times as long as the output it holds.
 func TestChecksFileFitsAControlFile(t *testing.T) {
 	checks := RepositoryChecks{Head: "abc"}
 	for range maxRepositoryChecks / 2 {

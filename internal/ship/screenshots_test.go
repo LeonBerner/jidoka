@@ -57,8 +57,6 @@ func addScreenshots(t *testing.T, workspace, control string, log io.Writer) stri
 	})
 }
 
-// The screenshots' ref is no branch and holds nothing else, and the workspace's
-// change stays as it was.
 func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	body := addScreenshots(t, workspace, control, io.Discard)
@@ -109,8 +107,6 @@ func TestScreenshotsReplaceTheOnesAnEarlierRunPushed(t *testing.T) {
 	}
 }
 
-// The reason never names the control directory or the remote, which only the
-// step log sees.
 func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 	for _, test := range []struct {
 		name  string
@@ -248,7 +244,6 @@ func TestAPullRequestPairsEachScreenBeforeAndAfter(t *testing.T) {
 	}
 }
 
-// A "before" that cannot be shown leaves its screen with the "after" alone.
 func TestABeforeThatCannotBeShownSaysWhy(t *testing.T) {
 	for name, test := range map[string]struct {
 		setup func(control string)
@@ -278,8 +273,6 @@ func TestABeforeThatCannotBeShownSaysWhy(t *testing.T) {
 	}
 }
 
-// A later run starts where the branch already holds the change, so it keeps
-// the "before" an earlier run took of a screen by the same name.
 func TestALaterRunKeepsTheBeforeOfAnEarlierOne(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, pairedRoute, pairedFiles...)
 	addScreenshots(t, workspace, control, io.Discard)

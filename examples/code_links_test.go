@@ -9,14 +9,11 @@ import (
 	"testing"
 )
 
-// docLink matches a link from code to a doc: a GitHub URL into the repository,
-// the docs base URL that the server and the web app join a page to, or a path
-// from the repository root.
+// docLink matches a link from code to a doc. The link is a GitHub URL into the
+// repository, or a path from the repository root. It can also be the docs base
+// URL that the server and the web app join a page to.
 var docLink = regexp.MustCompile(`blob/main/([\w./-]+\.md)(#[\w-]+)?|\$\{docs\}([\w./-]+\.md)(#[\w-]+)?|docs \+ "([\w./-]+\.md)(#[\w-]+)?"|\b(docs/[\w./-]+\.md)(#[\w-]+)?`)
 
-// TestDocLinksFromCodeResolve checks each link from code, config and scripts
-// to a doc. The web app and the server send people to these pages, so a moved
-// page or a renamed heading must take its links with it.
 func TestDocLinksFromCodeResolve(t *testing.T) {
 	root := repoRoot(t)
 	out, err := exec.Command("git", "-C", root, "ls-files").Output()
@@ -67,9 +64,7 @@ func TestDocLinksFromCodeResolve(t *testing.T) {
 	}
 }
 
-// linksFromCode reports whether name is code, config or a script whose doc
-// links point at real pages. Markdown has its own test. The archtest files and
-// most tests name pages that do not exist on purpose.
+// The archtest files and most tests name pages that do not exist on purpose.
 func linksFromCode(name string) bool {
 	switch {
 	case strings.HasSuffix(name, ".md"), name == "CHANGELOG.md":

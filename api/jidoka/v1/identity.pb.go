@@ -140,7 +140,6 @@ func (UserRole) EnumDescriptor() ([]byte, []int) {
 	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{1}
 }
 
-// GetAuthStatusRequest has no fields.
 type GetAuthStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -189,9 +188,9 @@ type GetAuthStatusResponse struct {
 	// proxy_refusal says why the control plane does not sign in the person the
 	// proxy in front named, such as someone who is not a member. It is empty
 	// when the proxy named nobody, or a member it signed in. While the proxy
-	// names a person, the control plane signs in that person or nobody, so
-	// another way in helps only by changing the members, as accepting an invite
-	// with GitHub does.
+	// names a person, the control plane signs in that person or nobody. So
+	// another way in helps only when it changes the members, as accepting an
+	// invite with GitHub does.
 	ProxyRefusal  string `protobuf:"bytes,3,opt,name=proxy_refusal,json=proxyRefusal,proto3" json:"proxy_refusal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -342,7 +341,6 @@ func (x *SignInResponse) GetTokenName() string {
 	return ""
 }
 
-// SignOutRequest has no fields.
 type SignOutRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -379,7 +377,6 @@ func (*SignOutRequest) Descriptor() ([]byte, []int) {
 	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{4}
 }
 
-// SignOutResponse has no fields.
 type SignOutResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -416,7 +413,6 @@ func (*SignOutResponse) Descriptor() ([]byte, []int) {
 	return file_jidoka_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
-// GetMeRequest has no fields.
 type GetMeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -724,7 +720,6 @@ func (x *ForgeAccount) GetLogin() string {
 	return ""
 }
 
-// ListMySessionsRequest has no fields.
 type ListMySessionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

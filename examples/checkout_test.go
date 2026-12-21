@@ -43,8 +43,6 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool, env ...st
 		t.Fatal(err)
 	}
 
-	// Fake git that records git switch calls, with the start point when there
-	// is one, and has every commit asked about.
 	gitScript := "#!/bin/sh\n" +
 		"if [ \"$1\" = switch ] && [ \"$2\" = -c ]; then\n" +
 		"  echo \"$3 $4\" > \"" + branchFile + "\"\n" +
@@ -127,9 +125,6 @@ func TestCheckoutBranchesFromTheJobsBaseCommit(t *testing.T) {
 	}
 }
 
-// jidoka checkout ends an eval job's clone at its base commit, with its base
-// branch there, so the script fetches no later tip of that branch. The fake
-// git fails every fetch.
 func TestAnEvalJobFetchesNoBaseBranch(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_BASE_SHA="+sha, "JIDOKA_BASE_BRANCH=release")
@@ -152,8 +147,6 @@ func TestAMergeGateRunChecksOutThePullRequestsHead(t *testing.T) {
 	}
 }
 
-// The shipped factory reaches the forge only through jidoka, so it works on
-// any forge. A user's own factory may still call gh on GitHub.
 func TestTheShippedFactoryNeverCallsGH(t *testing.T) {
 	gh := regexp.MustCompile(`\bgh\b`)
 	err := filepath.WalkDir("factory", func(path string, entry fs.DirEntry, err error) error {

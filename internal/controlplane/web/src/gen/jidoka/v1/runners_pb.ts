@@ -16,8 +16,6 @@ export const file_jidoka_v1_runners: GenFile = /*@__PURE__*/
   fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCJdChNMaXN0UnVubmVyc1Jlc3BvbnNlEiIKB3J1bm5lcnMYASADKAsyES5qaWRva2EudjEuUnVubmVyEiIKBXF1ZXVlGAIgASgLMhMuamlkb2thLnYxLlJ1blF1ZXVlIvoBCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2ISJwoJaXNvbGF0aW9uGAkgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbhITCgtoaWRkZW5fam9icxgKIAEoBSK1AgoJUnVubmVySm9iEg4KBnJ1bl9pZBgBIAEoCRIOCgZqb2JfaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSLgoKc3RhcnRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEc3RlcBgFIAEoCRIzCg9zdGVwX3N0YXJ0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFjdGlvbhgHIAEoCRIQCghwaXBlbGluZRgIIAEoCRIPCgdoYXJuZXNzGAkgASgJEg0KBW1vZGVsGAogASgJEg4KBmVmZm9ydBgMIAEoCRIPCgdhZHZpc29yGA0gASgJEiMKBmFnZW50cxgLIAMoCzITLmppZG9rYS52MS5BZ2VudFJlZiJZCghBZ2VudFJlZhIMCgRuYW1lGAEgASgJEg8KB2hhcm5lc3MYAiABKAkSDQoFbW9kZWwYAyABKAkSDgoGZWZmb3J0GAQgASgJEg8KB2Fkdmlzb3IYBSABKAkiegoIUnVuUXVldWUSDwoHd2FpdGluZxgBIAEoBRI0ChBvbGRlc3RfcXVldWVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgdibG9ja2VkGAMgAygLMhYuamlkb2thLnYxLkJsb2NrZWRSdW5zImoKC0Jsb2NrZWRSdW5zEhEKCWhhcm5lc3NlcxgBIAMoCRIOCgZsYWJlbHMYAiADKAkSDwoHd2FpdGluZxgDIAEoBRInCglpc29sYXRpb24YBCABKA4yFC5qaWRva2EudjEuSXNvbGF0aW9uIiMKE1JlbW92ZVJ1bm5lclJlcXVlc3QSDAoEbmFtZRgBIAEoCSIWChRSZW1vdmVSdW5uZXJSZXNwb25zZSqXAQoJSXNvbGF0aW9uEhkKFUlTT0xBVElPTl9VTlNQRUNJRklFRBAAEhIKDklTT0xBVElPTl9OT05FEAESFQoRSVNPTEFUSU9OX1BST0NFU1MQAhIXChNJU09MQVRJT05fQ09OVEFJTkVSEAMSFAoQSVNPTEFUSU9OX0dWSVNPUhAEEhUKEUlTT0xBVElPTl9NSUNST1ZNEAUyxQEKDVJ1bm5lclNlcnZpY2USWQoLTGlzdFJ1bm5lcnMSHS5qaWRva2EudjEuTGlzdFJ1bm5lcnNSZXF1ZXN0Gh4uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVzcG9uc2UiC5ACAYi1GAKYtRgDElkKDFJlbW92ZVJ1bm5lchIeLmppZG9rYS52MS5SZW1vdmVSdW5uZXJSZXF1ZXN0Gh8uamlkb2thLnYxLlJlbW92ZVJ1bm5lclJlc3BvbnNlIgiItRgEmLUYAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
- * ListRunnersRequest has no fields.
- *
  * @generated from message jidoka.v1.ListRunnersRequest
  */
 export type ListRunnersRequest = Message<"jidoka.v1.ListRunnersRequest"> & {
@@ -44,7 +42,7 @@ export type ListRunnersResponse = Message<"jidoka.v1.ListRunnersResponse"> & {
   runners: Runner[];
 
   /**
-   * queue is the runs no runner has taken yet.
+   * queue is the runs that no runner took yet.
    *
    * @generated from field: jidoka.v1.RunQueue queue = 2;
    */
@@ -99,7 +97,7 @@ export type Runner = Message<"jidoka.v1.Runner"> & {
   labels: string[];
 
   /**
-   * probed is true when the runner looked up its harnesses, so a list with no
+   * probed is true when the runner looked up its harnesses. Then a list with no
    * agent harness means it has none, not that it did not say.
    *
    * @generated from field: bool probed = 5;
@@ -115,7 +113,7 @@ export type Runner = Message<"jidoka.v1.Runner"> & {
 
   /**
    * last_contact is when the runner last asked for work or sent a heartbeat. A
-   * runner that has not made contact for 90 seconds is offline.
+   * runner that made no contact for 90 seconds is offline.
    *
    * @generated from field: google.protobuf.Timestamp last_contact = 7;
    */
@@ -153,15 +151,13 @@ export const RunnerSchema: GenMessage<Runner> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runners, 2);
 
 /**
- * RunnerJob is one run a runner is doing, with the step it is on and the last
+ * RunnerJob is one run that a runner holds, with the step it is on and the last
  * action that step's agent named.
  *
  * @generated from message jidoka.v1.RunnerJob
  */
 export type RunnerJob = Message<"jidoka.v1.RunnerJob"> & {
   /**
-   * run_id identifies the run.
-   *
    * @generated from field: string run_id = 1;
    */
   runId: string;
@@ -181,8 +177,6 @@ export type RunnerJob = Message<"jidoka.v1.RunnerJob"> & {
   title: string;
 
   /**
-   * started_at is when the run started.
-   *
    * @generated from field: google.protobuf.Timestamp started_at = 4;
    */
   startedAt?: Timestamp | undefined;
@@ -315,7 +309,7 @@ export const AgentRefSchema: GenMessage<AgentRef> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runners, 4);
 
 /**
- * RunQueue is the runs no runner has taken yet.
+ * RunQueue is the runs that no runner took yet.
  *
  * @generated from message jidoka.v1.RunQueue
  */

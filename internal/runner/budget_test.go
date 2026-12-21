@@ -11,16 +11,12 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
-// spend is a step that reports spending tokens tokens and usd dollars, as
-// jidoka agent would.
 func spend(tokens int, usd string) string {
 	return `printf '{"tokens":` + strconv.Itoa(tokens) + `,"cost":` + usd + `}' > "$JIDOKA_DIR/usage.json"`
 }
 
 func tokensBudget(tokens int64) *runnerv1.Budget { return &runnerv1.Budget{Tokens: &tokens} }
 
-// A step that spends past its own budget fails the run there, even though its
-// command succeeded, and the run keeps a checkpoint to carry on from.
 func TestAStepPastItsBudgetFailsTheRunWithACheckpoint(t *testing.T) {
 	bare := initBareRemote(t)
 	request := stepsRequest(
@@ -44,8 +40,6 @@ func TestAStepPastItsBudgetFailsTheRunWithACheckpoint(t *testing.T) {
 	}
 }
 
-// The run's budget holds across its steps: the step that takes the run past
-// it fails, though each step alone is within its own.
 func TestTheStepThatTakesTheRunPastItsBudgetFailsIt(t *testing.T) {
 	usd := 1.0
 	request := stepsRequest(
@@ -68,8 +62,6 @@ func TestARunWithinItsBudgetIsUntouched(t *testing.T) {
 	}
 }
 
-// A step is told the smaller of its own budget and what the run has left, and
-// a step with neither is told nothing, whatever the runner's environment says.
 func TestJidokaBudgetIsTheSmallerOfTheTwoCaps(t *testing.T) {
 	const record = `echo "$JIDOKA_BUDGET" >> "$JIDOKA_DIR/../seen"; `
 	request := stepsRequest(

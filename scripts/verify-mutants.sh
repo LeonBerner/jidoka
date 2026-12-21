@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
-# Runs each formal check, then shows that it fails on a deliberately broken
-# version of what it checks. A mutant is a patch in
-# .jidoka/verify/<check>/mutants/*.patch whose header, before the diff, has two
-# lines:
+# A mutant is a patch in .jidoka/verify/<check>/mutants/*.patch whose header,
+# before the diff, has two lines:
 #
 #   Breaks: what the patch breaks, in the code's own terms.
 #   Expect: text the check's output must contain when it fails.
 #
-# The script checks out the tracked files as they are now into a temporary
-# worktree. There it runs each check's command from its SKILL.md, which must
-# pass, then applies each mutant in turn, runs the command again and resets the
-# worktree. A mutant is caught when the command fails and prints the expected
-# text, so a patch that only breaks the build proves nothing. Name checks to run
-# only theirs.
+# A mutant is caught only when the command fails and prints the expected text,
+# so a patch that only breaks the build proves nothing.
 
 set -euo pipefail
 
@@ -26,7 +20,6 @@ if [[ ${#checks[@]} -eq 0 ]]; then
   done
 fi
 
-# The tracked files as they are in the working tree, staged or not.
 snapshot=$(git stash create)
 snapshot=${snapshot:-HEAD}
 
@@ -38,7 +31,6 @@ cleanup() {
 trap cleanup EXIT
 git worktree add --quiet --detach "$work/tree" "$snapshot"
 
-# run runs a check's command in the worktree, with its output in $work/out.
 run() {
   (cd "$work/tree" && bash -c "$1") >"$work/out" 2>&1
 }

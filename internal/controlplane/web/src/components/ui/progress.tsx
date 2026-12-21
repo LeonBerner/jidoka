@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
 
-// valueText is what a screen reader hears instead of the bare numbers.
 export function Progress({ value, max, label, valueText, className = "" }: { value: number; max: number; label?: string; valueText?: string; className?: string }) {
   const done = Math.max(0, Math.min(value, max));
   return <div

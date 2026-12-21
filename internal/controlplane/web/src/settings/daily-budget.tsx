@@ -7,7 +7,6 @@ import { ProjectSource, type Project } from "@/gen/jidoka/v1/setup_pb";
 import { budgetFields, readOptionalBudget, type BudgetInit } from "../budget";
 import { budgetAmount } from "../job/over-budget";
 
-// dailyBudgetLine says what a daily budget lets a day's runs spend.
 export function dailyBudgetLine(budget?: Budget): string {
   const units = [
     budget?.tokens !== undefined && budgetAmount("tokens", Number(budget.tokens)),
@@ -16,9 +15,7 @@ export function dailyBudgetLine(budget?: Budget): string {
   return units.length ? `${units.join(" and ")} a day` : "No daily budget";
 }
 
-// A project's daily budget caps what all its runs spend in a UTC day. The
-// fields show the saved budget until someone types, and again once it is
-// saved. config.yaml's projects are changed there.
+// A project's daily budget caps what all its runs spend in a UTC day.
 export function ProjectDailyBudget({ project, busy, saving, onSave }: { project: Project; busy: boolean; saving: boolean; onSave: (repository: string, budget?: BudgetInit) => Promise<boolean> }) {
   const saved = budgetFields(project.dailyBudget);
   const [draft, setDraft] = useState<{ tokens: string; usd: string } | null>(null);

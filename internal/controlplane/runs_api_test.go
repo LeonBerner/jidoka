@@ -86,8 +86,6 @@ func TestGetRunOutputDecodesOutputByStepAndFollowsTheCursor(t *testing.T) {
 		t.Fatalf("tail = %v", tail)
 	}
 
-	// A page of at most max_bytes ends where the next one starts, so the pages
-	// together are the whole output.
 	first, err := f.getRunOutput(t, &jidokav1.GetRunOutputRequest{RunId: run.RunID, MaxBytes: 30})
 	if err != nil || !first.HasMore || first.Output == "" || first.NextCursor >= 6 {
 		t.Fatalf("first page = %v, err = %v", first, err)
@@ -98,8 +96,6 @@ func TestGetRunOutputDecodesOutputByStepAndFollowsTheCursor(t *testing.T) {
 	}
 }
 
-// One piece of output longer than a page is cut to fit, without splitting a
-// character, and says so.
 func TestGetRunOutputCutsAPieceLongerThanAPage(t *testing.T) {
 	f := newFixture(t)
 	run := f.queueRun(t)

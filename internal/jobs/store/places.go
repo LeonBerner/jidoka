@@ -16,25 +16,18 @@ func (c ProjectCaps) Of(repo string) (int, bool) {
 	return limit, ok
 }
 
-// PlaceWait is a project cap a job waits for: the job holds none of its
-// project's places, and the project's jobs hold Held of them, as many as its
-// Cap or more.
 type PlaceWait struct {
 	Repo string
 	Cap  int
 	Held int
 }
 
-// WaitsForPlace is the project cap job waits for under caps, as a claim would
-// count the places now. It is nil when the job holds a place, or its project
-// has no cap or a free place.
 func (s *Store) WaitsForPlace(ctx context.Context, job Job, caps ProjectCaps) (*PlaceWait, error) {
 	return waitsForPlace(job, caps, func() (int64, error) { return s.pool.CountPlaces(ctx, job.Repo) })
 }
 
-// waitsForPlace is the one test of whether job waits for a place, which a claim
-// and WaitsForPlace share. held counts the places its project's jobs hold, and
-// is called only for a job that holds none of a project with a cap.
+// waitsForPlace is the one test of whether a job waits for a place, which a
+// claim and WaitsForPlace share.
 func waitsForPlace(job Job, caps ProjectCaps, held func() (int64, error)) (*PlaceWait, error) {
 	limit, capped := caps.Of(job.Repo)
 	if job.HoldsPlace || !capped {
@@ -51,11 +44,8 @@ type projectFull struct{ job, repo string }
 
 func (p projectFull) Error() string { return "every place of " + p.repo + " is held" }
 
-// makeRoom checks, inside a claim, that job may take one of its project's
-// places, when it holds none and its project has a cap. It takes the lock on
-// the project's places first, which the claim holds until it commits, so two
-// claims never both take the last place. It returns projectFull when the
-// project's jobs hold every place.
+// makeRoom takes the lock on the project's places first, which the claim holds
+// until it commits, so two claims never both take the last place.
 func makeRoom(ctx context.Context, tx transaction, job Job, caps ProjectCaps) error {
 	wait, err := waitsForPlace(job, caps, func() (int64, error) {
 		if err := tx.LockPlaces(ctx, job.Repo); err != nil {

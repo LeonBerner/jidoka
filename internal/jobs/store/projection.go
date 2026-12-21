@@ -11,18 +11,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// A job's event log is the source of truth for what the board, the job page and the
-// stats read: the `jobs` table and `human_touches`. Each event carries the job it left,
-// as a snapshot, and the projection of a job is the snapshot of its last event. Retention
-// empties the snapshots of a job's older events (retention.go), since none is read again. The store
-// takes a snapshot by reading the row and its touches back inside the transaction that
-// appended the event, after every write for it, so a snapshot is the live state by
-// construction and no field-by-field mapping can drift. Decide is not replayed, so a later
-// change to it cannot rewrite what a job went through.
+// The projection of a job is the snapshot of its last event. The store reads the row back
+// inside the transaction that appended the event, so a snapshot is the live state by
+// construction. Decide is not replayed, so a later change to it cannot rewrite what a job went
+// through.
 
-// snapshot is a job as an event left it: its row, without the seq the table numbers its
-// rows with, and its human touches in a fixed order. It is the jobs store's storage, not
-// part of the public event contract in api/events/v1.
+// snapshot is the jobs store's storage, not part of the public event contract in
+// api/events/v1.
 type snapshot struct {
 	Job     sqlitedb.Job          `json:"job"`
 	Touches []sqlitedb.HumanTouch `json:"touches"`
@@ -30,7 +25,6 @@ type snapshot struct {
 
 var errNoSnapshot = errors.New("its newest event has no snapshot, so its log predates projections")
 
-// takeSnapshot returns ErrNotFound when the job has no row.
 func takeSnapshot(ctx context.Context, q queries, jobID string) (string, error) {
 	snap, err := readSnapshot(ctx, q, jobID)
 	if err != nil {
@@ -75,8 +69,6 @@ func decodeSnapshot(raw string) (snapshot, error) {
 	return snap, nil
 }
 
-// project is the job a log leaves: the snapshot of its last event. It returns
-// errNoSnapshot when that event has none. A log with no event projects to nothing.
 func project(events []sqlitedb.JobEvent) (snapshot, error) {
 	if len(events) == 0 {
 		return snapshot{}, errors.New("a job with no events has no projection")
@@ -93,20 +85,13 @@ func project(events []sqlitedb.JobEvent) (snapshot, error) {
 }
 
 type Rebuilt struct {
-	// Jobs is how many jobs have events.
-	Jobs int
-	// Changed is how many of them had a row or touches that differed from their log, and
-	// were written to match it.
+	Jobs    int
 	Changed int
-	// Skipped is how many were left alone, because their log predates projections.
 	Skipped int
 }
 
-// RebuildProjections makes every job's row and human touches match its event log. A job
-// that has no row gets one. A job whose log predates projections is left alone and
-// counted. It changes nothing a second run would change again, and it is safe while the
-// control plane runs: each job is rebuilt in a transaction that holds its row, as every
-// append does.
+// RebuildProjections is safe while the control plane runs: each job is rebuilt in a
+// transaction that holds its row, as every append does.
 func (s *Store) RebuildProjections(ctx context.Context) (Rebuilt, error) {
 	ids, err := s.pool.ListJobsWithEvents(ctx)
 	if err != nil {
