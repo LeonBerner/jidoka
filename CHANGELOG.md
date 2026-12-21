@@ -2,6 +2,13 @@
 
 Every release of Jidoka, newest first. Release-please writes each section from the Conventional Commit titles of the pull requests merged since the last release.
 
+## [0.8.1](https://github.com/LeonBerner/jidoka/compare/v0.8.0...v0.8.1) (2026-12-21)
+
+
+### Fixes
+
+* **runner:** sign the result of a container run ([#579](https://github.com/LeonBerner/jidoka/issues/579)) ([6104d3d](https://github.com/LeonBerner/jidoka/commit/6104d3dd45e2c156a13e6164a5f11e390310402b))
+
 ## [0.8.0](https://github.com/LeonBerner/jidoka/compare/v0.7.0...v0.8.0) (2026-12-21)
 
 

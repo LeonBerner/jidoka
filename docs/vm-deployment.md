@@ -11,11 +11,11 @@ webhooks.
 To keep the configuration in git, make `/home/jidoka` a checkout of your repository before you
 run the script. `jidoka init` keeps files that exist.
 
-1. As root, on Ubuntu or Debian, run the setup script. Replace `v0.8.0` with the published release tag that you want:<!-- x-release-please-version -->
+1. As root, on Ubuntu or Debian, run the setup script. Replace `v0.8.1` with the published release tag that you want:<!-- x-release-please-version -->
 
    <!-- x-release-please-start-version -->
    ```sh
-   JIDOKA_VERSION=v0.8.0 bash scripts/setup-vm.sh
+   JIDOKA_VERSION=v0.8.1 bash scripts/setup-vm.sh
    ```
    <!-- x-release-please-end -->
 
