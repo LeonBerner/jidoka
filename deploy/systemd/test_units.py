@@ -72,6 +72,17 @@ class SystemdUnitTests(unittest.TestCase):
         self.assertRegex(script, r"apt-get install -y [^\n]*\bbubblewrap\b")
         self.assertIn("jidoka init --sandbox", script)
 
+    def test_a_stop_reaches_the_runner_alone_and_gives_it_time(self):
+        runner = service("jidoka-runner.service")
+        self.assertEqual(runner["KillMode"], "mixed")
+        timeout = re.fullmatch(r"(\d+)s", runner["TimeoutStopSec"])
+        self.assertIsNotNone(timeout, runner["TimeoutStopSec"])
+        source = (ROOT / "internal" / "runner" / "runner.go").read_text(encoding="utf-8")
+        grace = re.search(r"(?m)^\s*stopGrace\s*=\s*(\d+) \* time\.Second$", source)
+        self.assertIsNotNone(grace, "stopGrace in internal/runner/runner.go")
+        # Each step gets its stop grace, and then the runner kills and checks what is left.
+        self.assertGreaterEqual(int(timeout.group(1)), 10 * int(grace.group(1)))
+
 
 if __name__ == "__main__":
     unittest.main()

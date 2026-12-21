@@ -162,6 +162,12 @@ process and keeps the run's event log. Every runner kind uses it.
   (`local_step_user_linux_test.go` in `internal/agentrunner`).
 - A timeout or a cancel stops the whole process tree of the step: SIGTERM, then a kill after
   `stopGrace`.
+- The runner reads the process table without a child process: `/proc` on Linux and the
+  `kern.proc.all` sysctl on macOS. A signal to the runner's process group or cgroup therefore
+  cannot stop the scan (`TestCleanupSurvivesSIGTERMToTheRunnersGroup`). The owner scan needs
+  `ps`, so it runs in a process group of its own, and once more when a signal stops it.
+- When a scan fails, the runner still kills the step's group and all that the other scan found.
+  The cleanup then reports the failed scan, and the run fails, not cancelled.
 - With `Workspace.Owners` set, the owner marker of a step is on disk before the step starts. A
   step whose marker the runner cannot record never starts.
 - `OwnerRecord.Stop` finds what a crashed runner left by the owner markers alone, never by a run
