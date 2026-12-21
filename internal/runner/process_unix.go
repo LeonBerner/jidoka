@@ -26,14 +26,6 @@ func configureProcess(cmd *exec.Cmd, user *syscall.Credential) {
 // on the machine when they share its CPUs. Without contention it changes nothing.
 const stepNiceness = 10
 
-// SysProcAttr has no field for the niceness, so it is set just after the start.
-func lowerPriority(process *os.Process) error {
-	if err := syscall.Setpriority(syscall.PRIO_PGRP, process.Pid, stepNiceness); err != nil {
-		return fmt.Errorf("set niceness %d: %w", stepNiceness, err)
-	}
-	return nil
-}
-
 func terminateProcessTree(process *os.Process, owner processOwner) error {
 	if process == nil {
 		return nil

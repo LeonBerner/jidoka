@@ -175,9 +175,10 @@ process and keeps the run's event log. Every runner kind uses it.
   macOS hides the environment of the shell of a step (`local_recover_test.go` in
   `internal/agentrunner`).
 - A step and everything that it starts run at niceness 10 (`stepNiceness`), so steps cannot
-  starve the control plane of CPU. A failure to lower the niceness is a
-  `process.priority_unchanged` event, never a failed run
-  (`TestAStepAndWhatItStartsRunAtALowerPriority`).
+  starve the control plane of CPU. On Linux the runner sets it just after the start. A failure
+  to lower it is a `process.priority_unchanged` event, never a failed run. On macOS a niceness
+  set during the exec of the step is lost, so the step starts through `/usr/bin/nice`
+  (`priority_darwin.go`, `TestAStepAndWhatItStartsRunAtALowerPriority`).
 - The `TraceParent` of a step becomes its `TRACEPARENT`. A step without one gets none, even when
   the base environment has one (`TestAStepGetsItsTraceParentAndReportsWhenItStarted`).
 - A step that fails or times out after `checkout` saves a checkpoint, except in a merge gate run
