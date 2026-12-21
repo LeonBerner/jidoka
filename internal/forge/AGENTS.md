@@ -48,6 +48,12 @@ adapters.
 - `DeleteBranch` deletes only the branch of a merged pull request, and only once. It leaves a
   fork's branch alone (contract case `DeleteBranchDeletesOnlyTheBranchOfAMergedPullRequest`). On
   GitHub it leaves the branch to a repository that deletes branches on a merge.
+- A host can merge a pull request and lose the answer. So callers merge through `forge.PullOn`,
+  never through an adapter. After an error that can pass, `Pull.Merge` reads the pull request
+  again. A pull request merged at the head that it was given is no error. One in the merge queue
+  at that head returns `Queued`
+  (`TestMergeReadsThePullRequestBackOnlyAfterAnErrorThatCanPass`, contract case
+  `MergeReadsThePullRequestBackWhenTheAnswerIsLost`).
 - `PullDiff` returns the whole diff or an error, never a diff that is cut short. Both adapters
   read at most 8 MiB. A diff over that size leaves the pull request open for a person
   (`TestPullDiffOverTheLimitIsAPermanentError`, `TestPullDiffReadsThePullRequestsDiffWhole`).

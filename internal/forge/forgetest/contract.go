@@ -37,6 +37,9 @@ type Host interface {
 	RenameAccount(id, login string)
 	SetPermission(id string, permission forge.Permission)
 	RefuseBranchDeletion(refusal string)
+	// FailMerge makes a merge of the pull request fail with a 502. With lands,
+	// the merge lands first, as when a gateway loses the answer.
+	FailMerge(number int, lands bool)
 	// FailLookups makes every lookup fail from now on, as a forge's gateway does.
 	FailLookups()
 
@@ -81,6 +84,7 @@ var cases = []struct {
 	{"CloseFailsWhenTheBranchCannotBeDeleted", closeRefused},
 	{"MergeWithNoQueueMergesAndNamesTheMergeCommit", mergeWithNoQueue},
 	{"DeleteBranchDeletesOnlyTheBranchOfAMergedPullRequest", deleteBranch},
+	{"MergeReadsThePullRequestBackWhenTheAnswerIsLost", mergeAnswerLost},
 	{"ParentsAndOnBaseReadTheRepositorysCommits", parentsAndOnBase},
 	{"BlobsAndFileReadTheRepositorysCommits", blobsAndFile},
 	{"BranchExistsFindsOnlyABranchWithThatName", branchExists},
@@ -226,6 +230,39 @@ func requiredChecks(t *testing.T, h Host) {
 	h.FailLookups()
 	if required, err := h.Forge().RequiredChecks(ctx, repo, number); err == nil {
 		t.Fatalf("RequiredChecks while the forge fails = %+v, want an error", required)
+	}
+}
+
+func mergeAnswerLost(t *testing.T, h Host) {
+	remote, work := newRemote(t)
+	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
+	heads := map[string]string{}
+	for _, branch := range []string{"jidoka/j_1", "jidoka/j_2"} {
+		Git(t, work, "switch", "--quiet", "-c", branch, "main")
+		Git(t, work, "commit", "--quiet", "--allow-empty", "-m", branch)
+		heads[branch] = Git(t, work, "rev-parse", "HEAD")
+	}
+	Git(t, work, "push", "--quiet", remote, "main", "jidoka/j_1", "jidoka/j_2")
+	h.SetRemote(remote)
+	ctx, repo := t.Context(), h.Repo()
+
+	landed := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	h.FailMerge(landed, true)
+	merged, err := forge.PullOn(h.Forge(), repo, landed).Merge(ctx, heads["jidoka/j_1"])
+	if err != nil || merged.Queued || merged.MergeSHA == "" {
+		t.Fatalf("Merge of a merge that landed = %+v, %v; want its merge commit and no error", merged, err)
+	}
+	if found, err := h.Forge().PullRequest(ctx, repo, landed); err != nil || found.State != forge.PRMerged || found.MergeSHA != merged.MergeSHA {
+		t.Fatalf("PullRequest after Merge = %+v, %v; want merged with merge commit %q", found, err, merged.MergeSHA)
+	}
+
+	open := h.AddPull("jidoka/j_2", forge.PROpen, false)
+	h.FailMerge(open, false)
+	if merged, err := forge.PullOn(h.Forge(), repo, open).Merge(ctx, heads["jidoka/j_2"]); !forge.IsTransient(err) || merged != (forge.MergeResult{}) {
+		t.Fatalf("Merge of a merge that did not land = %+v, %v (%s); want the transient error", merged, err, forge.KindOf(err))
+	}
+	if found, err := h.Forge().PullRequest(ctx, repo, open); err != nil || found.State != forge.PROpen {
+		t.Fatalf("PullRequest after a failed Merge = %+v, %v; want open", found, err)
 	}
 }
 

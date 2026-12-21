@@ -177,6 +177,9 @@ agents and runners all reach Jidoka through it.
   request with commits pushed since the judged head.
 - `MergePullRequest` signals `orchestrator.Merged`. The job's workflow ends the job when it sees
   the merge.
+- A request that ends early does not cut off the merge or the `Merged` signal. A merge whose
+  answer the forge lost is still a merge from Jidoka
+  (`TestAMergeWhoseAnswerIsLostIsStillAMergeFromJidoka`).
 
 ### Telemetry and metrics
 

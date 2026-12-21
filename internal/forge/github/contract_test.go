@@ -151,6 +151,10 @@ func (h *host) RefuseBranchDeletion(refusal string) {
 	h.github.FailOn("git/refs/heads", "gh: "+refusal+" (HTTP 403)")
 }
 
+func (h *host) FailMerge(number int, lands bool) {
+	h.github.FailMerge(number, "gh: Bad Gateway (HTTP 502)", lands)
+}
+
 func (h *host) FailLookups() { h.github.Fail("gh: Bad Gateway (HTTP 502)") }
 
 func (h *host) Closed() (closed []int) {

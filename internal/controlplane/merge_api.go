@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -77,11 +78,17 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jo
 	if err != nil {
 		fmt.Fprintf(s.log, "jidoka: job %s: its pull request will not name who merged it: %v\n", job.ID, err)
 	}
-	if _, err := pull.Merge(ctx, head); err != nil {
+	// A person who leaves the page must not cut off the merge, its read-back
+	// or the record of who merged.
+	merging, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeTimeout)
+	defer cancel()
+	if _, err := pull.Merge(merging, head); err != nil {
 		return jobstore.Job{}, forgeRefusal(pull, fmt.Sprintf("to merge pull request #%d", job.PRNumber), err)
 	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Merged{By: by, User: user, Login: credit.Name, Number: job.PRNumber, Head: head})
+	return s.orchestrator.Signal(merging, id, orchestrator.Merged{By: by, User: user, Login: credit.Name, Number: job.PRNumber, Head: head})
 }
+
+const mergeTimeout = 2 * time.Minute
 
 func (s *Server) starterAccount(ctx context.Context, job jobstore.Job) (forge.Account, error) {
 	starter, err := s.store.StartedBy(ctx, job.ID)

@@ -177,8 +177,9 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 		}
 		pr.Closed = true
 	}
-	if pr.Merged && queued(listed) {
-		// The watch records a merge by the queue as Jidoka's own.
+	if pr.Merged && mergeOfTheWatch(listed) {
+		// The watch records a merge by the queue, or one with no answer, as
+		// Jidoka's own.
 		if err := e.lookAt(ctx, listed, pr.Number); err != nil {
 			return fmt.Errorf("job %s (%s): pull request #%d: %w", listed.ID, listed.Repo, pr.Number, err)
 		}
@@ -252,13 +253,14 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	return nil
 }
 
-// queued says whether the job's watch put its pull request in a merge queue.
-func queued(job jobstore.Job) bool {
+// mergeOfTheWatch says whether the job's watch put its pull request in a merge
+// queue, or sent a merge that got no answer.
+func mergeOfTheWatch(job jobstore.Job) bool {
 	if job.State != jobs.PRReady || job.Shipping == "" {
 		return false
 	}
 	var watch ship.Watch
-	return json.Unmarshal([]byte(job.Shipping), &watch) == nil && watch.Queued != ""
+	return json.Unmarshal([]byte(job.Shipping), &watch) == nil && (watch.Queued != "" || watch.MergeSent != "")
 }
 
 func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runnerv1.Ship) (string, error) {

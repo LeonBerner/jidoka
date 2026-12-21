@@ -172,6 +172,25 @@ func TestAMergeTheForgeRefusesLeavesThePullRequestHeld(t *testing.T) {
 	}
 }
 
+func TestAMergeWhoseAnswerIsLostIsStillAMergeFromJidoka(t *testing.T) {
+	f := newFixture(t)
+	job := f.handOver(t, "merge:lost", highRisk)
+	f.github.FailMerge(7, "gh: Server Error (HTTP 502)", true)
+	if _, err := f.mergePullRequest(t, job.Id); err != nil {
+		t.Fatalf("err = %v, want the merge that landed", err)
+	}
+	if got := f.github.Merged(); !slices.Equal(got, []string{"7"}) {
+		t.Fatalf("merged = %v, want #7 once", got)
+	}
+	events, err := f.store.Events(t.Context(), job.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := events[len(events)-1]; last.Type != eventsv1.PRMerged || last.Actor != "runner-1" {
+		t.Fatalf("last event = %s by %s, want pr.merged by runner-1", last.Type, last.Actor)
+	}
+}
+
 func TestOnlyAPullRequestTheMergeGateHeldMergesFromJidoka(t *testing.T) {
 	refused := func(t *testing.T, f *fixture, id, message string) {
 		t.Helper()

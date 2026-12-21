@@ -94,8 +94,11 @@ type Pull struct {
 	HeadSHA, BaseSHA, MergeBase      string
 	Unmergeable                      bool
 	Conflicts                        bool
-	Updates                          int
-	Diff                             string
+	// LoseMergeAnswer makes a merge that lands answer 502, as a gateway does
+	// that loses the answer.
+	LoseMergeAnswer bool
+	Updates         int
+	Diff            string
 	// Comments are what Jidoka posted on the pull request, and Discussion
 	// what people wrote on it.
 	Comments   []string
@@ -441,6 +444,10 @@ func (s *Server) mergePull(w http.ResponseWriter, r *http.Request, repo *Repo, p
 		pull.Merged, pull.MergeSHA, pull.ChangedAt = true, "merge-"+pull.MergedHead, time.Now().UTC()
 		if !request.DeleteBranchAfterMerge {
 			writeError(w, http.StatusInternalServerError, "the fake only merges when asked to delete the branch")
+			return
+		}
+		if pull.LoseMergeAnswer {
+			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
 		w.WriteHeader(http.StatusOK)
