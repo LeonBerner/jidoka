@@ -169,6 +169,9 @@ forges.
 | `poll_seconds` | How often Jidoka reads the issues, in seconds. Minimum `10`, defaults to `60` |
 | `max_jobs_per_hour` | The most jobs that the issues can start in an hour. Defaults to `10` |
 
+A `base:<branch>` label on an issue
+[chooses the base branch](trackers.md#choose-a-base-branch-per-issue) of its job.
+
 ### What steps see
 
 Steps see `JIDOKA_FORGE_KIND=forgejo`, and the API root in `JIDOKA_FORGE_API_URL`. `jidoka checkout`,
@@ -211,8 +214,8 @@ Jidoka asks Forgejo what a person's linked account may do
 - **Renamed labels.** Forgejo's timeline shows a label by its current name, even for an event from
   before a rename. Anyone who can edit a repository's labels can rename them, so Jidoka keeps the
   name of each label at every poll. A label put on before Jidoka saw its current name does not count
-  under that name, as the trigger or as a `pipeline:<name>` label. Someone who may write to the
-  repository must put it on again. A label created, put on and renamed between two polls, before
+  under that name, as the trigger or a `pipeline:<name>` or `base:<branch>` label. Someone who may
+  write to the repository must put it on again. A label created, put on and renamed between two polls, before
   Jidoka saw it, still counts.
 - **Replies.** Jidoka's own comments end with `<!-- jidoka -->`. That is how it tells them from
   [replies](trackers.md#what-jidoka-writes-back).

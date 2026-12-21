@@ -69,6 +69,9 @@ log has each refusal as `forge.write.refused`.
 | `poll_seconds` | The seconds between polls. Minimum `10`, defaults to `60` |
 | `max_jobs_per_hour` | The most jobs that GitHub Issues can start in any rolling hour. Defaults to `10` |
 
+A `base:<branch>` label on an issue
+[chooses the base branch](trackers.md#choose-a-base-branch-per-issue) of its job.
+
 Anyone who can make a listed app put the label on can start a job. List only an app that acts for
 people you trust.
 

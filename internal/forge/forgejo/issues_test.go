@@ -38,7 +38,7 @@ func newTracking(t *testing.T) *tracking {
 	t.Helper()
 	server, app := newServer(t)
 	server.Update(func() {
-		app.Labels = []fakeforgejo.Label{{ID: 1, Name: trigger}, {ID: 2, Name: inProgress}, {ID: 3, Name: "bug"}, {ID: 4, Name: "pipeline:fast"}}
+		app.Labels = []fakeforgejo.Label{{ID: 1, Name: trigger}, {ID: 2, Name: inProgress}, {ID: 3, Name: "bug"}, {ID: 4, Name: "pipeline:fast"}, {ID: 6, Name: "base:Release/1.2"}}
 	})
 	db := databasetest.OpenSQLite(t)
 	log := &bytes.Buffer{}
@@ -115,6 +115,16 @@ func TestForgejoIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	first := assignments[0]
 	if first.Key != "forgejo:"+reference || first.Issue != reference || first.Repo != watched || first.URL != "https://forgejo.test/owner/app/issues/1" || first.Body != "Details for Fix the toasts" {
 		t.Fatalf("assignment = %+v", first)
+	}
+}
+
+func TestForgejoIssuesReadABaseLabelAsItIsNamed(t *testing.T) {
+	p := newTracking(t)
+	given, _ := p.labelled("Fix it", "alice", 1)
+	p.server.Label(given, "eve", "base:Release/1.2", false, p.at(1))
+	want := map[string]string{"Fix it": userID("alice"), "Fix it jidoka": userID("alice"), "Fix it base:Release/1.2": userID("eve")}
+	if got := p.actors(t); !maps.Equal(got, want) {
+		t.Fatalf("actors = %q\nwant %q", got, want)
 	}
 }
 

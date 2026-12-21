@@ -210,6 +210,10 @@ func (m measuredForge) Reads(ctx context.Context, repo forge.RepoRef, account fo
 	return timed(ctx, m.calls, m.service, "reads", func() (bool, error) { return m.next.Reads(ctx, repo, account) })
 }
 
+func (m measuredForge) BranchExists(ctx context.Context, repo forge.RepoRef, name string) (bool, error) {
+	return timed(ctx, m.calls, m.service, "branch_exists", func() (bool, error) { return m.next.BranchExists(ctx, repo, name) })
+}
+
 func (m measuredForge) Blobs(ctx context.Context, repo forge.RepoRef, ref string, paths []string) (string, map[string]string, error) {
 	var blobs map[string]string
 	commit, err := timed(ctx, m.calls, m.service, "blobs", func() (string, error) {

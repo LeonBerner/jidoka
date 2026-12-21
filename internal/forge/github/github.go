@@ -303,6 +303,11 @@ func (f *Forge) Blobs(ctx context.Context, repo forge.RepoRef, ref string, paths
 	return commit, blobs, nil
 }
 
+func (f *Forge) BranchExists(ctx context.Context, repo forge.RepoRef, name string) (bool, error) {
+	exists, err := f.client.BranchExists(ctx, repo.Path(), name)
+	return exists, classify(err)
+}
+
 func (f *Forge) File(ctx context.Context, repo forge.RepoRef, commit, path string) ([]byte, error) {
 	text, found, err := f.client.File(ctx, repo.Path(), commit, path)
 	if err != nil {

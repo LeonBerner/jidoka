@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -940,6 +941,26 @@ func TestLinearPipelineLabelCountsOnlyFromAnAllowedUser(t *testing.T) {
 	}
 	if comments := p.linear.comments["chosen"]; len(comments) != 1 || !strings.Contains(comments[0], `"pipeline:deploy"`) {
 		t.Fatalf("comments = %q, want one naming the label", comments)
+	}
+}
+
+func TestALinearBaseLabelSetsTheBaseBranch(t *testing.T) {
+	p := newPolling(t)
+	host := forgetest.New()
+	host.SetBranch("owner/repo", "release/1.2", "c1")
+	p.poller.Intake.SetForges(host.Forges())
+	p.poll(t)
+	p.now = p.now.Add(time.Minute)
+	p.linear.delegate("release", "ENG", "octo", p.now)
+	p.linear.label("release", "octo", "Base:release/1.2")
+	p.linear.delegate("missing", "ENG", "octo", p.now)
+	p.linear.label("missing", "octo", "base:release/9.9")
+	p.poll(t)
+	if listed := p.jobs(t); len(listed) != 1 || listed[0].Title != "Fix release" || listed[0].BaseBranch != "release/1.2" {
+		t.Fatalf("jobs = %+v, want only release, on release/1.2", listed)
+	}
+	if comments := p.linear.comments["missing"]; len(comments) != 1 || !strings.Contains(comments[0], `owner/repo has no branch "release/9.9"`) {
+		t.Fatalf("comments = %q, want one naming the missing branch", comments)
 	}
 }
 

@@ -46,6 +46,9 @@ adapters.
 - `UpdateBranch` merges the base into the branch and never rebases it. The parents of the new head
   are therefore the old head and a commit on the base. `ship` checks this before it merges
   (contract case `ParentsAndOnBaseReadTheRepositorysCommits`).
+- `BranchExists` finds a branch only by its exact name, never by a prefix or by an old name. GitHub
+  answers for a renamed branch under its old name, so the GitHub adapter asks for the ref (contract
+  case `BranchExistsFindsOnlyABranchWithThatName`).
 - `Blobs` reads the blob ID of every path at the one commit that it names. It leaves out a path
   with no file there, and `File` answers `ErrNoFile` for such a path (contract case
   `BlobsAndFileReadTheRepositorysCommits`).

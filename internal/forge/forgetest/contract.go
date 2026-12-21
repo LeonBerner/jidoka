@@ -77,6 +77,7 @@ var cases = []struct {
 	{"CloseFailsWhenTheBranchCannotBeDeleted", closeRefused},
 	{"ParentsAndOnBaseReadTheRepositorysCommits", parentsAndOnBase},
 	{"BlobsAndFileReadTheRepositorysCommits", blobsAndFile},
+	{"BranchExistsFindsOnlyABranchWithThatName", branchExists},
 	{"ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst", reviewComments},
 	{"PullCommitsNameTheirAuthors", pullCommits},
 	{"CheckOutputReadsTheLogOfAFailedCheck", checkOutput},
@@ -186,6 +187,23 @@ func parentsAndOnBase(t *testing.T, h Host) {
 		if on, err := h.Forge().OnBase(ctx, repo, number, sha); err != nil || on != want {
 			t.Fatalf("OnBase(%s) = %t, %v; want %t", sha, on, err, want)
 		}
+	}
+}
+
+func branchExists(t *testing.T, h Host) {
+	remote, work := newRemote(t)
+	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
+	Git(t, work, "push", "--quiet", remote, "main", "main:release/1.2")
+	h.SetRemote(remote)
+	ctx, repo := t.Context(), h.Repo()
+	for name, want := range map[string]bool{"main": true, "release/1.2": true, "release": false, "no-such-branch": false} {
+		if got, err := h.Forge().BranchExists(ctx, repo, name); err != nil || got != want {
+			t.Errorf("BranchExists(%q) = %v, %v; want %v", name, got, err, want)
+		}
+	}
+	h.FailLookups()
+	if _, err := h.Forge().BranchExists(ctx, repo, "main"); err == nil {
+		t.Error("BranchExists while the forge fails: err = nil, want the failure")
 	}
 }
 

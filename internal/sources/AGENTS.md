@@ -76,6 +76,10 @@ The sources module is the intake: every way that a job starts.
   `Poller.Senders` (`senders.go`) lets its author. On a forge, the author must be able to write
   to the repository. On Linear, the author must be in `allowed_users`. Held by
   `senders_test.go`.
+- **Labels that choose.** A `pipeline:<name>` or `base:<branch>` label counts only when someone who
+  may start jobs put it on. A label that does not count starts no job, and Jidoka says why on the
+  issue once. A `base:<branch>` label starts a job only when the forge has that branch. If the forge
+  does not answer, the poll tries again. Held by `rules_test.go`.
 - **Text that can change.** A text that someone could edit after the label went on starts nothing
   unless its author can write too. Whoever put the label on read only the text at that time. Held
   by `senders_test.go`.

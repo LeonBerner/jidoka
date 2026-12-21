@@ -572,6 +572,22 @@ func (c *Client) ClosePR(ctx context.Context, repository string, number int) err
 	return err
 }
 
+// BranchExists asks for the ref and not for the branch. GitHub answers for a
+// branch by its old name after a rename, but not for its ref.
+func (c *Client) BranchExists(ctx context.Context, repository, name string) (bool, error) {
+	var found struct {
+		Ref string `json:"ref"`
+	}
+	err := c.REST(ctx, repository, "read branch", http.MethodGet, fmt.Sprintf("repos/%s/git/ref/heads/%s", repository, escapeBranch(name)), nil, &found)
+	if IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return found.Ref == "refs/heads/"+name, nil
+}
+
 func escapeBranch(name string) string {
 	parts := strings.Split(name, "/")
 	for i, part := range parts {
