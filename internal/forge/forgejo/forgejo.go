@@ -67,6 +67,7 @@ func (f *Forge) PullRequest(ctx context.Context, repo forge.RepoRef, number int)
 		State:      found.state(),
 		MergeState: mergeState(found),
 		HeadSHA:    found.Head.SHA,
+		MergeSHA:   found.MergeCommitSHA,
 	}, nil
 }
 
@@ -128,8 +129,13 @@ var mergeStyles = []struct {
 
 // Forgejo merges before it deletes the branch. It refuses the request when the
 // deletion fails, so a refusal of a pull request that did merge still reads as
-// merged.
-func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
+// merged. Forgejo has no merge queue.
+func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (forge.MergeResult, error) {
+	sha, err := f.merge(ctx, repo, number, head)
+	return forge.MergeResult{MergeSHA: sha}, err
+}
+
+func (f *Forge) merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
 	settings, err := f.client.repository(ctx, repo)
 	if err != nil {
 		return "", err
@@ -161,6 +167,22 @@ func (f *Forge) Merge(ctx context.Context, repo forge.RepoRef, number int, head 
 }
 
 // Forgejo answers not found for a branch that is gone.
+func (f *Forge) DeleteBranch(ctx context.Context, repo forge.RepoRef, number int) error {
+	found, err := f.client.pull(ctx, repo, number)
+	if err != nil || !found.Merged || found.fromFork() {
+		return err
+	}
+	return f.deleteBranch(ctx, repo, found.Head.Ref)
+}
+
+func (f *Forge) deleteBranch(ctx context.Context, repo forge.RepoRef, branch string) error {
+	err := f.client.do(ctx, http.MethodDelete, repoPath(repo)+"/branches/"+escapePath(branch), nil, nil, nil)
+	if forge.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
 func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error {
 	found, err := f.client.pull(ctx, repo, number)
 	if err != nil || found.Merged {
@@ -175,11 +197,7 @@ func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error
 	if found.fromFork() {
 		return nil
 	}
-	err = f.client.do(ctx, http.MethodDelete, repoPath(repo)+"/branches/"+escapePath(found.Head.Ref), nil, nil, nil)
-	if forge.IsNotFound(err) {
-		return nil
-	}
-	return err
+	return f.deleteBranch(ctx, repo, found.Head.Ref)
 }
 
 func (f *Forge) RequiredChecks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.RequiredCheck, error) {

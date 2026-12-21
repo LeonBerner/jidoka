@@ -450,6 +450,11 @@ type PullRequest struct {
 	State            string `json:"state"`
 	MergeStateStatus string `json:"mergeStateStatus"`
 	HeadRefOid       string `json:"headRefOid"`
+	MergeCommit      *struct {
+		OID string `json:"oid"`
+	} `json:"mergeCommit"`
+	// MergeQueue is read only for an open pull request.
+	MergeQueue MergeQueue `json:"-"`
 }
 
 func (c *Client) PullRequest(ctx context.Context, repository string, number int) (PullRequest, error) {
@@ -457,11 +462,17 @@ func (c *Client) PullRequest(ctx context.Context, repository string, number int)
 	if err := validRepository(repository); err != nil {
 		return pr, err
 	}
-	output, err := c.run(ctx, repository, "read pull request", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "number,url,state,mergeStateStatus,headRefOid")
+	output, err := c.run(ctx, repository, "read pull request", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "number,url,state,mergeStateStatus,headRefOid,mergeCommit")
 	if err != nil {
 		return pr, err
 	}
-	return pr, decode("read pull request", output, &pr)
+	if err := decode("read pull request", output, &pr); err != nil {
+		return pr, err
+	}
+	if pr.State == StateOpen {
+		pr.MergeQueue, err = c.MergeQueue(ctx, repository, number)
+	}
+	return pr, err
 }
 
 // Bucket is pass, fail, pending, skipping or cancel.
@@ -522,20 +533,6 @@ func (c *Client) checks(ctx context.Context, repository string, number int, flag
 	return nil, err
 }
 
-// MergePR uses the first of a merge commit, a squash and a rebase that the
-// repository allows. It uses a merge commit when the settings cannot be read,
-// so GitHub's answer says what is wrong.
-func (c *Client) MergePR(ctx context.Context, repository string, number int, head string) (string, error) {
-	if err := validRepository(repository); err != nil {
-		return "", err
-	}
-	_, err := c.run(ctx, repository, "merge pull request", nil, "pr", "merge", strconv.Itoa(number), "--repo", repository, "--"+c.mergeMethod(ctx, repository), "--delete-branch", "--match-head-commit", head)
-	if err != nil {
-		return "", err
-	}
-	return c.mergeCommitSHA(ctx, repository, number), nil
-}
-
 // GitHub answers 422 for a branch already gone, which gh pr close
 // --delete-branch also takes as done.
 func (c *Client) ClosePR(ctx context.Context, repository string, number int) error {
@@ -565,11 +562,7 @@ func (c *Client) ClosePR(ctx context.Context, repository string, number int) err
 	if pr.IsCrossRepository {
 		return nil
 	}
-	_, err = c.run(ctx, repository, "delete branch", nil, "api", "--method", "DELETE", fmt.Sprintf("repos/%s/git/refs/heads/%s", repository, escapeBranch(pr.HeadRefName)))
-	if status := HTTPStatus(err); status == http.StatusNotFound || status == http.StatusUnprocessableEntity {
-		return nil
-	}
-	return err
+	return c.deleteBranch(ctx, repository, pr.HeadRefName)
 }
 
 // BranchExists asks for the ref and not for the branch. GitHub answers for a
@@ -594,51 +587,6 @@ func escapeBranch(name string) string {
 		parts[i] = url.PathEscape(part)
 	}
 	return strings.Join(parts, "/")
-}
-
-func (c *Client) mergeCommitSHA(ctx context.Context, repository string, number int) string {
-	output, err := c.run(ctx, repository, "read merge commit", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "mergeCommit")
-	if err != nil {
-		return ""
-	}
-	var pr struct {
-		MergeCommit *struct {
-			OID string `json:"oid"`
-		} `json:"mergeCommit"`
-	}
-	if json.Unmarshal(output, &pr) != nil || pr.MergeCommit == nil {
-		return ""
-	}
-	return strings.TrimSpace(pr.MergeCommit.OID)
-}
-
-func (c *Client) mergeMethod(ctx context.Context, repository string) string {
-	const fallback = "merge"
-	output, err := c.run(ctx, repository, "read merge settings", nil, "api", "--method", "GET", "repos/"+repository)
-	if err != nil {
-		return fallback
-	}
-	var settings struct {
-		AllowMergeCommit *bool `json:"allow_merge_commit"`
-		AllowSquashMerge *bool `json:"allow_squash_merge"`
-		AllowRebaseMerge *bool `json:"allow_rebase_merge"`
-	}
-	if json.Unmarshal(output, &settings) != nil {
-		return fallback
-	}
-	for _, method := range []struct {
-		name    string
-		allowed *bool
-	}{
-		{"merge", settings.AllowMergeCommit},
-		{"squash", settings.AllowSquashMerge},
-		{"rebase", settings.AllowRebaseMerge},
-	} {
-		if method.allowed != nil && *method.allowed {
-			return method.name
-		}
-	}
-	return fallback
 }
 
 func (c *Client) UpdateBranch(ctx context.Context, repository string, number int) error {

@@ -36,8 +36,16 @@ type Forge interface {
 	UnmetRules(ctx context.Context, repo RepoRef, number int, starter Account) ([]string, error)
 	// Merge merges a pull request only if its head is still head, and deletes
 	// its branch. It returns the commit that landed on the base branch when
-	// the host reports it.
-	Merge(ctx context.Context, repo RepoRef, number int, head string) (string, error)
+	// the host reports it. Where the base branch has a merge queue, Merge puts
+	// the pull request in the queue and returns Queued, and the branch stays.
+	// A pull request in the queue already is no error. A forge with no merge
+	// queue never returns Queued.
+	Merge(ctx context.Context, repo RepoRef, number int, head string) (MergeResult, error)
+	// DeleteBranch deletes the branch of a merged pull request. A branch
+	// already gone, or one that the forge deletes itself on a merge, is no
+	// error. A pull request that did not merge and a fork's branch are left
+	// alone.
+	DeleteBranch(ctx context.Context, repo RepoRef, number int) error
 	// Close closes a pull request unmerged and deletes its branch. One
 	// already closed has its branch deleted, and a branch already gone is no
 	// error. A merged pull request and a fork's branch are left alone.
@@ -202,6 +210,20 @@ type PullRequest struct {
 	State      PRState
 	MergeState MergeState
 	HeadSHA    string
+	// Queued means the pull request is open and waits in the base branch's
+	// merge queue.
+	Queued bool
+	// MergeSHA is the commit that landed on the base branch, when the pull
+	// request merged and the forge reports it. A merge queue lands a commit
+	// of its own, which is not HeadSHA.
+	MergeSHA string
+}
+
+// MergeResult is what Merge did. Queued means the pull request waits in the
+// merge queue and did not merge yet. MergeSHA is empty then.
+type MergeResult struct {
+	Queued   bool
+	MergeSHA string
 }
 
 type CheckState string

@@ -150,8 +150,12 @@ func (m measuredForge) UnmetRules(ctx context.Context, repo forge.RepoRef, numbe
 	return timed(ctx, m.calls, m.service, "unmet_rules", func() ([]string, error) { return m.next.UnmetRules(ctx, repo, number, starter) })
 }
 
-func (m measuredForge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (string, error) {
-	return timed(ctx, m.calls, m.service, "merge", func() (string, error) { return m.next.Merge(ctx, repo, number, head) })
+func (m measuredForge) Merge(ctx context.Context, repo forge.RepoRef, number int, head string) (forge.MergeResult, error) {
+	return timed(ctx, m.calls, m.service, "merge", func() (forge.MergeResult, error) { return m.next.Merge(ctx, repo, number, head) })
+}
+
+func (m measuredForge) DeleteBranch(ctx context.Context, repo forge.RepoRef, number int) error {
+	return timedErr(ctx, m.calls, m.service, "delete_branch", func() error { return m.next.DeleteBranch(ctx, repo, number) })
 }
 
 func (m measuredForge) Close(ctx context.Context, repo forge.RepoRef, number int) error {

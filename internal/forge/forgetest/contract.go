@@ -79,6 +79,8 @@ var cases = []struct {
 }{
 	{"CloseClosesThePullRequestAndDeletesItsBranchOnce", closeOnce},
 	{"CloseFailsWhenTheBranchCannotBeDeleted", closeRefused},
+	{"MergeWithNoQueueMergesAndNamesTheMergeCommit", mergeWithNoQueue},
+	{"DeleteBranchDeletesOnlyTheBranchOfAMergedPullRequest", deleteBranch},
 	{"ParentsAndOnBaseReadTheRepositorysCommits", parentsAndOnBase},
 	{"BlobsAndFileReadTheRepositorysCommits", blobsAndFile},
 	{"BranchExistsFindsOnlyABranchWithThatName", branchExists},
@@ -127,6 +129,37 @@ func closeRefused(t *testing.T, h Host) {
 	h.RefuseBranchDeletion(refusal)
 	if err := h.Forge().Close(t.Context(), h.Repo(), number); !forge.IsPermanent(err) || !strings.Contains(err.Error(), refusal) {
 		t.Fatalf("Close = %v (%s), want a permanent failure that says %q", err, forge.KindOf(err), refusal)
+	}
+}
+
+func mergeWithNoQueue(t *testing.T, h Host) {
+	ctx, repo := t.Context(), h.Repo()
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	open, err := h.Forge().PullRequest(ctx, repo, number)
+	if err != nil || open.Queued {
+		t.Fatalf("PullRequest = %+v, %v; want one not in a queue", open, err)
+	}
+	merged, err := h.Forge().Merge(ctx, repo, number, open.HeadSHA)
+	if err != nil || merged.Queued || merged.MergeSHA == "" {
+		t.Fatalf("Merge = %+v, %v; want merged with a merge commit", merged, err)
+	}
+	if found, err := h.Forge().PullRequest(ctx, repo, number); err != nil || found.State != forge.PRMerged || found.Queued || found.MergeSHA != merged.MergeSHA {
+		t.Fatalf("PullRequest after Merge = %+v, %v; want merged as %s", found, err, merged.MergeSHA)
+	}
+}
+
+func deleteBranch(t *testing.T, h Host) {
+	ctx, repo := t.Context(), h.Repo()
+	open := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	merged := h.AddPull("jidoka/j_2", forge.PRMerged, false)
+	fork := h.AddPull("feature", forge.PRMerged, true)
+	for _, number := range []int{open, merged, merged, fork} {
+		if err := h.Forge().DeleteBranch(ctx, repo, number); err != nil {
+			t.Fatalf("DeleteBranch(%d) = %v", number, err)
+		}
+	}
+	if deleted := h.DeletedBranches(); !slices.Equal(deleted, []string{"jidoka/j_2"}) {
+		t.Fatalf("deleted %q; want only the branch of merged pull request %d, once", deleted, merged)
 	}
 }
 

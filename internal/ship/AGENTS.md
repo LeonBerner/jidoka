@@ -68,6 +68,16 @@ request can merge.
   Jidoka's own branch update made from that head can merge too.
 - A head that moved holds the pull request (`ErrHeadMoved`). A hand-off with no head never merges
   (`ErrNoHead`).
+
+### The merge queue
+
+- `LookOnce` reads only `PullRequest.Queued` and the state of the pull request, never the name of
+  a forge. A pull request in the queue waits, and Jidoka never sends its merge again
+  (`merge_queue_test.go`).
+- The watch keeps the head that waits in the queue (`Watch.Queued`). A merge at that head is
+  `Merged`, with the commit that the queue landed, so the job counts the merge as Jidoka's.
+  `LookOnce` then deletes the branch. A merge at any other head is `Settled`.
+- When the queue removes the pull request, it is left open.
 - A new head after a branch update counts as the head of the update only in one case. Its parents
   must be the old head and a commit on the base branch. The diff of the pull request must also
   make the edits that it made at the old head (`editsOf`). Any other new head leaves the pull

@@ -170,9 +170,9 @@ func TestMergePinsTheHeadDeletesTheBranchAndUsesTheFirstAllowedStyle(t *testing.
 			server, app := newServer(t)
 			pull := server.AddPull(app, "jidoka/j_1", "main")
 			server.Update(func() { app.MergeStyles, pull.HeadSHA = test.allowed, "head" })
-			sha, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head")
-			if err != nil || sha != "merge-head" {
-				t.Fatalf("Merge = %q, %v", sha, err)
+			merged, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head")
+			if err != nil || merged != (forge.MergeResult{MergeSHA: "merge-head"}) {
+				t.Fatalf("Merge = %+v, %v", merged, err)
 			}
 			server.Read(func() {
 				if !pull.Merged || pull.MergeStyle != test.want || pull.MergedHead != "head" {
@@ -213,8 +213,8 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	pull := server.AddPull(app, "jidoka/j_1", "main")
 	server.Update(func() { pull.HeadSHA, pull.Merged, pull.MergedHead, pull.MergeSHA = "head", true, "head", "landed" })
 	server.Fail("POST", "/repos/owner/app/pulls/1/merge", http.StatusForbidden, "insufficient permission to delete head branch", 1)
-	if sha, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head"); err != nil || sha != "landed" {
-		t.Fatalf("Merge = %q, %v", sha, err)
+	if merged, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head"); err != nil || merged != (forge.MergeResult{MergeSHA: "landed"}) {
+		t.Fatalf("Merge = %+v, %v", merged, err)
 	}
 }
 
