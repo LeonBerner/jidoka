@@ -72,6 +72,10 @@ The sources module is the intake: every way that a job starts.
   `linear_test.go` and `tracker_crash_test.go`.
 - **The cursor.** `Poller` moves its cursor past a timestamp only once it handled every assignment
   at that timestamp. So a cap, an error or a restart neither misses nor repeats an assignment.
+- **Linear, oldest first.** Linear lists issues with the newest update first. The Linear tracker
+  reads that list from its end. So a read that stops at its page limit holds the oldest issues,
+  as the port asks. It fails when a list that it cut was not in that order. Held by
+  `linear_cut_test.go`.
 - **Who can start a job.** An assignment starts a job, and a reply runs one again, only when
   `Poller.Senders` (`senders.go`) lets its author. On a forge, the author must be able to write
   to the repository. On Linear, the author must be in `allowed_users`. Held by

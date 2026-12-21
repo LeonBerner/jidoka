@@ -154,6 +154,18 @@ adapters.
 - The Forgejo adapter reads a list until a page comes back empty. A server that holds fewer items
   on a page than Jidoka asks for therefore never cuts a list short. A timeline longer than the
   adapter reads fails closed (`TestForgejoIssuesReadTheWholeTimelineInShortPages`).
+- A `Host` says when its list of labelled issues is longer than it read (`more`). The tracker
+  never takes a part of a list for the whole list:
+  - `Assignments` then returns no issue from the update time of the first issue left out, in
+    any repository. The next poll reads the rest
+    (`TestAssignmentsPastTheHostsLimitComeInTheNextPoll`,
+    `TestAssignmentsStopAtTheFirstIssueAnyRepositoryLeftOut`).
+  - `Replies` then reads each issue with a comment that the list does not hold
+    (`TestRepliesComeFromAnIssueTheHostsListLeftOut`).
+- GitHub lists the issues that were updated first, so a part of its list holds the oldest ones.
+  Forgejo lists the issues that were created last first, and only a newer Forgejo takes a
+  sort. So the Forgejo adapter reads the issues updated after a time to the end of the list
+  (`TestForgejoIssuesPastEightPagesAreAllRead`).
 - The timeline of Forgejo shows a label by its current name, so the Forgejo tracker matches label
   events by label ID. A label that was put on before it took its current name counts for no one
   under that name (`TestForgejoIssuesIgnoreALabelRenamedAfterItWentOn`).

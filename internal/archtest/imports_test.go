@@ -86,6 +86,11 @@ var rules = []rule{
 		why:  "a port depends on nothing else in Jidoka",
 	},
 	{
+		from:    []string{"internal/tracker/trackertest"},
+		mayOnly: []string{"internal/tracker"},
+		why:     "the checks of the Tracker port know only the port, so every adapter can run them",
+	},
+	{
 		from:    []string{"internal/metrics/prometheus"},
 		mayOnly: []string{"internal/metrics"},
 		why:     "the metrics adapter implements the metrics port and knows no module",
@@ -103,7 +108,7 @@ var rules = []rule{
 	},
 	{
 		from:    adapters,
-		mayOnly: append([]string{"internal/forge/...", "internal/tracker"}, shared...),
+		mayOnly: append([]string{"internal/forge/...", "internal/tracker/..."}, shared...),
 		why:     "an adapter implements a port and never reaches into application code",
 	},
 	{

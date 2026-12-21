@@ -2,6 +2,7 @@ package labeltracker
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -41,6 +42,7 @@ type memHost struct {
 	tooManyComments        bool
 	noTextHistory          bool
 	calls                  []string
+	limit                  int
 }
 
 func newMemHost() *memHost {
@@ -81,7 +83,9 @@ func (h *memHost) comment(issue *memIssue, author, body string, when time.Time) 
 	issue.comments = append(issue.comments, Comment{ID: strconv.Itoa(100 + len(issue.comments)), IssueURL: issue.URL, Author: trackerport.User{ID: author}, Body: body, CreatedAt: when})
 }
 
-func (h *memHost) Labelled(_ context.Context, repo forge.RepoRef, label string, since time.Time) ([]Issue, error) {
+// Labelled lists oldest first. With a limit, it lists no more than limit
+// issues.
+func (h *memHost) Labelled(_ context.Context, repo forge.RepoRef, label string, since time.Time) ([]Issue, bool, error) {
 	h.calls = append(h.calls, "labelled "+repo.String())
 	var found []Issue
 	for key, issue := range h.issues {
@@ -89,7 +93,11 @@ func (h *memHost) Labelled(_ context.Context, repo forge.RepoRef, label string, 
 			found = append(found, issue.Issue)
 		}
 	}
-	return found, nil
+	slices.SortFunc(found, func(a, b Issue) int { return cmp.Or(a.UpdatedAt.Compare(b.UpdatedAt), a.Number-b.Number) })
+	if h.limit > 0 && len(found) > h.limit {
+		return found[:h.limit], true, nil
+	}
+	return found, false, nil
 }
 
 func (h *memHost) NamedAt(context.Context, forge.RepoRef) (map[string]time.Time, error) {
@@ -138,6 +146,7 @@ func (h *memHost) Comments(_ context.Context, repo forge.RepoRef, since, _ time.
 }
 
 func (h *memHost) Issue(_ context.Context, repo forge.RepoRef, number int) (Issue, error) {
+	h.calls = append(h.calls, "issue "+h.key(repo, number))
 	issue, err := h.find(repo, number)
 	if err != nil {
 		return Issue{}, err
