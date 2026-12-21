@@ -23,12 +23,16 @@ type Forge interface {
 	// again, at the same head, named by its Name and Link. It changes no code.
 	// A forge, or a check, it cannot run again answers ErrCannotRerun.
 	RerunCheck(ctx context.Context, repo RepoRef, number int, check Check) error
+	// RequiredChecks lists the checks that the rules of a pull request's base
+	// branch want. A branch with no rules has none. A forge whose rules cannot be
+	// read answers an error, never an empty list.
+	RequiredChecks(ctx context.Context, repo RepoRef, number int) ([]RequiredCheck, error)
 	// UnmetRules says, in words, which reviews and checks the base branch's rules
 	// still want of a pull request. It is asked apart from the merge state, which
-	// may leave out what Jidoka's own account could bypass. A forge that never
-	// merges past its rules, whoever asks, names only what it would let pass.
-	// Where the rules want approvals, one by starter, who had the change made,
-	// does not count, though the forge counts it. An empty starter is nobody.
+	// may leave out what Jidoka's own account could bypass. Every forge names
+	// each required check with no run (NotRunRule). Where the rules want
+	// approvals, one by starter, who had the change made, does not count,
+	// though the forge counts it. An empty starter is nobody.
 	UnmetRules(ctx context.Context, repo RepoRef, number int, starter Account) ([]string, error)
 	// Merge merges a pull request only if its head is still head, and deletes
 	// its branch. It returns the commit that landed on the base branch when

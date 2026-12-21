@@ -296,6 +296,11 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 			g.SetReviewDecision("CHANGES_REQUESTED")
 			g.SetRequiredChecks([]map[string]string{check("ci", "fail"), check("lint", "pending"), check("docs", "pass")})
 		}, []string{"a reviewer requested changes", `the required check "ci" has not passed`, `the required check "lint" has not passed`}},
+		{"required checks with no run", func(g *fakegh.GitHub) {
+			g.SetChecks([]map[string]string{check("lint", "pass"), check("docs", "skipping")})
+			g.SetRequiredChecks([]map[string]string{check("lint", "pass"), check("docs", "skipping")})
+			g.SetRequiredRules([]string{"build", "lint"}, []string{"docs", "e2e", "build"})
+		}, []string{forge.NotRunRule("e2e"), forge.NotRunRule("build")}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			github := fakegh.Install(t, "jidoka-bot")
@@ -306,7 +311,7 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 			}
 		})
 	}
-	for _, call := range []string{"pr view", "pr checks"} {
+	for _, call := range []string{"pr view", "pr checks", "repo/branches/main", "rules/branches"} {
 		github := fakegh.Install(t, "jidoka-bot")
 		github.SetBranchPR("jidoka/one", 7, "OPEN", false)
 		github.FailOn(call, "gh: Server Error (HTTP 502)")

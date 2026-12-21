@@ -142,6 +142,10 @@ func (m measuredForge) RerunCheck(ctx context.Context, repo forge.RepoRef, numbe
 	return timedErr(ctx, m.calls, m.service, "rerun_check", func() error { return m.next.RerunCheck(ctx, repo, number, check) })
 }
 
+func (m measuredForge) RequiredChecks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.RequiredCheck, error) {
+	return timed(ctx, m.calls, m.service, "required_checks", func() ([]forge.RequiredCheck, error) { return m.next.RequiredChecks(ctx, repo, number) })
+}
+
 func (m measuredForge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
 	return timed(ctx, m.calls, m.service, "unmet_rules", func() ([]string, error) { return m.next.UnmetRules(ctx, repo, number, starter) })
 }

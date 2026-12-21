@@ -28,6 +28,10 @@ type Host interface {
 	SetCommits(number int, commits ...forge.Commit)
 	// FailCheck gives a pull request's head a failed CI job with that log.
 	FailCheck(number int, log string) forge.Check
+	// PassCheck gives a pull request's head a check with that name that passed.
+	PassCheck(number int, name string)
+	// RequireChecks makes the rules of main require checks with those names.
+	RequireChecks(names ...string)
 	Reran() []string
 	AddAccount(login string) string
 	RenameAccount(id, login string)
@@ -82,6 +86,7 @@ var cases = []struct {
 	{"PullCommitsNameTheirAuthors", pullCommits},
 	{"CheckOutputReadsTheLogOfAFailedCheck", checkOutput},
 	{"RerunCheckRunsAFailedCheckAgainOrSaysItCannot", rerunCheck},
+	{"UnmetRulesNameARequiredCheckThatHasNotRun", requiredChecks},
 	{"AccountByIDFollowsARename", accountRename},
 	{"PermissionIsTheAccountsAndNotTheLogins", permissions},
 	{"ReadsIsWhetherTheAccountMayReadAPrivateRepository", reads},
@@ -157,6 +162,37 @@ func rerunCheck(t *testing.T, h Host) {
 	unknown := forge.Check{Name: "another", State: forge.CheckFail, Link: "https://ci.example.test/1"}
 	if err := h.Forge().RerunCheck(t.Context(), h.Repo(), number, unknown); !errors.Is(err, forge.ErrCannotRerun) {
 		t.Fatalf("RerunCheck of a check another service runs = %v, want ErrCannotRerun", err)
+	}
+}
+
+func requiredChecks(t *testing.T, h Host) {
+	ctx, repo := t.Context(), h.Repo()
+	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	h.PassCheck(number, "lint")
+	if required, err := h.Forge().RequiredChecks(ctx, repo, number); err != nil || len(required) != 0 {
+		t.Fatalf("RequiredChecks with no rules = %+v, %v; want none", required, err)
+	}
+	if unmet, err := h.Forge().UnmetRules(ctx, repo, number, forge.Account{}); err != nil || len(unmet) != 0 {
+		t.Fatalf("UnmetRules with no rules = %q, %v; want none", unmet, err)
+	}
+	h.RequireChecks("build", "lint")
+	required, err := h.Forge().RequiredChecks(ctx, repo, number)
+	if err != nil {
+		t.Fatalf("RequiredChecks = %v", err)
+	}
+	var names []string
+	for _, check := range required {
+		names = append(names, check.Name)
+	}
+	if slices.Sort(names); !slices.Equal(names, []string{"build", "lint"}) {
+		t.Fatalf("RequiredChecks = %+v, want build and lint", required)
+	}
+	if unmet, err := h.Forge().UnmetRules(ctx, repo, number, forge.Account{}); err != nil || !slices.Equal(unmet, []string{forge.NotRunRule("build")}) {
+		t.Fatalf("UnmetRules = %q, %v; want only %q", unmet, err, forge.NotRunRule("build"))
+	}
+	h.FailLookups()
+	if required, err := h.Forge().RequiredChecks(ctx, repo, number); err == nil {
+		t.Fatalf("RequiredChecks while the forge fails = %+v, want an error", required)
 	}
 }
 

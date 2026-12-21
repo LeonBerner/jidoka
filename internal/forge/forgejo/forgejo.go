@@ -182,25 +182,57 @@ func (f *Forge) Close(ctx context.Context, repo forge.RepoRef, number int) error
 	return err
 }
 
-// UnmetRules looks only at starter's own approval. Forgejo refuses a merge its
-// branch protection holds back, even an admin's, unless the request asks to
-// force it, which Merge never does. An approval older than the newest commit
-// does not count as another person's: Forgejo may or may not count it, and does
-// not say.
-func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
-	if starter.ID == "" {
-		return nil, nil
-	}
-	found, err := f.client.pull(ctx, repo, number)
+func (f *Forge) RequiredChecks(ctx context.Context, repo forge.RepoRef, number int) ([]forge.RequiredCheck, error) {
+	base, err := f.base(ctx, repo, number)
 	if err != nil {
 		return nil, err
 	}
+	return base.requiredChecks(), nil
+}
+
+func (b branch) requiredChecks() []forge.RequiredCheck {
+	if !b.EnableStatusCheck {
+		return nil
+	}
+	required := make([]forge.RequiredCheck, len(b.StatusCheckContexts))
+	for i, context := range b.StatusCheckContexts {
+		required[i] = forge.RequiredCheck{Name: context, Glob: true}
+	}
+	return required
+}
+
+func (f *Forge) base(ctx context.Context, repo forge.RepoRef, number int) (branch, error) {
 	var base branch
-	if err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapePath(found.Base.Ref), nil, nil, &base); err != nil {
+	found, err := f.client.pull(ctx, repo, number)
+	if err != nil {
+		return base, err
+	}
+	err = f.client.do(ctx, http.MethodGet, repoPath(repo)+"/branches/"+escapePath(found.Base.Ref), nil, nil, &base)
+	return base, err
+}
+
+// UnmetRules names the required checks with no run, and looks only at
+// starter's own approval. Forgejo refuses a merge its branch protection holds
+// back, even an admin's, unless the request asks to force it, which Merge never
+// does. An approval older than the newest commit does not count as another
+// person's: Forgejo may or may not count it, and does not say.
+func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
+	base, err := f.base(ctx, repo, number)
+	if err != nil {
 		return nil, err
 	}
-	if base.RequiredApprovals == 0 {
-		return nil, nil
+	var unmet []string
+	if required := base.requiredChecks(); len(required) > 0 {
+		checks, err := f.Checks(ctx, repo, number)
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range forge.NotRun(required, checks) {
+			unmet = append(unmet, forge.NotRunRule(name))
+		}
+	}
+	if starter.ID == "" || base.RequiredApprovals == 0 {
+		return unmet, nil
 	}
 	reviews, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, 0, nil)
 	if err != nil {
@@ -214,9 +246,9 @@ func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, 
 		}
 	}
 	if forge.NeedsOtherApproval(by, base.RequiredApprovals, starter) {
-		return []string{forge.OwnApproval}, nil
+		unmet = append(unmet, forge.OwnApproval)
 	}
-	return nil, nil
+	return unmet, nil
 }
 
 // UpdateBranch merges the base into the branch, whatever update style the

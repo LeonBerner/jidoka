@@ -30,6 +30,9 @@ The fakegh module is a fake `gh` command for tests.
   how many approvals the branch protection and the rulesets want. `Assignees` reads the
   assignees of a pull request. As GitHub does, the fake leaves out an account that it cannot
   assign (`RefuseAssignees`), with no error.
+- **Required checks.** `SetRequiredRules` sets the checks that the branch protection and the
+  rulesets require, apart from the checks that ran. As the real `gh` does, `pr checks --required`
+  lists only the required checks that ran (`SetRequiredChecks`).
 - **No parallel tests.** `Install` uses `t.Setenv`, so a test that installs the fake cannot call
   `t.Parallel`.
 - **Records.** `Calls` and `Tokens` record each command line and its `GH_TOKEN`, so a test can

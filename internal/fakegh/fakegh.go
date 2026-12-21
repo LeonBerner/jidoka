@@ -637,7 +637,59 @@ func (g *GitHub) SetApprovals(protection, rulesets int, by ...int64) {
 	if rulesets > 0 {
 		rules = append(rules, map[string]any{"type": "pull_request", "parameters": map[string]int{"required_approving_review_count": rulesets}})
 	}
-	g.write("rules", [][]map[string]any{rules})
+	g.setRules(func(kind any) bool { return kind != "required_status_checks" }, rules)
+}
+
+// SetRequiredRules sets the names of the checks that the classic branch
+// protection and the rulesets require, apart from the checks that ran. A
+// required check can thus have no run. Then gh pr checks --required leaves it
+// out, as the real gh does.
+func (g *GitHub) SetRequiredRules(protection, rulesets []string) {
+	g.t.Helper()
+	var rules []map[string]any
+	if len(rulesets) > 0 {
+		var checks []map[string]any
+		for _, name := range rulesets {
+			checks = append(checks, map[string]any{"context": name, "integration_id": 15368})
+		}
+		rules = append(rules, map[string]any{"type": "required_status_checks", "parameters": map[string]any{"strict_required_status_checks_policy": false, "required_status_checks": checks}})
+	}
+	g.setRules(func(kind any) bool { return kind == "required_status_checks" }, rules)
+	branch := map[string]any{"protected": true}
+	if found := g.read("branch"); found != "" {
+		if err := json.Unmarshal([]byte(found), &branch); err != nil {
+			g.t.Fatal(err)
+		}
+	}
+	delete(branch, "protection")
+	if len(protection) > 0 {
+		// GitHub lists the names in contexts and again in checks.
+		var checks []map[string]any
+		for _, name := range protection {
+			checks = append(checks, map[string]any{"context": name, "app_id": nil})
+		}
+		branch["protected"] = true
+		branch["protection"] = map[string]any{"enabled": true, "required_status_checks": map[string]any{"enforcement_level": "everyone", "contexts": protection, "checks": checks}}
+	}
+	g.write("branch", branch)
+}
+
+// setRules puts rules in the place of the rules whose type replaced picks.
+func (g *GitHub) setRules(replaced func(kind any) bool, rules []map[string]any) {
+	g.t.Helper()
+	var pages [][]map[string]any
+	if found := g.read("rules"); found != "" {
+		if err := json.Unmarshal([]byte(found), &pages); err != nil {
+			g.t.Fatal(err)
+		}
+	}
+	var kept []map[string]any
+	for _, rule := range slices.Concat(pages...) {
+		if !replaced(rule["type"]) {
+			kept = append(kept, rule)
+		}
+	}
+	g.write("rules", [][]map[string]any{append(kept, rules...)})
 }
 
 func (g *GitHub) RefuseAssignees() {

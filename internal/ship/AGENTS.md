@@ -85,6 +85,10 @@ request can merge.
   `Verify` cannot read fails on every change. `Verify` itself fails only when it cannot read the
   repository.
 - `LookOnce` never waits. A running check returns `Waiting`, and the engine looks again.
+- `LookOnce` never merges past a check that the base branch's rules require and that did not run.
+  It waits for the check until `StartGrace` ends, and then leaves the pull request open
+  (`TestLookWaitsForARequiredCheckThatHasNotRunAndThenLeavesItOpen`). The rules apply on every
+  forge, even when Jidoka's account may bypass them.
 - `QuoteCheckOutput` masks before it cuts, so no part of a secret is left at the cut. It puts all
   that a check printed in one code fence that nothing in the output can close
   (`check_output_test.go`).

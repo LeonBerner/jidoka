@@ -3,6 +3,7 @@ package github
 import (
 	"fmt"
 	"hash/crc32"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,6 +23,7 @@ type host struct {
 	github   *fakegh.GitHub
 	pulls    int
 	accounts int64
+	passed   []string
 }
 
 func (h *host) Forge() forge.Forge    { return New(nil) }
@@ -91,6 +93,28 @@ func user(login string, bot bool) any {
 func (h *host) FailCheck(_ int, log string) forge.Check {
 	h.github.SetJob(99, log, map[string]any{"name": "Run tests", "conclusion": "failure"})
 	return forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/99"}
+}
+
+func (h *host) PassCheck(_ int, name string) {
+	h.passed = append(h.passed, name)
+	var checks []map[string]string
+	for _, passed := range h.passed {
+		checks = append(checks, map[string]string{"name": passed, "bucket": "pass", "link": "https://ci.example.test/" + passed})
+	}
+	h.github.SetChecks(checks)
+}
+
+// RequireChecks puts the first name in the branch protection and the rest in
+// a ruleset, so the case reads both.
+func (h *host) RequireChecks(names ...string) {
+	h.github.SetRequiredRules(names[:1], names[1:])
+	var ran []map[string]string
+	for _, name := range names {
+		if slices.Contains(h.passed, name) {
+			ran = append(ran, map[string]string{"name": name, "bucket": "pass", "link": "https://ci.example.test/" + name})
+		}
+	}
+	h.github.SetRequiredChecks(ran)
 }
 
 func (h *host) Reran() []string {

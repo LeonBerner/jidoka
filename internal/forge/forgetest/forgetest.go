@@ -16,6 +16,7 @@ import (
 type Pull struct {
 	PR        forge.PullRequest
 	Checks    []forge.Check
+	Required  []forge.RequiredCheck
 	Unmet     []string
 	Starter   forge.Account
 	MergeSHA  string
@@ -226,6 +227,17 @@ func (f *Forge) RerunCheck(ctx context.Context, repo forge.RepoRef, number int, 
 	return forge.ErrCannotRerun
 }
 
+func (f *Forge) RequiredChecks(_ context.Context, repo forge.RepoRef, number int) ([]forge.RequiredCheck, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pull, err := f.pull(repo, number)
+	if err != nil {
+		return nil, err
+	}
+	return append([]forge.RequiredCheck(nil), pull.Required...), nil
+}
+
+// UnmetRules gives Unmet as it is, and adds no required check with no run.
 func (f *Forge) UnmetRules(_ context.Context, repo forge.RepoRef, number int, starter forge.Account) ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

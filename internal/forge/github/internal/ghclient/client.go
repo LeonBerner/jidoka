@@ -676,17 +676,11 @@ func (c *Client) OnBase(ctx context.Context, repository string, number int, sha 
 	if err := validRepository(repository); err != nil {
 		return false, err
 	}
-	output, err := c.run(ctx, repository, "read pull request base", nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", "baseRefName")
+	base, err := c.baseBranch(ctx, repository, number)
 	if err != nil {
 		return false, err
 	}
-	var pr struct {
-		Base string `json:"baseRefName"`
-	}
-	if err := decode("read pull request base", output, &pr); err != nil {
-		return false, err
-	}
-	output, err = c.run(ctx, repository, "compare commits", nil, "api", "--method", "GET", fmt.Sprintf("repos/%s/compare/%s...%s", repository, url.PathEscape(pr.Base), url.PathEscape(sha)))
+	output, err := c.run(ctx, repository, "compare commits", nil, "api", "--method", "GET", fmt.Sprintf("repos/%s/compare/%s...%s", repository, url.PathEscape(base), url.PathEscape(sha)))
 	if err != nil {
 		return false, err
 	}

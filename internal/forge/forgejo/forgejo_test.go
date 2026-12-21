@@ -465,3 +465,24 @@ func TestCreditOnAServerThatAsksEveryoneToSignIn(t *testing.T) {
 		t.Fatalf("Credit = %+v, %v; want %+v", got, err, want)
 	}
 }
+
+// Forgejo reads status_check_contexts as globs, and needs each to match a
+// status of the head.
+func TestUnmetRulesNameARequiredContextWithNoStatus(t *testing.T) {
+	server, app := newServer(t)
+	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull.HeadSHA = "head"
+	app.Statuses["head"] = []fakeforgejo.Status{{Context: "lint / unit", State: "success"}, {Context: "ci / test", State: "failure"}}
+	app.RequiredChecks = []string{"build", "lint*", "ci / *", "deploy/{eu,us}"}
+	app.RequiredApprovals = 1
+	pull.Reviews = []fakeforgejo.Review{{Login: "ana", State: "APPROVED"}}
+	starter := forge.Account{ID: strconv.FormatInt(fakeforgejo.UserID("ana"), 10), Login: "ana"}
+	want := []string{forge.NotRunRule("build"), forge.NotRunRule("deploy/{eu,us}"), forge.OwnApproval}
+	if got, err := newForge(server).UnmetRules(t.Context(), repo, pull.Number, starter); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("unmet = %q, %v; want %q", got, err, want)
+	}
+	want = want[:2]
+	if got, err := newForge(server).UnmetRules(t.Context(), repo, pull.Number, forge.Account{}); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("unmet with no starter = %q, %v; want %q", got, err, want)
+	}
+}

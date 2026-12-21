@@ -58,6 +58,13 @@ func (g *guardedPull) RerunCheck(ctx context.Context, check forge.Check) error {
 	return g.inner.RerunCheck(ctx, check)
 }
 
+func (g *guardedPull) RequiredChecks(ctx context.Context) ([]forge.RequiredCheck, error) {
+	if g.stopped {
+		return nil, errShippingStopped
+	}
+	return g.inner.RequiredChecks(ctx)
+}
+
 func (g *guardedPull) UnmetRules(ctx context.Context, starter forge.Account) ([]string, error) {
 	if g.stopped {
 		return nil, errShippingStopped
