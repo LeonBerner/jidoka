@@ -44,6 +44,7 @@ var legal = map[string]map[jobs.State][]jobs.State{
 	"pull request comments": {prReady: {prReady, working, cancelled}, failed: {failed, working}, cancelled: {cancelled, working}},
 	// The forge merged the pull request already, so a job takes the merge in any state.
 	"merged by a person": {working: {working}, waiting: {waiting}, prReady: {prReady}, done: {done}, failed: {failed}, cancelled: {cancelled}},
+	"merge sent":         {prReady: {prReady}},
 }
 
 var (
@@ -269,6 +270,9 @@ var moves = []move{
 	{"a person merges the pull request from Jidoka", always(func(jobs.Job) jobs.Event {
 		return jobs.Merged{By: "ana", User: "u-ana", Number: 7, Head: "head"}
 	})},
+	{"a person sends a merge from Jidoka", always(func(jobs.Job) jobs.Event {
+		return jobs.MergeSent{By: "ana", User: "u-ana", Number: 7, Head: "head"}
+	})},
 }
 
 func commented(act jobs.PRAct, bot bool, change func(jobs.Job, *jobs.PRComments)) func(jobs.Job, time.Time) (jobs.Event, time.Time) {
@@ -320,6 +324,31 @@ var properties = []property{
 	{"a verdict counts once, and only when a person answers it", countsOnce, answersVerdict, "a person answering the merge gate's verdict"},
 	{"a diagnosis follows only a fix run", followsAFixRun, diagnoses, "a fix run whose agent said its check is flaky"},
 	{"a held merge waits until a look ends the wait", waitsForALook, endsAWait, "a look that ends a wait for another job's merge"},
+	{"a sent merge lasts until it counts", lastsUntilItCounts, countsASentMerge, "a person's merge that Jidoka sent before it counted"},
+}
+
+// The forge can merge a pull request and lose its answer. So a merge that a person sent stays on a
+// job in review or done. Only the merge that counts as theirs drops it there.
+func lastsUntilItCounts(s step) string {
+	if s.err != nil {
+		return ""
+	}
+	before, after := s.from.job.SentMerge, s.next.SentMerge
+	_, sent := s.event.(jobs.MergeSent)
+	_, merged := s.event.(jobs.Merged)
+	kept := (s.next.State == prReady || s.next.State == done) && s.next.PRNumber == s.from.job.PRNumber
+	switch {
+	case !sent && after != nil && !reflect.DeepEqual(before, after):
+		return fmt.Sprintf("%q changed the merge that a person sent", s.event)
+	case before != nil && after == nil && kept && !merged:
+		return fmt.Sprintf("%q dropped the merge that a person sent from a %s job", s.event, s.next.State)
+	}
+	return ""
+}
+
+func countsASentMerge(s step) bool {
+	_, merged := s.event.(jobs.Merged)
+	return merged && s.err == nil && s.from.job.SentMerge != nil
 }
 
 // Only the engine knows whether the job that started this one merged. So while the job still waits
@@ -594,6 +623,8 @@ func wellFormed(job jobs.Job) string {
 		return fmt.Sprintf("a %s job waits to merge", job.State)
 	case job.AwaitsMerge != "" && job.Shipping == "":
 		return fmt.Sprintf("a %s job waits for another job's merge with no merge of its own to wait", job.State)
+	case job.SentMerge != nil && job.State != prReady && job.State != done:
+		return fmt.Sprintf("a %s job keeps a merge that a person sent", job.State)
 	case job.PushHeld != nil && job.State != failed:
 		return fmt.Sprintf("a %s job has a held push", job.State)
 	case job.PushAllowedBy != "" && (job.State != working || job.ResumeFromStep == ""):

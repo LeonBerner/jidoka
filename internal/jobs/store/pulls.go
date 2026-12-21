@@ -117,6 +117,13 @@ func (s *Store) RecordMerge(ctx context.Context, jobID, by, user, login string, 
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
 }
 
+// RecordMergeSent keeps a person's merge on the job before it goes to the
+// forge.
+func (s *Store) RecordMergeSent(ctx context.Context, jobID, by, user, login string, number int, head string) (Job, error) {
+	event := jobs.MergeSent{By: strings.TrimSpace(by), User: user, Login: login, Number: number, Head: head}
+	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return event, nil })
+}
+
 type StewardRequeueRequest struct {
 	Retry  jobs.RetryPolicy
 	Prompt string

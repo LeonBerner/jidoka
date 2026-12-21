@@ -55,6 +55,16 @@ type Reply struct {
 
 // Merged tells a job that a person merged its pull request from Jidoka. Nothing
 // about who merged it is checked here: the caller does that before it merges.
+// MergeSent goes before a person's merge from Jidoka goes to the forge, so the
+// merge counts as theirs even when the forge loses its answer.
+type MergeSent struct {
+	By     string
+	User   string
+	Login  string
+	Number int
+	Head   string
+}
+
 type Merged struct {
 	By     string
 	User   string
@@ -68,3 +78,4 @@ func (DenyGate) signal()    {}
 func (Rerun) signal()       {}
 func (Reply) signal()       {}
 func (Merged) signal()      {}
+func (MergeSent) signal()   {}

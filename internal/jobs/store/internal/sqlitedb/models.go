@@ -96,6 +96,7 @@ type Job struct {
 	LaterJobs           string
 	FixingCheck         string
 	AwaitsMerge         string
+	SentMerge           string
 }
 
 type JobEntry struct {

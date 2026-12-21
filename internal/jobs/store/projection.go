@@ -164,7 +164,7 @@ func restore(ctx context.Context, q queries, snap snapshot) error {
 		GateWaitingSince: j.GateWaitingSince, GateTimeoutAt: j.GateTimeoutAt, GateDecidedBy: j.GateDecidedBy,
 		GateDecidedAt: j.GateDecidedAt, GateDecision: j.GateDecision, GateReason: j.GateReason,
 		RemainingTimeoutMs: j.RemainingTimeoutMs, ParentJobID: j.ParentJobID, MergeSha: j.MergeSha, TraceID: j.TraceID,
-		FactorySnapshot: j.FactorySnapshot, BaseSha: j.BaseSha, ReplayOf: j.ReplayOf, Trial: j.Trial, ActsFor: j.ActsFor, GateHead: j.GateHead, LaterJobs: j.LaterJobs, FixingCheck: j.FixingCheck, AwaitsMerge: j.AwaitsMerge,
+		FactorySnapshot: j.FactorySnapshot, BaseSha: j.BaseSha, ReplayOf: j.ReplayOf, Trial: j.Trial, ActsFor: j.ActsFor, GateHead: j.GateHead, LaterJobs: j.LaterJobs, FixingCheck: j.FixingCheck, AwaitsMerge: j.AwaitsMerge, SentMerge: j.SentMerge,
 	}); err != nil {
 		return err
 	}

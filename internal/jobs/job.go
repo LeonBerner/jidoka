@@ -175,6 +175,10 @@ type Job struct {
 	// checks passed and that job did not merge yet. Only a job in review that
 	// waits to merge has it, so the wait holds no runner.
 	AwaitsMerge string `json:"-"`
+	// SentMerge is a merge that a person sent from Jidoka, until Jidoka knows
+	// it landed. The forge can merge and lose its answer, so the merge still
+	// counts as theirs. Only a job in review or done keeps it.
+	SentMerge *SentMerge `json:"-"`
 	// A job that HoldsPlace keeps its place until it stops working or waiting
 	// at a gate. Its later runs never wait for a place.
 	HoldsPlace bool `json:"-"`
@@ -227,6 +231,15 @@ func (j Job) ApprovedHead() (string, bool) {
 }
 
 // A job no longer in the same Generation changed after the caller listed it.
+type SentMerge struct {
+	By    string `json:"by"`
+	User  string `json:"user,omitempty"`
+	Login string `json:"login,omitempty"`
+	// Head is the commit that the merge named. Only a merge at Head counts as
+	// the merge that was sent.
+	Head string `json:"head"`
+}
+
 type Generation struct {
 	State     State
 	PRStateAt *time.Time
@@ -252,6 +265,7 @@ var (
 	ErrStale        = errors.New("the job changed since it was listed")
 	ErrNoChange     = errors.New("nothing changes")
 	ErrNotItsPR     = errors.New("the pull request is not the job's")
+	ErrNotInReview  = errors.New("the job is not in review")
 )
 
 type IllegalError struct {

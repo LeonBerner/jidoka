@@ -26,6 +26,9 @@ func Decide(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	if next.State != PRReady || next.Shipping == "" {
 		next.AwaitsMerge = ""
 	}
+	if next.State != PRReady && next.State != Done || next.PRNumber != job.PRNumber {
+		next.SentMerge = nil
+	}
 	next = agreement(job, next, event, now)
 	next.Replied = next.Replied && next.State.InTurn()
 	if next.State != Failed {
@@ -255,6 +258,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next := job
 		next.UpdatedAt = now
 		next.MergedBy, next.MergedByUser = MergedByPerson, event.User
+		next.SentMerge = nil
 		merged := "Merged from Jidoka."
 		if event.Login != "" {
 			merged = fmt.Sprintf("Merged from Jidoka by @%s.", event.Login)
@@ -263,6 +267,18 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			Note{By: event.By, Comment: Comment{Body: fmt.Sprintf("Merged pull request #%d.", event.Number)}},
 			PRComment{Body: merged},
 		}, nil
+
+	case MergeSent:
+		switch {
+		case job.State != PRReady:
+			return illegal(ErrNotInReview)
+		case job.PRNumber == 0 || job.PRNumber != event.Number:
+			return illegal(ErrNotItsPR)
+		}
+		next := job
+		next.UpdatedAt = now
+		next.SentMerge = &SentMerge{By: event.By, User: event.User, Login: event.Login, Head: event.Head}
+		return next, nil, nil
 
 	case StewardRequeue:
 		if job.State != PRReady || job.Shipping == "" || !job.in(event.Listed) {

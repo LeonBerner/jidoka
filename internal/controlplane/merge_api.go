@@ -47,6 +47,11 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jo
 	if err != nil {
 		return jobstore.Job{}, err
 	}
+	if job.SentMerge != nil {
+		if merged, landed, err := s.sentMergeLanded(ctx, job); err != nil || landed {
+			return merged, err
+		}
+	}
 	head, err := s.judgedHead(ctx, job)
 	if err != nil {
 		return jobstore.Job{}, err
@@ -82,6 +87,10 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jo
 	// or the record of who merged.
 	merging, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeTimeout)
 	defer cancel()
+	sent := orchestrator.MergeSent{By: by, User: user, Login: credit.Name, Number: job.PRNumber, Head: head}
+	if _, err := s.orchestrator.Signal(merging, id, sent); err != nil {
+		return jobstore.Job{}, err
+	}
 	if _, err := pull.Merge(merging, head); err != nil {
 		return jobstore.Job{}, forgeRefusal(pull, fmt.Sprintf("to merge pull request #%d", job.PRNumber), err)
 	}
@@ -89,6 +98,26 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jo
 }
 
 const mergeTimeout = 2 * time.Minute
+
+// sentMergeLanded signals Merged for the merge that a person sent from Jidoka
+// earlier, when the forge merged it at that head and lost its answer.
+func (s *Server) sentMergeLanded(ctx context.Context, job jobstore.Job) (jobstore.Job, bool, error) {
+	host, repo, err := s.state().forges.Resolve(job.Repo)
+	if err != nil {
+		return jobstore.Job{}, false, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	pull := forge.PullOn(host, repo, job.PRNumber)
+	pr, err := pull.Read(ctx)
+	if err != nil {
+		return jobstore.Job{}, false, forgeRefusal(pull, fmt.Sprintf("to read pull request #%d", job.PRNumber), err)
+	}
+	sent := job.SentMerge
+	if pr.State != forge.PRMerged || pr.HeadSHA != sent.Head {
+		return jobstore.Job{}, false, nil
+	}
+	merged, err := s.orchestrator.Signal(ctx, job.ID, orchestrator.Merged{By: sent.By, User: sent.User, Login: sent.Login, Number: job.PRNumber, Head: sent.Head})
+	return merged, true, err
+}
 
 func (s *Server) starterAccount(ctx context.Context, job jobstore.Job) (forge.Account, error) {
 	starter, err := s.store.StartedBy(ctx, job.ID)

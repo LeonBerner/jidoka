@@ -12,4 +12,4 @@ diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 +	if next.State != PRReady {
  		next.AwaitsMerge = ""
  	}
- 	next = agreement(job, next, event, now)
+ 	if next.State != PRReady && next.State != Done || next.PRNumber != job.PRNumber {
