@@ -173,16 +173,21 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	}
 
 	explainDenials := func(State) {}
-	args := options.Command.Args
-	if options.Sandbox != nil {
-		// Find the program as an unsandboxed start would, with the runner's
-		// own PATH, not the PATH the sandbox launcher sees.
-		program, err := exec.LookPath(args[0])
-		if err != nil {
-			return completeFailure(&result, log, runDirectory, fmt.Errorf("start command %q: %w", args[0], err))
-		}
-		args = options.Sandbox.Wrap(append([]string{program}, args[1:]...))
+	// Find the program as a plain start would: with the runner's own PATH, and
+	// from the run directory for a relative path. A launcher in front of it sees neither.
+	program := options.Command.Args[0]
+	if strings.Contains(program, "/") && !filepath.IsAbs(program) {
+		program = filepath.Join(directory, program)
 	}
+	program, err = exec.LookPath(program)
+	if err != nil {
+		return completeFailure(&result, log, runDirectory, fmt.Errorf("start command %q: %w", options.Command.Args[0], err))
+	}
+	args := append([]string{program}, options.Command.Args[1:]...)
+	if options.Sandbox != nil {
+		args = options.Sandbox.Wrap(args)
+	}
+	args = withLowerPriority(args)
 	command := exec.Command(args[0], args[1:]...)
 	command.Dir = directory
 	command.ExtraFiles = options.ExtraFiles
