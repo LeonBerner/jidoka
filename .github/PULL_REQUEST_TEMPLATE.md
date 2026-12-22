@@ -10,6 +10,10 @@
 
 <!-- List the exact commands and the manual checks that you ran. -->
 
+## Screenshots
+
+<!-- If the change alters something that a person sees, such as a screen of the web app, a page of the public site or an image, show it before and after, in light and dark. If it does not, delete this section. A Jidoka job also deletes it, because `jidoka pr open` adds its own. -->
+
 ## Risks
 
 <!-- Name each security, compatibility, migration or operational risk. If there is none, write "None". -->
