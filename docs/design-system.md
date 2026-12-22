@@ -844,6 +844,17 @@ at most `--size-page` wide.
   ink and underlined.
 - **Theme.** The site follows `prefers-color-scheme`, with no picker and no script.
 
+### Share card and touch icon
+
+Other sites show the share card beside a link to the site. A phone shows the touch icon on its home
+screen. Neither follows the theme of the visitor, so both are drawn in light only. The files are in
+[`site/src/brand/`](../site/src/brand).
+
+- **Share card.** It is 1200 by 630 pixels, on `--color-background-body`. It has "Jidoka", the line
+  "A job runner for coding agents" and the mark. Every page has the same card.
+- **Touch icon.** It is 180 by 180 pixels, with the mark on `--color-background-body`. This is the one
+  place where the mark has a ground of its own, because iOS makes a clear ground black.
+
 ### Sloplint on the site
 
 **Site checks** runs sloplint with `--scope page`. The other two scopes do not fit:

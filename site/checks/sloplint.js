@@ -4,8 +4,7 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { preview } from "astro";
-import config from "../astro.config.js";
+import { withPreview } from "./preview.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = fileURLToPath(new URL("../dist", import.meta.url));
@@ -46,14 +45,10 @@ async function lint() {
 }
 
 async function run(pages) {
-  const server = await preview({ root, logLevel: "error", server: { host: "127.0.0.1", port: 4175 } });
-  try {
-    const home = `http://127.0.0.1:${server.port}${config.base}/`;
+  return withPreview((home) => {
     const urls = pages.flatMap((page) => ["--url", home + page.replace(/(^|\/)index\.html$/, "$1")]);
     const args = [sloplint, ...sources, "--genre", "modern-minimal", "--scope", "page", "--json", ...urls];
     // sloplint exits with 1 when it finds a failure, and its JSON is still the report.
-    return await promisify(execFile)(process.execPath, args, { cwd: root, maxBuffer: 64 << 20 }).catch((failure) => failure);
-  } finally {
-    await server.stop();
-  }
+    return promisify(execFile)(process.execPath, args, { cwd: root, maxBuffer: 64 << 20 }).catch((failure) => failure);
+  });
 }

@@ -1,0 +1,13 @@
+body {
+  box-sizing: border-box;
+  margin: 0;
+  background: var(--color-background-body);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+}
+
+.mark {
+  aspect-ratio: 1;
+  background: var(--color-text-primary);
+  mask: url("../../public/favicon.svg") center / contain no-repeat;
+}

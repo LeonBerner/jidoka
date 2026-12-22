@@ -1,11 +1,13 @@
 /* Hallmark · shape: long document · genre: modern-minimal · theme: custom · idea: "Ledger at a larger scale: the header is the rail that the andon cord hangs from" · vibe: "a ledger: ink on a light ground, calm"
  * paper: oklch(0.975 0.004 265) light, oklch(0.175 0.009 265) dark · accent: the ink itself (no hue) · display: Geist · body: Geist · code: Geist Mono
+ * hero: text beside the cord on the landing page, text alone on the 404 page
  * nav: the rail of the mark, a full-width bar in ink with the wordmark and two links · footer: one row of four links
  * posture: committed · contrast: pass (design-tokens.test.ts) */
 /* Hallmark · waive 23 · posture: committed, and the accent is the ink itself · the rail of the mark and every heading are the same ink, so no hue paints the page */
 /* Hallmark · waive 26b · no button on the site is ever disabled · Copy and the three buttons that pick what happens to the job always work */
 /* Hallmark · waive 77 · "Install Jidoka" is one command, a button and two sentences · the command is what the visitor came for, so nothing else fills the section */
 /* Hallmark · waive 79 · the cord hangs beside the text down to 672px · sloplint measures only the text column, and the picture fills the rest of the screen */
+/* Hallmark · waive 44c · the 404 page is one sentence and two links · a visitor with a wrong address needs a way on, not a full screen */
 *,
 *::before,
 *::after {
@@ -98,6 +100,14 @@ h3 + p {
   line-height: var(--text-lead--line-height);
 }
 
+main p {
+  color: var(--color-text-secondary);
+}
+
+main p a:not(.button) {
+  color: var(--color-text-primary);
+}
+
 a {
   color: inherit;
   text-decoration-thickness: 1px;
@@ -111,6 +121,52 @@ a:active {
 :focus-visible {
   outline: 2px solid var(--focus-outline-color);
   outline-offset: 2px;
+}
+
+button {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-hit-target);
+  padding-inline: var(--spacing-5);
+  border-radius: var(--radius-element);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.button:hover {
+  background: var(--color-accent-hover);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.button.quiet {
+  border: 1px solid var(--color-border-control);
+  background: none;
+  color: var(--color-text-primary);
+}
+
+.button.quiet:hover {
+  background: var(--color-background-hover);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-8);
 }
 
 pre {

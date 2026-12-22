@@ -6,8 +6,10 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 
 - `astro.config.js`: the address of the site, its base path and its Content Security Policy.
 - `src/layouts/` and `src/components/`: the header, the footer and the frame of every page.
-- `src/pages/` and `src/styles/`: the pages. Today there is one, the landing page, and `landing.css`
-  has its styles. `scale.css` holds the sizes that the site adds to the design system.
+- `src/pages/` and `src/styles/`: the landing page and the 404 page. `page.css` has the styles that
+  every page can use, and `landing.css` has those of the landing page. `scale.css` holds the sizes
+  that the site adds to the design system.
+- `src/brand/`: the share card and the Apple touch icon, each with the HTML file that draws it.
 - `src/line/`: the line of step lamps on the landing page. `steps.js` reads the steps from the
   default pipeline and has a text for each. `outcomes.js` says what can happen to the job, and the
   page and its script share it.
@@ -20,6 +22,8 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `checks/`: the rules of a static site and the link check, as an Astro integration. `rules.js`
   checks the built files and knows nothing of Astro. `integration.js` runs it at the end of each
   build, and a broken rule fails the build. `sloplint.js` runs sloplint over the built pages.
+  `lighthouse.js` runs Lighthouse over the landing page, and holds the budget of each score and of
+  the first load.
 
 ## Invariants
 
@@ -34,8 +38,14 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   [rules for the public site](../docs/design-system.md#public-site).
 - `public/favicon.svg` is a copy of the mark. `brand-mark.test.ts` in the web app compares it with
   the source.
+- `Layout.astro` writes the metadata of every page. A page gives it a `title` and a `description`.
+- Do not edit the PNG files in `src/brand/` by hand. Change the HTML file, then run `npm run draw`.
+  It needs Chrome.
+- GitHub Pages serves `404.html` for any address under the base path. Each address on that page
+  therefore starts with the base path, and the build fails on a relative one.
+- The site has no `robots.txt`. Crawlers read it only at the root of the host, which is not ours.
 - The fonts come from the same Fontsource packages as the fonts of the web app.
-- `policyFirst` stays before `siteChecks` in `astro.config.js`, because the checks read the order.
+- `siteChecks` stays last in `astro.config.js`, because it checks what the other integrations write.
 - A page gets the install command from `README.md` through `installCommand`. Do not write the
   command in a page.
 - The names of the steps on the landing page come from `examples/factory/pipelines/default.yaml`. The
@@ -65,4 +75,6 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `theme.test.js` and `policy.test.js` test the two build steps.
 - `src/line/line.test.js` tests the steps and the lamps of the line against the default pipeline.
 - `just site-sloplint` builds the site and runs sloplint over it. It needs Chrome.
-- **Site checks** in CI runs `npm test`, the build and sloplint.
+- `just site-lighthouse` builds the site and checks the Lighthouse scores of the landing page in the
+  mobile profile. It needs Chrome.
+- **Site checks** in CI runs `npm test`, the build, sloplint and Lighthouse.
