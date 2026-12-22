@@ -24,6 +24,9 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   command in a page.
 - Install packages with `npm ci --ignore-scripts`. A new package needs a reason in its pull request.
   If a package needs its install script, name it in the record and say why. Pin exact versions.
+- `overrides` in `package.json` moves `css-what` and `css-select` to versions without known security
+  problems, because SVGO 4.1.0 asks for older ones. Remove both when Astro brings an SVGO that asks
+  for `css-what` 8.1.0 or later.
 - If the site reads another file outside `site/`, add the file to `SITE_INPUTS` in
   `scripts/ci_changes.py`. CI then checks the site when that file changes.
 
