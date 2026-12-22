@@ -6,9 +6,11 @@ import (
 )
 
 const (
-	githubToken  = "ghs_0123456789abcdefABCDEF0123456789abcd"
-	anthropicKey = "sk-ant-api03-0123456789abcdefghijklmnopqrstuv"
-	jidokaToken  = "mch_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	githubToken = "ghs_0123456789abcdefABCDEF0123456789abcd"
+	// The format is ghs_APPID_JWT. A real token has about 520 characters.
+	statelessToken = "ghs_1234567_eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJnaXRodWIifQ_-0123456789abcdefABCDEF0123456789abcdefABCDEF.c2lnbmF0dXJl-X2JpdHM_c2lnbmF0dXJl"
+	anthropicKey   = "sk-ant-api03-0123456789abcdefghijklmnopqrstuv"
+	jidokaToken    = "mch_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 )
 
 func TestMaskSecretsHidesTheValuesAndTokensItKnows(t *testing.T) {
@@ -50,6 +52,18 @@ func TestMaskerHidesASecretSplitAcrossWrites(t *testing.T) {
 	}
 }
 
+func TestMaskerHidesAStatelessTokenWhereverAWriteSplitsIt(t *testing.T) {
+	for at := 1; at < len(statelessToken); at++ {
+		masker := NewMasker()
+		got := string(masker.Write([]byte("token=" + statelessToken[:at])))
+		got += string(masker.Write([]byte(statelessToken[at:] + "\nlast")))
+		got += string(masker.Flush())
+		if got != "token=***\nlast" {
+			t.Fatalf("split at %d: got %q", at, got)
+		}
+	}
+}
+
 func TestMaskerHoldsATokenThatStartsAtTheEndOfALargeWrite(t *testing.T) {
 	masker := NewMasker()
 	filler := strings.Repeat("x", 32<<10) + " "
@@ -84,6 +98,7 @@ func TestMaskAndFindAgree(t *testing.T) {
 		{"a GitHub token", "ghp_" + long, "a GitHub token"},
 		{"an OAuth token", "gho_" + long, "a GitHub token"},
 		{"an App token", githubToken, "a GitHub token"},
+		{"a stateless App token", statelessToken, "a GitHub token"},
 		{"a user token", "ghu_" + long, "a GitHub token"},
 		{"a refresh token", "ghr_" + long, "a GitHub token"},
 		{"a fine-grained token", "github_pat_" + long, "a GitHub token"},
@@ -93,6 +108,7 @@ func TestMaskAndFindAgree(t *testing.T) {
 		{"a private key", "-----BEGIN EC PRIVATE KEY-----\nMIIE\n-----END EC PRIVATE KEY-----", "a private key"},
 		{"a value", value, ""},
 		{"a token cut short", "ghp_abc", "nothing"},
+		{"a long name", "ghs_installation_token_for_the_repository_of_the_run.go", "nothing"},
 		{"an ordinary word", "a risk-based-approach-to-everything", "nothing"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -117,7 +133,7 @@ func TestMaskAndFindAgree(t *testing.T) {
 			}
 		})
 	}
-	if covered := len(secretShapes); covered != 9 {
+	if covered := len(secretShapes); covered != 10 {
 		t.Errorf("secretShapes has %d shapes; give each a case above", covered)
 	}
 }

@@ -28,6 +28,9 @@ const gitHubToken = "a GitHub token"
 
 var secretShapes = []secretShape{
 	{gitHubToken, "ghp_", "[A-Za-z0-9]", 36}, {gitHubToken, "gho_", "[A-Za-z0-9]", 36}, {gitHubToken, "ghs_", "[A-Za-z0-9]", 36},
+	// GitHub's newer App tokens are ghs_APPID_JWT, of about 520 characters. The
+	// high least keeps out ordinary names, which can hold the same characters.
+	{gitHubToken, "ghs_", "[A-Za-z0-9_.-]", 100},
 	{gitHubToken, "ghu_", "[A-Za-z0-9]", 36}, {gitHubToken, "ghr_", "[A-Za-z0-9]", 36},
 	{gitHubToken, "github_pat_", "[A-Za-z0-9_]", 60}, // fine-grained
 	{"an Anthropic or OpenAI key", "sk-", "[A-Za-z0-9_-]", 20},

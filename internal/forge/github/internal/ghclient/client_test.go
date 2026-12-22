@@ -138,6 +138,13 @@ func TestErrorsAreClassifiedAndRedacted(t *testing.T) {
 	}
 }
 
+func TestErrorsRedactAStatelessAppTokenWhole(t *testing.T) {
+	got := sanitize([]byte("gh: refused ghs_1234567_eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJ4In0.c2ln-bmF0_dXJl (HTTP 401)"))
+	if want := "gh: refused [REDACTED] (HTTP 401)"; got != want {
+		t.Fatalf("sanitize = %q, want %q", got, want)
+	}
+}
+
 func TestTimeoutIsClassified(t *testing.T) {
 	fakegh.Install(t, "bot")
 	client := New()
