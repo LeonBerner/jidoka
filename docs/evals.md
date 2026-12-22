@@ -88,7 +88,7 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
    baseline    agents/implement.md without the router, and no skills/
 
    $ jidoka eval start --dry-run --factory $VARIANTS/router
-   The candidate factory in $VARIANTS/router loads: 3 pipelines, 7 agents and 18 files in skills/. Started nothing.
+   The candidate factory in $VARIANTS/router loads: 4 pipelines, 9 agents and 18 files in skills/. Started nothing.
    ...
    Dry run: 3 variants load. Without --dry-run, each replays 1 job in 1 trial.
    ```

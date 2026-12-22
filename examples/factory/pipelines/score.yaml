@@ -1,0 +1,25 @@
+# Score a merged change. One agent reads the request and the diff of the merge
+# commit, and gives the change a score from 1 to 5. Nothing starts this pipeline
+# until another pipeline names it under on_merge, as docs/factory.md shows.
+#
+# It has no step that pushes, opens a pull request or merges. So its job never
+# merges anything, and never starts a scorer job of its own.
+description: Score a merged change from 1 to 5 against its request. It changes nothing, and runs only when a pipeline names it under on_merge.
+timeout: 20m
+
+# In tokens, because every harness reports them.
+budget:
+  tokens: 1000000
+
+steps:
+  - name: checkout
+    timeout: 5m
+    run: |
+      : "${JIDOKA_MERGE_SHA:?this pipeline scores a merged change, so start it with on_merge}"
+      checkout.sh
+      git checkout --quiet --detach "$JIDOKA_MERGE_SHA"
+
+  # Runs agents/score.md, which writes score.json. The control plane keeps the
+  # score, apart from the job that it is about.
+  - name: score
+    agent: score
