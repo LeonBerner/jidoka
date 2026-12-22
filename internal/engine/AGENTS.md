@@ -17,7 +17,7 @@ events.
 - Evals and lessons: an eval's candidate snapshot, and what a lessons pass reads and records
   (`lessons.go`).
 - The outbox worker (`outbox.go`). It delivers the rows in the table below.
-- No table. The engine works through the jobs, runs, factory and lessons stores. DBOS migrates its
+- No table. The engine works through the jobs, runs, factory, lessons and scores stores. DBOS migrates its
   own tables outside the goose history: in the SQLite file, or in the `dbos` schema on PostgreSQL.
 
 | What the outbox worker delivers | Where it goes |
@@ -203,6 +203,11 @@ events.
 
 - A run starts the linked jobs of only the trigger steps in its own part of the pipeline
   (`TestARunStartsOnlyTheTriggersOfItsOwnSteps`).
+- An `on_merge` entry with a `sample` starts its linked job for only that share of parent jobs.
+  `TriggerSpec.Samples` chooses by a hash of the parent job's ID and the target pipeline, never by
+  the entry's place in the list. A retry or a reload therefore never changes the choice
+  (`TestASampleStartsItsShareOfJobsAndAlwaysTheSameOnes`,
+  `TestOnMergeStartsOnlyTheEntriesWhoseSampleTakesTheJob`).
 - A trigger step with `from` reports jobs from a file that a step wrote, so `linkedTriggers`
   (`linked.go`) trusts none of them. Each entry must name the job's own repository, or a project
   whose home it is. It must also name one of the step's `pipelines`, with that pipeline's inputs.
@@ -283,6 +288,17 @@ events.
 - `Complete` records only a succeeded run's report, and plans again from the store. The run's word
   counts only for grouping (`lessons_test.go`).
 - An eval of a lessons pass collects and records nothing (`lessons_test.go`).
+
+### Scores
+
+- `Complete` keeps a run's score only when a merge started its job (`scores.go`). A job therefore
+  never scores its own work (`TestOnlyAJobThatAMergeStartedKeepsAScore`).
+- The scored job must be in the scorer job's repository, because whoever reads that repository reads
+  the summary.
+- The engine writes no event to the scored job
+  (`TestAScoreIsKeptAndLeavesTheScoredJobAsItWas`).
+- The engine keeps the score before it ends the run. After a crash between the two, the runner sends
+  the completion again, and the same row takes the score.
 
 ### The durable orchestrator
 

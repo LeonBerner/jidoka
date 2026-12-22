@@ -21,6 +21,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 )
 
 var readSays = []struct {
@@ -77,6 +78,11 @@ var readCalls = map[string]func(*testing.T, *fixture) readCall{
 	"jidoka.v1.InsightsService.GetLedger": func(t *testing.T, f *fixture) readCall {
 		f.mergedJob(t)
 		return readCall{sees: "mergedPullRequests"}
+	},
+	"jidoka.v1.InsightsService.ListScores": func(t *testing.T, f *fixture) readCall {
+		job := f.mergedJob(t)
+		f.score(t, scorestore.Score{JobID: job, ScorerJobID: "j_scorer", Repo: "owner/repo", Pipeline: "default", Score: 4, ScoredAt: time.Now()})
+		return readCall{sees: job}
 	},
 	"jidoka.v1.EvalService.GetEval": func(t *testing.T, f *fixture) readCall {
 		return readCall{body: map[string]any{"eval": f.startedEval(t)}, sees: "rows", one: true, listed: true}

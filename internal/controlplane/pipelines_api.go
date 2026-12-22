@@ -88,7 +88,7 @@ func pipelineMessages(loaded *factory.Factory) []*jidokav1.Pipeline {
 			pipeline.Inputs = append(pipeline.Inputs, &jidokav1.PipelineInput{Name: inputName, Description: spec.Description, DefaultValue: spec.Default})
 		}
 		for _, spec := range definition.OnMerge {
-			pipeline.OnMerge = append(pipeline.OnMerge, &jidokav1.PipelineTrigger{Pipeline: spec.Pipeline, Inputs: maps.Clone(spec.Vars)})
+			pipeline.OnMerge = append(pipeline.OnMerge, &jidokav1.PipelineTrigger{Pipeline: spec.Pipeline, Inputs: maps.Clone(spec.Vars), Sample: spec.Sample})
 		}
 		pipeline.Steps = stepDefinitions(loaded, definition)
 		pipelines = append(pipelines, pipeline)

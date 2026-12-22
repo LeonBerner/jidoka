@@ -128,8 +128,8 @@ func (c blameClone) blame(ctx context.Context, ranges []string) ([]blamedLines, 
 
 var blameHeader = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64}) [0-9]+ ([0-9]+)( [0-9]+)?$`)
 
-// parseBlame reads the porcelain format: for each line a header with the
-// commit, then what git says about the commit, then the text after a tab.
+// parseBlame reads the porcelain format. Each line has a header with the commit,
+// then what git says about the commit. The text of the line follows a tab.
 func parseBlame(porcelain string) []blamedLines {
 	var found []blamedLines
 	inHeader := true

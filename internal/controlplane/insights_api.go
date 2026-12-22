@@ -3,11 +3,13 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/insights"
@@ -16,6 +18,8 @@ import (
 const defaultStatsDays = 14
 
 const maxStatsDays = 90
+
+const maxListedScores = 200
 
 type insightsAPI struct{ server *Server }
 
@@ -58,6 +62,48 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 		Tokens:             ledger.Tokens,
 		CostUsd:            ledger.Cost,
 	}), nil
+}
+
+func (a insightsAPI) ListScores(ctx context.Context, request *connect.Request[jidokav1.ListScoresRequest]) (*connect.Response[jidokav1.ListScoresResponse], error) {
+	msg := request.Msg
+	if msg.Limit < 0 || msg.Limit > maxListedScores {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("limit must be from 1 to %d, or 0 for the default", maxListedScores))
+	}
+	if msg.Offset < 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("offset must not be negative"))
+	}
+	filter := insights.ScoreFilter{Pipeline: msg.Pipeline, Limit: int(msg.Limit), Offset: int(msg.Offset)}
+	if filter.Limit == 0 {
+		filter.Limit = maxListedScores
+	}
+	if msg.Since != nil {
+		filter.Since = msg.Since.AsTime()
+	}
+	if msg.Until != nil {
+		filter.Until = msg.Until.AsTime()
+	}
+	readable, err := a.server.readableJobRepos(ctx, msg.Repository)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	found, more, err := a.server.insights.Scores(ctx, filter, readable.In(msg.Repository))
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &jidokav1.ListScoresResponse{HasMore: more}
+	for _, score := range found {
+		response.Scores = append(response.Scores, &jidokav1.Score{
+			JobId:       score.JobID,
+			ScorerJobId: score.ScorerJobID,
+			Repository:  score.Repo,
+			Pipeline:    score.Pipeline,
+			Model:       score.Model,
+			Score:       int32(score.Score),
+			Summary:     score.Summary,
+			ScoredAt:    timestamppb.New(score.ScoredAt),
+		})
+	}
+	return connect.NewResponse(response), nil
 }
 
 func measured(milliseconds *int64) *durationpb.Duration {

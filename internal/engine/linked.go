@@ -139,6 +139,9 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 		prompt := e.Store.Request(ctx, parent)
 		parentURL := e.JobURL(parent.ID)
 		for idx, spec := range parentPipeline.OnMerge {
+			if !spec.Samples(parent.ID) {
+				continue
+			}
 			targetPipeline, ok := fac.Pipeline(spec.Pipeline)
 			if !ok {
 				fmt.Fprintf(e.Log, "jidoka: ignoring on_merge[%d] for job %s: target pipeline %q not found\n", idx, parent.ID, spec.Pipeline)

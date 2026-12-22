@@ -55,6 +55,7 @@ var controlPlane = []string{
 	"internal/triggers/...",
 	"internal/traces/...",
 	"internal/lessons/...",
+	"internal/scores/...",
 }
 
 var adapters = []string{
@@ -168,8 +169,8 @@ var rules = []rule{
 	},
 	{
 		from:    []string{"internal/insights/..."},
-		mayOnly: append(append([]string{"internal/insights/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
-		why:     "insights owns no table: it reads facts from the jobs store and the runs store and joins them itself, so it holds no SQL and never imports the database",
+		mayOnly: append(append([]string{"internal/insights/...", "internal/jobs/store/...", "internal/runs/store/...", "internal/scores/store"}, shared...), cores...),
+		why:     "insights owns no table: it reads facts from the jobs store, the runs store and the scores store and joins them itself, so it holds no SQL and never imports the database",
 	},
 
 	{
@@ -181,6 +182,11 @@ var rules = []rule{
 		from:    []string{"internal/lessons/store/..."},
 		mayOnly: append([]string{"internal/database/...", "internal/lessons/..."}, shared...),
 		why:     "the lessons store owns its tables and records what lessons.Plan decides, and knows no other module",
+	},
+	{
+		from:    []string{"internal/scores/..."},
+		mayOnly: append([]string{"internal/database/...", "internal/scores/..."}, shared...),
+		why:     "the scores store owns its table and knows no job, so a score never changes the job that it is about",
 	},
 	{
 		from:    []string{"internal/traces/..."},

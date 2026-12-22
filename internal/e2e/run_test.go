@@ -491,7 +491,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if merged := s.github.Merged(); len(merged) != 1 || merged[0] != "7" {
 		t.Fatalf("merged = %v", merged)
 	}
-	if figures, err := insights.New(s.store, s.runs).JobFigures(t.Context(), created.Id); err != nil || !figures.Merged {
+	if figures, err := insights.New(s.store, s.runs, nil).JobFigures(t.Context(), created.Id); err != nil || !figures.Merged {
 		t.Fatalf("a job that merged its own PR was not counted as merged: %+v, %v", figures, err)
 	}
 	var creates []string
@@ -646,7 +646,7 @@ func TestPRStewardRetriesAFailedCheckAndMerges(t *testing.T) {
 	if err != nil || got.Retried[jobs.ChecksFailed] != 1 {
 		t.Fatalf("job = %+v, err = %v", got, err)
 	}
-	stats, err := insights.New(s.store, s.runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(s.store, s.runs, nil).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil || stats.Touches.Reruns != 0 {
 		t.Fatalf("stats.Touches = %+v, err = %v", stats.Touches, err)
 	}
