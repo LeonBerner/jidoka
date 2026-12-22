@@ -225,6 +225,9 @@ if [ "$method" != GET ]; then printf '%%s %%s %%s\n' "$method" "$endpoint" "$pay
 page() {
   number=$(printf %%s "$endpoint" | sed -n 's/.*[?&]page=\([0-9]*\).*/\1/p')
   if [ -f "$dir/$1-page-$number" ]; then cat "$dir/$1-page-$number"; else show "$dir/$1-every-page" '[]'; fi
+  for change in "$dir/$1-after-$number"-*; do
+    if [ -d "$change" ]; then mv "$change"/* "$dir"/; rmdir "$change"; break; fi
+  done
 }
 case "$method $endpoint" in
 "GET user")
@@ -527,6 +530,29 @@ func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
 		name = list + "-every-page"
 	}
 	g.write(name, append([]map[string]any{}, items...))
+}
+
+// ChangePagesAfter changes a list right after GitHub next answers with page. The
+// first of pages is then page 1. Calls for the same page wait for each other:
+// each answer makes one change.
+func (g *GitHub) ChangePagesAfter(list string, page int, pages ...[]map[string]any) {
+	g.t.Helper()
+	prefix := fmt.Sprintf("%s-after-%d-", list, page)
+	waiting, err := filepath.Glob(filepath.Join(g.dir, prefix+"*"))
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	change := fmt.Sprintf("%s%03d", prefix, len(waiting))
+	if err := os.Mkdir(filepath.Join(g.dir, change), 0o700); err != nil {
+		g.t.Fatal(err)
+	}
+	for index, items := range pages {
+		name := fmt.Sprintf("%s-page-%d", list, index+1)
+		g.write(name+"-changed", append([]map[string]any{}, items...))
+		if err := os.Rename(filepath.Join(g.dir, name+"-changed"), filepath.Join(g.dir, change, name)); err != nil {
+			g.t.Fatal(err)
+		}
+	}
 }
 
 func (g *GitHub) Writes() []string { return lines(g.read("writes")) }

@@ -72,6 +72,21 @@ func (u *user) id() string {
 // Forgejo has no apps that label or comment as themselves.
 func (u *user) neutral() tracker.User { return tracker.User{ID: u.id()} }
 
+func (found issue) id() string { return strconv.Itoa(found.Number) }
+
+func (comment issueComment) id() string { return strconv.FormatInt(comment.ID, 10) }
+
+func (event timelineEvent) labelOn() bool { return event.Type == "label" && event.Body == "1" }
+
+// The body of a comment is not in the id, because someone can edit it.
+func (event timelineEvent) id() string {
+	var label int64
+	if event.Label != nil {
+		label = event.Label.ID
+	}
+	return fmt.Sprintf("%s %s %s %d %t", event.Type, event.CreatedAt, event.User.id(), label, event.labelOn())
+}
+
 func (found issue) neutral() labeltracker.Issue {
 	labels := make([]labeltracker.Label, len(found.Labels))
 	for i, on := range found.Labels {
@@ -98,7 +113,7 @@ func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, name string, s
 		query.Set("since", since.UTC().Format(time.RFC3339))
 		limit = 0
 	}
-	found, err := list[issue](ctx, h.client, repoPath(repo)+"/issues", query, limit, nil)
+	found, err := checkedList(ctx, h.client, repoPath(repo)+"/issues", query, limit, issue.id, nil)
 	more := errors.Is(err, errLongList)
 	if err != nil && !more {
 		return nil, false, err
@@ -133,7 +148,7 @@ func (issues) TextChangedAt(context.Context, forge.RepoRef, int) (time.Time, err
 // A label event's body is 1 when the label went on.
 func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int) ([]labeltracker.LabelEvent, error) {
 	path := fmt.Sprintf("%s/issues/%d/timeline", repoPath(repo), number)
-	timeline, err := list[timelineEvent](ctx, h.client, path, nil, maxTimelinePages, nil)
+	timeline, err := checkedList(ctx, h.client, path, nil, maxTimelinePages, timelineEvent.id, nil)
 	if errors.Is(err, errLongList) {
 		return nil, labeltracker.ErrLongTimeline
 	}
@@ -143,7 +158,7 @@ func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int)
 	var events []labeltracker.LabelEvent
 	for _, event := range timeline {
 		if event.Type == "label" && event.Label != nil {
-			events = append(events, labeltracker.LabelEvent{Key: strconv.FormatInt(event.Label.ID, 10), On: event.Body == "1", By: event.User.neutral(), At: event.CreatedAt})
+			events = append(events, labeltracker.LabelEvent{Key: strconv.FormatInt(event.Label.ID, 10), On: event.labelOn(), By: event.User.neutral(), At: event.CreatedAt})
 		}
 	}
 	return events, nil
@@ -154,7 +169,7 @@ func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int)
 func (h issues) Comments(ctx context.Context, repo forge.RepoRef, since, until time.Time) ([]labeltracker.Comment, error) {
 	pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
 	query := url.Values{"since": {since.UTC().Format(time.RFC3339)}}
-	found, err := list(ctx, h.client, repoPath(repo)+"/issues/comments", query, maxReplyPages, pastUntil)
+	found, err := checkedList(ctx, h.client, repoPath(repo)+"/issues/comments", query, maxReplyPages, issueComment.id, pastUntil)
 	if errors.Is(err, errLongList) {
 		return nil, fmt.Errorf("forgejo: more than %d pages of replies on %s since %s: %w", maxReplyPages, repo, since.Format(time.RFC3339), tracker.ErrTooManyReplies)
 	}
