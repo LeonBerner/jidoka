@@ -183,7 +183,7 @@ retry:
 | `inputs` | The [inputs](#pipeline-inputs) that a job supplies | `repo` only |
 | `on_merge` | The pipelines to start when the pull request merges. See [Linked jobs](linked-jobs.md#triggers-and-on_merge) | none |
 | `retry` | How the job retries after each kind of failure. See [Retries](#retries) | the defaults |
-| `push_guard` | What `jidoka push` holds. See [Push guard](merging.md#push-guard) | the defaults |
+| `push_guard` | What `jidoka push` holds. See [Push guard](push-guard.md) | the defaults |
 | `merge_gate_run` | The step where the [merge gate run](merging.md#merge-gate) starts | none |
 | `budget` | What a run can spend. See [Budgets](budgets.md) | no limit |
 | `steps` | The list of steps | none |
@@ -317,8 +317,8 @@ job whose runner keeps getting lost runs three times in all.
 
 | Pipeline | Steps |
 | --- | --- |
-| `default` | `checkout`, `implement`, `check`, `publish`, `merge-gate` and `merge`. The last two run in its [merge gate run](merging.md#merge-gate). Its `check` step runs the [repository checks](merging.md#repository-checks). A job that names no pipeline uses it |
-| `formal-verify` | Adds a `verify` step before `merge` that runs the [formal checks](merging.md#formal-checks) of the repository |
+| `default` | `checkout`, `implement`, `check`, `publish`, `merge-gate` and `merge`. The last two run in its [merge gate run](merging.md#merge-gate). Its `check` step runs the [repository checks](checks.md#repository-checks). A job that names no pipeline uses it |
+| `formal-verify` | Adds a `verify` step before `merge` that runs the [formal checks](checks.md#formal-checks) of the repository |
 | `lessons` | The [lessons pass](lessons.md). It runs only when an automation starts it |
 | `score` | `checkout` and `score`. It [scores a merged change](factory.md#score-merged-changes). It runs only when a pipeline names it under `on_merge` |
 
@@ -396,7 +396,7 @@ Other calls in between do not count, so a loop of several calls shows too. Jidok
 
 These runs never retry:
 
-- A run whose push was [held](merging.md#push-guard). A person decides at once.
+- A run whose push was [held](push-guard.md). A person decides at once.
 - A run that went over its [budget](budgets.md). The job goes to the inbox on Home, and a person runs
   it again with a higher budget.
 - A run that the control plane refused: its pipeline is gone, its checkpoint cannot be read, or it has

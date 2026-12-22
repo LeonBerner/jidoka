@@ -114,4 +114,4 @@ directory in git.
   `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client Protocol. See
   [Agents](agents-and-skills.md).
 - **Workflow changes.** The `workflow` scope lets jobs push changes to `.github/workflows/`.
-  Jidoka holds each of those changes until a person [allows it](merging.md#push-guard).
+  Jidoka holds each of those changes until a person [allows it](push-guard.md).

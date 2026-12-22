@@ -39,8 +39,8 @@ supports. Steps reach the forge of the job through `jidoka`, with the token of t
 | `jidoka checkout --read <repository>...` | In a job whose repository is a home repository, clone the named [projects](home-repository.md#the-projects-of-a-home-repository) under `$JIDOKA_DIR`, to read, and print the path of each. It clones nothing of the repository of the job |
 | `jidoka checkout --read --all` | Clone every project that the run can read, several at a time. `--max` (50) is how many there can be |
 | `jidoka checkout --read <repository> --branch <branch>` | In a linked job of work that a home repository planned, clone the branch of [another linked job of the work](home-repository.md#the-other-linked-jobs-of-the-same-work) whose pull request is open. Print its path and the commit it is at |
-| `jidoka check` | Run the [repository checks](merging.md#repository-checks) and write `checks.json`. It calls no forge |
-| `jidoka push` | Name the [starter of the job](merging.md#who-started-the-job) as co-author on its new commits, check the change against the [push guard](merging.md#push-guard), and push the current branch to `origin`. If the branch moved during the run, [rebase the new commits and push once more](merging.md#pushes-and-failed-steps). Save `change.patch` when the guard holds the push or the forge rejects it |
+| `jidoka check` | Run the [repository checks](checks.md#repository-checks) and write `checks.json`. It calls no forge |
+| `jidoka push` | Name the [starter of the job](people.md#who-started-the-job) as co-author on its new commits, check the change against the [push guard](push-guard.md), and push the current branch to `origin`. If the branch moved during the run, [rebase the new commits and push once more](push-guard.md#pushes-and-failed-steps). Save `change.patch` when the guard holds the push or the forge rejects it |
 | `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH`, or into the default branch when that is empty, and print its URL. [Pull request body](#pull-request-body) says what it adds. If the branch already has an open pull request into that base, update its title and body. A pull request from the same branch into another base is left as it is, unless it is the one in `$JIDOKA_PR`. `--body-file -` reads the body from stdin. A refusal fails the step with the answer of the forge |
 | `jidoka merge` | Comment the judgment of the merge gate and label the pull request, then give it to the control plane |
 
@@ -73,7 +73,7 @@ so a factory of your own that calls `gh` keeps working.
 - **Route.** The body ends with the route from `route.json`, if there is one, after the
   screenshots that it lists. See [Control files](#control-files).
 - **Job.** Then comes a line that names the job and the
-  [starter of the job](merging.md#who-started-the-job). If `$JIDOKA_JOB_URL` is set, the line links
+  [starter of the job](people.md#who-started-the-job). If `$JIDOKA_JOB_URL` is set, the line links
   the job. A new pull request is assigned to the starter. The pull request of an eval job has no
   such line.
 
@@ -105,7 +105,7 @@ so a factory of your own that calls `gh` keeps working.
 | `JIDOKA_JOB_ID` | The ID of the job |
 | `JIDOKA_JOB_URL` | The page of the job, when `server.public_url` is set. Not set for an [eval job](evals.md). `jidoka pr open` reads it |
 | `JIDOKA_ISSUE` | The issue that the job works on, as its pull request names it. See [Issue forms](#issue-forms). `jidoka pr open` reads it |
-| `JIDOKA_STARTED_BY` | The login, on the forge of the repository, of the [starter of the job](merging.md#who-started-the-job). Unset, like the next two, when nobody is named. `jidoka push` and `jidoka pr open` read them |
+| `JIDOKA_STARTED_BY` | The login, on the forge of the repository, of the [starter of the job](people.md#who-started-the-job). Unset, like the next two, when nobody is named. `jidoka push` and `jidoka pr open` read them |
 | `JIDOKA_STARTED_BY_EMAIL` | The no-reply address of the forge for that account |
 | `JIDOKA_STARTED_FROM` | How the starter started the job, such as `from the web app` or `with an automation` |
 | `JIDOKA_PIPELINE` | The name of the pipeline |
@@ -119,7 +119,7 @@ so a factory of your own that calls `gh` keeps working.
 | `JIDOKA_MODEL` | The model for the step, when the pipeline or the step sets one. `jidoka agent` reads it |
 | `JIDOKA_EFFORT` | The effort for the step, set and read the same way |
 | `JIDOKA_ADVISOR` | The advisor for the step, set and read the same way |
-| `JIDOKA_PUSH_GUARD` | The [push guard](merging.md#push-guard) of the pipeline as JSON, for `jidoka push` |
+| `JIDOKA_PUSH_GUARD` | The [push guard](push-guard.md) of the pipeline as JSON, for `jidoka push` |
 | `JIDOKA_PRICES` | The [prices](budgets.md#prices) of the factory as JSON, or empty when it has none, for `jidoka agent` |
 | `JIDOKA_BUDGET` | What the step can still spend as JSON, such as `{"tokens":400000}`, for `jidoka agent`. Unset when no [budget](budgets.md) caps it |
 | `JIDOKA_SECRET_NAMES` | The names in the `env` list of the runner, with a comma between them. `jidoka push` holds a change that carries the value of one |
@@ -170,10 +170,10 @@ commit never picks them up. Each file must be a regular file of at most 64 KiB.
 | `screenshots/` | The PNG screenshots that `route.json` lists, named like `jobs-board-light.png`. At most 10 screens, and 5 MiB a file. See [Screenshots](#screenshots) |
 | `lessons-groups.json` | The groups of a [lessons pass](lessons.md): a JSON array. Each entry has the `lesson` it adds to, or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence`, and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
 | `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |
-| `push-held.json` | What the [push guard](merging.md#push-guard) found, from `jidoka push`, when it held the push. When the step fails, the job shows as **Push held** |
+| `push-held.json` | What the [push guard](push-guard.md) found, from `jidoka push`, when it held the push. When the step fails, the job shows as **Push held** |
 | `retry-at` | When to try again, an RFC 3339 time, from a step that exits with status `75` because a [usage limit](pipelines.md#usage-limits) stopped it. The job waits until then and resumes at that step |
 | `checks.json` | What `jidoka check` found. See [Checks file](#checks-file). The `fix-checks` agent reads it |
-| `verify.json` | What `jidoka verify` found: `head`, the commit that it ran on, and `checks`. Each check is a [formal check](merging.md#formal-checks) that the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
+| `verify.json` | What `jidoka verify` found: `head`, the commit that it ran on, and `checks`. Each check is a [formal check](checks.md#formal-checks) that the change touches, with its `name`, its `result` (`pass`, `fail` or `drift`) and a `detail` that says why it failed or drifted. `jidoka merge` leaves the pull request open unless every check passed at its head |
 | `jobs.json` | The linked jobs that a [trigger step with `from`](linked-jobs.md#start-linked-jobs-from-a-file) starts, usually from a planning step. Each entry is a [linked job entry](linked-jobs.md#linked-job-entries) |
 | `holdout.json` | What `jidoka holdout` found in the merge gate run of an eval job: the `pull_request` that its [held-out tests](evals.md#held-out-tests) came from, the `files`, the `command`, its `exit_code`, whether it `passed`, and the end of its `output`. The run reports it, and the eval report and comparison read it |
 
@@ -209,7 +209,7 @@ lists them. Its message has `[skip ci]`.
 ### Checks file
 
 `checks.json` has `head`, the commit that `jidoka check` ran on, and `checks`. Each check is a
-[repository check](merging.md#repository-checks) with these fields:
+[repository check](checks.md#repository-checks) with these fields:
 
 | Field | Value |
 | --- | --- |

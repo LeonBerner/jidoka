@@ -247,7 +247,7 @@ Jidoka asks Forgejo what a person's linked account may do
   bot's token. The forge takes a push, a comment or a merge that an agent makes itself. On GitHub,
   agents get a token that only reads
   ([Which token an agent gets](credentials.md#which-token-an-agent-gets)). Here, three things hold an
-  agent's change back: the [push guard](merging.md#push-guard) in `jidoka push`, the tripwire, and
+  agent's change back: the [push guard](push-guard.md) in `jidoka push`, the tripwire, and
   the branch rules that you set on the repository.
 - **No one-hour limit.** The token does not expire, so long steps and long Docker or Kubernetes runs
   on Forgejo repositories have no cap of one hour. With a GitHub App, a GitHub run whose step could

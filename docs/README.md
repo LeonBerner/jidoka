@@ -43,7 +43,9 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | [Pipeline recipes](recipes.md) | Copy a pipeline for a review by a second model, deploys, inputs or observe mode |
 | [Agents and skills](agents-and-skills.md) | Write agents, give them skills, and choose a harness, a model and an effort |
 | [Automations](automations.md) | Start jobs on a schedule |
-| [Merging](merging.md) | Choose a merge policy, and see the checks that a change passes before it merges |
+| [Merging](merging.md) | Choose a merge policy, and see what a change needs before it merges |
+| [Push guard](push-guard.md) | Choose which changes Jidoka holds before a push, and allow a held push |
+| [Checks](checks.md) | Declare the checks that every change must pass, and add formal checks |
 | [PR Steward](pr-steward.md) | Let Jidoka fix failed checks, conflicts and review comments on its pull requests |
 | [Lessons](lessons.md) | Turn people's corrections into changes to the factory |
 | [Budgets and prices](budgets.md) | Limit what a job or a day can spend |

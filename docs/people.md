@@ -122,3 +122,31 @@ Jidoka keeps each person's forge accounts by the forge's numeric ID for them:
 - Their GitHub account comes from signing in, which keeps its login up to date.
 - Their account on each Forgejo in `forges` is linked by an admin in **Settings → Team**
   ([Forgejo](forgejo.md#6-link-your-teams-forgejo-accounts)).
+
+### Who started the job
+
+Jidoka's own account opens every pull request, so the pull request and its commits name the person
+who started the job:
+
+- **Body:** It ends with `Started by @ana from the web app · Job j_123`. When `server.public_url` is
+  set, `j_123` links to the job. When Jidoka cannot name the person, the line is only `Job j_123`.
+- **Assignee:** The pull request is assigned to them when it opens. If the forge cannot assign them,
+  the pull request opens all the same and the step's log says why. Jidoka never asks them for a
+  review.
+- **Commits:** `jidoka push` adds `Co-authored-by: ana <5+ana@users.noreply.github.com>` to the
+  job's commits that are not on `origin` yet, so those commits get new IDs.
+
+`jidoka push` never uses the person's own email address. It never changes a commit that was pushed
+already, a merge, or a commit that someone else made. When a commit that it would change is signed,
+it leaves all the commits as they are. The same limits apply when it
+[rebases the job's commits](push-guard.md#pushes-and-failed-steps).
+
+The name comes from the GitHub account that the person signs in with, or the
+[Forgejo account that they linked](forgejo.md#6-link-your-teams-forgejo-accounts). Jidoka follows it
+by its ID, so a rename is followed.
+
+When the person has no linked account on the repository's forge, nothing names them. For an
+automation, it is the person who saved it. For a linked job, it is the person that its parent acts
+for. Someone who replies to a job or runs it again does not take their place. A job started with a
+token made on the host, and an eval job, name nobody. The pull request of an eval job does not name
+the job either.
