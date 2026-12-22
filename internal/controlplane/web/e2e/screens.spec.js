@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { open, settled, themes, viewports } from "./app.js";
 
@@ -28,6 +29,7 @@ export const screens = [
   { name: "job-empty", hash: "#/jobs/j_fresh", themes },
   { name: "pipelines", hash: "#/pipelines", themes },
   { name: "pipelines-detail", hash: "#/pipelines", scenario: "pipelines-detail", themes },
+  { name: "pipelines-outdated", hash: "#/pipelines", scenario: "factory-outdated", shows: "[data-factory-warning]", themes },
   { name: "pipelines-changes", hash: "#/pipelines", scenario: "factory-changes", themes },
   { name: "pipelines-changes-diff", hash: "#/pipelines", scenario: "factory-changes", click: "View diff", shows: "[data-factory-diff]", themes },
   { name: "pipeline", hash: "#/pipelines/default", scenario: "pipelines-detail", themes },
@@ -101,6 +103,17 @@ export const screens = [
   { name: "gallery-focus", hash: "#/gallery", standalone: true, themes, focus: "Pipeline settings" },
 ];
 
+// The pictures of the web app on the public site. Each one is a part of a screen
+// that a person can read at 640 pixels wide, so it has a narrower window than a
+// baseline. `crop` lists the elements that the picture must hold.
+const sitePictures = [
+  { name: "job-gate", hash: "#/jobs/j_gate", width: 1350, crop: ["[data-gate]"] },
+  { name: "jobs", hash: "#/jobs", width: 1040, crop: ["[data-page=jobs]"] },
+  { name: "insights", hash: "#/insights", width: 1100, crop: ["[data-page=insights] > header", "[data-chart=runs]"] },
+  { name: "pipelines-detail", hash: "#/pipelines/default", scenario: "pipelines-detail", width: 1180, crop: ["[data-page=pipeline] > header", 'ol[aria-label="Steps of default"]'] },
+];
+const siteFolder = new URL("../../../../site/src/assets/screenshots/", import.meta.url);
+
 for (const theme of themes) {
   for (const [viewport, size] of Object.entries(viewports)) {
     test.describe(`${theme} ${viewport}`, () => {
@@ -151,6 +164,46 @@ for (const theme of themes) {
       }
     });
   }
+}
+
+for (const theme of themes) {
+  test.describe(`site ${theme}`, () => {
+    test.use({ colorScheme: theme, deviceScaleFactor: 2 });
+
+    for (const picture of sitePictures) {
+      test(picture.name, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width: picture.width, height: 836 });
+        await open(page, picture.hash, picture);
+        await expect(page.locator("[data-factory-warning]"), "no warning on the site").toHaveCount(0);
+        // The page scrolls in a panel, so the window grows until the panel shows all of it.
+        const hidden = await page.locator(".app-main").evaluate(panel => panel.scrollHeight - panel.clientHeight);
+        await page.setViewportSize({ width: picture.width, height: 836 + hidden });
+        const clip = await cropAround(page, picture.crop);
+        // Only an update writes the pictures of the site. Any other run leaves its own in
+        // e2e/results, and compares nothing: the baselines already find a changed screen.
+        const file = `${picture.name}-${theme}.png`;
+        const path = testInfo.config.updateSnapshots === "all" ? fileURLToPath(new URL(file, siteFolder)) : testInfo.outputPath(file);
+        await page.screenshot({ path, clip, scale: "device", animations: "disabled", caret: "hide" });
+      });
+    }
+  });
+}
+
+// cropAround is the smallest box of whole pixels around the elements, with a margin.
+async function cropAround(page, selectors, margin = 8) {
+  const boxes = [];
+  for (const selector of selectors) {
+    await expect(page.locator(selector)).toBeVisible();
+    boxes.push(await page.locator(selector).boundingBox());
+  }
+  const x = Math.floor(Math.min(...boxes.map(box => box.x)) - margin);
+  const y = Math.floor(Math.min(...boxes.map(box => box.y)) - margin);
+  return {
+    x,
+    y,
+    width: Math.ceil(Math.max(...boxes.map(box => box.x + box.width)) + margin) - x,
+    height: Math.ceil(Math.max(...boxes.map(box => box.y + box.height)) + margin) - y,
+  };
 }
 
 function horizontalOverflow(page) {

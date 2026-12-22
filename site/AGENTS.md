@@ -6,6 +6,9 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 
 - `astro.config.js`: the address of the site, its base path and its Content Security Policy.
 - `src/pages/` and `src/styles/`: the pages. Today there is one placeholder page.
+- `src/assets/screenshots/`: the pictures of the web app. `npm run e2e:update` in
+  `internal/controlplane/web` writes them from sample data, so do not edit them by hand
+  ([how](../docs/development.md#update-the-pictures-of-the-site)).
 - `checks/`: the rules of a static site and the link check, as an Astro integration. `rules.js`
   checks the built files and knows nothing of Astro. `integration.js` runs it at the end of each
   build, and a broken rule fails the build.

@@ -835,6 +835,7 @@
           "rescued": 1
         },
         "steps": [
+          "check",
           "checkout",
           "implement",
           "merge",
@@ -1692,6 +1693,7 @@
           "rescued": 3
         },
         "steps": [
+          "check",
           "checkout",
           "implement",
           "merge",
@@ -2962,6 +2964,7 @@
           "rescued": 6
         },
         "steps": [
+          "check",
           "checkout",
           "implement",
           "merge",
@@ -5060,6 +5063,16 @@
             ]
           },
           {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
             "name": "publish",
             "agents": [
               {
@@ -5553,6 +5566,12 @@
                 "contextTokens": "8750"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "0.300s"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SUCCEEDED",
@@ -5609,6 +5628,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }
@@ -5720,6 +5749,12 @@
                 "contextTokens": "8750"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "0.300s"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SUCCEEDED",
@@ -5776,6 +5811,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }
@@ -5912,6 +5957,12 @@
                 "contextTokens": "8750"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "0.300s"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SUCCEEDED",
@@ -5969,6 +6020,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }
@@ -6051,6 +6112,11 @@
                 "state": "STEP_STATE_SKIPPED"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SKIPPED"
@@ -6083,6 +6149,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }
@@ -6165,6 +6241,11 @@
                 "state": "STEP_STATE_SKIPPED"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SKIPPED"
@@ -6197,6 +6278,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }
@@ -6654,6 +6745,11 @@
                 "contextTokens": "8750"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SKIPPED"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SKIPPED"
@@ -6689,6 +6785,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }
@@ -6951,6 +7057,12 @@
                 "contextTokens": "8750"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "0.300s"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_SUCCEEDED",
@@ -7008,6 +7120,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }
@@ -7531,106 +7653,137 @@
           },
           {
             "sequence": "13",
+            "time": "2026-06-01T10:54:42.400Z",
+            "type": "step.started",
+            "message": "name=check"
+          },
+          {
+            "sequence": "14",
+            "time": "2026-06-01T10:54:42.414Z",
+            "type": "run.started",
+            "message": "command=check"
+          },
+          {
+            "sequence": "15",
+            "time": "2026-06-01T10:54:42.431Z",
+            "type": "process.started",
+            "message": "pid=49466"
+          },
+          {
+            "sequence": "16",
+            "time": "2026-06-01T10:54:42.650Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "b3JpZ2luL0hFQUQgaGFzIG5vIC5qaWRva2EvY2hlY2tzLnlhbWwsIHNvIHRoZXJlIGlzIG5vdGhpbmcgdG8gY2hlY2sK"
+          },
+          {
+            "sequence": "17",
+            "time": "2026-06-01T10:54:42.700Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          },
+          {
+            "sequence": "18",
             "time": "2026-06-01T10:54:43.100Z",
             "type": "step.started",
             "message": "name=publish"
           },
           {
-            "sequence": "14",
+            "sequence": "19",
             "time": "2026-06-01T10:54:43.114Z",
             "type": "run.started",
             "message": "command=publish"
           },
           {
-            "sequence": "15",
+            "sequence": "20",
             "time": "2026-06-01T10:54:43.131Z",
             "type": "process.started",
             "message": "pid=49485"
           },
           {
-            "sequence": "16",
+            "sequence": "21",
             "time": "2026-06-01T10:54:59.187Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "4pa4IFB1c2ggdGhlIGJyYW5jaApUbyBnaXRodWIuY29tOmFjbWUvd2ViLmdpdAogKiBbbmV3IGJyYW5jaF0gICAgICBqaWRva2EvdF9yZXZpZXcgLT4gamlkb2thL3RfcmV2aWV3CkNsYXVkZSBDb2RlIHN0YXJ0ZWQgd2l0aCBjbGF1ZGUtc29ubmV0LTQtNQrilrggUnVuIGdpdCBsb2cgLS1vbmVsaW5lIG9yaWdpbi9IRUFELi5IRUFECuKWuCBXcml0ZSAkSklET0tBX0RJUi9wci1ib2R5Lm1kCuKWuCBSdW4gZ2ggcHIgY3JlYXRlIC0tdGl0bGUgIlNob3cgcmV0cnkgY291bnRzIG9uIHRoZSB3ZWJob29rIGRlbGl2ZXJpZXMgdGFibGUiIC0tYm9keS1maWxlICIkSklET0tBX0RJUi9wci1ib2R5Lm1kIgpPcGVuZWQgaHR0cHM6Ly9naXRodWIuY29tL2FjbWUvd2ViL3B1bGwvMTI4Nwo="
           },
           {
-            "sequence": "17",
+            "sequence": "22",
             "time": "2026-06-01T10:55:15.213Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "RmluaXNoZWQgYWZ0ZXIgNSB0dXJucyBpbiAzNHMsICQwLjA2Cg=="
           },
           {
-            "sequence": "18",
+            "sequence": "23",
             "time": "2026-06-01T10:55:31.300Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "19",
+            "sequence": "24",
             "time": "2026-06-01T10:55:32.200Z",
             "type": "step.started",
             "message": "name=merge-gate"
           },
           {
-            "sequence": "20",
+            "sequence": "25",
             "time": "2026-06-01T10:55:32.214Z",
             "type": "run.started",
             "message": "command=merge-gate"
           },
           {
-            "sequence": "21",
+            "sequence": "26",
             "time": "2026-06-01T10:55:32.231Z",
             "type": "process.started",
             "message": "pid=49522"
           },
           {
-            "sequence": "22",
+            "sequence": "27",
             "time": "2026-06-01T10:55:58.650Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "Q2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1oYWlrdS00LTUK4pa4IFJ1biBnaXQgc2hvdyBvcmlnaW4vSEVBRDouamlkb2thL21lcmdlLXBvbGljeS5tZArilrggUnVuIGdpdCBkaWZmIC0tc3RhdCBvcmlnaW4vSEVBRC4uLkhFQUQK4pa4IFJlYWQgc3JjL2FwaS9kZWxpdmVyaWVzLnRzClRoZSBxdWVyeSBjaGFuZ2UgaXMgYWxzbyByZWFkIGJ5IGJpbGxpbmcgcmVjb25jaWxpYXRpb24sIHdoaWNoIHRoZSBwb2xpY3kgbGlzdHMgYXMgb3duZXItcmV2aWV3ZWQuCuKWuCBXcml0ZSBtZXJnZS1nYXRlLmpzb24KRmluaXNoZWQgYWZ0ZXIgOCB0dXJucyBpbiA1MnMsICQwLjA0Ck1lcmdlIGdhdGU6IGh1bWFuX3JldmlldyAobWVkaXVtIHJpc2spIGZvciAjMTI4Nwo="
           },
           {
-            "sequence": "23",
+            "sequence": "28",
             "time": "2026-06-01T10:56:25.100Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "24",
+            "sequence": "29",
             "time": "2026-06-01T10:56:26Z",
             "type": "step.started",
             "message": "name=merge"
           },
           {
-            "sequence": "25",
+            "sequence": "30",
             "time": "2026-06-01T10:56:26.014Z",
             "type": "run.started",
             "message": "command=merge"
           },
           {
-            "sequence": "26",
+            "sequence": "31",
             "time": "2026-06-01T10:56:26.031Z",
             "type": "process.started",
             "message": "pid=49559"
           },
           {
-            "sequence": "27",
+            "sequence": "32",
             "time": "2026-06-01T10:56:26.650Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "TWVyZ2UgZ2F0ZSBoZWxkICMxMjg3IGZvciBhIHBlcnNvbiB0byByZXZpZXcuIExlYXZpbmcgaXQgb3Blbi4K"
           },
           {
-            "sequence": "28",
+            "sequence": "33",
             "time": "2026-06-01T10:56:27.300Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           }
         ],
-        "nextCursor": "28"
+        "nextCursor": "33"
       }
     },
     "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_rate_limit_1\"}": {
@@ -7707,106 +7860,137 @@
           },
           {
             "sequence": "12",
+            "time": "2026-06-01T11:42:25.500Z",
+            "type": "step.started",
+            "message": "name=check"
+          },
+          {
+            "sequence": "13",
+            "time": "2026-06-01T11:42:25.514Z",
+            "type": "run.started",
+            "message": "command=check"
+          },
+          {
+            "sequence": "14",
+            "time": "2026-06-01T11:42:25.531Z",
+            "type": "process.started",
+            "message": "pid=49854"
+          },
+          {
+            "sequence": "15",
+            "time": "2026-06-01T11:42:25.750Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "b3JpZ2luL0hFQUQgaGFzIG5vIC5qaWRva2EvY2hlY2tzLnlhbWwsIHNvIHRoZXJlIGlzIG5vdGhpbmcgdG8gY2hlY2sK"
+          },
+          {
+            "sequence": "16",
+            "time": "2026-06-01T11:42:25.800Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          },
+          {
+            "sequence": "17",
             "time": "2026-06-01T11:42:26.200Z",
             "type": "step.started",
             "message": "name=publish"
           },
           {
-            "sequence": "13",
+            "sequence": "18",
             "time": "2026-06-01T11:42:26.214Z",
             "type": "run.started",
             "message": "command=publish"
           },
           {
-            "sequence": "14",
+            "sequence": "19",
             "time": "2026-06-01T11:42:26.231Z",
             "type": "process.started",
             "message": "pid=49873"
           },
           {
-            "sequence": "15",
+            "sequence": "20",
             "time": "2026-06-01T11:42:39.987Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "4pa4IFB1c2ggdGhlIGJyYW5jaApUbyBnaXRodWIuY29tOmFjbWUvYXBpLmdpdAogKiBbbmV3IGJyYW5jaF0gICAgICBqaWRva2EvdF9yYXRlX2xpbWl0IC0+IGppZG9rYS90X3JhdGVfbGltaXQKQ2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1zb25uZXQtNC01CuKWuCBSdW4gZ2l0IGxvZyAtLW9uZWxpbmUgb3JpZ2luL0hFQUQuLkhFQUQK4pa4IFdyaXRlICRKSURPS0FfRElSL3ByLWJvZHkubWQK4pa4IFJ1biBnaCBwciBjcmVhdGUgLS10aXRsZSAiUmF0ZSBsaW1pdCB0aGUgcGFzc3dvcmQgcmVzZXQgZW5kcG9pbnQiIC0tYm9keS1maWxlICIkSklET0tBX0RJUi9wci1ib2R5Lm1kIgpPcGVuZWQgaHR0cHM6Ly9naXRodWIuY29tL2FjbWUvYXBpL3B1bGwvMjA1Ngo="
           },
           {
-            "sequence": "16",
+            "sequence": "21",
             "time": "2026-06-01T11:42:53.713Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "RmluaXNoZWQgYWZ0ZXIgNSB0dXJucyBpbiAzNHMsICQwLjA2Cg=="
           },
           {
-            "sequence": "17",
+            "sequence": "22",
             "time": "2026-06-01T11:43:07.500Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "18",
+            "sequence": "23",
             "time": "2026-06-01T11:43:08.400Z",
             "type": "step.started",
             "message": "name=merge-gate"
           },
           {
-            "sequence": "19",
+            "sequence": "24",
             "time": "2026-06-01T11:43:08.414Z",
             "type": "run.started",
             "message": "command=merge-gate"
           },
           {
-            "sequence": "20",
+            "sequence": "25",
             "time": "2026-06-01T11:43:08.431Z",
             "type": "process.started",
             "message": "pid=49910"
           },
           {
-            "sequence": "21",
+            "sequence": "26",
             "time": "2026-06-01T11:43:27.600Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "Q2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1oYWlrdS00LTUK4pa4IFJ1biBnaXQgc2hvdyBvcmlnaW4vSEVBRDouamlkb2thL21lcmdlLXBvbGljeS5tZArilrggUnVuIGdpdCBkaWZmIC0tc3RhdCBvcmlnaW4vSEVBRC4uLkhFQUQK4pa4IFJlYWQgdGhlIGNoYW5nZWQgZmlsZXMKVGhlIGNoYW5nZSBpcyBjb250YWluZWQgYW5kIHJldmVydHMgY2xlYW5seS4gUmlzazogbG93LgrilrggV3JpdGUgbWVyZ2UtZ2F0ZS5qc29uCkZpbmlzaGVkIGFmdGVyIDYgdHVybnMgaW4gNDFzLCAkMC4wMwpNZXJnZSBnYXRlOiBhcHByb3ZlIChsb3cgcmlzaykgZm9yICMyMDU2Cg=="
           },
           {
-            "sequence": "22",
+            "sequence": "27",
             "time": "2026-06-01T11:43:46.800Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "23",
+            "sequence": "28",
             "time": "2026-06-01T11:43:47.700Z",
             "type": "step.started",
             "message": "name=merge"
           },
           {
-            "sequence": "24",
+            "sequence": "29",
             "time": "2026-06-01T11:43:47.714Z",
             "type": "run.started",
             "message": "command=merge"
           },
           {
-            "sequence": "25",
+            "sequence": "30",
             "time": "2026-06-01T11:43:47.731Z",
             "type": "process.started",
             "message": "pid=49947"
           },
           {
-            "sequence": "26",
+            "sequence": "31",
             "time": "2026-06-01T11:43:48.250Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "SGFuZGVkICMyMDU2IHRvIHRoZSBjb250cm9sIHBsYW5lLiBJdCBtZXJnZXMgb25jZSBldmVyeSBjaGVjayBwYXNzZXMuCg=="
           },
           {
-            "sequence": "27",
+            "sequence": "32",
             "time": "2026-06-01T11:43:48.800Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           }
         ],
-        "nextCursor": "27"
+        "nextCursor": "32"
       }
     },
     "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_done_1\"}": {
@@ -7883,106 +8067,137 @@
           },
           {
             "sequence": "12",
+            "time": "2026-06-01T08:49:43.400Z",
+            "type": "step.started",
+            "message": "name=check"
+          },
+          {
+            "sequence": "13",
+            "time": "2026-06-01T08:49:43.414Z",
+            "type": "run.started",
+            "message": "command=check"
+          },
+          {
+            "sequence": "14",
+            "time": "2026-06-01T08:49:43.431Z",
+            "type": "process.started",
+            "message": "pid=49272"
+          },
+          {
+            "sequence": "15",
+            "time": "2026-06-01T08:49:43.650Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "b3JpZ2luL0hFQUQgaGFzIG5vIC5qaWRva2EvY2hlY2tzLnlhbWwsIHNvIHRoZXJlIGlzIG5vdGhpbmcgdG8gY2hlY2sK"
+          },
+          {
+            "sequence": "16",
+            "time": "2026-06-01T08:49:43.700Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          },
+          {
+            "sequence": "17",
             "time": "2026-06-01T08:49:44.100Z",
             "type": "step.started",
             "message": "name=publish"
           },
           {
-            "sequence": "13",
+            "sequence": "18",
             "time": "2026-06-01T08:49:44.114Z",
             "type": "run.started",
             "message": "command=publish"
           },
           {
-            "sequence": "14",
+            "sequence": "19",
             "time": "2026-06-01T08:49:44.131Z",
             "type": "process.started",
             "message": "pid=49291"
           },
           {
-            "sequence": "15",
+            "sequence": "20",
             "time": "2026-06-01T08:49:57.387Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "4pa4IFB1c2ggdGhlIGJyYW5jaApUbyBnaXRodWIuY29tOmFjbWUvYXBpLmdpdAogKiBbbmV3IGJyYW5jaF0gICAgICBqaWRva2EvdF9kb25lIC0+IGppZG9rYS90X2RvbmUKQ2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1zb25uZXQtNC01CuKWuCBSdW4gZ2l0IGxvZyAtLW9uZWxpbmUgb3JpZ2luL0hFQUQuLkhFQUQK4pa4IFdyaXRlICRKSURPS0FfRElSL3ByLWJvZHkubWQK4pa4IFJ1biBnaCBwciBjcmVhdGUgLS10aXRsZSAiUmV0dXJuIDQwNCBpbnN0ZWFkIG9mIDUwMCBmb3IgdW5rbm93biB3ZWJob29rIElEcyIgLS1ib2R5LWZpbGUgIiRKSURPS0FfRElSL3ByLWJvZHkubWQiCk9wZW5lZCBodHRwczovL2dpdGh1Yi5jb20vYWNtZS9hcGkvcHVsbC8yMDQxCg=="
           },
           {
-            "sequence": "16",
+            "sequence": "21",
             "time": "2026-06-01T08:50:10.613Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "RmluaXNoZWQgYWZ0ZXIgNSB0dXJucyBpbiAzNHMsICQwLjA2Cg=="
           },
           {
-            "sequence": "17",
+            "sequence": "22",
             "time": "2026-06-01T08:50:23.900Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "18",
+            "sequence": "23",
             "time": "2026-06-01T08:50:24.800Z",
             "type": "step.started",
             "message": "name=merge-gate"
           },
           {
-            "sequence": "19",
+            "sequence": "24",
             "time": "2026-06-01T08:50:24.814Z",
             "type": "run.started",
             "message": "command=merge-gate"
           },
           {
-            "sequence": "20",
+            "sequence": "25",
             "time": "2026-06-01T08:50:24.831Z",
             "type": "process.started",
             "message": "pid=49328"
           },
           {
-            "sequence": "21",
+            "sequence": "26",
             "time": "2026-06-01T08:50:42.400Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "Q2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1oYWlrdS00LTUK4pa4IFJ1biBnaXQgc2hvdyBvcmlnaW4vSEVBRDouamlkb2thL21lcmdlLXBvbGljeS5tZArilrggUnVuIGdpdCBkaWZmIC0tc3RhdCBvcmlnaW4vSEVBRC4uLkhFQUQK4pa4IFJlYWQgdGhlIGNoYW5nZWQgZmlsZXMKVGhlIGNoYW5nZSBpcyBjb250YWluZWQgYW5kIHJldmVydHMgY2xlYW5seS4gUmlzazogbG93LgrilrggV3JpdGUgbWVyZ2UtZ2F0ZS5qc29uCkZpbmlzaGVkIGFmdGVyIDYgdHVybnMgaW4gNDFzLCAkMC4wMwpNZXJnZSBnYXRlOiBhcHByb3ZlIChsb3cgcmlzaykgZm9yICMyMDQxCg=="
           },
           {
-            "sequence": "22",
+            "sequence": "27",
             "time": "2026-06-01T08:51:00Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "23",
+            "sequence": "28",
             "time": "2026-06-01T08:51:00.900Z",
             "type": "step.started",
             "message": "name=merge"
           },
           {
-            "sequence": "24",
+            "sequence": "29",
             "time": "2026-06-01T08:51:00.914Z",
             "type": "run.started",
             "message": "command=merge"
           },
           {
-            "sequence": "25",
+            "sequence": "30",
             "time": "2026-06-01T08:51:00.931Z",
             "type": "process.started",
             "message": "pid=49365"
           },
           {
-            "sequence": "26",
+            "sequence": "31",
             "time": "2026-06-01T08:51:01.400Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "SGFuZGVkICMyMDQxIHRvIHRoZSBjb250cm9sIHBsYW5lLiBJdCBtZXJnZXMgb25jZSBldmVyeSBjaGVjayBwYXNzZXMuCg=="
           },
           {
-            "sequence": "27",
+            "sequence": "32",
             "time": "2026-06-01T08:51:01.900Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           }
         ],
-        "nextCursor": "27"
+        "nextCursor": "32"
       }
     },
     "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_failed_1\"}": {
@@ -8805,106 +9020,137 @@
           },
           {
             "sequence": "12",
+            "time": "2026-06-01T07:06:34.500Z",
+            "type": "step.started",
+            "message": "name=check"
+          },
+          {
+            "sequence": "13",
+            "time": "2026-06-01T07:06:34.514Z",
+            "type": "run.started",
+            "message": "command=check"
+          },
+          {
+            "sequence": "14",
+            "time": "2026-06-01T07:06:34.531Z",
+            "type": "process.started",
+            "message": "pid=49660"
+          },
+          {
+            "sequence": "15",
+            "time": "2026-06-01T07:06:34.750Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "b3JpZ2luL0hFQUQgaGFzIG5vIC5qaWRva2EvY2hlY2tzLnlhbWwsIHNvIHRoZXJlIGlzIG5vdGhpbmcgdG8gY2hlY2sK"
+          },
+          {
+            "sequence": "16",
+            "time": "2026-06-01T07:06:34.800Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          },
+          {
+            "sequence": "17",
             "time": "2026-06-01T07:06:35.200Z",
             "type": "step.started",
             "message": "name=publish"
           },
           {
-            "sequence": "13",
+            "sequence": "18",
             "time": "2026-06-01T07:06:35.214Z",
             "type": "run.started",
             "message": "command=publish"
           },
           {
-            "sequence": "14",
+            "sequence": "19",
             "time": "2026-06-01T07:06:35.231Z",
             "type": "process.started",
             "message": "pid=49679"
           },
           {
-            "sequence": "15",
+            "sequence": "20",
             "time": "2026-06-01T07:06:47.420Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "4pa4IFB1c2ggdGhlIGJyYW5jaApUbyBnaXRodWIuY29tOmFjbWUvd2ViLmdpdAogKiBbbmV3IGJyYW5jaF0gICAgICBqaWRva2EvdF9kZXBfYnVtcCAtPiBqaWRva2EvdF9kZXBfYnVtcApDbGF1ZGUgQ29kZSBzdGFydGVkIHdpdGggY2xhdWRlLXNvbm5ldC00LTUK4pa4IFJ1biBnaXQgbG9nIC0tb25lbGluZSBvcmlnaW4vSEVBRC4uSEVBRArilrggV3JpdGUgJEpJRE9LQV9ESVIvcHItYm9keS5tZArilrggUnVuIGdoIHByIGNyZWF0ZSAtLXRpdGxlICJVcGRhdGUgbWlub3IgZGVwZW5kZW5jaWVzIiAtLWJvZHktZmlsZSAiJEpJRE9LQV9ESVIvcHItYm9keS5tZCIKT3BlbmVkIGh0dHBzOi8vZ2l0aHViLmNvbS9hY21lL3dlYi9wdWxsLzEyOTEK"
           },
           {
-            "sequence": "16",
+            "sequence": "21",
             "time": "2026-06-01T07:06:59.580Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "RmluaXNoZWQgYWZ0ZXIgNSB0dXJucyBpbiAzNHMsICQwLjA2Cg=="
           },
           {
-            "sequence": "17",
+            "sequence": "22",
             "time": "2026-06-01T07:07:11.800Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "18",
+            "sequence": "23",
             "time": "2026-06-01T07:07:12.700Z",
             "type": "step.started",
             "message": "name=merge-gate"
           },
           {
-            "sequence": "19",
+            "sequence": "24",
             "time": "2026-06-01T07:07:12.714Z",
             "type": "run.started",
             "message": "command=merge-gate"
           },
           {
-            "sequence": "20",
+            "sequence": "25",
             "time": "2026-06-01T07:07:12.731Z",
             "type": "process.started",
             "message": "pid=49716"
           },
           {
-            "sequence": "21",
+            "sequence": "26",
             "time": "2026-06-01T07:07:29.250Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "Q2xhdWRlIENvZGUgc3RhcnRlZCB3aXRoIGNsYXVkZS1oYWlrdS00LTUK4pa4IFJ1biBnaXQgc2hvdyBvcmlnaW4vSEVBRDouamlkb2thL21lcmdlLXBvbGljeS5tZArilrggUnVuIGdpdCBkaWZmIC0tc3RhdCBvcmlnaW4vSEVBRC4uLkhFQUQK4pa4IFJlYWQgdGhlIGNoYW5nZWQgZmlsZXMKVGhlIGNoYW5nZSBpcyBjb250YWluZWQgYW5kIHJldmVydHMgY2xlYW5seS4gUmlzazogbG93LgrilrggV3JpdGUgbWVyZ2UtZ2F0ZS5qc29uCkZpbmlzaGVkIGFmdGVyIDYgdHVybnMgaW4gNDFzLCAkMC4wMwpNZXJnZSBnYXRlOiBhcHByb3ZlIChsb3cgcmlzaykgZm9yICMxMjkxCg=="
           },
           {
-            "sequence": "22",
+            "sequence": "27",
             "time": "2026-06-01T07:07:45.800Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           },
           {
-            "sequence": "23",
+            "sequence": "28",
             "time": "2026-06-01T07:07:46.700Z",
             "type": "step.started",
             "message": "name=merge"
           },
           {
-            "sequence": "24",
+            "sequence": "29",
             "time": "2026-06-01T07:07:46.714Z",
             "type": "run.started",
             "message": "command=merge"
           },
           {
-            "sequence": "25",
+            "sequence": "30",
             "time": "2026-06-01T07:07:46.731Z",
             "type": "process.started",
             "message": "pid=49753"
           },
           {
-            "sequence": "26",
+            "sequence": "31",
             "time": "2026-06-01T07:07:47.200Z",
             "type": "process.output",
             "stream": "stdout",
             "data": "SGFuZGVkICMxMjkxIHRvIHRoZSBjb250cm9sIHBsYW5lLiBJdCBtZXJnZXMgb25jZSBldmVyeSBjaGVjayBwYXNzZXMuCg=="
           },
           {
-            "sequence": "27",
+            "sequence": "32",
             "time": "2026-06-01T07:07:47.700Z",
             "type": "run.completed",
             "message": "state=succeeded exit_code=0 message="
           }
         ],
-        "nextCursor": "27"
+        "nextCursor": "32"
       }
     },
     "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_csp_header_1\"}": {
@@ -11216,6 +11462,24 @@
                 ]
               },
               {
+                "name": "check",
+                "run": "check.sh",
+                "scripts": [
+                  {
+                    "path": "scripts/check.sh",
+                    "content": "#!/bin/sh\n# Run the checks the repository declares in .jidoka/checks.yaml. When one\n# fails, one agent gets its output and one round to fix it, and the second run\n# decides. A branch with no commits beyond the base branch pushes nothing, so\n# it has nothing to check.\nset -e\nbase_ref=\"${JIDOKA_BASE_REF:-origin/HEAD}\"\n[ \"$(git rev-list --count \"$base_ref..HEAD\")\" != 0 ] || exit 0\nstatus=0\njidoka check || status=$?\n[ \"$status\" != 0 ] || exit 0\n# Without checks.json no check ran, such as when checks.yaml does not parse, and\n# an agent has nothing to fix.\n[ -f \"$JIDOKA_DIR/checks.json\" ] || exit \"$status\"\njidoka agent fix-checks\n# Only commits are pushed, so a fix left uncommitted would pass here and fail\n# in CI.\nif ! git diff --quiet HEAD; then\n  echo \"check: files still have uncommitted changes after fix-checks\" >&2\n  exit 1\nfi\njidoka check\n"
+                  }
+                ],
+                "timeout": "1800s",
+                "agents": [
+                  {
+                    "name": "fix-checks",
+                    "harness": "claude",
+                    "model": "opus"
+                  }
+                ]
+              },
+              {
                 "name": "publish",
                 "run": "publish.sh",
                 "scripts": [
@@ -11540,6 +11804,20 @@
     "GET /api/jidoka.v1.AgentService/ListAgents": {
       "body": {
         "agents": [
+          {
+            "name": "fix-checks",
+            "harness": "claude",
+            "model": "opus",
+            "prompt": "Your step is to fix the repository's failed checks. Read checks.json in the\ncontrol directory. Each entry in `checks` whose `result` is `fail` has the\n`command` that failed and the end of its `output`.\n\n- Fix what each failed check reports at its cause, in the change on this\n  branch (`git diff \"${JIDOKA_BASE_REF:-origin/HEAD}...HEAD\"`).\n- Never skip, weaken or delete a test or a lint rule to make a check pass.\n- Run each failed command again from the repository's root until it passes.\n- Never edit `.jidoka/checks.yaml`. The checks come from the base branch, so\n  an edit changes nothing here.\n- Commit the fixes, and restore any other file that the checks changed.\n  Uncommitted changes to tracked files fail the step.\n- If you cannot fix a check, say why in assumptions.md. An example is a check\n  that needs a service that this machine does not have.\n- Never push, open a pull request or merge.\n\nThe checks run once more after this step. The job fails when one still fails.\n",
+            "uses": [
+              {
+                "pipeline": "default",
+                "step": "check",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
           {
             "name": "implement",
             "harness": "claude",
@@ -13956,6 +14234,7 @@
           "rescued": 6
         },
         "steps": [
+          "check",
           "checkout",
           "implement",
           "merge",
@@ -16762,6 +17041,7 @@
           "rescued": 6
         },
         "steps": [
+          "check",
           "checkout",
           "implement",
           "merge",
