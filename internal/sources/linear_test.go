@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -66,7 +67,9 @@ type fakeLinear struct {
 	lostAnswers    int
 	endlessReplies bool
 	oldestFirst    bool
-	noReview       bool
+	// oldestIssuesFirst lists the issues in the order that Linear does not use.
+	oldestIssuesFirst bool
+	noReview          bool
 }
 
 type fakeReply struct {
@@ -221,10 +224,19 @@ func (f *fakeLinear) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			nodes = append(nodes, node)
 		}
 	}
-	for a, b := 0, len(nodes)-1; a < b; a, b = a+1, b-1 {
-		nodes[a], nodes[b] = nodes[b], nodes[a]
+	// Linear lists by updatedAt with the newest first. A page is the last
+	// issues before the cursor, which is an index in that list.
+	slices.Reverse(nodes)
+	slices.SortStableFunc(nodes, func(a, b linearIssue) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+	if f.oldestIssuesFirst {
+		slices.Reverse(nodes)
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"issues": map[string]any{"nodes": nodes, "pageInfo": map[string]any{"hasNextPage": false}}}})
+	end := len(nodes)
+	if before, ok := request.Variables["before"].(string); ok {
+		end, _ = strconv.Atoi(before)
+	}
+	begin := max(0, end-linearPage)
+	answer(map[string]any{"issues": map[string]any{"nodes": nodes[begin:end], "pageInfo": map[string]any{"hasPreviousPage": begin > 0, "startCursor": strconv.Itoa(begin)}}})
 }
 
 func (f *fakeLinear) issue(id string) *fakeIssue {

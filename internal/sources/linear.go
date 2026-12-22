@@ -124,41 +124,63 @@ func (l *Linear) givenToApp() string {
 	return fmt.Sprintf(`or: [{delegate: {id: {eq: %[1]s}}}, {assignee: {id: {eq: %[1]s}}}]`, quote(l.AppUserID))
 }
 
-// Assignments are oldest first. Issues in every team are read, so one that maps
-// to no repository can be told why it starts no job.
+// Issues in every team are read, so one that maps to no repository can be told
+// why it starts no job.
+//
+// Linear lists by updatedAt with the newest first, so Assignments reads the
+// list from its end, a page at a time. A read that stops at maxLinearPages
+// then holds the oldest issues, as the port asks.
 func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
-	query := fmt.Sprintf(`query Assigned($after: String) {
-  issues(first: %d, after: $after, orderBy: updatedAt, filter: {%s, updatedAt: {gt: %s}}) {
+	query := fmt.Sprintf(`query Assigned($before: String) {
+  issues(last: %d, before: $before, orderBy: updatedAt, filter: {%s, updatedAt: {gt: %s}}) {
     nodes { id identifier title description url createdAt updatedAt creator { id } team { key } project { id name } labels { nodes { id name } }
       history(first: %d) { nodes { createdAt actorId toAssigneeId toDelegate { id } addedLabelIds removedLabelIds } pageInfo { hasNextPage } } }
-    pageInfo { hasNextPage endCursor }
+    pageInfo { hasPreviousPage startCursor }
   }
 }`, linearPage, l.givenToApp(), quote(since.UTC().Format(time.RFC3339Nano)), linearHistory)
 	var assignments []tracker.Assignment
-	var after *string
+	var before *string
+	var newest time.Time
+	more, inOrder := false, true
 	for page := 0; page < maxLinearPages; page++ {
 		var answer struct {
 			Issues struct {
 				Nodes    []linearIssue `json:"nodes"`
 				PageInfo struct {
-					HasNextPage bool   `json:"hasNextPage"`
-					EndCursor   string `json:"endCursor"`
+					HasPreviousPage bool   `json:"hasPreviousPage"`
+					StartCursor     string `json:"startCursor"`
 				} `json:"pageInfo"`
 			} `json:"issues"`
 		}
-		if err := l.do(ctx, query, map[string]any{"after": after}, &answer); err != nil {
+		if err := l.do(ctx, query, map[string]any{"before": before}, &answer); err != nil {
 			return nil, err
 		}
+		reached := newest
 		for _, issue := range answer.Issues.Nodes {
+			inOrder = inOrder && !issue.UpdatedAt.Before(reached)
+			newest = maxTime(newest, issue.UpdatedAt)
 			assignments = append(assignments, l.assignment(issue))
 		}
-		if !answer.Issues.PageInfo.HasNextPage {
+		more = answer.Issues.PageInfo.HasPreviousPage
+		if !more {
 			break
 		}
-		cursor := answer.Issues.PageInfo.EndCursor
-		after = &cursor
+		cursor := answer.Issues.PageInfo.StartCursor
+		before = &cursor
 	}
 	sort.SliceStable(assignments, func(a, b int) bool { return assignments[a].UpdatedAt.Before(assignments[b].UpdatedAt) })
+	if !more {
+		return assignments, nil
+	}
+	// The issues left out are newer than every issue read only when each page was
+	// newer than the page before it.
+	if !inOrder {
+		return nil, errors.New("linear: the list of issues is longer than Jidoka reads, and Linear did not list it from the oldest issue")
+	}
+	assignments, _, err := tracker.Oldest(assignments, func(assignment tracker.Assignment) time.Time { return assignment.UpdatedAt })
+	if err != nil {
+		return nil, fmt.Errorf("linear: %w", err)
+	}
 	return assignments, nil
 }
 

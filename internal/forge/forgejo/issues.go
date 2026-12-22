@@ -87,20 +87,27 @@ func (found issue) neutral() labeltracker.Issue {
 	}
 }
 
-func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, name string, since time.Time) ([]labeltracker.Issue, error) {
+// Forgejo lists the issues that were created last first, and only a newer
+// Forgejo takes a sort. So a part of the list says nothing about the update
+// times of the rest. With since set, Labelled reads the list to its end.
+// With no since, it stops at maxIssuePages and says that there are more.
+func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, name string, since time.Time) ([]labeltracker.Issue, bool, error) {
 	query := url.Values{"state": {"open"}, "type": {"issues"}, "labels": {name}}
+	limit := maxIssuePages
 	if !since.IsZero() {
 		query.Set("since", since.UTC().Format(time.RFC3339))
+		limit = 0
 	}
-	found, err := list[issue](ctx, h.client, repoPath(repo)+"/issues", query, maxIssuePages, nil)
-	if err != nil && !errors.Is(err, errLongList) {
-		return nil, err
+	found, err := list[issue](ctx, h.client, repoPath(repo)+"/issues", query, limit, nil)
+	more := errors.Is(err, errLongList)
+	if err != nil && !more {
+		return nil, false, err
 	}
 	labelled := make([]labeltracker.Issue, len(found))
 	for i, each := range found {
 		labelled[i] = each.neutral()
 	}
-	return labelled, nil
+	return labelled, more, nil
 }
 
 // NamedAt also records the names repo's labels have now.

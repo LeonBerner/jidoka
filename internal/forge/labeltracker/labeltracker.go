@@ -41,8 +41,11 @@ const (
 type Host interface {
 	// Labelled lists the repository's issues that carry label and were
 	// updated after since, or all of them when since is zero. It may list
-	// pull requests and closed issues too: the tracker leaves them out.
-	Labelled(ctx context.Context, repo forge.RepoRef, label string, since time.Time) ([]Issue, error)
+	// pull requests and closed issues too, and issues updated at since: the
+	// tracker leaves them out. When the list is longer than the host reads,
+	// more is true. With since set, the list then holds the issues that were
+	// updated first. With no since, it can hold any of them.
+	Labelled(ctx context.Context, repo forge.RepoRef, label string, since time.Time) (issues []Issue, more bool, err error)
 	// NamedAt returns when each of the repository's labels took the name it
 	// has now, by Label.Key. It is for a host whose label events show a label
 	// by that name even from before a rename, as Forgejo's do. A host whose
@@ -162,19 +165,31 @@ func (t *Tracker) Unrouted(reason string) string {
 }
 
 // Who put a label on is nobody whenever it is not certain.
+//
+// A repository can have more issues than its host reads at once. Assignments
+// then returns no issue from the time of the first issue left out, in any
+// repository, so the poller's cursor stays before that issue.
 func (t *Tracker) Assignments(ctx context.Context, since time.Time) ([]tracker.Assignment, error) {
+	updated := make([][]Issue, len(t.repos))
+	var horizon time.Time
+	for i, repo := range t.repos {
+		issues, cut, err := t.updated(ctx, repo, since)
+		if err != nil {
+			return nil, err
+		}
+		updated[i] = issues
+		if !cut.IsZero() && (horizon.IsZero() || cut.Before(horizon)) {
+			horizon = cut
+		}
+	}
 	var assignments []tracker.Assignment
-	for _, repo := range t.repos {
+	for i, repo := range t.repos {
 		namedAt, err := t.host.NamedAt(ctx, repo)
 		if err != nil {
 			return nil, err
 		}
-		issues, err := t.labelled(ctx, repo, since)
-		if err != nil {
-			return nil, err
-		}
-		for _, issue := range issues {
-			if !issue.UpdatedAt.After(since) {
+		for _, issue := range updated[i] {
+			if !horizon.IsZero() && !issue.UpdatedAt.Before(horizon) {
 				continue
 			}
 			changes, err := t.labelChanges(ctx, repo, issue.Number)
@@ -247,14 +262,42 @@ func (t *Tracker) textSince(ctx context.Context, repo forge.RepoRef, issue Issue
 	return tracker.TextSame, nil
 }
 
-func (t *Tracker) labelled(ctx context.Context, repo forge.RepoRef, since time.Time) ([]Issue, error) {
-	found, err := t.host.Labelled(ctx, repo, t.options.Label, since)
-	if err != nil {
-		return nil, err
+// updated returns the repository's issues that are Jidoka's and were updated
+// after since. When the host has more than it read, cut is the update time of
+// the first issue left out. Every issue returned is then older than cut.
+//
+// A read can be cut and still hold no issue to return, because the host also
+// lists pull requests. The cursor of the poller cannot move without an issue, so
+// updated reads on from cut.
+func (t *Tracker) updated(ctx context.Context, repo forge.RepoRef, since time.Time) (issues []Issue, cut time.Time, err error) {
+	for from := since; ; {
+		found, more, err := t.host.Labelled(ctx, repo, t.options.Label, from)
+		if err != nil {
+			return nil, time.Time{}, err
+		}
+		cut = time.Time{}
+		if more {
+			slices.SortStableFunc(found, func(a, b Issue) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
+			if found, cut, err = tracker.Oldest(found, func(issue Issue) time.Time { return issue.UpdatedAt }); err != nil {
+				return nil, time.Time{}, fmt.Errorf("%s: %s: %w", t.options.Name, repo, err)
+			}
+		}
+		issues = slices.DeleteFunc(found, func(issue Issue) bool { return !t.assigned(issue) || !issue.UpdatedAt.After(since) })
+		if len(issues) > 0 || !more {
+			return issues, cut, nil
+		}
+		// A host can count an issue updated in the second of from as after from,
+		// so the next read starts just before cut.
+		next := cut.Add(-time.Nanosecond)
+		if !next.After(from) {
+			return nil, time.Time{}, fmt.Errorf("%s: %s: %w", t.options.Name, repo, tracker.ErrCutInOneTime)
+		}
+		from = next
 	}
-	return slices.DeleteFunc(found, func(issue Issue) bool {
-		return issue.PR || !issue.Open || !hasLabel(issue.Labels, t.options.Label)
-	}), nil
+}
+
+func (t *Tracker) assigned(issue Issue) bool {
+	return !issue.PR && issue.Open && hasLabel(issue.Labels, t.options.Label)
 }
 
 type labelChange struct {
@@ -351,19 +394,22 @@ func (t *Tracker) log() io.Writer {
 	return t.options.Log
 }
 
+// A repository can have more labelled issues than its host lists. Replies then
+// reads each issue with a comment that the list does not hold. The host caps the
+// comments of one read, so it caps these reads too.
 func (t *Tracker) Replies(ctx context.Context, since, until time.Time) ([]tracker.Reply, error) {
 	var replies []tracker.Reply
 	for _, repo := range t.repos {
-		issues, err := t.labelled(ctx, repo, time.Time{})
+		issues, more, err := t.host.Labelled(ctx, repo, t.options.Label, time.Time{})
 		if err != nil {
 			return nil, err
 		}
-		if len(issues) == 0 {
-			continue
-		}
 		assigned := map[int]bool{}
 		for _, issue := range issues {
-			assigned[issue.Number] = true
+			assigned[issue.Number] = t.assigned(issue)
+		}
+		if !more && !slices.ContainsFunc(issues, t.assigned) {
+			continue
 		}
 		comments, err := t.host.Comments(ctx, repo, since, until)
 		if err != nil {
@@ -377,7 +423,17 @@ func (t *Tracker) Replies(ctx context.Context, since, until time.Time) ([]tracke
 				continue
 			}
 			number, ok := issueNumber(comment.IssueURL)
-			if !ok || !assigned[number] {
+			if !ok {
+				continue
+			}
+			if _, listed := assigned[number]; !listed && more {
+				issue, err := t.host.Issue(ctx, repo, number)
+				if err != nil && !forge.IsNotFound(err) {
+					return nil, err
+				}
+				assigned[number] = err == nil && t.assigned(issue)
+			}
+			if !assigned[number] {
 				continue
 			}
 			reference := issueRef(repo, number)

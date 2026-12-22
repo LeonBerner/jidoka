@@ -7,6 +7,7 @@ else.
 
 - `internal/tracker`: the `Tracker` and `LabelNames` interfaces, and the `Assignment`, `Reply`
   and `IssueState` that `Tracker` passes.
+- `internal/tracker/trackertest`: the checks of the port that every adapter runs on itself.
 
 ## Invariants
 
@@ -16,6 +17,21 @@ else.
   reaching into the intake. Held by [`internal/archtest`](../archtest/imports_test.go).
 - **Each adapter asserts it.** Each adapter asserts that it implements the port with
   `var _ tracker.Tracker`, so a change to the port fails at compile time.
+
+### Reads
+
+- **Oldest first, and never a split.** `Assignments` returns the issues updated after `since`,
+  oldest first. When an adapter cannot read all of them, it returns the oldest ones. It does
+  not split a group of issues that have the same `UpdatedAt`. So the poller moves its cursor only
+  past issues that it read, and the next poll reads the rest.
+- **One function for the rule.** `Oldest` applies the rule to a read that stopped early. Held by
+  `trackertest.ReadsEveryAssignmentOnce`, which each adapter runs.
+- **No error that stays.** A read that stops early is not an error, because the same error
+  would come back on every poll and no job would start again. An adapter fails only when no later
+  poll can lose an issue otherwise: every issue that it read has one `UpdatedAt`
+  (`ErrCutInOneTime`).
+- **Replies, whole or not at all.** `Replies` returns every reply in its span or fails with
+  `ErrTooManyReplies`. The poller then asks for a shorter span.
 
 ### Writes
 

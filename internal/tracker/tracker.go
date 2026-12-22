@@ -5,11 +5,36 @@ package tracker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
 // The poller asks again for a shorter span of time.
 var ErrTooManyReplies = errors.New("too many replies to read at once")
+
+// A read stopped inside a group of issues that have the same update time. If
+// it returns a part of the group, the next read loses the rest.
+var ErrCutInOneTime = errors.New("every issue read has the same update time, and the tracker has more issues")
+
+// Oldest applies the rule of Tracker.Assignments to a read that stopped before
+// the end of the list. The items are the oldest of the list, oldest first. Oldest
+// drops the last items that share one time and returns that time as cut. The
+// part of the list that the read left out can hold more items of that time. Every item from cut on is for a later read. Oldest fails with
+// ErrCutInOneTime when no item is older than cut.
+func Oldest[T any](items []T, at func(T) time.Time) (kept []T, cut time.Time, err error) {
+	if len(items) == 0 {
+		return nil, time.Time{}, ErrCutInOneTime
+	}
+	cut = at(items[len(items)-1])
+	keep := len(items)
+	for keep > 0 && !at(items[keep-1]).Before(cut) {
+		keep--
+	}
+	if keep == 0 {
+		return nil, cut, fmt.Errorf("%d issues updated at %s: %w", len(items), cut.UTC().Format(time.RFC3339Nano), ErrCutInOneTime)
+	}
+	return items[:keep], cut, nil
+}
 
 type Assignment struct {
 	// Key is stable for the issue, such as linear:<issue id>. One issue starts
@@ -93,7 +118,11 @@ type Tracker interface {
 	// only one of its name.
 	Scope() string
 	Unrouted(reason string) string
-	// Assignments returns oldest first.
+	// Assignments returns the issues updated after since, oldest first. When it
+	// cannot read all of them, it returns the oldest ones. It does not split a
+	// group of issues that have the same UpdatedAt. So the poller can move its
+	// cursor to the last UpdatedAt that it read, and the next poll reads the rest.
+	// Oldest applies the rule to a list that a read cut short.
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
 	// Start moves an issue to In Progress and says Jidoka is on it. Where the
 	// tracker can show who has an issue, Start also claims it for Jidoka. A

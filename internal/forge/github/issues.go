@@ -138,17 +138,22 @@ func pages[T any](ctx context.Context, client *ghclient.Client, repo forge.RepoR
 	return all, true, nil
 }
 
-func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, label string, since time.Time) ([]labeltracker.Issue, error) {
+// GitHub lists the issues that were updated first, so a list that goes on past
+// maxIssuePages holds the oldest ones.
+func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, label string, since time.Time) ([]labeltracker.Issue, bool, error) {
 	query := url.Values{"state": {"open"}, "labels": {label}, "sort": {"updated"}, "direction": {"asc"}}
 	if !since.IsZero() {
 		query.Set("since", since.UTC().Format(time.RFC3339))
 	}
-	found, _, err := pages[issue](ctx, h.client, repo, "list issues", "/issues", query, maxIssuePages, nil)
+	found, more, err := pages[issue](ctx, h.client, repo, "list issues", "/issues", query, maxIssuePages, nil)
+	if err != nil {
+		return nil, false, err
+	}
 	labelled := make([]labeltracker.Issue, len(found))
 	for i, each := range found {
 		labelled[i] = each.neutral()
 	}
-	return labelled, err
+	return labelled, more, nil
 }
 
 // NamedAt is empty: GitHub's timeline names a label as it was named when it
