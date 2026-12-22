@@ -32,9 +32,9 @@ request can merge.
 - **Issues.** `issue.go` says how a pull request names its issue and its parent. `AddIssue`
   closes the issue in `$JIDOKA_ISSUE`. `AddPartOf` only links the issue in `$JIDOKA_PART_OF`, and
   turns a closing keyword before it into Part of. `AddParentJob` links the parent of a linked job.
-- **The starter.** `starter.go` names who started the job. `AddStarter` ends the body of a pull
-  request with them, and `Push` puts a co-author trailer for them on the job's commits. `OpenPR`
-  assigns the pull request to them.
+- **The job and its starter.** `starter.go` names the job and who started it. `AddJob` ends the
+  body of a pull request with both. `Push` puts a co-author trailer for the starter on the job's
+  commits, and `OpenPR` assigns the pull request to the starter.
 - **Held-out tests.** `Holdout` copies onto the work of an eval job the test files that the merged
   pull request of the replayed job changed. It runs a command and writes `holdout.json`, which has
   a strict reader (`ParseHoldout`). `jidoka holdout` runs this code inside a step.

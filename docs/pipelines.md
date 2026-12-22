@@ -628,8 +628,10 @@ so a factory of your own that calls `gh` keeps working.
   started this one.
 - **Route.** The body ends with the route from `route.json`, if there is one, after the
   screenshots that it lists. See [Control files](#control-files).
-- **Starter.** Then comes the [starter of the job](merging.md#who-started-the-job). A new pull
-  request is assigned to that person.
+- **Job.** Then comes a line that names the job and the
+  [starter of the job](merging.md#who-started-the-job). If `$JIDOKA_JOB_URL` is set, the line links
+  the job. A new pull request is assigned to the starter. The pull request of an eval job has no
+  such line.
 
 ## What a step gets
 
@@ -656,6 +658,7 @@ so a factory of your own that calls `gh` keeps working.
 | `JIDOKA_PR` | The number of the pull request that the job recorded. Not set while the job has none. `jidoka pr open` and `jidoka merge` keep to that pull request after a person changes its base |
 | `JIDOKA_REPLAY_PR` | The number of the merged pull request of the job that an eval job replays. Set only in the merge gate run of the eval job. `jidoka holdout` fetches its [held-out tests](evals.md#held-out-tests) from it |
 | `JIDOKA_JOB_ID` | The ID of the job |
+| `JIDOKA_JOB_URL` | The page of the job, when `server.public_url` is set. Not set for an [eval job](evals.md). `jidoka pr open` reads it |
 | `JIDOKA_ISSUE` | The issue that the job works on, as its pull request names it. See [Issue forms](#issue-forms). `jidoka pr open` reads it |
 | `JIDOKA_STARTED_BY` | The login, on the forge of the repository, of the [starter of the job](merging.md#who-started-the-job). Unset, like the next two, when nobody is named. `jidoka push` and `jidoka pr open` read them |
 | `JIDOKA_STARTED_BY_EMAIL` | The no-reply address of the forge for that account |

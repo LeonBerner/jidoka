@@ -58,6 +58,9 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 			if !test.wantLeftOut && request.PartOf != test.wantPartOf {
 				t.Fatalf("part of = %q, want %q", request.PartOf, test.wantPartOf)
 			}
+			if want := "https://jidoka.example.com/#/jobs/" + grandchild.ID; request.JobURL != want {
+				t.Fatalf("job URL = %q, want %q", request.JobURL, want)
+			}
 			if want := "https://jidoka.example.com/#/jobs/" + child.ID; request.ParentJobURL != want {
 				t.Fatalf("parent job URL = %q, want %q", request.ParentJobURL, want)
 			}
@@ -70,6 +73,17 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 				t.Fatalf("planning job's links = issue %q, part of %q, parent %q", planned.Issue, planned.PartOf, planned.ParentJobURL)
 			}
 		})
+	}
+}
+
+func TestAnEvalJobGetsNoLinkToItself(t *testing.T) {
+	e := newEngine(t)
+	e.PublicURL = "https://jidoka.example.com"
+	replay := newJob(t, e, jobstore.NewJob{Repo: "acme/home"})
+	replay.ReplayOf = "j_original"
+	var request runnerv1.RunRequest
+	if err := e.withLinks(t.Context(), &request, replay, testPipeline()); err != nil || request.JobURL != "" {
+		t.Fatalf("job URL = %q, err = %v; want none, so the pull request says nothing of the eval", request.JobURL, err)
 	}
 }
 

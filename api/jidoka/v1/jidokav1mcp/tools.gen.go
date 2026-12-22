@@ -175,6 +175,29 @@ var Tools = []Tool{
 		ReadOnly: true,
 	},
 	{
+		Name:        "find_jobs_by_commit",
+		Procedure:   "/jidoka.v1.JobService/FindJobsByCommit",
+		Description: "FindJobsByCommit finds the jobs whose merged pull requests brought commits into a repository. With git blame, it answers which job a line of code came from. A merge commit, a squash and a rebase all lead back to their job. It fails with these codes: - INVALID_ARGUMENT when the repository is not valid, when there is no commit or more than 100, or when a commit is not a full SHA - NOT_FOUND when the repository has no job that the caller can read - UNAVAILABLE when the forge cannot be reached",
+		InputSchema: json.RawMessage(`{
+	"additionalProperties": false,
+	"properties": {
+		"commits": {
+			"description": "commits are the full SHAs of the commits, at most 100. They are commits as git blame names them on the branch that the pull requests merged into.",
+			"items": {
+				"type": "string"
+			},
+			"type": "array"
+		},
+		"repository": {
+			"description": "repository is the repository of the commits, as \"owner/name\", or as \"host/owner/name\" on a forge other than GitHub.",
+			"type": "string"
+		}
+	},
+	"type": "object"
+}`),
+		ReadOnly: true,
+	},
+	{
 		Name:        "cancel_job",
 		Procedure:   "/jidoka.v1.JobService/CancelJob",
 		Description: "CancelJob stops a job that did not end, or holds a pull request for review. Its runner stops the work. It fails with NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the job ended already.",

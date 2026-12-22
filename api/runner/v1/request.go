@@ -119,6 +119,10 @@ type RunRequest struct {
 	// request to name. Steps get it as JIDOKA_PARENT_JOB_URL. Empty for a job
 	// with no parent, and when the control plane has no public URL.
 	ParentJobURL string `json:"parent_job_url,omitempty"`
+	// JobURL links the job in the web app, for its pull request to name. Steps
+	// get it as JIDOKA_JOB_URL. Empty for an eval job, and when the control
+	// plane has no public URL.
+	JobURL string `json:"job_url,omitempty"`
 	// StartedBy is the person who started the job, for its commits and its pull
 	// request to name. Nil when no person did, when they have no linked account
 	// on Repository's forge, and for an eval job.

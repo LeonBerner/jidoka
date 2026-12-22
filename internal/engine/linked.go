@@ -47,7 +47,7 @@ func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, paren
 	if reason != "" {
 		return nil, &refusedTrigger{step: reported.Step, reason: reason}, nil
 	}
-	parentURL := e.jobURL(parent.ID)
+	parentURL := e.JobURL(parent.ID)
 	for index := range pending {
 		trigger := &pending[index]
 		trigger.SourceKey = fmt.Sprintf("trigger:%s:%s:%d", run.ID, reported.Step, index)
@@ -137,7 +137,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 	var pending []jobstore.Trigger
 	if parentPipeline, ok := fac.Pipeline(parent.Agent); ok && len(parentPipeline.OnMerge) > 0 {
 		prompt := e.Store.Request(ctx, parent)
-		parentURL := e.jobURL(parent.ID)
+		parentURL := e.JobURL(parent.ID)
 		for idx, spec := range parentPipeline.OnMerge {
 			targetPipeline, ok := fac.Pipeline(spec.Pipeline)
 			if !ok {
@@ -176,7 +176,7 @@ func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job jo
 		return nil
 	}
 	projects := map[string][]string{}
-	jobURL := e.jobURL(job.ID)
+	jobURL := e.JobURL(job.ID)
 	pending := make([]jobstore.Trigger, 0, len(entries))
 	for index, entry := range entries {
 		home := entry.Home

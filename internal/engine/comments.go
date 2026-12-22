@@ -150,7 +150,7 @@ func (e *Engine) commentsEvent(job jobstore.Job, host string, batch ship.Batch) 
 		event.Notes = append(event.Notes, jobs.Note{By: each.By, Comment: jobs.Comment{Body: each.Body, Key: jobs.PRCommentKey(host, each.ID)}})
 	}
 	link := "its job"
-	if url := e.jobURL(job.ID); url != "" {
+	if url := e.JobURL(job.ID); url != "" {
 		link = "[its job](" + url + ")"
 	}
 	switch batch.Act {

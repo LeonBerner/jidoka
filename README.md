@@ -20,6 +20,8 @@ comes to look. The mark is the andon cord that any worker on the line can pull, 
   inbound route. Start one on a Mac or a Linux VM (in a sandbox if you like), Docker or Kubernetes.
 - **Any trigger.** A job starts from the web app, a schedule, an issue tracker, an MCP bot, or
   `curl` against the run API.
+- **Code that you can trace.** `jidoka blame` says which job each line of a file came from, and why
+  that job ran.
 - **Changes you can measure.** **Insights** compares harnesses and models by success rate, time to
   merge and cost. `jidoka eval` replays past jobs with a changed prompt, model or pipeline before
   you ship the change. Jidoka can send each job to your OpenTelemetry collector as one trace.

@@ -80,6 +80,13 @@ func (h *host) SetCommits(number int, commits ...forge.Commit) {
 	})
 }
 
+func (h *host) Land(number int, landing forgetest.Landing) {
+	h.server.Update(func() {
+		pull := h.pull(number)
+		pull.Merged, pull.MergeSHA, pull.HeadSHA, pull.MergeBase = true, landing.MergeSHA, landing.Head, landing.MergeBase
+	})
+}
+
 func (h *host) FailCheck(number int, log string) forge.Check {
 	const link = "/owner/app/actions/runs/3/jobs/0"
 	h.server.Update(func() {

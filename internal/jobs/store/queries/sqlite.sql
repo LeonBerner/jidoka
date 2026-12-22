@@ -6,6 +6,15 @@ SELECT * FROM jobs WHERE id = sqlc.arg(id);
 -- The IDs are a JSON array. The jobs come in no order.
 SELECT * FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT)));
 
+-- name: ListPRJobs :many
+-- The jobs of a repository, named in any case, that recorded one of a JSON array of pull request
+-- numbers, now or before they ran again.
+SELECT * FROM jobs
+WHERE LOWER(repo) = LOWER(sqlc.arg(repo))
+  AND (pr_number IN (SELECT value FROM json_each(CAST(sqlc.arg(numbers) AS TEXT)))
+    OR previous_pr_number IN (SELECT value FROM json_each(CAST(sqlc.arg(numbers) AS TEXT))))
+ORDER BY created_at, id;
+
 -- name: LockJobToClaim :one
 -- Reads the first job of a JSON array of IDs, in the array's order. SQLite has one writer at a
 -- time, so a claim never meets another's lock on a row.

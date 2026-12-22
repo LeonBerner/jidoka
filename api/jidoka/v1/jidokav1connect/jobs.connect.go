@@ -39,6 +39,9 @@ const (
 	JobServiceListJobsProcedure = "/jidoka.v1.JobService/ListJobs"
 	// JobServiceGetJobProcedure is the fully-qualified name of the JobService's GetJob RPC.
 	JobServiceGetJobProcedure = "/jidoka.v1.JobService/GetJob"
+	// JobServiceFindJobsByCommitProcedure is the fully-qualified name of the JobService's
+	// FindJobsByCommit RPC.
+	JobServiceFindJobsByCommitProcedure = "/jidoka.v1.JobService/FindJobsByCommit"
 	// JobServiceCancelJobProcedure is the fully-qualified name of the JobService's CancelJob RPC.
 	JobServiceCancelJobProcedure = "/jidoka.v1.JobService/CancelJob"
 	// JobServiceRerunJobProcedure is the fully-qualified name of the JobService's RerunJob RPC.
@@ -76,6 +79,16 @@ type JobServiceClient interface {
 	// keeps a queued run from starting. It fails with NOT_FOUND when no job has
 	// that ID.
 	GetJob(context.Context, *connect.Request[v1.GetJobRequest]) (*connect.Response[v1.GetJobResponse], error)
+	// FindJobsByCommit finds the jobs whose merged pull requests brought commits
+	// into a repository. With git blame, it answers which job a line of code came
+	// from. A merge commit, a squash and a rebase all lead back to their job.
+	//
+	// It fails with these codes:
+	//   - INVALID_ARGUMENT when the repository is not valid, when there is no
+	//     commit or more than 100, or when a commit is not a full SHA
+	//   - NOT_FOUND when the repository has no job that the caller can read
+	//   - UNAVAILABLE when the forge cannot be reached
+	FindJobsByCommit(context.Context, *connect.Request[v1.FindJobsByCommitRequest]) (*connect.Response[v1.FindJobsByCommitResponse], error)
 	// CancelJob stops a job that did not end, or holds a pull request for
 	// review. Its runner stops the work. It fails with NOT_FOUND when no job has
 	// that ID, and with FAILED_PRECONDITION when the job ended already.
@@ -177,6 +190,13 @@ func NewJobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		findJobsByCommit: connect.NewClient[v1.FindJobsByCommitRequest, v1.FindJobsByCommitResponse](
+			httpClient,
+			baseURL+JobServiceFindJobsByCommitProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("FindJobsByCommit")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		cancelJob: connect.NewClient[v1.CancelJobRequest, v1.CancelJobResponse](
 			httpClient,
 			baseURL+JobServiceCancelJobProcedure,
@@ -239,6 +259,7 @@ type jobServiceClient struct {
 	createJob        *connect.Client[v1.CreateJobRequest, v1.CreateJobResponse]
 	listJobs         *connect.Client[v1.ListJobsRequest, v1.ListJobsResponse]
 	getJob           *connect.Client[v1.GetJobRequest, v1.GetJobResponse]
+	findJobsByCommit *connect.Client[v1.FindJobsByCommitRequest, v1.FindJobsByCommitResponse]
 	cancelJob        *connect.Client[v1.CancelJobRequest, v1.CancelJobResponse]
 	rerunJob         *connect.Client[v1.RerunJobRequest, v1.RerunJobResponse]
 	replyJob         *connect.Client[v1.ReplyJobRequest, v1.ReplyJobResponse]
@@ -263,6 +284,11 @@ func (c *jobServiceClient) ListJobs(ctx context.Context, req *connect.Request[v1
 // GetJob calls jidoka.v1.JobService.GetJob.
 func (c *jobServiceClient) GetJob(ctx context.Context, req *connect.Request[v1.GetJobRequest]) (*connect.Response[v1.GetJobResponse], error) {
 	return c.getJob.CallUnary(ctx, req)
+}
+
+// FindJobsByCommit calls jidoka.v1.JobService.FindJobsByCommit.
+func (c *jobServiceClient) FindJobsByCommit(ctx context.Context, req *connect.Request[v1.FindJobsByCommitRequest]) (*connect.Response[v1.FindJobsByCommitResponse], error) {
+	return c.findJobsByCommit.CallUnary(ctx, req)
 }
 
 // CancelJob calls jidoka.v1.JobService.CancelJob.
@@ -326,6 +352,16 @@ type JobServiceHandler interface {
 	// keeps a queued run from starting. It fails with NOT_FOUND when no job has
 	// that ID.
 	GetJob(context.Context, *connect.Request[v1.GetJobRequest]) (*connect.Response[v1.GetJobResponse], error)
+	// FindJobsByCommit finds the jobs whose merged pull requests brought commits
+	// into a repository. With git blame, it answers which job a line of code came
+	// from. A merge commit, a squash and a rebase all lead back to their job.
+	//
+	// It fails with these codes:
+	//   - INVALID_ARGUMENT when the repository is not valid, when there is no
+	//     commit or more than 100, or when a commit is not a full SHA
+	//   - NOT_FOUND when the repository has no job that the caller can read
+	//   - UNAVAILABLE when the forge cannot be reached
+	FindJobsByCommit(context.Context, *connect.Request[v1.FindJobsByCommitRequest]) (*connect.Response[v1.FindJobsByCommitResponse], error)
 	// CancelJob stops a job that did not end, or holds a pull request for
 	// review. Its runner stops the work. It fails with NOT_FOUND when no job has
 	// that ID, and with FAILED_PRECONDITION when the job ended already.
@@ -423,6 +459,13 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobServiceFindJobsByCommitHandler := connect.NewUnaryHandler(
+		JobServiceFindJobsByCommitProcedure,
+		svc.FindJobsByCommit,
+		connect.WithSchema(jobServiceMethods.ByName("FindJobsByCommit")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	jobServiceCancelJobHandler := connect.NewUnaryHandler(
 		JobServiceCancelJobProcedure,
 		svc.CancelJob,
@@ -485,6 +528,8 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 			jobServiceListJobsHandler.ServeHTTP(w, r)
 		case JobServiceGetJobProcedure:
 			jobServiceGetJobHandler.ServeHTTP(w, r)
+		case JobServiceFindJobsByCommitProcedure:
+			jobServiceFindJobsByCommitHandler.ServeHTTP(w, r)
 		case JobServiceCancelJobProcedure:
 			jobServiceCancelJobHandler.ServeHTTP(w, r)
 		case JobServiceRerunJobProcedure:
@@ -522,6 +567,10 @@ func (UnimplementedJobServiceHandler) ListJobs(context.Context, *connect.Request
 
 func (UnimplementedJobServiceHandler) GetJob(context.Context, *connect.Request[v1.GetJobRequest]) (*connect.Response[v1.GetJobResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.GetJob is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) FindJobsByCommit(context.Context, *connect.Request[v1.FindJobsByCommitRequest]) (*connect.Response[v1.FindJobsByCommitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.FindJobsByCommit is not implemented"))
 }
 
 func (UnimplementedJobServiceHandler) CancelJob(context.Context, *connect.Request[v1.CancelJobRequest]) (*connect.Response[v1.CancelJobResponse], error) {

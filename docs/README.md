@@ -43,6 +43,7 @@ then how it works. To run a first job, start with the [quick start](../README.md
 | [PR Steward](pr-steward.md) | Let Jidoka fix failed checks, conflicts and review comments on its pull requests |
 | [Lessons](lessons.md) | Turn people's corrections into changes to the factory |
 | [Budgets and prices](budgets.md) | Limit what a job or a day can spend |
+| [Find the job behind a line](blame.md) | See which job a line of code came from, and why the job ran |
 | [Evals](evals.md) | Run past jobs again with a changed factory, and compare the results |
 
 ## Drive Jidoka from another system

@@ -19,7 +19,7 @@ without a real Forgejo.
   `SignInRequired` is set, and it shows only a no-reply address to a request with no token.
 - **Git remote.** A local Git remote can back a repository, and the repository's `clone_url`
   names the remote. Then its pull requests read their head and base commits from what steps
-  really pushed. Its `contents` and `raw` routes read its files from the remote.
+  really pushed. The commits of its default branch come from the remote too. Its `contents` and `raw` routes read its files from the remote.
 - **Concurrency.** Change state with `Update`, and read it with `Read`. Both are safe while
   requests run. `Answered` changes state between two requests of one read.
 - **Accounts.** Each login is one account, and `UserID` is its `id` in every user that Forgejo

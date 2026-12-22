@@ -1153,6 +1153,123 @@ func (q *Queries) ListMergedJobs(ctx context.Context, arg ListMergedJobsParams) 
 	return items, nil
 }
 
+const listPRJobs = `-- name: ListPRJobs :many
+SELECT id, seq, source, origin, source_url, repo, base_branch, issue_number, title, state, agent, harness, model, runs_on, vars, pr_number, previous_pr_number, created_by, human_commits, merged_at, created_at, updated_at, pr_state, pr_state_at, shipping, pr_opened_at, first_review_at, human_reviews, merge_gate_decision, merge_gate_risk, merge_gate_reason, steward_retries, resume_from_step, resume_checkpoint_run, gate_step, gate_message, gate_details, gate_waiting_since, gate_timeout_at, gate_decided_by, gate_decided_at, gate_decision, gate_reason, remaining_timeout_ms, parent_job_id, merge_sha, trace_id, factory_snapshot, base_sha, replay_of, runner_lost_retries, run_failed_retries, retry_at, merge_gate_head, holds_place, replied, merged_by, merged_by_user, trial, push_held, push_allowed_by, pr_read_through, review_retries, acts_for, gate_head, merge_gate_at, gate_agreed, gate_too_loose, gate_too_strict, effort, advisor, usage_limit_retries, usage_limit, spent_tokens, spent_usd, budget, over_budget, later_jobs, fixing_check, awaits_merge, sent_merge FROM jobs
+WHERE LOWER(repo) = LOWER($1)
+  AND (pr_number IN (SELECT CAST(jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)) AS BIGINT))
+    OR previous_pr_number IN (SELECT CAST(jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)) AS BIGINT)))
+ORDER BY created_at, id
+`
+
+type ListPRJobsParams = sqlitedb.ListPRJobsParams
+
+// The jobs of a repository, named in any case, that recorded one of a JSON array of pull request
+// numbers, now or before they ran again.
+func (q *Queries) ListPRJobs(ctx context.Context, arg ListPRJobsParams) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, listPRJobs, arg.Repo, arg.Numbers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Job
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Seq,
+			&i.Source,
+			&i.Origin,
+			&i.SourceUrl,
+			&i.Repo,
+			&i.BaseBranch,
+			&i.IssueNumber,
+			&i.Title,
+			&i.State,
+			&i.Agent,
+			&i.Harness,
+			&i.Model,
+			&i.RunsOn,
+			&i.Vars,
+			&i.PrNumber,
+			&i.PreviousPrNumber,
+			&i.CreatedBy,
+			&i.HumanCommits,
+			&i.MergedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PrState,
+			&i.PrStateAt,
+			&i.Shipping,
+			&i.PrOpenedAt,
+			&i.FirstReviewAt,
+			&i.HumanReviews,
+			&i.MergeGateDecision,
+			&i.MergeGateRisk,
+			&i.MergeGateReason,
+			&i.StewardRetries,
+			&i.ResumeFromStep,
+			&i.ResumeCheckpointRun,
+			&i.GateStep,
+			&i.GateMessage,
+			&i.GateDetails,
+			&i.GateWaitingSince,
+			&i.GateTimeoutAt,
+			&i.GateDecidedBy,
+			&i.GateDecidedAt,
+			&i.GateDecision,
+			&i.GateReason,
+			&i.RemainingTimeoutMs,
+			&i.ParentJobID,
+			&i.MergeSha,
+			&i.TraceID,
+			&i.FactorySnapshot,
+			&i.BaseSha,
+			&i.ReplayOf,
+			&i.RunnerLostRetries,
+			&i.RunFailedRetries,
+			&i.RetryAt,
+			&i.MergeGateHead,
+			&i.HoldsPlace,
+			&i.Replied,
+			&i.MergedBy,
+			&i.MergedByUser,
+			&i.Trial,
+			&i.PushHeld,
+			&i.PushAllowedBy,
+			&i.PrReadThrough,
+			&i.ReviewRetries,
+			&i.ActsFor,
+			&i.GateHead,
+			&i.MergeGateAt,
+			&i.GateAgreed,
+			&i.GateTooLoose,
+			&i.GateTooStrict,
+			&i.Effort,
+			&i.Advisor,
+			&i.UsageLimitRetries,
+			&i.UsageLimit,
+			&i.SpentTokens,
+			&i.SpentUsd,
+			&i.Budget,
+			&i.OverBudget,
+			&i.LaterJobs,
+			&i.FixingCheck,
+			&i.AwaitsMerge,
+			&i.SentMerge,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTouches = `-- name: ListTouches :many
 SELECT job_id, kind, at FROM human_touches WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB)))
 `

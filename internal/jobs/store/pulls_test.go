@@ -675,3 +675,58 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		}
 	})
 }
+
+func TestJobsOfPRsFindsTheJobsThatRecordedAPullRequest(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { now = now.Add(time.Minute); return now })
+	opened := func(key, repo string, number int) Job {
+		t.Helper()
+		asked := request(key)
+		asked.Repo = repo
+		job, _, err := store.CreateJob(ctx, asked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Apply(ctx, job.ID, jobstest.RunEnd{State: jobs.Done, PRNumber: number, MergedAt: &now}.Ended()); err != nil {
+			t.Fatal(err)
+		}
+		return job
+	}
+	again := opened("again", "owner/repo", 7)
+	if _, err := store.Rerun(ctx, again.ID, "alice", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Apply(ctx, again.ID, jobstest.EndedAsPR(jobs.PRReady, 9)); err != nil {
+		t.Fatal(err)
+	}
+	other := opened("other", "owner/repo", 8)
+	opened("elsewhere", "owner/elsewhere", 7)
+	onIssue := request("issue")
+	onIssue.IssueNumber = 7
+	if _, _, err := store.CreateJob(ctx, onIssue); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		repo    string
+		numbers []int
+		want    []string
+	}{
+		{"owner/repo", []int{7}, []string{again.ID}},
+		{"Owner/Repo", []int{9}, []string{again.ID}},
+		{"owner/repo", []int{8, 7}, []string{again.ID, other.ID}},
+		{"owner/repo", []int{1}, nil},
+		{"owner/repo", nil, nil},
+	} {
+		found, err := store.JobsOfPRs(ctx, test.repo, test.numbers)
+		var ids []string
+		for _, job := range found {
+			ids = append(ids, job.ID)
+		}
+		if err != nil || !slices.Equal(ids, test.want) {
+			t.Errorf("JobsOfPRs(%s, %v) = %v, %v; want %v", test.repo, test.numbers, ids, err, test.want)
+		}
+	}
+}

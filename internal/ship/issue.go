@@ -58,8 +58,13 @@ func AddPartOf(body, issue string) string {
 // AddParentJob leaves the body as it is when the job has no parent or Jidoka
 // has no public URL.
 func AddParentJob(body, parentID, link string) string {
-	if parentID == "" || link == "" || strings.ContainsAny(link, " \t\r\n()<>[]") || strings.ContainsAny(parentID, " \t\r\n[]") {
+	if !linkable(parentID, link) {
 		return body
 	}
 	return appendSection(body, "Linked job of ["+parentID+"]("+link+"), which lists every pull request of this work.\n")
+}
+
+// linkable says whether Markdown reads the two as one link.
+func linkable(text, link string) bool {
+	return text != "" && link != "" && !strings.ContainsAny(link, " \t\r\n()<>[]") && !strings.ContainsAny(text, " \t\r\n[]")
 }

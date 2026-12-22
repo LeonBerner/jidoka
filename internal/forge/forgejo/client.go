@@ -294,11 +294,17 @@ type (
 		URL    string `json:"html_url"`
 		Author *user  `json:"author"`
 		Commit struct {
-			Message   string `json:"message"`
+			Message string `json:"message"`
+			Author  struct {
+				Date time.Time `json:"date"`
+			} `json:"author"`
 			Committer struct {
 				Date time.Time `json:"date"`
 			} `json:"committer"`
 		} `json:"commit"`
+		Parents []struct {
+			SHA string `json:"sha"`
+		} `json:"parents"`
 	}
 
 	issue struct {
@@ -380,6 +386,12 @@ func (c *client) pull(ctx context.Context, repo forge.RepoRef, number int) (pull
 	var found pull
 	err := c.do(ctx, http.MethodGet, fmt.Sprintf("%s/pulls/%d", repoPath(repo), number), nil, nil, &found)
 	return found, err
+}
+
+// Forgejo adds files and signature checks unless asked not to.
+func (c *client) pullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]commit, error) {
+	query := url.Values{"verification": {"false"}, "files": {"false"}}
+	return list[commit](ctx, c, fmt.Sprintf("%s/pulls/%d/commits", repoPath(repo), number), query, maxListPages, nil)
 }
 
 func (c *client) headStatuses(ctx context.Context, repo forge.RepoRef, number int) ([]commitStatus, error) {

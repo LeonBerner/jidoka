@@ -57,6 +57,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newStartCommand(options))
 	root.AddCommand(newReloadCommand(options))
 	root.AddCommand(newEvalCommand(options))
+	root.AddCommand(newBlameCommand(options))
 	root.AddCommand(newRunnerCommand(options))
 	root.AddCommand(newTokenCommand(options))
 	root.AddCommand(newInviteCommand(options))

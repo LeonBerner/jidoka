@@ -28,11 +28,15 @@ func BaseRef(baseBranch string) string {
 
 var fullCommitSHA = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
-// ValidateBaseSHA validates an optional commit a job starts from in place of
-// its base branch's tip. It must be a full SHA-1 or SHA-256 commit name in
+// IsFullCommitSHA says whether sha is a full SHA-1 or SHA-256 commit name in
 // lowercase hex, as git rev-parse prints it.
+func IsFullCommitSHA(sha string) bool { return fullCommitSHA.MatchString(sha) }
+
+// ValidateBaseSHA validates an optional commit a job starts from in place of
+// its base branch's tip. It must be a full commit SHA, as IsFullCommitSHA
+// says.
 func ValidateBaseSHA(sha string) error {
-	if sha == "" || fullCommitSHA.MatchString(sha) {
+	if sha == "" || IsFullCommitSHA(sha) {
 		return nil
 	}
 	return fmt.Errorf("base commit %q is not a full commit SHA", sha)
@@ -41,7 +45,7 @@ func ValidateBaseSHA(sha string) error {
 // ValidateHeadSHA validates the optional pull request head a merge gate run
 // judges, which must be a full commit name as ValidateBaseSHA says.
 func ValidateHeadSHA(sha string) error {
-	if sha == "" || fullCommitSHA.MatchString(sha) {
+	if sha == "" || IsFullCommitSHA(sha) {
 		return nil
 	}
 	return fmt.Errorf("pull request head %q is not a full commit SHA", sha)

@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -218,4 +219,18 @@ func (j Job) SamePRState(other Job) bool {
 		return j.PRStateAt == nil && other.PRStateAt == nil
 	}
 	return j.PRStateAt.Equal(*other.PRStateAt)
+}
+
+// JobsOfPRs finds the jobs of a repository, named in any case, that recorded one
+// of the pull requests. A job that ran again and opened another pull request
+// also counts for its last merged or closed one. The oldest job comes first.
+func (s *Store) JobsOfPRs(ctx context.Context, repo string, numbers []int) ([]Job, error) {
+	if len(numbers) == 0 {
+		return nil, nil
+	}
+	array, err := json.Marshal(numbers)
+	if err != nil {
+		return nil, err
+	}
+	return toJobs(s.pool.ListPRJobs(ctx, sqlitedb.ListPRJobsParams{Repo: repo, Numbers: string(array)}))
 }

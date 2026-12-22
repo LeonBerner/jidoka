@@ -29,6 +29,8 @@ type Host interface {
 	AddPullInto(head, base string, state forge.PRState) int
 	Discuss(number int, reviews []Review, comments []forge.ReviewComment)
 	SetCommits(number int, commits ...forge.Commit)
+	// Land merges a pull request in the remote's own history.
+	Land(number int, landing Landing)
 	// FailCheck gives a pull request's head a failed CI job with that log.
 	FailCheck(number int, log string) forge.Check
 	// PassCheck gives a pull request's head a check with that name that passed.
@@ -58,6 +60,16 @@ type Host interface {
 	RefuseAssignees()
 	NoReply(id, login string) string
 	RepoLabels() []forge.Label
+}
+
+// Landing is how a merge changed main.
+type Landing struct {
+	// MergeSHA is the commit that the forge records for the merge, and Brought
+	// each commit that the merge added to main.
+	MergeSHA string
+	Brought  []string
+	// Head is the head of the pull request, and MergeBase where it left main.
+	Head, MergeBase string
 }
 
 type Review struct {
@@ -91,6 +103,7 @@ var cases = []struct {
 	{"DeleteBranchDeletesOnlyTheBranchOfAMergedPullRequest", deleteBranch},
 	{"MergeReadsThePullRequestBackWhenTheAnswerIsLost", mergeAnswerLost},
 	{"ParentsAndOnBaseReadTheRepositorysCommits", parentsAndOnBase},
+	{"MergedPRsFindsTheCommitsOfAMergeASquashAndARebase", mergedPRs},
 	{"BlobsAndFileReadTheRepositorysCommits", blobsAndFile},
 	{"BranchExistsFindsOnlyABranchWithThatName", branchExists},
 	{"ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst", reviewComments},

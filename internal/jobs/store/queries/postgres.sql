@@ -7,6 +7,15 @@ SELECT * FROM jobs WHERE id = sqlc.arg(id) FOR UPDATE;
 -- The IDs are a JSON array. The jobs come in no order.
 SELECT * FROM jobs WHERE id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(ids) AS TEXT) AS JSONB)));
 
+-- name: ListPRJobs :many
+-- The jobs of a repository, named in any case, that recorded one of a JSON array of pull request
+-- numbers, now or before they ran again.
+SELECT * FROM jobs
+WHERE LOWER(repo) = LOWER(sqlc.arg(repo))
+  AND (pr_number IN (SELECT CAST(jsonb_array_elements_text(CAST(CAST(sqlc.arg(numbers) AS TEXT) AS JSONB)) AS BIGINT))
+    OR previous_pr_number IN (SELECT CAST(jsonb_array_elements_text(CAST(CAST(sqlc.arg(numbers) AS TEXT) AS JSONB)) AS BIGINT)))
+ORDER BY created_at, id;
+
 -- name: LockJobToClaim :one
 -- Locks the first job of a JSON array of IDs, in the array's order, that no other transaction
 -- holds, until the transaction ends. Claims made at once each lock a different job, so none

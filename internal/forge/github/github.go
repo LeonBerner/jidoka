@@ -242,6 +242,11 @@ func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int)
 	return commits, nil
 }
 
+func (f *Forge) MergedPRs(ctx context.Context, repo forge.RepoRef, commits []string) (map[string][]int, error) {
+	found, err := f.client.MergedPRs(ctx, repo.Path(), commits)
+	return found, classify(err)
+}
+
 func (f *Forge) Comment(ctx context.Context, repo forge.RepoRef, number int, body string) error {
 	return classify(f.client.PostComment(ctx, repo.Path(), number, forge.Mark(body)))
 }

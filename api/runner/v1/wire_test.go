@@ -65,6 +65,7 @@ var runRequest = RunRequest{
 	FailedCheck:  "ci / test",
 	Issue:        "#12",
 	PartOf:       "owner/home#3",
+	JobURL:       "https://jidoka.example.com/#/jobs/j_0123456789abcdef",
 	ParentJobURL: "https://jidoka.example.com/#/jobs/j_fedcba9876543210",
 	Vars:         map[string]string{"repo": "owner/repo"},
 	Inputs:       map[string]string{"issue": "42"},

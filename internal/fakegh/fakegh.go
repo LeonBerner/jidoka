@@ -284,6 +284,14 @@ case "$method $endpoint" in
     show "$dir/issue-changed-$number" '{"data":{"repository":{"issue":{"lastEditedAt":null,"timelineItems":{"nodes":[]}}}}}'
     exit 0;;
   esac
+  case "$fields" in *associatedPullRequests*)
+    printf '{"data":{"repository":{"nameWithOwner":"owner/repo"'
+    for name in $(printf '%%s' "$fields" | sed -n 's/^\(c[0-9]*\)=.*/\1/p'); do
+      printf ',"%%s":%%s' "$name" "$(show "$dir/commit-prs-$(field "$name")" null)"
+    done
+    echo '}}}'
+    exit 0;;
+  esac
   # Commits and files come from the test's remote, as on GitHub. A query
   # with $expression reads a file's text, and one with $ref reads a commit
   # and the entry at each $pN.

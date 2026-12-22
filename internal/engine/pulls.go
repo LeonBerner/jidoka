@@ -483,7 +483,7 @@ func (e *Engine) closeEvalPR(ctx context.Context, job jobstore.Job, pr forge.PR)
 	}
 	if !pr.Closed {
 		where := "the job page"
-		if link := e.jobURL(job.ID); link != "" {
+		if link := e.JobURL(job.ID); link != "" {
 			where = "[the job page](" + link + ")"
 		}
 		note := fmt.Sprintf("Eval job `%s` replayed `%s` for eval `%s`. Jidoka closes eval pull requests; the change is on %s.", job.ID, job.ReplayOf, job.FactorySnapshot, where)

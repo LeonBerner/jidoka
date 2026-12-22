@@ -240,6 +240,8 @@ func (s *Server) routes() http.Handler {
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews", withPull(s, s.listReviews))
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments", withPull(s, s.listReviewComments))
 	handle("GET /api/v1/repos/{owner}/{repo}/pulls/{index}/commits", withPull(s, s.listCommits))
+	handle("GET /api/v1/repos/{owner}/{repo}/commits", s.listRepoCommits)
+	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/pull", s.getCommitPull)
 	handle("GET /api/v1/repos/{owner}/{repo}/commits/{ref}/status", s.combinedStatus)
 	handle("GET /api/v1/repos/{owner}/{repo}/actions/runs", s.listRuns)
 	handle("GET /api/v1/repos/{owner}/{repo}/actions/runs/{id}/jobs", s.listRunJobs)

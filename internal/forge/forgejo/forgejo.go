@@ -451,10 +451,8 @@ func (f *Forge) author(u user) forge.Account {
 	return forge.Account{ID: u.id(), Login: u.Login, Bot: u.ID < 0 || f.isBot(u.Login)}
 }
 
-// Forgejo adds files and signature checks unless asked not to.
 func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
-	query := url.Values{"verification": {"false"}, "files": {"false"}}
-	found, err := list[commit](ctx, f.client, fmt.Sprintf("%s/pulls/%d/commits", repoPath(repo), number), query, maxListPages, nil)
+	found, err := f.client.pullCommits(ctx, repo, number)
 	if err != nil {
 		return nil, err
 	}

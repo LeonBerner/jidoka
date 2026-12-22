@@ -241,6 +241,12 @@ and the store writes what `Decide` returned.
   record what `OutOfTurn` returns for it: the run's `Trace` and no event, keyed by the run
   (`TestARunCancelledWhileItRunsOwesItsSubtreeOnce`).
 
+### The jobs of a pull request
+
+- `JobsOfPRs` reads `pr_number` and `previous_pr_number`, and never `issue_number`. A job that ran
+  again therefore still counts for the pull request that merged before
+  (`TestJobsOfPRsFindsTheJobsThatRecordedAPullRequest`). An older pull request of the job is lost.
+
 ### Retention and ownership
 
 - `ApplyRetention` ages out each kind of data on its own clock

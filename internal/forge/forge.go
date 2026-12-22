@@ -59,6 +59,12 @@ type Forge interface {
 	// parents.
 	UpdateBranch(ctx context.Context, repo RepoRef, number int) error
 	Parents(ctx context.Context, repo RepoRef, sha string) ([]string, error)
+	// MergedPRs finds the merged pull requests that brought each commit in, by
+	// the full SHA of the commit. It finds the commits of a merge, a squash and
+	// a rebase. A commit that no pull request of repo brought in, and a commit
+	// that the forge does not know, has no entry. A forge that has to search
+	// for the pull request can miss an old commit.
+	MergedPRs(ctx context.Context, repo RepoRef, commits []string) (map[string][]int, error)
 	// OnBase is also true when sha is the base branch's head.
 	OnBase(ctx context.Context, repo RepoRef, number int, sha string) (bool, error)
 	// PullDiff is a pull request's change as a unified diff, as the forge

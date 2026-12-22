@@ -103,6 +103,10 @@ func (s *Server) listReviewComments(w http.ResponseWriter, r *http.Request, repo
 }
 
 func (s *Server) listCommits(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
+	if len(pull.Commits) == 0 && pull.MergeBase != "" && pull.HeadSHA != "" {
+		writePage(w, r, s.pageSize(), repo.commits("--reverse", pull.MergeBase+".."+pull.HeadSHA))
+		return
+	}
 	commits := []map[string]any{}
 	for _, commit := range pull.Commits {
 		found := map[string]any{
