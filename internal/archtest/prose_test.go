@@ -11,6 +11,25 @@ func TestTheDocsFollowTheWritingGuide(t *testing.T) {
 	}
 }
 
+var longPages = map[string]int{
+	"GLOSSARY.md":             3090,
+	"SECURITY.md":             4894,
+	"docs/design-system.md":   5665,
+	"docs/development.md":     2815,
+	"docs/home-repository.md": 2696,
+	"docs/merging.md":         4564,
+	"docs/pipelines.md":       6634,
+	"docs/remote-access.md":   3058,
+	"docs/runner-protocol.md": 3483,
+	"docs/runners.md":         3185,
+}
+
+func TestNoPageIsTooLong(t *testing.T) {
+	for _, problem := range checkPageLengths(trackedFiles(t), longPages) {
+		t.Error(problem)
+	}
+}
+
 func TestTheCommentsFollowTheWritingGuide(t *testing.T) {
 	for _, problem := range checkComments(trackedFiles(t)) {
 		t.Error(problem)
@@ -72,5 +91,54 @@ func TestSentencesEndAtListItemsAndBlankLines(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("sentence %d is %v, want %v", i, got[i], want[i])
 		}
+	}
+}
+
+func TestALongPageCanOnlyGetShorter(t *testing.T) {
+	page := func(words int) []byte { return []byte("# A page\n\n" + strings.Repeat("word ", words) + "\n") }
+	files := map[string][]byte{
+		"docs/at-limit.md":      page(maxPageWords),
+		"docs/over.md":          page(maxPageWords + 1),
+		"README.md":             page(maxPageWords + 1),
+		"docs/same.md":          page(maxPageWords + 5),
+		"docs/grew.md":          page(maxPageWords + 6),
+		"docs/shrank.md":        page(maxPageWords + 4),
+		"docs/fits.md":          page(maxPageWords),
+		"docs/adr/0001-long.md": page(maxPageWords + 1),
+		"CHANGELOG.md":          page(maxPageWords + 1),
+		"internal/x/AGENTS.md":  page(maxPageWords + 1),
+	}
+	list := map[string]int{
+		"docs/same.md":   maxPageWords + 5,
+		"docs/grew.md":   maxPageWords + 5,
+		"docs/shrank.md": maxPageWords + 5,
+		"docs/fits.md":   maxPageWords + 5,
+		"docs/gone.md":   maxPageWords + 5,
+	}
+
+	problems := checkPageLengths(files, list)
+
+	want := []string{
+		"README.md has 2501 words of prose, over 2500",
+		"docs/fits.md has 2500 words of prose now; remove it",
+		"docs/grew.md grew from 2505 to 2506 words",
+		"docs/over.md has 2501 words of prose, over 2500",
+		"docs/shrank.md has 2504 words of prose now; lower its entry",
+		"docs/gone.md is in longPages",
+	}
+	if len(problems) != len(want) {
+		t.Fatalf("got %d problems, want %d:\n%s", len(problems), len(want), strings.Join(problems, "\n"))
+	}
+	for i, prefix := range want {
+		if !strings.HasPrefix(problems[i], prefix) {
+			t.Errorf("problem %d is %q, want it to start %q", i, problems[i], prefix)
+		}
+	}
+}
+
+func TestProseWordsLeaveOutTablesCodeAndHeadings(t *testing.T) {
+	doc := "---\nname: x\n---\n\n# A long heading\n\nRun `just check` now.\n\n- One item.\n\n1. A step.\n\n   ```sh\n   echo one two\n   ```\n\n| A | table |\n| --- | --- |\n| of | words |\n"
+	if got := proseWords(doc); got != 7 {
+		t.Errorf("proseWords = %d, want 7", got)
 	}
 }

@@ -109,6 +109,21 @@ leaves out a part that it does not need:
 Name a procedure's heading with the task, in the imperative: "Install the app". Name any other
 heading with a noun: "Gate settings".
 
+A page has at most 2,500 words of prose. Tables, code blocks and headings do not count. If a page is
+over the limit, ask who needs each paragraph:
+
+| Who needs it | What to do |
+| --- | --- |
+| A person who does the task | Keep it with the task |
+| A person who looks up a value | Put it in a table under the reference |
+| A person who must predict what Jidoka does | Keep it in "How it works", in fewer words |
+| Only a person who changes the code | Move it to the module's `AGENTS.md`. If that file, an ADR or a test already says it, delete it |
+| A reader of another guide | Keep it in one guide, and link to it |
+
+If the page is still too long, split it by topic, and list the new page in
+[the index of the docs](README.md). Keep every caution, every limit and every statement about what
+Jidoka does not protect. If you move a heading, change every link to it.
+
 Some files have a fixed shape. Keep it, and write its prose by these rules:
 
 - A module guide (`AGENTS.md`) has `## Owns`, `## Invariants` and `## Tests`.
@@ -183,6 +198,12 @@ It fails on each of these:
 - a sentence of more than 25 words, or of more than 20 words in a numbered step
 - a paragraph or a list item of more than six sentences
 - a numbered step of more than three sentences
+- a page in `docs/` or at the root with more than 2,500 words of prose
+
+The page limit does not apply to `CHANGELOG.md` or to a page in a folder under `docs/`, such as an
+ADR. The pages that were over the limit when it came in are in `longPages` in
+`internal/archtest/prose_test.go`, each with its count. Such a page can only get shorter. The check
+asks you to lower its count, and to remove it from the list once it is under the limit.
 
 It does not read code blocks, code spans, link targets, HTML or front matter. In a comment, it
 does not read a tool directive or an indented line, because `go doc` shows an indented line as
