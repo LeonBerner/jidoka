@@ -96,6 +96,13 @@ a page must keep.
    ```
 
    [Public site](design-system.md#sloplint-on-the-site) in the design system says what fails.
+5. Check the Lighthouse scores of the landing page. This also needs Chrome:
+
+   ```sh
+   just site-lighthouse
+   ```
+
+   Each score must be at least 95, and the first load must be under 500 KB.
 
 ## Change the API
 
@@ -322,9 +329,9 @@ because a test of the web app reads it. Docs are the root Markdown files, `docs/
 `Docs checks`. `Docs checks` runs the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt),
 whose tests read the docs.
 
-`Site checks` builds the [public site](#change-the-public-site), checks it and runs sloplint over its
-pages. It runs when a pull request changes `site/` or a file that the site reads, such as
-`docs/design-system/tokens.css`.
+`Site checks` builds the [public site](#change-the-public-site) and checks it. It then runs sloplint
+over the pages, and Lighthouse over the landing page. It runs when a pull request changes `site/` or
+a file that the site reads, such as `docs/design-system/tokens.css`.
 
 [scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
 fails unless those checks passed.

@@ -1,0 +1,15 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { links } from "../links.js";
+---
+
+<Layout title="Jidoka: page not found" description="This address has no page on the Jidoka site. Go to the home page or read the docs.">
+  <section class="wrap">
+    <h1>Page not found</h1>
+    <p class="lead">The address may be old, or the link may have a mistake.</p>
+    <p class="actions">
+      <a class="button" href={import.meta.env.BASE_URL}>Go to the home page</a>
+      <a class="button quiet" href={links.docs}>Read the docs</a>
+    </p>
+  </section>
+</Layout>

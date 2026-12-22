@@ -33,14 +33,6 @@
   margin: 0;
 }
 
-main p {
-  color: var(--color-text-secondary);
-}
-
-main p a:not(.button) {
-  color: var(--color-text-primary);
-}
-
 .small,
 figcaption {
   font-size: var(--text-base);
@@ -62,46 +54,6 @@ figcaption {
   }
 }
 
-button {
-  border: 0;
-  font: inherit;
-  cursor: pointer;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--size-hit-target);
-  padding-inline: var(--spacing-5);
-  border-radius: var(--radius-element);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-.button:hover {
-  background: var(--color-accent-hover);
-}
-
-.button:active,
-.segments button:active {
-  transform: translateY(1px);
-}
-
-.button.quiet {
-  border: 1px solid var(--color-border-control);
-  background: none;
-  color: var(--color-text-primary);
-}
-
-.button.quiet:hover {
-  background: var(--color-background-hover);
-}
-
 /* The first screen. The cord starts at the header, so only the text has space above it. */
 .first {
   display: grid;
@@ -116,13 +68,6 @@ button {
 
 .first .lead {
   max-width: 36em;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-3);
-  margin-top: var(--spacing-8);
 }
 
 /* The picture is cut at its top, so the height sets how far the cord hangs. */
@@ -177,6 +122,10 @@ button {
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.segments button:active {
+  transform: translateY(1px);
 }
 
 .segments button:hover {

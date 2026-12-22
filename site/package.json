@@ -7,15 +7,19 @@
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
     "test": "ASTRO_TELEMETRY_DISABLED=1 node --test --test-reporter=spec",
-    "sloplint": "ASTRO_TELEMETRY_DISABLED=1 node checks/sloplint.js"
+    "sloplint": "ASTRO_TELEMETRY_DISABLED=1 node checks/sloplint.js",
+    "lighthouse": "ASTRO_TELEMETRY_DISABLED=1 node checks/lighthouse.js",
+    "draw": "node src/brand/draw.js"
   },
   "dependencies": {
+    "@astrojs/sitemap": "3.7.8",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "astro": "7.5.3"
   },
   "devDependencies": {
     "hallmark": "github:Nutlope/hallmark#04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+    "lighthouse": "13.9.1",
     "parse5": "8.1.1",
     "puppeteer-core": "26.0.0"
   },

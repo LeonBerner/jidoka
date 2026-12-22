@@ -53,6 +53,8 @@ export function checkFiles(files, { site, base, install }) {
     const add = (problem) => problems.push(`${path}: ${problem}`);
     checkPolicy(page, add);
     checkElements(page, add);
+    checkMetadata(page, { url, root, files }, add);
+    if (path === "404.html") checkEveryDepth(page, { url, root }, add);
     checkInstall(page, install, add);
     for (const link of page.links) checkLink(link, { url, root, files, pages }, add);
     for (const resource of page.resources) checkResource(resource, { url, root, files }, add);
@@ -189,6 +191,39 @@ function checkElements(page, add) {
       if (attribute === "style" || attribute.startsWith("on")) {
         add(`has inline code in the ${attribute} attribute of a ${name}: move it to a file`);
       }
+    }
+  }
+}
+
+function checkMetadata(page, { url, root, files }, add) {
+  const head = page.elements.filter(({ parent }) => parent === "head");
+  const one = (label, values) => {
+    if (values.length === 1 && values[0]?.trim()) return values[0];
+    add(`must have one ${label} in its head`);
+  };
+  const meta = (key) =>
+    one(key, head.filter(({ name, attrs }) => name === "meta" && (attrs.property ?? attrs.name) === key).map(({ attrs }) => attrs.content));
+
+  one("title", head.filter(({ name }) => name === "title").map(({ content }) => content));
+  for (const key of ["description", "og:title", "og:description", "twitter:card"]) meta(key);
+
+  const canonical = one("canonical link", head.filter(({ attrs }) => attrs.rel === "canonical").map(({ attrs }) => attrs.href));
+  for (const [label, address] of [["canonical link", canonical], ["og:url", meta("og:url")]]) {
+    if (address && address !== url.href) add(`has the ${label} ${address}, not its own address ${url.href}`);
+  }
+
+  // Another site reads the address of the card, so a relative one means nothing there.
+  const card = meta("og:image");
+  if (card && !URL.canParse(card)) add(`has the og:image ${card}, which is not a full address`);
+  else if (card) checkResource(card, { url, root, files }, add);
+}
+
+function checkEveryDepth(page, { url, root }, add) {
+  const deep = new URL("a/deep/address/", root);
+  for (const address of [...page.links, ...page.resources]) {
+    if (address.startsWith("#") || !URL.canParse(address, url)) continue;
+    if (new URL(address, url).href !== new URL(address, deep).href) {
+      add(`has the relative address ${address}, which breaks below the top of the site`);
     }
   }
 }
