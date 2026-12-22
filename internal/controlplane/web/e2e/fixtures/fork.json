@@ -1,0 +1,507 @@
+{
+  "description": "One job and its fork, which tries the same work on another harness: both pull requests open, and then the pull request of the fork merged.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/jidoka.v1.JobService/GetJob": {
+      "from": "factory"
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents": {
+      "from": "factory"
+    },
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_fork\"}": {
+      "body": {
+        "job": {
+          "id": "j_fork",
+          "title": "Retry the upload when the server is busy",
+          "state": "JOB_STATE_PR_READY",
+          "repository": "acme/storefront",
+          "pipeline": "default",
+          "source": "web",
+          "createdBy": "mlindqvist",
+          "createdAt": "2026-06-01T10:02:11Z",
+          "updatedAt": "2026-06-01T10:14:02Z",
+          "harness": "codex",
+          "model": "gpt-5",
+          "forkedFrom": "j_first",
+          "pullRequest": {
+            "number": 415,
+            "state": "PULL_REQUEST_STATE_OPEN",
+            "url": "https://github.com/acme/storefront/pull/415",
+            "stateChangedAt": "2026-06-01T10:13:40Z"
+          },
+          "mergeGate": {
+            "decision": "MERGE_DECISION_APPROVE",
+            "risk": "MERGE_RISK_LOW",
+            "reason": "Retries one call, with a test."
+          }
+        },
+        "history": [
+          {
+            "id": "401",
+            "kind": "HISTORY_KIND_REQUEST",
+            "author": "mlindqvist",
+            "body": "Uploads fail when the server answers 503. Wait and try again, up to three times, and tell the person when it still fails.",
+            "createdAt": "2026-06-01T10:02:11Z"
+          }
+        ],
+        "runs": [
+          {
+            "id": "run_j_fork",
+            "state": "RUN_STATE_SUCCEEDED",
+            "harness": "steps",
+            "runner": "build-02",
+            "tokens": "158900",
+            "costUsd": 0.94,
+            "report": {
+              "outcome": "pr_ready",
+              "summary": "Left open: a person merges the pull request of a forked job. https://github.com/acme/storefront/pull/415"
+            },
+            "steps": [
+              {
+                "name": "checkout",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "5.200s"
+              },
+              {
+                "name": "implement",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "611s",
+                "tokens": "158900",
+                "costUsd": 0.94,
+                "agents": [
+                  {
+                    "name": "implement",
+                    "harness": "codex",
+                    "model": "gpt-5"
+                  }
+                ]
+              }
+            ],
+            "startedAt": "2026-06-01T10:02:11Z",
+            "endedAt": "2026-06-01T10:14:02Z"
+          }
+        ],
+        "figures": {
+          "tokens": "158900",
+          "costUsd": 0.94,
+          "elapsed": "702s"
+        },
+        "steps": [
+          {
+            "name": "checkout"
+          },
+          {
+            "name": "implement",
+            "agents": [
+              {
+                "name": "implement",
+                "harness": "codex",
+                "model": "gpt-5"
+              }
+            ]
+          }
+        ],
+        "compared": [
+          {
+            "job": {
+              "id": "j_first",
+              "title": "Retry the upload when the server is busy",
+              "state": "JOB_STATE_PR_READY",
+              "repository": "acme/storefront",
+              "pipeline": "default",
+              "source": "web",
+              "createdBy": "mlindqvist",
+              "createdAt": "2026-06-01T09:10:01Z",
+              "updatedAt": "2026-06-01T09:32:41Z",
+              "harness": "claude",
+              "model": "opus",
+              "effort": "high",
+              "pullRequest": {
+                "number": 412,
+                "state": "PULL_REQUEST_STATE_OPEN",
+                "url": "https://github.com/acme/storefront/pull/412",
+                "stateChangedAt": "2026-06-01T09:31:12Z"
+              },
+              "mergeGate": {
+                "decision": "MERGE_DECISION_HUMAN_REVIEW",
+                "risk": "MERGE_RISK_MEDIUM",
+                "reason": "Changes how every upload waits."
+              }
+            },
+            "figures": {
+              "tokens": "412300",
+              "costUsd": 3.18,
+              "elapsed": "1284s"
+            },
+            "change": {
+              "files": "6",
+              "additions": "184",
+              "deletions": "52"
+            },
+            "checks": {
+              "passed": 7,
+              "failed": 1
+            }
+          },
+          {
+            "job": {
+              "id": "j_fork",
+              "title": "Retry the upload when the server is busy",
+              "state": "JOB_STATE_PR_READY",
+              "repository": "acme/storefront",
+              "pipeline": "default",
+              "source": "web",
+              "createdBy": "mlindqvist",
+              "createdAt": "2026-06-01T10:02:11Z",
+              "updatedAt": "2026-06-01T10:14:02Z",
+              "harness": "codex",
+              "model": "gpt-5",
+              "forkedFrom": "j_first",
+              "pullRequest": {
+                "number": 415,
+                "state": "PULL_REQUEST_STATE_OPEN",
+                "url": "https://github.com/acme/storefront/pull/415",
+                "stateChangedAt": "2026-06-01T10:13:40Z"
+              },
+              "mergeGate": {
+                "decision": "MERGE_DECISION_APPROVE",
+                "risk": "MERGE_RISK_LOW",
+                "reason": "Retries one call, with a test."
+              }
+            },
+            "figures": {
+              "tokens": "158900",
+              "costUsd": 0.94,
+              "elapsed": "702s"
+            },
+            "change": {
+              "files": "2",
+              "additions": "41",
+              "deletions": "6"
+            },
+            "checks": {
+              "passed": 8
+            }
+          }
+        ],
+        "startCommit": "4f2c9e1b7a6d5c4e3f2a1b0c9d8e7f6a5b4c3d2e"
+      }
+    },
+    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_first\"}": {
+      "body": {
+        "job": {
+          "id": "j_first",
+          "title": "Retry the upload when the server is busy",
+          "state": "JOB_STATE_PR_READY",
+          "repository": "acme/storefront",
+          "pipeline": "default",
+          "source": "web",
+          "createdBy": "mlindqvist",
+          "createdAt": "2026-06-01T09:10:01Z",
+          "updatedAt": "2026-06-01T09:32:41Z",
+          "harness": "claude",
+          "model": "opus",
+          "effort": "high",
+          "pullRequest": {
+            "number": 412,
+            "state": "PULL_REQUEST_STATE_OPEN",
+            "url": "https://github.com/acme/storefront/pull/412",
+            "stateChangedAt": "2026-06-01T09:31:12Z"
+          },
+          "mergeGate": {
+            "decision": "MERGE_DECISION_HUMAN_REVIEW",
+            "risk": "MERGE_RISK_MEDIUM",
+            "reason": "Changes how every upload waits."
+          }
+        },
+        "history": [
+          {
+            "id": "401",
+            "kind": "HISTORY_KIND_REQUEST",
+            "author": "mlindqvist",
+            "body": "Uploads fail when the server answers 503. Wait and try again, up to three times, and tell the person when it still fails.",
+            "createdAt": "2026-06-01T09:10:01Z"
+          }
+        ],
+        "runs": [
+          {
+            "id": "run_j_first",
+            "state": "RUN_STATE_SUCCEEDED",
+            "harness": "steps",
+            "runner": "build-02",
+            "tokens": "412300",
+            "costUsd": 3.18,
+            "report": {
+              "outcome": "pr_ready",
+              "summary": "Left open: the merge gate asks for a person. https://github.com/acme/storefront/pull/412"
+            },
+            "steps": [
+              {
+                "name": "checkout",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "5.200s"
+              },
+              {
+                "name": "implement",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "611s",
+                "tokens": "412300",
+                "costUsd": 3.18,
+                "agents": [
+                  {
+                    "name": "implement",
+                    "harness": "claude",
+                    "model": "opus"
+                  }
+                ]
+              }
+            ],
+            "startedAt": "2026-06-01T09:10:01Z",
+            "endedAt": "2026-06-01T09:32:41Z"
+          }
+        ],
+        "figures": {
+          "tokens": "412300",
+          "costUsd": 3.18,
+          "elapsed": "1284s"
+        },
+        "steps": [
+          {
+            "name": "checkout"
+          },
+          {
+            "name": "implement",
+            "agents": [
+              {
+                "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          }
+        ],
+        "compared": [
+          {
+            "job": {
+              "id": "j_first",
+              "title": "Retry the upload when the server is busy",
+              "state": "JOB_STATE_PR_READY",
+              "repository": "acme/storefront",
+              "pipeline": "default",
+              "source": "web",
+              "createdBy": "mlindqvist",
+              "createdAt": "2026-06-01T09:10:01Z",
+              "updatedAt": "2026-06-01T09:32:41Z",
+              "harness": "claude",
+              "model": "opus",
+              "effort": "high",
+              "pullRequest": {
+                "number": 412,
+                "state": "PULL_REQUEST_STATE_OPEN",
+                "url": "https://github.com/acme/storefront/pull/412",
+                "stateChangedAt": "2026-06-01T09:31:12Z"
+              },
+              "mergeGate": {
+                "decision": "MERGE_DECISION_HUMAN_REVIEW",
+                "risk": "MERGE_RISK_MEDIUM",
+                "reason": "Changes how every upload waits."
+              }
+            },
+            "figures": {
+              "tokens": "412300",
+              "costUsd": 3.18,
+              "elapsed": "1284s"
+            },
+            "change": {
+              "files": "6",
+              "additions": "184",
+              "deletions": "52"
+            },
+            "checks": {
+              "passed": 7,
+              "failed": 1
+            }
+          },
+          {
+            "job": {
+              "id": "j_fork",
+              "title": "Retry the upload when the server is busy",
+              "state": "JOB_STATE_DONE",
+              "repository": "acme/storefront",
+              "pipeline": "default",
+              "source": "web",
+              "createdBy": "mlindqvist",
+              "createdAt": "2026-06-01T10:02:11Z",
+              "updatedAt": "2026-06-01T10:14:02Z",
+              "harness": "codex",
+              "model": "gpt-5",
+              "forkedFrom": "j_first",
+              "pullRequest": {
+                "number": 415,
+                "state": "PULL_REQUEST_STATE_MERGED",
+                "url": "https://github.com/acme/storefront/pull/415",
+                "stateChangedAt": "2026-06-01T10:13:40Z"
+              },
+              "mergeGate": {
+                "decision": "MERGE_DECISION_APPROVE",
+                "risk": "MERGE_RISK_LOW",
+                "reason": "Retries one call, with a test."
+              }
+            },
+            "figures": {
+              "tokens": "158900",
+              "costUsd": 0.94,
+              "elapsed": "702s"
+            },
+            "change": {
+              "files": "2",
+              "additions": "41",
+              "deletions": "6"
+            }
+          }
+        ],
+        "startCommit": "4f2c9e1b7a6d5c4e3f2a1b0c9d8e7f6a5b4c3d2e"
+      }
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_j_fork\"}": {
+      "body": {
+        "events": [
+          {
+            "sequence": "1",
+            "time": "2026-06-01T10:02:12.200Z",
+            "type": "step.started",
+            "message": "name=checkout"
+          },
+          {
+            "sequence": "2",
+            "time": "2026-06-01T10:02:12.200Z",
+            "type": "run.started",
+            "message": "command=checkout"
+          },
+          {
+            "sequence": "3",
+            "time": "2026-06-01T10:02:12.200Z",
+            "type": "process.started",
+            "message": "pid=49217"
+          },
+          {
+            "sequence": "4",
+            "time": "2026-06-01T10:02:13.000Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "Q2xvbmluZyBhY21lL3N0b3JlZnJvbnQgaW50byB0aGUgd29ya3NwYWNlCg=="
+          },
+          {
+            "sequence": "5",
+            "time": "2026-06-01T10:02:13.000Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          },
+          {
+            "sequence": "6",
+            "time": "2026-06-01T10:02:17.500Z",
+            "type": "step.started",
+            "message": "name=implement"
+          },
+          {
+            "sequence": "7",
+            "time": "2026-06-01T10:02:17.500Z",
+            "type": "run.started",
+            "message": "command=implement"
+          },
+          {
+            "sequence": "8",
+            "time": "2026-06-01T10:02:17.500Z",
+            "type": "process.started",
+            "message": "pid=49217"
+          },
+          {
+            "sequence": "9",
+            "time": "2026-06-01T10:11:40.000Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "UmVhZCB1cGxvYWQudHMgYW5kIGl0cyB0ZXN0CkFkZGVkIGEgcmV0cnkgZm9yIGEgNTAzIGFuc3dlcgpSYW4gbnBtIHRlc3Q6IDIxMiBwYXNzZWQK"
+          },
+          {
+            "sequence": "10",
+            "time": "2026-06-01T10:11:40.000Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          }
+        ]
+      }
+    },
+    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_j_first\"}": {
+      "body": {
+        "events": [
+          {
+            "sequence": "1",
+            "time": "2026-06-01T09:10:12.200Z",
+            "type": "step.started",
+            "message": "name=checkout"
+          },
+          {
+            "sequence": "2",
+            "time": "2026-06-01T09:10:12.200Z",
+            "type": "run.started",
+            "message": "command=checkout"
+          },
+          {
+            "sequence": "3",
+            "time": "2026-06-01T09:10:12.200Z",
+            "type": "process.started",
+            "message": "pid=49217"
+          },
+          {
+            "sequence": "4",
+            "time": "2026-06-01T09:10:13.000Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "Q2xvbmluZyBhY21lL3N0b3JlZnJvbnQgaW50byB0aGUgd29ya3NwYWNlCg=="
+          },
+          {
+            "sequence": "5",
+            "time": "2026-06-01T09:10:13.000Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          },
+          {
+            "sequence": "6",
+            "time": "2026-06-01T09:10:17.500Z",
+            "type": "step.started",
+            "message": "name=implement"
+          },
+          {
+            "sequence": "7",
+            "time": "2026-06-01T09:10:17.500Z",
+            "type": "run.started",
+            "message": "command=implement"
+          },
+          {
+            "sequence": "8",
+            "time": "2026-06-01T09:10:17.500Z",
+            "type": "process.started",
+            "message": "pid=49217"
+          },
+          {
+            "sequence": "9",
+            "time": "2026-06-01T09:19:40.000Z",
+            "type": "process.output",
+            "stream": "stdout",
+            "data": "UmVhZCB1cGxvYWQudHMgYW5kIGl0cyB0ZXN0CkFkZGVkIGEgcmV0cnkgZm9yIGEgNTAzIGFuc3dlcgpSYW4gbnBtIHRlc3Q6IDIxMiBwYXNzZWQK"
+          },
+          {
+            "sequence": "10",
+            "time": "2026-06-01T09:19:40.000Z",
+            "type": "run.completed",
+            "message": "state=succeeded exit_code=0 message="
+          }
+        ]
+      }
+    }
+  }
+}

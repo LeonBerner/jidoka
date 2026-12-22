@@ -82,14 +82,17 @@ type Created struct {
 	// ActsFor is who started the job, as jobs.ActsFor writes it. Who the job acts
 	// for can change later, and who started it cannot.
 	ActsFor string `json:"acts_for,omitempty"`
-	// FactorySnapshot and BaseSHA are what an eval job keeps for every run: the
-	// hash of the candidate factory's snapshot and the commit it starts from.
+	// FactorySnapshot is the hash of the candidate factory's snapshot, which an
+	// eval job keeps for every run. BaseSHA is the commit that an eval job or a
+	// forked job starts from.
 	FactorySnapshot string `json:"factory_snapshot,omitempty"`
 	BaseSHA         string `json:"base_sha,omitempty"`
 	// ReplayOf is the job an eval job replays, and Trial which of its eval's
 	// replays of that job it is, from 1.
 	ReplayOf string `json:"replay_of,omitempty"`
 	Trial    int    `json:"trial,omitempty"`
+	// ForkOf is the job that a forked job tries again another way.
+	ForkOf string `json:"fork_of,omitempty"`
 	// Budget is the job's budget in place of its pipeline's, such as its
 	// automation's. Nil leaves the pipeline's.
 	Budget *Budget `json:"budget,omitempty"`

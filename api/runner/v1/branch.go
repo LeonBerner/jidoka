@@ -42,6 +42,15 @@ func ValidateBaseSHA(sha string) error {
 	return fmt.Errorf("base commit %q is not a full commit SHA", sha)
 }
 
+// ValidateStartSHA validates the optional commit that a forked job's branch
+// starts from, which must be a full commit name as ValidateBaseSHA says.
+func ValidateStartSHA(sha string) error {
+	if sha == "" || IsFullCommitSHA(sha) {
+		return nil
+	}
+	return fmt.Errorf("start commit %q is not a full commit SHA", sha)
+}
+
 // ValidateHeadSHA validates the optional pull request head a merge gate run
 // judges, which must be a full commit name as ValidateBaseSHA says.
 func ValidateHeadSHA(sha string) error {

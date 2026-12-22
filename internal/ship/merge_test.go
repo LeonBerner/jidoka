@@ -138,6 +138,19 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 	}
 }
 
+func TestMergeLeavesAForkedJobsPullRequestForAPerson(t *testing.T) {
+	directory := control(t, accepted)
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", Fork: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo}); err != nil {
+		t.Fatal(err)
+	}
+	if result := readFile(t, directory, "result.md"); result != "Left open: a person merges the pull request of a forked job. https://github.com/o/r/pull/7" {
+		t.Fatalf("result.md = %q", result)
+	}
+	if request := handedOver(t, directory); request == nil || Blocker(false, *request) != request.Hold {
+		t.Fatalf("handed over %+v, want the control plane to keep its hold", request)
+	}
+}
+
 func TestMergeReadsNoEarlierReview(t *testing.T) {
 	for review, want := range map[string]string{
 		"": ErrNoReview.Error(),

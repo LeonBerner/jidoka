@@ -62,6 +62,9 @@ var writeCalls = map[string]func(*testing.T, *fixture) map[string]any{
 		return map[string]any{"key": "new", "pipeline": "default", "repository": "owner/repo", "prompt": "Do it"}
 	},
 	"jidoka.v1.JobService.RerunJob": func(t *testing.T, f *fixture) map[string]any { return map[string]any{"jobId": f.failedJob(t)} },
+	"jidoka.v1.JobService.ForkJob": func(t *testing.T, f *fixture) map[string]any {
+		return map[string]any{"key": "fork", "jobId": f.forkableJob(t)}
+	},
 	"jidoka.v1.JobService.ReplyJob": func(t *testing.T, f *fixture) map[string]any {
 		return map[string]any{"jobId": f.failedJob(t), "message": "Try again"}
 	},

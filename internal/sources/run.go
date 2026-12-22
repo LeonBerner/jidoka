@@ -126,6 +126,8 @@ type start struct {
 	runsOn                                                                   []string
 	actsFor                                                                  jobs.ActsFor
 	later                                                                    jobstore.Later
+	forkOf, baseSHA                                                          string
+	budget                                                                   *jobs.Budget
 	// preResolved means the caller, such as Poller, already validated the
 	// pipeline and resolved its vars.
 	preResolved  bool
@@ -206,6 +208,9 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		ActsFor:     job.actsFor,
 		SourceKey:   job.key,
 		Later:       job.later,
+		ForkOf:      job.forkOf,
+		BaseSHA:     job.baseSHA,
+		Budget:      job.budget,
 	})
 }
 

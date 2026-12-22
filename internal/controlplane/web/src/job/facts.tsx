@@ -10,7 +10,7 @@ import { relativeTime } from "../display";
 import { formatDuration, mergedBy, noPullRequest, sourceLink, sourceLinkText, type JobStateName } from "../jobs";
 import { PRChip } from "../pr-chip";
 import { RiskBadge } from "../risk-badge";
-import { navHref } from "../routes";
+import { jobHref, navHref } from "../routes";
 import { Source } from "../source-mark";
 import { spend, spendTitle } from "../step-log";
 
@@ -43,6 +43,7 @@ export function JobFacts({ job, state, runs, figures }: { job: Job; state: JobSt
       {original && <TextLink href={original} external>{sourceLinkText(original)}</TextLink>}
     </Description>
     <Description term="Started by">{job.createdBy}</Description>
+    {job.forkedFrom && <Description term="Forked from"><TextLink href={jobHref(job.forkedFrom)} className="font-mono" data-forked-from>{job.forkedFrom}</TextLink></Description>}
     <Description term="Created"><Time value={job.createdAt} /></Description>
     <Description term="Pull request">
       {job.pullRequest ? <><PRChip job={job} /><RiskBadge job={job} />{job.pullRequest.stateChangedAt && <span className="text-text-secondary"><Time value={job.pullRequest.stateChangedAt} /></span>}</> : noPullRequest(state)}

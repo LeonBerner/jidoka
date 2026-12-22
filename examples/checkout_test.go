@@ -125,6 +125,17 @@ func TestCheckoutBranchesFromTheJobsBaseCommit(t *testing.T) {
 	}
 }
 
+func TestAForkedJobBranchesFromItsStartCommit(t *testing.T) {
+	sha := strings.Repeat("a", 40)
+	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_START_SHA="+sha, "JIDOKA_BASE_REF=origin/HEAD")
+	if err != nil {
+		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
+	}
+	if branch != "jidoka/j_1 "+sha {
+		t.Fatalf("switched to %q, want jidoka/j_1 from %s", branch, sha)
+	}
+}
+
 func TestAnEvalJobFetchesNoBaseBranch(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_BASE_SHA="+sha, "JIDOKA_BASE_BRANCH=release")

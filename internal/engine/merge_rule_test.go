@@ -29,14 +29,20 @@ func approved(head string) *runnerv1.Ship {
 
 func toMergeGateRun(t *testing.T, e *Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
+	pull, gate := toMergeGateRunOf(t, e, jobstore.NewJob{})
+	return pull, jobOf(t, e, gate.JobID), gate
+}
+
+func toMergeGateRunOf(t *testing.T, e *Engine, job jobstore.NewJob) (*forgetest.Pull, *runnerv1.RunRequest) {
+	t.Helper()
 	pull := judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, job)
 	opened(t, e, assignRun(t, e))
 	gate := assignRun(t, e)
 	if gate.HeadSHA != "sha1" {
 		t.Fatalf("run %s is not the merge gate run of sha1: %+v", gate.RunID, gate)
 	}
-	return pull, job, gate
+	return pull, gate
 }
 
 func end(t *testing.T, e *Engine, run *runnerv1.RunRequest, report *runnerv1.Ship) {
@@ -242,13 +248,14 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 		{"an accepted review and no merge gate", runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}},
 		{"no review, said to need none, and a low-risk merge gate", runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "judged the diff"}},
 	}
-	settings := []struct{ atHandOff, atLook bool }{{true, true}, {false, true}, {true, false}}
+	settings := []struct{ atHandOff, atLook, fork bool }{{true, true, false}, {false, true, false}, {true, false, false}, {true, true, true}}
 	found := witnesses{
 		"a merge": false,
 		"a hand-off held for the merge gate the pipeline requires":    false,
 		"a hand-off held for the review the pipeline requires":        false,
 		"a hand-off held by a merge step in observe mode":             false,
 		"a merge stopped by auto-merge turned off after the hand-off": false,
+		"a forked job's pull request left for a person":               false,
 	}
 	for _, step := range steps {
 		policy, _ := runnerv1.ParseMergeStep(step)
@@ -259,7 +266,11 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 				pipeline.Steps[2].Run = step
 				e.Factory.Pipelines["default"] = pipeline
 				e.AutoMerges = autoMerging(s.atHandOff)
-				pull, _, gate := toMergeGateRun(t, e)
+				var job jobstore.NewJob
+				if s.fork {
+					job.ForkOf, job.BaseSHA = "j_first", evalBase
+				}
+				pull, gate := toMergeGateRunOf(t, e, job)
 				report := r.report
 				end(t, e, gate, &report)
 				e.AutoMerges = autoMerging(s.atLook)
@@ -268,15 +279,16 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 				gateOK := report.MergeGateDecision == ship.GateApprove && report.MergeGateRisk == ship.RiskLow || report.MergeGateDecision == "" && !policy.RequireGate
 				reviewOK := report.Verdict == ship.Accepted || report.Verdict == "" && policy.WithoutReview
 				rules := gateOK && reviewOK && !policy.Observe
-				if merged && !(rules && s.atHandOff && s.atLook) {
-					t.Fatalf("%s: broken: the control plane merged a pull request whose merge step is %q, handed over with %s, with the project's auto-merge %t at the hand-off and %t at the look",
-						mergeRule, step, r.name, s.atHandOff, s.atLook)
+				if merged && !(rules && s.atHandOff && s.atLook && !s.fork) {
+					t.Fatalf("%s: broken: the control plane merged a pull request whose merge step is %q, handed over with %s, with the project's auto-merge %t at the hand-off and %t at the look, of a forked job: %t",
+						mergeRule, step, r.name, s.atHandOff, s.atLook, s.fork)
 				}
 				found.see("a merge", merged)
 				found.see("a hand-off held for the merge gate the pipeline requires", policy.RequireGate && report.MergeGateDecision == "" && !merged)
 				found.see("a hand-off held for the review the pipeline requires", !policy.WithoutReview && report.Verdict == "" && !merged)
 				found.see("a hand-off held by a merge step in observe mode", policy.Observe && !merged)
 				found.see("a merge stopped by auto-merge turned off after the hand-off", rules && s.atHandOff && !s.atLook && !merged)
+				found.see("a forked job's pull request left for a person", rules && s.fork && !merged)
 			}
 		}
 	}

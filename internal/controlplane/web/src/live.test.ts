@@ -83,6 +83,20 @@ test("a burst of changes to one job, heard on both streams, is read once", async
   expect(reads(), "one read of the job answers all six").toBe(before + 1);
 });
 
+test("a change to a fork reads the job that compares itself with it", async () => {
+  const first = job("j_first", "Ship billing", JobState.PR_READY);
+  const fork = job("j_fork", "Ship billing", JobState.RUNNING, { forkedFrom: "j_first" });
+  const api = install([first, fork], { j_first: c.getJob({ job: first, compared: [{ job: first }, { job: fork }] }) });
+  await openApp("#/jobs/j_first");
+  await eventually(() => expect(watchJobs(api)).toHaveLength(1));
+  await eventually(() => query("[data-compared-job=j_fork]"));
+  await quiet();
+  const reads = () => api.calls(JobService.method.getJob).length;
+  const before = reads();
+  watchJobs(api)[0].push({ jobId: "j_fork" });
+  await eventually(() => expect(reads()).toBe(before + 1));
+});
+
 test("a change to a child or a parent reads the job that mentions it, and no other", async () => {
   const parent = job("j_parent", "Ship billing", JobState.RUNNING);
   const child = job("j_child", "Smoke test", JobState.RUNNING, { parentId: "j_parent" });

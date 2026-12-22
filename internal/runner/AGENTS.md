@@ -157,6 +157,8 @@ process and keeps the run's event log. Every runner kind uses it.
   therefore cannot fetch what came after the base
   (`TestAnEvalJobsAgentStepRunsWithoutTheForgeToken`).
 - Only the merge gate run of an eval job gets `JIDOKA_REPLAY_PR`.
+- The runs of a forked job have `RunRequest.StartSHA`, and its steps get it as `JIDOKA_START_SHA`.
+  Its agents keep the token that reads, unlike those of an eval job.
 
 ### Steps as processes
 

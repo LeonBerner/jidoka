@@ -133,3 +133,51 @@ func TestOnlyAnEvalJobKeepsASnapshot(t *testing.T) {
 		t.Fatal("an eval job with a base commit that is not a SHA was created")
 	}
 }
+
+func forkRequest(key string) NewJob {
+	fork := request(key)
+	fork.ForkOf, fork.BaseSHA = "j_first", evalBase
+	return fork
+}
+
+func TestAForkedJobKeepsTheJobItWasForkedFrom(t *testing.T) {
+	store := openStore(t)
+	fork, _, err := store.CreateJob(t.Context(), forkRequest("fork:first"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _, err := store.CreateJob(t.Context(), forkRequest("fork:second"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	createJob(t, store, "api:other")
+	if fork.ForkOf != "j_first" || fork.BaseSHA != evalBase {
+		t.Fatalf("fork = %+v", fork)
+	}
+	checkProjection(t, store, fork.ID)
+	if forks, err := store.Forks(t.Context(), "j_first"); err != nil || len(forks) != 2 || forks[0].ID != fork.ID || forks[1].ID != second.ID {
+		t.Fatalf("forks = %+v, err = %v, want both, oldest first", forks, err)
+	}
+	if none, err := store.Forks(t.Context(), ""); err != nil || len(none) != 0 {
+		t.Fatalf("forks of no job = %+v, err = %v", none, err)
+	}
+}
+
+func TestAForkedJobTakesNothingThatBelongsToTheFirst(t *testing.T) {
+	store, saved := openStoreWithFactory(t)
+	for name, change := range map[string]func(*NewJob){
+		"without a base commit": func(job *NewJob) { job.BaseSHA = "" },
+		"with an issue":         func(job *NewJob) { job.IssueNumber = 7 },
+		"with a parent":         func(job *NewJob) { job.ParentJobID = "j_parent" },
+		"that is also an eval job": func(job *NewJob) {
+			*job = evalRequest("eval:fork", "j_first", saved.ForRun("hash-8", []byte("x")))
+			job.ForkOf = "j_first"
+		},
+	} {
+		fork := forkRequest("fork:" + name)
+		change(&fork)
+		if _, _, err := store.CreateJob(t.Context(), fork); err == nil {
+			t.Errorf("a forked job %s was created", name)
+		}
+	}
+}

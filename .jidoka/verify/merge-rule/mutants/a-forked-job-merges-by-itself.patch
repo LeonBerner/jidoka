@@ -1,0 +1,15 @@
+Breaks: autoMerges no longer turns auto-merge off for a forked job, so two pull requests for the same work can both merge with no person.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/internal/engine/engine.go b/internal/engine/engine.go
+--- a/internal/engine/engine.go
++++ b/internal/engine/engine.go
+@@ -127,7 +127,7 @@
+ // project. Only a person merges a forked job's, so two pull requests for the
+ // same work never both merge by themselves.
+ func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
+-	if job.Eval || job.ForkOf != "" || e.AutoMerges == nil {
++	if job.Eval || e.AutoMerges == nil {
+ 		return false, nil
+ 	}
+ 	return e.AutoMerges(ctx, job.Repo)

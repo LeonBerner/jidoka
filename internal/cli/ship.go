@@ -59,6 +59,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 				Base:          os.Getenv("JIDOKA_BASE_BRANCH"),
 				PR:            recordedPR(),
 				AutoMerge:     os.Getenv("JIDOKA_AUTO_MERGE") == "true",
+				Fork:          os.Getenv("JIDOKA_START_SHA") != "",
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
 				Head:          workspaceHead(command.Context()),

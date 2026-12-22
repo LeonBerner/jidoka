@@ -14,7 +14,7 @@ Give each bot its own token, so that you can revoke one bot and keep the others.
    **Bot that runs jobs (MCP and API)** or **Bot that reads (MCP and API)**.
 
    ```sh
-   # Can read everything the read tools do, and create, cancel, rerun, reply to and decide jobs.
+   # Can read everything the read tools do, and create, cancel, rerun, fork, reply to and decide jobs.
    jidoka token create grokbot --scope run
 
    # Read-only access: list and inspect jobs, read output, automations and stats.
@@ -73,6 +73,7 @@ projects.
 | `run_automation` | `run` | Start a job from an automation by `name`, and change any of its fields for this job |
 | `cancel_job` | `run` | Cancel an active job. Its pull request stays open |
 | `rerun_job` | `run` | Run a job that ended again, from its first step or from `from_step`. `allow_held_push` lets through the push that the [push guard](merging.md#push-guard) held at that step |
+| `fork_job` | `run` | Start a new job that tries the work of `job_id` another way, with another `prompt`, `harness` or `model`. It starts from the same commit, on its own branch. A repeated `key` returns the same job |
 | `reply_job` | `run` | Add a note for a job's next run. A job with no active run runs again at once. An active run goes on, and the job runs again when it ends |
 | `approve_gate` | `run` | Approve a job that waits at an approval gate, so that it resumes from the next step |
 | `send_back_gate` | `run` | Send a job that waits at a gate back to an earlier step, with a `message` and `comments` on lines of its change. Take the lines and the `run_id` from `get_gate_change` |

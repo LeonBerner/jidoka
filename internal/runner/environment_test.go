@@ -225,3 +225,20 @@ func TestAStepGetsWhoStartedItsJobOnlyWhenTheRunSays(t *testing.T) {
 		}
 	}
 }
+
+func TestAForkedJobsStepsGetTheCommitToStartFromAndKeepTheirBaseBranch(t *testing.T) {
+	start := strings.Repeat("a", 40)
+	request := stepsRequest(runnerv1.Step{Name: "show", Run: "env"})
+	request.StartSHA = start
+	environment, err := stepEnvironment(WorkspaceOptions{Request: request, GitHubToken: "the-token"}, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(environment, "JIDOKA_START_SHA="+start) || !slices.Contains(environment, "JIDOKA_BASE_REF=origin/HEAD") {
+		t.Errorf("environment = %q", environment)
+	}
+	request.StartSHA = "main"
+	if _, err := stepEnvironment(WorkspaceOptions{Request: request, GitHubToken: "the-token"}, t.TempDir()); err == nil {
+		t.Error("a start commit that is not a full SHA was accepted")
+	}
+}

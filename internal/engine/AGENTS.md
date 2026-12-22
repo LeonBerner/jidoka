@@ -153,6 +153,14 @@ events.
   tries again, so no eval leaves a pull request open or a workflow that watches one
   (`eval_test.go`).
 
+### Forked jobs
+
+- A forked job's run gets the commit to start from as `RunRequest.StartSHA`, never as `BaseSHA`. Its
+  steps diff against the base branch, so a later merge of that branch is not part of its change
+  (`TestAForkedJobsRunStartsAtItsCommitAndDiffsAgainstTheBaseBranch`).
+- The engine never merges a forked job's pull request. PR Steward runs on it as on any other
+  (`TestMergeRuleTheControlPlaneMergesByItsOwnRules`).
+
 ### Pull requests and merges
 
 - `lookUpPR` finds the pull request of a job by its branch and its base. A pull request from the
@@ -184,8 +192,8 @@ events.
 - A fix run never waits long for what its check printed, and never fails over it. `checkOutput`
   gives up after `checkOutputTimeout` and logs why (`check_output_test.go`).
 - The engine trusts no step about merging. `ship.NewWatch` asks `ship.Blocker` again with the
-  project's own auto-merge (`Options.AutoMerges`), which is off for an eval job. It reads the
-  setting at the claim, the hand-off and every look (`auto_merge_test.go`).
+  project's own auto-merge (`Options.AutoMerges`), which is off for an eval job and a forked job. It
+  reads the setting at the claim, the hand-off and every look (`auto_merge_test.go`).
 - An error that reads the auto-merge setting merges nothing (`auto_merge_test.go`). The merge goes
   through `guardedPull`. `guardedPull` checks that the job is still shipping, and names the head
   commit whose checks passed.

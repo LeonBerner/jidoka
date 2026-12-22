@@ -46,6 +46,8 @@ const (
 	JobServiceCancelJobProcedure = "/jidoka.v1.JobService/CancelJob"
 	// JobServiceRerunJobProcedure is the fully-qualified name of the JobService's RerunJob RPC.
 	JobServiceRerunJobProcedure = "/jidoka.v1.JobService/RerunJob"
+	// JobServiceForkJobProcedure is the fully-qualified name of the JobService's ForkJob RPC.
+	JobServiceForkJobProcedure = "/jidoka.v1.JobService/ForkJob"
 	// JobServiceReplyJobProcedure is the fully-qualified name of the JobService's ReplyJob RPC.
 	JobServiceReplyJobProcedure = "/jidoka.v1.JobService/ReplyJob"
 	// JobServiceApproveGateProcedure is the fully-qualified name of the JobService's ApproveGate RPC.
@@ -105,6 +107,21 @@ type JobServiceClient interface {
 	// with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was
 	// held there to allow.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
+	// ForkJob starts a new job that tries the work of another job another way, with
+	// a different prompt, harness or model. The new job has its own branch, which
+	// starts from the commit that the first job started from. It runs the first
+	// job's pipeline, inputs and labels with the factory as it is now. The first
+	// job keeps its branch and its pull request. The new job does not take the
+	// first job's issue, and Jidoka never merges its pull request without a
+	// person. A repeated key returns the job the first call created.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - INVALID_ARGUMENT when the key, harness, model, effort or advisor is not
+	//     valid, or when the job's pipeline or inputs no longer are
+	//   - FAILED_PRECONDITION for an eval job, or for a job with no run that ended
+	//     with a checkout, because Jidoka does not know its start commit
+	ForkJob(context.Context, *connect.Request[v1.ForkJobRequest]) (*connect.Response[v1.ForkJobResponse], error)
 	// ReplyJob adds a note from the caller to a job, which the job's next run
 	// reads. It never stops a run. A job with no run going runs again at once, on
 	// the same branch. A job whose run is queued, running or waiting at a gate
@@ -231,6 +248,12 @@ func NewJobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(jobServiceMethods.ByName("RerunJob")),
 			connect.WithClientOptions(opts...),
 		),
+		forkJob: connect.NewClient[v1.ForkJobRequest, v1.ForkJobResponse](
+			httpClient,
+			baseURL+JobServiceForkJobProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("ForkJob")),
+			connect.WithClientOptions(opts...),
+		),
 		replyJob: connect.NewClient[v1.ReplyJobRequest, v1.ReplyJobResponse](
 			httpClient,
 			baseURL+JobServiceReplyJobProcedure,
@@ -297,6 +320,7 @@ type jobServiceClient struct {
 	findJobsByCommit *connect.Client[v1.FindJobsByCommitRequest, v1.FindJobsByCommitResponse]
 	cancelJob        *connect.Client[v1.CancelJobRequest, v1.CancelJobResponse]
 	rerunJob         *connect.Client[v1.RerunJobRequest, v1.RerunJobResponse]
+	forkJob          *connect.Client[v1.ForkJobRequest, v1.ForkJobResponse]
 	replyJob         *connect.Client[v1.ReplyJobRequest, v1.ReplyJobResponse]
 	approveGate      *connect.Client[v1.ApproveGateRequest, v1.ApproveGateResponse]
 	denyGate         *connect.Client[v1.DenyGateRequest, v1.DenyGateResponse]
@@ -336,6 +360,11 @@ func (c *jobServiceClient) CancelJob(ctx context.Context, req *connect.Request[v
 // RerunJob calls jidoka.v1.JobService.RerunJob.
 func (c *jobServiceClient) RerunJob(ctx context.Context, req *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error) {
 	return c.rerunJob.CallUnary(ctx, req)
+}
+
+// ForkJob calls jidoka.v1.JobService.ForkJob.
+func (c *jobServiceClient) ForkJob(ctx context.Context, req *connect.Request[v1.ForkJobRequest]) (*connect.Response[v1.ForkJobResponse], error) {
+	return c.forkJob.CallUnary(ctx, req)
 }
 
 // ReplyJob calls jidoka.v1.JobService.ReplyJob.
@@ -420,6 +449,21 @@ type JobServiceHandler interface {
 	// with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was
 	// held there to allow.
 	RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error)
+	// ForkJob starts a new job that tries the work of another job another way, with
+	// a different prompt, harness or model. The new job has its own branch, which
+	// starts from the commit that the first job started from. It runs the first
+	// job's pipeline, inputs and labels with the factory as it is now. The first
+	// job keeps its branch and its pull request. The new job does not take the
+	// first job's issue, and Jidoka never merges its pull request without a
+	// person. A repeated key returns the job the first call created.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - INVALID_ARGUMENT when the key, harness, model, effort or advisor is not
+	//     valid, or when the job's pipeline or inputs no longer are
+	//   - FAILED_PRECONDITION for an eval job, or for a job with no run that ended
+	//     with a checkout, because Jidoka does not know its start commit
+	ForkJob(context.Context, *connect.Request[v1.ForkJobRequest]) (*connect.Response[v1.ForkJobResponse], error)
 	// ReplyJob adds a note from the caller to a job, which the job's next run
 	// reads. It never stops a run. A job with no run going runs again at once, on
 	// the same branch. A job whose run is queued, running or waiting at a gate
@@ -542,6 +586,12 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(jobServiceMethods.ByName("RerunJob")),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobServiceForkJobHandler := connect.NewUnaryHandler(
+		JobServiceForkJobProcedure,
+		svc.ForkJob,
+		connect.WithSchema(jobServiceMethods.ByName("ForkJob")),
+		connect.WithHandlerOptions(opts...),
+	)
 	jobServiceReplyJobHandler := connect.NewUnaryHandler(
 		JobServiceReplyJobProcedure,
 		svc.ReplyJob,
@@ -611,6 +661,8 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 			jobServiceCancelJobHandler.ServeHTTP(w, r)
 		case JobServiceRerunJobProcedure:
 			jobServiceRerunJobHandler.ServeHTTP(w, r)
+		case JobServiceForkJobProcedure:
+			jobServiceForkJobHandler.ServeHTTP(w, r)
 		case JobServiceReplyJobProcedure:
 			jobServiceReplyJobHandler.ServeHTTP(w, r)
 		case JobServiceApproveGateProcedure:
@@ -660,6 +712,10 @@ func (UnimplementedJobServiceHandler) CancelJob(context.Context, *connect.Reques
 
 func (UnimplementedJobServiceHandler) RerunJob(context.Context, *connect.Request[v1.RerunJobRequest]) (*connect.Response[v1.RerunJobResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.RerunJob is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) ForkJob(context.Context, *connect.Request[v1.ForkJobRequest]) (*connect.Response[v1.ForkJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.ForkJob is not implemented"))
 }
 
 func (UnimplementedJobServiceHandler) ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error) {

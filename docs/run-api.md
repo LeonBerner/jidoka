@@ -531,6 +531,43 @@ job that ended.
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
+## Fork a job
+
+`jidoka.v1.JobService/ForkJob` starts a new job that tries the work of another job another way. The
+forked job has its own branch, which starts from the commit that the first job started from. The
+first job keeps its branch and its pull request.
+
+- **What you change.** Send a `prompt`, a `harness`, a `model`, an `effort` or an `advisor`. A field
+  that is empty keeps the value of the first job. A different `harness` also clears the model, the
+  effort and the advisor of the first job.
+- **What stays the same.** The forked job has the pipeline, the inputs, the labels, the base branch
+  and the budget of the first job. It runs with the factory as it is now.
+- **What it does not take.** The forked job has no issue and no parent, and starts none of the
+  first job's later linked jobs. It counts toward the limits of its project as any job does.
+- **Its merge.** Jidoka never merges the pull request of a forked job by itself
+  ([Merge rules](merging.md#merge-rules)).
+
+The `key` works as in [CreateJob](#createjob-fields). A second call with the same `jobId` and `key`
+returns the same forked job.
+
+The call fails with `failed_precondition` for an eval job. It also fails so while Jidoka does not
+know the commit that the job started from. Jidoka knows it after the first run that got past its
+checkout ends. `GetJob` then gives it as `startCommit`.
+
+<!-- jidoka.v1.JobService/ForkJob request -->
+```json
+{"key": "fork-codex-1", "jobId": "j_cc205867de0efc0e", "harness": "codex", "model": "gpt-5"}
+```
+
+<!-- jidoka.v1.JobService/ForkJob response -->
+```json
+{"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "harness": "codex", "model": "gpt-5", "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
+```
+
+`GetJob` compares a job with its forks in `compared`. The list holds the job that it was forked
+from, the job itself, and the jobs forked from it. Each entry gives the job, its `figures`, the
+size of its `change`, and the `checks` of its open pull request.
+
 ## Reply to a job
 
 `jidoka.v1.JobService/ReplyJob` adds a note from the caller to a job's log, and the job's next

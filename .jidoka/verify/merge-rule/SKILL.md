@@ -14,6 +14,7 @@ covers:
   - internal/ship/push.go#Push
   - internal/engine/merge_gate.go
   - internal/engine/engine.go#Engine.Complete
+  - internal/engine/engine.go#Engine.autoMerges
   - internal/engine/pulls.go
   - internal/factory/merge.go
   - internal/jobs/decide.go#outcome
@@ -45,6 +46,8 @@ Each property names the harm that a change does if it breaks the property.
 `LookOnce` calls `Merge` only for a hand-off that meets all of these conditions:
 
 - The project's auto-merge is on.
+- The job is not a forked job. Its pull request does the same work as another one, so only a person
+  merges it.
 - There is no hold.
 - A merge gate approved the change at low risk. A hand-off with no merge gate verdict merges only
   when its merge step has no `--require-gate`.
@@ -143,12 +146,12 @@ open after one push. The search takes about 35,400 looks in under a tenth of a s
 
 ### The engine tests
 
-The engine tests run 153 cases, each on a fresh engine on SQLite, in about a second. They try
+The engine tests run 168 cases, each on a fresh engine on SQLite, in about a second. They try
 these inputs for each property:
 
 | Property | Inputs |
 | --- | --- |
-| First | five merge steps, three hand-offs, auto-merge at the hand-off and at the look, and a job started `on_pr` before and after the job that started it merged |
+| First | five merge steps, three hand-offs, auto-merge at the hand-off and at the look, a forked job, and a job started `on_pr` before and after the job that started it merged |
 | Second | each run kind, three pipelines, four hand-offs and three forge heads |
 | Third | the head that the merge step saw, the head at the look, a failed check or a conflict, and auto-merge at the look |
 

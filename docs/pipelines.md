@@ -681,6 +681,7 @@ so a factory of your own that calls `gh` keeps working.
 | `JIDOKA_BASE_BRANCH` | The optional base branch of the job, such as `develop` or `release/1.2`. Empty when the job targets the default branch of the repository |
 | `JIDOKA_BASE_REF` | `$JIDOKA_BASE_SHA` when it is set, else `origin/<base_branch>` when `base_branch` is set, else `origin/HEAD` |
 | `JIDOKA_BASE_SHA` | The commit that an [eval job](evals.md#try-a-factory-change-on-past-jobs) starts from. Set only on eval jobs. `jidoka checkout` ends the clone there. A checkout script branches from it and fetches nothing later, as the shipped `checkout.sh` does |
+| `JIDOKA_START_SHA` | The commit that the branch of a [forked job](run-api.md#fork-a-job) starts from. Set only on forked jobs. A checkout script makes the new branch there, as the shipped `checkout.sh` does. `JIDOKA_BASE_REF` stays the base branch, so the diff of the job shows only its own change |
 | `JIDOKA_HEAD_SHA` | The head of the pull request that a [merge gate run](merging.md#merge-gate) judges. Set only in that run. A checkout script switches the branch of the job to it, as the shipped `checkout.sh` does |
 | `JIDOKA_PR` | The number of the pull request that the job recorded. Not set while the job has none. `jidoka pr open` and `jidoka merge` keep to that pull request after a person changes its base |
 | `JIDOKA_REPLAY_PR` | The number of the merged pull request of the job that an eval job replays. Set only in the merge gate run of the eval job. `jidoka holdout` fetches its [held-out tests](evals.md#held-out-tests) from it |

@@ -296,7 +296,7 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 		}
 		views = append(views, view)
 	}
-	s.addChecks(ctx, children, views)
+	s.readChecks(ctx, children, func(index int, checks *jidokav1.ChecksSummary) { views[index].Checks = checks })
 	return views, nil
 }
 

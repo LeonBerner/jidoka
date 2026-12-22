@@ -31,6 +31,8 @@ type MergeOptions struct {
 	// PR is the number of the pull request that the job recorded, or 0.
 	PR        int
 	AutoMerge bool
+	// Fork is true in a forked job, whose pull request only a person merges.
+	Fork bool
 	// WithoutReview merges with no review.json, for pipelines with no review
 	// step. Otherwise a missing review leaves the pull request open.
 	WithoutReview bool
@@ -109,7 +111,10 @@ func Merge(ctx context.Context, options MergeOptions) error {
 // workspace's head.
 func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 	request := runnerv1.Ship{WithoutReview: options.WithoutReview}
-	if !options.AutoMerge {
+	switch {
+	case options.Fork:
+		request.Hold = "a person merges the pull request of a forked job"
+	case !options.AutoMerge:
 		request.Hold = "auto-merge is off"
 	}
 	review, err := ReadReview(options.Control)
@@ -161,11 +166,11 @@ func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 // its checks pass. The control plane asks it again with the
 // project's own auto-merge, so no step can merge what the settings forbid.
 func Blocker(autoMerge bool, request runnerv1.Ship) string {
-	if !autoMerge {
-		return "auto-merge is off"
-	}
 	if request.Hold != "" {
 		return request.Hold
+	}
+	if !autoMerge {
+		return "auto-merge is off"
 	}
 	if request.MergeGateDecision != "" || request.MergeGateRisk != "" {
 		if blocker := gateBlocker(Gate{
