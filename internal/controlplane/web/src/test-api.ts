@@ -150,13 +150,14 @@ export function mockApi() {
   return api;
 }
 
-export const listJobsFrom = (jobs: Job[]): Handler<typeof ListJobsRequestSchema, typeof ListJobsResponseSchema> => ({ source, states, view, limit, offset, doneLimit }) => {
-  const inSource = jobs.filter(job => !source || job.source === source);
+export const listJobsFrom = (jobs: Job[]): Handler<typeof ListJobsRequestSchema, typeof ListJobsResponseSchema> => ({ repository, source, states, view, limit, offset, doneLimit }) => {
+  const inRepository = jobs.filter(job => !repository || job.repository === repository);
+  const inSource = inRepository.filter(job => !source || job.source === source);
   const matching = inSource.filter(job => !states.length || states.includes(job.state));
   const count = (...of: JobState[]) => inSource.filter(job => of.includes(job.state)).length;
   const { QUEUED, RUNNING, WAITING, PR_READY, DONE, FAILED, CANCELLED } = JobState;
   const counts = { queued: count(QUEUED), running: count(RUNNING), waiting: count(WAITING), done: count(DONE, PR_READY), failed: count(FAILED), needsPerson: count(PR_READY, WAITING), cancelled: count(CANCELLED) };
-  const sources = [...new Set(jobs.map(job => job.source))];
+  const sources = [...new Set(inRepository.map(job => job.source))];
   if (view === JobListView.BOARD) {
     const open = matching.filter(job => [QUEUED, RUNNING, WAITING, PR_READY].includes(job.state));
     const ended = matching.filter(job => !open.includes(job));

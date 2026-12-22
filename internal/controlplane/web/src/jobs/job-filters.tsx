@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { cn, pressable } from "@/lib/utils";
 import { Kbd } from "../app-shell";
-import { facetOptions, facets, hasFilters, type FacetId, type Filters, type Option } from "./list";
+import { facetOptions, facets, hasFilters, type Choices, type FacetId, type Filters, type Option } from "./list";
 
 // The chip draws the select's focus ring, since the select itself is not seen.
 const chipRing = "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-solid has-focus-visible:outline-(color:--focus-outline-color)";
@@ -28,14 +28,14 @@ function FilterChip({ id, label, any, options, value, onChange }: { id: FacetId;
   </label>;
 }
 
-export function JobFilters({ jobs, filters, onChange }: { jobs: Job[]; filters: Filters; onChange: (filters: Filters) => void }) {
+export function JobFilters({ jobs, choices, filters, onChange }: { jobs: Job[]; choices: Choices; filters: Filters; onChange: (filters: Filters) => void }) {
   return <div data-job-filters role="group" aria-label="Filters" className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-2">
     {facets.map(({ id, label, any }) => <FilterChip
       key={id}
       id={id}
       label={label}
       any={any}
-      options={facetOptions(jobs, id, filters[id])}
+      options={facetOptions(jobs, id, filters[id], choices)}
       value={filters[id] ?? ""}
       onChange={value => onChange({ ...filters, [id]: value || undefined })}
     />)}
