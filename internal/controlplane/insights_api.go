@@ -52,11 +52,13 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 		return nil, apiError(err)
 	}
 	return connect.NewResponse(&jidokav1.GetLedgerResponse{
-		MergedPullRequests: int32(ledger.MergedPRs),
-		FeedbackRounds:     ledger.FeedbackRounds,
-		HumanCommits:       ledger.HumanCommits,
-		Tokens:             ledger.Tokens,
-		CostUsd:            ledger.Cost,
+		MergedPullRequests:              int32(ledger.MergedPRs),
+		FeedbackRounds:                  ledger.FeedbackRounds,
+		HumanCommits:                    ledger.HumanCommits,
+		HumanCommitsUnknownPullRequests: int32(ledger.HumanCommitsUnknownPRs),
+		Tokens:                          ledger.Tokens,
+		CostUsd:                         ledger.Cost,
+		CostUnknownPullRequests:         int32(ledger.CostUnknownPRs),
 	}), nil
 }
 

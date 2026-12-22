@@ -16,6 +16,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -174,16 +175,46 @@ func TestPatchNameKeepsOnlySafeCharacters(t *testing.T) {
 }
 
 func TestGetLedger(t *testing.T) {
-	f := newFixture(t)
-	f.assign(t, "r1")
+	db := databasetest.Open(t)
+	f := newFixtureOn(t, storesOn(t, db))
+	merge := func(key string, cost *float64) {
+		t.Helper()
+		job := f.assign(t, key)
+		if _, err := f.store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
+			t.Fatal(err)
+		}
+		claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, candidate jobstore.Job) bool { return candidate.ID == job.ID }, nil)
+		if err != nil || claim == nil {
+			t.Fatalf("claim = %v, err = %v", claim, err)
+		}
+		ended := prOpened(1, "", nil)
+		ended.Report.Outcome = runnerv1.OutcomeNoChange
+		ended.PR.OpenedAt = time.Now().UTC()
+		ended.PR.Merged, ended.PR.ChangedAt = true, ended.PR.OpenedAt
+		if _, _, err := f.store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Cost: cost}, ended, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(name string, request *jidokav1.GetLedgerRequest, want *jidokav1.GetLedgerResponse) {
+		t.Helper()
+		if got := f.getLedger(t, f.token, request); !proto.Equal(got, want) {
+			t.Fatalf("%s = %v, want %v", name, got, want)
+		}
+	}
 	since := timestamppb.New(time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
-	ledger := f.getLedger(t, f.token, &jidokav1.GetLedgerRequest{Repository: "owner/repo", Since: since})
-	if ledger.MergedPullRequests != 0 {
-		t.Fatalf("ledger = %v", ledger)
+
+	f.assign(t, "open")
+	check("a ledger with no merged pull request", &jidokav1.GetLedgerRequest{Repository: "owner/repo", Since: since}, &jidokav1.GetLedgerResponse{})
+
+	merge("costed", new(4.0))
+	if _, err := db.Pool().ExecContext(t.Context(), `UPDATE jobs SET human_commits=3 WHERE merged_at IS NOT NULL`); err != nil {
+		t.Fatal(err)
 	}
-	if ledger := f.getLedger(t, f.token, &jidokav1.GetLedgerRequest{}); ledger.MergedPullRequests != 0 {
-		t.Fatalf("a ledger for all time and every repository = %v", ledger)
-	}
+	merge("unknown-1", nil)
+	merge("unknown-2", nil)
+	want := &jidokav1.GetLedgerResponse{MergedPullRequests: 3, HumanCommits: new(3.0), HumanCommitsUnknownPullRequests: 2, CostUsd: new(4.0), CostUnknownPullRequests: 2}
+	check("a ledger for one repository", &jidokav1.GetLedgerRequest{Repository: "owner/repo", Since: since}, want)
+	check("a ledger for all time and every repository", &jidokav1.GetLedgerRequest{}, want)
 }
 
 func TestAutomationRoutes(t *testing.T) {
