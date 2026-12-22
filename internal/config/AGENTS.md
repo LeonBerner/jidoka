@@ -19,6 +19,10 @@ runners.
   `TestLoadRunnerNamesOldKeys`.
 - **Relative paths.** A relative path resolves from the config file's directory, not the working
   directory.
+- **Timeouts.** `ParseTimeout` is the one check of a timeout in `config.yaml` and in a pipeline. It
+  refuses less than `1s`, because a run request carries whole milliseconds, where 0 has another
+  meaning. Held by `TestLoadConfigRejectsInvalidValues` and, in `internal/factory`, by
+  `TestATimeoutUnderOneSecondIsRefused`.
 - **The example loads.** `examples/config.yaml` must load, so change it with the types. Held by
   `TestExampleConfigurationLoads`.
 

@@ -117,7 +117,7 @@ func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 		{
 			name:  "gate: invalid timeout",
 			files: aPipeline("description: Bad.\nsteps:\n  - name: a\n    run: true\n  - name: b\n    gate:\n      message: Go?\n      timeout: -5m\n  - name: c\n    run: true\n"),
-			want:  []string{"positive duration"},
+			want:  []string{"must be a duration of 1s or more"},
 		},
 		{
 			name:  "gate: step-level timeout",

@@ -430,6 +430,16 @@ func DecodeStrict(path string, body []byte, target any) error {
 	return nil
 }
 
+// ParseTimeout refuses less than a second, because a run request carries whole
+// milliseconds, where 0 means no timeout or no time left.
+func ParseTimeout(field, value string) (time.Duration, error) {
+	timeout, err := time.ParseDuration(value)
+	if err != nil || timeout < time.Second {
+		return 0, fmt.Errorf("%s must be a duration of 1s or more, such as 30m, not %q", field, value)
+	}
+	return timeout, nil
+}
+
 func applyServerDefaults(server Server, getenv func(string) string) (Server, error) {
 	server, err := applyReach(server, getenv)
 	if err != nil {
@@ -445,22 +455,16 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	}
 	server.runTimeout = defaultRunTimeout
 	if server.RunTimeout != "" {
-		timeout, err := time.ParseDuration(server.RunTimeout)
+		timeout, err := ParseTimeout("server.run_timeout", server.RunTimeout)
 		if err != nil {
-			return Server{}, fmt.Errorf("run_timeout: %w", err)
-		}
-		if timeout <= 0 {
-			return Server{}, errors.New("run_timeout must be positive")
+			return Server{}, err
 		}
 		server.runTimeout = timeout
 	}
 	if server.QueueTimeout != "" {
-		timeout, err := time.ParseDuration(server.QueueTimeout)
+		timeout, err := ParseTimeout("server.queue_timeout", server.QueueTimeout)
 		if err != nil {
-			return Server{}, fmt.Errorf("queue_timeout: %w", err)
-		}
-		if timeout <= 0 {
-			return Server{}, errors.New("queue_timeout must be positive")
+			return Server{}, err
 		}
 		server.queueTimeout = timeout
 	}
