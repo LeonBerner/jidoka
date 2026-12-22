@@ -392,20 +392,32 @@ message GetLedgerRequest {
   google.protobuf.Timestamp since = 2;
 }
 
-// GetLedgerResponse is the average per merged pull request.
+// GetLedgerResponse is the average per merged pull request. Each average says
+// which of the merged pull requests it covers.
 message GetLedgerResponse {
-  // merged_pull_requests is how many pull requests the averages cover.
+  // merged_pull_requests is how many pull requests merged.
   int32 merged_pull_requests = 1;
   // feedback_rounds is the average times comments or reviews sent a job round
-  // again.
+  // again. It covers every merged pull request.
   double feedback_rounds = 2;
-  // human_commits is the average commits people added before the merge.
-  double human_commits = 3;
-  // tokens is the average tokens a pull request took.
+  // human_commits is the average commits people added before the merge. It covers
+  // only the pull requests with a known count of these commits. It is unset when
+  // no pull request has a known count.
+  optional double human_commits = 3;
+  // tokens is the average tokens a pull request took. It covers every merged pull
+  // request.
   double tokens = 4;
-  // cost_usd is the average cost in US dollars. It is unset when no run reported
-  // a cost.
+  // cost_usd is the average reported cost in US dollars. It covers only the pull
+  // requests with at least one run that reported a cost, and is unset when there
+  // are none. It is too low when another run of such a pull request reported no
+  // cost.
   optional double cost_usd = 5;
+  // human_commits_unknown_pull_requests is how many merged pull requests
+  // human_commits leaves out, because their count is unknown.
+  int32 human_commits_unknown_pull_requests = 6;
+  // cost_unknown_pull_requests is how many merged pull requests cost_usd leaves
+  // out, because none of their runs reported a cost.
+  int32 cost_unknown_pull_requests = 7;
 }
 
 // ListScoresRequest says which scores to list. An empty field matches every

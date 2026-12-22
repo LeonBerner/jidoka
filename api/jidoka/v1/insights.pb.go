@@ -1806,23 +1806,35 @@ func (x *GetLedgerRequest) GetSince() *timestamppb.Timestamp {
 	return nil
 }
 
-// GetLedgerResponse is the average per merged pull request.
+// GetLedgerResponse is the average per merged pull request. Each average says
+// which of the merged pull requests it covers.
 type GetLedgerResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// merged_pull_requests is how many pull requests the averages cover.
+	// merged_pull_requests is how many pull requests merged.
 	MergedPullRequests int32 `protobuf:"varint,1,opt,name=merged_pull_requests,json=mergedPullRequests,proto3" json:"merged_pull_requests,omitempty"`
 	// feedback_rounds is the average times comments or reviews sent a job round
-	// again.
+	// again. It covers every merged pull request.
 	FeedbackRounds float64 `protobuf:"fixed64,2,opt,name=feedback_rounds,json=feedbackRounds,proto3" json:"feedback_rounds,omitempty"`
-	// human_commits is the average commits people added before the merge.
-	HumanCommits float64 `protobuf:"fixed64,3,opt,name=human_commits,json=humanCommits,proto3" json:"human_commits,omitempty"`
-	// tokens is the average tokens a pull request took.
+	// human_commits is the average commits people added before the merge. It covers
+	// only the pull requests with a known count of these commits. It is unset when
+	// no pull request has a known count.
+	HumanCommits *float64 `protobuf:"fixed64,3,opt,name=human_commits,json=humanCommits,proto3,oneof" json:"human_commits,omitempty"`
+	// tokens is the average tokens a pull request took. It covers every merged pull
+	// request.
 	Tokens float64 `protobuf:"fixed64,4,opt,name=tokens,proto3" json:"tokens,omitempty"`
-	// cost_usd is the average cost in US dollars. It is unset when no run reported
-	// a cost.
-	CostUsd       *float64 `protobuf:"fixed64,5,opt,name=cost_usd,json=costUsd,proto3,oneof" json:"cost_usd,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// cost_usd is the average reported cost in US dollars. It covers only the pull
+	// requests with at least one run that reported a cost, and is unset when there
+	// are none. It is too low when another run of such a pull request reported no
+	// cost.
+	CostUsd *float64 `protobuf:"fixed64,5,opt,name=cost_usd,json=costUsd,proto3,oneof" json:"cost_usd,omitempty"`
+	// human_commits_unknown_pull_requests is how many merged pull requests
+	// human_commits leaves out, because their count is unknown.
+	HumanCommitsUnknownPullRequests int32 `protobuf:"varint,6,opt,name=human_commits_unknown_pull_requests,json=humanCommitsUnknownPullRequests,proto3" json:"human_commits_unknown_pull_requests,omitempty"`
+	// cost_unknown_pull_requests is how many merged pull requests cost_usd leaves
+	// out, because none of their runs reported a cost.
+	CostUnknownPullRequests int32 `protobuf:"varint,7,opt,name=cost_unknown_pull_requests,json=costUnknownPullRequests,proto3" json:"cost_unknown_pull_requests,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *GetLedgerResponse) Reset() {
@@ -1870,8 +1882,8 @@ func (x *GetLedgerResponse) GetFeedbackRounds() float64 {
 }
 
 func (x *GetLedgerResponse) GetHumanCommits() float64 {
-	if x != nil {
-		return x.HumanCommits
+	if x != nil && x.HumanCommits != nil {
+		return *x.HumanCommits
 	}
 	return 0
 }
@@ -1886,6 +1898,20 @@ func (x *GetLedgerResponse) GetTokens() float64 {
 func (x *GetLedgerResponse) GetCostUsd() float64 {
 	if x != nil && x.CostUsd != nil {
 		return *x.CostUsd
+	}
+	return 0
+}
+
+func (x *GetLedgerResponse) GetHumanCommitsUnknownPullRequests() int32 {
+	if x != nil {
+		return x.HumanCommitsUnknownPullRequests
+	}
+	return 0
+}
+
+func (x *GetLedgerResponse) GetCostUnknownPullRequests() int32 {
+	if x != nil {
+		return x.CostUnknownPullRequests
 	}
 	return 0
 }
@@ -2332,13 +2358,16 @@ const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x120\n" +
-	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xd8\x01\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xfa\x02\n" +
 	"\x11GetLedgerResponse\x120\n" +
 	"\x14merged_pull_requests\x18\x01 \x01(\x05R\x12mergedPullRequests\x12'\n" +
-	"\x0ffeedback_rounds\x18\x02 \x01(\x01R\x0efeedbackRounds\x12#\n" +
-	"\rhuman_commits\x18\x03 \x01(\x01R\fhumanCommits\x12\x16\n" +
+	"\x0ffeedback_rounds\x18\x02 \x01(\x01R\x0efeedbackRounds\x12(\n" +
+	"\rhuman_commits\x18\x03 \x01(\x01H\x00R\fhumanCommits\x88\x01\x01\x12\x16\n" +
 	"\x06tokens\x18\x04 \x01(\x01R\x06tokens\x12\x1e\n" +
-	"\bcost_usd\x18\x05 \x01(\x01H\x00R\acostUsd\x88\x01\x01B\v\n" +
+	"\bcost_usd\x18\x05 \x01(\x01H\x01R\acostUsd\x88\x01\x01\x12L\n" +
+	"#human_commits_unknown_pull_requests\x18\x06 \x01(\x05R\x1fhumanCommitsUnknownPullRequests\x12;\n" +
+	"\x1acost_unknown_pull_requests\x18\a \x01(\x05R\x17costUnknownPullRequestsB\x10\n" +
+	"\x0e_human_commitsB\v\n" +
 	"\t_cost_usd\"\xe1\x01\n" +
 	"\x11ListScoresRequest\x12\x1e\n" +
 	"\n" +

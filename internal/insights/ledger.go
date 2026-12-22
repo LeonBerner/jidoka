@@ -21,12 +21,15 @@ type Figures struct {
 }
 
 // Ledger is the average per merged PR, for jobs not started by a schedule.
+// HumanCommits and Cost cover only the PRs where the figure is known.
 type Ledger struct {
-	MergedPRs      int      `json:"merged_prs"`
-	FeedbackRounds float64  `json:"feedback_rounds"`
-	HumanCommits   float64  `json:"human_commits"`
-	Tokens         float64  `json:"tokens"`
-	Cost           *float64 `json:"cost,omitempty"`
+	MergedPRs              int      `json:"merged_prs"`
+	FeedbackRounds         float64  `json:"feedback_rounds"`
+	HumanCommits           *float64 `json:"human_commits,omitempty"`
+	HumanCommitsUnknownPRs int      `json:"human_commits_unknown_prs"`
+	Tokens                 float64  `json:"tokens"`
+	Cost                   *float64 `json:"cost,omitempty"`
+	CostUnknownPRs         int      `json:"cost_unknown_prs"`
 }
 
 // figures leaves Elapsed unset.
@@ -95,21 +98,32 @@ func (in *Insights) Ledger(ctx context.Context, repos jobs.Repos, since time.Tim
 		return ledger, nil
 	}
 	count := float64(ledger.MergedPRs)
-	var cost float64
-	costed := false
+	var commits, costs []float64
 	for _, figures := range found {
 		ledger.FeedbackRounds += float64(figures.FeedbackRounds) / count
 		ledger.Tokens += float64(figures.Tokens) / count
 		if figures.HumanCommits != nil {
-			ledger.HumanCommits += float64(*figures.HumanCommits) / count
+			commits = append(commits, float64(*figures.HumanCommits))
 		}
 		if figures.Cost != nil {
-			cost += *figures.Cost / count
-			costed = true
+			costs = append(costs, *figures.Cost)
 		}
 	}
-	if costed {
-		ledger.Cost = &cost
-	}
+	ledger.HumanCommits = average(commits)
+	ledger.HumanCommitsUnknownPRs = len(found) - len(commits)
+	ledger.Cost = average(costs)
+	ledger.CostUnknownPRs = len(found) - len(costs)
 	return ledger, nil
+}
+
+func average(known []float64) *float64 {
+	if len(known) == 0 {
+		return nil
+	}
+	var sum float64
+	for _, value := range known {
+		sum += value
+	}
+	mean := sum / float64(len(known))
+	return &mean
 }
