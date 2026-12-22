@@ -150,6 +150,9 @@ A cancelled check runs again before any agent looks at it, within the same limit
 cancelled check says nothing about the change. Where the forge cannot run it again, PR Steward
 treats it as a failed check.
 
+PR Steward does nothing for a check that stays pending. After [12 hours](merging.md#merge-step),
+the pull request stays open for a person.
+
 ### Review comments
 
 PR Steward reads what reviewers write on a job's open pull request about once a minute. A review

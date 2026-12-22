@@ -109,6 +109,9 @@ type event struct {
 
 func events(p pull) []event {
 	all := []event{{label: "a minute passes", wait: time.Minute}, {label: "three minutes pass", wait: 3 * time.Minute}}
+	if p.checks == testRunning {
+		all = append(all, event{label: "twelve hours pass", wait: PendingLimit})
+	}
 	if p.checks < allPassed {
 		for c := p.checks + 1; c <= testFailed; c++ {
 			all = append(all, event{"checks: " + c.String(), time.Minute, func(p *pull) { p.checks = c }})
@@ -301,12 +304,14 @@ type node struct {
 }
 
 // state is a node with each time reduced to how long ago its wait began,
-// capped at StartGrace, the longest any wait lasts. LookOnce reads them so.
+// capped at StartGrace, the longest those waits last. LookOnce reads them so.
+// pending names the checks that have a clock, without its age. One event passes
+// PendingLimit at once, so each age under the limit leads to the same looks.
 type state struct {
 	pull
-	hold, head, oldHead, oldEdits, seen string
-	updates                             int
-	since, unknown                      time.Duration
+	hold, head, oldHead, oldEdits, seen, pending string
+	updates                                      int
+	since, unknown                               time.Duration
 }
 
 func stateOf(n node) state {
@@ -314,9 +319,13 @@ func stateOf(n node) state {
 	if !n.watch.UnknownSince.IsZero() {
 		unknown = min(n.now.Sub(n.watch.UnknownSince), StartGrace)
 	}
+	pending := make([]string, len(n.watch.Pending))
+	for i, check := range n.watch.Pending {
+		pending[i] = check.Name
+	}
 	return state{
 		pull: n.pull, hold: n.watch.Hold, head: n.watch.Head, oldHead: n.watch.OldHead, oldEdits: n.watch.OldEdits,
-		seen: strings.Join(n.watch.Seen, ","), updates: n.watch.Updates,
+		seen: strings.Join(n.watch.Seen, ","), pending: strings.Join(pending, ","), updates: n.watch.Updates,
 		since: min(n.now.Sub(n.watch.Since), StartGrace), unknown: unknown,
 	}
 }
@@ -507,6 +516,7 @@ func TestMergeRuleMergesOnlyAnApprovedHeadWithPassingChecks(t *testing.T) {
 		"a tripwire hit that left the pull request open":           false,
 		"a held hand-off whose checks passed":                      false,
 		"checks that did not come back after an update":            false,
+		"a check that stayed pending past the limit, left open":    false,
 		"a branch that fell behind after three updates, left open": false,
 		"a hand-off that may merge, left open by a person's push":  false,
 		"a person's push while a branch update landed, left open":  false,
@@ -531,6 +541,7 @@ func TestMergeRuleMergesOnlyAnApprovedHeadWithPassingChecks(t *testing.T) {
 			found.see("a tripwire hit that left the pull request open", o.fake.diff == "a tripwire hit" && o.look.Outcome == LeftOpen)
 			found.see("a held hand-off whose checks passed", key.hold != "" && o.before.checks == allPassed && o.look.Outcome == LeftOpen)
 			found.see("checks that did not come back after an update", o.before.updates > 0 && !o.before.checks.passedWith(o.before.seen) && o.before.checks != testRunning && o.look.Outcome == LeftOpen)
+			found.see("a check that stayed pending past the limit, left open", strings.Contains(o.look.Message, "stayed pending") && o.look.Outcome == LeftOpen)
 			found.see("a branch that fell behind after three updates, left open", o.before.updates == maxBranchUpdates && o.before.merge == forge.MergeBehind && o.look.Outcome == LeftOpen)
 			found.see("a hand-off that may merge, left open by a person's push", key.hold == "" && key.head != "" && pushed(o.fake.head) && o.look.Outcome == LeftOpen)
 			found.see("a person's push while a branch update landed, left open", o.watch.OldHead != "" && pushed(o.before.head) && o.look.Outcome == LeftOpen)

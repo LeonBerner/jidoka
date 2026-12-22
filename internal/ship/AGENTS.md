@@ -113,6 +113,12 @@ request can merge.
   It waits for the check until `StartGrace` ends, and then leaves the pull request open
   (`TestLookWaitsForARequiredCheckThatHasNotRunAndThenLeavesItOpen`). The rules apply on every
   forge, even when Jidoka's account may bypass them.
+- One check stays pending for at most `PendingLimit`, on every forge. Then `LookOnce` leaves the
+  pull request open and offers PR Steward no fix run. A failed check comes first
+  (`pending_test.go`).
+- `Watch.Pending` has one clock for each pending check, by name and link. A clock ends when its
+  check is not pending, is gone or has a new link. A clock holds the time of the first look, not an
+  age, so a look that finds nothing new does not change the watch.
 - `QuoteCheckOutput` masks before it cuts, so no part of a secret is left at the cut. It puts all
   that a check printed in one code fence that nothing in the output can close
   (`check_output_test.go`).

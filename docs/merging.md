@@ -435,6 +435,12 @@ The step's result says whether the pull request will merge or stays open, and wh
 for the checks, and for checks to start, up to two and a half minutes. After that it treats the
 repository as having none. It then applies the [merge rules](#merge-rules).
 
+One check can stay pending for up to 12 hours, from when the control plane first saw it pending.
+The time starts again when the forge shows a new run of the check, and after a branch update. At
+the limit, the control plane stops the watch and leaves the pull request open for a person. Its
+message names the check. The job stays `pr_ready`, and [PR Steward](pr-steward.md) starts no run.
+The limit also holds for a check that waits for a person, such as a deployment approval.
+
 The control plane reads `--without-review` and `--require-gate` from the step in the factory, not
 from the run. No step can drop a review or a merge gate that the pipeline asks for. A pipeline
 without such a step never merges by itself. Neither does a pipeline that wraps `jidoka merge` in a
