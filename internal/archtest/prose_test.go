@@ -13,7 +13,6 @@ func TestTheDocsFollowTheWritingGuide(t *testing.T) {
 
 var longPages = map[string]int{
 	"GLOSSARY.md":             3090,
-	"SECURITY.md":             4894,
 	"docs/design-system.md":   5665,
 	"docs/development.md":     2815,
 	"docs/home-repository.md": 2696,

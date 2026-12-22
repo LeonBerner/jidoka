@@ -276,7 +276,7 @@ The control plane then checks each entry:
 If any entry fails, none of the linked jobs of the run start. The job fails at the trigger step with
 the reason and does not retry, because half a change across repositories is worse than none. As each
 linked job starts, Jidoka asks whether the person that the job acts for can write to its repository
-([Security](../SECURITY.md)).
+([Access](access.md#who-has-jidoka-write)).
 
 Each linked job gets the repository, prompt, title and pipeline of its entry. It also gets the `vars`
 of the parent that the pipeline declares, with the `vars` of the entry over them. Each job starts

@@ -83,7 +83,7 @@ jidoka user enable <id-or-login>
 
 `--role` takes `admin`, `member` or `viewer`. A member or viewer sees only the jobs, insights and
 automations of the repositories that their forge account can read. This holds whatever their role
-([SECURITY.md](../SECURITY.md#who-can-do-what)).
+([Access](access.md#who-reads-a-repositorys-jobs)).
 
 ## How it works
 
