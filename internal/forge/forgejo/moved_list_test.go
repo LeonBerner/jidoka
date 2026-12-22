@@ -113,3 +113,57 @@ func TestForgejoIssuesFailWhenTheListMovesDuringEachRead(t *testing.T) {
 		t.Fatalf("read %d assignments, %v; want only a transient error", len(assignments), err)
 	}
 }
+
+func reviewed(server *fakeforgejo.Server, pull *fakeforgejo.Pull, count int) {
+	at := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	server.Update(func() {
+		server.MaxResponseItems = 2
+		for id := 1; id <= count; id++ {
+			pull.Reviews = append(pull.Reviews, fakeforgejo.Review{ID: id, Login: "alice", State: "COMMENT", Body: "Text", SubmittedAt: at.Add(time.Duration(id) * time.Second)})
+		}
+	})
+}
+
+func deleteFirstReview(server *fakeforgejo.Server, pull *fakeforgejo.Pull, times int) {
+	server.Update(func() {
+		server.Answered = func(r *http.Request) {
+			if times > 0 && strings.HasSuffix(r.URL.Path, "/reviews") && r.URL.Query().Get("page") == "1" {
+				times--
+				pull.Reviews = pull.Reviews[1:]
+			}
+		}
+	})
+}
+
+func TestReviewCommentsReadEveryTextWhenAListMoves(t *testing.T) {
+	for _, count := range []int{3, 4} {
+		server, app := newServer(t)
+		pull := server.AddPull(app, "jidoka/j_1", "main")
+		reviewed(server, pull, count)
+		deleteFirstReview(server, pull, 1)
+		comments, err := newForge(server).ReviewComments(t.Context(), repo, pull.Number)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, want []string
+		for _, comment := range comments {
+			got = append(got, comment.ID)
+		}
+		for id := 2; id <= count; id++ {
+			want = append(want, forge.CommentID(forge.CommentReview, int64(id)))
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("comments = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestReviewCommentsFailWhenAListMovesDuringEachRead(t *testing.T) {
+	server, app := newServer(t)
+	pull := server.AddPull(app, "jidoka/j_1", "main")
+	reviewed(server, pull, 20)
+	deleteFirstReview(server, pull, 10)
+	if comments, err := newForge(server).ReviewComments(t.Context(), repo, pull.Number); !forge.IsTransient(err) || comments != nil {
+		t.Fatalf("read %d comments, %v; want only a transient error", len(comments), err)
+	}
+}

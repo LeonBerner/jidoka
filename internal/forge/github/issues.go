@@ -132,13 +132,12 @@ func pages[T any](ctx context.Context, client *ghclient.Client, repo forge.RepoR
 	}
 	query.Set("per_page", strconv.Itoa(pageSize))
 	return forge.ReadPages(forge.Pages[T]{
-		Read: func(page int) ([]T, error) {
+		Read: func(page int) ([]T, bool, error) {
 			query.Set("page", strconv.Itoa(page))
 			var items []T
 			err := client.REST(ctx, repo.Path(), operation, http.MethodGet, "repos/"+repo.Path()+path+"?"+query.Encode(), nil, &items)
-			return items, classify(err)
+			return items, len(items) < pageSize, classify(err)
 		},
-		Ends: func(items []T) bool { return len(items) < pageSize },
 		Max:  maxPages,
 		Done: done,
 		ID:   id,

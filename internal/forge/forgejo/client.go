@@ -161,13 +161,12 @@ func checkedList[T any](ctx context.Context, c *client, path string, query url.V
 	query = cloneQuery(query)
 	query.Set("limit", strconv.Itoa(pageSize))
 	all, more, err := forge.ReadPages(forge.Pages[T]{
-		Read: func(page int) ([]T, error) {
+		Read: func(page int) ([]T, bool, error) {
 			query.Set("page", strconv.Itoa(page))
 			var items []T
 			err := c.do(ctx, http.MethodGet, path, query, nil, &items)
-			return items, err
+			return items, len(items) == 0, err
 		},
-		Ends: func(items []T) bool { return len(items) == 0 },
 		Max:  maxPages,
 		Done: done,
 		ID:   id,

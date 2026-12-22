@@ -1,6 +1,7 @@
 package github
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"testing"
@@ -111,5 +112,59 @@ func TestGitHubIssuesFailWhenTheListMovesDuringEachRead(t *testing.T) {
 	}
 	if assignments, err := issues.Assignments(t.Context(), since); !forge.IsTransient(err) || assignments != nil {
 		t.Fatalf("read %d assignments, %v; want only a transient error", len(assignments), err)
+	}
+}
+
+func TestReviewCommentsReadEveryTextWhenAListMoves(t *testing.T) {
+	text := func(id int) map[string]any {
+		at := since.Add(time.Duration(id) * time.Second)
+		return map[string]any{"id": id, "user": person(7, "alice"), "state": "COMMENTED", "body": "Text", "submitted_at": at, "created_at": at}
+	}
+	var texts []map[string]any
+	for id := 1; id <= pageSize+2; id++ {
+		texts = append(texts, text(id))
+	}
+	for list, kind := range map[string]forge.CommentKind{"reviews-7": forge.CommentReview, "review-comments-7": forge.CommentDiff, "issue-comments-7": forge.CommentConversation} {
+		for _, last := range []int{pageSize + 1, pageSize + 2} {
+			t.Run(fmt.Sprintf("%s to %d", list, last), func(t *testing.T) {
+				github := fakegh.Install(t, "jidoka-bot")
+				setPages(github, list, paged(texts[:last]))
+				github.ChangePagesAfter(list, 1, paged(texts[1:last])...)
+				comments, err := New(nil).ReviewComments(t.Context(), repo, 7)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got, want []string
+				for _, comment := range comments {
+					got = append(got, comment.ID)
+				}
+				for id := 2; id <= last; id++ {
+					want = append(want, forge.CommentID(kind, int64(id)))
+				}
+				if !slices.Equal(got, want) {
+					t.Fatalf("comments = %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}
+
+func TestReviewCommentsFailWhenAListMovesDuringEachRead(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	last := pageSize + 20
+	setPages(github, "issue-comments-7", paged(numberedComments(1, last)))
+	for first := 2; first <= 10; first++ {
+		github.ChangePagesAfter("issue-comments-7", 1, paged(numberedComments(first, last))...)
+	}
+	if comments, err := New(nil).ReviewComments(t.Context(), repo, 7); !forge.IsTransient(err) || comments != nil {
+		t.Fatalf("read %d comments, %v; want only a transient error", len(comments), err)
+	}
+}
+
+func TestReviewCommentsReadOnPastAShortPage(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	setPages(github, "issue-comments-7", [][]map[string]any{numberedComments(1, 3), numberedComments(4, 5)})
+	if comments, err := New(nil).ReviewComments(t.Context(), repo, 7); err != nil || len(comments) != 5 {
+		t.Fatalf("read %d comments, %v; want 5", len(comments), err)
 	}
 }
