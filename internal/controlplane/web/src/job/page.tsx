@@ -1,4 +1,4 @@
-import React, { useRef, useState, type ReactNode } from "react";
+import React, { useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { HistoryKind, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
@@ -50,7 +50,8 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const picked = choice.step?.latestRunId === latest?.id ? runs.find(run => run.id === choice.step?.runId) : undefined;
   const { eventsByRun, error: eventsError, retry: retryEvents } = useRunsEvents([...new Set([latest, picked])].filter(run => run !== undefined));
   const state = jobState(job);
-  const views = runViews(runs, eventsByRun, { job, history, planned, held: state === "needs_you" });
+  const held = state === "needs_you";
+  const views = useMemo(() => runViews(runs, eventsByRun, { job, history, planned, held }), [runs, eventsByRun, job, history, planned, held]);
   const now = useNow(views.some(view => view.outcome === "running"));
   if (!job) return <Frame><ErrorBanner message="The control plane sent no job." /></Frame>;
 

@@ -217,6 +217,25 @@ func (e *Engine) lessonsFiles(ctx context.Context, files map[string]string, part
 	return files, nil
 }
 
+// landLessons records a lessons pass only after its run's completion moved the
+// job, and only when the run still succeeded. The completion is saved already,
+// so a failure here loses the lessons and is only logged.
+func (e *Engine) landLessons(ctx context.Context, fac *factory.Factory, job jobstore.Job, runID, reported string) {
+	if reported == "" {
+		return
+	}
+	run, err := e.Runs.Get(ctx, runID)
+	if err == nil && run.Status != runs.Succeeded {
+		return
+	}
+	if err == nil {
+		err = e.applyLessons(ctx, fac, job, reported)
+	}
+	if err != nil {
+		fmt.Fprintf(e.Log, "jidoka: lessons: job %s run %s: %v\n", job.ID, runID, err)
+	}
+}
+
 // applyLessons plans the pass again from the store, so the run's word counts
 // only for how the evidence groups, never for what qualifies.
 func (e *Engine) applyLessons(ctx context.Context, fac *factory.Factory, job jobstore.Job, reported string) error {

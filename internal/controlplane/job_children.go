@@ -214,12 +214,13 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 		return nil, err
 	}
 	startedKeys := map[string]bool{}
+	requestKeys := make(map[string]string, len(children))
 	for _, child := range children {
 		key, err := s.store.RequestKey(ctx, child.ID)
 		if err != nil {
 			return nil, err
 		}
-		startedKeys[key] = true
+		startedKeys[key], requestKeys[child.ID] = true, key
 	}
 	members, err := s.mergers(ctx, children...)
 	if err != nil {
@@ -228,10 +229,6 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 	var views []*jidokav1.ChildJob
 	for _, child := range children {
 		history, err := s.runs.ForJob(ctx, child.ID)
-		if err != nil {
-			return nil, err
-		}
-		requestKey, err := s.store.RequestKey(ctx, child.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -269,7 +266,7 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 			WaitsForChecks: waitsForChecks,
 			Title:          child.Title,
 			Runner:         runnerName,
-			TriggerOrigin:  childTriggerOrigin(child, requestKey),
+			TriggerOrigin:  childTriggerOrigin(child, requestKeys[child.ID]),
 			Summary:        summary,
 			GateStep:       gateStep,
 			GateMessage:    gateMessage,
