@@ -145,6 +145,9 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{"server:\n  run_timeout: -1m\n", "run_timeout"},
 		{"server:\n  queue_timeout: soon\n", "queue_timeout"},
 		{"server:\n  queue_timeout: 0s\n", "queue_timeout"},
+		{"server:\n  run_timeout: 500us\n", `server.run_timeout must be a duration of 1s or more, such as 30m, not "500us"`},
+		{"server:\n  run_timeout: 999ms\n", "server.run_timeout must be a duration of 1s or more"},
+		{"server:\n  queue_timeout: 500us\n", `server.queue_timeout must be a duration of 1s or more, such as 30m, not "500us"`},
 		{"server:\n  retention_days: 0\n", "server.retention_days"},
 		{"server:\n  retention_days: -5\n", "server.retention_days"},
 		{"server:\n  retention_days: 3651\n", "server.retention_days"},
@@ -172,6 +175,18 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v", test.body, err)
 		}
+	}
+}
+
+func TestLoadConfigTakesATimeoutOfOneSecond(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, "server:\n  run_timeout: 1s\n  queue_timeout: 1s\n")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run, queue := loaded.Server.RunDeadline(), loaded.Server.QueueDeadline(); run != time.Second || queue != time.Second {
+		t.Fatalf("run_timeout = %s and queue_timeout = %s, want 1s for both", run, queue)
 	}
 }
 

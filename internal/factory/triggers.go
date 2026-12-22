@@ -1,6 +1,8 @@
 package factory
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"maps"
 	"slices"
@@ -10,10 +12,27 @@ import (
 type TriggerSpec struct {
 	Pipeline string            `json:"pipeline"`
 	Vars     map[string]string `json:"vars,omitempty"`
+	// Sample is nil when every merge starts the pipeline.
+	Sample *float64 `json:"sample,omitempty"`
+}
+
+// Samples depends only on the parent job, the target pipeline and the rate. So a
+// retry, or a reload that reorders on_merge, gives the same answer.
+func (s TriggerSpec) Samples(parentJobID string) bool {
+	if s.Sample == nil {
+		return true
+	}
+	sum := sha256.Sum256([]byte(parentJobID + "\x00" + s.Pipeline))
+	const bits = 53 // A float64 holds every whole number of this many bits.
+	place := float64(binary.BigEndian.Uint64(sum[:8])>>(64-bits)) / (1 << bits)
+	return place < *s.Sample
 }
 
 func cloneTriggerSpec(spec TriggerSpec) TriggerSpec {
 	copied := TriggerSpec{Pipeline: spec.Pipeline}
+	if spec.Sample != nil {
+		copied.Sample = new(*spec.Sample)
+	}
 	if len(spec.Vars) > 0 {
 		copied.Vars = maps.Clone(spec.Vars)
 	}

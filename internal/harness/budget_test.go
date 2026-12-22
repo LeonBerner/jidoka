@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -73,6 +74,18 @@ func equalInts(a, b []int64) bool {
 	return true
 }
 
+func TestTheCodexMeterSeesTheOutputOfTheLatestTurn(t *testing.T) {
+	stream := `{"type":"turn.completed","usage":{"input_tokens":0,"output_tokens":200000}}` + "\n"
+	var outputs []int64
+	meter := func(usage Usage) { outputs = append(outputs, *usage.Output) }
+	if _, err := formatCodex(strings.NewReader(stream), io.Discard, "", meter, steppingClock()); err != nil {
+		t.Fatal(err)
+	}
+	if !equalInts(outputs, []int64{200000}) {
+		t.Fatalf("outputs = %v", outputs)
+	}
+}
+
 func TestAClaudeTurnCutOffKeepsWhatItsMessagesSpent(t *testing.T) {
 	stream := `{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"output_tokens":20},"content":[]}}` + "\n"
 	usage, err := formatClaude(strings.NewReader(stream), io.Discard, "", nil, steppingClock())
@@ -98,10 +111,10 @@ func TestACPReportsTheCostOfEachUsageUpdate(t *testing.T) {
 	}
 }
 
-func fakeCodex(t *testing.T, tokens string) string {
+func fakeCodex(t *testing.T, input, output int64) string {
 	t.Helper()
 	program := filepath.Join(t.TempDir(), "codex")
-	stream := `{"type":"turn.completed","usage":{"input_tokens":` + tokens + `,"output_tokens":0}}`
+	stream := fmt.Sprintf(`{"type":"turn.completed","usage":{"input_tokens":%d,"output_tokens":%d}}`, input, output)
 	script := "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '" + stream + "'\nexec sleep 30\n"
 	if err := os.WriteFile(program, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -114,7 +127,7 @@ var noACP = func(string) (string, error) { return "", errors.New("not found") }
 func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), UsageFile)
 	limit := int64(2000000)
-	agent := Agent{Name: "implement", Harness: "codex", Program: fakeCodex(t, "2100000"), Budget: &runnerv1.Budget{Tokens: &limit}}
+	agent := Agent{Name: "implement", Harness: "codex", Program: fakeCodex(t, 2100000, 0), Budget: &runnerv1.Budget{Tokens: &limit}}
 	var out bytes.Buffer
 	started := time.Now()
 	code, err := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP)
@@ -132,11 +145,28 @@ func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 	}
 }
 
+func TestACodexAgentPastItsDollarBudgetOnOutputAloneIsStopped(t *testing.T) {
+	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	usd := 1.0
+	agent := Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: fakeCodex(t, 0, 200000), Budget: &runnerv1.Budget{USD: &usd}, Prices: []runnerv1.Price{codexPrice}}
+	var out bytes.Buffer
+	code, err := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP)
+	if err != nil || code == 0 {
+		t.Fatalf("code = %d, err = %v", code, err)
+	}
+	if !strings.Contains(out.String(), "Stopped: over budget") {
+		t.Fatalf("output = %q", out.String())
+	}
+	if usage := readUsage(usagePath); usage.Cost != 2 || usage.CostUnknown {
+		t.Fatalf("usage = %+v", usage)
+	}
+}
+
 func TestAnEarlierAgentInTheStepCountsAgainstTheBudget(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), UsageFile)
 	writeUsage(usagePath, Usage{Tokens: 900})
 	limit := int64(1000)
-	agent := Agent{Name: "review", Harness: "codex", Program: fakeCodex(t, "200"), Budget: &runnerv1.Budget{Tokens: &limit}}
+	agent := Agent{Name: "review", Harness: "codex", Program: fakeCodex(t, 200, 0), Budget: &runnerv1.Budget{Tokens: &limit}}
 	var out bytes.Buffer
 	if code, _ := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP); code == 0 || !strings.Contains(out.String(), "1.1k tokens of 1k tokens") {
 		t.Fatalf("code = %d, output = %q", code, out.String())
@@ -146,7 +176,7 @@ func TestAnEarlierAgentInTheStepCountsAgainstTheBudget(t *testing.T) {
 func TestADollarBudgetAHarnessCannotBeHeldToRefusesTheAgent(t *testing.T) {
 	usd := 5.0
 	dollars := &runnerv1.Budget{USD: &usd}
-	agent := Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: fakeCodex(t, "1"), Budget: dollars}
+	agent := Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: fakeCodex(t, 1, 0), Budget: dollars}
 	code, err := agent.Run(t.Context(), "system", "task", 0, io.Discard, io.Discard, "", noACP)
 	if code == 0 || err == nil || !strings.Contains(err.Error(), "Codex reports no cost and prices.yaml has no price for gpt-5.2-codex") {
 		t.Fatalf("code = %d, err = %v", code, err)

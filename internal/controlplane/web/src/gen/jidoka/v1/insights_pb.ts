@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/insights.proto.
  */
 export const file_jidoka_v1_insights: GenFile = /*@__PURE__*/
-  fileDesc("ChhqaWRva2EvdjEvaW5zaWdodHMucHJvdG8SCWppZG9rYS52MSIzCg9HZXRTdGF0c1JlcXVlc3QSDAoEZGF5cxgBIAEoBRISCgpyZXBvc2l0b3J5GAIgASgJItwHChBHZXRTdGF0c1Jlc3BvbnNlEgwKBGRheXMYASABKAUSEgoKcmVwb3NpdG9yeRgCIAEoCRIUCgxyZXBvc2l0b3JpZXMYAyADKAkSIgoEam9icxgEIAEoCzIULmppZG9rYS52MS5Kb2JUb3RhbHMSIgoEcnVucxgFIAEoCzIULmppZG9rYS52MS5SdW5Ub3RhbHMSGQoMc3VjY2Vzc19yYXRlGAYgASgBSACIAQESKwoIcnVuX3RpbWUYByABKAsyGS5qaWRva2EudjEuRHVyYXRpb25TcHJlYWQSLAoJd2FpdF90aW1lGAggASgLMhkuamlkb2thLnYxLkR1cmF0aW9uU3ByZWFkEg4KBnRva2VucxgJIAEoAxIQCghjb3N0X3VzZBgKIAEoARIQCghoYXNfY29zdBgLIAEoCBIUCgxjb3N0X3Vua25vd24YDCABKAUSHwoSY29zdF9wZXJfbWVyZ2VkX3ByGA0gASgBSAGIAQESKgoLbW9udGhfc3BlbmQYDiABKAsyFS5qaWRva2EudjEuTW9udGhTcGVuZBIiCgVkYWlseRgPIAMoCzITLmppZG9rYS52MS5TdGF0c0RheRIqCgtieV9waXBlbGluZRgQIAMoCzIVLmppZG9rYS52MS5TdGF0c0dyb3VwEiwKDWJ5X3JlcG9zaXRvcnkYESADKAsyFS5qaWRva2EudjEuU3RhdHNHcm91cBIoCglieV9zb3VyY2UYEiADKAsyFS5qaWRva2EudjEuU3RhdHNHcm91cBIlCgZtb2RlbHMYEyADKAsyFS5qaWRva2EudjEuTW9kZWxTdGF0cxIqCgttb2RlbF9zdGVwcxgUIAMoCzIVLmppZG9rYS52MS5Nb2RlbFN0YXRzEjMKDXB1bGxfcmVxdWVzdHMYFSABKAsyHC5qaWRva2EudjEuUHVsbFJlcXVlc3RUb3RhbHMSLgoKbWVyZ2VfZ2F0ZRgWIAEoCzIaLmppZG9rYS52MS5NZXJnZUdhdGVUb3RhbHMSJAoFY3ljbGUYFyABKAsyFS5qaWRva2EudjEuQ3ljbGVUaW1lcxIoCgd0b3VjaGVzGBggASgLMhcuamlkb2thLnYxLkh1bWFuVG91Y2hlcxIpCgdzdGV3YXJkGBkgASgLMhguamlkb2thLnYxLlN0ZXdhcmRUb3RhbHMSDQoFc3RlcHMYGiADKAkSKQoHY29udGV4dBgbIAEoCzIYLmppZG9rYS52MS5Db250ZXh0VG9rZW5zQg8KDV9zdWNjZXNzX3JhdGVCFQoTX2Nvc3RfcGVyX21lcmdlZF9wciItCg1Db250ZXh0VG9rZW5zEg4KBnRva2VucxgBIAEoAxIMCgRydW5zGAIgASgFImwKCUpvYlRvdGFscxINCgV0b3RhbBgBIAEoBRIOCgZhY3RpdmUYAiABKAUSDwoHd2FpdGluZxgDIAEoBRIMCgRkb25lGAQgASgFEg4KBmZhaWxlZBgFIAEoBRIRCgljYW5jZWxsZWQYBiABKAUiUAoJUnVuVG90YWxzEg0KBXRvdGFsGAEgASgFEhEKCXN1Y2NlZWRlZBgCIAEoBRIOCgZmYWlsZWQYAyABKAUSEQoJY2FuY2VsbGVkGAQgASgFImMKDkR1cmF0aW9uU3ByZWFkEikKBm1lZGlhbhgBIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhImCgNwOTAYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24i3gIKCFN0YXRzRGF5EgsKA2RheRgBIAEoCRIMCgRqb2JzGAIgASgFEhEKCXN1Y2NlZWRlZBgDIAEoBRIOCgZmYWlsZWQYBCABKAUSEQoJY2FuY2VsbGVkGAUgASgFEg4KBm9wZW5lZBgGIAEoBRIOCgZtZXJnZWQYByABKAUSEAoIY29zdF91c2QYCCABKAESEAoIaGFzX2Nvc3QYCSABKAgSDgoGdG9rZW5zGAogASgDEhQKDGNvc3RfdW5rbm93bhgLIAEoBRIPCgd0b3VjaGVzGAwgASgFEi0KBXN0ZXBzGA0gAygLMh4uamlkb2thLnYxLlN0YXRzRGF5LlN0ZXBzRW50cnkSKQoHY29udGV4dBgOIAEoCzIYLmppZG9rYS52MS5Db250ZXh0VG9rZW5zGiwKClN0ZXBzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASJbChFQdWxsUmVxdWVzdFRvdGFscxIOCgZvcGVuZWQYASABKAUSDgoGbWVyZ2VkGAIgASgFEhcKCm1lcmdlX3JhdGUYAyABKAFIAIgBAUINCgtfbWVyZ2VfcmF0ZSLaAQoPTWVyZ2VHYXRlVG90YWxzEhEKCWV2YWx1YXRlZBgBIAEoBRIQCghhcHByb3ZlZBgCIAEoBRITCgthdXRvX21lcmdlZBgDIAEoBRITCgtoZWxkX3BvbGljeRgEIAEoBRIVCg1oZWxkX3RyaXB3aXJlGAUgASgFEhAKCGxvd19yaXNrGAYgASgFEhMKC21lZGl1bV9yaXNrGAcgASgFEhEKCWhpZ2hfcmlzaxgIIAEoBRInCglhZ3JlZW1lbnQYCSABKAsyFC5qaWRva2EudjEuQWdyZWVtZW50IkIKCUFncmVlbWVudBIOCgZhZ3JlZWQYASABKAUSEQoJdG9vX2xvb3NlGAIgASgFEhIKCnRvb19zdHJpY3QYAyABKAUi8QEKCkN5Y2xlVGltZXMSDgoGbWVyZ2VkGAEgASgFEhAKCHJldmlld2VkGAIgASgFEisKCHRvX21lcmdlGAMgASgLMhkuamlkb2thLnYxLkR1cmF0aW9uU3ByZWFkEjIKD3RvX3B1bGxfcmVxdWVzdBgEIAEoCzIZLmppZG9rYS52MS5EdXJhdGlvblNwcmVhZBIsCgl0b19yZXZpZXcYBSABKAsyGS5qaWRva2EudjEuRHVyYXRpb25TcHJlYWQSMgoPcmV2aWV3X3RvX21lcmdlGAYgASgLMhkuamlkb2thLnYxLkR1cmF0aW9uU3ByZWFkInQKDEh1bWFuVG91Y2hlcxIPCgdyZXBsaWVzGAEgASgFEg4KBnJlcnVucxgCIAEoBRIPCgdyZXZpZXdzGAMgASgFEh0KEHBlcl9wdWxsX3JlcXVlc3QYBCABKAFIAIgBAUITChFfcGVyX3B1bGxfcmVxdWVzdCIxCg1TdGV3YXJkVG90YWxzEg8KB3JldHJpZXMYASABKAUSDwoHcmVzY3VlZBgCIAEoBSKKAgoKU3RhdHNHcm91cBIMCgRuYW1lGAEgASgJEiIKBGpvYnMYAiABKAsyFC5qaWRva2EudjEuSm9iVG90YWxzEisKCHJ1bl90aW1lGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEgwKBHJ1bnMYBCABKAUSDgoGdG9rZW5zGAUgASgDEhAKCGNvc3RfdXNkGAYgASgBEhAKCGhhc19jb3N0GAcgASgIEhQKDGNvc3RfdW5rbm93bhgIIAEoBRIcChRtZXJnZWRfcHVsbF9yZXF1ZXN0cxgJIAEoBRInCglhZ3JlZW1lbnQYCiABKAsyFC5qaWRva2EudjEuQWdyZWVtZW50It0BCgpNb250aFNwZW5kEg0KBW1vbnRoGAEgASgJEhAKCGNvc3RfdXNkGAIgASgBEhAKCGhhc19jb3N0GAMgASgIEg4KBnRva2VucxgEIAEoAxIMCgRydW5zGAUgASgFEhQKDGNvc3RfdW5rbm93bhgGIAEoBRIcChRtZXJnZWRfcHVsbF9yZXF1ZXN0cxgHIAEoBRIpChxjb3N0X3Blcl9tZXJnZWRfcHVsbF9yZXF1ZXN0GAggASgBSACIAQFCHwodX2Nvc3RfcGVyX21lcmdlZF9wdWxsX3JlcXVlc3QirAQKCk1vZGVsU3RhdHMSDAoEc3RlcBgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEgwKBHJ1bnMYBCABKAUSDQoFc3RlcHMYBSABKAUSDgoGcGFzc2VkGAYgASgFEg4KBmZhaWxlZBgHIAEoBRIRCgljYW5jZWxsZWQYCCABKAUSFgoJcGFzc19yYXRlGAkgASgBSACIAQESHAoUb3BlbmVkX3B1bGxfcmVxdWVzdHMYCiABKAUSHAoUbWVyZ2VkX3B1bGxfcmVxdWVzdHMYCyABKAUSFwoKbWVyZ2VfcmF0ZRgMIAEoAUgBiAEBEiwKCXN0ZXBfdGltZRgNIAEoCzIZLmppZG9rYS52MS5EdXJhdGlvblNwcmVhZBIOCgZ0b2tlbnMYDiABKAMSEAoIY29zdF91c2QYDyABKAESEAoIaGFzX2Nvc3QYECABKAgSHAoPbWVkaWFuX2Nvc3RfdXNkGBEgASgBSAKIAQESFAoMY29zdF91bmtub3duGBIgASgFEiUKGHRvdWNoZXNfcGVyX3B1bGxfcmVxdWVzdBgTIAEoAUgDiAEBEhgKC3Jld29ya19yYXRlGBQgASgBSASIAQFCDAoKX3Bhc3NfcmF0ZUINCgtfbWVyZ2VfcmF0ZUISChBfbWVkaWFuX2Nvc3RfdXNkQhsKGV90b3VjaGVzX3Blcl9wdWxsX3JlcXVlc3RCDgoMX3Jld29ya19yYXRlIlEKEEdldExlZGdlclJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi/QEKEUdldExlZGdlclJlc3BvbnNlEhwKFG1lcmdlZF9wdWxsX3JlcXVlc3RzGAEgASgFEhcKD2ZlZWRiYWNrX3JvdW5kcxgCIAEoARIaCg1odW1hbl9jb21taXRzGAMgASgBSACIAQESDgoGdG9rZW5zGAQgASgBEhUKCGNvc3RfdXNkGAUgASgBSAGIAQESKwojaHVtYW5fY29tbWl0c191bmtub3duX3B1bGxfcmVxdWVzdHMYBiABKAUSIgoaY29zdF91bmtub3duX3B1bGxfcmVxdWVzdHMYByABKAVCEAoOX2h1bWFuX2NvbW1pdHNCCwoJX2Nvc3RfdXNkMrwBCg9JbnNpZ2h0c1NlcnZpY2USVAoIR2V0U3RhdHMSGi5qaWRva2EudjEuR2V0U3RhdHNSZXF1ZXN0Ghsuamlkb2thLnYxLkdldFN0YXRzUmVzcG9uc2UiD5ACAYi1GAKQtRgBmLUYAxJTCglHZXRMZWRnZXISGy5qaWRva2EudjEuR2V0TGVkZ2VyUmVxdWVzdBocLmppZG9rYS52MS5HZXRMZWRnZXJSZXNwb25zZSILkAIBiLUYApi1GANCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_mcp]);
+  fileDesc("ChhqaWRva2EvdjEvaW5zaWdodHMucHJvdG8SCWppZG9rYS52MSIzCg9HZXRTdGF0c1JlcXVlc3QSDAoEZGF5cxgBIAEoBRISCgpyZXBvc2l0b3J5GAIgASgJItwHChBHZXRTdGF0c1Jlc3BvbnNlEgwKBGRheXMYASABKAUSEgoKcmVwb3NpdG9yeRgCIAEoCRIUCgxyZXBvc2l0b3JpZXMYAyADKAkSIgoEam9icxgEIAEoCzIULmppZG9rYS52MS5Kb2JUb3RhbHMSIgoEcnVucxgFIAEoCzIULmppZG9rYS52MS5SdW5Ub3RhbHMSGQoMc3VjY2Vzc19yYXRlGAYgASgBSACIAQESKwoIcnVuX3RpbWUYByABKAsyGS5qaWRva2EudjEuRHVyYXRpb25TcHJlYWQSLAoJd2FpdF90aW1lGAggASgLMhkuamlkb2thLnYxLkR1cmF0aW9uU3ByZWFkEg4KBnRva2VucxgJIAEoAxIQCghjb3N0X3VzZBgKIAEoARIQCghoYXNfY29zdBgLIAEoCBIUCgxjb3N0X3Vua25vd24YDCABKAUSHwoSY29zdF9wZXJfbWVyZ2VkX3ByGA0gASgBSAGIAQESKgoLbW9udGhfc3BlbmQYDiABKAsyFS5qaWRva2EudjEuTW9udGhTcGVuZBIiCgVkYWlseRgPIAMoCzITLmppZG9rYS52MS5TdGF0c0RheRIqCgtieV9waXBlbGluZRgQIAMoCzIVLmppZG9rYS52MS5TdGF0c0dyb3VwEiwKDWJ5X3JlcG9zaXRvcnkYESADKAsyFS5qaWRva2EudjEuU3RhdHNHcm91cBIoCglieV9zb3VyY2UYEiADKAsyFS5qaWRva2EudjEuU3RhdHNHcm91cBIlCgZtb2RlbHMYEyADKAsyFS5qaWRva2EudjEuTW9kZWxTdGF0cxIqCgttb2RlbF9zdGVwcxgUIAMoCzIVLmppZG9rYS52MS5Nb2RlbFN0YXRzEjMKDXB1bGxfcmVxdWVzdHMYFSABKAsyHC5qaWRva2EudjEuUHVsbFJlcXVlc3RUb3RhbHMSLgoKbWVyZ2VfZ2F0ZRgWIAEoCzIaLmppZG9rYS52MS5NZXJnZUdhdGVUb3RhbHMSJAoFY3ljbGUYFyABKAsyFS5qaWRva2EudjEuQ3ljbGVUaW1lcxIoCgd0b3VjaGVzGBggASgLMhcuamlkb2thLnYxLkh1bWFuVG91Y2hlcxIpCgdzdGV3YXJkGBkgASgLMhguamlkb2thLnYxLlN0ZXdhcmRUb3RhbHMSDQoFc3RlcHMYGiADKAkSKQoHY29udGV4dBgbIAEoCzIYLmppZG9rYS52MS5Db250ZXh0VG9rZW5zQg8KDV9zdWNjZXNzX3JhdGVCFQoTX2Nvc3RfcGVyX21lcmdlZF9wciItCg1Db250ZXh0VG9rZW5zEg4KBnRva2VucxgBIAEoAxIMCgRydW5zGAIgASgFImwKCUpvYlRvdGFscxINCgV0b3RhbBgBIAEoBRIOCgZhY3RpdmUYAiABKAUSDwoHd2FpdGluZxgDIAEoBRIMCgRkb25lGAQgASgFEg4KBmZhaWxlZBgFIAEoBRIRCgljYW5jZWxsZWQYBiABKAUiUAoJUnVuVG90YWxzEg0KBXRvdGFsGAEgASgFEhEKCXN1Y2NlZWRlZBgCIAEoBRIOCgZmYWlsZWQYAyABKAUSEQoJY2FuY2VsbGVkGAQgASgFImMKDkR1cmF0aW9uU3ByZWFkEikKBm1lZGlhbhgBIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhImCgNwOTAYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24i3gIKCFN0YXRzRGF5EgsKA2RheRgBIAEoCRIMCgRqb2JzGAIgASgFEhEKCXN1Y2NlZWRlZBgDIAEoBRIOCgZmYWlsZWQYBCABKAUSEQoJY2FuY2VsbGVkGAUgASgFEg4KBm9wZW5lZBgGIAEoBRIOCgZtZXJnZWQYByABKAUSEAoIY29zdF91c2QYCCABKAESEAoIaGFzX2Nvc3QYCSABKAgSDgoGdG9rZW5zGAogASgDEhQKDGNvc3RfdW5rbm93bhgLIAEoBRIPCgd0b3VjaGVzGAwgASgFEi0KBXN0ZXBzGA0gAygLMh4uamlkb2thLnYxLlN0YXRzRGF5LlN0ZXBzRW50cnkSKQoHY29udGV4dBgOIAEoCzIYLmppZG9rYS52MS5Db250ZXh0VG9rZW5zGiwKClN0ZXBzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASJbChFQdWxsUmVxdWVzdFRvdGFscxIOCgZvcGVuZWQYASABKAUSDgoGbWVyZ2VkGAIgASgFEhcKCm1lcmdlX3JhdGUYAyABKAFIAIgBAUINCgtfbWVyZ2VfcmF0ZSLaAQoPTWVyZ2VHYXRlVG90YWxzEhEKCWV2YWx1YXRlZBgBIAEoBRIQCghhcHByb3ZlZBgCIAEoBRITCgthdXRvX21lcmdlZBgDIAEoBRITCgtoZWxkX3BvbGljeRgEIAEoBRIVCg1oZWxkX3RyaXB3aXJlGAUgASgFEhAKCGxvd19yaXNrGAYgASgFEhMKC21lZGl1bV9yaXNrGAcgASgFEhEKCWhpZ2hfcmlzaxgIIAEoBRInCglhZ3JlZW1lbnQYCSABKAsyFC5qaWRva2EudjEuQWdyZWVtZW50IkIKCUFncmVlbWVudBIOCgZhZ3JlZWQYASABKAUSEQoJdG9vX2xvb3NlGAIgASgFEhIKCnRvb19zdHJpY3QYAyABKAUi8QEKCkN5Y2xlVGltZXMSDgoGbWVyZ2VkGAEgASgFEhAKCHJldmlld2VkGAIgASgFEisKCHRvX21lcmdlGAMgASgLMhkuamlkb2thLnYxLkR1cmF0aW9uU3ByZWFkEjIKD3RvX3B1bGxfcmVxdWVzdBgEIAEoCzIZLmppZG9rYS52MS5EdXJhdGlvblNwcmVhZBIsCgl0b19yZXZpZXcYBSABKAsyGS5qaWRva2EudjEuRHVyYXRpb25TcHJlYWQSMgoPcmV2aWV3X3RvX21lcmdlGAYgASgLMhkuamlkb2thLnYxLkR1cmF0aW9uU3ByZWFkInQKDEh1bWFuVG91Y2hlcxIPCgdyZXBsaWVzGAEgASgFEg4KBnJlcnVucxgCIAEoBRIPCgdyZXZpZXdzGAMgASgFEh0KEHBlcl9wdWxsX3JlcXVlc3QYBCABKAFIAIgBAUITChFfcGVyX3B1bGxfcmVxdWVzdCIxCg1TdGV3YXJkVG90YWxzEg8KB3JldHJpZXMYASABKAUSDwoHcmVzY3VlZBgCIAEoBSKKAgoKU3RhdHNHcm91cBIMCgRuYW1lGAEgASgJEiIKBGpvYnMYAiABKAsyFC5qaWRva2EudjEuSm9iVG90YWxzEisKCHJ1bl90aW1lGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEgwKBHJ1bnMYBCABKAUSDgoGdG9rZW5zGAUgASgDEhAKCGNvc3RfdXNkGAYgASgBEhAKCGhhc19jb3N0GAcgASgIEhQKDGNvc3RfdW5rbm93bhgIIAEoBRIcChRtZXJnZWRfcHVsbF9yZXF1ZXN0cxgJIAEoBRInCglhZ3JlZW1lbnQYCiABKAsyFC5qaWRva2EudjEuQWdyZWVtZW50It0BCgpNb250aFNwZW5kEg0KBW1vbnRoGAEgASgJEhAKCGNvc3RfdXNkGAIgASgBEhAKCGhhc19jb3N0GAMgASgIEg4KBnRva2VucxgEIAEoAxIMCgRydW5zGAUgASgFEhQKDGNvc3RfdW5rbm93bhgGIAEoBRIcChRtZXJnZWRfcHVsbF9yZXF1ZXN0cxgHIAEoBRIpChxjb3N0X3Blcl9tZXJnZWRfcHVsbF9yZXF1ZXN0GAggASgBSACIAQFCHwodX2Nvc3RfcGVyX21lcmdlZF9wdWxsX3JlcXVlc3QirAQKCk1vZGVsU3RhdHMSDAoEc3RlcBgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEgwKBHJ1bnMYBCABKAUSDQoFc3RlcHMYBSABKAUSDgoGcGFzc2VkGAYgASgFEg4KBmZhaWxlZBgHIAEoBRIRCgljYW5jZWxsZWQYCCABKAUSFgoJcGFzc19yYXRlGAkgASgBSACIAQESHAoUb3BlbmVkX3B1bGxfcmVxdWVzdHMYCiABKAUSHAoUbWVyZ2VkX3B1bGxfcmVxdWVzdHMYCyABKAUSFwoKbWVyZ2VfcmF0ZRgMIAEoAUgBiAEBEiwKCXN0ZXBfdGltZRgNIAEoCzIZLmppZG9rYS52MS5EdXJhdGlvblNwcmVhZBIOCgZ0b2tlbnMYDiABKAMSEAoIY29zdF91c2QYDyABKAESEAoIaGFzX2Nvc3QYECABKAgSHAoPbWVkaWFuX2Nvc3RfdXNkGBEgASgBSAKIAQESFAoMY29zdF91bmtub3duGBIgASgFEiUKGHRvdWNoZXNfcGVyX3B1bGxfcmVxdWVzdBgTIAEoAUgDiAEBEhgKC3Jld29ya19yYXRlGBQgASgBSASIAQFCDAoKX3Bhc3NfcmF0ZUINCgtfbWVyZ2VfcmF0ZUISChBfbWVkaWFuX2Nvc3RfdXNkQhsKGV90b3VjaGVzX3Blcl9wdWxsX3JlcXVlc3RCDgoMX3Jld29ya19yYXRlIlEKEEdldExlZGdlclJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi/QEKEUdldExlZGdlclJlc3BvbnNlEhwKFG1lcmdlZF9wdWxsX3JlcXVlc3RzGAEgASgFEhcKD2ZlZWRiYWNrX3JvdW5kcxgCIAEoARIaCg1odW1hbl9jb21taXRzGAMgASgBSACIAQESDgoGdG9rZW5zGAQgASgBEhUKCGNvc3RfdXNkGAUgASgBSAGIAQESKwojaHVtYW5fY29tbWl0c191bmtub3duX3B1bGxfcmVxdWVzdHMYBiABKAUSIgoaY29zdF91bmtub3duX3B1bGxfcmVxdWVzdHMYByABKAVCEAoOX2h1bWFuX2NvbW1pdHNCCwoJX2Nvc3RfdXNkIq4BChFMaXN0U2NvcmVzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhAKCHBpcGVsaW5lGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIpCgV1bnRpbBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbGltaXQYBSABKAUSDgoGb2Zmc2V0GAYgASgFIkgKEkxpc3RTY29yZXNSZXNwb25zZRIgCgZzY29yZXMYASADKAsyEC5qaWRva2EudjEuU2NvcmUSEAoIaGFzX21vcmUYAiABKAgisgEKBVNjb3JlEg4KBmpvYl9pZBgBIAEoCRIVCg1zY29yZXJfam9iX2lkGAIgASgJEhIKCnJlcG9zaXRvcnkYAyABKAkSEAoIcGlwZWxpbmUYBCABKAkSDQoFbW9kZWwYBSABKAkSDQoFc2NvcmUYBiABKAUSDwoHc3VtbWFyeRgHIAEoCRItCglzY29yZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wMpQCCg9JbnNpZ2h0c1NlcnZpY2USVAoIR2V0U3RhdHMSGi5qaWRva2EudjEuR2V0U3RhdHNSZXF1ZXN0Ghsuamlkb2thLnYxLkdldFN0YXRzUmVzcG9uc2UiD5ACAYi1GAKQtRgBmLUYAxJTCglHZXRMZWRnZXISGy5qaWRva2EudjEuR2V0TGVkZ2VyUmVxdWVzdBocLmppZG9rYS52MS5HZXRMZWRnZXJSZXNwb25zZSILkAIBiLUYApi1GAMSVgoKTGlzdFNjb3JlcxIcLmppZG9rYS52MS5MaXN0U2NvcmVzUmVxdWVzdBodLmppZG9rYS52MS5MaXN0U2NvcmVzUmVzcG9uc2UiC5ACAYi1GAKYtRgDQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_mcp]);
 
 /**
  * GetStatsRequest says how far back to look and where.
@@ -1222,6 +1222,162 @@ export const GetLedgerResponseSchema: GenMessage<GetLedgerResponse> = /*@__PURE_
   messageDesc(file_jidoka_v1_insights, 17);
 
 /**
+ * ListScoresRequest says which scores to list. An empty field matches every
+ * score.
+ *
+ * @generated from message jidoka.v1.ListScoresRequest
+ */
+export type ListScoresRequest = Message<"jidoka.v1.ListScoresRequest"> & {
+  /**
+   * repository keeps the scores of one repository, as "owner/name".
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * pipeline keeps the scores of the changes that one pipeline made.
+   *
+   * @generated from field: string pipeline = 2;
+   */
+  pipeline: string;
+
+  /**
+   * since keeps the scores given at or after it.
+   *
+   * @generated from field: google.protobuf.Timestamp since = 3;
+   */
+  since?: Timestamp | undefined;
+
+  /**
+   * until keeps the scores given before it.
+   *
+   * @generated from field: google.protobuf.Timestamp until = 4;
+   */
+  until?: Timestamp | undefined;
+
+  /**
+   * limit is the page size. It is from 1 to 200, and 200 when it is 0.
+   *
+   * @generated from field: int32 limit = 5;
+   */
+  limit: number;
+
+  /**
+   * offset is how many matching scores to skip.
+   *
+   * @generated from field: int32 offset = 6;
+   */
+  offset: number;
+};
+
+/**
+ * Describes the message jidoka.v1.ListScoresRequest.
+ * Use `create(ListScoresRequestSchema)` to create a new message.
+ */
+export const ListScoresRequestSchema: GenMessage<ListScoresRequest> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_insights, 18);
+
+/**
+ * ListScoresResponse is one page of scores.
+ *
+ * @generated from message jidoka.v1.ListScoresResponse
+ */
+export type ListScoresResponse = Message<"jidoka.v1.ListScoresResponse"> & {
+  /**
+   * scores are the matching scores, the newest first.
+   *
+   * @generated from field: repeated jidoka.v1.Score scores = 1;
+   */
+  scores: Score[];
+
+  /**
+   * has_more is true when more matching scores follow this page.
+   *
+   * @generated from field: bool has_more = 2;
+   */
+  hasMore: boolean;
+};
+
+/**
+ * Describes the message jidoka.v1.ListScoresResponse.
+ * Use `create(ListScoresResponseSchema)` to create a new message.
+ */
+export const ListScoresResponseSchema: GenMessage<ListScoresResponse> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_insights, 19);
+
+/**
+ * Score is how good a merged change is, as a scorer job judged it.
+ *
+ * @generated from message jidoka.v1.Score
+ */
+export type Score = Message<"jidoka.v1.Score"> & {
+  /**
+   * job_id is the scored job, whose change merged.
+   *
+   * @generated from field: string job_id = 1;
+   */
+  jobId: string;
+
+  /**
+   * scorer_job_id is the job that gave the score.
+   *
+   * @generated from field: string scorer_job_id = 2;
+   */
+  scorerJobId: string;
+
+  /**
+   * repository is the scored job's repository.
+   *
+   * @generated from field: string repository = 3;
+   */
+  repository: string;
+
+  /**
+   * pipeline is the scored job's pipeline.
+   *
+   * @generated from field: string pipeline = 4;
+   */
+  pipeline: string;
+
+  /**
+   * model is the model that gave the score. It is empty when the agent
+   * definition leaves the model to its harness.
+   *
+   * @generated from field: string model = 5;
+   */
+  model: string;
+
+  /**
+   * score is from 1 to 5. A higher score is better.
+   *
+   * @generated from field: int32 score = 6;
+   */
+  score: number;
+
+  /**
+   * summary says why, in a sentence or two.
+   *
+   * @generated from field: string summary = 7;
+   */
+  summary: string;
+
+  /**
+   * scored_at is when the control plane got the score.
+   *
+   * @generated from field: google.protobuf.Timestamp scored_at = 8;
+   */
+  scoredAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message jidoka.v1.Score.
+ * Use `create(ScoreSchema)` to create a new message.
+ */
+export const ScoreSchema: GenMessage<Score> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_insights, 20);
+
+/**
  * InsightsService is what Jidoka did and what it cost: the figures the
  * dashboard charts.
  *
@@ -1249,6 +1405,17 @@ export const InsightsService: GenService<{
     methodKind: "unary";
     input: typeof GetLedgerRequestSchema;
     output: typeof GetLedgerResponseSchema;
+  },
+  /**
+   * ListScores lists the scores that scorer jobs gave merged changes, the newest
+   * first. It fails with INVALID_ARGUMENT for a limit or an offset out of range.
+   *
+   * @generated from rpc jidoka.v1.InsightsService.ListScores
+   */
+  listScores: {
+    methodKind: "unary";
+    input: typeof ListScoresRequestSchema;
+    output: typeof ListScoresResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_jidoka_v1_insights, 0);

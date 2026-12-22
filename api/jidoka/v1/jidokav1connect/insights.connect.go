@@ -39,6 +39,9 @@ const (
 	// InsightsServiceGetLedgerProcedure is the fully-qualified name of the InsightsService's GetLedger
 	// RPC.
 	InsightsServiceGetLedgerProcedure = "/jidoka.v1.InsightsService/GetLedger"
+	// InsightsServiceListScoresProcedure is the fully-qualified name of the InsightsService's
+	// ListScores RPC.
+	InsightsServiceListScoresProcedure = "/jidoka.v1.InsightsService/ListScores"
 )
 
 // InsightsServiceClient is a client for the jidoka.v1.InsightsService service.
@@ -49,6 +52,9 @@ type InsightsServiceClient interface {
 	// GetLedger averages what the pull requests merged since a time cost and how
 	// much help they needed. Jobs an automation started are left out.
 	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
+	// ListScores lists the scores that scorer jobs gave merged changes, the newest
+	// first. It fails with INVALID_ARGUMENT for a limit or an offset out of range.
+	ListScores(context.Context, *connect.Request[v1.ListScoresRequest]) (*connect.Response[v1.ListScoresResponse], error)
 }
 
 // NewInsightsServiceClient constructs a client for the jidoka.v1.InsightsService service. By
@@ -76,13 +82,21 @@ func NewInsightsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listScores: connect.NewClient[v1.ListScoresRequest, v1.ListScoresResponse](
+			httpClient,
+			baseURL+InsightsServiceListScoresProcedure,
+			connect.WithSchema(insightsServiceMethods.ByName("ListScores")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // insightsServiceClient implements InsightsServiceClient.
 type insightsServiceClient struct {
-	getStats  *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
-	getLedger *connect.Client[v1.GetLedgerRequest, v1.GetLedgerResponse]
+	getStats   *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
+	getLedger  *connect.Client[v1.GetLedgerRequest, v1.GetLedgerResponse]
+	listScores *connect.Client[v1.ListScoresRequest, v1.ListScoresResponse]
 }
 
 // GetStats calls jidoka.v1.InsightsService.GetStats.
@@ -95,6 +109,11 @@ func (c *insightsServiceClient) GetLedger(ctx context.Context, req *connect.Requ
 	return c.getLedger.CallUnary(ctx, req)
 }
 
+// ListScores calls jidoka.v1.InsightsService.ListScores.
+func (c *insightsServiceClient) ListScores(ctx context.Context, req *connect.Request[v1.ListScoresRequest]) (*connect.Response[v1.ListScoresResponse], error) {
+	return c.listScores.CallUnary(ctx, req)
+}
+
 // InsightsServiceHandler is an implementation of the jidoka.v1.InsightsService service.
 type InsightsServiceHandler interface {
 	// GetStats summarises the jobs created and the runs that ended in the last
@@ -103,6 +122,9 @@ type InsightsServiceHandler interface {
 	// GetLedger averages what the pull requests merged since a time cost and how
 	// much help they needed. Jobs an automation started are left out.
 	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
+	// ListScores lists the scores that scorer jobs gave merged changes, the newest
+	// first. It fails with INVALID_ARGUMENT for a limit or an offset out of range.
+	ListScores(context.Context, *connect.Request[v1.ListScoresRequest]) (*connect.Response[v1.ListScoresResponse], error)
 }
 
 // NewInsightsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -126,12 +148,21 @@ func NewInsightsServiceHandler(svc InsightsServiceHandler, opts ...connect.Handl
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	insightsServiceListScoresHandler := connect.NewUnaryHandler(
+		InsightsServiceListScoresProcedure,
+		svc.ListScores,
+		connect.WithSchema(insightsServiceMethods.ByName("ListScores")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/jidoka.v1.InsightsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InsightsServiceGetStatsProcedure:
 			insightsServiceGetStatsHandler.ServeHTTP(w, r)
 		case InsightsServiceGetLedgerProcedure:
 			insightsServiceGetLedgerHandler.ServeHTTP(w, r)
+		case InsightsServiceListScoresProcedure:
+			insightsServiceListScoresHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -147,4 +178,8 @@ func (UnimplementedInsightsServiceHandler) GetStats(context.Context, *connect.Re
 
 func (UnimplementedInsightsServiceHandler) GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.InsightsService.GetLedger is not implemented"))
+}
+
+func (UnimplementedInsightsServiceHandler) ListScores(context.Context, *connect.Request[v1.ListScoresRequest]) (*connect.Response[v1.ListScoresResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.InsightsService.ListScores is not implemented"))
 }

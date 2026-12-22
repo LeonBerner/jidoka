@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
@@ -129,6 +130,7 @@ inputs:
     default: staging
 on_merge:
   pipeline: deploy
+  sample: 0.2
 steps:
   - name: build
     run: echo build
@@ -171,6 +173,10 @@ on_merge: null
 		t.Fatalf("single.OnMerge = %+v", single.OnMerge)
 	}
 
+	if sample := single.OnMerge[0].Sample; sample == nil || *sample != 0.2 {
+		t.Fatalf("single.OnMerge[0].Sample = %v, want 0.2", sample)
+	}
+
 	multi := loaded.Pipelines["multi"]
 	if len(multi.OnMerge) != 3 {
 		t.Fatalf("multi.OnMerge len = %d, want 3", len(multi.OnMerge))
@@ -181,7 +187,7 @@ on_merge: null
 	if multi.OnMerge[1].Pipeline != "deploy" || !maps.Equal(multi.OnMerge[1].Vars, map[string]string{"environment": "production", "region": "eu-west-1"}) {
 		t.Fatalf("multi.OnMerge[1] = %+v", multi.OnMerge[1])
 	}
-	if multi.OnMerge[2].Pipeline != "notify" || len(multi.OnMerge[2].Vars) != 0 {
+	if multi.OnMerge[2].Pipeline != "notify" || len(multi.OnMerge[2].Vars) != 0 || multi.OnMerge[2].Sample != nil {
 		t.Fatalf("multi.OnMerge[2] = %+v", multi.OnMerge[2])
 	}
 
@@ -192,7 +198,7 @@ on_merge: null
 	}
 
 	inherited := loaded.Pipelines["child-inherit"]
-	if len(inherited.OnMerge) != 1 || inherited.OnMerge[0].Pipeline != "deploy" {
+	if len(inherited.OnMerge) != 1 || inherited.OnMerge[0].Pipeline != "deploy" || inherited.OnMerge[0].Sample == nil || *inherited.OnMerge[0].Sample != 0.2 {
 		t.Fatalf("child-inherit.OnMerge = %+v", inherited.OnMerge)
 	}
 
@@ -206,6 +212,43 @@ on_merge: null
 	}
 	if got := loaded.Pipelines["child-clear-null"].OnMerge; len(got) != 0 {
 		t.Fatalf("child-clear-null.OnMerge = %+v, want empty", got)
+	}
+}
+
+func TestASampleStartsItsShareOfJobsAndAlwaysTheSameOnes(t *testing.T) {
+	rate := func(value float64) *float64 { return &value }
+	const jobs = 10_000
+	started := map[string]int{}
+	for i := range jobs {
+		id := fmt.Sprintf("j_%d", i)
+		if !(TriggerSpec{Pipeline: "score"}).Samples(id) || !(TriggerSpec{Pipeline: "score", Sample: rate(1)}).Samples(id) {
+			t.Fatalf("job %s does not start an entry with no sample, or with sample 1", id)
+		}
+		if (TriggerSpec{Pipeline: "score", Sample: rate(0)}).Samples(id) {
+			t.Fatalf("job %s starts an entry with sample 0", id)
+		}
+		fifth := TriggerSpec{Pipeline: "score", Sample: rate(0.2)}.Samples(id)
+		if fifth != (TriggerSpec{Pipeline: "score", Sample: rate(0.2), Vars: map[string]string{"a": "b"}}).Samples(id) {
+			t.Fatalf("job %s got two answers from one pipeline and rate", id)
+		}
+		if fifth && !(TriggerSpec{Pipeline: "score", Sample: rate(0.5)}).Samples(id) {
+			t.Fatalf("job %s starts at 0.2 and not at 0.5", id)
+		}
+		other := TriggerSpec{Pipeline: "audit", Sample: rate(0.2)}.Samples(id)
+		if fifth {
+			started["score"]++
+		}
+		if other {
+			started["audit"]++
+		}
+		if fifth && other {
+			started["both"]++
+		}
+	}
+	for name, want := range map[string]int{"score": jobs / 5, "audit": jobs / 5, "both": jobs / 25} {
+		if got := started[name]; got < want*8/10 || got > want*12/10 {
+			t.Errorf("%s started %d of %d jobs, want about %d", name, got, jobs, want)
+		}
 	}
 }
 

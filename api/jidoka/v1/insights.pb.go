@@ -1916,6 +1916,263 @@ func (x *GetLedgerResponse) GetCostUnknownPullRequests() int32 {
 	return 0
 }
 
+// ListScoresRequest says which scores to list. An empty field matches every
+// score.
+type ListScoresRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// repository keeps the scores of one repository, as "owner/name".
+	Repository string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	// pipeline keeps the scores of the changes that one pipeline made.
+	Pipeline string `protobuf:"bytes,2,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
+	// since keeps the scores given at or after it.
+	Since *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	// until keeps the scores given before it.
+	Until *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=until,proto3" json:"until,omitempty"`
+	// limit is the page size. It is from 1 to 200, and 200 when it is 0.
+	Limit int32 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	// offset is how many matching scores to skip.
+	Offset        int32 `protobuf:"varint,6,opt,name=offset,proto3" json:"offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListScoresRequest) Reset() {
+	*x = ListScoresRequest{}
+	mi := &file_jidoka_v1_insights_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListScoresRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListScoresRequest) ProtoMessage() {}
+
+func (x *ListScoresRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_insights_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListScoresRequest.ProtoReflect.Descriptor instead.
+func (*ListScoresRequest) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListScoresRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *ListScoresRequest) GetPipeline() string {
+	if x != nil {
+		return x.Pipeline
+	}
+	return ""
+}
+
+func (x *ListScoresRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *ListScoresRequest) GetUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Until
+	}
+	return nil
+}
+
+func (x *ListScoresRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListScoresRequest) GetOffset() int32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+// ListScoresResponse is one page of scores.
+type ListScoresResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// scores are the matching scores, the newest first.
+	Scores []*Score `protobuf:"bytes,1,rep,name=scores,proto3" json:"scores,omitempty"`
+	// has_more is true when more matching scores follow this page.
+	HasMore       bool `protobuf:"varint,2,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListScoresResponse) Reset() {
+	*x = ListScoresResponse{}
+	mi := &file_jidoka_v1_insights_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListScoresResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListScoresResponse) ProtoMessage() {}
+
+func (x *ListScoresResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_insights_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListScoresResponse.ProtoReflect.Descriptor instead.
+func (*ListScoresResponse) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListScoresResponse) GetScores() []*Score {
+	if x != nil {
+		return x.Scores
+	}
+	return nil
+}
+
+func (x *ListScoresResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+// Score is how good a merged change is, as a scorer job judged it.
+type Score struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// job_id is the scored job, whose change merged.
+	JobId string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	// scorer_job_id is the job that gave the score.
+	ScorerJobId string `protobuf:"bytes,2,opt,name=scorer_job_id,json=scorerJobId,proto3" json:"scorer_job_id,omitempty"`
+	// repository is the scored job's repository.
+	Repository string `protobuf:"bytes,3,opt,name=repository,proto3" json:"repository,omitempty"`
+	// pipeline is the scored job's pipeline.
+	Pipeline string `protobuf:"bytes,4,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
+	// model is the model that gave the score. It is empty when the agent
+	// definition leaves the model to its harness.
+	Model string `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
+	// score is from 1 to 5. A higher score is better.
+	Score int32 `protobuf:"varint,6,opt,name=score,proto3" json:"score,omitempty"`
+	// summary says why, in a sentence or two.
+	Summary string `protobuf:"bytes,7,opt,name=summary,proto3" json:"summary,omitempty"`
+	// scored_at is when the control plane got the score.
+	ScoredAt      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=scored_at,json=scoredAt,proto3" json:"scored_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Score) Reset() {
+	*x = Score{}
+	mi := &file_jidoka_v1_insights_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Score) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Score) ProtoMessage() {}
+
+func (x *Score) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_insights_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Score.ProtoReflect.Descriptor instead.
+func (*Score) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_insights_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *Score) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *Score) GetScorerJobId() string {
+	if x != nil {
+		return x.ScorerJobId
+	}
+	return ""
+}
+
+func (x *Score) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *Score) GetPipeline() string {
+	if x != nil {
+		return x.Pipeline
+	}
+	return ""
+}
+
+func (x *Score) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *Score) GetScore() int32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *Score) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *Score) GetScoredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ScoredAt
+	}
+	return nil
+}
+
 var File_jidoka_v1_insights_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_insights_proto_rawDesc = "" +
@@ -2111,10 +2368,35 @@ const file_jidoka_v1_insights_proto_rawDesc = "" +
 	"#human_commits_unknown_pull_requests\x18\x06 \x01(\x05R\x1fhumanCommitsUnknownPullRequests\x12;\n" +
 	"\x1acost_unknown_pull_requests\x18\a \x01(\x05R\x17costUnknownPullRequestsB\x10\n" +
 	"\x0e_human_commitsB\v\n" +
-	"\t_cost_usd2\xbc\x01\n" +
+	"\t_cost_usd\"\xe1\x01\n" +
+	"\x11ListScoresRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x1a\n" +
+	"\bpipeline\x18\x02 \x01(\tR\bpipeline\x120\n" +
+	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x120\n" +
+	"\x05until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\x05R\x05limit\x12\x16\n" +
+	"\x06offset\x18\x06 \x01(\x05R\x06offset\"Y\n" +
+	"\x12ListScoresResponse\x12(\n" +
+	"\x06scores\x18\x01 \x03(\v2\x10.jidoka.v1.ScoreR\x06scores\x12\x19\n" +
+	"\bhas_more\x18\x02 \x01(\bR\ahasMore\"\xfd\x01\n" +
+	"\x05Score\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\"\n" +
+	"\rscorer_job_id\x18\x02 \x01(\tR\vscorerJobId\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x03 \x01(\tR\n" +
+	"repository\x12\x1a\n" +
+	"\bpipeline\x18\x04 \x01(\tR\bpipeline\x12\x14\n" +
+	"\x05model\x18\x05 \x01(\tR\x05model\x12\x14\n" +
+	"\x05score\x18\x06 \x01(\x05R\x05score\x12\x18\n" +
+	"\asummary\x18\a \x01(\tR\asummary\x127\n" +
+	"\tscored_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bscoredAt2\x94\x02\n" +
 	"\x0fInsightsService\x12T\n" +
 	"\bGetStats\x12\x1a.jidoka.v1.GetStatsRequest\x1a\x1b.jidoka.v1.GetStatsResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x03\x90\x02\x01\x12S\n" +
-	"\tGetLedger\x12\x1b.jidoka.v1.GetLedgerRequest\x1a\x1c.jidoka.v1.GetLedgerResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\tGetLedger\x12\x1b.jidoka.v1.GetLedgerRequest\x1a\x1c.jidoka.v1.GetLedgerResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12V\n" +
+	"\n" +
+	"ListScores\x12\x1c.jidoka.v1.ListScoresRequest\x1a\x1d.jidoka.v1.ListScoresResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_insights_proto_rawDescOnce sync.Once
@@ -2128,7 +2410,7 @@ func file_jidoka_v1_insights_proto_rawDescGZIP() []byte {
 	return file_jidoka_v1_insights_proto_rawDescData
 }
 
-var file_jidoka_v1_insights_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_jidoka_v1_insights_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_jidoka_v1_insights_proto_goTypes = []any{
 	(*GetStatsRequest)(nil),       // 0: jidoka.v1.GetStatsRequest
 	(*GetStatsResponse)(nil),      // 1: jidoka.v1.GetStatsResponse
@@ -2148,9 +2430,12 @@ var file_jidoka_v1_insights_proto_goTypes = []any{
 	(*ModelStats)(nil),            // 15: jidoka.v1.ModelStats
 	(*GetLedgerRequest)(nil),      // 16: jidoka.v1.GetLedgerRequest
 	(*GetLedgerResponse)(nil),     // 17: jidoka.v1.GetLedgerResponse
-	nil,                           // 18: jidoka.v1.StatsDay.StepsEntry
-	(*durationpb.Duration)(nil),   // 19: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
+	(*ListScoresRequest)(nil),     // 18: jidoka.v1.ListScoresRequest
+	(*ListScoresResponse)(nil),    // 19: jidoka.v1.ListScoresResponse
+	(*Score)(nil),                 // 20: jidoka.v1.Score
+	nil,                           // 21: jidoka.v1.StatsDay.StepsEntry
+	(*durationpb.Duration)(nil),   // 22: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil), // 23: google.protobuf.Timestamp
 }
 var file_jidoka_v1_insights_proto_depIdxs = []int32{
 	3,  // 0: jidoka.v1.GetStatsResponse.jobs:type_name -> jidoka.v1.JobTotals
@@ -2170,9 +2455,9 @@ var file_jidoka_v1_insights_proto_depIdxs = []int32{
 	11, // 14: jidoka.v1.GetStatsResponse.touches:type_name -> jidoka.v1.HumanTouches
 	12, // 15: jidoka.v1.GetStatsResponse.steward:type_name -> jidoka.v1.StewardTotals
 	2,  // 16: jidoka.v1.GetStatsResponse.context:type_name -> jidoka.v1.ContextTokens
-	19, // 17: jidoka.v1.DurationSpread.median:type_name -> google.protobuf.Duration
-	19, // 18: jidoka.v1.DurationSpread.p90:type_name -> google.protobuf.Duration
-	18, // 19: jidoka.v1.StatsDay.steps:type_name -> jidoka.v1.StatsDay.StepsEntry
+	22, // 17: jidoka.v1.DurationSpread.median:type_name -> google.protobuf.Duration
+	22, // 18: jidoka.v1.DurationSpread.p90:type_name -> google.protobuf.Duration
+	21, // 19: jidoka.v1.StatsDay.steps:type_name -> jidoka.v1.StatsDay.StepsEntry
 	2,  // 20: jidoka.v1.StatsDay.context:type_name -> jidoka.v1.ContextTokens
 	9,  // 21: jidoka.v1.MergeGateTotals.agreement:type_name -> jidoka.v1.Agreement
 	5,  // 22: jidoka.v1.CycleTimes.to_merge:type_name -> jidoka.v1.DurationSpread
@@ -2180,19 +2465,25 @@ var file_jidoka_v1_insights_proto_depIdxs = []int32{
 	5,  // 24: jidoka.v1.CycleTimes.to_review:type_name -> jidoka.v1.DurationSpread
 	5,  // 25: jidoka.v1.CycleTimes.review_to_merge:type_name -> jidoka.v1.DurationSpread
 	3,  // 26: jidoka.v1.StatsGroup.jobs:type_name -> jidoka.v1.JobTotals
-	19, // 27: jidoka.v1.StatsGroup.run_time:type_name -> google.protobuf.Duration
+	22, // 27: jidoka.v1.StatsGroup.run_time:type_name -> google.protobuf.Duration
 	9,  // 28: jidoka.v1.StatsGroup.agreement:type_name -> jidoka.v1.Agreement
 	5,  // 29: jidoka.v1.ModelStats.step_time:type_name -> jidoka.v1.DurationSpread
-	20, // 30: jidoka.v1.GetLedgerRequest.since:type_name -> google.protobuf.Timestamp
-	0,  // 31: jidoka.v1.InsightsService.GetStats:input_type -> jidoka.v1.GetStatsRequest
-	16, // 32: jidoka.v1.InsightsService.GetLedger:input_type -> jidoka.v1.GetLedgerRequest
-	1,  // 33: jidoka.v1.InsightsService.GetStats:output_type -> jidoka.v1.GetStatsResponse
-	17, // 34: jidoka.v1.InsightsService.GetLedger:output_type -> jidoka.v1.GetLedgerResponse
-	33, // [33:35] is the sub-list for method output_type
-	31, // [31:33] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	23, // 30: jidoka.v1.GetLedgerRequest.since:type_name -> google.protobuf.Timestamp
+	23, // 31: jidoka.v1.ListScoresRequest.since:type_name -> google.protobuf.Timestamp
+	23, // 32: jidoka.v1.ListScoresRequest.until:type_name -> google.protobuf.Timestamp
+	20, // 33: jidoka.v1.ListScoresResponse.scores:type_name -> jidoka.v1.Score
+	23, // 34: jidoka.v1.Score.scored_at:type_name -> google.protobuf.Timestamp
+	0,  // 35: jidoka.v1.InsightsService.GetStats:input_type -> jidoka.v1.GetStatsRequest
+	16, // 36: jidoka.v1.InsightsService.GetLedger:input_type -> jidoka.v1.GetLedgerRequest
+	18, // 37: jidoka.v1.InsightsService.ListScores:input_type -> jidoka.v1.ListScoresRequest
+	1,  // 38: jidoka.v1.InsightsService.GetStats:output_type -> jidoka.v1.GetStatsResponse
+	17, // 39: jidoka.v1.InsightsService.GetLedger:output_type -> jidoka.v1.GetLedgerResponse
+	19, // 40: jidoka.v1.InsightsService.ListScores:output_type -> jidoka.v1.ListScoresResponse
+	38, // [38:41] is the sub-list for method output_type
+	35, // [35:38] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_insights_proto_init() }
@@ -2214,7 +2505,7 @@ func file_jidoka_v1_insights_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_insights_proto_rawDesc), len(file_jidoka_v1_insights_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

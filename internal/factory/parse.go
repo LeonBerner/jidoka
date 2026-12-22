@@ -14,15 +14,11 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-func parseDuration(field, value string) (time.Duration, error) {
+func parseTimeout(field, value string) (time.Duration, error) {
 	if value == "" {
 		return 0, nil
 	}
-	duration, err := time.ParseDuration(value)
-	if err != nil || duration <= 0 {
-		return 0, fmt.Errorf("%s must be a positive duration such as 30m, not %q", field, value)
-	}
-	return duration, nil
+	return config.ParseTimeout(field, value)
 }
 
 func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipeline, error) {
@@ -63,11 +59,11 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	if err := config.DecodeStrict(name, []byte(body), &settings); err != nil {
 		return rawPipeline{}, err
 	}
-	timeout, err := parseDuration("timeout", settings.Timeout)
+	timeout, err := parseTimeout("timeout", settings.Timeout)
 	if err != nil {
 		return rawPipeline{}, err
 	}
-	queueTimeout, err := parseDuration("queue_timeout", settings.QueueTimeout)
+	queueTimeout, err := parseTimeout("queue_timeout", settings.QueueTimeout)
 	if err != nil {
 		return rawPipeline{}, err
 	}
@@ -197,7 +193,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			if override != (harness.Override{}) {
 				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set harness, model, effort or advisor", step.Name)
 			}
-			gateTimeout, err := parseDuration("step "+step.Name+": gate.timeout", step.Gate.timeout)
+			gateTimeout, err := parseTimeout("step "+step.Name+": gate.timeout", step.Gate.timeout)
 			if err != nil {
 				return rawPipeline{}, err
 			}
@@ -246,11 +242,11 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 				return rawPipeline{}, fmt.Errorf("step %s: give it agent or run", step.Name)
 			}
 		}
-		stepTimeout, err := parseDuration("step "+step.Name+": timeout", step.Timeout)
+		stepTimeout, err := parseTimeout("step "+step.Name+": timeout", step.Timeout)
 		if err != nil {
 			return rawPipeline{}, err
 		}
-		idleTimeout, err := parseDuration("step "+step.Name+": idle_timeout", step.IdleTimeout)
+		idleTimeout, err := parseTimeout("step "+step.Name+": idle_timeout", step.IdleTimeout)
 		if err != nil {
 			return rawPipeline{}, err
 		}

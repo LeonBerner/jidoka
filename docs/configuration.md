@@ -148,8 +148,8 @@ github:
 | `server.database` | path or URL | `.jidoka/jobs.db` | A SQLite file, or a PostgreSQL URL that starts with `postgres://` or `postgresql://`. Back it up. See [Database](#database) |
 | `server.factory` | path | `factory` | The factory directory |
 | `server.default_pipeline` | pipeline name | `default` | The pipeline of a job that names none. It cannot declare required [pipeline inputs](pipelines.md#pipeline-inputs), which are inputs with no `default:` |
-| `server.run_timeout` | duration, more than zero | `60m` | The deadline of one run, when its pipeline sets none |
-| `server.queue_timeout` | duration, more than zero | no limit | How long one run can wait for a runner before its job fails, when its pipeline sets no `queue_timeout`. See [Pipelines](pipelines.md) |
+| `server.run_timeout` | duration, `1s` or more | `60m` | The deadline of one run, when its pipeline sets none |
+| `server.queue_timeout` | duration, `1s` or more | no limit | How long one run can wait for a runner before its job fails, when its pipeline sets no `queue_timeout`. See [Pipelines](pipelines.md) |
 | `server.retention_days` | days, `1` to `3650` | `30` | How long a finished run keeps its activity. See [Retention](#retention) |
 | `server.output_retention_days` | days, `1` to `3650` | `7` | How long a finished run keeps all of its output. See [Retention](#retention) |
 | `server.checkpoint_retention_days` | days, `1` to `3650` | `7` | How long Jidoka keeps the workspace checkpoints of jobs that ended or do not wait. See [Retention](#retention) |

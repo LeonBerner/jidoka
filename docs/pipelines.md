@@ -232,6 +232,15 @@ of the job merges.
      - pipeline: notify-release
    ```
 
+4. To start a pipeline on only a share of merges, give its entry a `sample`.
+   The value is a number from 0 to 1. This entry starts on about one merge in five.
+
+   ```yaml
+   on_merge:
+     pipeline: audit
+     sample: 0.2
+   ```
+
 [Triggers and `on_merge`](#triggers-and-on_merge) says what the linked job gets and when
 `on_merge` fires.
 
@@ -406,7 +415,7 @@ Output that is not the stream of Claude Code passes through unchanged.
 | `description` | One sentence on what a job on this pipeline does. Required | none |
 | `extends` | The name of a pipeline to inherit from. See [Extends](#extends) | none |
 | `timeout` | The longest time that all steps of a run take together, such as `60m` | none |
-| `queue_timeout` | How long a run can wait for a runner, a positive duration such as `4h`. It overrides `server.queue_timeout` in `config.yaml` | `server.queue_timeout`, else no limit |
+| `queue_timeout` | How long a run can wait for a runner, a duration such as `4h`. It overrides `server.queue_timeout` in `config.yaml` | `server.queue_timeout`, else no limit |
 | `runs_on` | The [labels](runners.md#target-hosts-with-labels) that a runner must have to take the jobs | any runner |
 | `isolation` | The least isolation that a runner must give to take the jobs: `none`, `process`, `container`, `gvisor` or `microvm`, weakest first. Any other value fails the load. [Isolation](sandbox.md#isolation-levels) says which runner gives which level | any runner |
 | `harness`, `model`, `effort`, `advisor` | The values for every agent in the pipeline. See [Overrides](#overrides) | the agent file |
@@ -526,7 +535,7 @@ Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
 | Field | Value |
 | --- | --- |
 | `message` | Required. A string that is not empty, valid UTF-8, with no NUL bytes and at most `1024` bytes. Jidoka trims it |
-| `timeout` | Optional. A positive Go duration, such as `24h` or `72h`. Without it, a job from the web app, the Run API, MCP, GitHub Issues or Linear waits until a person approves, denies or cancels it |
+| `timeout` | Optional. A Go duration of `1s` or more, such as `24h` or `72h`. Without it, a job from the web app, the Run API, MCP, GitHub Issues or Linear waits until a person approves, denies or cancels it |
 | `details` | Optional. One file name in `$JIDOKA_DIR` that matches `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, with no `/`, no `..` and no symlink |
 
 - `gate` cannot go with `run`, `agent` or `trigger` in one step.
@@ -549,7 +558,9 @@ Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
 - `trigger` cannot go with `run`, `agent` or `gate` in one step.
 - `from` cannot go with `pipeline` or `vars`, because each entry gives its own. `pipelines` and
   `max` need `from`.
-- `on_merge:` takes the same `pipeline` and `vars`, as one mapping or as a list.
+- `on_merge:` takes the same `pipeline` and `vars`, as one mapping or as a list. Each entry can
+  also have a `sample`, the share of merges that start the linked job, from 0 to 1. Without
+  `sample`, every merge starts it.
 
 ## Linked job entries
 
@@ -717,6 +728,7 @@ commit never picks them up. Each file must be a regular file of at most 64 KiB.
 | `assumptions.md` | The choices that the agent made with nobody to ask. The publish step adds the list to the pull request under **Assumptions** |
 | `route.json` | How an agent did its step. See [Route](#route). `jidoka pr open` adds it to the body of the pull request as a **Route** section. The runner reports it when the run ends, and the job page shows it on the **Route** tab of the agent steps of the run, without the screens. A file that breaks the rules, has another field, or names a playbook or principle that Jidoka does not ship shows in the body as not valid. The pull request still opens |
 | `review.json` | What a review step found: its `verdict`, a `summary` and its `findings`. The runner reads it after each step and reports each review when the run ends, for the [reviews of later runs](pr-steward.md#repeat-reviews) |
+| `score.json` | How good a merged change is: a `score`, a whole number from 1 to 5, and a short `summary`. The control plane keeps it when `on_merge` started the job. The change that it scores, and that job, stay as they are. A file that is not valid gives no score, and the job goes on |
 | `first-review.json` | The review that `scripts/revise.sh` set aside, with what the reviser did about each finding |
 | `screenshots/` | The PNG screenshots that `route.json` lists, named like `jobs-board-light.png`. At most 10 screens, and 5 MiB a file. See [Screenshots](#screenshots) |
 | `lessons-groups.json` | The groups of a [lessons pass](lessons.md): a JSON array. Each entry has the `lesson` it adds to, or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence`, and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
@@ -776,13 +788,14 @@ and the passing checks lose theirs first.
 
 ## Shipped pipelines
 
-`jidoka init` installs three pipelines:
+`jidoka init` installs four pipelines:
 
 | Pipeline | Steps |
 | --- | --- |
 | `default` | `checkout`, `implement`, `check`, `publish`, `merge-gate` and `merge`. The last two run in its [merge gate run](merging.md#merge-gate). Its `check` step runs the [repository checks](merging.md#repository-checks). A job that names no pipeline uses it |
 | `formal-verify` | Adds a `verify` step before `merge` that runs the [formal checks](merging.md#formal-checks) of the repository |
 | `lessons` | The [lessons pass](lessons.md). It runs only when an automation starts it |
+| `score` | `checkout` and `score`. It [scores a merged change](factory.md#score-merged-changes). It runs only when a pipeline names it under `on_merge` |
 
 The factory carries these shipped files for the pipelines:
 
@@ -833,6 +846,9 @@ A run has three timeouts:
 
 An agent prints a line for each message and action, so only one tool call that takes that long
 stays quiet. Give such a step a longer `idle_timeout`.
+
+Each of these timeouts, and the `timeout` of a step or a gate, must be `1s` or more. The factory
+does not load with a shorter one.
 
 A step that hits a timeout gets SIGTERM and five seconds to exit cleanly, then Jidoka kills it.
 Jidoka keeps the usage that a harness reported before then. A harness that reports its cost only
@@ -971,6 +987,11 @@ fire in these cases:
 - the pull request closes without a merge
 - the job never opened a pull request
 - the parent job was `cancelled`
+- the entry has a `sample`, and the sample leaves the parent job out
+
+The choice of a `sample` depends only on the ID of the parent job, the name of the target pipeline
+and the rate. The same job therefore always gets the same choice, also after a retry or a reload of
+the factory. Two entries with the same pipeline and the same `sample` start for the same jobs.
 
 The parent's job page lists its children and the jobs that they started. Each row has the pipeline
 or repository, the state, the pull request and a link. The child's job page links back to its

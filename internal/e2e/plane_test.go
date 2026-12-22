@@ -27,6 +27,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 )
 
 const apiReplicasEnv = "JIDOKA_E2E_API_REPLICAS"
@@ -89,7 +90,7 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	// process's connection can hold the port for a moment while the process is down. The
 	// start tries again for a while before it gives up.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Lessons: lessonstore.New(db)}, loaded, "test", log)
+		server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Lessons: lessonstore.New(db), Scores: scorestore.New(db)}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}

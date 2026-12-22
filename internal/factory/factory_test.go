@@ -135,10 +135,10 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		{"empty run", "give it agent or run", func(files map[string]string) {
 			files["pipelines/default.yaml"] = steps("  - name: build\n    run: \" \"\n")
 		}},
-		{"bad timeout", "positive duration", func(files map[string]string) {
+		{"bad timeout", "must be a duration of 1s or more", func(files map[string]string) {
 			files["pipelines/default.yaml"] = "timeout: soon\n" + steps("  - name: b\n    run: \"true\"\n")
 		}},
-		{"bad queue timeout", "queue_timeout must be a positive duration", func(files map[string]string) {
+		{"bad queue timeout", "queue_timeout must be a duration of 1s or more", func(files map[string]string) {
 			files["pipelines/default.yaml"] = "queue_timeout: -1m\n" + steps("  - name: b\n    run: \"true\"\n")
 		}},
 		{"agent and run", "agent or run, not both", func(files map[string]string) {

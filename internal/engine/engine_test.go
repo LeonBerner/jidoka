@@ -484,7 +484,7 @@ func TestReportRows(t *testing.T) {
 				t.Fatalf("PR = %d", got.PRNumber)
 			}
 			merged := test.pr != nil && test.pr.Merged
-			figures, err := insights.New(e.Store, e.Runs).JobFigures(t.Context(), job.ID)
+			figures, err := insights.New(e.Store, e.Runs, nil).JobFigures(t.Context(), job.ID)
 			if err != nil || figures.Merged != merged || (got.PRState == jobs.PRMerged) != merged {
 				t.Fatalf("merged = %v, pr state = %q, err = %v, want merged %v", figures.Merged, got.PRState, err, merged)
 			}
