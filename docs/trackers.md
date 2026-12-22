@@ -83,7 +83,7 @@ before each step of a local runner, and before it merges. A job stops when that 
 
 Jidoka writes to the tracker from the control plane. The agent gets no access to the tracker.
 
-- **Approval gate.** When a job pauses at a [`gate:` step](pipelines.md#pause-a-job-for-approval), Jidoka
+- **Approval gate.** When a job pauses at a [`gate:` step](gates.md#pause-a-job-for-approval), Jidoka
   posts one comment with the gate's static `message`. When `server.public_url` is set, the comment
   links to the job, so that someone can answer the gate there. Jidoka never posts the gate's
   `details`.

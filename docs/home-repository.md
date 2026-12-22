@@ -238,17 +238,17 @@ The job in [Start work in the home](#start-work-in-the-home) goes through these 
 - **`plan.md`** is a short account of the jobs, the repositories that need no change, and the ones
   that the agent could not read.
 - **It waits at a gate**, and starts the linked jobs once a person approves. A
-  [trigger step with `from`](pipelines.md#linked-jobs-from-a-file) starts them. Each has its own
+  [trigger step with `from`](linked-jobs.md#linked-jobs-from-a-file) starts them. Each has its own
   branch, pull request, checks, merge gate and PR Steward. The plan's job opens no pull request of
   its own.
 
 Each pull request says `Part of acme/home#12`, so no single one closes the issue. The last merge
 posts a comment on the issue that lists them all
-([Work across repositories](pipelines.md#work-across-repositories-as-one-piece-of-work)).
+([Work across repositories](linked-jobs.md#work-across-repositories-as-one-piece-of-work)).
 
 The plan can start jobs only in the home and its projects. It can use only the pipelines that its
 trigger step lists, `default` in the recipe. It can start at most 10 jobs. A plan that breaks any of
-these rules starts nothing ([Linked jobs from a file](pipelines.md#linked-jobs-from-a-file)). To let
+these rules starts nothing ([Linked jobs from a file](linked-jobs.md#linked-jobs-from-a-file)). To let
 an entry ask for another pipeline, add the pipeline to `pipelines:` in the recipe.
 
 ### The other linked jobs of the same work
@@ -275,7 +275,7 @@ projects.
 Jidoka makes the list as each run starts, so a fix run or a rerun sees branches that did not exist
 on the first run. To test against another job's change, start the job that needs it when that
 change's pull request opens, with `on_pr`. Its pull request then
-[merges only after](pipelines.md#the-merge-waits-for-the-job-above-it) that change merged.
+[merges only after](linked-jobs.md#the-merge-waits-for-the-job-above-it) that change merged.
 
 A sibling's branch is another agent's work, not reviewed yet. Running it is like running the job's
 own change: inside the run's isolation, with nothing more than the run already has. Its text is data

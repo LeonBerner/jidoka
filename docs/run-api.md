@@ -686,7 +686,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | --- | --- |
 | `JOB_STATE_QUEUED` | Waiting for a runner |
 | `JOB_STATE_RUNNING` | A runner holds it |
-| `JOB_STATE_WAITING` | Paused at a human [approval gate](pipelines.md#pause-a-job-for-approval). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
+| `JOB_STATE_WAITING` | Paused at a human [approval gate](gates.md#pause-a-job-for-approval). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
 | `JOB_STATE_PR_READY` | It opened a pull request that is not merged yet. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person must |
 | `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed. `pullRequest.mergedBy` says who merged it, as [Who merged a pull request](#who-merged-a-pull-request) says |
 | `JOB_STATE_FAILED` | It could not finish |
@@ -702,7 +702,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `api` | A call with a token, such as `curl` |
 | `mcp` | A bot that calls the [MCP endpoint](mcp.md) |
 | `schedule` | An automation |
-| `trigger` | A [`trigger:` step or `on_merge`](pipelines.md#triggers-and-on_merge) that started a child job |
+| `trigger` | A [`trigger:` step or `on_merge`](linked-jobs.md#triggers-and-on_merge) that started a child job |
 | `github`, `linear` | An issue tracker, such as [GitHub Issues](github-issues.md) or [Linear](linear.md) |
 
 ## How it works

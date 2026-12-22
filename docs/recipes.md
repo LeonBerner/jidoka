@@ -140,7 +140,7 @@ can take its jobs. The pipeline runs these steps, in this order:
 
 `staged-deploy` declares only an optional `environment` input, with `default: staging`. For this
 reason you can also run it alone, from New job, the [run API](run-api.md) or an automation.
-[Triggers and `on_merge`](pipelines.md#triggers-and-on_merge) gives the rules.
+[Triggers and `on_merge`](linked-jobs.md#triggers-and-on_merge) gives the rules.
 
 ### Release cut with inputs and a trigger
 
@@ -193,7 +193,7 @@ a [home repository](home-repository.md). The pipeline runs these steps, in this 
 - The `plan-across-repos` agent writes `jobs.json`, with one entry for each repository that the
   change touches.
 - The pipeline stops at a gate that shows each job with its whole prompt.
-- After a person approves, a [trigger step with `from`](pipelines.md#linked-jobs-from-a-file)
+- After a person approves, a [trigger step with `from`](linked-jobs.md#linked-jobs-from-a-file)
   starts the jobs as linked jobs.
 
 Each linked job runs `default` and opens its own pull request. The job of the plan opens none.
@@ -205,8 +205,8 @@ When the request is unclear, the plan starts nothing and writes its questions to
 Recipes reach the forge of the job only through `jidoka`, so they work on every forge that Jidoka
 supports. Use the same commands in your own scripts and agent prompts: `jidoka checkout`,
 `jidoka push`, `jidoka pr open --title T --body-file F` and `jidoka merge`.
-[Reaching the forge from a step](pipelines.md#commands-for-steps) describes each
-command. [What a step gets](pipelines.md#what-a-step-gets) lists the tokens and the variables,
+[Reaching the forge from a step](step-reference.md#commands-for-steps) describes each
+command. [What a step gets](step-reference.md#variables) lists the tokens and the variables,
 such as `JIDOKA_REPO`, `JIDOKA_FORGE_HOST`, `JIDOKA_FORGE_KIND` and `JIDOKA_FORGE_TOKEN`, and
 `JIDOKA_FORGE_API_URL` on [Forgejo](forgejo.md). On GitHub, `GH_TOKEN`, `GITHUB_TOKEN` and
 `GH_HOST` are set too, so steps that call `gh` keep working.

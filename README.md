@@ -113,13 +113,13 @@ Jobs start from these places:
 - a schedule
 - [GitHub Issues](docs/github-issues.md),
   [Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional) or [Linear](docs/linear.md)
-- a [`trigger:` or `on_merge:`](docs/pipelines.md#triggers-and-on_merge) step in another job's
+- a [`trigger:` or `on_merge:`](docs/linked-jobs.md#triggers-and-on_merge) step in another job's
   pipeline
 
 Each job works on its own branch, and the default pipeline opens one pull request. Steps run
 headless and never stop to ask a question. When an agent has to guess, it lists each guess under
 **Assumptions** in the pull request. To have a job wait for a person between steps, add a
-[`gate:` step](docs/pipelines.md#pause-a-job-for-approval) to its pipeline.
+[`gate:` step](docs/gates.md#pause-a-job-for-approval) to its pipeline.
 
 ### Control a job
 
@@ -203,7 +203,9 @@ workflows and the live updates can run as separate processes from one binary, wi
 | [Documentation](docs/README.md) | Every guide |
 | [Quick start](docs/quick-start.md) | Running a first job on your machine |
 | [Factory](docs/factory.md) | The factory's files, and how to check, reload and upgrade them |
-| [Pipelines](docs/pipelines.md) | Steps, gates, triggers, inputs and retries |
+| [Pipelines](docs/pipelines.md) | Steps, inputs, retries and timeouts |
+| [Gates](docs/gates.md) | Steps that pause a job until a person approves it |
+| [Linked jobs](docs/linked-jobs.md) | Jobs that start other jobs, such as a deploy after a merge |
 | [Recipes](docs/recipes.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |
 | [Merging](docs/merging.md) | The merge gate, merge policies, the push guard and repository checks |
 | [Runners](docs/runners.md) | Local runners, Docker (with optional gVisor) and Kubernetes |

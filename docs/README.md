@@ -36,7 +36,10 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | Page | Use it to |
 | --- | --- |
 | [Factory](factory.md) | Check, reload and upgrade the factory, and find each of its topics |
-| [Pipelines](pipelines.md) | Write pipelines: steps, retries, inputs, gates and triggers |
+| [Pipelines](pipelines.md) | Write pipelines: steps, inputs, retries and timeouts |
+| [Gates](gates.md) | Pause a job until a person approves it |
+| [Linked jobs](linked-jobs.md) | Start a job from another job, after a merge or in several repositories |
+| [Step reference](step-reference.md) | Look up the commands, variables and files that a step can use |
 | [Pipeline recipes](recipes.md) | Copy a pipeline for a review by a second model, deploys, inputs or observe mode |
 | [Agents and skills](agents-and-skills.md) | Write agents, give them skills, and choose a harness, a model and an effort |
 | [Automations](automations.md) | Start jobs on a schedule |

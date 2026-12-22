@@ -121,7 +121,7 @@ The same rule covers what a run reads in a home repository and its projects.
 
 ### Plans that start linked jobs
 
-A [trigger step with `from`](docs/pipelines.md#linked-jobs-from-a-file) starts the linked jobs in
+A [trigger step with `from`](docs/linked-jobs.md#linked-jobs-from-a-file) starts the linked jobs in
 a file that a step wrote. Jidoka limits them in these ways:
 
 - It starts them only in the job's own repository, and in the projects that name that repository
@@ -138,7 +138,7 @@ Jidoka does not ask about a job that acts for the operator, for a tracker such a
 an app in `allowed_apps`. For such a job, the projects of the home repository are the only limit
 on where its plan can start work.
 
-Text in an issue can steer a plan. Put a [gate](docs/pipelines.md#pause-a-job-for-approval) before
+Text in an issue can steer a plan. Put a [gate](docs/gates.md#pause-a-job-for-approval) before
 such a trigger, and name a project's home repository only where that is fine. The gate shows the
 jobs in the file as they stood when the run paused. If a step changes the file after the gate, none
 of those jobs start.

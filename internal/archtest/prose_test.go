@@ -18,7 +18,6 @@ var longPages = map[string]int{
 	"docs/development.md":     2815,
 	"docs/home-repository.md": 2696,
 	"docs/merging.md":         4564,
-	"docs/pipelines.md":       6634,
 	"docs/remote-access.md":   3058,
 	"docs/runner-protocol.md": 3483,
 	"docs/runners.md":         3185,
