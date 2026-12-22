@@ -25,12 +25,18 @@ export function readGroups(root) {
  * Reads each guide that docs/README.md publishes, and returns the pages of the site that show it.
  * Throws one error that names the file and the line of each problem.
  */
-export function readPages({ root, base, repository, splits }) {
+export function readPages({ root, base, repository, splits, mainGuides }) {
   const problems = findUnlisted(root);
   const guides = new Map();
-  for (const { file, id, summary } of readGroups(root).flatMap((group) => group.guides)) {
-    if (!existsSync(join(root, file))) problems.push(`${INDEX}: lists ${file}, which does not exist`);
-    else guides.set(file, { ...readGuide(root, file), id, address: `${base}${id}/`, summary });
+  for (const { label: group, guides: listed } of readGroups(root)) {
+    for (const { file, id, label, summary } of listed) {
+      if (!existsSync(join(root, file))) problems.push(`${INDEX}: lists ${file}, which does not exist`);
+      else guides.set(file, { ...readGuide(root, file), id, group, label, address: `${base}${id}/`, summary });
+    }
+    checkMainGuides(group, listed, mainGuides, problems);
+  }
+  for (const file of mainGuides) {
+    if (!guides.has(file)) problems.push(`site/src/docs/main-guides.js: names ${file}, which is not a guide on the site`);
   }
   for (const [file, starts] of Object.entries(splits)) {
     if (guides.has(file)) splitGuide(guides.get(file), starts, problems);
@@ -58,6 +64,11 @@ function readIndex(root) {
     }
   }
   return groups;
+}
+
+function checkMainGuides(group, listed, mainGuides, problems) {
+  const count = listed.filter(({ file }) => mainGuides.includes(file)).length;
+  if (count < 1 || count > 3) problems.push(`site/src/docs/main-guides.js: has ${count} guides of the group "${group}", not 1 to 3`);
 }
 
 /** The address of a guide under the base path, such as docs/pipelines for docs/pipelines.md. */
@@ -145,19 +156,26 @@ function renderPages(guide) {
     const { label, path, describe } = PARTS[part];
     const content = part === "guide" ? nodes : withoutOpening(nodes, label);
     const headings = content.flatMap((node) => elements(node, ...HEADINGS));
+    const shown = safe(content, guide.title);
     return {
       id: posix.join(guide.id, path).replace(/\/$/, ""),
       title: part === "guide" ? guide.title : `${guide.title}: ${label.toLowerCase()}`,
       description: describe?.(guide.title) ?? `${guide.summary}.`,
       file: guide.file,
       guide: guide.address,
+      address: guide.address + path,
+      part: part === "guide" ? "" : label,
+      group: guide.group,
+      label: guide.label,
+      summary: guide.summary,
       parts: parts.length === 1 ? [] : parts.map((other) => ({
         label: PARTS[other.part].label,
         href: guide.address + PARTS[other.part].path,
         current: other.part === part,
       })),
       headings: headings.map((node) => ({ depth: Number(node.tagName[1]), slug: node.properties.id, text: textOf(node) })),
-      html: hastToHtml(safe(content, guide.title)),
+      sections: readSections(shown),
+      html: hastToHtml(withLooks(shown)),
     };
   });
 }
@@ -170,6 +188,40 @@ function withoutOpening([first, ...rest], label) {
     for (const heading of elements(node, ...HEADINGS)) heading.tagName = `h${heading.tagName[1] - 1}`;
   }
   return rest;
+}
+
+function readSections(nodes) {
+  const sections = [{ heading: "", anchor: "_top", text: "" }];
+  for (const node of nodes) {
+    if (HEADINGS.includes(node.tagName)) sections.push({ heading: textOf(node), anchor: node.properties.id, text: "" });
+    else sections.at(-1).text += `${spacedTextOf(node)} `;
+  }
+  return sections
+    .map((section) => ({ ...section, text: section.text.replace(/\s+/g, " ").trim() }))
+    .filter(({ heading, text }) => heading || text);
+}
+
+function withLooks(nodes) {
+  return nodes.map((node) => {
+    if (!node.children) return node;
+    const shown = { ...node, children: withLooks(node.children) };
+    if (node.tagName === "table") return element("div", { className: ["table"], role: "group", ariaLabel: "Table", tabIndex: 0 }, [shown]);
+    if (["td", "th"].includes(node.tagName)) return { ...shown, children: shown.children.map(breakCode) };
+    if (isCaution(node)) return { ...shown, properties: { ...node.properties, className: ["caution"] } };
+    return shown;
+  });
+}
+
+function breakCode(node) {
+  if (node.tagName !== "code") return node.children ? { ...node, children: node.children.map(breakCode) } : node;
+  const text = textOf(node);
+  if (/^[\w.$-]+$/.test(text)) return { ...node, properties: { ...node.properties, className: ["name"] } };
+  const pieces = text.split(/(?<=[/:])(?=[^/:\s])/).flatMap((value) => [element("wbr", {}, []), { type: "text", value }]);
+  return { ...node, children: pieces.slice(1) };
+}
+
+function isCaution({ tagName, children: [first] }) {
+  return tagName === "p" && first?.tagName === "strong" && /^(Caution|Warning):$/.test(textOf(first));
 }
 
 /**
@@ -189,12 +241,12 @@ function safe(nodes, title) {
 }
 
 function diagram(source, title) {
-  return {
-    type: "element",
-    tagName: "div",
-    properties: { className: ["diagram"], role: "img", ariaLabel: `Diagram: ${title}`, tabIndex: 0 },
-    children: [{ type: "raw", value: drawDiagram(source) }],
-  };
+  const properties = { className: ["diagram"], role: "img", ariaLabel: `Diagram: ${title}`, tabIndex: 0 };
+  return element("div", properties, [{ type: "raw", value: drawDiagram(source) }]);
+}
+
+function element(tagName, properties, children) {
+  return { type: "element", tagName, properties, children };
 }
 
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
@@ -221,6 +273,14 @@ function parse(root, file) {
 function elements(node, ...names) {
   const below = (node.children ?? []).flatMap((child) => elements(child, ...names));
   return names.includes(node.tagName) ? [node, ...below] : below;
+}
+
+const BLOCKS = new Set(["p", "li", "tr", "td", "th", "pre", "blockquote"]);
+
+function spacedTextOf(node) {
+  if (node.type === "text") return node.value;
+  const text = (node.children ?? []).map(spacedTextOf).join("");
+  return BLOCKS.has(node.tagName) ? `${text} ` : text;
 }
 
 function textOf(node) {

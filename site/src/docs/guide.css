@@ -1,9 +1,18 @@
 /* The text of a guide. */
 .guide {
+  margin-top: var(--spacing-6);
   overflow-wrap: break-word;
 }
 
-.guide > :is(p, ul, ol) {
+.guide :where(p, ul, ol) {
+  margin-block: 0;
+}
+
+.guide p {
+  color: inherit;
+}
+
+.guide > :is(p, ul) {
   max-width: var(--size-measure);
 }
 
@@ -20,21 +29,82 @@
 
 .guide > h2 {
   margin-top: var(--spacing-12);
-  font-size: 1.75rem;
+  padding-top: var(--spacing-8);
+  border-top: 1px solid var(--color-border-strong);
+  font-size: var(--text-guide-task);
+  line-height: var(--text-guide-task--line-height);
 }
 
 .guide > h3 {
   margin-top: var(--spacing-10);
-  font-size: 1.3125rem;
-}
-
-.guide > :first-child {
-  margin-top: 0;
 }
 
 .guide > :is(h4, h5, h6) {
   margin-top: var(--spacing-8);
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
+}
+
+.guide > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.guide > ol {
+  padding: 0;
+  list-style-type: "";
+}
+
+.guide > ol > li {
+  position: relative;
+  min-height: var(--size-lamp);
+  padding: 3px 0 var(--spacing-6) var(--spacing-12);
+}
+
+.guide > ol > li:last-child {
+  padding-bottom: 0;
+}
+
+.guide > ol > li + li {
+  margin-top: 0;
+}
+
+.guide > ol > li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: var(--size-lamp);
+  height: var(--size-lamp);
+  place-items: center;
+  border-radius: var(--radius-lamp);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  content: counter(list-item);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.guide > ol > li:not(:last-child)::after {
+  position: absolute;
+  top: var(--size-lamp);
+  bottom: 0;
+  left: calc(var(--size-lamp) / 2 - 1px);
+  width: 2px;
+  background: var(--color-border-strong);
+  content: "";
+}
+
+.guide .caution {
+  max-width: none;
+  padding: var(--spacing-4) var(--spacing-5);
+  border-radius: var(--radius-element);
+  background: var(--status-attention-tint);
+}
+
+.guide .caution > strong:first-child {
+  color: var(--status-attention-fg);
 }
 
 .guide a {
@@ -77,23 +147,44 @@
   font-size: inherit;
 }
 
-.guide table {
-  display: block;
+.guide .table {
   overflow-x: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-container);
+  background: var(--color-background-surface);
+}
+
+.guide table {
+  width: 100%;
   border-spacing: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-base);
+  line-height: 1.45;
 }
 
 .guide :is(th, td) {
-  padding: var(--spacing-2) var(--spacing-6) var(--spacing-2) 0;
-  border-bottom: 1px solid var(--color-border-subtle);
+  min-width: 6rem;
+  padding: var(--spacing-3);
   overflow-wrap: normal;
   text-align: start;
   vertical-align: baseline;
 }
 
+.guide td {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.guide td:last-child {
+  min-width: 14rem;
+}
+
 .guide th {
+  background: var(--color-background-sunken);
+  color: var(--color-text-secondary);
   font-weight: var(--weight-medium);
+}
+
+.guide .name {
+  white-space: nowrap;
 }
 
 /* beautiful-mermaid names these variables in the SVG that it draws. */

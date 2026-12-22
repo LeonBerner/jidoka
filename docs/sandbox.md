@@ -149,8 +149,8 @@ write their cache.
 
 This works only on Linux, with a runner that runs as root.
 
-Warning: the runner kills every process that a step user runs. Name only users that nothing else
-on the machine uses.
+**Warning:** Name only users that nothing else on the machine uses. The runner kills every process that
+a step user runs.
 
 1. Create one OS user without privileges for each slot.
 2. Let each user pass through every directory above `data_directory`. Otherwise the runner refuses

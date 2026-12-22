@@ -1,0 +1,13 @@
+---
+import TableOfContents from "virtual:starlight/components/TableOfContents";
+
+const { toc } = Astro.locals.starlightRoute;
+---
+
+{
+  toc && (
+    <div class="on-this-page print:hidden">
+      <TableOfContents />
+    </div>
+  )
+}

@@ -20,20 +20,23 @@ export function docs() {
       ours("../styles/scale.css"),
       "@fontsource-variable/geist",
       "@fontsource-variable/geist-mono",
+      ours("../styles/page.css"),
       ours("./docs.css"),
     ],
     components: {
-      EditLink: component("EditLink"),
+      ContentPanel: component("ContentPanel"),
+      Footer: component("PageEnd"),
       Head: component("Head"),
-      LanguageSelect: component("Nothing"),
+      Header: "./src/components/Header.astro",
       MarkdownContent: component("MarkdownContent"),
+      PageFrame: component("PageFrame"),
+      PageSidebar: component("PageSidebar"),
       PageTitle: component("PageTitle"),
-      // #629 adds the search. The one of Starlight writes its results as HTML.
-      Search: component("Nothing"),
       Sidebar: component("Sidebar"),
+      SkipLink: component("SkipLink"),
       // The theme follows the system, and the site keeps nothing in the browser.
       ThemeProvider: component("Nothing"),
-      ThemeSelect: component("Nothing"),
+      TwoColumnContent: component("TwoColumnContent"),
     },
     routeMiddleware: "./src/docs/route.js",
     sidebar: readGroups(root).map(({ label, guides }) => ({
@@ -44,8 +47,7 @@ export function docs() {
 }
 
 const replacements = new Map([
-  // These two set a style attribute on each element, which the policy blocks.
-  ["user-components/Icon.astro", ours("../components/docs/Icon.astro")],
+  // This one sets a style attribute on each element, which the policy blocks.
   ["components-internals/TableOfContents/TableOfContentsList.astro", ours("../components/docs/TableOfContentsList.astro")],
   // This one writes the state of the sidebar to the storage of the browser.
   ["components-internals/SidebarPersistState", ours("./nothing.js")],

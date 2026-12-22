@@ -1,0 +1,16 @@
+export const mainGuides = [
+  "docs/quick-start.md",
+  "docs/docker.md",
+  "docs/runners.md",
+  "docs/github-app.md",
+  "docs/github-issues.md",
+  "docs/linear.md",
+  "docs/pipelines.md",
+  "docs/automations.md",
+  "docs/merging.md",
+  "docs/run-api.md",
+  "docs/mcp.md",
+  "ARCHITECTURE.md",
+  "SECURITY.md",
+  "GLOSSARY.md",
+];
