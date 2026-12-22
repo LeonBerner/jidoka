@@ -49,7 +49,10 @@ export function useTeam() {
       const regenerated = await regenerateInvite.mutateAsync({ id });
       setInviteLink({ url: regenerated.inviteUrl, invite: regenerated.invite });
     }),
-    revokeInvite: (id: string) => run(id, "revoke", () => revokeInvite.mutateAsync({ id })),
+    revokeInvite: (id: string) => run(id, "revoke", async () => {
+      await revokeInvite.mutateAsync({ id });
+      setInviteLink(current => (current?.invite?.id === id ? null : current));
+    }),
     linkAccount: (memberId: string, host: string, login: string, fail: (reason: string) => void) =>
       run(memberId, `link:${host}`, () => linkAccount.mutateAsync({ memberId, host, login }), fail),
     unlinkAccount: (memberId: string, host: string) => run(memberId, `unlink:${host}`, () => unlinkAccount.mutateAsync({ memberId, host })),

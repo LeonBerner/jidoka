@@ -150,7 +150,7 @@ func (f *Forge) assignableForCode(ctx context.Context, repo forge.RepoRef, accou
 }
 
 func (f *Forge) inTeam(ctx context.Context, team team, account forge.Account) (bool, error) {
-	members, err := list(ctx, f.client, fmt.Sprintf("/teams/%d/members", team.ID), nil, 0, isAccount(account))
+	members, err := list(ctx, f.client, fmt.Sprintf("/teams/%d/members", team.ID), nil, maxListPages, isAccount(account))
 	return slices.ContainsFunc(members, isAccount(account)), err
 }
 

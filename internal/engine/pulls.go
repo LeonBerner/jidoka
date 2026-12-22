@@ -273,7 +273,7 @@ func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runne
 	if err != nil {
 		return "", err
 	}
-	// A Watch is strings, a time and numbers, so it always encodes.
+	// A Watch is strings, times and numbers, so it always encodes.
 	body, _ := json.Marshal(ship.NewWatch(autoMerge, request, e.now()))
 	return string(body), nil
 }

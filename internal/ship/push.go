@@ -43,7 +43,8 @@ func (err *PushRejectedError) Error() string {
 
 // A push that is held or fails is an error, so the step and the job fail with
 // it. Push first saves the change as a patch against the base branch, so the
-// work survives the workspace.
+// work survives the workspace. When the job's branch moved during the run, Push
+// rebases the job's work once and pushes again.
 func Push(ctx context.Context, options PushOptions) error {
 	log := options.Log
 	if log == nil {
@@ -60,17 +61,38 @@ func Push(ctx context.Context, options PushOptions) error {
 			return err
 		}
 	}
+	rejected, moved := send(ctx, options, log)
+	if moved {
+		if err := rebaseOntoMoved(ctx, options, log); err != nil {
+			fmt.Fprintf(log, "jidoka: the job's work was not rebased: %v\n", err)
+		} else {
+			if options.Guard != nil {
+				if err := guard(ctx, options, log); err != nil {
+					return err
+				}
+			}
+			rejected, _ = send(ctx, options, log)
+		}
+	}
+	if rejected != nil {
+		keepPatch(ctx, options, log)
+		return rejected
+	}
+	return nil
+}
+
+// send returns nil when the forge took the push. moved says that it did not
+// because the branch has commits that the job does not have.
+func send(ctx context.Context, options PushOptions, log io.Writer) (rejected *PushRejectedError, moved bool) {
 	fmt.Fprintln(log, "▸ Push the branch")
 	stderr, err := options.Git(ctx, io.Discard, "push", "-u", "origin", "HEAD")
 	if stderr != "" {
 		fmt.Fprint(log, stderr)
 	}
 	if err != nil {
-		rejected := &PushRejectedError{Reason: pushReason(stderr, err)}
-		keepPatch(ctx, options, log)
-		return rejected
+		return &PushRejectedError{Reason: pushReason(stderr, err)}, branchMoved(stderr)
 	}
-	return nil
+	return nil, false
 }
 
 // A change the guard cannot check is not pushed either.

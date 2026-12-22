@@ -113,6 +113,12 @@ request can merge.
   It waits for the check until `StartGrace` ends, and then leaves the pull request open
   (`TestLookWaitsForARequiredCheckThatHasNotRunAndThenLeavesItOpen`). The rules apply on every
   forge, even when Jidoka's account may bypass them.
+- One check stays pending for at most `PendingLimit`, on every forge. Then `LookOnce` leaves the
+  pull request open and offers PR Steward no fix run. A failed check comes first
+  (`pending_test.go`).
+- `Watch.Pending` has one clock for each pending check, by name and link. A clock ends when its
+  check is not pending, is gone or has a new link. A clock holds the time of the first look, not an
+  age, so a look that finds nothing new does not change the watch.
 - `QuoteCheckOutput` masks before it cuts, so no part of a secret is left at the cut. It puts all
   that a check printed in one code fence that nothing in the output can close
   (`check_output_test.go`).
@@ -139,9 +145,15 @@ request can merge.
   push sends, not only the net change. A finding names a place and never the value of a secret.
 - The protected paths of the push guard and of the tripwire are two lists on purpose. One list
   holds what acts once it is pushed. The other holds what no merge gate can approve.
-- `Push` changes only commits that are on no branch of `origin`. In them it changes only the
-  message and the parents, before the guard reads them. It leaves a merge, a commit that someone
-  else made and a signed commit as they are.
+- `Push` changes only commits that are on no branch of `origin`, and the guard reads them after
+  each change. It leaves a merge, a commit that someone else made and a signed commit as they are.
+  To name the starter, it changes only the message and the parents.
+- When the job's branch moved, `Push` rebases these commits once (`rebase.go`) and pushes a second
+  time, never a third. It never forces a push. After a rebase that fails, `HEAD` and the files in
+  the workspace are as they were (`rebase_test.go`).
+- The fetch before a rebase also moves the base branch. Otherwise the guard takes the base
+  branch's commits for the job's change
+  (`TestTheGuardDoesNotTakeTheBaseBranchForTheJobsChange`).
 - No failure to name the starter stops a push or a pull request (`starter_test.go`).
 
 ### Comments

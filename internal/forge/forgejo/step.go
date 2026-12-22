@@ -112,7 +112,7 @@ func (s *Step) Comment(ctx context.Context, repo forge.RepoRef, number int, body
 // Forgejo allows two labels with one name, so EnsureLabel looks first.
 func (s *Step) EnsureLabel(ctx context.Context, repo forge.RepoRef, wanted forge.Label) error {
 	named := func(found label) bool { return found.Name == wanted.Name }
-	labels, err := list(ctx, s.client, repoPath(repo)+"/labels", nil, 0, named)
+	labels, err := list(ctx, s.client, repoPath(repo)+"/labels", nil, maxListPages, named)
 	if err != nil {
 		return err
 	}

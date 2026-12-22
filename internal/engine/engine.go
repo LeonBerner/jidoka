@@ -434,15 +434,13 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			ended.Handover = &jobs.Handover{Watch: watch, MergeGate: mergeGateOf(*handed)}
 		}
 	}
-	if runStatus == runs.Succeeded && loadedRun.Status == runs.Running {
-		if err := e.applyLessons(ctx, runFac, loadedJob, completion.LessonGroups); err != nil {
-			return err
-		}
-	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
 	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
+	}
+	if err == nil && moved && runStatus == runs.Succeeded {
+		e.landLessons(ctx, runFac, loadedJob, runID, completion.LessonGroups)
 	}
 	if err == nil && completion.Warm != "" {
 		e.logWarm(runID, completion.Warm)

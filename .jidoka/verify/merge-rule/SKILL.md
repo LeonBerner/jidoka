@@ -120,6 +120,7 @@ The hand-offs start 18 distinct watches, and the search runs each watch to a fix
 Between two looks, the search tries each change that a forge can show:
 
 - one or three minutes that pass
+- twelve hours that pass while a check is pending
 - a check that registers, passes or fails
 - each merge state
 - a person's push with or without its checks, or with a conflict, at any time, and so also while
@@ -135,9 +136,10 @@ Within a look, the search tries every answer to each call that the look makes:
 - a branch update, a conflict, a conflict after a person's push, or another refusal
 
 The search compares states with each wait reduced to the time since it started. It caps that time at
-`StartGrace`, the longest that any wait lasts. Branch updates stop at three, as `LookOnce` stops
+`StartGrace`, the longest that such a wait lasts. For a pending check it compares only whether the
+check has a clock, because one event passes all of `PendingLimit`. Branch updates stop at three, as `LookOnce` stops
 them. A person pushes twice at most, because a watch that names a head leaves the pull request
-open after one push. The search takes about 34,700 looks in under a tenth of a second.
+open after one push. The search takes about 35,400 looks in under a tenth of a second.
 
 ### The engine tests
 

@@ -33,6 +33,8 @@ type lessonsWorld struct {
 	store *lessonstore.Store
 	jobs  int
 	pass  int
+	// cut, when set, runs just before a pass completes.
+	cut func(pass jobstore.Job)
 }
 
 func newLessonsWorld(t *testing.T) *lessonsWorld {
@@ -112,6 +114,9 @@ func (w *lessonsWorld) run(t *testing.T, stated bool) (jobstore.Job, lessons.Inp
 	}
 	groups, _ := json.Marshal([]lessons.Group{group})
 	completion.LessonGroups = string(groups)
+	if w.cut != nil {
+		w.cut(pass)
+	}
 	if err := w.e.Complete(ctx, request.RunID, completion); err != nil {
 		t.Fatal(err)
 	}
@@ -178,6 +183,25 @@ func TestAPullRequestCommentInTheJobsLogIsNoReply(t *testing.T) {
 	}
 	if got := corrections(); got != 1 {
 		t.Fatalf("%d corrections from a reply, want 1", got)
+	}
+}
+
+func TestAPassCancelledBeforeItCompletesProposesNoLesson(t *testing.T) {
+	w := newLessonsWorld(t)
+	for range 3 {
+		w.merged(t, "owner/repo", "Wrap the error.", true)
+	}
+	w.cut = func(pass jobstore.Job) {
+		if _, err := w.e.Store.Cancel(t.Context(), pass.ID, "alice"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pass, _ := w.run(t, false)
+	if got := state(t, w.e, pass.ID); got != jobs.Cancelled {
+		t.Fatalf("the pass is %s, want cancelled", got)
+	}
+	if proposed := w.lessons(t, lessons.Proposed); len(proposed) != 0 {
+		t.Fatalf("a cancelled pass proposed %+v", proposed)
 	}
 }
 
