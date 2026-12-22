@@ -280,6 +280,7 @@ field has none.
 | `push_allowed_by` | `JIDOKA_PUSH_ALLOWED_BY` | Who allowed the push that was held. It goes only to the step in `resume_from_step` |
 | `issue` | `JIDOKA_ISSUE` | The issue that the job works on, as its pull request links it: `#12`, `owner/repo#12` or a tracker's identifier such as `ENG-123`. Absent when the job works on none |
 | `part_of` | `JIDOKA_PART_OF` | In the same forms, the issue that the job's work is a part of, and that its pull request must not close. See [Part of an issue](#part-of-an-issue) |
+| `job_url` | `JIDOKA_JOB_URL` | A link to the job in the web app. Absent for an eval job, and without a public URL |
 | `parent_job_url` | `JIDOKA_PARENT_JOB_URL` | A link to a linked job's parent in the web app. Absent without a parent or a public URL |
 | `started_by` | `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL`, `JIDOKA_STARTED_FROM` | The person who started the job: their `login` on the repository's forge, the forge's no-reply `email` for the account, and `from`, how they started it. Absent when no person did, when they have no linked account there, and for an eval job |
 | `warm` | | Asks the runner to start the run from a [warm workspace](#warm-workspaces) |

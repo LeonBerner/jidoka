@@ -174,6 +174,10 @@ func (m measuredForge) Parents(ctx context.Context, repo forge.RepoRef, sha stri
 	return timed(ctx, m.calls, m.service, "parents", func() ([]string, error) { return m.next.Parents(ctx, repo, sha) })
 }
 
+func (m measuredForge) MergedPRs(ctx context.Context, repo forge.RepoRef, commits []string) (map[string][]int, error) {
+	return timed(ctx, m.calls, m.service, "merged_prs", func() (map[string][]int, error) { return m.next.MergedPRs(ctx, repo, commits) })
+}
+
 func (m measuredForge) OnBase(ctx context.Context, repo forge.RepoRef, number int, sha string) (bool, error) {
 	return timed(ctx, m.calls, m.service, "on_base", func() (bool, error) { return m.next.OnBase(ctx, repo, number, sha) })
 }

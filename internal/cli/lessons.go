@@ -81,7 +81,7 @@ func newLessonsCommand(options *commandOptions) *cobra.Command {
 			starter := jobStarter()
 			url, err := ship.OpenPR(command.Context(), host, repo, forge.PRChange{
 				Head: branch, Base: os.Getenv("JIDOKA_BASE_BRANCH"), Title: lessons.Title(plan),
-				Body: ship.AddStarter(lessons.Body(plan), starter, os.Getenv("JIDOKA_JOB_ID")),
+				Body: ship.AddJob(lessons.Body(plan), starter, os.Getenv("JIDOKA_JOB_ID"), os.Getenv("JIDOKA_JOB_URL")),
 			}, recordedPR(), starter, options.stderr)
 			if err != nil {
 				return fmt.Errorf("open the pull request: %w", err)

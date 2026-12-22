@@ -281,6 +281,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if request.PartOf != "" {
 		environment = append(environment, "JIDOKA_PART_OF="+request.PartOf)
 	}
+	if request.JobURL != "" {
+		environment = append(environment, "JIDOKA_JOB_URL="+request.JobURL)
+	}
 	if request.ParentJobURL != "" {
 		environment = append(environment, "JIDOKA_PARENT_JOB_URL="+request.ParentJobURL)
 	}

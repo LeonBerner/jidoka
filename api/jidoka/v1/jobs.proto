@@ -45,6 +45,22 @@ service JobService {
     option (jidoka.v1.mcp_tool) = true;
   }
 
+  // FindJobsByCommit finds the jobs whose merged pull requests brought commits
+  // into a repository. With git blame, it answers which job a line of code came
+  // from. A merge commit, a squash and a rebase all lead back to their job.
+  //
+  // It fails with these codes:
+  //   - INVALID_ARGUMENT when the repository is not valid, when there is no
+  //     commit or more than 100, or when a commit is not a full SHA
+  //   - NOT_FOUND when the repository has no job that the caller can read
+  //   - UNAVAILABLE when the forge cannot be reached
+  rpc FindJobsByCommit(FindJobsByCommitRequest) returns (FindJobsByCommitResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
+    option (jidoka.v1.mcp_tool) = true;
+  }
+
   // CancelJob stops a job that did not end, or holds a pull request for
   // review. Its runner stops the work. It fails with NOT_FOUND when no job has
   // that ID, and with FAILED_PRECONDITION when the job ended already.
@@ -492,6 +508,67 @@ message GetJobResponse {
   // pull request open. It is empty
   // unless the pull request waits for a person.
   string hold = 12;
+}
+
+// FindJobsByCommitRequest names commits of one repository.
+message FindJobsByCommitRequest {
+  // repository is the repository of the commits, as "owner/name", or as
+  // "host/owner/name" on a forge other than GitHub.
+  string repository = 1;
+  // commits are the full SHAs of the commits, at most 100. They are commits as
+  // git blame names them on the branch that the pull requests merged into.
+  repeated string commits = 2;
+}
+
+// FindJobsByCommitResponse is the jobs that the commits came from.
+message FindJobsByCommitResponse {
+  // commits has each commit of the request once, in the order of the request.
+  repeated CommitJobs commits = 1;
+  // jobs has each job that a commit names once, oldest first.
+  repeated FoundJob jobs = 2;
+}
+
+// CommitJobs is the jobs that one commit came from.
+message CommitJobs {
+  string commit = 1;
+  // pull_requests are the merged pull requests of jobs that brought the commit
+  // in. There can be more than one, as when one pull request merged into the
+  // branch of another. It is empty when
+  // Jidoka found no job, which does not say who wrote the commit. The commit can
+  // be a direct push, or come from a pull request that no job opened or from a
+  // job that someone deleted. On Forgejo, the commit can also be too old to
+  // search for.
+  repeated JobPullRequest pull_requests = 2;
+}
+
+// JobPullRequest is a pull request that a job opened. The job can have a later
+// one, when it ran again.
+message JobPullRequest {
+  // job_id names a job in FindJobsByCommitResponse.jobs.
+  string job_id = 1;
+  int32 number = 2;
+  // url links to the pull request on the forge.
+  string url = 3;
+}
+
+// FoundJob is a job whose pull request brought a commit in, and why the job
+// ran. The commit can hold work of a person too, because people can push to a
+// job's pull request.
+message FoundJob {
+  Job job = 1;
+  // request is the text of the request that started the job, cut to 4096 bytes.
+  string request = 2;
+  // agents are the agents that the job's runs report, each once.
+  repeated AgentRef agents = 3;
+  // route is the last route that a run of the job reported. It is unset when no
+  // run reported one.
+  RunRoute route = 4;
+  // cost_usd is what every run's agents cost in US dollars. It is unset when no
+  // run reported a cost.
+  optional double cost_usd = 5;
+  // url links to the job in the web app. It is empty when the control plane has
+  // no public URL.
+  string url = 6;
 }
 
 // QueueWait is why a queued job has no runner yet.

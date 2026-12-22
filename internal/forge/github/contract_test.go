@@ -85,6 +85,13 @@ func (h *host) SetCommits(number int, commits ...forge.Commit) {
 	h.github.SetCommits(number, found...)
 }
 
+// Land names the pull request on each commit that it brought in, as GitHub does.
+func (h *host) Land(number int, landing forgetest.Landing) {
+	for _, sha := range landing.Brought {
+		h.github.SetCommitPRs(sha, fakegh.CommitPR{Repo: "owner/repo", Number: number, Merged: true})
+	}
+}
+
 func user(login string, bot bool) any {
 	if login == "" {
 		return nil

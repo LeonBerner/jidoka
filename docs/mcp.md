@@ -64,6 +64,7 @@ projects.
 | --- | --- | --- |
 | `list_jobs` | `read` | List jobs, newest first, filtered by `repository`, `source` and `states` |
 | `get_job` | `read` | Get a job with its history, its runs and their steps, and the jobs it started. Take run IDs from `runs` |
+| `find_jobs_by_commit` | `read` | Find the jobs whose merged pull requests brought `commits` into a `repository`, with the request, the agents, the route and the cost of each. Take the commits from `git blame`. See [Find the job behind a line](blame.md) |
 | `get_run_output` | `read` | Read a run's output as text, one page at a time. Pass `next_cursor` back as `after_cursor` to follow a run |
 | `get_stats` | `read` | Get throughput, pull request merge rate, cycle time and spend for the last `days` |
 | `list_automations` | `read` | List automations with their schedule, next due time and latest job |

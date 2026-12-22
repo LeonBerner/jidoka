@@ -379,6 +379,23 @@ func (f *Forge) Parents(_ context.Context, repo forge.RepoRef, sha string) ([]st
 	return nil, notFound("commit " + sha)
 }
 
+// MergedPRs finds a commit only by the MergeSHA of a merged pull request.
+func (f *Forge) MergedPRs(_ context.Context, repo forge.RepoRef, commits []string) (map[string][]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	found := map[string][]int{}
+	for key, pull := range f.pulls {
+		number, ok := strings.CutPrefix(key, repo.String()+"#")
+		if !ok || pull.PR.State != forge.PRMerged || !slices.Contains(commits, pull.MergeSHA) {
+			continue
+		}
+		parsed, _ := strconv.Atoi(number)
+		found[pull.MergeSHA] = append(found[pull.MergeSHA], parsed)
+		slices.Sort(found[pull.MergeSHA])
+	}
+	return found, nil
+}
+
 func (f *Forge) OnBase(_ context.Context, repo forge.RepoRef, number int, sha string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -27,15 +27,24 @@ func (s Starter) Known() bool {
 	return forge.ValidLogin(s.Login) && s.Email != "" && !strings.ContainsAny(s.Email, "<> \t\r\n\x00")
 }
 
-func AddStarter(body string, starter Starter, jobID string) string {
-	if !starter.Known() {
+// AddJob ends the body with the job, and with who started it when that is known.
+// The job is a link when Jidoka has a public URL.
+func AddJob(body string, starter Starter, jobID, link string) string {
+	if jobID == "" {
 		return body
 	}
-	line := "Started by @" + starter.Login
-	if starter.From != "" {
-		line += " " + starter.From
+	line := "Job " + jobID
+	if linkable(jobID, link) {
+		line = "Job [" + jobID + "](" + link + ")"
 	}
-	return appendSection(body, line+" · Job "+jobID+"\n")
+	if starter.Known() {
+		by := "Started by @" + starter.Login
+		if starter.From != "" {
+			by += " " + starter.From
+		}
+		line = by + " · " + line
+	}
+	return appendSection(body, line+"\n")
 }
 
 // creditStarter adds the starter as a co-author to the commits that the push

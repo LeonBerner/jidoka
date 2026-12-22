@@ -191,6 +191,58 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
 [Job states](#job-states) says what each `state` means, and [Job sources](#job-sources) says what
 each `source` means.
 
+## Find the jobs behind commits
+
+`jidoka.v1.JobService/FindJobsByCommit` finds the jobs whose merged pull requests brought commits
+into a repository. Send from 1 to 100 full commit SHAs. `git blame --porcelain` names the commit of
+each line, so the answer says which job a line came from.
+[`jidoka blame`](blame.md) does both steps.
+
+<!-- jidoka.v1.JobService/FindJobsByCommit request -->
+```json
+{
+  "repository": "owner/name",
+  "commits": ["9b8d0e8f4cda68fb2bba617dcd9176dd1245f120", "42044593c4adacb67c657284dbd9323fbe838716"]
+}
+```
+
+<!-- jidoka.v1.JobService/FindJobsByCommit response -->
+```json
+{
+  "commits": [
+    {
+      "commit": "9b8d0e8f4cda68fb2bba617dcd9176dd1245f120",
+      "pullRequests": [{"jobId": "j_cc205867de0efc0e", "number": 31, "url": "https://github.com/owner/name/pull/31"}]
+    },
+    {"commit": "42044593c4adacb67c657284dbd9323fbe838716"}
+  ],
+  "jobs": [
+    {
+      "job": {
+        "id": "j_cc205867de0efc0e",
+        "title": "Retry a failed upload",
+        "state": "JOB_STATE_DONE",
+        "repository": "owner/name",
+        "pipeline": "default",
+        "createdBy": "ana",
+        "createdAt": "2026-11-22T15:00:00Z"
+      },
+      "request": "Retry a failed upload three times before the job fails.",
+      "agents": [{"name": "implementer", "harness": "claude", "model": "opus"}],
+      "route": {"playbook": "bug-fix", "playbookTitle": "Bug fix", "reason": "The upload fails on a slow line."},
+      "costUsd": 1.92,
+      "url": "https://jidoka.example.com/#/jobs/j_cc205867de0efc0e"
+    }
+  ]
+}
+```
+
+A commit with no `pullRequests` came from no job that Jidoka knows. That does not say that a person
+wrote it. [Lines with no job](blame.md#lines-with-no-job) gives the reasons.
+
+The call fails with `not_found` when the repository has no job that the caller can read. It fails
+with `unavailable` when the forge does not answer.
+
 ## Read a run's output
 
 `jidoka.v1.RunService/ListRunEvents` returns what a run printed and did, up to 128 events at a

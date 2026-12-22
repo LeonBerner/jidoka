@@ -72,8 +72,8 @@ func TestAForgejoPullRequestNamesWhoStartedItsJob(t *testing.T) {
 func TestAPullRequestNamesNobodyWhenNoPersonStartedItsJob(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	job := s.waitForState(t, s.runOn(t, "ui-1", "owner/repo"), jobs.Done)
-	if body := s.github.PRBody(job.PRNumber); strings.Contains(body, "Started by") || len(s.github.Assignees(job.PRNumber)) != 0 {
-		t.Fatalf("body = %q, assignees = %q; want nobody", body, s.github.Assignees(job.PRNumber))
+	if body := s.github.PRBody(job.PRNumber); !strings.HasSuffix(body, "\n\nJob "+job.ID+"\n") || strings.Contains(body, "Started by") || len(s.github.Assignees(job.PRNumber)) != 0 {
+		t.Fatalf("body = %q, assignees = %q; want the job and nobody", body, s.github.Assignees(job.PRNumber))
 	}
 	wantCredit(t, s.remote, job.Branch(), "")
 }

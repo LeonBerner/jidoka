@@ -597,12 +597,7 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 	if report := run.Report; report != nil {
 		message.Report = &jidokav1.RunReport{Outcome: report.Outcome, Summary: report.Summary, FailedStep: report.FailedStep}
 	}
-	if route := run.Route; route != nil {
-		message.Route = &jidokav1.RunRoute{Playbook: route.Playbook, PlaybookTitle: route.PlaybookTitle, Reason: route.Reason, Checks: route.Checks, Invalid: route.Invalid}
-		for _, principle := range route.Principles {
-			message.Route.Principles = append(message.Route.Principles, &jidokav1.RoutePrinciple{Name: principle.Name, Title: principle.Title})
-		}
-	}
+	message.Route = routeMessage(run.Route)
 	for _, stage := range run.Stages {
 		message.Steps = append(message.Steps, &jidokav1.StepResult{
 			Name:          stage.Name,
@@ -618,6 +613,17 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 			ContextTokens: runnerv1.ContextTokens(stage.Agents),
 			Repeats:       toolRepeats(stage.Agents),
 		})
+	}
+	return message
+}
+
+func routeMessage(route *runnerv1.Route) *jidokav1.RunRoute {
+	if route == nil {
+		return nil
+	}
+	message := &jidokav1.RunRoute{Playbook: route.Playbook, PlaybookTitle: route.PlaybookTitle, Reason: route.Reason, Checks: route.Checks, Invalid: route.Invalid}
+	for _, principle := range route.Principles {
+		message.Principles = append(message.Principles, &jidokav1.RoutePrinciple{Name: principle.Name, Title: principle.Title})
 	}
 	return message
 }

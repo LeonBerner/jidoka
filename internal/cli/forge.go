@@ -338,10 +338,12 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			"Into a base that is not the default branch, the forge ignores a closing keyword. So an issue on the forge gets " +
 			"Part of #12 instead. When $JIDOKA_PART_OF names the issue that the job's work is one part of, the line is Part of " +
 			"acme/home#12. A closing keyword that the body puts before that issue becomes Part of too, so no single part closes it.\n\n" +
-			"When $JIDOKA_STARTED_BY names who started the job, a line says so, and the command assigns a pull request that it " +
-			"opens to them. When $JIDOKA_PARENT_JOB_URL links the job that started a linked job, the body's last line links it.\n\n" +
-			"An eval job is the only job that starts from a fixed commit ($JIDOKA_BASE_SHA). It gets neither screenshots nor " +
-			"a route, so a review or a merge gate that reads its pull request cannot tell which factory made the change.",
+			"A line then names the job, and links it when $JIDOKA_JOB_URL is set. When $JIDOKA_STARTED_BY names who started " +
+			"the job, the line says so too, and the command assigns a pull request that it opens to them. When " +
+			"$JIDOKA_PARENT_JOB_URL links the job that started a linked job, the body's last line links it.\n\n" +
+			"An eval job is the only job that starts from a fixed commit ($JIDOKA_BASE_SHA). It gets no screenshots, " +
+			"no route and no line that names the job, so a review or a merge gate that reads its pull request cannot tell " +
+			"which factory made the change.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			host, repo, err := stepForge("pr open")
@@ -355,8 +357,9 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			base := os.Getenv("JIDOKA_BASE_BRANCH")
 			body = ship.AddIssue(body, os.Getenv("JIDOKA_ISSUE"), base == "" || base == originDefaultBranch(command))
 			body = ship.AddPartOf(body, os.Getenv("JIDOKA_PART_OF"))
+			starter := jobStarter()
 			// Only an eval job starts from a fixed commit. Its pull request keeps the
-			// eval blind: nothing in it says how the agent worked.
+			// eval blind: nothing in it says how the agent worked, or which job it is.
 			if os.Getenv("JIDOKA_BASE_SHA") == "" {
 				control := os.Getenv("JIDOKA_DIR")
 				body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
@@ -367,9 +370,8 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 					URL:     func(commit, file string) string { return host.RawURL(repo, commit, file) },
 				})
 				body = ship.AddRoute(body, control)
+				body = ship.AddJob(body, starter, os.Getenv("JIDOKA_JOB_ID"), os.Getenv("JIDOKA_JOB_URL"))
 			}
-			starter := jobStarter()
-			body = ship.AddStarter(body, starter, os.Getenv("JIDOKA_JOB_ID"))
 			body = ship.AddParentJob(body, os.Getenv("JIDOKA_PARENT_JOB_ID"), os.Getenv("JIDOKA_PARENT_JOB_URL"))
 			branch, err := currentBranch(command)
 			if err != nil {

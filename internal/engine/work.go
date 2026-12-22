@@ -113,8 +113,11 @@ func (e *Engine) withLinks(ctx context.Context, request *runnerv1.RunRequest, jo
 		return err
 	}
 	request.Issue, request.PartOf = issue, partOf
+	if job.ReplayOf == "" {
+		request.JobURL = e.JobURL(job.ID)
+	}
 	if job.ParentJobID != "" {
-		request.ParentJobURL = e.jobURL(job.ParentJobID)
+		request.ParentJobURL = e.JobURL(job.ParentJobID)
 	}
 	return nil
 }

@@ -14,13 +14,24 @@ var ana = Starter{Login: "ana", Email: "5+ana@users.noreply.github.com", From: "
 
 const anasTrailer = "Co-authored-by: ana <5+ana@users.noreply.github.com>"
 
-func TestAddStarterEndsTheBodyWithWhoStartedTheJob(t *testing.T) {
-	if got, want := AddStarter("## Summary\n", ana, "j_1"), "## Summary\n\nStarted by @ana from the web app · Job j_1\n"; got != want {
-		t.Errorf("body = %q, want %q", got, want)
-	}
-	for _, nobody := range []Starter{{}, {Login: "ana"}, {Login: "ana", Email: "a@b>\nInjected: yes"}, {Login: "ana\nInjected: yes", Email: "a@b"}} {
-		if got := AddStarter("Body", nobody, "j_1"); got != "Body" {
-			t.Errorf("body for %+v = %q, want it unchanged", nobody, got)
+func TestAddJobEndsTheBodyWithTheJobAndWhoStartedIt(t *testing.T) {
+	const link = "https://jidoka.example.com/#/jobs/j_1"
+	for _, test := range []struct {
+		starter     Starter
+		jobID, link string
+		want        string
+	}{
+		{ana, "j_1", "", "Body\n\nStarted by @ana from the web app · Job j_1\n"},
+		{ana, "j_1", link, "Body\n\nStarted by @ana from the web app · Job [j_1](" + link + ")\n"},
+		{Starter{}, "j_1", link, "Body\n\nJob [j_1](" + link + ")\n"},
+		{Starter{Login: "ana"}, "j_1", "", "Body\n\nJob j_1\n"},
+		{Starter{Login: "ana", Email: "a@b>\nInjected: yes"}, "j_1", "", "Body\n\nJob j_1\n"},
+		{Starter{Login: "ana\nInjected: yes", Email: "a@b"}, "j_1", "", "Body\n\nJob j_1\n"},
+		{Starter{}, "j_1", "https://jidoka.example.com/) [x](y", "Body\n\nJob j_1\n"},
+		{ana, "", link, "Body\n"},
+	} {
+		if got := AddJob("Body\n", test.starter, test.jobID, test.link); got != test.want {
+			t.Errorf("AddJob for %+v, %q, %q = %q, want %q", test.starter, test.jobID, test.link, got, test.want)
 		}
 	}
 }

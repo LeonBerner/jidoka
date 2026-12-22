@@ -9,7 +9,7 @@ runners together.
 
 | Kind | Commands |
 | --- | --- |
-| Operator commands | `init`, `start`, `reload`, `eval`, `runner`, `token`, `invite`, `user`, `admin`, `factory`, `update` and `kubernetes` |
+| Operator commands | `init`, `start`, `reload`, `eval`, `blame`, `runner`, `token`, `invite`, `user`, `admin`, `factory`, `update` and `kubernetes` |
 | Commands that a step runs inside a run | `agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `check`, `verify`, `holdout` and `lessons` |
 | Hidden commands | the `inside` commands that a Docker or Kubernetes run uses inside its container |
 
@@ -43,9 +43,13 @@ runners together.
 - `jidoka factory check` loads a factory with `factory.LoadFor`, as `jidoka start` does. It opens
   no database, network or forge. When the factory does not load, it exits 1 with every problem
   (`factory_test.go`).
-- `jidoka reload` and `jidoka eval` reach the control plane through the generated Connect
-  clients, not hand-written requests. Both find the control plane and a token in the same way
+- `jidoka reload`, `jidoka eval` and `jidoka blame` reach the control plane through the generated Connect
+  clients, not hand-written requests. They find the control plane and a token in the same way
   (`dialControlPlane`).
+- `jidoka blame` runs git in the clone that holds the file, and the control plane needs no clone. It
+  fails when it cannot tell, such as in a shallow clone. It never prints "no job found" then
+  (`TestBlameNeverSaysNoJobWhenItCannotTell`). It prints text of an issue or an agent with no
+  control characters.
 - A token that a command makes for itself goes only to a loopback address, and expires after
   `ownTokenLifetime`. A `--wait` therefore dials again for each look
   (`TestATokenACommandMakesGoesOnlyToThisMachineAndExpires`).
@@ -106,7 +110,8 @@ runners together.
 
 ### Eval jobs
 
-- `jidoka pr open` adds no screenshots and no route to the pull request of an eval job. A review
+- `jidoka pr open` adds no screenshots, no route and no line that names the job to the pull request
+  of an eval job. A review
   or a merge gate that reads the pull request therefore cannot tell which factory made the change.
 - The command knows an eval job by `$JIDOKA_BASE_SHA`, which only the runs of an eval job get
   (`TestPROpenEndsTheBodyWithTheRoute`).

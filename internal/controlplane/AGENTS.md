@@ -55,6 +55,9 @@ agents and runners all reach Jidoka through it.
   page and its total hold only what the caller can read.
 - `readableJob` and `readableRun` serve one item. They answer `NOT_FOUND` when the caller cannot
   read it, so a caller cannot learn that the item exists.
+- `FindJobsByCommit` answers in the same way for a repository with no job and for one that the
+  caller cannot read. When the forge does not answer, the call fails, because an empty answer says
+  that no job brought the commit in (`TestFindJobsByCommitRefusesWhatItCannotAnswer`).
 - A new method needs a call in `readCalls` (`TestAReadNeedsReadAccessOnTheForge`). A new stream
   needs a case in `TestStreamsShowOnlyTheJobsAPersonMayRead`.
 - Every method sets `(jidoka.v1.access)`, which `requireAccess` applies. `requireAccess` refuses a

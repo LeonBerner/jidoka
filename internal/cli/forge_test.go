@@ -31,6 +31,8 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_PR", "")
 	t.Setenv("JIDOKA_ISSUE", "")
 	t.Setenv("JIDOKA_STARTED_BY", "")
+	t.Setenv("JIDOKA_JOB_ID", "")
+	t.Setenv("JIDOKA_JOB_URL", "")
 	t.Setenv("JIDOKA_DIR", "")
 	t.Setenv("JIDOKA_BASE_SHA", "")
 }
@@ -115,11 +117,11 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 	for _, test := range []struct {
 		name, route, baseSHA, want string
 	}{
-		{name: "no route", want: "## Summary\n\nFixes the export.\n"},
+		{name: "no route", want: "## Summary\n\nFixes the export.\n\nJob j_1\n"},
 		{
 			name:  "a route",
 			route: route,
-			want:  "## Summary\n\nFixes the export.\n\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** `go test ./...`\n",
+			want:  "## Summary\n\nFixes the export.\n\n## Route\n\nFollowed the **Bug fix** playbook: The export dropped its last row.\n\n- **Principles:** none\n- **Checks:** `go test ./...`\n\nJob j_1\n",
 		},
 		{name: "an eval job's route", route: route, baseSHA: strings.Repeat("d", 40), want: "## Summary\n\nFixes the export.\n"},
 	} {
@@ -129,6 +131,7 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 			control := t.TempDir()
 			t.Setenv("JIDOKA_DIR", control)
 			t.Setenv("JIDOKA_BASE_SHA", test.baseSHA)
+			t.Setenv("JIDOKA_JOB_ID", "j_1")
 			if test.route != "" {
 				if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(test.route), 0o600); err != nil {
 					t.Fatal(err)
@@ -220,7 +223,7 @@ func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 	want := "Shows retry counts.\n\n## Screenshots\n\n| Screen | Before | After |\n| --- | --- | --- |\n" +
 		"| Jobs board, light | New screen | ![Jobs board after, in light](" + raw + "jobs-light.png) |\n" +
 		"| Jobs board, dark | New screen | ![Jobs board after, in dark](" + raw + "jobs-dark.png) |\n\n" +
-		"## Route\n\nFollowed the **Frontend** playbook: The board needs a retry count.\n\n- **Principles:** none\n- **Checks:** none\n"
+		"## Route\n\nFollowed the **Frontend** playbook: The board needs a retry count.\n\n- **Principles:** none\n- **Checks:** none\n\nJob j_1\n"
 	if body := github.PRBody(7); body != want {
 		t.Fatalf("body =\n%s\nwant\n%s", body, want)
 	}
@@ -288,11 +291,12 @@ func TestPROpenNamesAndAssignsWhoStartedTheJob(t *testing.T) {
 	t.Setenv("JIDOKA_STARTED_BY", "ana")
 	t.Setenv("JIDOKA_STARTED_BY_EMAIL", "5+ana@users.noreply.github.com")
 	t.Setenv("JIDOKA_STARTED_FROM", "from the web app")
+	t.Setenv("JIDOKA_JOB_URL", "https://jidoka.example.com/#/jobs/j_1")
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"pr", "open", "--title", "T", "--body-file", "-"}, strings.NewReader("Body"), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
 	}
-	if body, want := github.PRBody(7), "Body\n\nStarted by @ana from the web app · Job j_1\n"; body != want {
+	if body, want := github.PRBody(7), "Body\n\nStarted by @ana from the web app · Job [j_1](https://jidoka.example.com/#/jobs/j_1)\n"; body != want {
 		t.Fatalf("body = %q, want %q", body, want)
 	}
 	if got := github.Assignees(7); len(got) != 1 || got[0] != "ana" {

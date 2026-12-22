@@ -14,6 +14,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -52,6 +53,11 @@ var readCalls = map[string]func(*testing.T, *fixture) readCall{
 	},
 	"jidoka.v1.JobService.GetJob": func(t *testing.T, f *fixture) readCall {
 		return readCall{body: map[string]any{"jobId": f.assign(t, "read").ID}, sees: "owner/repo", one: true}
+	},
+	"jidoka.v1.JobService.FindJobsByCommit": func(t *testing.T, f *fixture) readCall {
+		commit, job := strings.Repeat("a", 40), f.mergedJob(t)
+		f.github.SetCommitPRs(commit, fakegh.CommitPR{Repo: "owner/repo", Number: 7, Merged: true})
+		return readCall{body: map[string]any{"repository": "owner/repo", "commits": []string{commit}}, sees: job, one: true}
 	},
 	"jidoka.v1.JobService.CancelJob": func(t *testing.T, f *fixture) readCall {
 		return readCall{body: map[string]any{"jobId": f.assign(t, "read").ID}, sees: "owner/repo", one: true}

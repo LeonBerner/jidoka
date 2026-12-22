@@ -523,7 +523,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 
 	var promptLoaded bool
 	prompt := parent.Title
-	parentURL := e.jobURL(parent.ID)
+	parentURL := e.JobURL(parent.ID)
 	seen := make(map[string]struct{}, len(triggers))
 	var pending []jobstore.Trigger
 	for _, trig := range triggers {
@@ -573,7 +573,8 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	return pending, nil, nil
 }
 
-func (e *Engine) jobURL(jobID string) string {
+// JobURL links to a job in the web app. It is empty with no public URL.
+func (e *Engine) JobURL(jobID string) string {
 	if base := strings.TrimRight(strings.TrimSpace(e.PublicURL), "/"); base != "" {
 		return base + "/#/jobs/" + url.PathEscape(jobID)
 	}

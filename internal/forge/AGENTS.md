@@ -72,6 +72,11 @@ adapters.
 - `UpdateBranch` merges the base into the branch and never rebases it. The parents of the new head
   are therefore the old head and a commit on the base. `ship` checks this before it merges
   (contract case `ParentsAndOnBaseReadTheRepositorysCommits`).
+- `MergedPRs` finds the pull request of each commit that a merge, a squash or a rebase brought in.
+  It never names one for a direct push (contract case
+  `MergedPRsFindsTheCommitsOfAMergeASquashAndARebase`). Forgejo knows only the last commit of a
+  merge. For another commit, the Forgejo adapter searches the default branch, within
+  `maxListPages` and `maxRebased`. It can therefore miss an old commit.
 - `BranchExists` finds a branch only by its exact name, never by a prefix or by an old name. GitHub
   answers for a renamed branch under its old name, so the GitHub adapter asks for the ref (contract
   case `BranchExistsFindsOnlyABranchWithThatName`).
