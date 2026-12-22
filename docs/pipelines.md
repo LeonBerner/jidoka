@@ -313,7 +313,7 @@ on deploy runners. `jidoka init` does not install these pipelines.
 4. Give the runners that hold the deploy credentials the label `deploy`.
 5. Run `jidoka factory check`, then `jidoka reload`.
 
-#### `factory/pipelines/feature.yaml`
+### `factory/pipelines/feature.yaml`
 
 ```yaml
 description: Plan the job, build it one commit per piece, and deploy once it merges.
@@ -327,7 +327,7 @@ steps:
     agent: plan            # factory/agents/plan.md writes $JIDOKA_DIR/plan.md
 ```
 
-#### `factory/pipelines/deploy.yaml`
+### `factory/pipelines/deploy.yaml`
 
 ```yaml
 description: Deploy a merged commit to staging, test it, and promote it to production after approval.

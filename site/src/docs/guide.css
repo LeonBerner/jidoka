@@ -1,0 +1,127 @@
+/* The text of a guide. */
+.guide {
+  overflow-wrap: break-word;
+}
+
+.guide > :is(p, ul, ol) {
+  max-width: var(--size-measure);
+}
+
+.guide > * + *,
+.guide li > * + * {
+  margin-top: var(--spacing-4);
+}
+
+.guide :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.guide > h2 {
+  margin-top: var(--spacing-12);
+  font-size: 1.75rem;
+}
+
+.guide > h3 {
+  margin-top: var(--spacing-10);
+  font-size: 1.3125rem;
+}
+
+.guide > :first-child {
+  margin-top: 0;
+}
+
+.guide > :is(h4, h5, h6) {
+  margin-top: var(--spacing-8);
+  font-size: 1.0625rem;
+}
+
+.guide a {
+  color: var(--color-text-primary);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.guide a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.guide li + li {
+  margin-top: var(--spacing-2);
+}
+
+.guide code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+.guide :not(pre, h1, h2, h3, h4, h5, h6) > code {
+  padding: 0.125rem 0.3125rem;
+  border-radius: var(--radius-inner);
+  background: var(--color-background-hover);
+}
+
+.guide pre {
+  padding: var(--spacing-4);
+  overflow-x: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-container);
+  background: var(--color-background-sunken);
+  font-size: var(--text-base);
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+.guide pre code {
+  font-size: inherit;
+}
+
+.guide table {
+  display: block;
+  overflow-x: auto;
+  border-spacing: 0;
+  font-size: 0.9375rem;
+}
+
+.guide :is(th, td) {
+  padding: var(--spacing-2) var(--spacing-6) var(--spacing-2) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  overflow-wrap: normal;
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.guide th {
+  font-weight: var(--weight-medium);
+}
+
+/* beautiful-mermaid names these variables in the SVG that it draws. */
+.guide .diagram {
+  --_text: var(--color-text-primary);
+  --_text-sec: var(--color-text-secondary);
+  --_text-muted: var(--color-text-secondary);
+  --_text-faint: var(--color-text-tertiary);
+  --_line: var(--color-text-tertiary);
+  --_arrow: var(--color-text-secondary);
+  --_node-fill: var(--color-background-surface);
+  --_node-stroke: var(--color-border-control);
+  --_group-fill: var(--color-background-body);
+  --_group-hdr: var(--color-background-sunken);
+  --_inner-stroke: var(--color-border-strong);
+  --_key-badge: var(--color-background-sunken);
+  --bg: var(--color-background-body);
+  overflow-x: auto;
+}
+
+/* The diagram shrinks to the column, but not so far that nobody can read it. */
+.guide .diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 700px;
+  height: auto;
+}
+
+.guide .diagram text {
+  font-family: var(--font-sans);
+}

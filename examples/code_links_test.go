@@ -73,6 +73,8 @@ func linksFromCode(name string) bool {
 		return false
 	case strings.HasSuffix(name, "_test.go") && !strings.HasPrefix(name, "internal/controlplane/"):
 		return false
+	case name == "site/src/docs/guides.test.js":
+		return false
 	}
 	return true
 }

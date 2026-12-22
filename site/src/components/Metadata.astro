@@ -1,0 +1,28 @@
+---
+import touchIcon from "../brand/apple-touch-icon.png";
+import shareCard from "../brand/share-card.png";
+
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL;
+// Astro gives the 404 page the address of a folder, but writes it as a file.
+const address = new URL(Astro.url.pathname.replace(/\/404\/?$/, "/404.html"), Astro.site).href;
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={address} />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Jidoka" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={address} />
+<meta property="og:image" content={new URL(shareCard.src, Astro.site).href} />
+<meta property="og:image:width" content={shareCard.width} />
+<meta property="og:image:height" content={shareCard.height} />
+<meta property="og:image:alt" content="The mark of Jidoka, with the words: Jidoka, a job runner for coding agents" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+<link rel="apple-touch-icon" href={touchIcon.src} />
+<link rel="sitemap" href={`${base}sitemap-index.xml`} />

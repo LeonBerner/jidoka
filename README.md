@@ -67,23 +67,17 @@ jidoka update --version=v0.8.1  # a specific release
 `jidoka update` installs a release only when Jidoka's release key signed its checksums. It refuses
 an older release unless you pass `--allow-downgrade`.
 
-<a id="quick-start"></a>
+## Quick start
 
-## Run your first job
+These steps run the control plane and one local runner on your machine. You need Git, the GitHub
+CLI, signed in with `gh auth login`, and a supported coding agent CLI on your `PATH`: `claude`,
+`codex`, `pi` or `agy`.
 
-These steps run the control plane and one local runner on your machine, with the `jidoka` binary
-from [Install](#install). To build from source instead, see [Development](docs/development.md). To
-keep agents away from your home folder and logins, run both in one container instead, as
-[Docker](docs/docker.md) says.
+The agents run with your own logins. To keep them away from your home folder, run Jidoka in one
+container instead, as [Docker](docs/docker.md) says.
 
-You need these:
-
-- Git
-- the GitHub CLI, signed in with `gh auth login`
-- a supported coding agent CLI on your `PATH`: `claude`, `codex`, `pi` or `agy`
-
-1. Give the GitHub CLI the `workflow` scope, make a directory for Jidoka's configuration, and run
-   `jidoka init` in it. Replace `owner/name` with a repository that you control.
+1. Make a directory for Jidoka's configuration, and run `jidoka init` in it. Replace `owner/name`
+   with a repository that you control.
 
    ```sh
    gh auth refresh -s workflow
@@ -92,87 +86,23 @@ You need these:
    jidoka init --repo owner/name --handle "$(gh api user --jq .login)" --login
    ```
 
-   `jidoka init` writes the files in [What `jidoka init` writes](#what-jidoka-init-writes).
-2. Commit the files. Run every later command from this directory, or pass `--config`.
-3. Create an operator token and print it. You use it to sign in to the web app, and as `$TOKEN`
-   in the shell.
+2. Print a token, and start the control plane.
 
    ```sh
-   TOKEN=$(jidoka token create "$USER")
-   echo "$TOKEN"
-   ```
-
-4. Start the control plane in one terminal. It prints its URL, `http://127.0.0.1:7331`.
-
-   ```sh
+   jidoka token create "$USER"
    GH_TOKEN=$(gh auth token) jidoka start
    ```
 
-5. Start the local runner in another terminal. It logs the harnesses that it found on `PATH`.
+3. Start the local runner in another terminal, in the same directory.
 
    ```sh
    GH_TOKEN=$(gh auth token) jidoka runner start
    ```
 
-6. Open `http://127.0.0.1:7331`, paste the token to sign in, and select **New job**.
-7. Pick the repository, type what you want the agent to do, and select **Start job**. The agent
-   does the work, opens a pull request, and merges it once its checks pass.
+4. Open `http://127.0.0.1:7331`, sign in with the token, and select **New job**.
 
-To start the same job with `curl`, call the [run API](docs/run-api.md):
-
-```sh
-curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"key":"fix-1","repository":"owner/name","prompt":"Fix the toast position"}'
-```
-
-### Next steps
-
-- **A team.** The pull request comes from whoever owns `GH_TOKEN`. For a team, use a
-  [GitHub App](docs/github-app.md) instead. Each run then gets a token for its own repository that
-  lasts an hour, and no runner holds a GitHub token.
-- **Forgejo.** To work on repositories on a Forgejo server, such as Codeberg, see
-  [Forgejo](docs/forgejo.md).
-- **Issues.** To start jobs by labeling GitHub issues, follow the
-  [GitHub Issues guide](docs/github-issues.md#set-it-up). To start jobs by assigning Linear issues
-  to Jidoka, follow the [Linear setup guide](docs/linear.md#set-it-up).
-
-### What `jidoka init` writes
-
-`jidoka init` writes these files, and you commit all of them:
-
-```text
-config.yaml          the control plane
-runner.yaml          a local runner
-factory/pipelines/   the default pipeline, a short list of steps
-factory/agents/      the agents those steps run: harness, model and prompt
-factory/prompts/     rules every agent follows
-factory/scripts/     the shell those steps run
-```
-
-It also creates `.jidoka/`, which holds the database and a token for the local runner, and adds
-it to `.gitignore`. Jidoka runs from the directory that holds its configuration, so keep that
-directory in git.
-
-| Flag | What it does |
-| --- | --- |
-| `--login` | Sets `credentials: []` and `login: true` in `runner.yaml`, so that steps reuse the CLI logins in your real home directory. See [Login mode](docs/credentials.md#login-mode) |
-| `--sandbox` | Sets `sandbox.enabled: true` in `runner.yaml`. Each step then runs in Seatbelt on macOS or bubblewrap on Linux, and can write only its own run. See [Sandbox](docs/sandbox.md) |
-| No flags | Writes starter templates, where you set `github.handle`, `github.repositories` and `credentials` by hand. See [Credentials](docs/credentials.md) |
-
-- **Logins in the sandbox.** With `--login` and the sandbox, steps get a private home that holds a
-  copy of your Codex and Pi logins. Claude Code then needs `CLAUDE_CODE_OAUTH_TOKEN`, from
-  `claude setup-token`, in `credentials`.
-- **API keys.** To use API keys such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` instead of logins,
-  leave out `--login`. List each key with its hosts under `credentials:` in `runner.yaml`, which
-  starts with `ANTHROPIC_API_KEY`. Export the keys where the runner starts. Steps never hold the
-  keys, because the runner fills them in on the way to those hosts.
-- **Other harnesses.** The starter agents use `claude`. To run `codex`, `pi` or `agy`, or to mix
-  harnesses across steps, set `harness` in `factory/agents/*.md`, and put that CLI on `PATH`. When
-  `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client Protocol. See
-  [Agents](docs/agents-and-skills.md).
-- **Workflow changes.** The `workflow` scope lets jobs push changes to `.github/workflows/`.
-  Jidoka holds each of those changes until a person [allows it](docs/merging.md#push-guard).
+The [quick start](docs/quick-start.md) explains each step. It also says what `jidoka init` writes,
+how to use API keys, and what to set up for a team.
 
 ## Use Jidoka
 
@@ -271,6 +201,7 @@ workflows and the live updates can run as separate processes from one binary, wi
 | Guide | What it covers |
 | --- | --- |
 | [Documentation](docs/README.md) | Every guide |
+| [Quick start](docs/quick-start.md) | Running a first job on your machine |
 | [Factory](docs/factory.md) | The factory's files, and how to check, reload and upgrade them |
 | [Pipelines](docs/pipelines.md) | Steps, gates, triggers, inputs and retries |
 | [Recipes](docs/recipes.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |

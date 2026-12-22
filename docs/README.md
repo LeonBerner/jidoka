@@ -1,12 +1,13 @@
 # Documentation
 
 Each page covers one topic. It says what the thing is, then how to set it up, then the reference,
-then how it works. To run a first job, start with the [quick start](../README.md#quick-start).
+then how it works. To run a first job, start with the [quick start](quick-start.md).
 
 ## Install and run Jidoka
 
 | Page | Use it to |
 | --- | --- |
+| [Quick start](quick-start.md) | Run a first job on your machine |
 | [VM deployment](vm-deployment.md) | Run the control plane and a runner on a VM |
 | [Docker](docker.md) | Run the control plane and a runner in one container |
 | [Runners](runners.md) | Add a local, Docker or Kubernetes runner, and choose the jobs that it takes |

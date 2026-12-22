@@ -857,11 +857,15 @@ screen. Neither follows the theme of the visitor, so both are drawn in light onl
 
 ### Sloplint on the site
 
-**Site checks** runs sloplint with `--scope page`. The other two scopes do not fit:
+**Site checks** runs sloplint over every page, with one of two scopes:
 
-- `app` skips the rules for a page that a person reads. These include the space between sections,
-  the size of the headings and the number of words on a screen.
-- `component` skips those rules too, and also the check for sideways scroll.
+- **The landing page and the 404 page** have `--scope page`. This scope has the rules for a page
+  that persuades. They include the space between sections, the size of the headings and at most 80
+  words on a screen.
+- **The guides** have `--scope app`, which skips those rules. A reader opens a guide to work with it
+  and to look things up, so a screen of a guide holds a full table.
+
+Do not use `--scope component`, because it also skips the check for sideways scroll.
 
 A Floor failure fails the check, and there is no baseline. The check also prints each `REFLEX` and
 each `WARN`. Fix or waive a `REFLEX` in the stamp of `site/src/styles/page.css`.
