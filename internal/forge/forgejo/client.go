@@ -142,9 +142,14 @@ func classify(status int, answer []byte) error {
 // list returns errLongList with the items it read.
 var errLongList = errors.New("the list is longer than Jidoka reads")
 
-// A short page does not end the list, for two reasons. A Forgejo may hold
-// fewer items to a page than Jidoka asks for (its MAX_RESPONSE_ITEMS). Forgejo
-// v11 leaves entries out of a timeline page after it cuts the page.
+// maxListPages bounds a list that has no bound of its own. A server that
+// ignores page sends the same page again, so every list needs a bound.
+const maxListPages = 20
+
+// list reads at most maxPages pages. A short page does not end the list, for
+// two reasons. A Forgejo may hold fewer items to a page than Jidoka asks for
+// (its MAX_RESPONSE_ITEMS). Forgejo v11 leaves entries out of a timeline page
+// after it cuts the page.
 func list[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, done func(T) bool) ([]T, error) {
 	query = cloneQuery(query)
 	query.Set("limit", strconv.Itoa(pageSize))
@@ -164,7 +169,7 @@ func list[T any](ctx context.Context, c *client, path string, query url.Values, 
 				return all, nil
 			}
 		}
-		if maxPages > 0 && page > maxPages {
+		if page >= maxPages {
 			return all, errLongList
 		}
 	}
@@ -339,15 +344,15 @@ func (c *client) branchPull(ctx context.Context, repo forge.RepoRef, name, base 
 	mine := func(p pull) bool { return p.Head.Ref == name && p.Base.Ref == base && !p.fromFork() }
 	for _, state := range []string{"open", "closed"} {
 		query := url.Values{"state": {state}, "head": {name}, "sort": {"recentupdate"}}
-		// Open pull requests are few, so all are read. Closed ones can be
-		// many. The branch's newest was updated recently, so a few pages
-		// are enough.
-		maxPages := 0
+		// Open pull requests are few, so all are read, and more than
+		// maxListPages pages is an error. Closed ones can be many. The
+		// branch's newest was updated recently, so a few pages are enough.
+		maxPages := maxListPages
 		if state == "closed" {
 			maxPages = 10
 		}
 		found, err := list(ctx, c, repoPath(repo)+"/pulls", query, maxPages, mine)
-		if err != nil && !errors.Is(err, errLongList) {
+		if err != nil && (state == "open" || !errors.Is(err, errLongList)) {
 			return nil, err
 		}
 		var newest *pull
