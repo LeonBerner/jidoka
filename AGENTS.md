@@ -24,6 +24,8 @@ Read only what your change needs:
   systemd and Docker deployment tests, `govulncheck` and the step-user tests as root.
 - **The web app.** Frontend work in `internal/controlplane/web` builds against
   [docs/design-system.md](docs/design-system.md).
+- **The public site.** `site/` is a static site, outside the binary. Read
+  [site/AGENTS.md](site/AGENTS.md) before you change it.
 
 `go test ./internal/archtest` holds the rules that keep this layout cheap to read. They cover the
 dependency rule, the vocabulary and the writing rules. They also cover a 1,000-line limit on

@@ -1,0 +1,31 @@
+---
+import "../../../docs/design-system/tokens.css";
+import "../styles/page.css";
+import readme from "../../../README.md?raw";
+import { installCommand } from "../../checks/install.js";
+
+const home = import.meta.env.BASE_URL;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jidoka</title>
+    <meta name="description" content="Jidoka runs coding agents on a team's own machines." />
+  </head>
+  <body>
+    <main>
+      <h1><a href={home}>Jidoka</a></h1>
+      <p>
+        Jidoka runs coding agents on a team's own machines. Work comes in as jobs, each job runs a pipeline of steps on
+        a runner, and the result is usually a pull request.
+      </p>
+      <h2 id="install">Install</h2>
+      <p>Install the latest stable release for Linux or macOS:</p>
+      <pre tabindex="0"><code>{installCommand(readme)}</code></pre>
+      <p><a href="https://github.com/LeonBerner/jidoka">Read the guides on GitHub</a></p>
+    </main>
+  </body>
+</html>
