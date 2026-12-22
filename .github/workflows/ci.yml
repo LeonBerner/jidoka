@@ -78,6 +78,9 @@ jobs:
       - name: Build the site and check its links and its rules
         working-directory: site
         run: npm run build
+      - name: Run sloplint over the built site
+        working-directory: site
+        run: npm run sloplint
 
   linux:
     name: Linux checks

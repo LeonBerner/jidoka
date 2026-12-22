@@ -108,6 +108,10 @@ site:
 site-build:
     cd site && npm ci --ignore-scripts && npm run build
 
+# Build the public site, and run Hallmark's sloplint over its pages. It needs Chrome.
+site-sloplint: site-build
+    cd site && npm run sloplint
+
 staticcheck_version := "v0.8.2"
 
 staticcheck:

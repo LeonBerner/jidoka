@@ -88,6 +88,14 @@ a page must keep.
    ```
 
    The build fails on a broken link and on a broken rule for a static site.
+4. Run sloplint over the built pages. It needs Chrome. Set `CHROME_PATH` if Chrome is not in its
+   usual place:
+
+   ```sh
+   just site-sloplint
+   ```
+
+   [Public site](design-system.md#sloplint-on-the-site) in the design system says what fails.
 
 ## Change the API
 
@@ -308,13 +316,15 @@ It runs these parts in order:
 CI requires these checks on the current revision of the pull request: `check`, `Linux checks`,
 `Linux tests`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks` and `Formal checks`.
 
-Some pull requests change only docs or the public site. Docs are the root Markdown files, `docs/`
-except `docs/design-system/`, and module guides. Such a pull request skips those checks and runs
+Some pull requests change only docs or the public site. The favicon of the site is an exception,
+because a test of the web app reads it. Docs are the root Markdown files, `docs/` except
+`docs/design-system/`, and module guides. Such a pull request skips those checks and runs
 `Docs checks`. `Docs checks` runs the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt),
 whose tests read the docs.
 
-`Site checks` builds the [public site](#change-the-public-site) and checks it. It runs when a pull
-request changes `site/` or a file that the site reads, such as `docs/design-system/tokens.css`.
+`Site checks` builds the [public site](#change-the-public-site), checks it and runs sloplint over its
+pages. It runs when a pull request changes `site/` or a file that the site reads, such as
+`docs/design-system/tokens.css`.
 
 [scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
 fails unless those checks passed.
