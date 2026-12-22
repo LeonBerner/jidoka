@@ -24,6 +24,12 @@ import (
 // MergeUnknown.
 const StartGrace = 150 * time.Second
 
+// PendingLimit is how long one check may stay pending before the pull request
+// is left open for a person. It is longer than the 6 hours that a job on a
+// hosted GitHub runner can take. It is shorter than the 24 hours after which
+// GitHub and Forgejo cancel a job that no runner takes.
+const PendingLimit = 12 * time.Hour
+
 const maxBranchUpdates = 3
 
 func isTransient(ctx context.Context, err error) bool {
@@ -68,6 +74,16 @@ type Watch struct {
 	// MergeSent is the head of a merge that Jidoka sent and got no answer
 	// to. A pull request merged at that head is Jidoka's merge.
 	MergeSent string `json:"merge_sent,omitempty"`
+	// Pending has a clock for each check that the last look saw pending.
+	Pending []PendingCheck `json:"pending,omitempty"`
+}
+
+// PendingCheck is a check by its name and its link, because two checks can
+// share a name. Since is when a look first saw it pending.
+type PendingCheck struct {
+	Name  string    `json:"name"`
+	Link  string    `json:"link,omitempty"`
+	Since time.Time `json:"since"`
 }
 
 // ErrNoHead holds a handed-over pull request that names no head commit, so
@@ -120,6 +136,10 @@ type Look struct {
 // LookOnce never waits: a check still running returns Waiting. A failed check
 // is CheckFailed whether or not the pull request may merge, so a pull request
 // left for a person never hides one.
+//
+// A check that stays pending for PendingLimit leaves the pull request open for
+// a person. PR Steward gets no fix run for it, because the check printed
+// nothing to fix. A new run would wait for the same missing runner.
 //
 // The merge names the head commit whose checks passed, so the forge refuses any
 // other. Only the head the review saw, or the one Jidoka's own branch update
@@ -206,6 +226,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 	if err != nil {
 		return waiting(watch), err
 	}
+	watch.Pending = pendingSince(watch.Pending, checks, now)
 	names := make([]string, len(checks))
 	pending := 0
 	for i, check := range checks {
@@ -246,6 +267,11 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 			}, nil
 		case forge.CheckPending:
 			pending++
+		}
+	}
+	for _, check := range watch.Pending {
+		if now.Sub(check.Since) >= PendingLimit {
+			return leaveOpen(pr, check.stuck()), nil
 		}
 	}
 	required, err := pull.RequiredChecks(ctx)
@@ -461,6 +487,35 @@ func editsOf(diff string) string {
 		}
 	}
 	return hex.EncodeToString(sum.Sum(nil))
+}
+
+// pendingSince keeps the clock of each check that is still pending and starts
+// one for each other pending check. A check that is not pending, is gone or has
+// a new link loses its clock. The order of the clocks does not follow the
+// forge's list, so a look that finds nothing new leaves the watch as it was.
+func pendingSince(clocks []PendingCheck, checks []forge.Check, now time.Time) []PendingCheck {
+	var kept []PendingCheck
+	for _, clock := range clocks {
+		if slices.Contains(checks, forge.Check{Name: clock.Name, State: forge.CheckPending, Link: clock.Link}) {
+			kept = append(kept, clock)
+		}
+	}
+	for _, check := range checks {
+		if check.State == forge.CheckPending && !slices.ContainsFunc(kept, func(clock PendingCheck) bool {
+			return clock.Name == check.Name && clock.Link == check.Link
+		}) {
+			kept = append(kept, PendingCheck{Name: check.Name, Link: check.Link, Since: now})
+		}
+	}
+	return kept
+}
+
+func (c PendingCheck) stuck() string {
+	reason := fmt.Sprintf("check %q stayed pending for %d hours", c.Name, int(PendingLimit.Hours()))
+	if c.Link != "" {
+		reason += ": " + c.Link
+	}
+	return reason
 }
 
 func waiting(watch Watch) Look { return Look{Outcome: Waiting, Watch: watch} }
