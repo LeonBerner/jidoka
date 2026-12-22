@@ -6,8 +6,11 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 
 - `astro.config.js`: the address of the site, its base path and its Content Security Policy.
 - `src/layouts/` and `src/components/`: the header, the footer and the frame of every page.
-- `src/pages/` and `src/styles/`: the pages. Today there is one placeholder page. `scale.css` holds
-  the sizes that the site adds to the design system.
+- `src/pages/` and `src/styles/`: the pages. Today there is one, the landing page, and `landing.css`
+  has its styles. `scale.css` holds the sizes that the site adds to the design system.
+- `src/line/`: the line of step lamps on the landing page. `steps.js` reads the steps from the
+  default pipeline and has a text for each. `outcomes.js` says what can happen to the job, and the
+  page and its script share it.
 - `src/links.js`: the links that leave the site.
 - `theme.js`: a Vite plugin that makes the dark tokens follow `prefers-color-scheme`.
 - `policy.js`: an Astro integration that puts the Content Security Policy first in each page.
@@ -35,6 +38,15 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `policyFirst` stays before `siteChecks` in `astro.config.js`, because the checks read the order.
 - A page gets the install command from `README.md` through `installCommand`. Do not write the
   command in a page.
+- The names of the steps on the landing page come from `examples/factory/pipelines/default.yaml`. The
+  build fails when a step has no text, or a text has no step. If you change what a step does, read
+  its text too.
+- Each claim on the landing page is in `README.md`, `VISION.md` or `SECURITY.md`. If you change the
+  claim there, change the page. An example says that it is an example.
+- The landing page works without a script. A control that needs one has the class `scripted`, which
+  hides it when scripts are off.
+- `internal/archtest` does not read `.astro` files or `src/line/`. Check their text by hand against
+  [the writing guide](../docs/writing.md).
 - Install packages with `npm ci --ignore-scripts`. A new package needs a reason in its pull request.
   If a package needs its install script, name it in the record and say why. Pin exact versions.
 - `overrides` in `package.json` moves `css-what` and `css-select` to versions without known security
@@ -51,5 +63,6 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `npm test` in `site/` tests the checks. `rules.test.js` breaks each rule in turn on a small site.
   `integration.test.js` runs real Astro builds. A new rule needs a row in `broken`.
 - `theme.test.js` and `policy.test.js` test the two build steps.
+- `src/line/line.test.js` tests the steps and the lamps of the line against the default pipeline.
 - `just site-sloplint` builds the site and runs sloplint over it. It needs Chrome.
 - **Site checks** in CI runs `npm test`, the build and sloplint.

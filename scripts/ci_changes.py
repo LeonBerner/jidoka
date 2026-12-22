@@ -13,12 +13,17 @@ import os
 import subprocess
 import sys
 
-# What the site checks read outside site/. The page shows the install command of README.md.
+# What the site checks read outside site/. The page shows the install command of README.md, the steps
+# of the default pipeline and the logos of the harnesses.
 SITE_INPUTS = {
+    ".github/assets/harness-claude-light.svg",
+    ".github/assets/harness-google-light.svg",
+    ".github/assets/harness-openai-light.svg",
     ".github/workflows/ci.yml",
     ".tool-versions",
     "README.md",
     "docs/design-system/tokens.css",
+    "examples/factory/pipelines/default.yaml",
     "scripts/ci_changes.py",
 }
 

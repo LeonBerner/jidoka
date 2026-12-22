@@ -54,6 +54,8 @@ class ChangesSiteTest(unittest.TestCase):
             ["internal/engine/engine.go", "site/astro.config.js"],
             ["docs/design-system/tokens.css"],
             ["README.md"],
+            ["examples/factory/pipelines/default.yaml"],
+            [".github/assets/harness-claude-light.svg"],
             [".tool-versions"],
             [".github/workflows/ci.yml"],
             ["scripts/ci_changes.py"],
@@ -66,6 +68,7 @@ class ChangesSiteTest(unittest.TestCase):
             ["internal/engine/engine.go"],
             ["docs/configuration.md"],
             ["docs/design-system/mock.css"],
+            ["examples/factory/pipelines/formal-verify.yaml"],
             ["internal/controlplane/web/README.md"],
         ):
             with self.subTest(paths=paths):

@@ -1,0 +1,26 @@
+---
+import { getImage } from "astro:assets";
+
+const { name, alt } = Astro.props;
+const files = import.meta.glob("../assets/screenshots/*.png", { eager: true, import: "default" });
+
+function picture(theme) {
+  const src = files[`../assets/screenshots/${name}-${theme}.png`];
+  if (!src) throw new Error(`src/assets/screenshots has no ${name}-${theme}.png`);
+  return getImage({ src, format: "webp", quality: 90 });
+}
+
+const [light, dark] = await Promise.all([picture("light"), picture("dark")]);
+// The pictures have two pixels for each CSS pixel.
+const size = { width: light.attributes.width / 2, height: light.attributes.height / 2 };
+---
+
+<figure>
+  <div class="shot" tabindex="0" role="region" aria-labelledby={`picture-${name}`}>
+    <picture>
+      <source srcset={dark.src} media="(prefers-color-scheme: dark)" type="image/webp" />
+      <img src={light.src} alt={alt} loading="lazy" decoding="async" {...size} />
+    </picture>
+  </div>
+  <figcaption id={`picture-${name}`}><slot /></figcaption>
+</figure>

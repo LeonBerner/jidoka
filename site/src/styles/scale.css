@@ -20,4 +20,8 @@
   /* One unit of the mark's 32-unit grid, at the size of the cord. The rail is 4 units thick. */
   --size-mark-unit: clamp(12px, 1.15vw, 16px);
   --size-rail: calc(var(--size-mark-unit) * 4);
+
+  /* A step lamp of the app at four times its size. */
+  --size-lamp: 32px;
+  --radius-lamp: 8px;
 }

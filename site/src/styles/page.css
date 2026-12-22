@@ -3,6 +3,9 @@
  * nav: the rail of the mark, a full-width bar in ink with the wordmark and two links · footer: one row of four links
  * posture: committed · contrast: pass (design-tokens.test.ts) */
 /* Hallmark · waive 23 · posture: committed, and the accent is the ink itself · the rail of the mark and every heading are the same ink, so no hue paints the page */
+/* Hallmark · waive 26b · no button on the site is ever disabled · Copy and the three buttons that pick what happens to the job always work */
+/* Hallmark · waive 77 · "Install Jidoka" is one command, a button and two sentences · the command is what the visitor came for, so nothing else fills the section */
+/* Hallmark · waive 79 · the cord hangs beside the text down to 672px · sloplint measures only the text column, and the picture fills the rest of the screen */
 *,
 *::before,
 *::after {
@@ -48,10 +51,6 @@ main:focus {
 
 section {
   padding-block: var(--spacing-section);
-}
-
-section + section {
-  padding-top: 0;
 }
 
 h1,

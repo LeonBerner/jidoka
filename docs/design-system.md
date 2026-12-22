@@ -805,7 +805,8 @@ reads a page from top to bottom. The site therefore has larger text and more spa
 | --- | --- |
 | Keeps | The colour tokens, Geist and Geist Mono, the radii, the [mark](#mark), the [voice](#voice) rules and the [three rules](#the-three-rules) |
 | Adds | Three display sizes for headings, a larger body size, more space between sections and a maximum text width |
-| The cord | On the landing page, the cord of the mark hangs from the header at a large size. Its handle takes the colour of a job state, as the favicon does |
+| The cord | On the landing page, the cord of the mark hangs from the header at a large size. Its handle takes the colour of the job on the line under it: `stopped` or `attention`. It is ink when the job merges, because nobody has to come |
+| The line | The steps of the default pipeline are [step lamps](#step-lamp) at four times their size. Each has the word of its state beside it |
 | Motion | None on load or on scroll. A video plays only when the visitor starts it |
 
 ### Sizes of the site
@@ -826,6 +827,8 @@ does not use them. A size with a range grows with the width of the window.
 | `--size-measure` | 62ch | the maximum width of a paragraph |
 | `--size-mark-unit` | 12 to 16px | one unit of the 32-unit grid of the mark, at the size of the cord |
 | `--size-rail` | 4 units of the mark, 48 to 64px | the height of the header |
+| `--size-lamp` | 32px | a step lamp |
+| `--radius-lamp` | 8px | the corners of a step lamp |
 
 The two larger display sizes have tighter letter-spacing. Headings are 500, as in the app. A page is
 at most `--size-page` wide.
