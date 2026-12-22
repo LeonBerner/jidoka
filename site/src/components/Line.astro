@@ -1,0 +1,67 @@
+---
+import pipeline from "../../../examples/factory/pipelines/default.yaml?raw";
+import { lampStates, opensOn, outcomes, words } from "../line/outcomes.js";
+import { describeSteps, stepNames } from "../line/steps.js";
+import StateIcon from "./StateIcon.astro";
+
+const names = stepNames(pipeline);
+// The build works out every outcome, so it fails when one stops at a step that is gone.
+const lamps = Object.fromEntries(Object.entries(outcomes).map(([key, outcome]) => [key, lampStates(names, outcome)]));
+const shown = outcomes[opensOn];
+---
+
+<section class="band line" aria-labelledby="line">
+  <div class="wrap">
+    <div class="line-head">
+      <div>
+        <h2 id="line">The line stops itself</h2>
+        <p>This is the default pipeline. <span class="scripted">Pick what happens.</span></p>
+      </div>
+      <div class="segments scripted" role="group" aria-label="What happens to the job">
+        {Object.entries(outcomes).map(([key, { label }]) => (
+          <button type="button" data-outcome={key} aria-pressed={String(key === opensOn)}>{label}</button>
+        ))}
+      </div>
+    </div>
+    <ol class="steps">
+      {describeSteps(names).map(({ name, description }, index) => (
+        <li data-state={lamps[opensOn][index]} data-step={name}>
+          <span class="lamp" aria-hidden="true"></span>
+          <code>{name}</code>
+          <span class="word">{words[lamps[opensOn][index]]}</span>
+          <p>{description}</p>
+        </li>
+      ))}
+    </ol>
+    <p class="result" role="status" data-state={shown.state}>
+      {Object.values(outcomes).map(({ state }) => <StateIcon state={state} />)}
+      <strong>{shown.result}</strong>
+      <span>{shown.text}</span>
+    </p>
+  </div>
+</section>
+
+<script>
+  import { lampStates, outcomes, words } from "../line/outcomes.js";
+
+  const buttons = [...document.querySelectorAll("[data-outcome]")];
+  const steps = [...document.querySelectorAll("[data-step]")];
+  const result = document.querySelector(".result");
+  const cord = document.querySelector("[data-cord]");
+
+  function show(key) {
+    const outcome = outcomes[key];
+    const states = lampStates(steps.map((step) => step.dataset.step), outcome);
+    for (const [index, step] of steps.entries()) {
+      step.dataset.state = states[index];
+      step.querySelector(".word").textContent = words[states[index]];
+    }
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.outcome === key));
+    result.dataset.state = outcome.state;
+    result.querySelector("strong").textContent = outcome.result;
+    result.querySelector("span").textContent = outcome.text;
+    cord.dataset.state = outcome.state;
+  }
+
+  for (const button of buttons) button.addEventListener("click", () => show(button.dataset.outcome));
+</script>
