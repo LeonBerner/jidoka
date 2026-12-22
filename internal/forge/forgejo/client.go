@@ -151,28 +151,31 @@ const maxListPages = 20
 // (its MAX_RESPONSE_ITEMS). Forgejo v11 leaves entries out of a timeline page
 // after it cuts the page.
 func list[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, done func(T) bool) ([]T, error) {
+	return checkedList(ctx, c, path, query, maxPages, nil, done)
+}
+
+// checkedList also finds a list that moved between two pages, as
+// forge.ReadPages does. It costs a second read of every page, so it is only for a
+// list whose reader cannot recover an item that it missed.
+func checkedList[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, id func(T) string, done func(T) bool) ([]T, error) {
 	query = cloneQuery(query)
 	query.Set("limit", strconv.Itoa(pageSize))
-	var all []T
-	for page := 1; ; page++ {
-		query.Set("page", strconv.Itoa(page))
-		var items []T
-		if err := c.do(ctx, http.MethodGet, path, query, nil, &items); err != nil {
-			return nil, err
-		}
-		if len(items) == 0 {
-			return all, nil
-		}
-		for _, item := range items {
-			all = append(all, item)
-			if done != nil && done(item) {
-				return all, nil
-			}
-		}
-		if page >= maxPages {
-			return all, errLongList
-		}
+	all, more, err := forge.ReadPages(forge.Pages[T]{
+		Read: func(page int) ([]T, error) {
+			query.Set("page", strconv.Itoa(page))
+			var items []T
+			err := c.do(ctx, http.MethodGet, path, query, nil, &items)
+			return items, err
+		},
+		Ends: func(items []T) bool { return len(items) == 0 },
+		Max:  maxPages,
+		Done: done,
+		ID:   id,
+	})
+	if err == nil && more {
+		err = errLongList
 	}
+	return all, err
 }
 
 func cloneQuery(query url.Values) url.Values {

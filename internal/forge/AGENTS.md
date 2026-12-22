@@ -171,6 +171,16 @@ adapters.
     `TestAssignmentsStopAtTheFirstIssueAnyRepositoryLeftOut`).
   - `Replies` then reads each issue with a comment that the list does not hold
     (`TestRepliesComeFromAnIssueTheHostsListLeftOut`).
+- A list that a host serves by page number can move between two pages. An item is then on no page
+  that the adapter gets. So `Labelled`, `Comments` and `LabelEvents` read through
+  `forge.ReadPages`, with an ID for each item:
+  - It reads each page again after the page that follows it, and compares the IDs. If they
+    differ, it reads the list again from page 1
+    (`TestReadPagesReturnsEveryItemThatStayed`).
+  - A list that moves during each of three reads is a `Transient` error, never a part of the
+    list. The cursor of the poller then stays
+    (`TestReadPagesFailsWhenTheListMovesDuringEachRead`).
+  - The ID of an item does not change with an edit, so an edit does not start the read again.
 - GitHub lists the issues that were updated first, so a part of its list holds the oldest ones.
   Forgejo lists the issues that were created last first, and only a newer Forgejo takes a
   sort. So the Forgejo adapter reads the issues updated after a time to the end of the list

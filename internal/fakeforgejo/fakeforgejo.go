@@ -34,6 +34,9 @@ type Server struct {
 	// requests may run.
 	MaxResponseItems int
 	SignInRequired   bool
+	// Answered runs after each answer, before the server takes another request.
+	// It can change the server's state without Update.
+	Answered func(r *http.Request)
 
 	mu       sync.Mutex
 	user     User
@@ -273,6 +276,9 @@ func (s *Server) routes() http.Handler {
 			return
 		}
 		mux.ServeHTTP(w, r)
+		if s.Answered != nil {
+			s.Answered(r)
+		}
 	})
 }
 

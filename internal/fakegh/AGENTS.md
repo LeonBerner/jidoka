@@ -46,7 +46,8 @@ The fakegh module is a fake `gh` command for tests.
   check which token a call used. `Writes` records each API call that is not a read, with its JSON
   body.
 - **Pages.** A REST list answers the page that a call asks for (`page=`) from what `SetPage`
-  set, or with an empty page. A reader that stops at a short page then ends. An edit of an issue
+  set, or with an empty page. A reader that stops at a short page then ends. `ChangePagesAfter`
+  changes a list between two page requests. An edit of an issue
   answers with what `SetIssueFields` set.
 
 ## Tests

@@ -21,7 +21,7 @@ without a real Forgejo.
   names the remote. Then its pull requests read their head and base commits from what steps
   really pushed. Its `contents` and `raw` routes read its files from the remote.
 - **Concurrency.** Change state with `Update`, and read it with `Read`. Both are safe while
-  requests run.
+  requests run. `Answered` changes state between two requests of one read.
 - **Accounts.** Each login is one account, and `UserID` is its `id` in every user that Forgejo
   shows. `AddAccount` adds a person that `/users/{username}` and `/users/search?uid=` find.
   `RenameAccount` gives the person another login and keeps their ID, as a rename on Forgejo does.
