@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { facetOptions, freshList, groupJobs, matchesFilters, parseKept, parseSavedViews, stateOfTab, suggestedLabel, tabsOf, currentTab, views, type SavedView } from "@/jobs/list";
+import { facetOptions, freshList, groupJobs, joinJobs, matchesFilters, parseKept, parseSavedViews, stateOfTab, suggestedLabel, tabsOf, currentTab, views, type SavedView } from "@/jobs/list";
 import { job, JobState } from "./test-fixtures";
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 10, 24, 12, 0) - minutesAgo * 60_000).toISOString();
@@ -61,6 +61,13 @@ test("a filter offers the values the jobs have, in an order that does not move a
   expect(facetOptions(jobs, "state").map(option => option.label)).toStrictEqual(["Needs approval", "Needs you", "Failed", "Running", "Waiting for CI", "Queued", "Done", "Cancelled"]);
   expect(facetOptions(jobs, "pipeline", "retired").map(option => option.value), "a chosen value no job has any more stays").toContain("retired");
   expect(facetOptions([], "harness")).toStrictEqual([]);
+  expect(facetOptions(jobs, "project", "", { project: ["acme/web", "git.example.com/acme/infra"] }).map(option => option.value), "a project with no job loaded is offered too, and none is offered twice").toStrictEqual(["acme/api", "acme/web", "git.example.com/acme/infra"]);
+});
+
+test("two answers join by job, and the newer answer's job is the one kept", () => {
+  const [review, gate, failed] = jobs;
+  const merged = job({ id: "j_gate", state: JobState.DONE });
+  expect(joinJobs([review, gate], [merged, failed])).toStrictEqual([review, merged, failed]);
 });
 
 const saved: SavedView[] = [{ id: "v1", label: "Web failures", view: "failed", filters: { project: "acme/web" } }];

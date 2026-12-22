@@ -403,6 +403,7 @@ test("Page-level fetch errors render styled retryable error banners on Jobs, Ins
       if (jobCalls === 1) return connectFailure("internal", "job fetch failed");
       return c.getJob({ job: c.job({ id: "j_42", title: "Demo", repository: "o/r", pipeline: "ship", state: c.JobState.DONE, createdBy: "alice", createdAt: "2026-11-28T00:00:00Z" }) });
     })
+    .on(c.SetupService.method.listRepositories, () => c.listRepositories())
     .on(c.SetupService.method.getGitHubSettings, () => {
       githubCalls += 1;
       if (githubCalls === 1) return connectFailure("internal", "github unavailable");
