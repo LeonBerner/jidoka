@@ -68,6 +68,27 @@ Never point experiments at live state.
 
    The dev container forwards port 7331 for `just local`.
 
+## Change the public site
+
+[`site/`](../site) holds the public site, which is static files
+([ADR 0030](adr/0030-the-public-site-is-static-files.md)). Its [guide](../site/AGENTS.md) lists what
+a page must keep.
+
+1. Serve the site, and open the address that Astro prints:
+
+   ```sh
+   just site
+   ```
+
+2. Change a page in `site/src/`. The browser shows the change.
+3. Build the site and check it:
+
+   ```sh
+   just site-build
+   ```
+
+   The build fails on a broken link and on a broken rule for a static site.
+
 ## Change the API
 
 `api/jidoka/v1/*.proto` defines the public API ([ADR 0003](adr/0003-api-contract.md)).
@@ -264,6 +285,7 @@ It runs these parts in order:
 - It installs the locked frontend dependencies.
 - It regenerates the code from the API contract and the SQL queries.
 - It runs the frontend tests, type-checks the frontend and rebuilds the embedded assets.
+- It tests the checks of the public site, then builds the site and checks it.
 - It checks and vets the Go code, and runs staticcheck on it.
 - It runs the Go tests with the race detector.
 - It builds all Go packages.
@@ -273,11 +295,16 @@ It runs these parts in order:
 CI requires these checks on the current revision of the pull request: `check`, `Linux checks`,
 `Linux tests`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks` and `Formal checks`.
 
-Some pull requests change only docs: the root Markdown files, `docs/` except `docs/design-system/`,
-and module guides. [scripts/ci_changes.py](../scripts/ci_changes.py) decides which pull requests
-these are. Such a pull request skips those checks and runs `Docs checks`. `Docs checks` runs the
-packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt), whose tests read the docs. `check`
-fails unless the checks that the change needs passed.
+Some pull requests change only docs or the public site. Docs are the root Markdown files, `docs/`
+except `docs/design-system/`, and module guides. Such a pull request skips those checks and runs
+`Docs checks`. `Docs checks` runs the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt),
+whose tests read the docs.
+
+`Site checks` builds the [public site](#change-the-public-site) and checks it. It runs when a pull
+request changes `site/` or a file that the site reads, such as `docs/design-system/tokens.css`.
+
+[scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
+fails unless those checks passed.
 
 ## Formal checks
 

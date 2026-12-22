@@ -1,0 +1,21 @@
+{
+  "name": "jidoka-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "test": "ASTRO_TELEMETRY_DISABLED=1 node --test --test-reporter=spec"
+  },
+  "dependencies": {
+    "astro": "7.5.3"
+  },
+  "devDependencies": {
+    "parse5": "8.1.1"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "css-select": "7.0.0"
+  }
+}

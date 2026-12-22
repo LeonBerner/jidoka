@@ -100,6 +100,14 @@ e2e:
 e2e-update:
     cd internal/controlplane/web && npm ci && npm run e2e:update
 
+# Serve the public site, and reload it on each change.
+site:
+    cd site && npm ci --ignore-scripts && npm run dev
+
+# Build the public site into site/dist, and check its links and its rules.
+site-build:
+    cd site && npm ci --ignore-scripts && npm run build
+
 staticcheck_version := "v0.8.2"
 
 staticcheck:
@@ -112,6 +120,7 @@ check:
     python3 -m unittest discover -s scripts -p 'test_*.py'
     just generate
     cd internal/controlplane/web && npm ci && npm test && npm run build
+    cd site && npm ci --ignore-scripts && npm test && npm run build
     just format-check
     python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
     go vet ./...

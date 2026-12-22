@@ -1,19 +1,29 @@
-"""Tells CI whether a pull request changes code or only docs.
+"""Tells CI which checks a pull request needs: the code checks or the docs checks, and the site checks.
 
-CI runs every check unless each changed file is a doc. A pull request that changes only docs
-runs the docs checks instead: the packages in scripts/docs-tests.txt, whose tests read the docs.
-A push to main always runs every check.
+CI runs the code checks unless each changed file is a doc or a file of the public site. Such a
+pull request runs the docs checks instead: the packages in scripts/docs-tests.txt, whose tests
+read the docs. The site checks run beside either of them, when a file that the site or its CI
+job reads changed. A push to main runs the code checks and the site checks.
 
-Writes code=true or code=false to $GITHUB_OUTPUT.
+Writes code=true or code=false, and site=true or site=false, to $GITHUB_OUTPUT.
 """
 
 import os
 import subprocess
 import sys
 
+# What the site checks read outside site/. The page shows the install command of README.md.
+SITE_INPUTS = {
+    ".github/workflows/ci.yml",
+    ".tool-versions",
+    "README.md",
+    "docs/design-system/tokens.css",
+    "scripts/ci_changes.py",
+}
+
 
 def is_doc(path):
-    """A file no build or test reads, except the tests in scripts/docs-tests.txt."""
+    """A file no build or test reads, except the site checks and the tests in scripts/docs-tests.txt."""
     if path.startswith("docs/design-system/"):
         return False  # the web app's tests read its tokens
     if path.startswith("docs/"):
@@ -23,14 +33,22 @@ def is_doc(path):
     return path.endswith("/AGENTS.md")  # a module's guide
 
 
+def in_site(path):
+    return path.startswith("site/")
+
+
 def changes_code(paths):
     """No changed files at all also counts as code, so an empty diff never skips a check."""
-    return not paths or not all(is_doc(path) for path in paths)
+    return not paths or not all(is_doc(path) or in_site(path) for path in paths)
+
+
+def changes_site(paths):
+    return not paths or any(in_site(path) or path in SITE_INPUTS for path in paths)
 
 
 def changed_files(base, head):
     out = subprocess.run(
-        ["git", "diff", "--name-only", "-z", f"{base}...{head}"],
+        ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}"],
         check=True, capture_output=True, text=True,
     ).stdout
     return [path for path in out.split("\0") if path]
@@ -39,13 +57,13 @@ def changed_files(base, head):
 def main():
     if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
         paths = changed_files(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
-        code = changes_code(paths)
-        print(f"{len(paths)} changed files; {'code' if code else 'docs only'}")
+        code, site = changes_code(paths), changes_site(paths)
+        print(f"{len(paths)} changed files; {'code' if code else 'no code'}, {'site' if site else 'no site'}")
     else:
-        code = True
+        code = site = True
         print("not a pull request; every check runs")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.write(f"code={'true' if code else 'false'}\n")
+        output.write(f"code={'true' if code else 'false'}\nsite={'true' if site else 'false'}\n")
 
 
 if __name__ == "__main__":

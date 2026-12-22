@@ -1,8 +1,8 @@
-"""Tests which pull requests CI treats as docs only."""
+"""Tests which checks CI runs for the files that a pull request changes."""
 
 import unittest
 
-from ci_changes import changes_code
+from ci_changes import changes_code, changes_site
 
 
 class ChangesCodeTest(unittest.TestCase):
@@ -12,6 +12,15 @@ class ChangesCodeTest(unittest.TestCase):
             ["VISION.md", "docs/configuration.md"],
             ["docs/screenshots/home.png"],
             ["internal/engine/AGENTS.md", "GLOSSARY.md"],
+        ):
+            with self.subTest(paths=paths):
+                self.assertFalse(changes_code(paths))
+
+    def test_the_site_is_not_code(self):
+        for paths in (
+            ["site/src/pages/index.astro"],
+            ["site/package.json", "site/package-lock.json"],
+            ["site/checks/rules.js", "docs/development.md"],
         ):
             with self.subTest(paths=paths):
                 self.assertFalse(changes_code(paths))
@@ -27,9 +36,38 @@ class ChangesCodeTest(unittest.TestCase):
             [".github/workflows/ci.yml"],
             ["scripts/docs-tests.txt"],
             ["LICENSE"],
+            ["site/package.json", "internal/engine/engine.go"],
+            ["website/index.html"],
         ):
             with self.subTest(paths=paths):
                 self.assertTrue(changes_code(paths))
+
+
+class ChangesSiteTest(unittest.TestCase):
+    def test_site(self):
+        for paths in (
+            [],
+            ["site/src/pages/index.astro"],
+            ["site/AGENTS.md"],
+            ["internal/engine/engine.go", "site/astro.config.js"],
+            ["docs/design-system/tokens.css"],
+            ["README.md"],
+            [".tool-versions"],
+            [".github/workflows/ci.yml"],
+            ["scripts/ci_changes.py"],
+        ):
+            with self.subTest(paths=paths):
+                self.assertTrue(changes_site(paths))
+
+    def test_no_site(self):
+        for paths in (
+            ["internal/engine/engine.go"],
+            ["docs/configuration.md"],
+            ["docs/design-system/mock.css"],
+            ["internal/controlplane/web/README.md"],
+        ):
+            with self.subTest(paths=paths):
+                self.assertFalse(changes_site(paths))
 
 
 if __name__ == "__main__":

@@ -16,3 +16,8 @@ internal/controlplane/web/node_modules/
 # Playwright output from the web app's browser gate
 internal/controlplane/web/e2e/results/
 internal/controlplane/web/e2e/report/
+
+# The public site
+site/node_modules/
+site/dist/
+site/.astro/

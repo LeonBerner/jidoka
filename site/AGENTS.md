@@ -1,0 +1,40 @@
+# site
+
+The public site of Jidoka: static files that Astro builds for GitHub Pages.
+
+## Owns
+
+- `astro.config.js`: the address of the site, its base path and its Content Security Policy.
+- `src/pages/` and `src/styles/`: the pages. Today there is one placeholder page.
+- `checks/`: the rules of a static site and the link check, as an Astro integration. `rules.js`
+  checks the built files and knows nothing of Astro. `integration.js` runs it at the end of each
+  build, and a broken rule fails the build.
+
+## Invariants
+
+- The site is only static files. It keeps the
+  [rules for a static site](../docs/adr/0030-the-public-site-is-static-files.md#rules-for-a-static-site),
+  and the build checks each of them. Do not weaken a check to make a page pass. Change the page, or
+  write a new record first.
+- Only `astro.config.js` names the address and the base path. A page takes the base path from
+  `import.meta.env.BASE_URL`, and `/` is at its end. An internal link ends with `/` too.
+- The site takes its colours, sizes and fonts from `docs/design-system/tokens.css`. It shares
+  nothing else with the web app.
+- A page gets the install command from `README.md` through `installCommand`. Do not write the
+  command in a page.
+- Install packages with `npm ci --ignore-scripts`. A new package needs a reason in its pull request.
+  If a package needs its install script, name it in the record and say why. Pin exact versions.
+- `overrides` in `package.json` moves `css-what` and `css-select` to versions without known security
+  problems, because SVGO 4.1.0 asks for older ones. Remove both when Astro brings an SVGO that asks
+  for `css-what` 8.1.0 or later.
+- If the site reads another file outside `site/`, add the file to `SITE_INPUTS` in
+  `scripts/ci_changes.py`. CI then checks the site when that file changes.
+
+## Tests
+
+- `just site` serves the site and reloads it on each change. It does not check the pages and sends
+  no Content Security Policy.
+- `just site-build` builds the site into `site/dist`, and runs the checks on it.
+- `npm test` in `site/` tests the checks. `rules.test.js` breaks each rule in turn on a small site.
+  `integration.test.js` runs real Astro builds. A new rule needs a row in `broken`.
+- **Site checks** in CI runs `npm test` and the build.

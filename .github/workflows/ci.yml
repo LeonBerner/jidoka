@@ -15,14 +15,16 @@ env:
   GORACE: atexit_sleep_ms=0
 
 jobs:
-  # A pull request that changes only docs runs the docs checks and skips the rest.
-  # scripts/ci_changes.py says which files are docs.
+  # A pull request that changes only docs or the public site runs the docs checks, not the
+  # code checks. The site checks run when an input of the site changes.
+  # scripts/ci_changes.py says which files are which.
   changes:
     name: Changed files
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      site: ${{ steps.classify.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +53,31 @@ jobs:
           cache: true
       - name: Run the tests that read the docs
         run: go test $(grep -v -e '^#' -e '^$' scripts/docs-tests.txt | sed 's|^|./|')
+
+  site:
+    name: Site checks
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install the site's dependencies
+        working-directory: site
+        run: npm ci --ignore-scripts
+      - name: Test the checks of the site
+        working-directory: site
+        run: npm test
+      - name: Build the site and check its links and its rules
+        working-directory: site
+        run: npm run build
 
   linux:
     name: Linux checks
@@ -306,6 +333,7 @@ jobs:
     needs:
       - changes
       - docs
+      - site
       - linux
       - linux-tests
       - macos
@@ -316,12 +344,15 @@ jobs:
     timeout-minutes: 5
     steps:
       # A skipped job passes a required check, so this job decides: every check
-      # passed for a code change, and the docs checks passed for a docs change.
+      # passed for a code change, and the docs checks passed for any other change.
+      # The site checks passed when an input of the site changed.
       - name: Require every check the change needs
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
           DOCS_RESULT: ${{ needs.docs.result }}
+          SITE: ${{ needs.changes.outputs.site }}
+          SITE_RESULT: ${{ needs.site.result }}
           LINUX_RESULT: ${{ needs.linux.result }}
           LINUX_TESTS_RESULT: ${{ needs.linux-tests.result }}
           MACOS_RESULT: ${{ needs.macos.result }}
@@ -337,6 +368,13 @@ jobs:
             platform=skipped docs=success
           fi
           test "$DOCS_RESULT" = "$docs"
+          if [ "$SITE" = true ]; then
+            site=success
+          else
+            test "$SITE" = false
+            site=skipped
+          fi
+          test "$SITE_RESULT" = "$site"
           for result in "$LINUX_RESULT" "$LINUX_TESTS_RESULT" "$MACOS_RESULT" "$POSTGRES_RESULT" "$WEB_E2E_RESULT" "$FORMAL_RESULT"; do
             test "$result" = "$platform"
           done
