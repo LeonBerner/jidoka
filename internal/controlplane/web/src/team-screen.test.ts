@@ -225,6 +225,23 @@ test("a new link for an invite replaces the one shown, and a failed one keeps it
   expect(link(), "the link already shown stays").toBe("https://jidoka.example/#/invite#minv_second");
 });
 
+test("revoking the invite whose link shows takes the link away, and revoking another keeps it", async () => {
+  teamApi().on(TeamService.method.regenerateInvite, () => ({ invite: invites[0], inviteUrl: "https://jidoka.example/#/invite#minv_second" }));
+  await render(React.createElement(TeamPage));
+  await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
+  await click(query('button[aria-label="New link for @newdev"]'));
+  await eventually(() => expect(document.querySelector("[data-invite-link]")).toBeTruthy());
+
+  await click(query('button[aria-label="Revoke the invite for ann@team.example"]'));
+  await click(buttonNamed("Revoke invite", query("[data-confirm-row]")));
+  await eventually(() => expect(document.querySelector("[data-confirm-row]")).toBe(null));
+  expect(document.querySelector("[data-invite-link]"), "another invite's revoke keeps the link").toBeTruthy();
+
+  await click(query('button[aria-label="Revoke the invite for @newdev"]'));
+  await click(buttonNamed("Revoke invite", query("[data-confirm-row]")));
+  await eventually(() => expect(document.querySelector("[data-invite-link]")).toBe(null));
+});
+
 test("an empty team says how people join, and an empty invite list says what shows there", async () => {
   teamApi()
     .on(TeamService.method.listMembers, () => ({ members: [] }))

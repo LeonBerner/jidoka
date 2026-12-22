@@ -158,3 +158,49 @@ func TestPushFailsOnAPolicyItCannotRead(t *testing.T) {
 		t.Errorf("the branch was pushed: %v", err)
 	}
 }
+
+func TestPushRebasesOntoAPersonsCommitAndRunsNothingTheRepositorySets(t *testing.T) {
+	control, remote := pushWorkspace(t, "job.txt", "one\n")
+	t.Setenv("GIT_COMMITTER_NAME", "tester")
+	t.Setenv("GIT_COMMITTER_EMAIL", "tester@example.test")
+	if code, stdout, stderr := push(t); code != 0 {
+		t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
+	}
+	if err := os.WriteFile("job.txt", []byte("two\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runGitCLI(t, ".", "commit", "--quiet", "--all", "-m", "More work")
+	person := filepath.Join(t.TempDir(), "person")
+	runGitCLI(t, ".", "clone", "--quiet", "--branch", "jidoka/j_1", remote, person)
+	runGitCLI(t, person, "commit", "--quiet", "--allow-empty", "-m", "A person's commit")
+	runGitCLI(t, person, "push", "--quiet", "origin", "HEAD")
+
+	ran := filepath.Join(t.TempDir(), "ran")
+	program := filepath.Join(t.TempDir(), "program")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\necho \"$0 $*\" >> "+ran+"\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, hook := range []string{"pre-rebase", "post-checkout", "post-rewrite", "post-commit", "pre-push", "reference-transaction"} {
+		if err := os.WriteFile(filepath.Join(".git", "hooks", hook), []byte("#!/bin/sh\n"+program+" "+hook+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGitCLI(t, ".", "-c", "core.hooksPath="+os.DevNull, "config", "core.hooksPath", ".git/hooks")
+	runGitCLI(t, ".", "config", "remote.origin.uploadpack", program)
+	runGitCLI(t, ".", "config", "core.editor", program)
+	runGitCLI(t, ".", "config", "sequence.editor", program)
+
+	code, stdout, stderr := push(t)
+	if code != 0 || !strings.Contains(stdout, "Rebased 1 commit onto ") {
+		t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
+	}
+	if got, err := os.ReadFile(ran); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the push ran what the repository set: %q (%v)", got, err)
+	}
+	if subjects := runGitCLI(t, remote, "log", "--format=%s", "jidoka/j_1"); subjects != "More work\nA person's commit\nWork\nStart" {
+		t.Errorf("the branch on origin has:\n%s", subjects)
+	}
+	if _, err := os.Stat(filepath.Join(control, runnerv1.PatchFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("change.patch: %v", err)
+	}
+}

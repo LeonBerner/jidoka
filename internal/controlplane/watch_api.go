@@ -137,11 +137,14 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 			}
 			named[c.job] = true
 			// A job that is gone is named too, since nothing of it is left to hide.
-			_, err := s.store.Job(ctx, c.job)
+			job, err := s.store.Job(ctx, c.job)
 			if err == nil {
-				_, err = s.readableJob(ctx, c.job)
-				if code := connect.CodeOf(err); code == connect.CodeNotFound || code == connect.CodeUnavailable {
+				may, err := s.mayRead(ctx, job.Repo)
+				if code := connect.CodeOf(err); err == nil && !may || code == connect.CodeNotFound || code == connect.CodeUnavailable {
 					continue
+				}
+				if err != nil {
+					return err
 				}
 			}
 			if err != nil && !errors.Is(err, jobstore.ErrNotFound) {
