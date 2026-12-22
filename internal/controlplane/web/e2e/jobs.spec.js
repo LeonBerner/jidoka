@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
+import { now } from "./fixtures.js";
 
 test.use({ viewport: viewports.desktop });
 
@@ -96,4 +97,27 @@ test("under about 1100px the preview hides and a click on a row opens its job", 
   await expect(selected(page)).toHaveAttribute("data-job-row", "j_gate");
   await page.keyboard.press("Enter");
   await expect(page, "J and Enter work without the preview too").toHaveURL(/#\/jobs\/j_gate$/);
+});
+
+test("the Project filter shows an older job that ended, behind more than 200 of another project", async ({ page }) => {
+  const ended = (id, repository, minutesAgo) => {
+    const updatedAt = new Date(Date.parse(now) - minutesAgo * 60_000).toISOString();
+    return { id, title: `Job ${id}`, state: "JOB_STATE_DONE", repository, pipeline: "default", source: "web", createdAt: updatedAt, updatedAt };
+  };
+  const jobs = [...Array.from({ length: 210 }, (_, index) => ended(`j_api_${index}`, "acme/api", index)), ended("j_infra", "git.example.com/acme/infra", 5000)];
+  await open(page, "#/jobs");
+  await page.route("**/jidoka.v1.JobService/ListJobs?**", async route => {
+    const { repository, doneLimit = 20 } = JSON.parse(new URL(route.request().url()).searchParams.get("message") ?? "{}");
+    const matching = jobs.filter(job => !repository || job.repository === repository);
+    await route.fulfill({ json: { jobs: matching.slice(0, doneLimit), total: matching.length, hasMore: matching.length > doneLimit, doneTotal: matching.length, doneLimit, sources: ["web"] } });
+  });
+  await page.route("**/jidoka.v1.SetupService/ListRepositories?**", route => route.fulfill({ json: { repositories: ["acme/api", "git.example.com/acme/infra"] } }));
+  await page.reload();
+  await expect(page.locator("[data-older-jobs]")).toContainText("Showing the 50 latest of 211 jobs that ended");
+  await expect(row(page, "j_infra")).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Project" }).selectOption("git.example.com/acme/infra");
+  await expect(page.locator("[data-job-row]")).toHaveCount(1);
+  await expect(title(page, "j_infra")).toBeVisible();
+  await expect(page.locator("[data-older-jobs]")).toHaveCount(0);
 });

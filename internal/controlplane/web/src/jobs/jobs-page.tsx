@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
 import { JobListView, JobService } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import { SetupService } from "@/gen/jidoka/v1/setup_pb";
 import { useJobDetails } from "../home/use-job-details";
 import { viewerHandle } from "../inbox";
 import { runningJobs } from "../jobs";
@@ -20,9 +21,41 @@ import { JobList } from "./job-list";
 import { JobPreview } from "./job-preview";
 import { JobViews } from "./job-views";
 import { JobsEmpty, NoMatches } from "./jobs-empty";
-import { JobsSkeleton } from "./jobs-skeleton";
-import { currentTab, endedMost, endedPage, groupJobs, hasFilters, matchesState, stateOfTab, suggestedLabel, tabsOf, type ListState } from "./list";
+import { JobRowsSkeleton, JobsSkeleton } from "./jobs-skeleton";
+import { currentTab, endedMost, endedPage, groupJobs, hasFilters, joinJobs, matchesState, stateOfTab, suggestedLabel, tabsOf, type Kept, type ListState } from "./list";
 import { useKeptList, useSavedViews } from "./use-list-state";
+
+function useJobs({ filters, ended }: Kept) {
+  const repository = filters.project ?? "";
+  const source = filters.source ?? "";
+  const narrows = Boolean(repository || source);
+  const request = { view: JobListView.BOARD, doneLimit: ended };
+  // The tabs count saved views of other projects, so the request without a filter stays.
+  const every = useQuery(JobService.method.listJobs, request, { placeholderData: keepPreviousData });
+  const narrowed = useQuery(JobService.method.listJobs, { ...request, repository, source }, {
+    enabled: narrows,
+    placeholderData: (previous, query) => {
+      const asked = query?.queryKey[1].input;
+      const same = typeof asked === "object" && (asked.repository ?? "") === repository && (asked.source ?? "") === source;
+      return same ? previous : undefined;
+    },
+  });
+  const repositories = useQuery(SetupService.method.listRepositories);
+  const { retry, retrying } = useRetry(() => Promise.all([every.refetch(), repositories.refetch(), narrows && narrowed.refetch()]));
+
+  const everyJob = every.data?.jobs ?? [];
+  const narrowedJobs = narrows ? narrowed.data?.jobs ?? [] : [];
+  return {
+    reply: every.data,
+    jobs: narrowed.dataUpdatedAt < every.dataUpdatedAt ? joinJobs(narrowedJobs, everyJob) : joinJobs(everyJob, narrowedJobs),
+    choices: { project: repositories.data?.repositories, source: every.data?.sources },
+    older: narrows ? narrowed : every,
+    loadError: errorText(every.error),
+    error: errorText(every.error) || (narrows ? errorText(narrowed.error) : "") || errorText(repositories.error),
+    retry,
+    retrying,
+  };
+}
 
 function rowLink(id: string): HTMLAnchorElement | null {
   const row = [...document.querySelectorAll<HTMLElement>("[data-job-row]")].find(item => item.dataset.jobRow === id);
@@ -40,12 +73,9 @@ type JobsPageProps = {
 export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPageProps) {
   const [kept, setKept] = useKeptList();
   const [saved, setSaved] = useSavedViews();
-  const answer = useQuery(JobService.method.listJobs, { view: JobListView.BOARD, doneLimit: kept.ended }, { placeholderData: keepPreviousData });
-  const { retry, retrying } = useRetry(answer.refetch);
+  const { reply, jobs, choices, older, loadError, error, retry, retrying } = useJobs(kept);
   const preview = useRef<HTMLElement>(null);
 
-  const reply = answer.data;
-  const jobs = reply?.jobs ?? [];
   const context = { me: viewerHandle(me) };
   const state: ListState = { view: kept.view, filters: kept.filters };
   const groups = groupJobs(jobs.filter(job => matchesState(job, state, context)));
@@ -88,11 +118,10 @@ export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPagePr
   const tab = currentTab(state, saved);
   const savedTab = saved.find(view => view.id === tab);
   const canRun = role !== UserRole.VIEWER;
-  const error = errorText(answer.error);
 
   if (!reply) return <div data-page="jobs" className="@container/page flex min-w-0 flex-col md:h-full">
     <h1 className="sr-only">Jobs</h1>
-    {error ? <ErrorBanner className="m-4" message={error} onRetry={retry} retrying={retrying} /> : <JobsSkeleton />}
+    {loadError ? <ErrorBanner className="m-4" message={loadError} onRetry={retry} retrying={retrying} /> : <JobsSkeleton />}
   </div>;
 
   if (reply.total === 0 && jobs.length === 0) return <div data-page="jobs" className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
@@ -101,7 +130,7 @@ export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPagePr
     <JobsEmpty canRun={canRun} seesAll={role === UserRole.ADMIN} />
   </div>;
 
-  const ended = Math.min(reply.doneLimit ?? kept.ended, reply.doneTotal ?? 0);
+  const ended = Math.min(older.data?.doneLimit ?? kept.ended, older.data?.doneTotal ?? 0);
 
   return <div data-page="jobs" className="@container/page flex min-w-0 flex-col md:h-full">
     <h1 className="sr-only">Jobs</h1>
@@ -115,16 +144,17 @@ export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPagePr
     >
       {canRun && <Button asChild size="sm" variant="primary" className="md:hidden"><a href="#/new"><Plus aria-hidden="true" />New job</a></Button>}
     </JobViews>
-    <JobFilters jobs={jobs} filters={state.filters} onChange={filters => change({ ...state, filters })} />
+    <JobFilters jobs={jobs} choices={choices} filters={state.filters} onChange={filters => change({ ...state, filters })} />
     {error && <ErrorBanner className="mx-4 mt-3" message={error} onRetry={retry} retrying={retrying} />}
     <div className="grid min-h-0 flex-1 grid-rows-1 @4xl/page:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
       <div data-jobs-list className="@container min-w-0 md:overflow-y-auto">
         {rows.length
           ? <JobList groups={groups} selected={selected} chosen={selected === kept.selected} steps={steps} now={now} onOpen={openOrSelect} />
+          : older.isPending ? <JobRowsSkeleton />
           : <div className="p-4"><NoMatches filtered={hasFilters(state.filters)} onClear={() => change(hasFilters(state.filters) ? { ...state, filters: {} } : { view: "all", filters: {} })} /></div>}
-        {reply.hasMore && <div data-older-jobs className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-text-secondary">
-          <span className="tabular-nums">Showing the {ended} latest of {reply.doneTotal} jobs that ended</span>
-          {kept.ended < endedMost && <Button size="sm" disabled={answer.isFetching} onClick={() => setKept(previous => ({ ...previous, ended: Math.min(endedMost, previous.ended + endedPage) }))}>Show older jobs</Button>}
+        {older.data?.hasMore && <div data-older-jobs className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-text-secondary">
+          <span className="tabular-nums">Showing the {ended} latest of {older.data.doneTotal} jobs that ended</span>
+          {kept.ended < endedMost && <Button size="sm" disabled={older.isFetching} onClick={() => setKept(previous => ({ ...previous, ended: Math.min(endedMost, previous.ended + endedPage) }))}>Show older jobs</Button>}
         </div>}
       </div>
       <JobPreview ref={preview} jobId={selected} progress={progress.get(selected)} className="hidden @4xl/page:flex" />

@@ -104,11 +104,17 @@ function sameFilters(a: Filters, b: Filters): boolean {
 
 export type Option = { value: string; label: string };
 
-export function facetOptions(jobs: Job[], id: FacetId, chosen = ""): Option[] {
+export type Choices = Partial<Record<FacetId, string[]>>;
+
+export function facetOptions(jobs: Job[], id: FacetId, chosen = "", choices: Choices = {}): Option[] {
   const facet: Facet = facets.find(item => item.id === id) ?? facets[0];
-  const values = [...new Set([...jobs.map(facet.valueOf), chosen].filter(Boolean))];
+  const values = [...new Set([...jobs.map(facet.valueOf), ...(choices[id] ?? []), chosen].filter(Boolean))];
   const ordered = facet.order ? facet.order(values) : values.sort((a, b) => a.localeCompare(b));
   return ordered.map(value => ({ value, label: facet.name?.(value) ?? value }));
+}
+
+export function joinJobs(older: Job[], newer: Job[]): Job[] {
+  return [...new Map([...older, ...newer].map(job => [job.id, job])).values()];
 }
 
 export type ListState = { view: ViewId; filters: Filters };

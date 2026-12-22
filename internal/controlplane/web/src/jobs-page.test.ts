@@ -2,10 +2,10 @@ import { expect, onTestFinished, test } from "vitest";
 import React, { act } from "react";
 import { JobsPage } from "@/jobs/jobs-page";
 import * as c from "./test-fixtures";
-import { listJobsFrom, mockApi } from "./test-api";
+import { connectFailure, listJobsFrom, mockApi } from "./test-api";
 import { buttonNamed, click, drawFigures, eventually, found, press, query, queryAll, render, setValue, unmount } from "./test-dom";
 
-const { JobService, JobState, JobListView, PullRequestState, MergeRisk, StepState, RunState, UserRole } = c;
+const { JobService, SetupService, JobState, JobListView, PullRequestState, MergeRisk, StepState, RunState, UserRole } = c;
 const now = Date.now();
 const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
 const job = (id: string, title: string, state: c.JobState, fields: Parameters<typeof c.job>[0] = {}) =>
@@ -30,6 +30,7 @@ const details: Record<string, c.GetJobResponse> = {
 function serve(list: c.Job[] = jobs) {
   return mockApi()
     .on(JobService.method.listJobs, listJobsFrom(list))
+    .on(SetupService.method.listRepositories, () => c.listRepositories([...new Set(list.map(item => item.repository))]))
     .on(JobService.method.getJob, ({ jobId }) => details[jobId] ?? c.getJob({ job: list.find(item => item.id === jobId), steps: pipeline }));
 }
 
@@ -207,6 +208,85 @@ test("Show older jobs asks for 50 more of the jobs that ended, up to the 200 the
   }
   expect(api.calls(JobService.method.listJobs).map(call => call.request.doneLimit)).toStrictEqual([50, 100, 150, 200]);
   expect(query("[data-older-jobs]").textContent).toBe("Showing the 200 latest of 260 jobs that ended");
+});
+
+const infra = "git.example.com/acme/infra";
+const olderElsewhere = [
+  ...Array.from({ length: 210 }, (_, index) => job(`j_api_${index}`, `API job ${index}`, JobState.DONE, { updatedAt: at(100 + index) })),
+  job("j_infra", "Rotate the certificates", JobState.DONE, { repository: infra, source: "linear", updatedAt: at(5000) }),
+];
+
+test("the Project and Source filters go to the control plane, so an older job that ended shows", async () => {
+  const api = serve(olderElsewhere);
+  await showJobs();
+  expect(rows()).not.toContain("j_infra");
+  await eventually(() => expect([...chip("Project").options].map(option => option.value), "a project with no job loaded can be chosen").toContain(infra));
+
+  await setValue(chip("Project"), infra);
+  await eventually(() => expect(rows()).toStrictEqual(["j_infra"]));
+  expect(api.calls(JobService.method.listJobs).at(-1)?.request).toMatchObject({ repository: infra, source: "", view: JobListView.BOARD, doneLimit: 50 });
+  expect(document.querySelector("[data-older-jobs]"), "every job of that project shows").toBe(null);
+
+  await setValue(chip("Project"), "");
+  await setValue(chip("Source"), "linear");
+  await eventually(() => expect(rows()).toStrictEqual(["j_infra"]));
+  expect(api.calls(JobService.method.listJobs).at(-1)?.request).toMatchObject({ repository: "", source: "linear" });
+});
+
+test("with a Project filter, the note and Show older jobs are about that project", async () => {
+  serve([...olderElsewhere, ...Array.from({ length: 60 }, (_, index) => job(`j_infra_${index}`, `Infra job ${index}`, JobState.DONE, { repository: infra, updatedAt: at(6000 + index) }))]);
+  await showJobs();
+  expect(query("[data-older-jobs]").textContent).toMatch(/^Showing the 50 latest of 271 jobs that ended/);
+  await eventually(() => expect(chip("Project").options).toHaveLength(3));
+  await setValue(chip("Project"), infra);
+  await eventually(() => expect(query("[data-older-jobs]").textContent).toMatch(/^Showing the 50 latest of 61 jobs that ended/));
+  await click(buttonNamed("Show older jobs"));
+  await eventually(() => expect(rows()).toHaveLength(61));
+  expect(document.querySelector("[data-older-jobs]")).toBe(null);
+});
+
+test("with a Project filter, a saved view of another project keeps its count", async () => {
+  localStorage.setItem("jidoka-jobs-views", JSON.stringify([{ id: "v1", label: "Web jobs", view: "all", filters: { project: "acme/web" } }]));
+  const api = serve();
+  await showJobs();
+  expect(count("Web jobs")).toBe("2");
+  await setValue(chip("Project"), "acme/api");
+  await eventually(() => expect(api.calls(JobService.method.listJobs).at(-1)?.request.repository).toBe("acme/api"));
+  await eventually(() => expect(rows()).toHaveLength(5));
+  expect(count("Web jobs")).toBe("2");
+});
+
+test("while the filtered answer is on its way the list shows what it has, and a failure says so until a retry", async () => {
+  const pending: (() => void)[] = [];
+  let fails = true;
+  serve(olderElsewhere).on(JobService.method.listJobs, async (request, call) => {
+    if (request.repository) {
+      await new Promise<void>(resolve => pending.push(resolve));
+      if (fails) return connectFailure("internal", "the filtered jobs failed");
+    }
+    return listJobsFrom(olderElsewhere)(request, call);
+  });
+  await showJobs();
+  await eventually(() => expect(chip("Project").options).toHaveLength(3));
+
+  await setValue(chip("Project"), "acme/api");
+  await eventually(() => expect(pending).toHaveLength(1));
+  expect(rows(), "the jobs loaded already stay").toHaveLength(50);
+  expect(document.querySelector("[data-older-jobs]"), "the count of every project is not this project's").toBe(null);
+
+  await setValue(chip("Project"), infra);
+  await eventually(() => expect(pending).toHaveLength(2));
+  expect(document.querySelector('[data-job-rows-skeleton][aria-busy="true"]'), "a list still on its way is not an empty one").toBeTruthy();
+  expect(document.querySelector('[data-slot="empty-state"]')).toBe(null);
+  await act(async () => pending.splice(0).forEach(resolve => resolve()));
+  await eventually(() => expect(query('[data-slot="error-banner"]').textContent).toMatch(/the filtered jobs failed/));
+
+  fails = false;
+  await click(query('[data-slot="error-banner"] button'));
+  await eventually(() => expect(pending).toHaveLength(1));
+  await act(async () => pending.splice(0).forEach(resolve => resolve()));
+  await eventually(() => expect(rows()).toStrictEqual(["j_infra"]));
+  expect(document.querySelector('[data-slot="error-banner"]')).toBe(null);
 });
 
 test("the list lasts while a person opens a job and comes back, and a new tab starts with every job", async () => {
