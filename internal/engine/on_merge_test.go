@@ -20,6 +20,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
@@ -29,6 +30,7 @@ type onMergeTestEnv struct {
 	intake  *sources.Intake
 	eng     *engine.Engine
 	factory *factory.Factory
+	scores  *scorestore.Store
 	pr      *forge.PR
 	pull    *forgetest.Pull
 	forge   *forgetest.Forge
@@ -114,6 +116,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		store:   store,
 		intake:  intake,
 		factory: fac,
+		scores:  scorestore.New(db),
 		forge:   forgetest.New(),
 		pull: &forgetest.Pull{
 			PR: forge.PullRequest{
@@ -144,6 +147,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		Handle:     "jidoka-bot",
 		AutoMerges: func(context.Context, string) (bool, error) { return true, nil },
 		PublicURL:  "https://jidoka.example.com",
+		Scores:     env.scores,
 		Forges:     env.forge.Forges(),
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{

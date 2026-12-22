@@ -118,7 +118,7 @@ func TestAMergedPRRecordsWhenItOpenedAndWhoReviewedIt(t *testing.T) {
 	if len(asked) != 1 || asked[0] != "owner/repo#42" {
 		t.Fatalf("reviews read for %v", asked)
 	}
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store, e.Runs, nil).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
 	)
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
 	checkPRs(t, e)
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store, e.Runs, nil).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 	newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("no_change", "Merged"))
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store, e.Runs, nil).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	if reviewCalls != 1 {
 		t.Fatalf("reviewCalls = %d, want 1", reviewCalls)
 	}
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store, e.Runs, nil).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
