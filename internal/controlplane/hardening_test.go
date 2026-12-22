@@ -441,7 +441,9 @@ func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
 
 func TestGitHubSemBypassedOnCacheHitAndRespectsContext(t *testing.T) {
 	f := newFixture(t)
-	f.server.githubCache.setInstalled("owner/repo", f.server.currentTime().Add(githubCacheTTL), f.server.githubCache.generation())
+	key := repoLookup(installedLookup, "owner/repo")
+	_, _, gen := f.server.githubCache.get(key, f.server.now())
+	f.server.githubCache.set(key, true, f.server.now().Add(githubCacheTTL), gen)
 
 	for range cap(f.server.githubSem) {
 		f.server.githubSem <- struct{}{}

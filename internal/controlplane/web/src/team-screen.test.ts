@@ -174,7 +174,7 @@ test("linking asks for the login in place: Escape takes the focus back to Link, 
   await click(link());
   await setValue(login(), " ana ");
   await click(buttonNamed("Link account", form()));
-  await eventually(() => expect(query("[data-link-row] [role=alert]").textContent).toBe("another member is linked to ana on forgejo.test"));
+  await eventually(() => expect(query("[data-link-row] [role=alert]").textContent).toBe("Another member is linked to ana on forgejo.test."));
   expect(login().getAttribute("aria-invalid"), "the login says it was refused").toBe("true");
   expect(document.querySelector("[data-slot=error-banner]"), "the refusal is the row's to show").toBe(null);
 

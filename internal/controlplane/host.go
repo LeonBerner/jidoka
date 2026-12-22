@@ -139,7 +139,7 @@ func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		isAPI := strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/jidoka/") || r.URL.Path == "/mcp"
+		isAPI := strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp"
 		if isAPI && hasBearerHeader(r) {
 			next.ServeHTTP(w, r)
 			return

@@ -270,24 +270,6 @@ func (q *Queries) GetCheckpoint(ctx context.Context, run string) (GetCheckpointR
 	return i, err
 }
 
-const getCurrentStep = `-- name: GetCurrentStep :one
-SELECT p.step FROM runs r JOIN run_progress p ON p.run = r.id
-WHERE r.job_id = ?1 AND r.status = ?2
-ORDER BY r.seq DESC, r.id DESC LIMIT 1
-`
-
-type GetCurrentStepParams struct {
-	JobID  string
-	Status string
-}
-
-func (q *Queries) GetCurrentStep(ctx context.Context, arg GetCurrentStepParams) (string, error) {
-	row := q.db.QueryRowContext(ctx, getCurrentStep, arg.JobID, arg.Status)
-	var step string
-	err := row.Scan(&step)
-	return step, err
-}
-
 const getEventBody = `-- name: GetEventBody :one
 SELECT body FROM run_activity_events WHERE run = ?1 AND sequence = ?2
 `

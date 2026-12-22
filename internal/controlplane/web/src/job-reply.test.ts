@@ -45,7 +45,7 @@ test("a reply to a running job is sent from under the run's output, and says it 
   await setValue(box(), "And the tests.");
   await press(box(), "Enter", { ctrlKey: true });
   expect(api.calls(JobService.method.replyJob)).toHaveLength(2);
-  await eventually(() => expect(query('[data-reply] [role="alert"]').textContent).toBe("the job is still running"));
+  await eventually(() => expect(query('[data-reply] [role="alert"]').textContent).toBe("The job is still running."));
   expect(box().value, "a refused reply stays in the box").toBe("And the tests.");
 
   await setValue(box(), "x".repeat(4097));

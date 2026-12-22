@@ -122,7 +122,7 @@ func (e *BranchUnreadError) Unwrap() error { return e.Err }
 
 func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 	if err := e.mayShip(ctx, job); err != nil {
-		return sentence(err.Error())
+		return jobs.Sentence(err.Error())
 	}
 	approved, ok := job.ApprovedHead()
 	if !ok {
@@ -130,7 +130,7 @@ func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 	}
 	head, err := e.headOnForge(ctx, job.ID)
 	if err != nil {
-		return sentence("Jidoka could not check the approval of the gate: " + err.Error())
+		return jobs.Sentence("Jidoka could not check the approval of the gate: " + err.Error())
 	}
 	if head != approved {
 		return fmt.Sprintf("Commits were pushed to %s after its gate was approved, so the approval no longer counts. Run the job again to have the new commits approved.", job.Branch())
@@ -158,5 +158,5 @@ func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) 
 	if !access.Permanent(refusal) {
 		return false, nil
 	}
-	return true, e.refuse(ctx, runID, sentence(refusal.Error()))
+	return true, e.refuse(ctx, runID, jobs.Sentence(refusal.Error()))
 }

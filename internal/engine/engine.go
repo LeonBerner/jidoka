@@ -643,14 +643,6 @@ func (e *Engine) setShipping(ctx context.Context, listed jobstore.Job, shipped j
 	return err
 }
 
-func sentence(text string) string {
-	text = strings.TrimSpace(text)
-	if strings.HasSuffix(text, ".") || strings.HasSuffix(text, "…") {
-		return text
-	}
-	return text + "."
-}
-
 // A step that opens or merges a pull request reports no change, because only
 // the control plane can see what became of it.
 func reached(report *runnerv1.Report, pr *forge.PR) *runnerv1.Report {

@@ -30,6 +30,7 @@ import { SettingsPage } from "./settings/shell";
 import { setupOf } from "./settings/use-setup";
 import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
 import { SignIn } from "./sign-in";
+import { useKeydown } from "./use-keydown";
 import "./styles.css";
 
 const fleetPollMillis = 2000;
@@ -63,27 +64,17 @@ function Workspace({ me }: { me: GetMeResponse }) {
     return () => window.removeEventListener("hashchange", update);
   }, [role]);
 
-  useEffect(() => {
-    if (role === UserRole.VIEWER) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isNewJobShortcut(event, document)) return;
-      if (window.location.hash === "#/new") return;
-      event.preventDefault();
-      window.location.hash = "#/new";
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [role]);
+  useKeydown(event => {
+    if (role === UserRole.VIEWER || !isNewJobShortcut(event, document) || window.location.hash === "#/new") return;
+    event.preventDefault();
+    window.location.hash = "#/new";
+  });
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isPaletteShortcut(event)) return;
-      event.preventDefault();
-      setPaletteOpen(open => !open);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useKeydown(event => {
+    if (!isPaletteShortcut(event)) return;
+    event.preventDefault();
+    setPaletteOpen(open => !open);
+  });
 
   const signOut = useWrite(IdentityService.method.signOut, { invalidates: [] });
   async function signOutNow() {

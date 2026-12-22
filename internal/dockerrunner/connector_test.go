@@ -626,7 +626,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		if _, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
+		if _, err := runner.OpenRegular(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
 			t.Fatal("expected error for escaping dir symlink")
 		}
 	})
@@ -670,7 +670,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer root.Close()
-				if _, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
+				if _, err := runner.OpenRegular(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl")); err == nil {
 					t.Fatalf("expected error for %s", tc.name)
 				}
 			})
@@ -693,7 +693,7 @@ func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 		defer root.Close()
 		done := make(chan error, 1)
 		go func() {
-			_, _, err := openRegularFileInRoot(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"))
+			_, err := runner.OpenRegular(root, path.Join("runtime", "runs", fixtureRun, "events.jsonl"))
 			done <- err
 		}()
 		select {

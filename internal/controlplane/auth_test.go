@@ -17,6 +17,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
+const (
+	secureSessionCookie = "__Host-jidoka_session"
+	secureOAuthCookie   = "__Host-jidoka_oauth"
+)
+
 func (f *fixture) signInCookie(t *testing.T, token string) *http.Cookie {
 	t.Helper()
 	_, cookie, err := f.signIn(t, token)

@@ -8,7 +8,7 @@ import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { onlineHarnessSet } from "../automations";
 import { FactoryChanges } from "../factory/factory-changes";
-import { errorText, pollEvery, useRetry, useWrite } from "../query";
+import { errorText, pollEvery, useAction, useRetry, useWrite } from "../query";
 import { AutomationEditorDialog } from "./automation-editor-dialog";
 import { AutomationList } from "./automation-list";
 import { AutomationsEmpty } from "./automations-empty";
@@ -35,18 +35,13 @@ export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpe
   const canRun = role !== UserRole.VIEWER;
   const onlineHarnesses = onlineHarnessSet(runners);
   const { automations, loaded, loadError, now, retry, retrying } = useAutomations();
-  const [actionError, setActionError] = useState("");
+  const { error: actionError, run } = useAction();
   const [selected, setSelected] = useState<Automation | null>(null);
   const [editing, setEditing] = useState<Automation | null>(null);
   const removeAutomation = useWrite(AutomationService.method.deleteAutomation);
 
-  async function deleteAutomation(automation: Automation) {
-    setActionError("");
-    try {
-      await removeAutomation.mutateAsync({ name: automation.name });
-    } catch (failure) {
-      setActionError(errorText(failure));
-    }
+  async function deleteAutomation({ name }: Automation) {
+    await run(name, () => removeAutomation.mutateAsync({ name }));
   }
 
   const selectedLive = selected ? automations.find(item => item.name === selected.name) || selected : null;

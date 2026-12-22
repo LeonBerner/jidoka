@@ -37,7 +37,7 @@ request can merge.
   assigns the pull request to them.
 - **Held-out tests.** `Holdout` copies onto the work of an eval job the test files that the merged
   pull request of the replayed job changed. It runs a command and writes `holdout.json`, which has
-  a strict reader (`ReadHoldout`, `ParseHoldout`). `jidoka holdout` runs this code inside a step.
+  a strict reader (`ParseHoldout`). `jidoka holdout` runs this code inside a step.
 - **Screenshots.** `AddScreenshots` pushes the screenshots of the screens that a route lists. It
   pushes them from `screenshots/` in the control directory to `ScreenshotsRef`. It shows the
   "before" of each screen beside its "after" in the body of the pull request.

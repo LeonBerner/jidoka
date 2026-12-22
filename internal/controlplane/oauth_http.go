@@ -22,45 +22,11 @@ import (
 )
 
 const (
-	oauthCookie       = "jidoka_oauth"
-	secureOAuthCookie = "__Host-jidoka_oauth"
+	oauthCookie = "jidoka_oauth"
 
 	defaultGitHubOAuthBase = "https://github.com"
 	defaultGitHubAPIBase   = "https://api.github.com"
 )
-
-func oauthCookieName(cfg config.Config, r *http.Request) string {
-	if isHTTPS(cfg, r) {
-		return secureOAuthCookie
-	}
-	return oauthCookie
-}
-
-// A negative maxAge clears the cookie.
-func (s *Server) oauthTransactionCookie(r *http.Request, value string, maxAge time.Duration) *http.Cookie {
-	cfg := s.state().config
-	return &http.Cookie{
-		Name:     oauthCookieName(cfg, r),
-		Value:    value,
-		Path:     "/",
-		MaxAge:   int(maxAge.Seconds()),
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		Secure:   isHTTPS(cfg, r),
-	}
-}
-
-func (s *Server) setOAuthCookie(w http.ResponseWriter, r *http.Request, value string, maxAge time.Duration) {
-	http.SetCookie(w, s.oauthTransactionCookie(r, value, maxAge))
-}
-
-func readOAuthCookie(cfg config.Config, r *http.Request) (string, bool) {
-	cookie, err := r.Cookie(oauthCookieName(cfg, r))
-	if err != nil || cookie.Value == "" {
-		return "", false
-	}
-	return cookie.Value, true
-}
 
 func randomBase64URL(nBytes int) (string, error) {
 	buf := make([]byte, nBytes)
@@ -102,7 +68,7 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	returnTo := sanitizeReturnTo(r.URL.Query().Get("return_to"))
 
 	var inviteID string
-	if existing, ok := readOAuthCookie(cfg, r); ok {
+	if existing, ok := readCookie(oauthCookie, cfg, r); ok {
 		if prepared, err := s.identity.ConsumeOAuthTransaction(r.Context(), existing); err == nil && prepared.InviteID != "" {
 			inviteID = prepared.InviteID
 		}
@@ -123,22 +89,17 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
-	s.setOAuthCookie(w, r, cookieSecret, identity.OAuthTransactionTTL)
+	http.SetCookie(w, s.cookie(oauthCookie, r, cookieSecret, identity.OAuthTransactionTTL))
 
-	oauthBase := s.githubOAuthBase
-	if oauthBase == "" {
-		oauthBase = defaultGitHubOAuthBase
-	}
-	callbackURL := strings.TrimRight(cfg.Server.PublicURL, "/") + "/auth/github/callback"
 	params := url.Values{
 		"client_id":             {cfg.Auth.GitHub.ClientID},
-		"redirect_uri":          {callbackURL},
+		"redirect_uri":          {githubCallbackURL(cfg)},
 		"scope":                 {"read:user user:email"},
 		"state":                 {state},
 		"code_challenge":        {pkceS256Challenge(verifier)},
 		"code_challenge_method": {"S256"},
 	}
-	http.Redirect(w, r, strings.TrimRight(oauthBase, "/")+"/login/oauth/authorize?"+params.Encode(), http.StatusFound)
+	http.Redirect(w, r, s.githubOAuthBase+"/login/oauth/authorize?"+params.Encode(), http.StatusFound)
 }
 
 func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
@@ -151,8 +112,8 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("GitHub OAuth is not enabled on this instance"))
 		return
 	}
-	cookieSecret, hasCookie := readOAuthCookie(cfg, r)
-	s.setOAuthCookie(w, r, "", -time.Second)
+	cookieSecret, hasCookie := readCookie(oauthCookie, cfg, r)
+	http.SetCookie(w, s.cookie(oauthCookie, r, "", -time.Second))
 
 	if errParam := strings.TrimSpace(r.URL.Query().Get("error")); errParam != "" {
 		if hasCookie {
@@ -214,7 +175,7 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
-	s.setSessionCookie(w, r, sessionSecret, sessionMaxAge)
+	http.SetCookie(w, s.cookie(sessionCookie, r, sessionSecret, sessionMaxAge))
 
 	switch resolved.Outcome {
 	case "bootstrapped":
@@ -227,130 +188,112 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, sanitizeReturnTo(tx.ReturnTo), http.StatusFound)
 }
 
-func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config, code, pkceVerifier string) (identity.GitHubProfile, error) {
-	httpClient := s.oauthHTTPClient
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 10 * time.Second}
-	}
-	oauthBase := s.githubOAuthBase
-	if oauthBase == "" {
-		oauthBase = defaultGitHubOAuthBase
-	}
-	apiBase := s.githubAPIBase
-	if apiBase == "" {
-		apiBase = defaultGitHubAPIBase
-	}
+func githubCallbackURL(cfg config.Config) string {
+	return strings.TrimRight(cfg.Server.PublicURL, "/") + "/auth/github/callback"
+}
 
-	callbackURL := strings.TrimRight(cfg.Server.PublicURL, "/") + "/auth/github/callback"
+// githubJSON decodes the answer into out only when its status is 200.
+func (s *Server) githubJSON(request *http.Request, accept string, limit int64, out any) (status int, err error) {
+	request.Header.Set("Accept", accept)
+	request.Header.Set("User-Agent", "jidoka")
+	response, err := s.oauthHTTPClient.Do(request)
+	if err != nil {
+		return 0, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return response.StatusCode, nil
+	}
+	return response.StatusCode, json.NewDecoder(io.LimitReader(response.Body, limit)).Decode(out)
+}
+
+// The access token is never stored or logged.
+func (s *Server) githubAccessToken(ctx context.Context, cfg config.Config, code, pkceVerifier string) (string, error) {
 	form := url.Values{
 		"client_id":     {cfg.Auth.GitHub.ClientID},
 		"client_secret": {cfg.Auth.GitHub.ClientSecret},
 		"code":          {code},
-		"redirect_uri":  {callbackURL},
+		"redirect_uri":  {githubCallbackURL(cfg)},
 		"code_verifier": {pkceVerifier},
 	}
-	tokenReq, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(oauthBase, "/")+"/login/oauth/access_token", strings.NewReader(form.Encode()))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, s.githubOAuthBase+"/login/oauth/access_token", strings.NewReader(form.Encode()))
 	if err != nil {
-		return identity.GitHubProfile{}, err
+		return "", err
 	}
-	tokenReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	tokenReq.Header.Set("Accept", "application/json")
-	tokenReq.Header.Set("User-Agent", "jidoka")
-
-	tokenResp, err := httpClient.Do(tokenReq)
-	if err != nil {
-		return identity.GitHubProfile{}, err
-	}
-	defer tokenResp.Body.Close()
-	if tokenResp.StatusCode != http.StatusOK {
-		return identity.GitHubProfile{}, fmt.Errorf("github token exchange status %d", tokenResp.StatusCode)
-	}
-	var tokenBody struct {
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	var answer struct {
 		AccessToken string `json:"access_token"`
 		Error       string `json:"error"`
 	}
-	if err := json.NewDecoder(io.LimitReader(tokenResp.Body, 64<<10)).Decode(&tokenBody); err != nil {
+	status, err := s.githubJSON(request, "application/json", 64<<10, &answer)
+	if err != nil {
+		return "", err
+	}
+	if status != http.StatusOK {
+		return "", fmt.Errorf("github token exchange status %d", status)
+	}
+	if answer.Error != "" || answer.AccessToken == "" {
+		return "", errors.New("github token exchange returned no access_token")
+	}
+	return answer.AccessToken, nil
+}
+
+func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config, code, pkceVerifier string) (identity.GitHubProfile, error) {
+	accessToken, err := s.githubAccessToken(ctx, cfg, code, pkceVerifier)
+	if err != nil {
 		return identity.GitHubProfile{}, err
 	}
-	if tokenBody.Error != "" || tokenBody.AccessToken == "" {
-		return identity.GitHubProfile{}, errors.New("github token exchange returned no access_token")
+	get := func(path string, limit int64, out any) (int, error) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.githubAPIBase+path, nil)
+		if err != nil {
+			return 0, err
+		}
+		request.Header.Set("Authorization", "Bearer "+accessToken)
+		return s.githubJSON(request, "application/vnd.github+json", limit, out)
 	}
-	// The access token is never stored or logged.
-	accessToken := tokenBody.AccessToken
 
 	// The email in GET /user is unverified, so it is ignored.
-	userReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiBase, "/")+"/user", nil)
-	if err != nil {
-		return identity.GitHubProfile{}, err
-	}
-	userReq.Header.Set("Authorization", "Bearer "+accessToken)
-	userReq.Header.Set("Accept", "application/vnd.github+json")
-	userReq.Header.Set("User-Agent", "jidoka")
-	userResp, err := httpClient.Do(userReq)
-	if err != nil {
-		return identity.GitHubProfile{}, err
-	}
-	defer userResp.Body.Close()
-	if userResp.StatusCode != http.StatusOK {
-		return identity.GitHubProfile{}, fmt.Errorf("github /user status %d", userResp.StatusCode)
-	}
-	var ghUser struct {
+	var user struct {
 		ID        int64  `json:"id"`
 		Login     string `json:"login"`
 		Name      string `json:"name"`
 		AvatarURL string `json:"avatar_url"`
 	}
-	if err := json.NewDecoder(io.LimitReader(userResp.Body, 128<<10)).Decode(&ghUser); err != nil {
+	status, err := get("/user", 128<<10, &user)
+	if err != nil {
 		return identity.GitHubProfile{}, err
 	}
-	if ghUser.ID <= 0 || strings.TrimSpace(ghUser.Login) == "" {
+	if status != http.StatusOK {
+		return identity.GitHubProfile{}, fmt.Errorf("github /user status %d", status)
+	}
+	if user.ID <= 0 || strings.TrimSpace(user.Login) == "" {
 		return identity.GitHubProfile{}, errors.New("github /user missing id or login")
 	}
-
-	var verifiedEmails []string
-	var primaryEmail string
-	emailsReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(apiBase, "/")+"/user/emails", nil)
-	if err != nil {
-		return identity.GitHubProfile{}, err
-	}
-	emailsReq.Header.Set("Authorization", "Bearer "+accessToken)
-	emailsReq.Header.Set("Accept", "application/vnd.github+json")
-	emailsReq.Header.Set("User-Agent", "jidoka")
-	emailsResp, err := httpClient.Do(emailsReq)
-	if err != nil {
-		return identity.GitHubProfile{}, err
-	}
-	defer emailsResp.Body.Close()
-	if emailsResp.StatusCode == http.StatusOK {
-		var ghEmails []struct {
-			Email    string `json:"email"`
-			Primary  bool   `json:"primary"`
-			Verified bool   `json:"verified"`
-		}
-		if err := json.NewDecoder(io.LimitReader(emailsResp.Body, 256<<10)).Decode(&ghEmails); err != nil {
-			return identity.GitHubProfile{}, err
-		}
-		for _, em := range ghEmails {
-			if !em.Verified {
-				continue
-			}
-			addr := strings.TrimSpace(em.Email)
-			if addr == "" {
-				continue
-			}
-			verifiedEmails = append(verifiedEmails, addr)
-			if em.Primary && primaryEmail == "" {
-				primaryEmail = addr
-			}
-		}
+	profile := identity.GitHubProfile{
+		ID:        strconv.FormatInt(user.ID, 10),
+		Login:     user.Login,
+		Name:      user.Name,
+		AvatarURL: user.AvatarURL,
 	}
 
-	return identity.GitHubProfile{
-		ID:             strconv.FormatInt(ghUser.ID, 10),
-		Login:          ghUser.Login,
-		Name:           ghUser.Name,
-		AvatarURL:      ghUser.AvatarURL,
-		PrimaryEmail:   primaryEmail,
-		VerifiedEmails: verifiedEmails,
-	}, nil
+	// A status other than 200 leaves the profile with no email.
+	var emails []struct {
+		Email    string `json:"email"`
+		Primary  bool   `json:"primary"`
+		Verified bool   `json:"verified"`
+	}
+	if _, err := get("/user/emails", 256<<10, &emails); err != nil {
+		return identity.GitHubProfile{}, err
+	}
+	for _, email := range emails {
+		address := strings.TrimSpace(email.Email)
+		if !email.Verified || address == "" {
+			continue
+		}
+		profile.VerifiedEmails = append(profile.VerifiedEmails, address)
+		if email.Primary && profile.PrimaryEmail == "" {
+			profile.PrimaryEmail = address
+		}
+	}
+	return profile, nil
 }

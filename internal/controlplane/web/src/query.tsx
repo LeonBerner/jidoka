@@ -3,6 +3,7 @@ import { createConnectQueryKey, TransportProvider, useMutation, useTransport, ty
 import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 import { describeError, SignedOutError, transport } from "./client";
+import { sentence } from "./settings";
 
 // The control plane changes under us, so nothing is fresh (staleTime 0). A
 // failed read is not retried: the screen shows a Retry button.
@@ -110,4 +111,25 @@ export function useRetry(refetch: () => Promise<unknown>) {
     }
   }, [refetch]);
   return { retry, retrying };
+}
+
+// busy is the key of the action still on its way. Pass onError for an error
+// that shows somewhere other than error.
+export function useAction<Key = string>() {
+  const [busy, setBusy] = useState<Key | null>(null);
+  const [error, setError] = useState("");
+  async function run(key: Key, request: () => Promise<unknown>, onError: (reason: string) => void = setError): Promise<boolean> {
+    setBusy(key);
+    setError("");
+    try {
+      await request();
+      return true;
+    } catch (failure) {
+      onError(sentence(errorText(failure)));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+  return { busy, error, run, clearError: () => setError("") };
 }

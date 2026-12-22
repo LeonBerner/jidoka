@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -42,6 +44,14 @@ func holdoutWorkspace(t *testing.T) (string, string) {
 	return clone, base
 }
 
+func readHoldout(control string) (runnerv1.Holdout, error) {
+	body, err := os.ReadFile(filepath.Join(control, ship.HoldoutFile))
+	if err != nil {
+		return runnerv1.Holdout{}, err
+	}
+	return ship.ParseHoldout(body)
+}
+
 func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *testing.T) {
 	clone, base := holdoutWorkspace(t)
 	control := t.TempDir()
@@ -66,7 +76,7 @@ func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *te
 	if err != nil || string(seen) != root+"|none|sub/calc_test.go" {
 		t.Fatalf("the tests saw %q, err = %v; want them run from %s without a token, with the held-out file", seen, err, root)
 	}
-	holdout, err := ship.ReadHoldout(control)
+	holdout, err := readHoldout(control)
 	if err != nil || holdout.Passed || holdout.ExitCode != 3 || !slices.Equal(holdout.Files, []string{"sub/calc_test.go"}) || !slices.Equal(holdout.Command, []string{"sh", "-c", command}) {
 		t.Fatalf("holdout.json = %+v, err = %v", holdout, err)
 	}
@@ -87,7 +97,7 @@ func TestHeldOutTestsThatRunTooLongFail(t *testing.T) {
 	if code := Execute(t.Context(), []string{"holdout", "--timeout", "100ms", "--", "sleep", "30"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("holdout exited %d: %s%s", code, stdout.String(), stderr.String())
 	}
-	holdout, err := ship.ReadHoldout(control)
+	holdout, err := readHoldout(control)
 	if err != nil || holdout.Passed || holdout.ExitCode != -1 || !strings.Contains(holdout.Output, "stopped the command after 100ms") || time.Since(started) > 20*time.Second {
 		t.Fatalf("holdout.json = %+v, err = %v, after %s", holdout, err, time.Since(started))
 	}
@@ -101,7 +111,7 @@ func TestHoldoutDoesNothingOutsideAnEvalJob(t *testing.T) {
 	if code := Execute(t.Context(), []string{"holdout", "--", "false"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("holdout exited %d: %s%s", code, stdout.String(), stderr.String())
 	}
-	if _, err := ship.ReadHoldout(control); err != ship.ErrNoHoldout {
+	if _, err := readHoldout(control); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("read = %v, want no holdout.json", err)
 	}
 }

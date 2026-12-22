@@ -689,9 +689,8 @@ func applyNotifyDefaults(notify Notify, getenv func(string) string) (Notify, err
 	if notify.Webhook == "" {
 		return notify, nil
 	}
-	parsed, err := url.Parse(notify.Webhook)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return Notify{}, errors.New("notify.webhook must be an http or https URL")
+	if err := checkHTTPURL(notify.Webhook); err != nil {
+		return Notify{}, fmt.Errorf("notify.webhook %w", err)
 	}
 	return notify, nil
 }

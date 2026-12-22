@@ -13,7 +13,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
@@ -97,14 +96,6 @@ func saveProgress(ctx context.Context, q queries, runID string, p liveProgress) 
 		Action:        p.action,
 		Partial:       partial,
 	})
-}
-
-func (s *Store) CurrentStep(ctx context.Context, jobID string) (string, error) {
-	step, err := s.pool.GetCurrentStep(ctx, sqlitedb.GetCurrentStepParams{JobID: jobID, Status: string(runs.Running)})
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return step, err
 }
 
 type Progress struct {

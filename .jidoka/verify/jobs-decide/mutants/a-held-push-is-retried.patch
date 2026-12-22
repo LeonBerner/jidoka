@@ -6,7 +6,7 @@ diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 +++ b/internal/jobs/decide.go
 @@ -454,7 +454,7 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
  			// Running again before the limit resets would only hit it again.
- 			c.message = sentence(c.message) + " " + pastLimit(job, e, now)
+ 			c.message = Sentence(c.message) + " " + pastLimit(job, e, now)
  		}
 -		if failure, ok := failed(status, c.state, e.OverBudget != nil); ok && !held && !limited {
 +		if failure, ok := failed(status, c.state, e.OverBudget != nil); ok && !limited {

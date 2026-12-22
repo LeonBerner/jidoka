@@ -69,23 +69,11 @@ func (s *Server) requireRunner(next http.Handler) http.Handler {
 }
 
 func (s *Server) authenticateRunner(ctx context.Context, token string) (string, int, error) {
-	if token == "" {
-		return "", http.StatusUnauthorized, errors.New("a bearer token is required")
+	auth, status, err := s.authenticateToken(ctx, token)
+	if err == nil {
+		status, err = requireTokenRole(auth.Name, auth.Role, identity.RoleRunner)
 	}
-	auth, err := s.identity.Authenticate(ctx, token)
-	if errors.Is(err, identity.ErrNotFound) {
-		return "", http.StatusUnauthorized, errors.New("invalid token")
-	}
-	if err != nil {
-		return "", http.StatusInternalServerError, err
-	}
-	if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {
-		return "", http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed runner token")
-	}
-	if !identity.Allows(auth.Role, identity.RoleRunner) {
-		return "", http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", auth.Name, auth.Role, identity.RoleRunner)
-	}
-	return auth.Name, 0, nil
+	return auth.Name, status, err
 }
 
 type runnerSession struct {

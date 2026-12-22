@@ -17,7 +17,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { InsightsService } from "../gen/jidoka/v1/insights_pb";
 import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type Setup } from "../gen/jidoka/v1/setup_pb";
 import { jobsAtOnce } from "../jobs";
-import { errorText, useSeed, useWrite } from "../query";
+import { useAction, useSeed, useWrite } from "../query";
 import { sentence } from "../settings";
 import { repoName } from "../setup";
 import { agreementFor, formatPercent, statsView, verdictsLine, type AgreementFigures } from "../stats";
@@ -247,36 +247,24 @@ function useProjectChanges() {
   const setProjectHome = useWrite(SetupService.method.setProjectHome, { invalidates: [] });
   const setProjectAutoMerge = useWrite(SetupService.method.setProjectAutoMerge, { invalidates: [] });
   const setProjectDailyBudget = useWrite(SetupService.method.setProjectDailyBudget, { invalidates: [] });
-  const [actionError, setActionError] = useState("");
-  const busyAction = addProject.isPending ? "add"
-    : removeProject.isPending ? `remove:${removeProject.variables?.repository}`
-    : setProjectCap.isPending ? `cap:${setProjectCap.variables?.repository}`
-    : setProjectHome.isPending ? `home:${setProjectHome.variables?.repository}`
-    : setProjectAutoMerge.isPending ? `auto-merge:${setProjectAutoMerge.variables?.repository}`
-    : setProjectDailyBudget.isPending ? `daily-budget:${setProjectDailyBudget.variables?.repository}`
-    : "";
+  const { busy, error: actionError, run } = useAction();
 
-  async function change(request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
-    setActionError("");
-    try {
+  function change(key: string, request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
+    return run(key, async () => {
       const next = setupOf(await request());
       await seed(SetupService.method.getSetup, {}, create(GetSetupResponseSchema, { setup: next }));
-      return true;
-    } catch (failure) {
-      setActionError(sentence(errorText(failure)));
-      return false;
-    }
+    });
   }
 
   return {
     actionError,
-    busyAction,
-    add: (repository: string) => change(() => addProject.mutateAsync({ repository })),
-    remove: (repository: string) => change(() => removeProject.mutateAsync({ repository })),
-    setCap: (repository: string, maxRunningJobs?: number) => change(() => setProjectCap.mutateAsync({ repository, maxRunningJobs })),
-    setHome: (repository: string, home: string) => change(() => setProjectHome.mutateAsync({ repository, home })),
-    setAutoMerge: (repository: string, autoMerge: boolean) => change(() => setProjectAutoMerge.mutateAsync({ repository, autoMerge })),
-    setDailyBudget: ((repository, dailyBudget) => change(() => setProjectDailyBudget.mutateAsync({ repository, dailyBudget }))) as DailyBudgetSave,
+    busyAction: busy ?? "",
+    add: (repository: string) => change("add", () => addProject.mutateAsync({ repository })),
+    remove: (repository: string) => change(`remove:${repository}`, () => removeProject.mutateAsync({ repository })),
+    setCap: (repository: string, maxRunningJobs?: number) => change(`cap:${repository}`, () => setProjectCap.mutateAsync({ repository, maxRunningJobs })),
+    setHome: (repository: string, home: string) => change(`home:${repository}`, () => setProjectHome.mutateAsync({ repository, home })),
+    setAutoMerge: (repository: string, autoMerge: boolean) => change(`auto-merge:${repository}`, () => setProjectAutoMerge.mutateAsync({ repository, autoMerge })),
+    setDailyBudget: ((repository, dailyBudget) => change(`daily-budget:${repository}`, () => setProjectDailyBudget.mutateAsync({ repository, dailyBudget }))) as DailyBudgetSave,
   };
 }
 

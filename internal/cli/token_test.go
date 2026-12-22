@@ -45,7 +45,7 @@ func TestTokenLifecycle(t *testing.T) {
 		}
 		store := identityOn(db)
 		defer db.Close()
-		_, _, err = store.TokenName(context.Background(), token)
+		_, err = store.Authenticate(context.Background(), token)
 		return err
 	}
 	if err := valid(); err != nil {

@@ -80,10 +80,6 @@ func (j Job) StartedFrom() string {
 	return "through the API"
 }
 
-func GitHubIssueURL(repo string, issue int) string {
-	return fmt.Sprintf("https://github.com/%s/issues/%d", repo, issue)
-}
-
 // SourceURL returns link if it is an absolute http or https URL, and empty
 // otherwise, so a link the UI shows can never run script.
 func SourceURL(link string) string {

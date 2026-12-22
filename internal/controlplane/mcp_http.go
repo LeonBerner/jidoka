@@ -81,24 +81,15 @@ type mcpCallKey struct{}
 
 func (s *Server) mcpHandler(api http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		token := bearerToken(r)
-		if token == "" {
+		auth, status, err := s.authenticateToken(r.Context(), bearerToken(r))
+		if status == http.StatusUnauthorized {
 			w.Header().Set("WWW-Authenticate", "Bearer")
-			writeError(w, http.StatusUnauthorized, errors.New("a bearer token is required"))
-			return
 		}
-		auth, err := s.identity.Authenticate(r.Context(), token)
-		if errors.Is(err, identity.ErrNotFound) {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			writeError(w, http.StatusUnauthorized, errors.New("invalid token"))
-			return
+		if status >= http.StatusInternalServerError {
+			err = s.internal(r.URL.Path, err)
 		}
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
-			return
-		}
-		if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {
-			writeError(w, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator token"))
+			writeError(w, status, err)
 			return
 		}
 		if !identity.AllowsScope(auth.Role, auth.Scope, identity.ScopeRead) {

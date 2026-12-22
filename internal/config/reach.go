@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/netip"
 	"net/textproto"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -152,9 +151,8 @@ func applyReach(server Server, getenv func(string) string) (Server, error) {
 	}
 	server.PublicURL = strings.TrimSpace(server.PublicURL)
 	if server.PublicURL != "" {
-		parsed, err := url.Parse(server.PublicURL)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return Server{}, fmt.Errorf("%s must be an http or https URL", publicURLFrom)
+		if err := checkHTTPURL(server.PublicURL); err != nil {
+			return Server{}, fmt.Errorf("%s %w", publicURLFrom, err)
 		}
 		server.PublicURL = strings.TrimRight(server.PublicURL, "/")
 	}
