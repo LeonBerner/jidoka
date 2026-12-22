@@ -12,7 +12,7 @@ import (
 )
 
 // Forgejo lists the issues that were created last first. The issues here were
-// not updated in the order of their creation, so the pages past maxIssuePages
+// not updated in the order of their creation. So the pages past maxIssuePages
 // hold issues older and newer than those before them.
 func TestForgejoIssuesPastEightPagesAreAllRead(t *testing.T) {
 	p := newTracking(t)

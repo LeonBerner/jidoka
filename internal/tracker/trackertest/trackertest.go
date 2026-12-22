@@ -11,7 +11,7 @@ import (
 )
 
 // UpdateTimes returns count update times, each a second after the one before.
-// The four times around index cut are the same, so a read that stops at cut
+// The four times around index cut are the same. So a read that stops at cut
 // stops inside a group of issues that have one update time.
 func UpdateTimes(since time.Time, count, cut int) []time.Time {
 	times := make([]time.Time, count)
