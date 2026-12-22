@@ -139,9 +139,15 @@ request can merge.
   push sends, not only the net change. A finding names a place and never the value of a secret.
 - The protected paths of the push guard and of the tripwire are two lists on purpose. One list
   holds what acts once it is pushed. The other holds what no merge gate can approve.
-- `Push` changes only commits that are on no branch of `origin`. In them it changes only the
-  message and the parents, before the guard reads them. It leaves a merge, a commit that someone
-  else made and a signed commit as they are.
+- `Push` changes only commits that are on no branch of `origin`, and the guard reads them after
+  each change. It leaves a merge, a commit that someone else made and a signed commit as they are.
+  To name the starter, it changes only the message and the parents.
+- When the job's branch moved, `Push` rebases these commits once (`rebase.go`) and pushes a second
+  time, never a third. It never forces a push. After a rebase that fails, `HEAD` and the files in
+  the workspace are as they were (`rebase_test.go`).
+- The fetch before a rebase also moves the base branch. Otherwise the guard takes the base
+  branch's commits for the job's change
+  (`TestTheGuardDoesNotTakeTheBaseBranchForTheJobsChange`).
 - No failure to name the starter stops a push or a pull request (`starter_test.go`).
 
 ### Comments

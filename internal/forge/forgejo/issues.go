@@ -19,6 +19,9 @@ const TrackerName = "forgejo"
 
 const (
 	maxIssuePages = 8
+	// maxUpdatedIssuePages bounds the issues read since a time, which
+	// Labelled must read to the end.
+	maxUpdatedIssuePages = 100
 	// maxTimelinePages bounds an issue's timeline. A longer one fails closed.
 	maxTimelinePages = 20
 	// maxReplyPages bounds the comments read from one repository in one
@@ -105,16 +108,20 @@ func (found issue) neutral() labeltracker.Issue {
 // Forgejo lists the issues that were created last first, and only a newer
 // Forgejo takes a sort. So a part of the list says nothing about the update
 // times of the rest. With since set, Labelled reads the list to its end.
-// With no since, it stops at maxIssuePages and says that there are more.
+// With no since, it stops at maxIssuePages and says that there are more. With
+// since, a list longer than maxUpdatedIssuePages fails.
 func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, name string, since time.Time) ([]labeltracker.Issue, bool, error) {
 	query := url.Values{"state": {"open"}, "type": {"issues"}, "labels": {name}}
 	limit := maxIssuePages
 	if !since.IsZero() {
 		query.Set("since", since.UTC().Format(time.RFC3339))
-		limit = 0
+		limit = maxUpdatedIssuePages
 	}
 	found, err := checkedList(ctx, h.client, repoPath(repo)+"/issues", query, limit, issue.id, nil)
 	more := errors.Is(err, errLongList)
+	if more && !since.IsZero() {
+		return nil, false, fmt.Errorf("forgejo: more than %d pages of issues on %s updated since %s: %w", maxUpdatedIssuePages, repo, since.Format(time.RFC3339), err)
+	}
 	if err != nil && !more {
 		return nil, false, err
 	}
@@ -127,7 +134,7 @@ func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, name string, s
 
 // NamedAt also records the names repo's labels have now.
 func (h issues) NamedAt(ctx context.Context, repo forge.RepoRef) (map[string]time.Time, error) {
-	found, err := list[label](ctx, h.client, repoPath(repo)+"/labels", nil, 0, nil)
+	found, err := list[label](ctx, h.client, repoPath(repo)+"/labels", nil, maxListPages, nil)
 	if err != nil {
 		return nil, err
 	}

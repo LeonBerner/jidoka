@@ -280,7 +280,7 @@ func (f *Forge) UnmetRules(ctx context.Context, repo forge.RepoRef, number int, 
 	if starter.ID == "" || base.RequiredApprovals == 0 {
 		return unmet, nil
 	}
-	reviews, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, 0, nil)
+	reviews, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, maxListPages, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +347,7 @@ func (f *Forge) PullDiff(ctx context.Context, repo forge.RepoRef, number int) (s
 
 // Forgejo has no bot accounts, so only Jidoka's own reviews count as a bot's.
 func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
-	found, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, 0, nil)
+	found, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, maxListPages, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +383,7 @@ func (r review) reviewState() forge.ReviewState {
 // comments of that comment's review.
 func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
 	path := fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number)
-	reviews, err := checkedList(ctx, f.client, path, nil, 0, review.id, nil)
+	reviews, err := checkedList(ctx, f.client, path, nil, maxListPages, review.id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +454,7 @@ func (f *Forge) author(u user) forge.Account {
 // Forgejo adds files and signature checks unless asked not to.
 func (f *Forge) PullCommits(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Commit, error) {
 	query := url.Values{"verification": {"false"}, "files": {"false"}}
-	found, err := list[commit](ctx, f.client, fmt.Sprintf("%s/pulls/%d/commits", repoPath(repo), number), query, 0, nil)
+	found, err := list[commit](ctx, f.client, fmt.Sprintf("%s/pulls/%d/commits", repoPath(repo), number), query, maxListPages, nil)
 	if err != nil {
 		return nil, err
 	}
