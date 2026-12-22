@@ -487,6 +487,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	spend := runSpend{budget: request.Budget}
 	var handedOver *runnerv1.Ship
 	reviews := reviewLog{workspace: workspace}
+	scores := scoreLog{control: workspace.Control}
 	var causes causeReader
 	deadline := time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
 	for index, step := range request.Steps {
@@ -638,6 +639,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		entry.DurationMillis = result.DurationMillis
 		limit := stepUsage(workspace.Control, entry)
 		reviews.stepEnded(step.Name)
+		scores.stepEnded(step.Name, log)
 		if over := spend.add(step, entry); over != nil && (result.State == StateSucceeded || result.State == StateFailed) {
 			result.State, entry.State = StateFailed, string(StateFailed)
 			err = errors.New(overBudgetError(*over))
@@ -713,6 +715,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	}
 	secrets = append(secrets, workspace.secretValues()...)
 	output.Reviews = reviews.report(secrets)
+	output.Score = scores.report(secrets)
 	maskResult(&output, secrets)
 	return output
 }

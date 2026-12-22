@@ -21,6 +21,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 	"github.com/spf13/cobra"
 )
 
@@ -58,7 +59,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runs, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Lessons: lessonstore.New(db), Database: db}, loaded, options.version, log)
+			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runs, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Lessons: lessonstore.New(db), Scores: scorestore.New(db), Database: db}, loaded, options.version, log)
 			if err != nil {
 				return err
 			}
