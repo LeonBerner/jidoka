@@ -406,7 +406,7 @@ Output that is not the stream of Claude Code passes through unchanged.
 | `description` | One sentence on what a job on this pipeline does. Required | none |
 | `extends` | The name of a pipeline to inherit from. See [Extends](#extends) | none |
 | `timeout` | The longest time that all steps of a run take together, such as `60m` | none |
-| `queue_timeout` | How long a run can wait for a runner, a positive duration such as `4h`. It overrides `server.queue_timeout` in `config.yaml` | `server.queue_timeout`, else no limit |
+| `queue_timeout` | How long a run can wait for a runner, a duration such as `4h`. It overrides `server.queue_timeout` in `config.yaml` | `server.queue_timeout`, else no limit |
 | `runs_on` | The [labels](runners.md#target-hosts-with-labels) that a runner must have to take the jobs | any runner |
 | `isolation` | The least isolation that a runner must give to take the jobs: `none`, `process`, `container`, `gvisor` or `microvm`, weakest first. Any other value fails the load. [Isolation](sandbox.md#isolation-levels) says which runner gives which level | any runner |
 | `harness`, `model`, `effort`, `advisor` | The values for every agent in the pipeline. See [Overrides](#overrides) | the agent file |
@@ -526,7 +526,7 @@ Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
 | Field | Value |
 | --- | --- |
 | `message` | Required. A string that is not empty, valid UTF-8, with no NUL bytes and at most `1024` bytes. Jidoka trims it |
-| `timeout` | Optional. A positive Go duration, such as `24h` or `72h`. Without it, a job from the web app, the Run API, MCP, GitHub Issues or Linear waits until a person approves, denies or cancels it |
+| `timeout` | Optional. A Go duration of `1s` or more, such as `24h` or `72h`. Without it, a job from the web app, the Run API, MCP, GitHub Issues or Linear waits until a person approves, denies or cancels it |
 | `details` | Optional. One file name in `$JIDOKA_DIR` that matches `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, with no `/`, no `..` and no symlink |
 
 - `gate` cannot go with `run`, `agent` or `trigger` in one step.
@@ -833,6 +833,9 @@ A run has three timeouts:
 
 An agent prints a line for each message and action, so only one tool call that takes that long
 stays quiet. Give such a step a longer `idle_timeout`.
+
+Each of these timeouts, and the `timeout` of a step or a gate, must be `1s` or more. The factory
+does not load with a shorter one.
 
 A step that hits a timeout gets SIGTERM and five seconds to exit cleanly, then Jidoka kills it.
 Jidoka keeps the usage that a harness reported before then. A harness that reports its cost only
