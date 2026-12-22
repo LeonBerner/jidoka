@@ -265,9 +265,6 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 	}
 }
 
-// The idle limit also counts the time that the sandbox takes to start. On Linux, a SIGTERM in that
-// time stops only the outer bwrap, and the step starts after it. Such a stop says nothing about the
-// step, so the test tries again with a longer limit.
 func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	ready := filepath.Join(s.output, "ready")
@@ -282,6 +279,7 @@ func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T)
 		}
 		stage := result.Stages[0]
 		earliestStop := stage.StartedAt.Add(time.Duration(idle) * time.Millisecond)
+		// A SIGTERM while bwrap starts is lost, and the step then starts after the stop.
 		if trapped, err := os.Stat(ready); err != nil || !trapped.ModTime().Before(earliestStop) {
 			t.Logf("the step did not set its trap within %d ms", idle)
 			continue
