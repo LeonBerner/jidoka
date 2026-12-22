@@ -39,6 +39,17 @@ for (const file of scenarios) {
   }
 }
 
+test("the default pipeline in every scenario has the steps of the one that Jidoka ships", () => {
+  const file = readFileSync(join(import.meta.dirname, "../../../../examples/factory/pipelines/default.yaml"), "utf8");
+  const shipped = [...file.matchAll(/^ {2}- name: (\S+)$/gm)].map(([, name]) => name);
+  expect(shipped).toContain("implement");
+  for (const name of ["empty", "factory", "factory-outdated", "pipelines-detail"]) {
+    const { body } = respond(loadScenario(name), "GET", "/api/jidoka.v1.PipelineService/ListPipelines");
+    const { pipelines } = fromJson(schemas.ListPipelinesResponseSchema, body);
+    expect(pipelines.find(pipeline => pipeline.name === "default")?.steps.map(step => step.name), name).toStrictEqual(shipped);
+  }
+});
+
 test("a key with a message answers the requests whose fields equal it, and the key naming the most fields wins", () => {
   const answer = (body: JsonValue) => ({ body });
   const scenario: Scenario = {

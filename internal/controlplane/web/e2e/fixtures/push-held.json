@@ -96,6 +96,12 @@
                 "duration": "1093.200s"
               },
               {
+                "name": "check",
+                "kind": "STEP_KIND_COMMAND",
+                "state": "STEP_STATE_SUCCEEDED",
+                "duration": "0.300s"
+              },
+              {
                 "name": "publish",
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_FAILED",
@@ -132,6 +138,16 @@
             "agents": [
               {
                 "name": "implement",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
+          {
+            "name": "check",
+            "agents": [
+              {
+                "name": "fix-checks",
                 "harness": "claude",
                 "model": "opus"
               }

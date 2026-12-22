@@ -13,7 +13,7 @@
           {
             "path": "pipelines/default.yaml",
             "kind": "FACTORY_FILE_CHANGE_KIND_CHANGED",
-            "diff": "--- live/pipelines/default.yaml\n+++ candidate/pipelines/default.yaml\n@@ -9,6 +9,10 @@\n   - name: implement\n     agent: implement\n\n+  - name: review\n+    timeout: 15m\n+    agent: review\n+\n   - name: publish\n     timeout: 10m\n     run: publish.sh\n"
+            "diff": "--- live/pipelines/default.yaml\n+++ candidate/pipelines/default.yaml\n@@ -9,6 +9,10 @@\n   - name: implement\n     agent: implement\n\n+  - name: review\n+    timeout: 15m\n+    agent: review\n+\n   - name: check\n     timeout: 30m\n     run: check.sh\n"
           },
           {
             "path": "prompts/plan.md",

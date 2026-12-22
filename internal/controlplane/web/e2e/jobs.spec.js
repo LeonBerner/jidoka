@@ -57,7 +57,7 @@ test("a click shows a job beside the list, and a click on the job shown opens it
   await expect(selected(page)).toHaveAttribute("data-job-row", "j_running");
   await expect(preview(page).getByRole("heading", { level: 2 })).toHaveText("Add cursor pagination to the invoices endpoint");
   await expect(preview(page).locator('[data-step="implement"]')).toHaveAttribute("data-state", "running");
-  await expect(row(page, "j_running").getByRole("img", { name: /^Steps: / })).toHaveAccessibleName("Steps: checkout passed, implement running, publish pending, merge-gate pending, merge pending");
+  await expect(row(page, "j_running").getByRole("img", { name: /^Steps: / })).toHaveAccessibleName("Steps: checkout passed, implement running, check pending, publish pending, merge-gate pending, merge pending");
 
   await title(page, "j_running").click();
   await expect(page).toHaveURL(/#\/jobs\/j_running$/);
