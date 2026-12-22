@@ -93,7 +93,11 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 		Long: "Push the job's branch in these steps:\n" +
 			"  1. Name $JIDOKA_STARTED_BY as co-author on the job's commits that are not on origin yet.\n" +
 			"  2. Check what the branch changes beyond $JIDOKA_BASE_REF (or origin/HEAD) against the pipeline's push guard.\n" +
-			"  3. Push HEAD to origin and track it.\n\n" +
+			"  3. Push HEAD to origin and track it.\n" +
+			"  4. If the branch moved on origin during the run, fetch it, rebase the job's new commits onto it, check the " +
+			"change again and push once more.\n\n" +
+			"The command does not rebase a merge, a signed commit or a commit that someone else made. If the rebase " +
+			"fails, the push fails and the job's commits stay as they were.\n\n" +
 			"The push guard holds a change that touches a protected path, is over a limit, adds what looks like a secret or " +
 			"does not pass the pipeline's scanner. Then the command pushes nothing, and the step fails with the findings. A " +
 			"person can run the job again from the step and allow the push. When the push fails, the step fails and says what " +

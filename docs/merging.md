@@ -543,7 +543,8 @@ who started the job:
 
 `jidoka push` never uses the person's own email address. It never changes a commit that was pushed
 already, a merge, or a commit that someone else made. When a commit that it would change is signed,
-it leaves all the commits as they are.
+it leaves all the commits as they are. The same limits apply when it
+[rebases the job's commits](#pushes-and-failed-steps).
 
 The name comes from the GitHub account that the person signs in with, or the
 [Forgejo account that they linked](forgejo.md#6-link-your-teams-forgejo-accounts). Jidoka follows it
@@ -560,6 +561,30 @@ place. A job started with a token made on the host, and an eval job, name nobody
 rejects the push, for example because the token cannot change workflow files, the step fails with
 the forge's answer. The job fails, says why, and the merge step never runs. A job whose branch has
 no commits pushes nothing and is done without a pull request.
+
+The job's branch can move during the run. For example, a reviewer pushes a commit to it, or a person
+clicks **Update branch** on the forge. Then `jidoka push` does these steps once, and the step's log
+shows each one:
+
+1. Fetch the job's branch and the base branch.
+2. Rebase the job's new commits onto the fetched branch.
+3. Check the new change against the push guard.
+4. Push again.
+
+The commits of other people stay on the branch as they are. The push fails as above in each of these
+cases, and the patch then holds the job's work as it was before the rebase:
+
+- One of the job's new commits is a merge, is signed, or was made by someone else.
+- The job did not start from the branch on `origin`, or it changed a commit that was pushed already.
+- The fetch fails.
+- The rebase stops on a conflict, or a file that is not committed is in its way.
+
+If the forge rejects the second push, the step fails with that answer, and the patch holds the
+rebased work.
+
+Jidoka does not run the repository checks or the [formal checks](#formal-checks) again after a
+rebase. CI runs on the new head. `verify.json` is for the head before the rebase, so a pull request
+with formal checks then waits for a person.
 
 The runner removes the workspace when the run ends, so a rejected or held push first saves the
 change as `change.patch` in the control directory. It is a `git format-patch` of the commits beyond

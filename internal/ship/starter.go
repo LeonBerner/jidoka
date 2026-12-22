@@ -96,32 +96,47 @@ func creditStarter(ctx context.Context, options PushOptions, log io.Writer) erro
 
 var errSigned = errors.New("it is signed, and a changed commit would lose its signature")
 
-func creditCommit(object, trailer, committer string, rewritten map[string]string) (string, error) {
-	headers, message, _ := strings.Cut(object, "\n\n")
-	lines := strings.Split(headers, "\n")
-	parents, ours, signed, moved := 0, false, false, false
-	for i, line := range lines {
+type commitFacts struct {
+	parents      int
+	ours, signed bool
+}
+
+// readCommit says what decides whether Push can change a commit. A commit is
+// ours when committer made it.
+func readCommit(headers, committer string) commitFacts {
+	var facts commitFacts
+	for line := range strings.SplitSeq(headers, "\n") {
 		name, value, _ := strings.Cut(line, " ")
 		switch name {
 		case "parent":
-			parents++
-			if now := rewritten[value]; now != "" {
-				lines[i], moved = "parent "+now, true
-			}
+			facts.parents++
 		case "committer":
-			ours = committer != "" && strings.Contains(value, " <"+committer+"> ")
+			facts.ours = committer != "" && strings.Contains(value, " <"+committer+"> ")
 		case "gpgsig", "gpgsig-sha256":
-			signed = true
+			facts.signed = true
 		}
 	}
-	if ours && parents < 2 {
+	return facts
+}
+
+func creditCommit(object, trailer, committer string, rewritten map[string]string) (string, error) {
+	headers, message, _ := strings.Cut(object, "\n\n")
+	facts := readCommit(headers, committer)
+	lines := strings.Split(headers, "\n")
+	moved := false
+	for i, line := range lines {
+		if parent, found := strings.CutPrefix(line, "parent "); found && rewritten[parent] != "" {
+			lines[i], moved = "parent "+rewritten[parent], true
+		}
+	}
+	if facts.ours && facts.parents < 2 {
 		message = addTrailer(message, trailer)
 	}
 	credited := strings.Join(lines, "\n") + "\n\n" + message
 	if !moved && credited == object {
 		return object, nil
 	}
-	if signed {
+	if facts.signed {
 		return "", errSigned
 	}
 	return credited, nil
