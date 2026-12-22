@@ -203,6 +203,11 @@ events.
 
 - A run starts the linked jobs of only the trigger steps in its own part of the pipeline
   (`TestARunStartsOnlyTheTriggersOfItsOwnSteps`).
+- An `on_merge` entry with a `sample` starts its linked job for only that share of parent jobs.
+  `TriggerSpec.Samples` chooses by a hash of the parent job's ID and the target pipeline, never by
+  the entry's place in the list. A retry or a reload therefore never changes the choice
+  (`TestASampleStartsItsShareOfJobsAndAlwaysTheSameOnes`,
+  `TestOnMergeStartsOnlyTheEntriesWhoseSampleTakesTheJob`).
 - A trigger step with `from` reports jobs from a file that a step wrote, so `linkedTriggers`
   (`linked.go`) trusts none of them. Each entry must name the job's own repository, or a project
   whose home it is. It must also name one of the step's `pipelines`, with that pipeline's inputs.

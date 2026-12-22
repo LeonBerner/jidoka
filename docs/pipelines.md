@@ -232,6 +232,15 @@ of the job merges.
      - pipeline: notify-release
    ```
 
+4. To start a pipeline on only a share of merges, give its entry a `sample`.
+   The value is a number from 0 to 1. This entry starts on about one merge in five.
+
+   ```yaml
+   on_merge:
+     pipeline: audit
+     sample: 0.2
+   ```
+
 [Triggers and `on_merge`](#triggers-and-on_merge) says what the linked job gets and when
 `on_merge` fires.
 
@@ -549,7 +558,9 @@ Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
 - `trigger` cannot go with `run`, `agent` or `gate` in one step.
 - `from` cannot go with `pipeline` or `vars`, because each entry gives its own. `pipelines` and
   `max` need `from`.
-- `on_merge:` takes the same `pipeline` and `vars`, as one mapping or as a list.
+- `on_merge:` takes the same `pipeline` and `vars`, as one mapping or as a list. Each entry can
+  also have a `sample`, the share of merges that start the linked job, from 0 to 1. Without
+  `sample`, every merge starts it.
 
 ## Linked job entries
 
@@ -974,6 +985,11 @@ fire in these cases:
 - the pull request closes without a merge
 - the job never opened a pull request
 - the parent job was `cancelled`
+- the entry has a `sample`, and the sample leaves the parent job out
+
+The choice of a `sample` depends only on the ID of the parent job, the name of the target pipeline
+and the rate. The same job therefore always gets the same choice, also after a retry or a reload of
+the factory. Two entries with the same pipeline and the same `sample` start for the same jobs.
 
 The parent's job page lists its children and the jobs that they started. Each row has the pipeline
 or repository, the state, the pull request and a link. The child's job page links back to its

@@ -3,10 +3,11 @@ import React, { act, type ReactElement } from "react";
 import { loadScenario, respond } from "../e2e/fixtures.js";
 import { AgentsPage } from "@/factory/agents-page";
 import type { StepKind } from "@/factory/factory";
+import { PipelineMeta } from "@/factory/pipeline-meta";
 import { PipelinePage } from "@/factory/pipeline-page";
 import { PipelinesPage } from "@/factory/pipelines-page";
 import { kindOf, stepKinds } from "@/factory/step-kinds";
-import { create, InsightsService, PipelineService, StepDefinitionSchema, UserRole, type StepDefinition } from "./test-fixtures";
+import { create, InsightsService, PipelineService, pipelineSpec, StepDefinitionSchema, UserRole, type StepDefinition } from "./test-fixtures";
 import { connectReply } from "./test-api";
 import { active, buttonNamed, click, deferred, eventually, focus, found, press, query, queryAll, render } from "./test-dom";
 
@@ -133,6 +134,16 @@ test("a pipeline's page shows its file, figures, steps with their kind and agent
   expect(facts).toStrictEqual([
     ["Inputs", "base_branchDefault mainThe branch the pull request targetsissueRequiredThe issue this change answers"],
     ["On merge", "webchannel=releasesenv=staging"],
+  ]);
+});
+
+test("a pipeline's page says what share of merges starts a sampled pipeline", async () => {
+  await render(React.createElement(PipelineMeta, { pipeline: pipelineSpec({
+    name: "default",
+    onMerge: [{ pipeline: "score", sample: 0.2 }, { pipeline: "audit", sample: 0.005 }, { pipeline: "paused", sample: 0 }, { pipeline: "deploy" }],
+  }) }));
+  expect(queryAll("[data-slot=description-list] li").map(item => item.textContent)).toStrictEqual([
+    "scoreOn 20% of merges", "auditOn 0.5% of merges", "pausedOn 0% of merges", "deploy",
   ]);
 });
 

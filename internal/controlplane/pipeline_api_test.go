@@ -20,7 +20,7 @@ func multiPipelineFactory() *factory.Factory {
 			"default": {
 				Name:        "default",
 				Description: "Default pipeline.",
-				OnMerge:     []factory.TriggerSpec{{Pipeline: "deploy"}},
+				OnMerge:     []factory.TriggerSpec{{Pipeline: "deploy", Sample: new(0.2)}},
 				Steps: []runnerv1.Step{
 					{Name: "work", Run: "true"},
 					{Name: "trigger-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy"}},
@@ -57,7 +57,7 @@ func TestListPipelinesExposesTriggerPipelines(t *testing.T) {
 		t.Fatalf("pipelines = %v", listed)
 	}
 	def := listed.Pipelines[0]
-	if def.Name != "default" || len(def.OnMerge) != 1 || def.OnMerge[0].Pipeline != "deploy" {
+	if def.Name != "default" || len(def.OnMerge) != 1 || def.OnMerge[0].Pipeline != "deploy" || def.OnMerge[0].GetSample() != 0.2 {
 		t.Fatalf("default on_merge = %v", def.OnMerge)
 	}
 	if trigger := def.Steps[1].Trigger; trigger == nil || trigger.Pipeline != "deploy" {

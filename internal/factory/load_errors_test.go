@@ -309,6 +309,41 @@ func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 			want:  []string{"unknown key on_merge.extra"},
 		},
 		{
+			name:  "on_merge: sample above 1",
+			files: withTarget("description: Bad.\non_merge:\n  pipeline: target\n  sample: 1.5\nsteps:\n  - name: a\n    run: true\n"),
+			want:  []string{"line 4: on_merge sample must be a number from 0 to 1"},
+		},
+		{
+			name:  "on_merge: sample below 0",
+			files: withTarget("description: Bad.\non_merge:\n  pipeline: target\n  sample: -0.1\nsteps:\n  - name: a\n    run: true\n"),
+			want:  []string{"line 4: on_merge sample must be a number from 0 to 1"},
+		},
+		{
+			name:  "on_merge: sample that is not a number",
+			files: withTarget("description: Bad.\non_merge:\n  pipeline: target\n  sample: often\nsteps:\n  - name: a\n    run: true\n"),
+			want:  []string{"line 4: on_merge sample must be a number from 0 to 1"},
+		},
+		{
+			name:  "on_merge: sample in quotes",
+			files: withTarget("description: Bad.\non_merge:\n  pipeline: target\n  sample: \"0.2\"\nsteps:\n  - name: a\n    run: true\n"),
+			want:  []string{"line 4: on_merge sample must be a number from 0 to 1"},
+		},
+		{
+			name:  "on_merge: sample of .nan",
+			files: withTarget("description: Bad.\non_merge:\n  pipeline: target\n  sample: .nan\nsteps:\n  - name: a\n    run: true\n"),
+			want:  []string{"line 4: on_merge sample must be a number from 0 to 1"},
+		},
+		{
+			name:  "on_merge: sample twice",
+			files: withTarget("description: Bad.\non_merge:\n  pipeline: target\n  sample: 0.1\n  sample: 0.2\nsteps:\n  - name: a\n    run: true\n"),
+			want:  []string{"sample"},
+		},
+		{
+			name:  "trigger: sample is only for on_merge",
+			files: withTarget("description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      sample: 0.2\n"),
+			want:  []string{"unknown key trigger.sample"},
+		},
+		{
 			name:  "on_merge: missing target pipeline",
 			files: withTarget("description: Bad.\non_merge:\n  pipeline: does-not-exist\nsteps:\n  - name: a\n    run: true\n"),
 			want:  []string{`on_merge references unknown pipeline "does-not-exist"`},
