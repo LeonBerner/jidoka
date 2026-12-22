@@ -267,15 +267,29 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 
 func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
-	request := sandboxedRequest("")
-	request.Steps = []runnerv1.Step{{Name: "agent", Run: `trap 'sleep 1; printf "{\"tokens\":7,\"cost\":0.5}" > "$JIDOKA_DIR/usage.json"; exit 143' TERM; echo start; while :; do sleep 0.05; done`, IdleTimeoutMillis: 300}}
-	result := s.local.Execute(t.Context(), request)
-	if result.State != runner.StateTimedOut {
-		t.Fatalf("result = %+v", result)
+	ready := filepath.Join(s.output, "ready")
+	script := `trap 'sleep 1; printf "{\"tokens\":7,\"cost\":0.5}" > "$JIDOKA_DIR/usage.json"; exit 143' TERM; : > ` + quote(ready) + `; echo start; while :; do sleep 0.05; done`
+	for _, idle := range []int64{300, 1500, 7500, 30000} {
+		_ = os.Remove(ready)
+		request := sandboxedRequest("")
+		request.Steps = []runnerv1.Step{{Name: "agent", Run: script, IdleTimeoutMillis: idle}}
+		result := s.local.Execute(t.Context(), request)
+		if result.State != runner.StateTimedOut {
+			t.Fatalf("result = %+v", result)
+		}
+		stage := result.Stages[0]
+		earliestStop := stage.StartedAt.Add(time.Duration(idle) * time.Millisecond)
+		// A SIGTERM while bwrap starts is lost, and the step then starts after the stop.
+		if trapped, err := os.Stat(ready); err != nil || !trapped.ModTime().Before(earliestStop) {
+			t.Logf("the step did not set its trap within %d ms", idle)
+			continue
+		}
+		if stage.Cost == nil || *stage.Cost != 0.5 {
+			t.Fatalf("the step did not save its usage before it was stopped: stage = %+v", stage)
+		}
+		return
 	}
-	if cost := result.Stages[0].Cost; cost == nil || *cost != 0.5 {
-		t.Fatalf("the step did not save its usage before it was stopped: stage = %+v", result.Stages[0])
-	}
+	t.Fatal("the step never set its trap in time")
 }
 
 func TestSandboxDetachHelper(t *testing.T) {
