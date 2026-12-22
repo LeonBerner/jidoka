@@ -30,8 +30,6 @@ var (
 
 func ValidName(name string) bool { return validName.MatchString(name) }
 
-func ValidInputName(name string) bool { return validInputName.MatchString(name) }
-
 func ValidateInputValue(name, value string) error {
 	if strings.ContainsRune(value, '\x00') {
 		return fmt.Errorf("var %q must not contain NUL bytes", name)

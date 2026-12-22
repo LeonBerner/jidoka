@@ -6,7 +6,9 @@ package database
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -142,4 +144,13 @@ func IsUniqueViolation(err error) bool {
 	return strings.Contains(msg, "SQLSTATE 23505") ||
 		strings.Contains(msg, "UNIQUE constraint failed") ||
 		strings.Contains(msg, "constraint failed: UNIQUE")
+}
+
+// RandomHex returns the random part of a row's ID.
+func RandomHex(bytes int) (string, error) {
+	buffer := make([]byte, bytes)
+	if _, err := rand.Read(buffer); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buffer), nil
 }

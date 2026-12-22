@@ -29,7 +29,7 @@ type NewRun struct {
 // also checked that the job may take a run, so a job that was cancelled a
 // moment ago gets none.
 func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Time) (Run, error) {
-	id, err := randomHex(12)
+	id, err := database.RandomHex(12)
 	if err != nil {
 		return Run{}, err
 	}

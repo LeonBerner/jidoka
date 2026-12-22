@@ -158,7 +158,7 @@ test("RunnersPage keeps remove confirmation visible on error, shows spinner whil
   removeRunner.resolve(connectFailure("failed_precondition", "runner has active lease"));
   await eventually(() => expect(removeBtn.disabled).toBe(false));
   expect(document.querySelector('[aria-label="Remove old-box?"]'), "confirm controls must stay visible after remove error").toBeTruthy();
-  expect(query('[data-runner-actions] [role="alert"]').textContent).toMatch(/runner has active lease/);
+  expect(query('[data-runner-actions] [role="alert"]').textContent).toMatch(/Runner has active lease\./);
 });
 
 test("TokensPage disables sibling inputs and shows spinners during create, regenerate, and revoke", async () => {

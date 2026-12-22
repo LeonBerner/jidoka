@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import type { JobStateName } from "../jobs";
-import { errorText, useWrite } from "../query";
+import { useAction, useWrite } from "../query";
 import { isApplePlatform } from "../shortcuts";
 import { LinkedMessage } from "./linked-message";
 
@@ -28,24 +28,19 @@ const bytesOf = (text: string) => new TextEncoder().encode(text.trim()).length;
 
 export function ReplyBox({ jobId, state }: { jobId: string; state: JobStateName }) {
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const replyJob = useWrite(JobService.method.replyJob);
-  const pending = replyJob.isPending;
+  const { busy, error, run } = useAction();
+  const pending = busy !== null;
   const tooLong = bytesOf(message) > maxReplyBytes;
   const apple = isApplePlatform();
 
   async function send(event: FormEvent | KeyboardEvent) {
     event.preventDefault();
     if (pending || tooLong || !message.trim()) return;
-    setError("");
-    try {
-      await replyJob.mutateAsync({ jobId, message: message.trim() });
-      setMessage("");
-      setSent(true);
-    } catch (failure) {
-      setError(errorText(failure));
-    }
+    if (!await run("reply", () => replyJob.mutateAsync({ jobId, message: message.trim() }))) return;
+    setMessage("");
+    setSent(true);
   }
 
   const hintId = `${replyId}-hint`;

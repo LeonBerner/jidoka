@@ -8,7 +8,7 @@ and transactions.
 - `internal/database`:
   - `Open`, and the goose migrations in `migrations/sqlite` and `migrations/postgres`
   - `InTx` and `InTxReadOnly`
-  - `Stamp`
+  - `Stamp`, and `RandomHex` for the random part of an ID
   - leader election over the `leader_leases` table, the one table that it owns
   - `Channel`, which carries short messages between processes over PostgreSQL
     `LISTEN`/`NOTIFY`.

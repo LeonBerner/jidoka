@@ -373,7 +373,7 @@ func TestFailuresHaveNeutralKinds(t *testing.T) {
 		text    string
 	}{
 		{http.StatusNotFound, "The target couldn't be found.", forge.IsNotFound, "The target couldn't be found."},
-		{http.StatusTooManyRequests, "", forge.IsRateLimited, "Forgejo answered 429 Too Many Requests"},
+		{http.StatusTooManyRequests, "", func(err error) bool { return forge.KindOf(err) == forge.RateLimited }, "Forgejo answered 429 Too Many Requests"},
 		{http.StatusBadGateway, "", func(err error) bool { return forge.KindOf(err) == forge.Transient }, "Forgejo answered 502 Bad Gateway"},
 		{http.StatusUnauthorized, "token is required", forge.IsPermanent, "token is required"},
 		{http.StatusForbidden, "", forge.IsPermanent, "Forgejo answered 403 Forbidden"},

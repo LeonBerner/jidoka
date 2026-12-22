@@ -15,150 +15,90 @@ const (
 	maxConcurrentGitHubLookups = 4
 )
 
-type cachedIdentity struct {
-	value   githubapp.Identity
-	expires time.Time
+type githubLookupKind int
+
+const (
+	identityLookup githubLookupKind = iota
+	installedLookup
+	accessLookup
+)
+
+type githubLookup struct {
+	kind       githubLookupKind
+	repository string
 }
 
-type cachedAccess struct {
-	value   forge.Access
+func repoLookup(kind githubLookupKind, repository string) githubLookup {
+	return githubLookup{kind: kind, repository: strings.ToLower(repository)}
+}
+
+type githubAnswer struct {
+	value   any
 	expires time.Time
 }
 
 // githubLookupCache keeps only successful answers, so an install of the GitHub App
 // or the end of a transient error shows at once.
 type githubLookupCache struct {
-	mu        sync.Mutex
-	gen       uint64
-	identity  *cachedIdentity
-	installed map[string]time.Time
-	access    map[string]cachedAccess
+	mu      sync.Mutex
+	gen     uint64
+	answers map[githubLookup]githubAnswer
 }
 
-func repoCacheKey(repository string) string {
-	return strings.ToLower(repository)
-}
-
-func (c *githubLookupCache) getIdentity(now time.Time) (githubapp.Identity, bool, uint64) {
+func (c *githubLookupCache) get(key githubLookup, now time.Time) (value any, ok bool, gen uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.identity != nil && now.Before(c.identity.expires) {
-		return c.identity.value, true, c.gen
+	if answer, ok := c.answers[key]; ok && now.Before(answer.expires) {
+		return answer.value, true, c.gen
 	}
-	return githubapp.Identity{}, false, c.gen
+	return nil, false, c.gen
 }
 
-func (c *githubLookupCache) setIdentity(value githubapp.Identity, expires time.Time, gen uint64) {
+// set drops an answer whose lookup started before an invalidation, which gen
+// shows.
+func (c *githubLookupCache) set(key githubLookup, value any, expires time.Time, gen uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.gen != gen {
 		return
 	}
-	c.identity = &cachedIdentity{value: value, expires: expires}
-}
-
-func (c *githubLookupCache) deleteIdentity() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.identity = nil
-}
-
-func (c *githubLookupCache) getInstalled(repository string, now time.Time) (bool, uint64) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if expires, ok := c.installed[repoCacheKey(repository)]; ok && now.Before(expires) {
-		return true, c.gen
+	if c.answers == nil {
+		c.answers = map[githubLookup]githubAnswer{}
 	}
-	return false, c.gen
+	c.answers[key] = githubAnswer{value: value, expires: expires}
 }
 
-func (c *githubLookupCache) setInstalled(repository string, expires time.Time, gen uint64) {
+func (c *githubLookupCache) delete(key githubLookup) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.gen != gen {
-		return
+	delete(c.answers, key)
+}
+
+func (c *githubLookupCache) invalidate(keys ...githubLookup) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gen++
+	for _, key := range keys {
+		delete(c.answers, key)
 	}
-	if c.installed == nil {
-		c.installed = map[string]time.Time{}
-	}
-	c.installed[repoCacheKey(repository)] = expires
-}
-
-func (c *githubLookupCache) deleteInstalled(repository string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	delete(c.installed, repoCacheKey(repository))
-}
-
-func (c *githubLookupCache) getAccess(repository string, now time.Time) (forge.Access, bool, uint64) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if entry, ok := c.access[repoCacheKey(repository)]; ok && now.Before(entry.expires) {
-		return entry.value, true, c.gen
-	}
-	return forge.Access{}, false, c.gen
-}
-
-func (c *githubLookupCache) setAccess(repository string, value forge.Access, expires time.Time, gen uint64) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.gen != gen {
-		return
-	}
-	if c.access == nil {
-		c.access = map[string]cachedAccess{}
-	}
-	c.access[repoCacheKey(repository)] = cachedAccess{value: value, expires: expires}
-}
-
-func (c *githubLookupCache) deleteAccess(repository string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	delete(c.access, repoCacheKey(repository))
-}
-
-func (c *githubLookupCache) generation() uint64 {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.gen
 }
 
 func (c *githubLookupCache) invalidateRepo(repository string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.gen++
-	key := repoCacheKey(repository)
-	delete(c.installed, key)
-	delete(c.access, key)
+	c.invalidate(repoLookup(installedLookup, repository), repoLookup(accessLookup, repository))
 }
 
 func (c *githubLookupCache) invalidateAccess(repository string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.gen++
-	delete(c.access, repoCacheKey(repository))
+	c.invalidate(repoLookup(accessLookup, repository))
 }
 
 func (c *githubLookupCache) clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.gen++
-	c.identity = nil
-	clear(c.installed)
-	clear(c.access)
-}
-
-func (s *Server) currentTime() time.Time {
-	if s.now == nil {
-		return time.Now()
-	}
-	return s.now()
+	clear(c.answers)
 }
 
 func (s *Server) acquireGitHubSlot(ctx context.Context) (func(), error) {
-	if s.githubSem == nil {
-		return func() {}, nil
-	}
 	select {
 	case s.githubSem <- struct{}{}:
 		return func() { <-s.githubSem }, nil
@@ -167,80 +107,45 @@ func (s *Server) acquireGitHubSlot(ctx context.Context) (func(), error) {
 	}
 }
 
-func (s *Server) appIdentity(ctx context.Context, app githubApp, refresh bool) (githubapp.Identity, error) {
-	var gen uint64
-	if !refresh {
-		identity, ok, g := s.githubCache.getIdentity(s.currentTime())
-		if ok {
-			return identity, nil
-		}
-		gen = g
-	} else {
-		gen = s.githubCache.generation()
+func cachedLookup[T any](ctx context.Context, s *Server, key githubLookup, refresh bool, look func() (T, error)) (T, error) {
+	var none T
+	cached, ok, gen := s.githubCache.get(key, s.now())
+	if ok && !refresh {
+		return cached.(T), nil
 	}
 	release, err := s.acquireGitHubSlot(ctx)
 	if err != nil {
-		return githubapp.Identity{}, err
+		return none, err
 	}
 	defer release()
-	identity, err := app.Identity(ctx)
+	value, err := look()
 	if err != nil {
-		s.githubCache.deleteIdentity()
-		return githubapp.Identity{}, err
+		s.githubCache.delete(key)
+		return none, err
 	}
-	s.githubCache.setIdentity(identity, s.currentTime().Add(githubCacheTTL), gen)
-	return identity, nil
+	s.githubCache.set(key, value, s.now().Add(githubCacheTTL), gen)
+	return value, nil
+}
+
+func (s *Server) appIdentity(ctx context.Context, app githubApp, refresh bool) (githubapp.Identity, error) {
+	return cachedLookup(ctx, s, githubLookup{kind: identityLookup}, refresh, func() (githubapp.Identity, error) {
+		return app.Identity(ctx)
+	})
 }
 
 func (s *Server) appInstalled(ctx context.Context, app githubApp, repository string, refresh bool) error {
-	var gen uint64
-	if !refresh {
-		ok, g := s.githubCache.getInstalled(repository, s.currentTime())
-		if ok {
-			return nil
-		}
-		gen = g
-	} else {
-		gen = s.githubCache.generation()
-	}
-	release, err := s.acquireGitHubSlot(ctx)
-	if err != nil {
-		return err
-	}
-	defer release()
-	if err := app.Installed(ctx, repository); err != nil {
-		s.githubCache.deleteInstalled(repository)
-		return err
-	}
-	s.githubCache.setInstalled(repository, s.currentTime().Add(githubCacheTTL), gen)
-	return nil
+	_, err := cachedLookup(ctx, s, repoLookup(installedLookup, repository), refresh, func() (bool, error) {
+		return true, app.Installed(ctx, repository)
+	})
+	return err
 }
 
 func (s *Server) repoAccess(ctx context.Context, repository string, refresh bool) (forge.Access, error) {
-	var gen uint64
-	if !refresh {
-		access, ok, g := s.githubCache.getAccess(repository, s.currentTime())
-		if ok {
-			return access, nil
+	return cachedLookup(ctx, s, repoLookup(accessLookup, repository), refresh, func() (forge.Access, error) {
+		host, repo, err := s.state().forges.Resolve(repository)
+		if err != nil {
+			return forge.Access{}, err
 		}
-		gen = g
-	} else {
-		gen = s.githubCache.generation()
-	}
-	release, err := s.acquireGitHubSlot(ctx)
-	if err != nil {
-		return forge.Access{}, err
-	}
-	defer release()
-	var access forge.Access
-	host, repo, err := s.state().forges.Resolve(repository)
-	if err == nil {
-		access, err = host.Access(ctx, repo)
-	}
-	if err != nil {
-		s.githubCache.deleteAccess(repository)
-		return forge.Access{}, err
-	}
-	s.githubCache.setAccess(repository, access, s.currentTime().Add(githubCacheTTL), gen)
-	return access, nil
+		return host.Access(ctx, repo)
+	})
 }

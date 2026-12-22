@@ -197,6 +197,7 @@ case "$1 $2" in
   exit 0;;
 esac
 include=
+slurp=
 header=
 method=GET
 endpoint=
@@ -205,6 +206,7 @@ escapes=
 while [ $# -gt 0 ]; do
   case "$1" in
   --include) include=true;;
+  --slurp) slurp=true;;
   --allow-escape-sequences) escapes=true;;
   --method) method=$2; shift;;
   -H) header=$2; shift;;
@@ -221,10 +223,31 @@ payload=
 if [ "$input" = - ]; then payload=$(cat); fi
 if [ "$method" != GET ]; then printf '%%s %%s %%s\n' "$method" "$endpoint" "$payload" >> "$dir/writes"; fi
 # page prints the page a list request asks for: the list's own, else its
-# every page, else an empty one.
+# every page, else an empty one. With --slurp, it prints a list of all the pages.
 page() {
+  if [ "$slurp" = true ]; then
+    number=1
+    printf '['
+    while [ -f "$dir/$1-page-$number" ]; do
+      if [ "$number" -gt 1 ]; then printf ','; fi
+      cat "$dir/$1-page-$number"
+      number=$((number + 1))
+    done
+    echo ']'
+    return
+  fi
   number=$(printf %%s "$endpoint" | sed -n 's/.*[?&]page=\([0-9]*\).*/\1/p')
+  if [ "$include" = true ]; then
+    printf 'HTTP/2.0 200 OK\r\n'
+    if [ "$(show "$dir/$1-page-$((number + 1))" '[]')" != '[]' ]; then
+      printf 'Link: <https://api.github.com/%%s>; rel="next"\r\n' "$endpoint"
+    fi
+    printf '\r\n'
+  fi
   if [ -f "$dir/$1-page-$number" ]; then cat "$dir/$1-page-$number"; else show "$dir/$1-every-page" '[]'; fi
+  for change in "$dir/$1-after-$number"-*; do
+    if [ -d "$change" ]; then mv "$change"/* "$dir"/; rmdir "$change"; break; fi
+  done
 }
 case "$method $endpoint" in
 "GET user")
@@ -360,16 +383,16 @@ case "$method $endpoint" in
   printf '%%s\n' "$answer";;
 "GET repos/"*"/pulls/"*"/commits"*)
   number=$(printf %%s "$endpoint" | sed -n 's/.*pulls\/\([0-9]*\)\/commits.*/\1/p')
-  show "$dir/commits-$number" '[[]]';;
+  page "commits-$number";;
 "GET repos/"*"/pulls/"*"/reviews"*)
   number=$(printf %%s "$endpoint" | sed -n 's/.*pulls\/\([0-9]*\)\/reviews.*/\1/p')
-  show "$dir/reviews-$number" '[[]]';;
+  page "reviews-$number";;
 "GET repos/"*"/pulls/"*"/comments"*)
   number=$(printf %%s "$endpoint" | sed -n 's/.*pulls\/\([0-9]*\)\/comments.*/\1/p')
-  show "$dir/review-comments-$number" '[[]]';;
+  page "review-comments-$number";;
 "GET repos/"*"/issues/"*"/comments"*)
   number=$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/comments.*/\1/p')
-  show "$dir/issue-comments-$number" '[[]]';;
+  page "issue-comments-$number";;
 "GET repos/"*"/commits/"*"/check-runs?"*)
   # Every run is on the one page, as --slurp prints pages.
   runs=
@@ -529,6 +552,29 @@ func (g *GitHub) SetPage(list string, page int, items ...map[string]any) {
 	g.write(name, append([]map[string]any{}, items...))
 }
 
+// ChangePagesAfter changes a list right after GitHub next answers with page. The
+// first of pages is then page 1. Calls for the same page wait for each other:
+// each answer makes one change.
+func (g *GitHub) ChangePagesAfter(list string, page int, pages ...[]map[string]any) {
+	g.t.Helper()
+	prefix := fmt.Sprintf("%s-after-%d-", list, page)
+	waiting, err := filepath.Glob(filepath.Join(g.dir, prefix+"*"))
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	change := fmt.Sprintf("%s%03d", prefix, len(waiting))
+	if err := os.Mkdir(filepath.Join(g.dir, change), 0o700); err != nil {
+		g.t.Fatal(err)
+	}
+	for index, items := range pages {
+		name := fmt.Sprintf("%s-page-%d", list, index+1)
+		g.write(name+"-changed", append([]map[string]any{}, items...))
+		if err := os.Rename(filepath.Join(g.dir, name+"-changed"), filepath.Join(g.dir, change, name)); err != nil {
+			g.t.Fatal(err)
+		}
+	}
+}
+
 func (g *GitHub) Writes() []string { return lines(g.read("writes")) }
 
 func (g *GitHub) SetIssuePR(number int) {
@@ -636,22 +682,22 @@ func (g *GitHub) FailMerge(number int, message string, lands bool) {
 
 func (g *GitHub) SetReviews(number int, reviews ...map[string]any) {
 	g.t.Helper()
-	g.write("reviews-"+strconv.Itoa(number), [][]map[string]any{reviews})
+	g.SetPage("reviews-"+strconv.Itoa(number), 1, reviews...)
 }
 
 func (g *GitHub) SetReviewComments(number int, comments ...map[string]any) {
 	g.t.Helper()
-	g.write("review-comments-"+strconv.Itoa(number), [][]map[string]any{comments})
+	g.SetPage("review-comments-"+strconv.Itoa(number), 1, comments...)
 }
 
 func (g *GitHub) SetIssueComments(number int, comments ...map[string]any) {
 	g.t.Helper()
-	g.write("issue-comments-"+strconv.Itoa(number), [][]map[string]any{comments})
+	g.SetPage("issue-comments-"+strconv.Itoa(number), 1, comments...)
 }
 
 func (g *GitHub) SetCommits(number int, commits ...map[string]any) {
 	g.t.Helper()
-	g.write("commits-"+strconv.Itoa(number), [][]map[string]any{commits})
+	g.SetPage("commits-"+strconv.Itoa(number), 1, commits...)
 }
 
 func (g *GitHub) SetDiff(number int, diff string) {

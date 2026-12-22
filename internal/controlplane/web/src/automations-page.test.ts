@@ -123,7 +123,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
 
   failNextRun = true;
   await submit();
-  await eventually(() => expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent || "").toMatch(/prompt cannot be empty/));
+  await eventually(() => expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent || "").toMatch(/Prompt cannot be empty\./));
 
   await submit();
   await eventually(() => expect(wires(runAutomation).length).toBe(3));

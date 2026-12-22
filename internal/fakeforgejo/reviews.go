@@ -7,6 +7,8 @@ import (
 )
 
 type Review struct {
+	// ID is the place of the review in Pull.Reviews, from 1, unless set.
+	ID       int
 	Login    string
 	State    string
 	Body     string
@@ -37,6 +39,13 @@ type Commit struct {
 	Committed time.Time
 }
 
+func (p *Pull) reviewID(index int) int {
+	if id := p.Reviews[index].ID; id != 0 {
+		return id
+	}
+	return index + 1
+}
+
 func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
 	reviews := []map[string]any{}
 	for index, review := range pull.Reviews {
@@ -45,11 +54,11 @@ func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, repo *Repo,
 			updated = review.SubmittedAt
 		}
 		reviews = append(reviews, map[string]any{
-			"id":             index + 1,
+			"id":             pull.reviewID(index),
 			"user":           account(review.Login),
 			"state":          review.State,
 			"body":           review.Body,
-			"html_url":       repo.htmlURL("pulls", pull.Number) + "#issuecomment-r" + strconv.Itoa(index+1),
+			"html_url":       repo.htmlURL("pulls", pull.Number) + "#issuecomment-r" + strconv.Itoa(pull.reviewID(index)),
 			"comments_count": len(review.Comments),
 			"submitted_at":   review.SubmittedAt,
 			"updated_at":     updated,
@@ -64,11 +73,15 @@ func (s *Server) listReviews(w http.ResponseWriter, r *http.Request, repo *Repo,
 // Forgejo lists a review's comments all at once, without pages.
 func (s *Server) listReviewComments(w http.ResponseWriter, r *http.Request, repo *Repo, pull *Pull) {
 	id, _ := strconv.Atoi(r.PathValue("id"))
-	if id < 1 || id > len(pull.Reviews) {
+	at := 0
+	for at < len(pull.Reviews) && pull.reviewID(at) != id {
+		at++
+	}
+	if at == len(pull.Reviews) {
 		writeError(w, http.StatusNotFound, "The target couldn't be found.")
 		return
 	}
-	review := pull.Reviews[id-1]
+	review := pull.Reviews[at]
 	comments := []map[string]any{}
 	for index, comment := range review.Comments {
 		login := comment.Login

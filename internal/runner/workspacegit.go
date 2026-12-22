@@ -210,30 +210,17 @@ func (g workspaceGit) output(ctx context.Context, args ...string) (string, error
 	return strings.TrimSpace(stdout.String()), nil
 }
 
-type boundedBuffer struct {
-	limit    int
-	buf      bytes.Buffer
-	exceeded bool
-}
-
-func (b *boundedBuffer) Write(p []byte) (int, error) {
-	if b.exceeded || b.buf.Len()+len(p) > b.limit {
-		b.exceeded = true
-		return 0, errCheckpointTooLarge
-	}
-	return b.buf.Write(p)
-}
-
 func (g workspaceGit) outputLimited(ctx context.Context, limit int, args ...string) ([]byte, error) {
-	stdout := &boundedBuffer{limit: limit}
-	err := g.runCommand(ctx, nil, stdout, args...)
-	if stdout.exceeded {
+	var stdout bytes.Buffer
+	limited := &LimitedWriter{Writer: &stdout, Remaining: limit}
+	err := g.runCommand(ctx, nil, limited, args...)
+	if limited.Exceeded {
 		return nil, errCheckpointTooLarge
 	}
 	if err != nil {
 		return nil, err
 	}
-	return stdout.buf.Bytes(), nil
+	return stdout.Bytes(), nil
 }
 
 func (g workspaceGit) run(ctx context.Context, input []byte, args ...string) error {

@@ -122,10 +122,6 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 		return
 	}
 	cfg := s.effectiveLeaderConfig()
-	nowFn := s.now
-	if nowFn == nil {
-		nowFn = time.Now
-	}
 
 	var (
 		leading         bool
@@ -180,7 +176,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 		if ctx.Err() != nil {
 			break
 		}
-		attemptStart := nowFn().UTC()
+		attemptStart := s.now().UTC()
 		rpcTimeout := cfg.rpcTimeout
 		if leading {
 			stepDownAt := leaseValidUntil.Add(-cfg.safetyMargin)
@@ -230,7 +226,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 			nextWait = cfg.acquireInterval
 			if leading {
 				stepDownAt := leaseValidUntil.Add(-cfg.safetyMargin)
-				now := nowFn().UTC()
+				now := s.now().UTC()
 				if !now.Before(stepDownAt) {
 					if s.log != nil {
 						fmt.Fprintf(s.log, "jidoka: leader lease %q nearing expiry after DB errors, stepping down\n", cfg.leaseName)
@@ -244,7 +240,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 
 		if leading {
 			stepDownAt := leaseValidUntil.Add(-cfg.safetyMargin)
-			if remaining := stepDownAt.Sub(nowFn().UTC()); remaining < nextWait {
+			if remaining := stepDownAt.Sub(s.now().UTC()); remaining < nextWait {
 				nextWait = max(remaining, time.Millisecond)
 			}
 		}

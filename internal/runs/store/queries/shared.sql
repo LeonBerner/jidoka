@@ -152,11 +152,6 @@ SELECT r.runner, r.id, r.job_id, r.kind, r.reviewer, r.started_at, p.step, p.ste
 FROM runs r LEFT JOIN run_progress p ON p.run = r.id
 WHERE r.status = sqlc.arg(status) ORDER BY r.started_at;
 
--- name: GetCurrentStep :one
-SELECT p.step FROM runs r JOIN run_progress p ON p.run = r.id
-WHERE r.job_id = sqlc.arg(job_id) AND r.status = sqlc.arg(status)
-ORDER BY r.seq DESC, r.id DESC LIMIT 1;
-
 -- name: GetProgress :one
 SELECT step, step_started_at, action, partial FROM run_progress WHERE run = sqlc.arg(run);
 

@@ -26,6 +26,7 @@ type fakeTracker struct {
 	told        map[string][]string
 	sinces      []time.Time
 	failReads   int
+	failReplies int
 	failStarts  int
 	refused     map[string]bool
 	maxReplies  int
@@ -59,6 +60,10 @@ func (f *fakeTracker) Assignments(_ context.Context, since time.Time) ([]tracker
 }
 
 func (f *fakeTracker) Replies(_ context.Context, since, until time.Time) ([]tracker.Reply, error) {
+	if f.failReplies > 0 {
+		f.failReplies--
+		return nil, ErrRateLimited
+	}
 	var found []tracker.Reply
 	for _, reply := range f.replies {
 		if reply.CreatedAt.After(since) && (until.IsZero() || !reply.CreatedAt.After(until)) {
@@ -472,6 +477,34 @@ func TestAFailingTrackerBacksOffUpToFiveMinutes(t *testing.T) {
 	}
 	if !strings.Contains(p.log.String(), "rate limited; next poll in 2m0s") {
 		t.Fatalf("log:\n%s", p.log)
+	}
+}
+
+func TestAReadThatFailsMovesNoCursor(t *testing.T) {
+	p := newFakePolling(t)
+	p.poll(t)
+	cursors := func() [2]time.Time {
+		t.Helper()
+		var at [2]time.Time
+		for i, scope := range []string{"", p.poller.repliesKey()} {
+			cursor, found, err := p.store.Cursor(t.Context(), "fake", scope)
+			if err != nil || !found {
+				t.Fatalf("cursor %q: found=%v, err=%v", scope, found, err)
+			}
+			at[i] = cursor
+		}
+		return at
+	}
+	before := cursors()
+	p.now = p.now.Add(time.Minute)
+	p.tracker.failReads, p.tracker.failReplies = 1, 1
+	for range 2 {
+		if err := p.poller.Poll(t.Context()); !errors.Is(err, ErrRateLimited) {
+			t.Fatalf("err = %v, want the error of the read", err)
+		}
+	}
+	if after := cursors(); after != before {
+		t.Fatalf("the cursors moved from %v to %v", before, after)
 	}
 }
 

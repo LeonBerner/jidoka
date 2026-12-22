@@ -11,6 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const maxLinkedDepth = 32
@@ -207,7 +208,7 @@ func (e *Engine) workDone(ctx context.Context, repo string, work []jobstore.Job)
 		if url := forges.PRURL(job.Repo, job.PRNumber); url != "" {
 			reference = "[" + reference + "](" + url + ")"
 		}
-		lines = append(lines, "- "+reference+": "+oneLine(job.Title))
+		lines = append(lines, "- "+reference+": "+ship.OneLine(job.Title))
 	}
 	if unnamed > 0 {
 		lines = append(lines, fmt.Sprintf("- %d in repositories that are not public", unnamed))
@@ -217,8 +218,4 @@ func (e *Engine) workDone(ctx context.Context, repo string, work []jobstore.Job)
 		noun = "pull request"
 	}
 	return fmt.Sprintf("All %d %s of this work have merged:\n\n%s\n\nJidoka leaves this issue open: close it when nothing is missing.\n", merged, noun, strings.Join(lines, "\n")), nil
-}
-
-func oneLine(text string) string {
-	return strings.Join(strings.Fields(text), " ")
 }

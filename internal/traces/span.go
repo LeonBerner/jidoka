@@ -84,8 +84,6 @@ func String(key, value string) Attr { return Attr{key, value} }
 
 func Int(key string, value int64) Attr { return Attr{key, value} }
 
-func Bool(key string, value bool) Attr { return Attr{key, value} }
-
 func (a Attr) Value() any { return a.value }
 
 type Span struct {

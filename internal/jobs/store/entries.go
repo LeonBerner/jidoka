@@ -66,17 +66,9 @@ func insertEntry(ctx context.Context, q queries, jobID, kind, author, body, sour
 }
 
 func (s *Store) LatestMessage(ctx context.Context, jobID string) (string, error) {
-	return s.latestEntry(ctx, jobID, EntryMessage)
-}
-
-func (s *Store) latestEntry(ctx context.Context, jobID, kind string) (string, error) {
-	body, err := s.pool.GetLatestEntryBody(ctx, sqlitedb.GetLatestEntryBodyParams{JobID: jobID, Kind: kind})
+	body, err := s.pool.GetLatestEntryBody(ctx, sqlitedb.GetLatestEntryBodyParams{JobID: jobID, Kind: EntryMessage})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	return body, err
-}
-
-func (s *Store) LastReport(ctx context.Context, jobID string) (string, error) {
-	return s.latestEntry(ctx, jobID, EntryReport)
 }

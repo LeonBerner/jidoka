@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"strings"
 	"syscall"
 
@@ -41,30 +42,61 @@ func openControlRoot(directory string) (*os.Root, error) {
 	return root, nil
 }
 
-func readControlBytes(directory, name string, limit int64) ([]byte, error) {
-	root, err := openControlRoot(directory)
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
+// OpenRegular opens the regular file at name, which a step can write. It never
+// blocks on a FIFO, and refuses a link in any part of name. An os.Root follows
+// links that stay inside it.
+func OpenRegular(root *os.Root, name string) (*os.File, error) {
 	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
 	if err != nil {
 		if info, statErr := root.Lstat(name); statErr == nil && !info.Mode().IsRegular() {
 			return nil, fmt.Errorf("%s is not a regular file", name)
 		}
-		return nil, fmt.Errorf("open %s: %w", name, err)
+		return nil, err
 	}
-	defer file.Close()
-	info, err := file.Stat()
+	if err := checkOpened(root, name, file); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+func checkOpened(root *os.Root, name string, file *os.File) error {
+	opened, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if !opened.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", name)
+	}
+	if path.Dir(name) == "." {
+		return nil
+	}
+	for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
+		info, err := root.Lstat(parent)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("%s goes through %s, which is not a directory", name, parent)
+		}
+	}
+	// The parents were checked after the open, so the name must still lead to
+	// the opened file.
+	if named, err := root.Lstat(name); err != nil {
+		return err
+	} else if !os.SameFile(named, opened) {
+		return fmt.Errorf("%s changed while it was opened", name)
+	}
+	return nil
+}
+
+// ReadRegular reads a file that OpenRegular opens, up to limit bytes.
+func ReadRegular(root *os.Root, name string, limit int64) ([]byte, error) {
+	file, err := OpenRegular(root, name)
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file", name)
-	}
+	defer file.Close()
 	body, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if err != nil {
 		return nil, err
@@ -73,6 +105,19 @@ func readControlBytes(directory, name string, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("%s is larger than %d bytes", name, limit)
 	}
 	return body, nil
+}
+
+func readControlBytes(directory, name string, limit int64) ([]byte, error) {
+	root, err := openControlRoot(directory)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	body, err := ReadRegular(root, name, limit)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return body, err
 }
 
 // Whatever a step left at name is removed first, so a link a step planted there

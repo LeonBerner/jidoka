@@ -277,103 +277,90 @@ func queueWait(wait engine.Wait) *jidokav1.QueueWait {
 	return message
 }
 
-func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1.CancelJobRequest]) (*connect.Response[jidokav1.CancelJobResponse], error) {
-	s := a.server
-	caller, _ := principalFromContext(ctx)
-	if _, err := s.readableJob(ctx, request.Msg.GetJobId()); err != nil {
-		return nil, err
-	}
-	record, err := s.orchestrator.Cancel(ctx, request.Msg.GetJobId(), caller.Name)
+func (s *Server) finishJobAction(ctx context.Context, request connect.AnyRequest, action, id string, record jobstore.Job, err error) (*jidokav1.Job, error) {
 	if err != nil {
-		return nil, lookupError("job", request.Msg.GetJobId(), err)
+		return nil, lookupError("job", id, err)
 	}
-	s.auditAPI(ctx, request, "job.cancelled", record.ID)
+	s.auditAPI(ctx, request, action, record.ID)
 	job, err := s.jobFor(ctx, record)
 	if err != nil {
 		return nil, apiError(err)
+	}
+	return job, nil
+}
+
+func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, action, id string, act func(by string, actsFor jobs.ActsFor) (jobstore.Job, error)) (*jidokav1.Job, error) {
+	s := a.server
+	caller, _ := principalFromContext(ctx)
+	actsFor, err := s.actsFor(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	record, err := act(caller.Name, actsFor)
+	return s.finishJobAction(ctx, request, action, id, record, err)
+}
+
+func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1.CancelJobRequest]) (*connect.Response[jidokav1.CancelJobResponse], error) {
+	s, id := a.server, request.Msg.GetJobId()
+	caller, _ := principalFromContext(ctx)
+	if _, err := s.readableJob(ctx, id); err != nil {
+		return nil, err
+	}
+	record, err := s.orchestrator.Cancel(ctx, id, caller.Name)
+	job, err := s.finishJobAction(ctx, request, "job.cancelled", id, record, err)
+	if err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&jidokav1.CancelJobResponse{Job: job}), nil
 }
 
 func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.RerunJobRequest]) (*connect.Response[jidokav1.RerunJobResponse], error) {
-	s := a.server
-	caller, _ := principalFromContext(ctx)
-	actsFor, err := s.actsFor(ctx)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	budget, err := budgetFromAPI("budget", request.Msg.GetBudget())
+	s, msg, fromStep := a.server, request.Msg, strings.TrimSpace(request.Msg.GetFromStep())
+	budget, err := budgetFromAPI("budget", msg.GetBudget())
 	if err != nil {
 		return nil, err
 	}
-	record, err := s.rerunJob(ctx, request.Msg.GetJobId(), caller.Name, actsFor, strings.TrimSpace(request.Msg.GetFromStep()), request.Msg.GetAllowHeldPush(), budget)
-	if err != nil {
-		return nil, lookupError("job", request.Msg.GetJobId(), err)
+	var rerun string
+	job, err := a.jobAction(ctx, request, "job.rerun", msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+		record, err := s.rerunJob(ctx, msg.GetJobId(), by, actsFor, fromStep, msg.GetAllowHeldPush(), budget)
+		rerun = record.ID
+		return record, err
+	})
+	if rerun != "" && msg.GetAllowHeldPush() {
+		s.auditAPI(ctx, request, "job.push_allowed", rerun, slog.String("step", fromStep))
 	}
-	s.auditAPI(ctx, request, "job.rerun", record.ID)
-	if request.Msg.GetAllowHeldPush() {
-		s.auditAPI(ctx, request, "job.push_allowed", record.ID, slog.String("step", strings.TrimSpace(request.Msg.GetFromStep())))
-	}
-	job, err := s.jobFor(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, err
 	}
 	return connect.NewResponse(&jidokav1.RerunJobResponse{Job: job}), nil
 }
 
 func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.ReplyJobRequest]) (*connect.Response[jidokav1.ReplyJobResponse], error) {
-	s := a.server
-	caller, _ := principalFromContext(ctx)
-	actsFor, err := s.actsFor(ctx)
+	job, err := a.jobAction(ctx, request, "job.replied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+		return a.server.replyJob(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetMessage())
+	})
 	if err != nil {
-		return nil, apiError(err)
-	}
-	record, err := s.replyJob(ctx, request.Msg.GetJobId(), caller.Name, actsFor, request.Msg.GetMessage())
-	if err != nil {
-		return nil, lookupError("job", request.Msg.GetJobId(), err)
-	}
-	s.auditAPI(ctx, request, "job.replied", record.ID)
-	job, err := s.jobFor(ctx, record)
-	if err != nil {
-		return nil, apiError(err)
+		return nil, err
 	}
 	return connect.NewResponse(&jidokav1.ReplyJobResponse{Job: job}), nil
 }
 
 func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidokav1.ApproveGateRequest]) (*connect.Response[jidokav1.ApproveGateResponse], error) {
-	s := a.server
-	caller, _ := principalFromContext(ctx)
-	actsFor, err := s.actsFor(ctx)
+	job, err := a.jobAction(ctx, request, "gate.approved", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+		return a.server.approveGate(ctx, request.Msg.GetJobId(), by, actsFor, normalizeGateReason(request.Msg.GetReason()))
+	})
 	if err != nil {
-		return nil, apiError(err)
-	}
-	record, err := s.approveGate(ctx, request.Msg.GetJobId(), caller.Name, actsFor, normalizeGateReason(request.Msg.GetReason()))
-	if err != nil {
-		return nil, lookupError("job", request.Msg.GetJobId(), err)
-	}
-	s.auditAPI(ctx, request, "gate.approved", record.ID)
-	job, err := s.jobFor(ctx, record)
-	if err != nil {
-		return nil, apiError(err)
+		return nil, err
 	}
 	return connect.NewResponse(&jidokav1.ApproveGateResponse{Job: job}), nil
 }
 
 func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.DenyGateRequest]) (*connect.Response[jidokav1.DenyGateResponse], error) {
-	s := a.server
-	caller, _ := principalFromContext(ctx)
-	actsFor, err := s.actsFor(ctx)
+	job, err := a.jobAction(ctx, request, "gate.denied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+		return a.server.denyGate(ctx, request.Msg.GetJobId(), by, actsFor, normalizeGateReason(request.Msg.GetReason()))
+	})
 	if err != nil {
-		return nil, apiError(err)
-	}
-	record, err := s.denyGate(ctx, request.Msg.GetJobId(), caller.Name, actsFor, normalizeGateReason(request.Msg.GetReason()))
-	if err != nil {
-		return nil, lookupError("job", request.Msg.GetJobId(), err)
-	}
-	s.auditAPI(ctx, request, "gate.denied", record.ID)
-	job, err := s.jobFor(ctx, record)
-	if err != nil {
-		return nil, apiError(err)
+		return nil, err
 	}
 	return connect.NewResponse(&jidokav1.DenyGateResponse{Job: job}), nil
 }

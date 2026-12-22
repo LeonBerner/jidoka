@@ -317,8 +317,3 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 	err = s.pool.TouchToken(ctx, sqlitedb.TouchTokenParams{Now: orNull(database.Stamp(now)), TokenHash: hash, Cutoff: orNull(cutoff)})
 	return auth, err
 }
-
-func (s *Store) TokenName(ctx context.Context, token string) (name, role string, err error) {
-	auth, err := s.Authenticate(ctx, token)
-	return auth.Name, auth.Role, err
-}

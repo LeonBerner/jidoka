@@ -12,7 +12,7 @@ import { Panel, PanelSection } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthMethod, IdentityService, UserRole, type GetAuthStatusResponse } from "@/gen/jidoka/v1/identity_pb";
 import { describeError, SignedOutError } from "./client";
-import { answersSignedOut } from "./query";
+import { answersSignedOut, useRetry } from "./query";
 
 // Keyed by the reason the server sends back from GitHub (oauth_http.go).
 export const oauthErrorMessages: Record<string, string> = {
@@ -57,7 +57,7 @@ export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error:
   const [token, setToken] = useState("");
   const [error, setError] = useState(() => parseHashError(window.location.hash) || initialError);
   const [showingBootError, setShowingBootError] = useState(() => !parseHashError(window.location.hash) && Boolean(initialError));
-  const [retrying, setRetrying] = useState(false);
+  const { retry, retrying } = useRetry(async () => onRetry?.());
   // A secret that is no good is a refusal to sign in, not a sign-out.
   const prepare = useMutation(IdentityService.method.prepareInvite, { meta: answersSignedOut });
   const signIn = useMutation(IdentityService.method.signIn, { meta: answersSignedOut });
@@ -95,16 +95,6 @@ export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error:
       onError: failure => setError(failure instanceof SignedOutError ? invalidInviteMessage : describeError(failure) || invalidInviteMessage),
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function retry() {
-    if (!onRetry) return;
-    setRetrying(true);
-    try {
-      await onRetry();
-    } finally {
-      setRetrying(false);
-    }
-  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();

@@ -92,7 +92,6 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 	if err != nil {
 		return nil, apiError(err)
 	}
-	fmt.Fprintf(s.log, "jidoka: %s created %s token %q from the web app\n", caller.Name, role, name)
 	s.auditAPI(ctx, request, "token.created", name)
 	tokens, created, err := s.tokenMessages(ctx, name)
 	if err != nil {
@@ -113,7 +112,6 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	if err != nil {
 		return nil, apiError(err)
 	}
-	fmt.Fprintf(s.log, "jidoka: %s regenerated token %q from the web app\n", caller.Name, name)
 	s.auditAPI(ctx, request, "token.regenerated", name)
 	var cookie string
 	if caller.Kind == "token" && caller.ViaCookie && caller.Name == name {
@@ -122,7 +120,7 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 		if err != nil {
 			return nil, apiError(err)
 		}
-		cookie = s.sessionCookie(r, session, sessionMaxAge).String()
+		cookie = s.cookie(sessionCookie, r, session, sessionMaxAge).String()
 	}
 	tokens, regenerated, err := s.tokenMessages(ctx, name)
 	if err != nil {
@@ -146,7 +144,6 @@ func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jido
 		return nil, apiError(err)
 	}
 	caller, _ := principalFromContext(ctx)
-	fmt.Fprintf(s.log, "jidoka: %s revoked token %q from the web app\n", caller.Name, name)
 	s.auditAPI(ctx, request, "token.revoked", name)
 	tokens, _, err := s.tokenMessages(ctx, name)
 	if err != nil {
@@ -154,7 +151,7 @@ func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jido
 	}
 	reply := connect.NewResponse(&jidokav1.RevokeTokenResponse{Tokens: tokens})
 	if caller.Kind == "token" && caller.Name == name {
-		reply.Header().Add("Set-Cookie", s.sessionCookie(callRequest(ctx, request), "", -time.Second).String())
+		reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, callRequest(ctx, request), "", -time.Second).String())
 	}
 	return reply, nil
 }

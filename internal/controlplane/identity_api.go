@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -61,20 +62,20 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 	if !cfg.Auth.TokenSigninEnabled() {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("token sign-in is disabled on this instance"))
 	}
-	auth, err := s.identity.Authenticate(ctx, request.Msg.Token)
-	if errors.Is(err, identity.ErrNotFound) {
+	auth, status, err := s.authenticateToken(ctx, request.Msg.Token)
+	if status == http.StatusUnauthorized {
 		s.audit(r, "auth.login.denied", "", "", "token", "denied", slog.String("reason", "invalid_token"))
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("invalid token"))
-	}
-	if err != nil {
-		return nil, apiError(err)
+		return nil, connect.NewError(connect.CodeUnauthenticated, errInvalidToken)
 	}
 	deny := func(reason string, err error) error {
 		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", reason))
 		return connect.NewError(connect.CodePermissionDenied, err)
 	}
-	if auth.Role == identity.RoleAll && publicAuthActive(cfg) {
-		return nil, deny("legacy_role_all", errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator token"))
+	if errors.Is(err, errLegacyToken) {
+		return nil, deny("legacy_role_all", err)
+	}
+	if err != nil {
+		return nil, apiError(err)
 	}
 	if !identity.Allows(auth.Role, identity.RoleOperator) {
 		return nil, deny("runner_token", errors.New("this is a runner's token; sign in with your own, from jidoka token create <your-name>"))
@@ -87,7 +88,7 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 		return nil, apiError(err)
 	}
 	reply := connect.NewResponse(&jidokav1.SignInResponse{TokenName: auth.Name})
-	reply.Header().Add("Set-Cookie", s.sessionCookie(r, secret, sessionMaxAge).String())
+	reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, r, secret, sessionMaxAge).String())
 	s.audit(r, "auth.login.succeeded", auth.ID, auth.Name, auth.ID, "succeeded", slog.String("method", "token"))
 	return reply, nil
 }
@@ -98,7 +99,7 @@ func (a identityAPI) SignOut(ctx context.Context, request *connect.Request[jidok
 		_ = s.identity.RevokeSession(ctx, caller.SessionID)
 	}
 	reply := connect.NewResponse(&jidokav1.SignOutResponse{})
-	reply.Header().Add("Set-Cookie", s.sessionCookie(callRequest(ctx, request), "", -time.Second).String())
+	reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, callRequest(ctx, request), "", -time.Second).String())
 	return reply, nil
 }
 
@@ -182,7 +183,7 @@ func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Reque
 	}
 	reply := connect.NewResponse(&jidokav1.RevokeMySessionResponse{})
 	if id == caller.SessionID {
-		reply.Header().Add("Set-Cookie", s.sessionCookie(callRequest(ctx, request), "", -time.Second).String())
+		reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, callRequest(ctx, request), "", -time.Second).String())
 	}
 	return reply, nil
 }
@@ -218,6 +219,6 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 		TargetHint: hint,
 		StartUrl:   "/auth/github/start",
 	})
-	reply.Header().Add("Set-Cookie", s.oauthTransactionCookie(r, cookieSecret, identity.OAuthTransactionTTL).String())
+	reply.Header().Add("Set-Cookie", s.cookie(oauthCookie, r, cookieSecret, identity.OAuthTransactionTTL).String())
 	return reply, nil
 }

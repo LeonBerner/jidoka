@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { AutomationForm } from "../automations";
-import { errorText } from "../query";
+import { useAction } from "../query";
 import { changeHarness, changePipeline, declaredInputs, findPipeline, formFromAutomation, resetToSaved, withOptions } from "./automation-form";
 import { useEditorOptions } from "./use-automation-options";
 
@@ -37,24 +37,17 @@ export type AutomationFlow = ReturnType<typeof useAutomationForm>;
 // If the dialog went away while the request was out, done never runs. So a run
 // that starts late does not pull the person back from wherever they went.
 export function useSubmit() {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, run } = useAction();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  async function submit<Result>(request: () => Promise<Result>, done: (result: Result) => void) {
-    setPending(true);
-    setError("");
-    try {
+  function submit<Result>(request: () => Promise<Result>, done: (result: Result) => void) {
+    return run("submit", async () => {
       const result = await request();
       if (mounted.current) done(result);
-    } catch (failure) {
-      if (!mounted.current) return;
-      setError(errorText(failure));
-      setPending(false);
-    }
+    });
   }
-  return { pending, error, submit };
+  return { pending: busy !== null, error, submit };
 }

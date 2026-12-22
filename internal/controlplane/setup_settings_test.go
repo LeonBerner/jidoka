@@ -168,10 +168,10 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 	if _, err := f.removeProject(t, "owner/repo"); err != nil {
 		t.Fatalf("remove project: %v", err)
 	}
-	if ok, _ := f.server.githubCache.getInstalled("owner/repo", clock.Now()); ok {
+	if _, ok, _ := f.server.githubCache.get(repoLookup(installedLookup, "owner/repo"), clock.Now()); ok {
 		t.Fatal("expected removeProject to invalidate installed cache immediately")
 	}
-	if _, ok, _ := f.server.githubCache.getAccess("owner/repo", clock.Now()); ok {
+	if _, ok, _ := f.server.githubCache.get(repoLookup(accessLookup, "owner/repo"), clock.Now()); ok {
 		t.Fatal("expected removeProject to invalidate access cache immediately")
 	}
 	f.github.SetAccess(true, false)

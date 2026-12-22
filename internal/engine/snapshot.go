@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -137,7 +138,7 @@ func candidateLost(err error) string {
 	if !errors.Is(err, factory.ErrNotFound) && !errors.Is(err, errUnreadableSnapshot) && !errors.Is(err, errNoSnapshot) {
 		return ""
 	}
-	return sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", err))
+	return jobs.Sentence(fmt.Sprintf("This eval job cannot run its candidate factory: %v", err))
 }
 
 func (e *Engine) configByHash(ctx context.Context, hash string) (*runConfig, error) {

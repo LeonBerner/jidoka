@@ -346,8 +346,8 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name, role, err := store.TokenName(t.Context(), strings.TrimSpace(string(token))); err != nil || name != "local" || role != identity.RoleRunner {
-		t.Fatalf("name = %q, err = %v", name, err)
+	if auth, err := store.Authenticate(t.Context(), strings.TrimSpace(string(token))); err != nil || auth.Name != "local" || auth.Role != identity.RoleRunner {
+		t.Fatalf("name = %q, err = %v", auth.Name, err)
 	}
 	info, err := os.Stat(filepath.Join(directory, ".jidoka", "runner.token"))
 	if err != nil || info.Mode().Perm() != 0o600 {

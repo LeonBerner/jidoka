@@ -151,15 +151,6 @@ func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
 	return proto.GetExtension(options, jidokav1.E_Access).(jidokav1.Access)
 }
 
-// The handler checks write access, since only the handler knows the repository.
-func methodForgePermission(m protoreflect.MethodDescriptor) jidokav1.ForgePermission {
-	options, _ := m.Options().(*descriptorpb.MethodOptions)
-	if options == nil {
-		return jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED
-	}
-	return proto.GetExtension(options, jidokav1.E_ForgePermission).(jidokav1.ForgePermission)
-}
-
 func accessScope(access jidokav1.Access) (string, bool) {
 	switch access {
 	case jidokav1.Access_ACCESS_READ:
