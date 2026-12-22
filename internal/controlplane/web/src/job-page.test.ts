@@ -2,13 +2,15 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import type { LucideIcon } from "lucide-react";
 import * as jobPage from "@/job/page";
+import { numberedLines } from "@/job/gate-change";
 import { JobPage, JobView, formatCountdown } from "@/job/page";
 import { jobAndon, stepAndon } from "@/job/states";
 import type { JobStateName } from "@/jobs";
 import type { StepStateName } from "@/step-log";
+import { create } from "@bufbuild/protobuf";
 import { connectFailure, mockApi } from "./test-api";
 import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, selectTab, setValue, signedOut, staticHtml, visit } from "./test-dom";
-import { JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, queueWait, runEvents, stepStarted, processOutput, at, utf8, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
+import { DiffSide, FileChangeKind, GetGateChangeResponseSchema, JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, queueWait, runEvents, stepStarted, processOutput, at, utf8, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "./test-fixtures";
 
 const now = new Date().toISOString();
 const baseJob = { id: "j_1", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", createdAt: now, updatedAt: now };
@@ -590,12 +592,12 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
   const view = detail({ state: JobState.WAITING, gate: { step: "approve-prod", message: "Promote to production?", details: "All smoke tests passed.", waitingSince: now } }, {
     runs: [run({ id: "run_1", state: RunState.WAITING, startedAt: now, endedAt: now, steps: [ok(StepState.WAITING, "approve-prod", undefined, { kind: StepKind.GATE })] })],
   });
-  const api = jobApi().on(JobService.method.getJob, () => view).on(JobService.method.approveGate, decide).on(JobService.method.denyGate, decide);
+  const api = jobApi().on(JobService.method.getJob, () => view).on(JobService.method.getGateChange, () => ({})).on(JobService.method.approveGate, decide).on(JobService.method.denyGate, decide);
   await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
   await eventually(() => query("[data-gate]"));
   const refreshes = () => api.calls(JobService.method.getJob).length - 1;
 
-  const reasonInput = () => query<HTMLInputElement>('[data-gate] input[aria-label="Reason"]');
+  const reasonInput = () => query<HTMLTextAreaElement>('[data-gate] textarea[aria-label="Reason"]');
   const approveButton = () => buttonNamed("Approve", query("[data-gate]"));
   const denyButton = () => buttonNamed("Deny", query("[data-gate]"));
   const approvals = () => api.calls(JobService.method.approveGate);
@@ -619,6 +621,75 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
   await click(denyButton());
   expect(query('[data-gate] [role="alert"]').textContent).toMatch(/^Job is not waiting at a gate\.$/);
   expect(refreshes(), "a refused decision changes nothing, so the job is not read again").toBe(3);
+});
+
+const sha = "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d";
+const gateChange = () => create(GetGateChangeResponseSchema, {
+  runId: "run_1",
+  commits: [{ sha, subject: "Load the config once", files: [{ path: "config.go", kind: FileChangeKind.MODIFIED, hunks: [{ oldStart: 10, newStart: 10, lines: [" data, err := read()", "-return err", "+return parse(<data>)"] }] }] }],
+  uncommitted: [{ path: "logo.png", kind: FileChangeKind.ADDED, binary: true }],
+});
+const gated = (sendBackTo: string) => detail({ state: JobState.WAITING, gate: { step: "approve", message: "Go on?", waitingSince: now, sendBackTo } }, {
+  runs: [run({ id: "run_1", state: RunState.WAITING, startedAt: now, endedAt: now, steps: [ok(StepState.WAITING, "approve", undefined, { kind: StepKind.GATE })] })],
+});
+
+test("a person reads the change at a gate, comments on its lines, and sends them all back at once", async () => {
+  let failNext = true;
+  const api = jobApi().on(JobService.method.getJob, () => gated("implement")).on(JobService.method.getGateChange, gateChange)
+    .on(JobService.method.sendBackGate, () => failNext ? connectFailure("failed_precondition", "the job ran again since you read its change; read the change again") : {});
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-change-commit]"));
+  expect(query("[data-change-commit]").textContent).toContain("Load the config once");
+  expect(query("[data-change-commit]").textContent).toContain("return parse(<data>)");
+  expect(query("[data-change-uncommitted]").textContent).toMatch(/Not committed.*logo\.png.*A binary file has no lines to show/);
+  const sendBack = () => buttonNamed("Send back", query("[data-gate]"));
+  expect(sendBack().disabled, "there is nothing to say yet").toBe(true);
+  expect(query("[data-send-back-hint]").textContent).toMatch(/from implement, on this change/);
+
+  const line = (label: string) => query<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  await click(line("Comment on line 11 before the change"));
+  await setValue(query<HTMLTextAreaElement>('textarea[aria-label="Comment on line 11 before the change"]'), "Why did this go?");
+  await click(line("Comment on line 11"));
+  await setValue(query<HTMLTextAreaElement>('textarea[aria-label="Comment on line 11"]'), " Wrap the error. ");
+  await click(line("Comment on line 10"));
+  expect(query("[data-send-back-hint]").textContent, "an empty comment does not count").toMatch(/takes your 2 comments to implement/);
+  await setValue(query<HTMLTextAreaElement>('[data-gate] textarea[aria-label="Reason"]'), "Two things.");
+  await click(sendBack());
+  const comments = [
+    { commit: sha, path: "config.go", line: 11, side: "DIFF_SIDE_OLD", body: "Why did this go?" },
+    { commit: sha, path: "config.go", line: 11, side: "DIFF_SIDE_NEW", body: "Wrap the error." },
+  ];
+  expect(api.calls(JobService.method.sendBackGate).map(call => call.wire)).toStrictEqual([{ jobId: "j_1", message: "Two things.", comments, runId: "run_1" }]);
+  expect(query('[data-gate] [role="alert"]').textContent).toMatch(/read the change again/);
+  expect(query<HTMLTextAreaElement>('textarea[aria-label="Comment on line 11"]').value, "a refused answer keeps the comments").toBe(" Wrap the error. ");
+
+  await click(buttonNamed("Remove comment", query("[data-gate]")));
+  failNext = false;
+  await click(sendBack());
+  expect(api.calls(JobService.method.sendBackGate)).toHaveLength(2);
+});
+
+test("a viewer reads the change at a gate with nothing to pick", async () => {
+  jobApi().on(JobService.method.getJob, () => gated("implement")).on(JobService.method.getGateChange, gateChange);
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.VIEWER }));
+  await eventually(() => query("[data-change-commit]"));
+  expect(queryAll("[data-gate] button[data-line]")).toHaveLength(0);
+  expect(query("[data-gate]").textContent).not.toMatch(/Send back|Pick a line/);
+});
+
+test("a gate with no step to go back to offers no Send back, and says when no file changed", async () => {
+  jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, { runId: "run_1" }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-gate-change]"));
+  expect(query("[data-gate-change]").textContent).toBe("No file changed before this gate.");
+  expect(query("[data-gate]").textContent).not.toMatch(/Send back/);
+});
+
+test("each line of a hunk has its number from the side that a comment names", () => {
+  const lines = numberedLines({ oldStart: 10, newStart: 12, lines: [" a", "-b", "+c", "+d", " e", "\\ No newline at end of file"] });
+  expect(lines.map(({ mark, line, side }) => [mark, line, side === DiffSide.OLD ? "old" : "new"])).toStrictEqual([
+    [" ", 12, "new"], ["-", 11, "old"], ["+", 13, "new"], ["+", 14, "new"], [" ", 15, "new"], [" ", undefined, "new"],
+  ]);
 });
 
 test("linked jobs sit under the runs: the job that started this one, and each job it started with its steps, gate or summary", async () => {

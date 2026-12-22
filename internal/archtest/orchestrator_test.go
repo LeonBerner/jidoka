@@ -20,7 +20,7 @@ import (
 
 const jobStore = module + "internal/jobs/store"
 
-var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "Rerun", "RerunFromStep", "Reply", "RecordMerge", "Cancel"}
+var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "SendBackGate", "Rerun", "RerunFromStep", "Reply", "RecordMerge", "Cancel"}
 
 var adapter = []string{module + "internal/engine", jobStore}
 

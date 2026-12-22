@@ -136,6 +136,10 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 							mergedGate.details = override.gate.details
 							mergedGate.hasDetails = true
 						}
+						if override.gate.hasSendBackTo {
+							mergedGate.sendBackTo = override.gate.sendBackTo
+							mergedGate.hasSendBackTo = true
+						}
 						existing.gate = &mergedGate
 					} else {
 						copiedGate := *override.gate
@@ -361,6 +365,10 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				Budget:            step.budget,
 			}, harness.MergeOverride(done.override, step.override))
 		}
+		sendBackTo, err := resolveSendBack(done.steps, steps)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
 		if err := validateMergeGateRun(steps, done.mergeGateRun); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
@@ -378,6 +386,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			Retry:        done.retry,
 			PushGuard:    done.pushGuard,
 			MergeGateRun: done.mergeGateRun,
+			SendBackTo:   sendBackTo,
 			Budget:       done.budget,
 			Steps:        steps,
 		}

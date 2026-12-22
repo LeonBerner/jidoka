@@ -283,6 +283,30 @@ test("a run that carried on after a gate holds the steps it ran, and the gate be
   expect([runDuration(run1), runDuration(run2)], "each run counts its own time, not the wait at the gate").toStrictEqual(["34s", "1m 2s"]);
 });
 
+test("a run sent back from its gate says who sent it back and why, and the steps from there run again", () => {
+  const planned = ["checkout", "plan", "implement", "approve", "publish"].map(name => pipelineStep({ name }));
+  const atGate = [result("implement", StepState.SUCCEEDED, { duration: 9000 }), result("approve", StepState.WAITING, { kind: StepKind.GATE }), result("publish", StepState.SKIPPED)];
+  const first = run({ id: "run_1", state: RunState.WAITING, startedAt: "2026-11-29T10:00:00Z", endedAt: "2026-11-29T10:01:00Z", steps: [result("checkout", StepState.SUCCEEDED), result("plan", StepState.SUCCEEDED), ...atGate] });
+  const body = 'Sent back gate "approve" to step "implement": Two things.\n\nmain.go, line 3, not committed:\n> x\nRename it.';
+  const history = [historyEntry({ kind: HistoryKind.COMMENT, author: "alice", body, createdAt: "2026-11-29T10:04:00Z" })];
+  const names = (list: { name: string; state: string }[]) => list.map(step => `${step.name}:${step.state}`);
+
+  const back = job({ state: JobState.QUEUED, gate: { decision: GateDecision.SENT_BACK, decidedBy: "alice", reason: "Two things." } });
+  const before = runViews([first], {}, { job: back, history, planned })[0];
+  expect([before.outcome, before.gate, names(before.steps)]).toStrictEqual(["sent_back", "approve", ["checkout:succeeded", "plan:succeeded", "implement:succeeded", "approve:sent_back"]]);
+  expect(gateDecisionNote(before.steps[3])).toBe("by alice: Two things.");
+  expect(names(jobSteps({ job: back, runs: [first], steps: planned, history })).at(-1), "the job still goes on").toBe("publish:pending");
+  expect(names(jobSteps({ job: job({ state: JobState.CANCELLED, gate: back.gate }), runs: [first], steps: planned, history })).at(-1), "unless someone cancelled it").toBe("publish:skipped");
+
+  const again = run({ id: "run_2", state: RunState.WAITING, resumeFromStep: "implement", startedAt: "2026-11-29T10:05:00Z", endedAt: "2026-11-29T10:06:00Z", steps: [result("checkout", StepState.SUCCEEDED), result("plan", StepState.SKIPPED, { resumed: true }), ...atGate] });
+  const waiting = job({ state: JobState.WAITING, gate: { step: "approve" } });
+  expect(runViews([first, again], {}, { job: waiting, history, planned }).map(view => view.outcome)).toStrictEqual(["sent_back", "waiting"]);
+  expect(names(jobSteps({ job: waiting, runs: [first, again], steps: planned, history }))).toStrictEqual(["checkout:succeeded", "plan:succeeded", "implement:succeeded", "approve:waiting", "publish:pending"]);
+
+  const queued = run({ id: "run_2", state: RunState.QUEUED, resumeFromStep: "implement" });
+  expect(names(jobSteps({ job: back, runs: [first, queued], steps: planned, history })), "the steps from implement on run again").toStrictEqual(["checkout:succeeded", "plan:succeeded", "implement:pending", "approve:pending", "publish:pending"]);
+});
+
 test("each gate of a pipeline with two is approved by whoever approved it", () => {
   const run1 = run({
     id: "run_1",

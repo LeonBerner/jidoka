@@ -77,6 +77,7 @@ func (p Pipeline) Equal(other Pipeline) bool {
 		retryEqual(p.Retry, other.Retry) &&
 		pushGuardsEqual(p.PushGuard, other.PushGuard) &&
 		p.MergeGateRun == other.MergeGateRun &&
+		maps.Equal(p.SendBackTo, other.SendBackTo) &&
 		runnerv1.BudgetsEqual(p.Budget, other.Budget) &&
 		slices.EqualFunc(p.Steps, other.Steps, stepsEqual)
 }

@@ -201,6 +201,21 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next = next.decideGate(event.By, now, Denied, event.Reason)
 		return next, append([]Effect{StopRuns{}}, effects...), nil
 
+	case GateSentBack:
+		if job.State != Waiting {
+			return illegal(ErrNotWaiting)
+		}
+		if event.CheckpointRun == "" {
+			return illegal(ErrNoCheckpoint)
+		}
+		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, event.CheckpointRun)
+		next.State = Working
+		next.FixingCheck = nil
+		next.Spent = runnerv1.Spend{}
+		next.RemainingTimeoutMillis = nil
+		next.UpdatedAt = now
+		return next, []Effect{Note{By: event.By, Comment: Comment{Body: event.Text(gateOf(job).Step)}}, RecordTouch{Touch: TouchReply, By: event.By}}, nil
+
 	case GateTimedOut:
 		if job.State != Waiting {
 			return illegal(ErrNotWaiting)

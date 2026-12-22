@@ -640,6 +640,29 @@ func TestBuildChildStepsApprovedThenCancelledKeepsPostGateStepsSkipped(t *testin
 	}
 }
 
+func TestBuildChildStepsRunsTheStepsBeforeAGateAgainWhenItIsSentBack(t *testing.T) {
+	pipeline := []stepView{{Name: "checkout"}, {Name: "plan"}, {Name: "check"}, {Name: "approve"}, {Name: "apply"}}
+	paused := runstore.Run{ID: "run_1", Status: runs.Waiting, Stages: []runnerv1.StageResult{
+		{Name: "checkout", State: "succeeded"}, {Name: "plan", State: "succeeded"}, {Name: "check", State: "succeeded"},
+		{Name: "approve", Kind: "gate", State: runnerv1.StageWaiting}, {Name: "apply", State: runnerv1.StageSkipped},
+	}}
+	child := jobstore.Job{Job: jobs.Job{State: jobs.Working, Gate: &jobs.Gate{Decision: jobs.SentBack}}}
+	states := func(history []runstore.Run, started []string) string {
+		var found []string
+		for _, step := range buildChildSteps(pipeline, child, history, started, false) {
+			found = append(found, step.Name+":"+step.State)
+		}
+		return strings.Join(found, " ")
+	}
+	if got, want := states([]runstore.Run{paused}, nil), "checkout:succeeded plan:succeeded check:succeeded approve:pending apply:pending"; got != want {
+		t.Fatalf("before the next run: %s, want %s", got, want)
+	}
+	again := runstore.Run{ID: "run_2", Status: runs.Running, ResumeFromStep: "plan"}
+	if got, want := states([]runstore.Run{paused, again}, []string{"checkout", "plan"}), "checkout:succeeded plan:running check:pending approve:pending apply:pending"; got != want {
+		t.Fatalf("while the next run works: %s, want %s", got, want)
+	}
+}
+
 func TestReloadAndHTTPRejectEmptyInheritedTriggerAndOnMergeInputs(t *testing.T) {
 	rf := newReloadFixture(t)
 	pipelinesDir := filepath.Join(rf.factoryDir, "pipelines")

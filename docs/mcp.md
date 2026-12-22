@@ -64,6 +64,7 @@ projects.
 | --- | --- | --- |
 | `list_jobs` | `read` | List jobs, newest first, filtered by `repository`, `source` and `states` |
 | `get_job` | `read` | Get a job with its history, its runs and their steps, and the jobs it started. Take run IDs from `runs` |
+| `get_gate_change` | `read` | Get the change of a job that waits at a gate: the files of each commit, then the files not committed |
 | `find_jobs_by_commit` | `read` | Find the jobs whose merged pull requests brought `commits` into a `repository`, with the request, the agents, the route and the cost of each. Take the commits from `git blame`. See [Find the job behind a line](blame.md) |
 | `get_run_output` | `read` | Read a run's output as text, one page at a time. Pass `next_cursor` back as `after_cursor` to follow a run |
 | `get_stats` | `read` | Get throughput, pull request merge rate, cycle time and spend for the last `days` |
@@ -74,6 +75,7 @@ projects.
 | `rerun_job` | `run` | Run a job that ended again, from its first step or from `from_step`. `allow_held_push` lets through the push that the [push guard](merging.md#push-guard) held at that step |
 | `reply_job` | `run` | Add a note for a job's next run. A job with no active run runs again at once. An active run goes on, and the job runs again when it ends |
 | `approve_gate` | `run` | Approve a job that waits at an approval gate, so that it resumes from the next step |
+| `send_back_gate` | `run` | Send a job that waits at a gate back to an earlier step, with a `message` and `comments` on lines of its change. Take the lines and the `run_id` from `get_gate_change` |
 | `deny_gate` | `run` | Deny a job that waits at an approval gate. This cancels the job |
 | `merge_pull_request` | `run` | Merge a job's pull request that the merge gate held for a person, at the head it judged, with Jidoka's token. The `hold` of `get_job` says why it waits. The forge's rules still apply |
 

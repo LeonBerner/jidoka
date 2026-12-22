@@ -118,6 +118,34 @@ service JobService {
     option (jidoka.v1.mcp_tool) = true;
   }
 
+  // GetGateChange returns the change of a job that waits at an approval gate:
+  // its commits, and apart from them what it did not commit. It fails with
+  // NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when
+  // the job does not wait at a gate, or its run saved no checkpoint.
+  rpc GetGateChange(GetGateChangeRequest) returns (GetGateChangeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (jidoka.v1.access) = ACCESS_READ;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
+    option (jidoka.v1.mcp_tool) = true;
+  }
+
+  // SendBackGate sends a job that waits at an approval gate back to work, with
+  // comments on its change. The job keeps its work and resumes at the gate's
+  // send_back_to step. The next run reads the message and each comment with the
+  // line that it is about. The job then stops at the gate again.
+  //
+  // It fails with these codes:
+  //   - NOT_FOUND when no job has that ID
+  //   - INVALID_ARGUMENT when there is no message and no comment, when a comment
+  //     names a line that the change does not show, or when the text is too long
+  //   - FAILED_PRECONDITION when the job does not wait at a gate, when the gate
+  //     has no send_back_to step, or when run_id is not the run that paused last
+  rpc SendBackGate(SendBackGateRequest) returns (SendBackGateResponse) {
+    option (jidoka.v1.access) = ACCESS_RUN;
+    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+    option (jidoka.v1.mcp_tool) = true;
+  }
+
   // MergePullRequest merges a job's pull request that waits for a person, at
   // the head commit the merge gate judged, with Jidoka's own token. The job's
   // log and a comment on the pull request say who merged it. The job ends
@@ -271,6 +299,32 @@ enum GateDecision {
   GATE_DECISION_DENIED = 2;
   // GATE_DECISION_TIMED_OUT means nobody decided before the gate's timeout.
   GATE_DECISION_TIMED_OUT = 3;
+  // GATE_DECISION_SENT_BACK means a person sent the job back to work.
+  GATE_DECISION_SENT_BACK = 4;
+}
+
+// FileChangeKind is what a change did to a file.
+enum FileChangeKind {
+  // FILE_CHANGE_KIND_UNSPECIFIED is never sent.
+  FILE_CHANGE_KIND_UNSPECIFIED = 0;
+  // FILE_CHANGE_KIND_MODIFIED changed the file in place.
+  FILE_CHANGE_KIND_MODIFIED = 1;
+  // FILE_CHANGE_KIND_ADDED added the file.
+  FILE_CHANGE_KIND_ADDED = 2;
+  // FILE_CHANGE_KIND_DELETED deleted the file.
+  FILE_CHANGE_KIND_DELETED = 3;
+  // FILE_CHANGE_KIND_RENAMED renamed the file, and possibly changed it.
+  FILE_CHANGE_KIND_RENAMED = 4;
+}
+
+// DiffSide is a side of a diff.
+enum DiffSide {
+  // DIFF_SIDE_UNSPECIFIED counts as DIFF_SIDE_NEW.
+  DIFF_SIDE_UNSPECIFIED = 0;
+  // DIFF_SIDE_NEW is the file after the change.
+  DIFF_SIDE_NEW = 1;
+  // DIFF_SIDE_OLD is the file before the change.
+  DIFF_SIDE_OLD = 2;
 }
 
 // PullRequestState is what the forge says about a pull request.
@@ -817,6 +871,10 @@ message Gate {
   // read the jobs they start from a file. Each comes with the jobs it would
   // start. It is empty when the job does not wait at the gate.
   repeated GateTrigger triggers = 10;
+  // send_back_to is the step where SendBackGate resumes the job. Only GetJob
+  // sets it. It is empty when the job does not wait at the gate, or when the
+  // gate cannot send it back.
+  string send_back_to = 11;
 }
 
 // PullRequest is the pull request a job opened.
@@ -1209,6 +1267,91 @@ message DenyGateRequest {
 
 // DenyGateResponse is the job after it ended.
 message DenyGateResponse {
+  Job job = 1;
+}
+
+// GetGateChangeRequest names the job that waits at a gate.
+message GetGateChangeRequest {
+  string job_id = 1;
+}
+
+// GetGateChangeResponse is the change that the gate is about.
+message GetGateChangeResponse {
+  // run_id is the run that made the change and paused at the gate.
+  string run_id = 1;
+  // commits are the job's commits, oldest first. A commit that changes no file
+  // is left out.
+  repeated CommitChange commits = 2;
+  // uncommitted are the changes that the job did not commit.
+  repeated FileChange uncommitted = 3;
+}
+
+// CommitChange is what one commit changed.
+message CommitChange {
+  string sha = 1;
+  // subject is the first line of the commit's message.
+  string subject = 2;
+  repeated FileChange files = 3;
+}
+
+// FileChange is what a change did to one file.
+message FileChange {
+  // path is the file's path after the change, or before it for a deleted file.
+  string path = 1;
+  // old_path is the path that a renamed file had. It is empty for any other.
+  string old_path = 2;
+  FileChangeKind kind = 3;
+  // binary is true for a file that has no lines to show.
+  bool binary = 4;
+  repeated DiffHunk hunks = 5;
+}
+
+// DiffHunk is a run of lines of a file, some of them changed.
+message DiffHunk {
+  // old_start is the number of the first line before the change.
+  int32 old_start = 1;
+  // new_start is the number of the first line after the change.
+  int32 new_start = 2;
+  // lines are the lines as git diff prints them. Each starts with "+" when it
+  // was added, "-" when it was removed, and a space when it did not change. A
+  // line that starts with a backslash is about the line before it, and has no
+  // number.
+  repeated string lines = 3;
+}
+
+// LineComment is a comment on one line of a change.
+message LineComment {
+  // commit is the sha of the commit that shows the line. It is empty for a
+  // change that the job did not commit.
+  string commit = 1;
+  // path is the file's path, as GetGateChange gives it.
+  string path = 2;
+  // line is the number of the line on side. The change must show it.
+  int32 line = 3;
+  // side is the side of the diff that line counts on. It is DIFF_SIDE_NEW when
+  // it is not set.
+  DiffSide side = 4;
+  // body is the comment. It is required, and at most 4096 bytes.
+  string body = 5;
+}
+
+// SendBackGateRequest says what the job must change.
+message SendBackGateRequest {
+  string job_id = 1;
+  // message is about the whole change. It is required when there are no
+  // comments, and at most 4096 bytes.
+  string message = 2;
+  // comments are about lines of the change. There are at most 50, and with the
+  // message and the quoted lines they are at most 24 KiB.
+  repeated LineComment comments = 3;
+  // run_id is the run_id of the GetGateChange answer that the comments are
+  // about. It is required when there are comments, so that none lands on
+  // another change.
+  string run_id = 4;
+}
+
+// SendBackGateResponse is the job as it goes back to work.
+message SendBackGateResponse {
   Job job = 1;
 }
 

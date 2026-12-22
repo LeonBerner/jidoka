@@ -220,6 +220,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		Hold:     holdOf(record, entries),
 	}
 	if gate := response.Job.Gate; gate != nil {
+		gate.SendBackTo = s.sendBackStep(record)
 		if gate.Triggers, err = s.gateTriggers(ctx, record); err != nil {
 			return nil, apiError(err)
 		}

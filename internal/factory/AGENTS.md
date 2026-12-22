@@ -73,6 +73,10 @@ A project that a person adds in the web app keeps four settings in its row:
   ([ADR 0019](../../docs/adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md)). A step named
   `checkout` comes before the merge step. No gate is in the merge gate run or just before it.
   Held by `merge_test.go`.
+- **Where a gate sends a job back.** `Pipeline.SendBackTo` names the step for each gate that has
+  one. The factory finds it after `extends`, and refuses a step that the job cannot run again
+  safely. It stays out of the runner's protocol, because only the control plane reads it. Held by
+  `send_back_test.go`.
 - **Run parts.** `BeforeMergeGate` is what every other run carries out, and `MergeGate` is what
   the merge gate run carries out. `WithOverride` leaves the merge gate run's steps as the factory
   says, so a job's override never changes the merge. Held by `merge_test.go`.

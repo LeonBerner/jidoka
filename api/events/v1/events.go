@@ -35,6 +35,7 @@ const (
 	InputAdded      Type = "input.added"
 	GateApproved    Type = "gate.approved"
 	GateDenied      Type = "gate.denied"
+	GateSentBack    Type = "gate.sent_back"
 	GateTimedOut    Type = "gate.timed_out"
 	JobCancelled    Type = "job.cancelled"
 	JobRunAgain     Type = "job.run_again"
@@ -217,6 +218,18 @@ type Denied struct {
 	Reason string `json:"reason,omitempty"`
 }
 
+// SentBack is a person sending the job from its gate back to work. The text of
+// the message and of each comment is in the job's log too.
+type SentBack struct {
+	Move
+	Step    string `json:"step,omitempty"`
+	Message string `json:"message,omitempty"`
+	// ToStep is the step before the gate that the job resumes at.
+	ToStep string `json:"to_step,omitempty"`
+	// Comments is how many lines of the change the person commented on.
+	Comments int `json:"comments,omitempty"`
+}
+
 // TimedOut is a gate passing its timeout.
 type TimedOut struct {
 	Move
@@ -312,6 +325,7 @@ func (Unclaimed) Type() Type   { return QueueTimedOut }
 func (Input) Type() Type       { return InputAdded }
 func (Approved) Type() Type    { return GateApproved }
 func (Denied) Type() Type      { return GateDenied }
+func (SentBack) Type() Type    { return GateSentBack }
 func (TimedOut) Type() Type    { return GateTimedOut }
 func (Cancelled) Type() Type   { return JobCancelled }
 func (RunAgain) Type() Type    { return JobRunAgain }
@@ -329,6 +343,7 @@ func (Unclaimed) Version() int   { return 1 }
 func (Input) Version() int       { return 1 }
 func (Approved) Version() int    { return 1 }
 func (Denied) Version() int      { return 1 }
+func (SentBack) Version() int    { return 1 }
 func (TimedOut) Version() int    { return 1 }
 func (Cancelled) Version() int   { return 1 }
 func (RunAgain) Version() int    { return 1 }

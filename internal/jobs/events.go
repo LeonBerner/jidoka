@@ -102,6 +102,14 @@ type GateApproved struct {
 
 type GateDenied struct{ By, Reason string }
 
+// GateSentBack resumes the job from the gate's checkpoint at ToStep, a step
+// before the gate. So the agent fixes the change that the person read.
+type GateSentBack struct {
+	By, Message           string
+	Comments              []LineComment
+	ToStep, CheckpointRun string
+}
+
 type GateTimedOut struct{}
 
 type Cancel struct{ By string }
@@ -221,6 +229,7 @@ func (QueueTimedOut) String() string  { return "queue timed out" }
 func (Reply) String() string          { return "reply" }
 func (GateApproved) String() string   { return "gate approved" }
 func (GateDenied) String() string     { return "gate denied" }
+func (GateSentBack) String() string   { return "gate sent back" }
 func (GateTimedOut) String() string   { return "gate timed out" }
 func (Cancel) String() string         { return "cancel" }
 func (RunAgain) String() string       { return "run again" }

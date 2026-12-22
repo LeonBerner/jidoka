@@ -129,7 +129,7 @@ function RunLine({ view, onOpen }: { view: RunView; onOpen: () => void }) {
     onClick={onOpen}
     className={cn("flex min-h-(--size-element-md) w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-element border border-border-subtle px-2 py-1 text-left text-sm hover:bg-background-hover", focusRing)}
   >
-    <StatusIcon state={runAndon(view.outcome)} className="size-(--size-icon-sm)" />
+    <StatusIcon {...runAndon(view.outcome)} className="size-(--size-icon-sm)" />
     <span className="font-medium text-text-primary">{runLabel(view)}</span>
     <span className={cn("ml-auto min-w-0 truncate text-xs", tones[view.outcome] ?? "text-text-secondary")}><EndingWords ending={runEnding(view)} /></span>
     <ChevronRight aria-hidden="true" className="size-(--size-icon-sm) shrink-0 text-text-tertiary" />

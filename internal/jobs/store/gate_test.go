@@ -211,6 +211,60 @@ func TestApproveGateRequiresCheckpoint(t *testing.T) {
 	}
 }
 
+func TestSendBackGateResumesBeforeTheGateFromItsCheckpoint(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	job := createJob(t, store, "api:send-back")
+	back := jobs.GateSentBack{By: "alice", Message: "Use the helper.", ToStep: "implement", Comments: []jobs.LineComment{{Path: "main.go", Line: 3, Code: "x := 1", Body: "Rename it."}}}
+	if _, err := store.SendBackGate(ctx, job.ID, back); !errors.Is(err, jobs.ErrNotWaiting) {
+		t.Fatalf("SendBackGate while working = %v, want jobs.ErrNotWaiting", err)
+	}
+	remaining := int64(60_000)
+	_, first := pauseAtGate(t, store, job, jobs.Gate{Step: "approve", Message: "Ship it?"}, &remaining, true)
+
+	back.CheckpointRun = "run_read_before"
+	if _, err := store.SendBackGate(ctx, job.ID, back); !errors.Is(err, jobs.ErrStale) {
+		t.Fatalf("SendBackGate for another run's change = %v, want jobs.ErrStale", err)
+	}
+	back.CheckpointRun = first.ID
+	sent, err := store.SendBackGate(ctx, job.ID, back)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sent.State != jobs.Working || sent.Gate.Decision != jobs.SentBack || sent.Gate.DecidedBy != "alice" || sent.RemainingTimeoutMillis != nil {
+		t.Fatalf("sent back = %+v, gate %+v", sent.Job, sent.Gate)
+	}
+	entries, err := store.Entries(ctx, job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := entries[len(entries)-1]
+	if last.Kind != EntryComment || last.Author != "alice" || last.Body != back.Text("approve") {
+		t.Fatalf("last entry = %+v", last)
+	}
+
+	_, second := pauseAtGate(t, store, job, jobs.Gate{Step: "approve", Message: "Ship it?"}, nil, true)
+	resumed, err := store.runs.Get(ctx, second.ID)
+	if err != nil || resumed.ResumeFromStep != "implement" || resumed.CheckpointRunID != first.ID {
+		t.Fatalf("the run after the gate = %+v, %v; want it to resume at implement from %s", resumed, err, first.ID)
+	}
+	if run, _, err := store.LatestCheckpoint(ctx, job.ID); err != nil || run != second.ID {
+		t.Fatalf("the gate's checkpoint is of run %s, %v; want %s", run, err, second.ID)
+	}
+}
+
+func TestSendBackGateRequiresCheckpoint(t *testing.T) {
+	store := openStore(t)
+	job := createJob(t, store, "api:send-back-no-cp")
+	pauseAtGate(t, store, job, jobs.Gate{Step: "approve", Message: "Ship it?"}, nil, false)
+	if _, err := store.SendBackGate(t.Context(), job.ID, jobs.GateSentBack{By: "alice", ToStep: "implement"}); !errors.Is(err, jobs.ErrNoCheckpoint) {
+		t.Fatalf("SendBackGate with no checkpoint = %v, want jobs.ErrNoCheckpoint", err)
+	}
+	if got := reload(t, store, job.ID); got.State != jobs.Waiting {
+		t.Fatalf("state = %q after a refusal, want waiting", got.State)
+	}
+}
+
 func TestDenyGateTransitionsToCancelledWithDecisionHistory(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()

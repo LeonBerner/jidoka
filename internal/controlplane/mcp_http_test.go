@@ -410,6 +410,7 @@ func TestMCPToolsDecideGates(t *testing.T) {
 	approving := pauseJobAtGate(t, f, "mcp-gate-1", "# Spec 1")
 	denying := pauseJobAtGate(t, f, "mcp-gate-2", "# Spec 2")
 
+	returning := pauseJobAtGate(t, f, "mcp-gate-3", "# Spec 3")
 	for _, tool := range []string{"approve_gate", "deny_gate"} {
 		if text := mcpFailure(t, f.mcpTool(t, run, tool, map[string]any{"job_id": plain.Id})); !strings.HasPrefix(text, "failed_precondition: ") {
 			t.Errorf("%s on a job that is not waiting: %s", tool, text)
@@ -423,5 +424,13 @@ func TestMCPToolsDecideGates(t *testing.T) {
 	denied := mcpOutput(t, f.mcpTool(t, run, "deny_gate", map[string]any{"job_id": denying.ID}), &jidokav1.DenyGateResponse{})
 	if denied.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.DecidedBy != "mcp-operator" {
 		t.Fatalf("denied = %v", denied)
+	}
+	read := mcpOutput(t, f.mcpTool(t, run, "get_gate_change", map[string]any{"job_id": returning.ID}), &jidokav1.GetGateChangeResponse{})
+	if read.RunId == "" {
+		t.Fatalf("change = %v", read)
+	}
+	sent := mcpOutput(t, f.mcpTool(t, run, "send_back_gate", map[string]any{"job_id": returning.ID, "message": "Name the owner."}), &jidokav1.SendBackGateResponse{})
+	if sent.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || sent.Job.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_SENT_BACK || sent.Job.Gate.DecidedBy != "mcp-operator" {
+		t.Fatalf("sent back = %v", sent)
 	}
 }

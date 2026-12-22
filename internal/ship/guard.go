@@ -275,21 +275,26 @@ func addedHunks(patch string) []addedHunk {
 			current.path = strings.TrimPrefix(diffPath(line[4:]), "b/")
 		case strings.HasPrefix(line, "@@ "):
 			end()
-			current.line = hunkStart(line)
+			_, current.line = hunkStarts(line)
 		}
 	}
 	end()
 	return hunks
 }
 
-func hunkStart(header string) int {
-	if fields := strings.Fields(header); len(fields) > 2 {
-		first, _, _ := strings.Cut(strings.TrimPrefix(fields[2], "+"), ",")
-		if line, err := strconv.Atoi(first); err == nil {
-			return line
+func hunkStarts(header string) (old, added int) {
+	start := func(field string) int {
+		first, _, _ := strings.Cut(strings.TrimLeft(field, "+-"), ",")
+		line, err := strconv.Atoi(first)
+		if err != nil {
+			return 0
 		}
+		return line
 	}
-	return 0
+	if fields := strings.Fields(header); len(fields) > 2 {
+		return start(fields[1]), start(fields[2])
+	}
+	return 0, 0
 }
 
 // maxShownPath keeps a finding below runnerv1.MaxPushFindingBytes.

@@ -99,6 +99,7 @@ var gateDecisions = names[jobs.GateDecision, jidokav1.GateDecision]{
 	{jobs.Approved, jidokav1.GateDecision_GATE_DECISION_APPROVED},
 	{jobs.Denied, jidokav1.GateDecision_GATE_DECISION_DENIED},
 	{jobs.TimedOut, jidokav1.GateDecision_GATE_DECISION_TIMED_OUT},
+	{jobs.SentBack, jidokav1.GateDecision_GATE_DECISION_SENT_BACK},
 }
 
 var pullRequestStates = names[jobs.PRState, jidokav1.PullRequestState]{

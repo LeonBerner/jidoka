@@ -141,6 +141,7 @@ func TestPipelineEqualComparesEveryFieldItsFileSets(t *testing.T) {
 		"isolation":             func(p *Pipeline) { p.Isolation = runnerv1.IsolationContainer },
 		"queue timeout":         func(p *Pipeline) { p.QueueTimeout = time.Hour },
 		"merge gate run":        func(p *Pipeline) { p.MergeGateRun = "approve" },
+		"send back step":        func(p *Pipeline) { p.SendBackTo = map[string]string{"approve": "checkout"} },
 		"runs_on":               func(p *Pipeline) { p.RunsOn = []string{"gpu"} },
 		"a step's idle timeout": func(p *Pipeline) { p.Steps[0].IdleTimeoutMillis = time.Minute.Milliseconds() },
 	} {

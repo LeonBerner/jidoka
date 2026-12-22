@@ -8,6 +8,7 @@
     "GET /api/jidoka.v1.RunService/ListRunEvents": {
       "from": "factory"
     },
+    "GET /api/jidoka.v1.JobService/GetGateChange {\"jobId\":\"j_plan_gate\"}": { "body": { "runId": "run_plan_gate" } },
     "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_plan_gate\"}": {
       "body": {
         "job": {

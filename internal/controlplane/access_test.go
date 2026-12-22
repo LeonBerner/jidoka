@@ -67,6 +67,9 @@ var writeCalls = map[string]func(*testing.T, *fixture) map[string]any{
 	},
 	"jidoka.v1.JobService.ApproveGate": func(t *testing.T, f *fixture) map[string]any { return map[string]any{"jobId": f.waitingJob(t)} },
 	"jidoka.v1.JobService.DenyGate":    func(t *testing.T, f *fixture) map[string]any { return map[string]any{"jobId": f.waitingJob(t)} },
+	"jidoka.v1.JobService.SendBackGate": func(t *testing.T, f *fixture) map[string]any {
+		return map[string]any{"jobId": f.waitingJob(t), "message": "Use the helper."}
+	},
 	"jidoka.v1.JobService.MergePullRequest": func(t *testing.T, f *fixture) map[string]any {
 		return map[string]any{"jobId": f.handOver(t, "merge:access", highRisk).Id}
 	},
@@ -107,7 +110,7 @@ func (f *fixture) waitingJob(t *testing.T) string {
 
 func (f *fixture) endRun(t *testing.T, completion runnerv1.Completion) string {
 	t.Helper()
-	f.server.engine.Factory.Pipelines["default"] = factory.Pipeline{Name: "default", Steps: []runnerv1.Step{
+	f.server.engine.Factory.Pipelines["default"] = factory.Pipeline{Name: "default", SendBackTo: map[string]string{"approve-spec": "work"}, Steps: []runnerv1.Step{
 		{Name: "work", Run: "true"},
 		{Name: "approve-spec", Gate: &runnerv1.Gate{TimeoutMillis: 1000000, Message: "Review spec"}},
 		{Name: "build", Run: "true"},

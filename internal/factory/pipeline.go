@@ -59,6 +59,9 @@ type Pipeline struct {
 	Retry        Retry
 	PushGuard    PushGuard
 	MergeGateRun string
+	// SendBackTo is, for each gate step, the step before it where a job that a
+	// person sends back resumes. A gate with no entry sends no job back.
+	SendBackTo map[string]string
 	// Budget starts again when a person replies to the job or runs it again.
 	Budget *runnerv1.Budget
 	Steps  []runnerv1.Step

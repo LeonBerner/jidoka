@@ -109,7 +109,7 @@ func stepDefinitions(loaded *factory.Factory, pipeline factory.Pipeline) []*jido
 			Agents:      agentRefs(loaded.StepAgents(effective)),
 		}
 		if gate := effective.Gate; gate != nil {
-			definition.Gate = &jidokav1.StepGate{Message: gate.Message, Timeout: millis(gate.TimeoutMillis), Details: gate.Details}
+			definition.Gate = &jidokav1.StepGate{Message: gate.Message, Timeout: millis(gate.TimeoutMillis), Details: gate.Details, SendBackTo: pipeline.SendBackTo[step.Name]}
 		}
 		if trigger := effective.Trigger; trigger != nil {
 			definition.Trigger = &jidokav1.PipelineTrigger{Pipeline: trigger.Pipeline, Inputs: maps.Clone(trigger.Vars), From: trigger.From, Pipelines: slices.Clone(trigger.Pipelines), Max: int32(trigger.Max)}

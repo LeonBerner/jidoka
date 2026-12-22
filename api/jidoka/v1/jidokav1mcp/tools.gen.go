@@ -308,6 +308,79 @@ var Tools = []Tool{
 		ReadOnly: false,
 	},
 	{
+		Name:        "get_gate_change",
+		Procedure:   "/jidoka.v1.JobService/GetGateChange",
+		Description: "GetGateChange returns the change of a job that waits at an approval gate: its commits, and apart from them what it did not commit. It fails with NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when the job does not wait at a gate, or its run saved no checkpoint.",
+		InputSchema: json.RawMessage(`{
+	"additionalProperties": false,
+	"properties": {
+		"job_id": {
+			"type": "string"
+		}
+	},
+	"type": "object"
+}`),
+		ReadOnly: true,
+	},
+	{
+		Name:        "send_back_gate",
+		Procedure:   "/jidoka.v1.JobService/SendBackGate",
+		Description: "SendBackGate sends a job that waits at an approval gate back to work, with comments on its change. The job keeps its work and resumes at the gate's send_back_to step. The next run reads the message and each comment with the line that it is about. The job then stops at the gate again. It fails with these codes: - NOT_FOUND when no job has that ID - INVALID_ARGUMENT when there is no message and no comment, when a comment names a line that the change does not show, or when the text is too long - FAILED_PRECONDITION when the job does not wait at a gate, when the gate has no send_back_to step, or when run_id is not the run that paused last",
+		InputSchema: json.RawMessage(`{
+	"additionalProperties": false,
+	"properties": {
+		"comments": {
+			"description": "comments are about lines of the change. There are at most 50, and with the message and the quoted lines they are at most 24 KiB.",
+			"items": {
+				"additionalProperties": false,
+				"properties": {
+					"body": {
+						"description": "body is the comment. It is required, and at most 4096 bytes.",
+						"type": "string"
+					},
+					"commit": {
+						"description": "commit is the sha of the commit that shows the line. It is empty for a change that the job did not commit.",
+						"type": "string"
+					},
+					"line": {
+						"description": "line is the number of the line on side. The change must show it.",
+						"type": "integer"
+					},
+					"path": {
+						"description": "path is the file's path, as GetGateChange gives it.",
+						"type": "string"
+					},
+					"side": {
+						"description": "side is the side of the diff that line counts on. It is DIFF_SIDE_NEW when it is not set.",
+						"enum": [
+							"DIFF_SIDE_UNSPECIFIED",
+							"DIFF_SIDE_NEW",
+							"DIFF_SIDE_OLD"
+						],
+						"type": "string"
+					}
+				},
+				"type": "object"
+			},
+			"type": "array"
+		},
+		"job_id": {
+			"type": "string"
+		},
+		"message": {
+			"description": "message is about the whole change. It is required when there are no comments, and at most 4096 bytes.",
+			"type": "string"
+		},
+		"run_id": {
+			"description": "run_id is the run_id of the GetGateChange answer that the comments are about. It is required when there are comments, so that none lands on another change.",
+			"type": "string"
+		}
+	},
+	"type": "object"
+}`),
+		ReadOnly: false,
+	},
+	{
 		Name:        "merge_pull_request",
 		Procedure:   "/jidoka.v1.JobService/MergePullRequest",
 		Description: "MergePullRequest merges a job's pull request that waits for a person, at the head commit the merge gate judged, with Jidoka's own token. The job's log and a comment on the pull request say who merged it. The job ends once Jidoka sees the merge, as after a merge on the forge. It fails with these codes: - NOT_FOUND when no job has that ID - FAILED_PRECONDITION when the job's pull request does not wait for a person, the merge gate did not judge it, commits were pushed after it did, or the forge refuses the merge, with the forge's reason - UNAVAILABLE when the forge cannot be reached",

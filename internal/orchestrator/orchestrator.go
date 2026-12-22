@@ -33,6 +33,15 @@ type DenyGate struct {
 	ActsFor    jobs.ActsFor
 }
 
+// SendBackGate resumes a job at ToStep, a step before its gate, with the
+// change that the gate showed. CheckpointRun is the run whose change the
+// comments are about, or empty when there are none.
+type SendBackGate struct {
+	By, Message, ToStep, CheckpointRun string
+	Comments                           []jobs.LineComment
+	ActsFor                            jobs.ActsFor
+}
+
 // Rerun runs a job again on its branch: from the first step, or from FromStep
 // with the checkpoint its last failed run saved. AllowHeldPush lets the push
 // through that the push guard held at FromStep. Budget, when set, is the
@@ -73,9 +82,10 @@ type Merged struct {
 	Head   string
 }
 
-func (ApproveGate) signal() {}
-func (DenyGate) signal()    {}
-func (Rerun) signal()       {}
-func (Reply) signal()       {}
-func (Merged) signal()      {}
-func (MergeSent) signal()   {}
+func (ApproveGate) signal()  {}
+func (DenyGate) signal()     {}
+func (SendBackGate) signal() {}
+func (Rerun) signal()        {}
+func (Reply) signal()        {}
+func (Merged) signal()       {}
+func (MergeSent) signal()    {}

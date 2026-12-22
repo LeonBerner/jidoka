@@ -1,0 +1,14 @@
+Breaks: a job that a person sends back keeps the failed check that PR Steward sent it to fix.
+Expect: a diagnosis follows only a fix run: a job that a person sent back keeps the check it was sent to fix
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -210,7 +210,6 @@
+ 		}
+ 		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, event.CheckpointRun)
+ 		next.State = Working
+-		next.FixingCheck = nil
+ 		next.Spent = runnerv1.Spend{}
+ 		next.RemainingTimeoutMillis = nil
+ 		next.UpdatedAt = now

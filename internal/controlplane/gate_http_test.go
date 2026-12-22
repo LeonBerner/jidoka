@@ -29,7 +29,8 @@ func gatedFactory() *factory.Factory {
 	return &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"default": {
-				Name: "default",
+				Name:       "default",
+				SendBackTo: map[string]string{"approve-spec": "spec"},
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "spec", Run: "true"},

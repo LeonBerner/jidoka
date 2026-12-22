@@ -52,6 +52,11 @@ const (
 	JobServiceApproveGateProcedure = "/jidoka.v1.JobService/ApproveGate"
 	// JobServiceDenyGateProcedure is the fully-qualified name of the JobService's DenyGate RPC.
 	JobServiceDenyGateProcedure = "/jidoka.v1.JobService/DenyGate"
+	// JobServiceGetGateChangeProcedure is the fully-qualified name of the JobService's GetGateChange
+	// RPC.
+	JobServiceGetGateChangeProcedure = "/jidoka.v1.JobService/GetGateChange"
+	// JobServiceSendBackGateProcedure is the fully-qualified name of the JobService's SendBackGate RPC.
+	JobServiceSendBackGateProcedure = "/jidoka.v1.JobService/SendBackGate"
 	// JobServiceMergePullRequestProcedure is the fully-qualified name of the JobService's
 	// MergePullRequest RPC.
 	JobServiceMergePullRequestProcedure = "/jidoka.v1.JobService/MergePullRequest"
@@ -121,6 +126,23 @@ type JobServiceClient interface {
 	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
 	// job does not wait at a gate.
 	DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error)
+	// GetGateChange returns the change of a job that waits at an approval gate:
+	// its commits, and apart from them what it did not commit. It fails with
+	// NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when
+	// the job does not wait at a gate, or its run saved no checkpoint.
+	GetGateChange(context.Context, *connect.Request[v1.GetGateChangeRequest]) (*connect.Response[v1.GetGateChangeResponse], error)
+	// SendBackGate sends a job that waits at an approval gate back to work, with
+	// comments on its change. The job keeps its work and resumes at the gate's
+	// send_back_to step. The next run reads the message and each comment with the
+	// line that it is about. The job then stops at the gate again.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - INVALID_ARGUMENT when there is no message and no comment, when a comment
+	//     names a line that the change does not show, or when the text is too long
+	//   - FAILED_PRECONDITION when the job does not wait at a gate, when the gate
+	//     has no send_back_to step, or when run_id is not the run that paused last
+	SendBackGate(context.Context, *connect.Request[v1.SendBackGateRequest]) (*connect.Response[v1.SendBackGateResponse], error)
 	// MergePullRequest merges a job's pull request that waits for a person, at
 	// the head commit the merge gate judged, with Jidoka's own token. The job's
 	// log and a comment on the pull request say who merged it. The job ends
@@ -227,6 +249,19 @@ func NewJobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(jobServiceMethods.ByName("DenyGate")),
 			connect.WithClientOptions(opts...),
 		),
+		getGateChange: connect.NewClient[v1.GetGateChangeRequest, v1.GetGateChangeResponse](
+			httpClient,
+			baseURL+JobServiceGetGateChangeProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("GetGateChange")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		sendBackGate: connect.NewClient[v1.SendBackGateRequest, v1.SendBackGateResponse](
+			httpClient,
+			baseURL+JobServiceSendBackGateProcedure,
+			connect.WithSchema(jobServiceMethods.ByName("SendBackGate")),
+			connect.WithClientOptions(opts...),
+		),
 		mergePullRequest: connect.NewClient[v1.MergePullRequestRequest, v1.MergePullRequestResponse](
 			httpClient,
 			baseURL+JobServiceMergePullRequestProcedure,
@@ -265,6 +300,8 @@ type jobServiceClient struct {
 	replyJob         *connect.Client[v1.ReplyJobRequest, v1.ReplyJobResponse]
 	approveGate      *connect.Client[v1.ApproveGateRequest, v1.ApproveGateResponse]
 	denyGate         *connect.Client[v1.DenyGateRequest, v1.DenyGateResponse]
+	getGateChange    *connect.Client[v1.GetGateChangeRequest, v1.GetGateChangeResponse]
+	sendBackGate     *connect.Client[v1.SendBackGateRequest, v1.SendBackGateResponse]
 	mergePullRequest *connect.Client[v1.MergePullRequestRequest, v1.MergePullRequestResponse]
 	deleteJob        *connect.Client[v1.DeleteJobRequest, v1.DeleteJobResponse]
 	watchJobs        *connect.Client[v1.WatchJobsRequest, v1.WatchJobsResponse]
@@ -314,6 +351,16 @@ func (c *jobServiceClient) ApproveGate(ctx context.Context, req *connect.Request
 // DenyGate calls jidoka.v1.JobService.DenyGate.
 func (c *jobServiceClient) DenyGate(ctx context.Context, req *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error) {
 	return c.denyGate.CallUnary(ctx, req)
+}
+
+// GetGateChange calls jidoka.v1.JobService.GetGateChange.
+func (c *jobServiceClient) GetGateChange(ctx context.Context, req *connect.Request[v1.GetGateChangeRequest]) (*connect.Response[v1.GetGateChangeResponse], error) {
+	return c.getGateChange.CallUnary(ctx, req)
+}
+
+// SendBackGate calls jidoka.v1.JobService.SendBackGate.
+func (c *jobServiceClient) SendBackGate(ctx context.Context, req *connect.Request[v1.SendBackGateRequest]) (*connect.Response[v1.SendBackGateResponse], error) {
+	return c.sendBackGate.CallUnary(ctx, req)
 }
 
 // MergePullRequest calls jidoka.v1.JobService.MergePullRequest.
@@ -394,6 +441,23 @@ type JobServiceHandler interface {
 	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
 	// job does not wait at a gate.
 	DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error)
+	// GetGateChange returns the change of a job that waits at an approval gate:
+	// its commits, and apart from them what it did not commit. It fails with
+	// NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when
+	// the job does not wait at a gate, or its run saved no checkpoint.
+	GetGateChange(context.Context, *connect.Request[v1.GetGateChangeRequest]) (*connect.Response[v1.GetGateChangeResponse], error)
+	// SendBackGate sends a job that waits at an approval gate back to work, with
+	// comments on its change. The job keeps its work and resumes at the gate's
+	// send_back_to step. The next run reads the message and each comment with the
+	// line that it is about. The job then stops at the gate again.
+	//
+	// It fails with these codes:
+	//   - NOT_FOUND when no job has that ID
+	//   - INVALID_ARGUMENT when there is no message and no comment, when a comment
+	//     names a line that the change does not show, or when the text is too long
+	//   - FAILED_PRECONDITION when the job does not wait at a gate, when the gate
+	//     has no send_back_to step, or when run_id is not the run that paused last
+	SendBackGate(context.Context, *connect.Request[v1.SendBackGateRequest]) (*connect.Response[v1.SendBackGateResponse], error)
 	// MergePullRequest merges a job's pull request that waits for a person, at
 	// the head commit the merge gate judged, with Jidoka's own token. The job's
 	// log and a comment on the pull request say who merged it. The job ends
@@ -496,6 +560,19 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(jobServiceMethods.ByName("DenyGate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobServiceGetGateChangeHandler := connect.NewUnaryHandler(
+		JobServiceGetGateChangeProcedure,
+		svc.GetGateChange,
+		connect.WithSchema(jobServiceMethods.ByName("GetGateChange")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobServiceSendBackGateHandler := connect.NewUnaryHandler(
+		JobServiceSendBackGateProcedure,
+		svc.SendBackGate,
+		connect.WithSchema(jobServiceMethods.ByName("SendBackGate")),
+		connect.WithHandlerOptions(opts...),
+	)
 	jobServiceMergePullRequestHandler := connect.NewUnaryHandler(
 		JobServiceMergePullRequestProcedure,
 		svc.MergePullRequest,
@@ -540,6 +617,10 @@ func NewJobServiceHandler(svc JobServiceHandler, opts ...connect.HandlerOption) 
 			jobServiceApproveGateHandler.ServeHTTP(w, r)
 		case JobServiceDenyGateProcedure:
 			jobServiceDenyGateHandler.ServeHTTP(w, r)
+		case JobServiceGetGateChangeProcedure:
+			jobServiceGetGateChangeHandler.ServeHTTP(w, r)
+		case JobServiceSendBackGateProcedure:
+			jobServiceSendBackGateHandler.ServeHTTP(w, r)
 		case JobServiceMergePullRequestProcedure:
 			jobServiceMergePullRequestHandler.ServeHTTP(w, r)
 		case JobServiceDeleteJobProcedure:
@@ -591,6 +672,14 @@ func (UnimplementedJobServiceHandler) ApproveGate(context.Context, *connect.Requ
 
 func (UnimplementedJobServiceHandler) DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.DenyGate is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) GetGateChange(context.Context, *connect.Request[v1.GetGateChangeRequest]) (*connect.Response[v1.GetGateChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.GetGateChange is not implemented"))
+}
+
+func (UnimplementedJobServiceHandler) SendBackGate(context.Context, *connect.Request[v1.SendBackGateRequest]) (*connect.Response[v1.SendBackGateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("jidoka.v1.JobService.SendBackGate is not implemented"))
 }
 
 func (UnimplementedJobServiceHandler) MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error) {

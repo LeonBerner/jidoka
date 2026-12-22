@@ -376,9 +376,10 @@ run's output.
 A job pauses only at a `gate:` step in its pipeline, because steps run headless and never stop
 to ask a question. `jidoka.v1.JobService/ApproveGate` lets a job that waits at a gate carry on
 from the step after the gate. `jidoka.v1.JobService/DenyGate` ends the job.
+`jidoka.v1.JobService/SendBackGate` [sends the job back](#send-a-job-back) to an earlier step.
 
-Both take an optional `reason`, which the web app shows beside the decision. Jidoka trims it, and
-it can hold at most 1024 bytes. Both answer with the job.
+An approval and a denial take an optional `reason`, which the web app shows beside the decision. Jidoka trims it, and
+it can hold at most 1024 bytes. Each answers with the job.
 
 ```sh
 curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
@@ -409,6 +410,57 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
 
 Both fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`. `ApproveGate` also
 fails so when the gate's step is no longer in the pipeline.
+
+### Send a job back
+
+`jidoka.v1.JobService/GetGateChange` returns what the job changed so far, while it waits at a gate.
+`commits` has the files of each commit, and `uncommitted` has the files not committed. Each line of
+a hunk starts with its mark in the diff: a space, `+` or `-`.
+
+<!-- jidoka.v1.JobService/GetGateChange request -->
+```json
+{"jobId": "j_cc205867de0efc0e"}
+```
+
+<!-- jidoka.v1.JobService/GetGateChange response -->
+```json
+{
+  "runId": "run_4a7d1ed414474e40",
+  "commits": [{
+    "sha": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d",
+    "subject": "Load the config once",
+    "files": [{"path": "config.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 10, "newStart": 10, "lines": [" data, err := read()", "-return err", "+return parse(data)"]}]}]
+  }]
+}
+```
+
+`SendBackGate` takes a `message`, `comments` on lines, or both. The job runs again from the step
+that `sendBackTo` of its gate names in `GetJob`. The next prompt quotes the code of each line.
+
+- `runId` is the `runId` of the change that you read. Comments need it.
+- `commit` is the `sha` of the commit that shows the line. Leave it out for a file not committed.
+- `line` is a number after the change. For a removed line, set `side` to `DIFF_SIDE_OLD` and give
+  the number before the change.
+- A message or a comment can hold at most 4096 bytes. One call takes at most 50 comments.
+
+<!-- jidoka.v1.JobService/SendBackGate request -->
+```json
+{
+  "jobId": "j_cc205867de0efc0e",
+  "message": "Close, with one thing to fix.",
+  "runId": "run_4a7d1ed414474e40",
+  "comments": [{"commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "path": "config.go", "line": 11, "body": "Wrap this error."}]
+}
+```
+
+<!-- jidoka.v1.JobService/SendBackGate response -->
+```json
+{"job": {"id": "j_cc205867de0efc0e", "title": "Load the config once at startup.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "reviewed"}}
+```
+
+A comment on a line that the change does not show fails with `invalid_argument`. The call fails with
+`failed_precondition` when the job is not `JOB_STATE_WAITING`, or its gate has no step to go back to.
+It also fails so when the job ran again after you read the change.
 
 ## Merge a held pull request
 

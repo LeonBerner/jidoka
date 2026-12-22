@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -77,6 +78,15 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 		isLast := idx == len(group)-1
 		going := run.Status == runs.Running || run.Status == runs.Queued
 		if isContinuation {
+			// A run that resumes before the gate was sent back, so it runs those
+			// steps again.
+			gate := slices.IndexFunc(order, func(name string) bool { return seen[name].State == runnerv1.StageWaiting })
+			if back := slices.Index(order, run.ResumeFromStep); back >= 0 && back < gate {
+				for _, name := range order[back:] {
+					delete(seen, name)
+				}
+				order = order[:back]
+			}
 			for name, existing := range seen {
 				if existing.State == runnerv1.StageWaiting {
 					existing.State = string(jobs.Approved)
@@ -136,7 +146,7 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 
 	latestRun := group[len(group)-1]
 	going := latestRun.Status == runs.Running || latestRun.Status == runs.Queued
-	resumingAfterGate := child.State == jobs.Working && child.Gate != nil && child.Gate.Decision == jobs.Approved
+	resumingAfterGate := child.State == jobs.Working && child.Gate != nil && (child.Gate.Decision == jobs.Approved || child.Gate.Decision == jobs.SentBack)
 
 	gateResolved := false
 	for _, name := range order {
@@ -152,6 +162,9 @@ func buildChildSteps(pipeline []stepView, child jobstore.Job, history []runstore
 				if resumingAfterGate {
 					gateResolved = true
 				}
+			case child.Gate != nil && child.Gate.Decision == jobs.SentBack && child.State == jobs.Working:
+				existing.State = "pending"
+				gateResolved = true
 			case child.Gate != nil && child.Gate.Decision == jobs.Denied:
 				existing.State = string(jobs.Denied)
 			case child.Gate != nil && child.Gate.Decision == jobs.TimedOut:

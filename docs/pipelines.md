@@ -150,7 +150,8 @@ values.
 
 ## Pause a job for approval
 
-A gate is a step that pauses a job until a person approves or denies it. Use one so that a person
+A gate is a step that pauses a job until a person answers it. The person approves the gate, sends
+the job back or denies the gate. Use one so that a person
 can read a spec or a smoke test before the job goes on. The job holds no runner slot while it
 waits.
 
@@ -178,18 +179,25 @@ waits.
 
 [Gate fields](#gate-fields) has the rules.
 
-## Approve or deny a gate
+## Answer a gate
 
 A waiting job shows under **Needs a person** on Jobs, as **Needs approval**.
 
 1. Open the job page, and read the **Gate** panel.
-   It shows the `message`, the `details` file, and when the gate times out.
-2. Press **Approve** or **Deny**, and add a reason if you want.
-   You can also call `JobService/ApproveGate` in the [Run API](run-api.md), or the MCP tool
-   `approve_job`.
+   It shows the `message`, the `details` file, the change so far, and when the gate times out.
+2. If the change needs more work, pick a line number and write a comment on that line.
+   You can comment on as many lines as you want.
+3. Press **Approve**, **Send back** or **Deny**, and add a reason if you want.
 
-To approve, you need the `run` scope: an `admin` or `member` user, or a `full` or `run` token. An
-approval queues a run that starts at the step after the gate. A denial cancels the job.
+| Answer | What the job does |
+| --- | --- |
+| **Approve** | Queues a run that starts at the step after the gate |
+| **Send back** | Queues a run that starts at an earlier step, on the change that you read. The agent gets your reason and your comments, and the job then reaches the gate again |
+| **Deny** | Ends as cancelled |
+
+To answer, you need the `run` scope: an `admin` or `member` user, or a `full` or `run` token. The
+[Run API](run-api.md#decide-a-gate) and the [MCP tools](mcp.md#tools) give the same answers.
+[Gate fields](#gate-fields) says which step a job goes back to.
 
 ## Start another pipeline
 
@@ -480,7 +488,8 @@ Rules for new steps:
 Rules for a step that has the name of an inherited step:
 
 - A command step keeps its `run` or `agent` and its timeouts, unless the new step sets them.
-- A gate merges `message`, `timeout` and `details` into the inherited gate.
+- A gate merges `message`, `timeout`, `details` and `send_back_to` into the inherited gate. A
+  `send_back_to` with no value brings the default back.
 - A trigger with the same target pipeline merges `vars`. A trigger with another `pipeline`
   replaces them.
 - An override of a trigger step with `from` replaces the whole trigger.
@@ -537,7 +546,14 @@ Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
 | `message` | Required. A string that is not empty, valid UTF-8, with no NUL bytes and at most `1024` bytes. Jidoka trims it |
 | `timeout` | Optional. A Go duration of `1s` or more, such as `24h` or `72h`. Without it, a job from the web app, the Run API, MCP, GitHub Issues or Linear waits until a person approves, denies or cancels it |
 | `details` | Optional. One file name in `$JIDOKA_DIR` that matches `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, with no `/`, no `..` and no symlink |
+| `send_back_to` | Optional. The step that a job goes back to when a person sends it back. Without it, that is the last `agent:` step before the gate |
 
+- The step in `send_back_to` must be a `run` or `agent` step after `checkout` and before the gate. It
+  cannot be the first step of the pipeline.
+- No trigger can come between that step and the gate, because the trigger would start its jobs
+  again. The factory refuses a `send_back_to` that breaks one of these rules.
+- If a gate has no `send_back_to` and no such `agent:` step before it, it takes only an approval or
+  a denial.
 - `gate` cannot go with `run`, `agent` or `trigger` in one step.
 - Jidoka reads the `details` file as a regular file of up to `64 KiB`. If no step wrote it,
   `details` is empty. If it is not a regular file, or it is over `64 KiB`, the run fails.
@@ -948,6 +964,10 @@ hit the limit.
    the step after the gate. Any online runner that matches the `runs_on` and the harnesses of the
    pipeline can take it. The runner runs `checkout`, restores the checkpoint at the exact pinned
    commit, and goes on from the next step.
+- **Send back.** The control plane moves the job back to `working`, and queues a run that resumes at
+   the step in `send_back_to`. That run restores the same checkpoint, so the agent works on the
+   change that the person read. Its prompt ends with the person's message and comments. Each comment
+   has its path, its line and the code of that line.
 - **Deny, time out or cancel.** The job goes from `waiting` to `cancelled`, and no other run is
    queued. The control plane finds the gates whose `gate.timeout` passed by itself.
 
@@ -958,6 +978,11 @@ hit the limit.
 - The overall timeout of a job counts only the time that it runs. The time that a job waits at a
   gate does not use it.
 - The details show in a safe `<pre>` block on the job page.
+- A job can go back any number of times. Each time starts its [budget](budgets.md) from zero, as a
+  reply does.
+- Of the files in `$JIDOKA_DIR`, a checkpoint keeps only the [control files](#control-files), the
+  `details` file and the files that triggers read. If the step in `send_back_to` reads another
+  file, name that file in `details`.
 
 ### Triggers and `on_merge`
 

@@ -41,16 +41,20 @@ type rawGate struct {
 	hasTimeout    bool
 	details       string
 	hasDetails    bool
+	sendBackTo    string
+	hasSendBackTo bool
 }
 
 type rawGateYAML struct {
-	set        bool
-	message    string
-	hasMessage bool
-	timeout    string
-	hasTimeout bool
-	details    string
-	hasDetails bool
+	set           bool
+	message       string
+	hasMessage    bool
+	timeout       string
+	hasTimeout    bool
+	details       string
+	hasDetails    bool
+	sendBackTo    string
+	hasSendBackTo bool
 }
 
 func (g *rawGateYAML) UnmarshalYAML(value *yaml.Node) error {
@@ -102,6 +106,17 @@ func (g *rawGateYAML) UnmarshalYAML(value *yaml.Node) error {
 					g.details = valNode.Value
 				}
 				g.hasDetails = true
+			case "send_back_to":
+				if g.hasSendBackTo {
+					return fmt.Errorf("line %d: duplicate gate key %q", keyNode.Line, keyNode.Value)
+				}
+				if valNode.Kind != yaml.ScalarNode || (valNode.Tag != "!!str" && valNode.Tag != "!!null") {
+					return fmt.Errorf("line %d: gate send_back_to must be a step name", valNode.Line)
+				}
+				if valNode.Tag != "!!null" {
+					g.sendBackTo = strings.TrimSpace(valNode.Value)
+				}
+				g.hasSendBackTo = true
 			default:
 				return fmt.Errorf("unknown key gate.%s on line %d", keyNode.Value, keyNode.Line)
 			}

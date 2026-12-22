@@ -1,4 +1,4 @@
-import { CircleDashed, GitMerge, Minus, type LucideIcon } from "lucide-react";
+import { CircleDashed, GitMerge, Minus, Undo2, type LucideIcon } from "lucide-react";
 import { PullRequestState, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { JobStateName } from "../jobs";
 import type { AndonState } from "@/components/ui/status";
@@ -19,8 +19,8 @@ export function jobAndon(state: JobStateName, job?: Pick<Job, "pullRequest">): {
   }
 }
 
-// The mapping is in docs/design-system.md. A skipped or pending step gets its
-// own icon, so it does not read as cancelled or queued work.
+// The mapping is in docs/design-system.md. A skipped, pending or sent back step
+// gets its own icon, so it does not read as cancelled or queued work.
 const steps: Partial<Record<StepStateName, { state: AndonState; icon?: LucideIcon }>> = {
   failed: { state: "stopped" },
   timed_out: { state: "stopped" },
@@ -32,6 +32,7 @@ const steps: Partial<Record<StepStateName, { state: AndonState; icon?: LucideIco
   succeeded: { state: "done" },
   approved: { state: "done" },
   skipped: { state: "cancelled", icon: Minus },
+  sent_back: { state: "cancelled", icon: Undo2 },
   cancelled: { state: "cancelled" },
 };
 
@@ -39,11 +40,12 @@ export function stepAndon(state: StepStateName): { state: AndonState; icon?: Luc
   return steps[state] || { state: "cancelled", icon: Minus };
 }
 
-export const stepWords: Record<StepStateName, string> = { succeeded: "Passed", approved: "Approved", held: "Held", waiting: "Waiting", running: "Running", failed: "Failed", denied: "Denied", timed_out: "Timed out", cancelled: "Cancelled", skipped: "Skipped", pending: "Pending", unknown: "" };
+export const stepWords: Record<StepStateName, string> = { succeeded: "Passed", approved: "Approved", held: "Held", waiting: "Waiting", running: "Running", failed: "Failed", denied: "Denied", sent_back: "Sent back", timed_out: "Timed out", cancelled: "Cancelled", skipped: "Skipped", pending: "Pending", unknown: "" };
 
 export function stepStatusText(step: Pick<StepView, "state" | "kind" | "resumed" | "startedAt" | "durationMillis">, now: number, fallbackToWord = false): string {
   if (step.state === "approved") return "Approved";
   if (step.state === "denied") return "Denied";
+  if (step.state === "sent_back") return "Sent back";
   if (step.state === "held") return "Held";
   if (step.state === "waiting") return "Waiting";
   if (step.state === "pending") return "Pending";
@@ -61,20 +63,21 @@ export function stepTone(state: StepStateName): string {
   return "text-text-tertiary";
 }
 
-const runs: Record<RunOutcome, AndonState> = {
-  queued: "queued",
-  running: "running",
-  waiting: "attention",
-  approved: "done",
-  succeeded: "done",
-  failed: "stopped",
-  denied: "stopped",
-  timed_out: "stopped",
-  interrupted: "stopped",
-  cancelled: "cancelled",
-  unknown: "cancelled",
+const runs: Record<RunOutcome, { state: AndonState; icon?: LucideIcon }> = {
+  queued: { state: "queued" },
+  running: { state: "running" },
+  waiting: { state: "attention" },
+  approved: { state: "done" },
+  succeeded: { state: "done" },
+  failed: { state: "stopped" },
+  denied: { state: "stopped" },
+  timed_out: { state: "stopped" },
+  interrupted: { state: "stopped" },
+  cancelled: { state: "cancelled" },
+  unknown: { state: "cancelled" },
+  sent_back: { state: "cancelled", icon: Undo2 },
 };
 
-export function runAndon(outcome: RunOutcome): AndonState {
+export function runAndon(outcome: RunOutcome): { state: AndonState; icon?: LucideIcon } {
   return runs[outcome];
 }

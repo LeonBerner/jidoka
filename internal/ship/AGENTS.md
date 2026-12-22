@@ -16,6 +16,8 @@ request can merge.
 - **Comments.** `comments.go` decides what comments on a job's pull request ask for. It holds
   `ReadComments`, the `/jidoka` commands, and `Batch.Quote`, which gives the comments as the
   job's log keeps them.
+- **The change at a gate.** `ReadChange` in `change.go` reads the patch and the diff of a checkpoint
+  into commits, files and hunks.
 - **Repository checks.** `checks.go` holds `ParseRepositoryChecks`, which reads
   `.jidoka/checks.yaml`, and `RunChecks`, which runs every check and writes `checks.json`.
   `jidoka check` runs this code inside a step.
