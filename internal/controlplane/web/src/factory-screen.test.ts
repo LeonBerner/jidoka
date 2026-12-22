@@ -94,7 +94,7 @@ test("the figures wait for GetStats in their own cells, so the pipelines show fi
 });
 
 test("factory files that are out of date are a notice above the pipelines that says which and what to run", async () => {
-  await mount(pipelines(), "pipelines-detail");
+  await mount(pipelines(), "factory-outdated");
   await eventually(() => expect(document.querySelector("[data-factory-warning]")).toBeTruthy());
   const notice = query("[data-factory-warning]");
   expect(notice.dataset.slot).toBe("notice");
@@ -123,6 +123,7 @@ test("a pipeline's page shows its file, figures, steps with their kind and agent
   expect(steps.map(item => [item.dataset.step, item.dataset.kind, query("[data-step-kind]", item).textContent, query("[data-step-timeout]", item).textContent])).toStrictEqual([
     ["checkout", "shell", "Shell", "5m"],
     ["implement", "agent", "Agent", ""],
+    ["check", "script_agent", "Script and agent", "30m"],
     ["publish", "script_agent", "Script and agent", "10m"],
     ["merge-gate", "script_agent", "Script and agent", "10m"],
     ["merge", "shell", "Shell", "5m"],
@@ -234,6 +235,7 @@ test("Agents is a table of each agent's harness, model, the steps that use it, a
   await eventually(() => expect(document.querySelector("[data-agent-row] [data-figure]")?.textContent).toBeTruthy());
   expect(queryAll("[data-agents] thead th").map(head => head.textContent)).toStrictEqual(["Agent", "Harness", "Model", "Used by steps", "Step success", "Cost per step"]);
   expect(queryAll("[data-agent-row]").map(cells)).toStrictEqual([
+    ["fix-checks", "Claude Code", "opus", "check in default", "None yet", "None yet"],
     ["implement", "Claude Code", "opus", "implement in default, reviewed, schema-change, web, neon", "89%", "$2.78"],
     ["merge-gate", "Claude Code", "haiku", "merge-gate in default, reviewed, web", "89%", "$0.12"],
     ["publish", "Claude Code", "sonnet", "publish in default, reviewed, schema-change, web", "89%", "$0.15"],

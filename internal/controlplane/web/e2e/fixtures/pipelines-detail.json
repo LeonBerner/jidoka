@@ -1,5 +1,5 @@
 {
-  "description": "The factory with a default pipeline, one that extends another on a different harness, inputs, on-merge and trigger steps, agent variants and an unused agent, and two factory files out of date.",
+  "description": "The factory with a default pipeline, one that extends another on a different harness, inputs, on-merge and trigger steps, agent variants and an unused agent.",
   "extends": "factory",
   "responses": {
     "GET /api/jidoka.v1.PipelineService/ListPipelines": {
@@ -36,6 +36,24 @@
                 "agents": [
                   {
                     "name": "implement",
+                    "harness": "claude",
+                    "model": "opus"
+                  }
+                ]
+              },
+              {
+                "name": "check",
+                "run": "check.sh",
+                "scripts": [
+                  {
+                    "path": "scripts/check.sh",
+                    "content": "#!/bin/sh\n# Run the checks the repository declares in .jidoka/checks.yaml. When one\n# fails, one agent gets its output and one round to fix it, and the second run\n# decides. A branch with no commits beyond the base branch pushes nothing, so\n# it has nothing to check.\nset -e\nbase_ref=\"${JIDOKA_BASE_REF:-origin/HEAD}\"\n[ \"$(git rev-list --count \"$base_ref..HEAD\")\" != 0 ] || exit 0\nstatus=0\njidoka check || status=$?\n[ \"$status\" != 0 ] || exit 0\n# Without checks.json no check ran, such as when checks.yaml does not parse, and\n# an agent has nothing to fix.\n[ -f \"$JIDOKA_DIR/checks.json\" ] || exit \"$status\"\njidoka agent fix-checks\n# Only commits are pushed, so a fix left uncommitted would pass here and fail\n# in CI.\nif ! git diff --quiet HEAD; then\n  echo \"check: files still have uncommitted changes after fix-checks\" >&2\n  exit 1\nfi\njidoka check\n"
+                  }
+                ],
+                "timeout": "1800s",
+                "agents": [
+                  {
+                    "name": "fix-checks",
                     "harness": "claude",
                     "model": "opus"
                   }
@@ -493,22 +511,26 @@
             ]
           }
         ],
-        "defaultPipeline": "default",
-        "factoryUpdates": [
-          {
-            "path": "agents/publish.md",
-            "status": "FACTORY_FILE_STATUS_EDITED"
-          },
-          {
-            "path": "scripts/checkout.sh",
-            "status": "FACTORY_FILE_STATUS_OUTDATED"
-          }
-        ]
+        "defaultPipeline": "default"
       }
     },
     "GET /api/jidoka.v1.AgentService/ListAgents": {
       "body": {
         "agents": [
+          {
+            "name": "fix-checks",
+            "harness": "claude",
+            "model": "opus",
+            "prompt": "Your step is to fix the repository's failed checks. Read checks.json in the\ncontrol directory. Each entry in `checks` whose `result` is `fail` has the\n`command` that failed and the end of its `output`.\n\n- Fix what each failed check reports at its cause, in the change on this\n  branch (`git diff \"${JIDOKA_BASE_REF:-origin/HEAD}...HEAD\"`).\n- Never skip, weaken or delete a test or a lint rule to make a check pass.\n- Run each failed command again from the repository's root until it passes.\n- Never edit `.jidoka/checks.yaml`. The checks come from the base branch, so\n  an edit changes nothing here.\n- Commit the fixes, and restore any other file that the checks changed.\n  Uncommitted changes to tracked files fail the step.\n- If you cannot fix a check, say why in assumptions.md. An example is a check\n  that needs a service that this machine does not have.\n- Never push, open a pull request or merge.\n\nThe checks run once more after this step. The job fails when one still fails.\n",
+            "uses": [
+              {
+                "pipeline": "default",
+                "step": "check",
+                "harness": "claude",
+                "model": "opus"
+              }
+            ]
+          },
           {
             "name": "implement",
             "harness": "claude",

@@ -203,7 +203,20 @@ fixtures on port 4173. `E2E_SCENARIO=empty` picks another scenario.
    reviewer sees it. `npm run e2e:update` never adds a sloplint entry.
 3. Look at every changed PNG in the diff before you commit.
 
-Do not edit `docs/screenshots/readonly-ui/` by hand. A script generates it.
+Do not edit `docs/screenshots/readonly-ui/` or `site/src/assets/screenshots/` by hand.
+`npm run e2e:update` writes both.
+
+### Update the pictures of the site
+
+The public site shows parts of the web app at a device scale of 2, in light and dark. The pictures
+are in `site/src/assets/screenshots/`.
+
+1. To add a picture or change a crop, edit `sitePictures` in `e2e/screens.spec.js`.
+2. Run `npm run e2e:update` (or `just e2e-update`). It writes the pictures with the baselines.
+3. Look at each picture at 640 pixels wide. If you cannot read its text, crop it to a smaller part.
+
+CI takes the pictures too, but it does not compare them with the committed files. The baselines
+already find a changed screen.
 
 ### Read a failed diff in CI
 
@@ -422,8 +435,9 @@ checks three things:
 
 The sloplint baseline holds the failures that the UI had when the gate arrived, so the baseline can
 only shrink. If you fix a failure, the gate asks you to drop it. `npm run e2e:update` rewrites every
-screenshot baseline and copies the README screenshots into `docs/screenshots/readonly-ui/`. It also
-drops fixed entries from the sloplint baseline.
+screenshot baseline and copies the README screenshots into `docs/screenshots/readonly-ui/`. It writes
+the [pictures of the site](#update-the-pictures-of-the-site), and drops fixed entries from the
+sloplint baseline.
 
 The baselines are Linux Chromium renders, because fonts render differently on each platform. On
 macOS and Windows the gate runs itself in the pinned Playwright Docker image
@@ -453,6 +467,8 @@ artifact.
 | `empty` | a new install with no jobs, runners, automations or repositories |
 | `error` | `factory` with the data endpoints failing |
 | `push-held` | `factory`, with a job whose push the push guard held |
+| `pipelines-detail` | `factory`, with pipelines that use every kind of step and setting |
+| `factory-outdated` | `factory`, with only the default pipeline and two factory files out of date |
 | `linked-work` | `factory`, with a plan in a home repository at its gate and after it started linked jobs in other repositories |
 | `signed-out` | nobody signed in |
 

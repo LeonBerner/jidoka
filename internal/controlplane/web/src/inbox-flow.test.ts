@@ -164,7 +164,7 @@ test("Home heads its page with what needs me and what is on the line, and shows 
   const line = (id: string) => query(`[data-home-line="${id}"]`);
   await eventually(() => expect(line("j_running").getAttribute("aria-busy")).toBe(null));
   expect(queryAll("[data-home-line]").map(row => row.dataset.homeLine), "a runner's jobs, then CI, then the queue").toStrictEqual(["j_running", "j_rate_limit", "j_queued"]);
-  expect(lamps(line("j_running")), "the step its runner is on is running").toStrictEqual([["checkout", "done"], ["implement", "running"], ["publish", "queued"], ["merge-gate", "queued"], ["merge", "queued"]]);
+  expect(lamps(line("j_running")), "the step its runner is on is running").toStrictEqual([["checkout", "done"], ["implement", "running"], ["check", "queued"], ["publish", "queued"], ["merge-gate", "queued"], ["merge", "queued"]]);
   expect(line("j_running").textContent).toMatch(/Running·acme\/api·implement/);
   expect(line("j_rate_limit").textContent).toMatch(/^Rate limit the password reset endpoint.*Waiting for CI/);
   expect(query<HTMLAnchorElement>("a.pr-chip", line("j_rate_limit")).href, "with its pull request").toBe("https://github.com/acme/api/pull/2056");
