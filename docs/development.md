@@ -80,14 +80,15 @@ a page must keep.
    just site
    ```
 
-2. Change a page in `site/src/`. The browser shows the change.
+2. Change a page in `site/src/`, or a guide in `docs/`. The browser shows the change.
 3. Build the site and check it:
 
    ```sh
    just site-build
    ```
 
-   The build fails on a broken link and on a broken rule for a static site.
+   The build fails on a broken link and on a broken rule for a static site. For a broken link in a
+   guide, it names the file and the line.
 4. Run sloplint over the built pages. It needs Chrome. Set `CHROME_PATH` if Chrome is not in its
    usual place:
 
@@ -330,8 +331,8 @@ because a test of the web app reads it. Docs are the root Markdown files, `docs/
 whose tests read the docs.
 
 `Site checks` builds the [public site](#change-the-public-site) and checks it. It then runs sloplint
-over the pages, and Lighthouse over the landing page. It runs when a pull request changes `site/` or
-a file that the site reads, such as `docs/design-system/tokens.css`.
+over the pages, and Lighthouse over the landing page. It runs when a pull request changes `site/`, a
+guide or another file that the site reads, such as `docs/design-system/tokens.css`.
 
 [scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
 fails unless those checks passed.

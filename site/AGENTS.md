@@ -13,6 +13,11 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `src/line/`: the line of step lamps on the landing page. `steps.js` reads the steps from the
   default pipeline and has a text for each. `outcomes.js` says what can happen to the job, and the
   page and its script share it.
+- `src/docs/`: the guides. `guides.js` reads `docs/README.md` and each guide that it publishes. It
+  checks and rewrites the links, splits a long guide and makes the HTML. `split.js` names the
+  headings where the pages of a guide start. `loader.js` gives the pages to Astro, and
+  `starlight.js` sets up Starlight and replaces the parts of it that break a rule of the site.
+- `src/components/docs/`: the parts of Starlight that the site replaces.
 - `src/links.js`: the links that leave the site.
 - `theme.js`: a Vite plugin that makes the dark tokens follow `prefers-color-scheme`.
 - `policy.js`: an Astro integration that puts the Content Security Policy first in each page.
@@ -38,7 +43,17 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   [rules for the public site](../docs/design-system.md#public-site).
 - `public/favicon.svg` is a copy of the mark. `brand-mark.test.ts` in the web app compares it with
   the source.
-- `Layout.astro` writes the metadata of every page. A page gives it a `title` and a `description`.
+- `Metadata.astro` writes the metadata of every page. A page of `Layout.astro` gives it a `title` and
+  a `description`. A guide gets its title from its first heading, and its description from
+  `docs/README.md`.
+- `docs/README.md` decides which guides are on the site, and the groups and the order of the
+  sidebar. Only the group **Work on Jidoka** stays off the site. A new guide needs no change here,
+  and the build fails when `docs/README.md` does not list it.
+- HTML in a guide shows as text. The only raw HTML in a guide is a diagram that `diagram.js` drew.
+- Before you split a guide in `split.js`, check that it has more than about 1,400 words. Do not split
+  a page of **Understand Jidoka**, `recipes.md` or `runner-protocol.md`.
+- `starlightReplacements` replaces internal files of Starlight by their path. After you update
+  Starlight, build the site. A file that moved comes back, and then the build fails on its styles.
 - Do not edit the PNG files in `src/brand/` by hand. Change the HTML file, then run `npm run draw`.
   It needs Chrome.
 - GitHub Pages serves `404.html` for any address under the base path. Each address on that page
@@ -62,7 +77,7 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `overrides` in `package.json` moves `css-what` and `css-select` to versions without known security
   problems, because SVGO 4.1.0 asks for older ones. Remove both when Astro brings an SVGO that asks
   for `css-what` 8.1.0 or later.
-- If the site reads another file outside `site/`, add the file to `SITE_INPUTS` in
+- If the site reads another file outside `site/` that is not a guide, add the file to `SITE_INPUTS` in
   `scripts/ci_changes.py`. CI then checks the site when that file changes.
 
 ## Tests
@@ -73,6 +88,8 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `npm test` in `site/` tests the checks. `rules.test.js` breaks each rule in turn on a small site.
   `integration.test.js` runs real Astro builds. A new rule needs a row in `broken`.
 - `theme.test.js` and `policy.test.js` test the two build steps.
+- `src/docs/guides.test.js` tests the guides on a small repository: the split, each kind of link and
+  the HTML that a guide must not add.
 - `src/line/line.test.js` tests the steps and the lamps of the line against the default pipeline.
 - `just site-sloplint` builds the site and runs sloplint over it. It needs Chrome.
 - `just site-lighthouse` builds the site and checks the Lighthouse scores of the landing page in the

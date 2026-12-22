@@ -49,11 +49,28 @@ Some checks are stricter than the rule, because a program can then decide them:
 
 - `npm ci --ignore-scripts` installs the packages from the lockfile. No package needs its install
   script. Only `fsevents` has one, and it arrives with a binary for macOS.
-- The site has two direct packages, `astro` and `parse5`. `parse5` reads a page as a browser does, so
-  a check sees the same elements as a visitor. A pattern over the text of the page would miss some.
+- `parse5` reads a page as a browser does, so a check sees the same elements as a visitor. A pattern
+  over the text of the page would miss some.
 - The build gets no secrets.
 
 Astro 7.5.3 needs Node.js 22.23.4, so this decision raises the version in `.tool-versions`.
+
+### The guides
+
+The guides in `docs/` are pages of the site too
+([#628](https://github.com/LeonBerner/jidoka/issues/628)). The Markdown files stay the only source.
+
+- **[Starlight](https://starlight.astro.build) frames the pages.** It gives the sidebar and the list
+  of headings. Some of its parts use inline styles, inline scripts, the storage of the browser or
+  `innerHTML`. The site replaces those parts, and does not make a rule weaker for them.
+- **The site reads the Markdown itself**, with `satteri`, the parser that Astro uses. One pass over
+  the tree can then check each link, split a long guide and show the HTML in a guide as text.
+  `github-slugger` gives each heading the same anchor as on GitHub.
+- **`beautiful-mermaid` draws the diagrams.** Mermaid itself needs a browser, in the build or on the
+  page. This package needs neither. The build removes its styles, because they load a font from
+  another host.
+- **Code has one colour.** Both highlighters of Astro and Starlight write inline styles. The design
+  system also keeps colour for a state.
 
 ### Alternatives
 

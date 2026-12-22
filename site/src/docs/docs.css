@@ -1,0 +1,82 @@
+/* The colours and the fonts of Starlight, from docs/design-system/tokens.css. The tokens follow the
+ * theme of the system, so one mapping serves light and dark. */
+:root {
+  --sl-font: var(--font-sans);
+  --sl-font-mono: var(--font-mono);
+
+  --sl-color-white: var(--color-text-primary);
+  --sl-color-gray-1: var(--color-text-primary);
+  --sl-color-gray-2: var(--color-text-primary);
+  --sl-color-gray-3: var(--color-text-secondary);
+  --sl-color-gray-4: var(--color-text-tertiary);
+  --sl-color-gray-5: var(--color-border-strong);
+  --sl-color-gray-6: var(--color-background-sunken);
+  --sl-color-black: var(--color-background-body);
+
+  --sl-color-accent-low: var(--color-background-hover);
+  --sl-color-accent: var(--color-accent);
+  --sl-color-accent-high: var(--color-accent);
+  --sl-color-text-accent: var(--color-text-primary);
+  --sl-color-text-invert: var(--color-on-accent);
+  --sl-color-bg-nav: var(--color-background-surface);
+  --sl-color-bg-sidebar: var(--color-background-body);
+  --sl-color-hairline-light: var(--color-border-subtle);
+  --sl-color-hairline: var(--color-border-subtle);
+  --sl-color-hairline-shade: var(--color-border-subtle);
+  --sl-color-backdrop-overlay: var(--color-scrim);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-outline-color);
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-6);
+  margin-top: var(--spacing-4);
+}
+
+.parts a {
+  padding-block: var(--spacing-2);
+  color: var(--color-text-secondary);
+}
+
+.parts a[aria-current] {
+  color: var(--color-text-primary);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.toc {
+  padding: 0;
+  list-style: none;
+}
+
+.toc .toc {
+  padding-inline-start: var(--spacing-4);
+}
+
+.toc a {
+  display: block;
+  padding: var(--spacing-1) var(--spacing-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  text-decoration: none;
+}
+
+/* A heading can need two lines. sloplint allows that only for a label that is a block. */
+.toc a span {
+  display: block;
+  text-wrap: balance;
+}
+
+.toc a:hover,
+.toc a[aria-current] {
+  color: var(--color-text-primary);
+}
+
+.toc a[aria-current] {
+  font-weight: var(--weight-medium);
+}

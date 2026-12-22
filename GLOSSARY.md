@@ -1,4 +1,4 @@
-# Jidoka
+# Glossary
 
 Jidoka runs coding agents on a team's own machines. Work comes in as jobs, each job runs a
 pipeline of steps on a runner, and the result is usually a pull request.

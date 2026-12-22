@@ -175,8 +175,8 @@ func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	}
 	doc := string(raw)
 
-	featureYAML := extractYAMLBlockAfterHeading(t, doc, "#### `factory/pipelines/feature.yaml`")
-	deployYAML := extractYAMLBlockAfterHeading(t, doc, "#### `factory/pipelines/deploy.yaml`")
+	featureYAML := extractYAMLBlockAfterHeading(t, doc, "### `factory/pipelines/feature.yaml`")
+	deployYAML := extractYAMLBlockAfterHeading(t, doc, "### `factory/pipelines/deploy.yaml`")
 
 	tmpFactory := t.TempDir()
 	if err := os.CopyFS(tmpFactory, os.DirFS(filepath.Join(root, "examples", "factory"))); err != nil {

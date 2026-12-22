@@ -37,7 +37,7 @@ not turn on the [sandbox](#the-sandbox-on-a-vm), which the script turns on.
    useradd --create-home --shell /bin/bash jidoka
    useradd --create-home --shell /bin/bash jidoka-runner
    chmod 0700 /home/jidoka /home/jidoka-runner
-   runuser -u jidoka-runner -- env HOME=/home/jidoka-runner bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
+   runuser -u jidoka-runner -- env HOME=/home/jidoka-runner bash -c 'cd && curl -fsSLo claude-install.sh https://claude.ai/install.sh && bash claude-install.sh'
    runuser -u jidoka -- env HOME=/home/jidoka bash -c 'cd && jidoka init'
    install -d -o jidoka-runner -g jidoka-runner -m 0700 /home/jidoka-runner/.jidoka
    install -o jidoka-runner -g jidoka-runner -m 0600 /home/jidoka/runner.yaml /home/jidoka-runner/runner.yaml

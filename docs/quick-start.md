@@ -1,0 +1,117 @@
+# Quick start
+
+Run the control plane and one local runner on your machine, and give Jidoka its first job. The
+result is a pull request in your repository.
+
+To build from source instead, see [Development](development.md). To keep agents away from your home
+folder and logins, run both in one container instead, as [Docker](docker.md) says.
+
+You need these:
+
+- Git
+- the GitHub CLI, signed in with `gh auth login`
+- a supported coding agent CLI on your `PATH`: `claude`, `codex`, `pi` or `agy`
+
+## Install Jidoka
+
+Install the latest stable release for Linux or macOS (`amd64` or `arm64`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
+```
+
+[Install](../README.md#install) in the README says how to check a download and how to upgrade.
+
+## Run your first job
+
+1. Give the GitHub CLI the `workflow` scope, make a directory for Jidoka's configuration, and run
+   `jidoka init` in it. Replace `owner/name` with a repository that you control.
+
+   ```sh
+   gh auth refresh -s workflow
+   mkdir my-jidoka && cd my-jidoka
+   git init
+   jidoka init --repo owner/name --handle "$(gh api user --jq .login)" --login
+   ```
+
+   `jidoka init` writes the files in [What `jidoka init` writes](#what-jidoka-init-writes).
+2. Commit the files. Run every later command from this directory, or pass `--config`.
+3. Create an operator token and print it. You use it to sign in to the web app, and as `$TOKEN`
+   in the shell.
+
+   ```sh
+   TOKEN=$(jidoka token create "$USER")
+   echo "$TOKEN"
+   ```
+
+4. Start the control plane in one terminal. It prints its URL, `http://127.0.0.1:7331`.
+
+   ```sh
+   GH_TOKEN=$(gh auth token) jidoka start
+   ```
+
+5. Start the local runner in another terminal. It logs the harnesses that it found on `PATH`.
+
+   ```sh
+   GH_TOKEN=$(gh auth token) jidoka runner start
+   ```
+
+6. Open `http://127.0.0.1:7331`, paste the token to sign in, and select **New job**.
+7. Pick the repository, type what you want the agent to do, and select **Start job**. The agent
+   does the work, opens a pull request, and merges it once its checks pass.
+
+To start the same job with `curl`, call the [run API](run-api.md):
+
+```sh
+curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"key":"fix-1","repository":"owner/name","prompt":"Fix the toast position"}'
+```
+
+## Next steps
+
+- **A team.** The pull request comes from whoever owns `GH_TOKEN`. For a team, use a
+  [GitHub App](github-app.md) instead. Each run then gets a token for its own repository that
+  lasts an hour, and no runner holds a GitHub token.
+- **Forgejo.** To work on repositories on a Forgejo server, such as Codeberg, see
+  [Forgejo](forgejo.md).
+- **Issues.** To start jobs by labeling GitHub issues, follow the
+  [GitHub Issues guide](github-issues.md#set-it-up). To start jobs by assigning Linear issues
+  to Jidoka, follow the [Linear setup guide](linear.md#set-it-up).
+
+## What `jidoka init` writes
+
+`jidoka init` writes these files, and you commit all of them:
+
+```text
+config.yaml          the control plane
+runner.yaml          a local runner
+factory/pipelines/   the default pipeline, a short list of steps
+factory/agents/      the agents those steps run: harness, model and prompt
+factory/prompts/     rules every agent follows
+factory/scripts/     the shell those steps run
+```
+
+It also creates `.jidoka/`, which holds the database and a token for the local runner, and adds
+it to `.gitignore`. Jidoka runs from the directory that holds its configuration, so keep that
+directory in git.
+
+| Flag | What it does |
+| --- | --- |
+| `--login` | Sets `credentials: []` and `login: true` in `runner.yaml`, so that steps reuse the CLI logins in your real home directory. See [Login mode](credentials.md#login-mode) |
+| `--sandbox` | Sets `sandbox.enabled: true` in `runner.yaml`. Each step then runs in Seatbelt on macOS or bubblewrap on Linux, and can write only its own run. See [Sandbox](sandbox.md) |
+| No flags | Writes starter templates, where you set `github.handle`, `github.repositories` and `credentials` by hand. See [Credentials](credentials.md) |
+
+- **Logins in the sandbox.** With `--login` and the sandbox, steps get a private home that holds a
+  copy of your Codex and Pi logins. Claude Code then needs `CLAUDE_CODE_OAUTH_TOKEN`, from
+  `claude setup-token`, in `credentials`.
+- **API keys.** To use API keys such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` instead of logins,
+  leave out `--login`. List each key with its hosts under `credentials:` in `runner.yaml`, which
+  starts with `ANTHROPIC_API_KEY`. Export the keys where the runner starts. Steps never hold the
+  keys, because the runner fills them in on the way to those hosts.
+- **Other harnesses.** The starter agents use `claude`. To run `codex`, `pi` or `agy`, or to mix
+  harnesses across steps, set `harness` in `factory/agents/*.md`, and put that CLI on `PATH`. When
+  `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client Protocol. See
+  [Agents](agents-and-skills.md).
+- **Workflow changes.** The `workflow` scope lets jobs push changes to `.github/workflows/`.
+  Jidoka holds each of those changes until a person [allows it](merging.md#push-guard).
