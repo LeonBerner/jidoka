@@ -70,6 +70,7 @@ export function runEnding({ run, outcome, gate }: RunView): Ending {
     case "timed_out": return at("Timed out", gate || run.failedStep);
     case "approved": return at("Approved", gate);
     case "denied": return at("Denied", gate);
+    case "sent_back": return at("Sent back", gate);
     case "waiting": return at("Waiting", gate);
     case "cancelled": return { words: "Cancelled" };
     case "interrupted": return { words: "Its runner went away" };

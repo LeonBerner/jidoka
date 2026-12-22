@@ -5,13 +5,14 @@ The Orchestrator port: how every module starts, signals and cancels a job.
 ## Owns
 
 - `internal/orchestrator`: the `Orchestrator` interface (`Start`, `Signal`, `Cancel`).
-- The signals that it takes: `ApproveGate`, `DenyGate`, `Rerun`, `Reply` and `Merged`.
+- The signals that it takes: `ApproveGate`, `DenyGate`, `SendBackGate`, `Rerun`, `Reply`
+  and `Merged`.
 
 ## Invariants
 
 - **One way in.** Every module outside the adapter starts, signals and cancels a job through
   this port. It never calls the jobs store's commands for this: `CreateJob`, `ApproveGate`,
-  `DenyGate`, `Rerun`, `RerunFromStep`, `Reply`, `RecordMerge` and `Cancel`.
+  `DenyGate`, `SendBackGate`, `Rerun`, `RerunFromStep`, `Reply`, `RecordMerge` and `Cancel`.
   `TestOnlyTheOrchestratorStartsSignalsAndCancelsJobs` in
   [`internal/archtest`](../archtest/orchestrator_test.go) type-checks every package that imports
   the jobs store, and fails on a call to one of these commands.

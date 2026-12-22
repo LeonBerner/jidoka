@@ -23,7 +23,8 @@ trigger.
 _Avoid_: stage, task
 
 **Gate**:
-A step that pauses a job until a person approves or denies it.
+A step that pauses a job until a person approves it, sends the job back or denies it. A job that
+a person sends back runs again from an earlier step, and then reaches the gate again.
 _Avoid_: approval step, checkpoint
 
 **Job source**:
@@ -311,8 +312,10 @@ _Avoid_: home (alone in UI copy, where **Home** is a page, and a step has a home
 **Budget**:
 What a job can spend over its runs, in tokens, US dollars or both, set with `budget:` on a
 pipeline. A step's own `budget:` caps that step in one run, and an automation's `budget:` replaces
-the pipeline's for its jobs. A job's spend counts across its retries and PR Steward's runs, from
-its creation or from a person's last reply or rerun. A job that goes over fails as
+the pipeline's for its jobs. A job's spend counts across its retries and PR Steward's runs. It starts
+from zero when a person replies to the job, reruns it or sends it back.
+
+A job that goes over fails as
 **over budget**, and never retries by itself. A person runs it again with a higher budget.
 _Avoid_: quota, cost cap (a provider's spend limit is its own)
 

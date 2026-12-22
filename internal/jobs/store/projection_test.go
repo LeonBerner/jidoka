@@ -97,6 +97,12 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	track(gated)
 	pauseAtGate(t, store, gated, jobs.Gate{Step: "review", Message: "Ship it?"}, new(int64(60_000)), true)
 	track(gated)
+	if _, err := store.SendBackGate(ctx, gated.ID, jobs.GateSentBack{By: "alice", Message: "use the helper", ToStep: "implement"}); err != nil {
+		t.Fatal(err)
+	}
+	track(gated)
+	pauseAtGate(t, store, gated, jobs.Gate{Step: "review", Message: "Ship it?"}, nil, true)
+	track(gated)
 	if _, err := store.DenyGate(ctx, gated.ID, "alice", "not like this"); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +277,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 
 	for _, kind := range []eventsv1.Type{
 		eventsv1.JobCreated, eventsv1.RunStarted, eventsv1.RunEnded, eventsv1.JobCannotRun, eventsv1.QueueTimedOut, eventsv1.InputAdded,
-		eventsv1.GateApproved, eventsv1.GateDenied, eventsv1.GateTimedOut, eventsv1.JobCancelled, eventsv1.JobRunAgain,
+		eventsv1.GateApproved, eventsv1.GateDenied, eventsv1.GateSentBack, eventsv1.GateTimedOut, eventsv1.JobCancelled, eventsv1.JobRunAgain,
 		eventsv1.PRSeen, eventsv1.PRMerged, eventsv1.ChecksSeen, eventsv1.StewardRequeued, eventsv1.PRCommented,
 	} {
 		if !seen[kind] {

@@ -85,7 +85,7 @@ Jidoka writes to the tracker from the control plane. The agent gets no access to
 
 - **Approval gate.** When a job pauses at a [`gate:` step](pipelines.md#pause-a-job-for-approval), Jidoka
   posts one comment with the gate's static `message`. When `server.public_url` is set, the comment
-  links to the job, so that someone can approve or deny it there. Jidoka never posts the gate's
+  links to the job, so that someone can answer the gate there. Jidoka never posts the gate's
   `details`.
 - **Replies.** A reply after the job ended, from someone who can hand Jidoka an issue, runs the job
   again. Jidoka adds the reply to the job's log, and the run uses the same branch and pull request.

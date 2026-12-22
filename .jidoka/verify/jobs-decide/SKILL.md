@@ -11,7 +11,7 @@ covers:
   - internal/jobs/effects.go
   - internal/jobs/retry.go
   - internal/jobs/usage_limit.go
-sync_commit: 6e14c5cbb000ced8a8b2528af6a4cf7f2324d3b7
+sync_commit: 695522ec5d4a11646082519c192ef6f62f48b28d
 ---
 
 # jobs.Decide
@@ -50,8 +50,11 @@ waiting job has no gate to approve.
 ### A resumed gate keeps its checkpoint
 
 A run that stops at a gate keeps its own checkpoint. Once a person approves the gate, the job
-resumes from the step after the gate, from that checkpoint. The job keeps the step and the
-checkpoint when a runner starts and when a reply arrives. It keeps them through each retry after a
+resumes from the step after the gate, from that checkpoint. Once a person sends the job back, it
+resumes from the step that the gate goes back to, from the same checkpoint. It never starts from an
+empty workspace.
+
+The job keeps the step and the checkpoint when a runner starts and when a reply arrives. It keeps them through each retry after a
 lost runner or a failed run. It keeps them until a run settles the turn. No step on the way drops
 a checkpoint.
 
@@ -59,7 +62,7 @@ A usage limit can stop a run that saved a checkpoint. Then the job moves to the 
 limit, from that run's checkpoint, which holds the work since the gate.
 
 Harm if broken: an approved job runs its work again from scratch, or a retry restores the wrong
-workspace.
+workspace. Or a job that was sent back loses the change that the person commented on.
 
 ### A rerun ends active work
 
@@ -142,7 +145,8 @@ counts Jidoka agreeing with itself.
 ### A diagnosis follows only a fix run
 
 Only PR Steward's requeue for a failed check gives a job a check to fix (`Job.FixingCheck`). The
-job keeps the check only while it works or waits at a gate.
+job keeps the check only while it works or waits at a gate. A person who sends the job back from a
+gate gives it other work, so the job drops the check.
 
 A run's diagnosis moves the job only when the run succeeded in that turn with no reply waiting.
 Then the diagnosis moves the job back to review with no merge gate run. The job watches the pull
@@ -177,13 +181,13 @@ on the forge. Its numbers on what people merged from Jidoka are then wrong.
 ## Bounds
 
 The search starts from three jobs: a new job, a new automation's job and a new eval job. It tries
-62 events at every step:
+64 events at every step:
 
 - each way a run can end
 - each person's action
 - each look at the pull request and its checks, with stale and busy variants
 
-The search runs to a fixed point. It reaches about 146,500 states and 8,942,000 steps in about
+The search runs to a fixed point. It reaches about 141,500 states and 8,917,000 steps in about
 thirty seconds.
 
 Every run in the search spends nothing, so what a job has spent stays zero, and the states stay
@@ -193,7 +197,8 @@ does not.
 The search compares states with their times reduced to set or not set. That works because `Decide`
 reads the clock only to time out a gate and to measure the wait for a usage limit. Each of those
 events picks its own time. The comparison leaves out the agreement counts, because they only grow
-and `Decide` never reads them.
+and `Decide` never reads them. It also leaves out how a gate was decided, by whom and why, because
+`Decide` only copies that.
 
 The retry policies are small, and they still reach every retry path without a larger state space:
 
@@ -214,4 +219,4 @@ The search does not cover these things:
 
 - the store, as it applies the effects
 - events that arrive at once (the store takes the job's row for each, so they never do)
-- inputs outside the 62 events, such as other gate timeouts or retry policies
+- inputs outside the 64 events, such as other gate timeouts or retry policies

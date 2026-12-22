@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { HistoryKind, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { timestampISO } from "@/lib/timestamp";
 import { useNow } from "../display";
 import { useLiveJob } from "../live";
 import { errorText, useRetry } from "../query";
@@ -87,7 +88,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   };
 
   const decisions = [
-    state === "waiting" && <GatePanel key={`gate:${job.gate?.step ?? ""}`} job={job} canRun={canRun} />,
+    state === "waiting" && <GatePanel key={`gate:${job.gate?.step ?? ""}:${timestampISO(job.gate?.waitingSince)}`} job={job} canRun={canRun} />,
     state === "needs_you" && <HeldMerge key="held" job={job} canRun={canRun} />,
     heldPush && <HeldPushPanel key="push" job={job} push={heldPush} canAllow={canRun && resumable.includes(heldPush.step)} />,
     overBudget && <OverBudgetPanel key="budget" job={job} over={overBudget} canRun={canRun} fromStep={resumable.includes(overBudget.step) ? overBudget.step : ""} />,

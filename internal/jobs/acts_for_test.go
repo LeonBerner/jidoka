@@ -48,6 +48,7 @@ func TestAJobActsForWhoeverLastRanIt(t *testing.T) {
 		{"a reply during a run", Job{State: Working}, Reply{By: "ben", ActsFor: ben}, ann},
 		{"a reply at a gate", Job{State: Waiting}, Reply{By: "ben", ActsFor: ben}, ann},
 		{"an approval", Job{State: Waiting}, GateApproved{By: "ben", NextStep: "push", CheckpointRun: "r"}, ann},
+		{"a gate sent back", Job{State: Waiting}, GateSentBack{By: "ben", ToStep: "implement", CheckpointRun: "r"}, ann},
 		{"a command on the pull request", Job{State: Failed, PRNumber: 1}, PRComments{Listed: Generation{State: Failed}, Through: now, Act: PRRetry, By: "ben", ActsFor: ben}, ben},
 		{"a review on the pull request", Job{State: PRReady, PRNumber: 1}, PRComments{Listed: Generation{State: PRReady}, Through: now, Act: PRFix, By: "ben", ActsFor: ben}, ben},
 		{"a review bot", Job{State: PRReady, PRNumber: 1}, PRComments{Listed: Generation{State: PRReady}, Through: now, Act: PRFix, By: "lint[bot]", Bot: true, Retry: RetryPolicy{Retries: 1}}, ann},

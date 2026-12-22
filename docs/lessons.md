@@ -71,8 +71,9 @@ candidate again when the pass ended without a pull request.
 Then the control plane reads each job merged in the last 90 days that no pass read yet. It reads at
 most 50 jobs a pass, oldest first. It keeps each job's **corrections**:
 
-- a review comment, a comment on the pull request, or a reply in the job's log. A commit or a run
-  must follow it before the merge.
+- a review comment, a comment on the pull request, or a reply in the job's log. The message and the
+  comments of a person who sent the job back from a gate count as one reply. A commit or a run must
+  follow each of them before the merge.
 - each commit that a person pushed onto the job's branch
 
 Only team members who may start jobs make corrections, matched by their GitHub login. Bots and

@@ -22,6 +22,9 @@ func TestAJobHoldsItsPlaceFromItsClaimedRunUntilItStopsWorking(t *testing.T) {
 		{RunStarted{Run: "run_3"}, Working, true},
 		{RunEnded{Run: "run_3", Status: runs.Waiting, Gate: &Pause{Step: "approve", Timeout: time.Hour}}, Waiting, true},
 		{GateApproved{By: "ana", NextStep: "implement", CheckpointRun: "run_3"}, Working, true},
+		{RunStarted{Run: "run_4"}, Working, true},
+		{RunEnded{Run: "run_4", Status: runs.Waiting, Gate: &Pause{Step: "approve", Timeout: time.Hour}}, Waiting, true},
+		{GateSentBack{By: "ana", Message: "Use the helper.", ToStep: "implement", CheckpointRun: "run_4"}, Working, true},
 		{Cancel{By: "ana"}, Cancelled, false},
 	}
 	job := Job{State: Working, UpdatedAt: t0}

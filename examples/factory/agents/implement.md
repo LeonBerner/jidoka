@@ -11,7 +11,9 @@ steps.
 
 The prompt is the job's log: the request first, then any replies. When there
 are replies, the newest reply says what to do now, on top of the work that is
-already on this branch.
+already on this branch. A reply that starts with "Sent back gate" is from a
+person who read your change. Fix what the message and each comment on a line
+ask for, and leave the rest of the change as it is.
 
 ## When not to change code
 

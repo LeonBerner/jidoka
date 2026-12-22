@@ -17,11 +17,11 @@ import type { AgentRef, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import type { RunEvent } from "@/gen/jidoka/v1/runs_pb";
 import { durationMillis, timestampMillis } from "@/lib/timestamp";
 import { formatTokens } from "./stats";
-import { formatDuration, jobState } from "./jobs";
+import { formatDuration, isFinished, jobState } from "./jobs";
 
 export const outputLimit = 64 * 1024;
 
-export type StepStateName = "pending" | "running" | "succeeded" | "failed" | "skipped" | "waiting" | "approved" | "denied" | "timed_out" | "cancelled" | "held" | "unknown";
+export type StepStateName = "pending" | "running" | "succeeded" | "failed" | "skipped" | "waiting" | "approved" | "denied" | "sent_back" | "timed_out" | "cancelled" | "held" | "unknown";
 
 const stepStateNames: Record<StepState, StepStateName> = {
   [StepState.UNSPECIFIED]: "unknown",
@@ -45,7 +45,7 @@ export function stepStateName(state: StepState): StepStateName {
 
 export type RunStatus = "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out" | "interrupted" | "unknown";
 
-export type RunOutcome = RunStatus | "approved" | "denied";
+export type RunOutcome = RunStatus | "approved" | "denied" | "sent_back";
 
 const runStatuses: Record<RunState, RunStatus> = {
   [RunState.UNSPECIFIED]: "unknown",
@@ -204,7 +204,7 @@ export function pipeline(planned: PipelineStep[] = [], ran: StepView[] = []): St
 type Timed = Pick<StepView, "state" | "startedAt" | "durationMillis"> & { kind?: StepKind };
 
 export function stepTime(step: Timed, now = Date.now()): string {
-  if (step.state === "waiting" || step.state === "approved" || step.state === "denied") return "";
+  if (step.state === "waiting" || step.state === "approved" || step.state === "denied" || step.state === "sent_back") return "";
   if ((step.state === "timed_out" || step.state === "cancelled") && (step.kind === StepKind.GATE || !step.durationMillis)) return "";
   if (step.state === "running" && step.startedAt !== undefined) return formatDuration(now - step.startedAt);
   return step.durationMillis !== undefined ? formatDuration(step.durationMillis) : "";
@@ -229,6 +229,13 @@ function parseGateApprovalEntry(entry: HistoryEntry): GateApproval | null {
   const generic = /^Approved gate(?:\.|:\s*([\s\S]*))$/.exec(trimmed);
   if (generic) return { step: "", decidedBy: entry.author, reason: (generic[1] || "").trim(), time };
   return null;
+}
+
+// The first line holds the message. The comments on lines come after it.
+function parseSentBackEntry(entry: HistoryEntry): GateApproval | null {
+  if (entry.kind !== HistoryKind.COMMENT) return null;
+  const match = /^Sent back gate "([^"]+)" to step "[^"]+"(?:\.|:\s*(.*))/.exec(entry.body.trim());
+  return match && { step: match[1], decidedBy: entry.author, reason: (match[2] || "").trim(), time: timestampMillis(entry.createdAt) };
 }
 
 function parseGateOutcomeEntry(entry: HistoryEntry): GateOutcome | null {
@@ -256,6 +263,7 @@ function pickEntryInWindow<T extends { time: number }>(candidates: T[], afterTim
 
 type GateDecisionContext = {
   continued: boolean;
+  sentBack: boolean;
   // ownGate says the job's gate, and its state, describe this gate.
   ownGate: boolean;
   job: Pick<Job, "state" | "gate"> | undefined;
@@ -267,8 +275,13 @@ type GateDecisionContext = {
 
 type ResolvedGate = { state: StepStateName; decidedBy: string; reason: string };
 
-function resolveGateDecision(gateName: string, { continued, ownGate, job, history, runEndedAt, nextBoundaryAt }: GateDecisionContext): ResolvedGate {
+function resolveGateDecision(gateName: string, { continued, sentBack, ownGate, job, history, runEndedAt, nextBoundaryAt }: GateDecisionContext): ResolvedGate {
   const gate = job?.gate;
+  if (sentBack) {
+    const answers = history.map(parseSentBackEntry).filter(entry => entry !== null).filter(entry => entry.step === gateName);
+    const match = pickEntryInWindow(answers, runEndedAt, nextBoundaryAt);
+    return { state: "sent_back", decidedBy: match?.decidedBy ?? "", reason: match?.reason ?? "" };
+  }
   if (continued) {
     const approvals = history.map(parseGateApprovalEntry).filter(entry => entry !== null);
     const named = approvals.filter(item => item.step === gateName);
@@ -314,7 +327,7 @@ export type RunView = {
 function outcomeOf(run: Run, gate: StepStateName | ""): RunOutcome {
   const status = runStatus(run.state);
   if (status !== "waiting" || !gate || gate === "waiting") return status;
-  return gate === "approved" || gate === "denied" || gate === "timed_out" ? gate : "cancelled";
+  return gate === "approved" || gate === "denied" || gate === "sent_back" || gate === "timed_out" ? gate : "cancelled";
 }
 
 function plannedFor(run: Run, mergeGate: boolean, planned: PipelineStep[], ran: StepView[]): PipelineStep[] {
@@ -322,6 +335,14 @@ function plannedFor(run: Run, mergeGate: boolean, planned: PipelineStep[], ran: 
   const from = planned.findIndex(step => step.name === run.resumeFromStep);
   if (!run.resumeFromStep || from < 0) return planned;
   return [...planned.filter(step => step.name === "checkout"), ...planned.slice(from)];
+}
+
+// A job that a person sent back runs again from a step before its gate.
+function wentBack(run: Run, next: Run | undefined, gate: string, job: Pick<Job, "state" | "gate"> | undefined): boolean {
+  if (!next) return job?.gate?.decision === GateDecision.SENT_BACK;
+  const names = run.steps.map(step => step.name);
+  const from = names.indexOf(next.resumeFromStep);
+  return from >= 0 && from < names.indexOf(gate);
 }
 
 export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[]> = {}, { job, history = [], planned = [], held = false }: {
@@ -342,7 +363,7 @@ export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[
       .filter(step => !(step.state === "skipped" && step.resumed))
       .map(step => {
         if (step.state !== "waiting") return step;
-        const decision = resolveGateDecision(step.name, { continued, ownGate, job, history, runEndedAt: timestampMillis(run.endedAt), nextBoundaryAt: timestampMillis(next?.startedAt) });
+        const decision = resolveGateDecision(step.name, { continued, sentBack: wentBack(run, next, step.name, job), ownGate, job, history, runEndedAt: timestampMillis(run.endedAt), nextBoundaryAt: timestampMillis(next?.startedAt) });
         stop.gate = step.name;
         stop.state = decision.state;
         return { ...step, kind: StepKind.GATE, state: decision.state, decidedBy: decision.decidedBy, reason: decision.reason };
@@ -353,7 +374,7 @@ export function runViews(runs: Run[] = [], eventsByRun: Record<string, RunEvent[
 
     if (gate) {
       const through = list.findIndex(step => step.name === gate) + 1;
-      if (continued) list = list.slice(0, through);
+      if (continued || gateState === "sent_back") list = list.slice(0, through);
       else if (carryingOn) list = [...list.slice(0, through), ...list.slice(through).map(step => step.state === "skipped" ? { ...step, state: "pending" as const } : step)];
     }
     if (latest && (outcome === "queued" || outcome === "running" || carryingOn)) list = pipeline(plannedFor(run, mergeGate, planned, list), list);
@@ -374,11 +395,15 @@ export function jobSteps({ job, runs, steps: planned, history }: Pick<GetJobResp
   const views = runViews(runs, {}, { job, history, planned, held: jobState(job) === "needs_you" });
   const start = views.findLastIndex(view => !view.mergeGate && !view.run.resumeFromStep);
   const reached = new Map<string, StepView>();
+  const order = planned.map(step => step.name);
   for (const view of views.slice(Math.max(0, start))) {
+    // A run sent back to a step runs that step and the later ones again.
+    const from = order.indexOf(view.run.resumeFromStep);
+    if (from >= 0) for (const name of order.slice(from)) reached.delete(name);
     for (const step of view.steps) if (!(step.name === "checkout" && reached.has("checkout"))) reached.set(step.name, step);
   }
   const latest = views.at(-1)?.outcome;
-  const going = !latest || latest === "queued" || latest === "running" || latest === "waiting" || latest === "approved";
+  const going = !latest || latest === "queued" || latest === "running" || latest === "waiting" || latest === "approved" || (latest === "sent_back" && !isFinished(jobState(job)));
   const agentsOf = new Map(planned.map(step => [step.name, step.agents]));
   const list = pipeline(planned, [...reached.values()]).map((step): StepView => reached.has(step.name)
     ? step

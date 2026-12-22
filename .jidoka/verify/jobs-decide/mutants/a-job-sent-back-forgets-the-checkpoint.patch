@@ -1,0 +1,15 @@
+Breaks: a job that a person sends back from a gate has no checkpoint, so its next run starts with an empty workspace.
+Expect: a resumed gate keeps its checkpoint: after "gate sent back" the job resumes from "plan" with checkpoint "", not from "plan"
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -208,7 +208,7 @@
+ 		if event.CheckpointRun == "" {
+ 			return illegal(ErrNoCheckpoint)
+ 		}
+-		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, event.CheckpointRun)
++		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, "")
+ 		next.State = Working
+ 		next.FixingCheck = nil
+ 		next.Spent = runnerv1.Spend{}

@@ -690,7 +690,10 @@ type StepGate struct {
 	Timeout *durationpb.Duration `protobuf:"bytes,2,opt,name=timeout,proto3" json:"timeout,omitempty"`
 	// details is the path of a file in the run's workspace that the approver reads
 	// first. It is empty when there is none.
-	Details       string `protobuf:"bytes,3,opt,name=details,proto3" json:"details,omitempty"`
+	Details string `protobuf:"bytes,3,opt,name=details,proto3" json:"details,omitempty"`
+	// send_back_to is the step where a job that a person sends back resumes. It
+	// is empty when the gate cannot send a job back.
+	SendBackTo    string `protobuf:"bytes,4,opt,name=send_back_to,json=sendBackTo,proto3" json:"send_back_to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -742,6 +745,13 @@ func (x *StepGate) GetTimeout() *durationpb.Duration {
 func (x *StepGate) GetDetails() string {
 	if x != nil {
 		return x.Details
+	}
+	return ""
+}
+
+func (x *StepGate) GetSendBackTo() string {
+	if x != nil {
+		return x.SendBackTo
 	}
 	return ""
 }
@@ -1223,11 +1233,13 @@ const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"\ascripts\x18\x05 \x03(\v2\x15.jidoka.v1.StepScriptR\ascripts\x123\n" +
 	"\atimeout\x18\x06 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12<\n" +
 	"\fidle_timeout\x18\a \x01(\v2\x19.google.protobuf.DurationR\vidleTimeout\x12+\n" +
-	"\x06agents\x18\b \x03(\v2\x13.jidoka.v1.AgentRefR\x06agents\"s\n" +
+	"\x06agents\x18\b \x03(\v2\x13.jidoka.v1.AgentRefR\x06agents\"\x95\x01\n" +
 	"\bStepGate\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x123\n" +
 	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12\x18\n" +
-	"\adetails\x18\x03 \x01(\tR\adetails\":\n" +
+	"\adetails\x18\x03 \x01(\tR\adetails\x12 \n" +
+	"\fsend_back_to\x18\x04 \x01(\tR\n" +
+	"sendBackTo\":\n" +
 	"\n" +
 	"StepScript\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +

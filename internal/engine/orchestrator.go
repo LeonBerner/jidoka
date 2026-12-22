@@ -33,6 +33,11 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 			return jobstore.Job{}, err
 		}
 		return e.Store.DenyGate(ctx, jobID, s.By, s.Reason)
+	case orchestrator.SendBackGate:
+		if err := may(s.ActsFor, "send a job back from a gate"); err != nil {
+			return jobstore.Job{}, err
+		}
+		return e.Store.SendBackGate(ctx, jobID, jobs.GateSentBack{By: s.By, Message: s.Message, Comments: s.Comments, ToStep: s.ToStep, CheckpointRun: s.CheckpointRun})
 	case orchestrator.Rerun:
 		if err := may(s.ActsFor, "run a job again"); err != nil {
 			return jobstore.Job{}, err

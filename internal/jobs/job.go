@@ -51,6 +51,7 @@ const (
 	Approved GateDecision = "approved"
 	Denied   GateDecision = "denied"
 	TimedOut GateDecision = "timed_out"
+	SentBack GateDecision = "sent_back"
 )
 
 // Gate is the gate a waiting job is paused at, or, once it is resolved, how

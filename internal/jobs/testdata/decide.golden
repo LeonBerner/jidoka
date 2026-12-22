@@ -202,6 +202,9 @@ working | reply, still busy | -> working
 working | gate approved | illegal: the job is not waiting at a gate
 working | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working | gate denied | illegal: the job is not waiting at a gate
+working | gate sent back | illegal: the job is not waiting at a gate
+working | gate sent back, no message | illegal: the job is not waiting at a gate
+working | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 working | gate timed out | illegal: the job is not waiting at a gate
 working | cancel | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -443,6 +446,9 @@ working (automation) | reply, still busy | -> working
 working (automation) | gate approved | illegal: the job is not waiting at a gate
 working (automation) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (automation) | gate denied | illegal: the job is not waiting at a gate
+working (automation) | gate sent back | illegal: the job is not waiting at a gate
+working (automation) | gate sent back, no message | illegal: the job is not waiting at a gate
+working (automation) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 working (automation) | gate timed out | illegal: the job is not waiting at a gate
 working (automation) | cancel | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -728,6 +734,9 @@ working (retries used up) | reply, still busy | -> working
 working (retries used up) | gate approved | illegal: the job is not waiting at a gate
 working (retries used up) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (retries used up) | gate denied | illegal: the job is not waiting at a gate
+working (retries used up) | gate sent back | illegal: the job is not waiting at a gate
+working (retries used up) | gate sent back, no message | illegal: the job is not waiting at a gate
+working (retries used up) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 working (retries used up) | gate timed out | illegal: the job is not waiting at a gate
 working (retries used up) | cancel | -> cancelled
     set RetryAt = nil
@@ -967,6 +976,9 @@ working (replied) | reply, still busy | -> working
 working (replied) | gate approved | illegal: the job is not waiting at a gate
 working (replied) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (replied) | gate denied | illegal: the job is not waiting at a gate
+working (replied) | gate sent back | illegal: the job is not waiting at a gate
+working (replied) | gate sent back, no message | illegal: the job is not waiting at a gate
+working (replied) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 working (replied) | gate timed out | illegal: the job is not waiting at a gate
 working (replied) | cancel | -> cancelled
     set Replied = "false"
@@ -1195,6 +1207,9 @@ working (replied, merge gate run next) | reply, still busy | -> working
 working (replied, merge gate run next) | gate approved | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate denied | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate sent back | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate sent back, no message | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate timed out | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | cancel | -> cancelled
     set MergeGateHead = ""
@@ -1295,6 +1310,25 @@ waiting | gate denied | -> cancelled
     do  stop runs
     do  post "Denied by ana: wrong plan"
     do  drop checkpoints
+waiting | gate sent back | -> working
+    set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"sent_back" Reason:"Use the helper."}
+    set RemainingTimeoutMillis = nil
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append gate.sent_back by ana {"from":"waiting","to":"working","step":"approve","message":"Use the helper.","to_step":"implement","comments":2}
+    do  note from ana "Sent back gate \"approve\" to step \"implement\": Use the helper.\n\napp/main.go, line 12, in commit 1a2b3c4d5e6f:\n> \treturn err\nWrap the error.\n\napp/util.go, line 3 before the change, not committed:\n> func old() {}\nKeep this."
+    do  record reply by ana
+waiting | gate sent back, no message | -> working
+    set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"sent_back"}
+    set RemainingTimeoutMillis = nil
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append gate.sent_back by ana {"from":"waiting","to":"working","step":"approve","to_step":"implement","comments":1}
+    do  note from ana "Sent back gate \"approve\" to step \"implement\".\n\nmain.go, line 1, not committed:\n> x\nRename it."
+    do  record reply by ana
+waiting | gate sent back, no checkpoint | illegal: no saved checkpoint is available to resume from
 waiting | gate timed out | -> cancelled
     set Gate = {DecidedAt:2026-01-02T12:00:00Z Decision:"timed_out"}
     set RemainingTimeoutMillis = nil
@@ -1385,6 +1419,9 @@ pr_ready | reply, still busy | illegal: the job is still running
 pr_ready | gate approved | illegal: the job is not waiting at a gate
 pr_ready | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready | gate denied | illegal: the job is not waiting at a gate
+pr_ready | gate sent back | illegal: the job is not waiting at a gate
+pr_ready | gate sent back, no message | illegal: the job is not waiting at a gate
+pr_ready | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready | gate timed out | illegal: the job is not waiting at a gate
 pr_ready | cancel | -> cancelled
     set Shipping = ""
@@ -1646,6 +1683,9 @@ pr_ready (verdict allows) | reply, still busy | illegal: the job is still runnin
 pr_ready (verdict allows) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate sent back | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate sent back, no message | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate timed out | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | cancel | -> cancelled
     set Shipping = ""
@@ -1935,6 +1975,9 @@ pr_ready (verdict holds) | reply, still busy | illegal: the job is still running
 pr_ready (verdict holds) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate sent back | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate sent back, no message | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate timed out | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | cancel | -> cancelled
     set Shipping = ""
@@ -2223,6 +2266,9 @@ pr_ready (merge awaits another job) | reply, still busy | illegal: the job is st
 pr_ready (merge awaits another job) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (merge awaits another job) | gate sent back | illegal: the job is not waiting at a gate
+pr_ready (merge awaits another job) | gate sent back, no message | illegal: the job is not waiting at a gate
+pr_ready (merge awaits another job) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate timed out | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | cancel | -> cancelled
     set Shipping = ""
@@ -2506,6 +2552,9 @@ pr_ready (merge sent) | reply, still busy | illegal: the job is still running
 pr_ready (merge sent) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate sent back | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate sent back, no message | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate timed out | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | cancel | -> cancelled
     set SentMerge = nil
@@ -2742,6 +2791,9 @@ done | reply, still busy | illegal: the job is still running
 done | gate approved | illegal: the job is not waiting at a gate
 done | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 done | gate denied | illegal: the job is not waiting at a gate
+done | gate sent back | illegal: the job is not waiting at a gate
+done | gate sent back, no message | illegal: the job is not waiting at a gate
+done | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 done | gate timed out | illegal: the job is not waiting at a gate
 done | cancel | illegal: the job has ended
 done | run again | -> working
@@ -2857,6 +2909,9 @@ failed | reply, still busy | illegal: the job is still running
 failed | gate approved | illegal: the job is not waiting at a gate
 failed | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 failed | gate denied | illegal: the job is not waiting at a gate
+failed | gate sent back | illegal: the job is not waiting at a gate
+failed | gate sent back, no message | illegal: the job is not waiting at a gate
+failed | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 failed | gate timed out | illegal: the job is not waiting at a gate
 failed | cancel | illegal: the job has ended
 failed | run again | -> working
@@ -3012,6 +3067,9 @@ failed (over budget) | reply, still busy | illegal: the job is still running
 failed (over budget) | gate approved | illegal: the job is not waiting at a gate
 failed (over budget) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 failed (over budget) | gate denied | illegal: the job is not waiting at a gate
+failed (over budget) | gate sent back | illegal: the job is not waiting at a gate
+failed (over budget) | gate sent back, no message | illegal: the job is not waiting at a gate
+failed (over budget) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 failed (over budget) | gate timed out | illegal: the job is not waiting at a gate
 failed (over budget) | cancel | illegal: the job has ended
 failed (over budget) | run again | -> working
@@ -3173,6 +3231,9 @@ failed (push held) | reply, still busy | illegal: the job is still running
 failed (push held) | gate approved | illegal: the job is not waiting at a gate
 failed (push held) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 failed (push held) | gate denied | illegal: the job is not waiting at a gate
+failed (push held) | gate sent back | illegal: the job is not waiting at a gate
+failed (push held) | gate sent back, no message | illegal: the job is not waiting at a gate
+failed (push held) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 failed (push held) | gate timed out | illegal: the job is not waiting at a gate
 failed (push held) | cancel | illegal: the job has ended
 failed (push held) | run again | -> working
@@ -3556,6 +3617,9 @@ working (push allowed) | reply, still busy | -> working
 working (push allowed) | gate approved | illegal: the job is not waiting at a gate
 working (push allowed) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (push allowed) | gate denied | illegal: the job is not waiting at a gate
+working (push allowed) | gate sent back | illegal: the job is not waiting at a gate
+working (push allowed) | gate sent back, no message | illegal: the job is not waiting at a gate
+working (push allowed) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 working (push allowed) | gate timed out | illegal: the job is not waiting at a gate
 working (push allowed) | cancel | -> cancelled
     set ResumeFromStep = ""
@@ -3633,6 +3697,9 @@ cancelled | reply, still busy | illegal: the job is still running
 cancelled | gate approved | illegal: the job is not waiting at a gate
 cancelled | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 cancelled | gate denied | illegal: the job is not waiting at a gate
+cancelled | gate sent back | illegal: the job is not waiting at a gate
+cancelled | gate sent back, no message | illegal: the job is not waiting at a gate
+cancelled | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 cancelled | gate timed out | illegal: the job is not waiting at a gate
 cancelled | cancel | illegal: the job has ended
 cancelled | run again | -> working
@@ -3981,6 +4048,9 @@ working (traced) | reply, still busy | -> working
 working (traced) | gate approved | illegal: the job is not waiting at a gate
 working (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 working (traced) | gate denied | illegal: the job is not waiting at a gate
+working (traced) | gate sent back | illegal: the job is not waiting at a gate
+working (traced) | gate sent back, no message | illegal: the job is not waiting at a gate
+working (traced) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 working (traced) | gate timed out | illegal: the job is not waiting at a gate
 working (traced) | cancel | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -4057,6 +4127,9 @@ pr_ready (traced) | reply, still busy | illegal: the job is still running
 pr_ready (traced) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate sent back | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate sent back, no message | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate timed out | illegal: the job is not waiting at a gate
 pr_ready (traced) | cancel | -> cancelled
     set Shipping = ""
@@ -4301,6 +4374,9 @@ failed (traced) | reply, still busy | illegal: the job is still running
 failed (traced) | gate approved | illegal: the job is not waiting at a gate
 failed (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
 failed (traced) | gate denied | illegal: the job is not waiting at a gate
+failed (traced) | gate sent back | illegal: the job is not waiting at a gate
+failed (traced) | gate sent back, no message | illegal: the job is not waiting at a gate
+failed (traced) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
 failed (traced) | gate timed out | illegal: the job is not waiting at a gate
 failed (traced) | cancel | illegal: the job has ended
 failed (traced) | run again | -> working

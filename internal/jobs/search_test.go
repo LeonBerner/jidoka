@@ -35,6 +35,7 @@ var legal = map[string]map[jobs.State][]jobs.State{
 	"reply":                 {working: {working}, waiting: {waiting}, prReady: {working}, done: {working}, failed: {working}, cancelled: {working}},
 	"gate approved":         {waiting: {working}},
 	"gate denied":           {waiting: {cancelled}},
+	"gate sent back":        {waiting: {working}},
 	"gate timed out":        {waiting: {cancelled}},
 	"cancel":                {working: {cancelled}, waiting: {cancelled}, prReady: {cancelled}},
 	"run again":             {prReady: {working}, done: {working}, failed: {working}, cancelled: {working}},
@@ -64,6 +65,7 @@ var (
 const (
 	gateRun   = "run_gate"
 	afterGate = "implement"
+	sentTo    = "plan"
 	heldStep  = "publish"
 	awaited   = "j_parent"
 )
@@ -168,6 +170,12 @@ var moves = []move{
 		return jobs.GateApproved{By: "ana", NextStep: afterGate}
 	})},
 	{"a person denies the gate", always(func(jobs.Job) jobs.Event { return jobs.GateDenied{By: "ana"} })},
+	{"a person sends the job back from the gate", always(func(jobs.Job) jobs.Event {
+		return jobs.GateSentBack{By: "ana", Message: "Use the helper.", ToStep: sentTo, CheckpointRun: gateRun}
+	})},
+	{"a person sends the job back from the gate with no checkpoint", always(func(jobs.Job) jobs.Event {
+		return jobs.GateSentBack{By: "ana", Message: "Use the helper.", ToStep: sentTo}
+	})},
 	{"the gate times out", func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
 		if job.Gate != nil && job.Gate.TimeoutAt != nil && job.Gate.TimeoutAt.After(now) {
 			now = *job.Gate.TimeoutAt
@@ -385,6 +393,9 @@ func followsAFixRun(s step) string {
 			return fmt.Sprintf("%s gave the job a check to fix", s.event)
 		}
 	}
+	if _, ok := s.event.(jobs.GateSentBack); ok && s.next.FixingCheck != nil {
+		return "a job that a person sent back keeps the check it was sent to fix"
+	}
 	e, ok := s.event.(jobs.RunEnded)
 	if !ok || e.Diagnosis == nil {
 		return ""
@@ -533,6 +544,10 @@ func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
 		if e.CheckpointRun == "" {
 			return "with no checkpoint to resume from"
 		}
+	case jobs.GateSentBack:
+		if e.CheckpointRun == "" {
+			return "with no checkpoint to resume from"
+		}
 	case jobs.GateTimedOut:
 		if job.Gate == nil || job.Gate.TimeoutAt == nil || job.Gate.TimeoutAt.After(now) {
 			return "before its gate's timeout"
@@ -651,8 +666,8 @@ func keepsCheckpoint(s step) string {
 		return fmt.Sprintf("%q dropped a checkpoint while the job waits at its gate", s.event)
 	}
 	want := s.from.resuming
-	if e, ok := s.event.(jobs.GateApproved); ok {
-		want = &resumption{e.NextStep, e.CheckpointRun}
+	if decided := resumesFromGate(s.event); decided != nil {
+		want = decided
 	} else if !continuesResumption(s) {
 		return ""
 	} else if moved := waitsOutLimit(s); moved != nil && want != nil {
@@ -686,9 +701,19 @@ func continuesResumption(s step) bool {
 	return false
 }
 
-func resumingAfter(s step) *resumption {
-	if e, ok := s.event.(jobs.GateApproved); ok {
+func resumesFromGate(event jobs.Event) *resumption {
+	switch e := event.(type) {
+	case jobs.GateApproved:
 		return &resumption{e.NextStep, e.CheckpointRun}
+	case jobs.GateSentBack:
+		return &resumption{e.ToStep, e.CheckpointRun}
+	}
+	return nil
+}
+
+func resumingAfter(s step) *resumption {
+	if decided := resumesFromGate(s.event); decided != nil {
+		return decided
 	}
 	if !continuesResumption(s) || s.from.resuming == nil {
 		return nil
@@ -938,6 +963,9 @@ func shape(n node) string {
 	var b strings.Builder
 	job := n.job
 	job.Agreement = jobs.Agreement{}
+	if gate := job.Gate; gate != nil {
+		job.Gate = &jobs.Gate{Step: gate.Step, Message: gate.Message, Details: gate.Details, WaitingSince: gate.WaitingSince, TimeoutAt: gate.TimeoutAt}
+	}
 	write(&b, reflect.ValueOf(job))
 	write(&b, reflect.ValueOf(n.resuming))
 	return b.String()

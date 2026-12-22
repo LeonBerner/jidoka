@@ -48,6 +48,7 @@ function GateBlocks({ gate }: { gate: StepGate }) {
   return <>
     {gate.message && <Block title="Gate message"><p className="max-w-(--size-prose) text-base text-pretty whitespace-pre-wrap">{gate.message}</p></Block>}
     {gate.details && <Block title="Details file"><Code className="w-fit">{gate.details}</Code></Block>}
+    {gate.sendBackTo && <Block title="Sends back to"><Code className="w-fit">{gate.sendBackTo}</Code></Block>}
   </>;
 }
 

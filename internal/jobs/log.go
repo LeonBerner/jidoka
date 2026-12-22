@@ -67,6 +67,8 @@ func logged(job, next Job, event Event, effects []Effect) Append {
 		actor, body = e.By, eventsv1.Approved{Move: move, Step: gateOf(job).Step, Reason: e.Reason, NextStep: e.NextStep, Head: e.Head}
 	case GateDenied:
 		actor, body = e.By, eventsv1.Denied{Move: move, Step: gateOf(job).Step, Reason: e.Reason}
+	case GateSentBack:
+		actor, body = e.By, eventsv1.SentBack{Move: move, Step: gateOf(job).Step, Message: e.Message, ToStep: e.ToStep, Comments: len(e.Comments)}
 	case GateTimedOut:
 		gate := gateOf(job)
 		body = eventsv1.TimedOut{Move: move, Step: gate.Step, TimeoutAt: gate.TimeoutAt}

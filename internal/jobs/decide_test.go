@@ -208,6 +208,18 @@ var events = []struct {
 		return GateApproved{By: "ana", NextStep: "implement"}
 	}},
 	{"gate denied", func(Job) Event { return GateDenied{By: "ana", Reason: "wrong plan"} }},
+	{"gate sent back", func(Job) Event {
+		return GateSentBack{By: "ana", Message: "Use the helper.", ToStep: "implement", CheckpointRun: "run_1", Comments: []LineComment{
+			{Commit: "1a2b3c4d5e6f7a8b9c0d", Path: "app/main.go", Line: 12, Code: "\treturn err", Body: "Wrap the error."},
+			{Path: "app/util.go", Line: 3, Old: true, Code: "func old() {}", Body: "Keep this."},
+		}}
+	}},
+	{"gate sent back, no message", func(Job) Event {
+		return GateSentBack{By: "ana", ToStep: "implement", CheckpointRun: "run_1", Comments: []LineComment{{Path: "main.go", Line: 1, Code: "x", Body: "Rename it."}}}
+	}},
+	{"gate sent back, no checkpoint", func(Job) Event {
+		return GateSentBack{By: "ana", Message: "Use the helper.", ToStep: "implement"}
+	}},
 	{"gate timed out", func(Job) Event { return GateTimedOut{} }},
 	{"cancel", func(Job) Event { return Cancel{By: "ana"} }},
 	{"run again", func(Job) Event {

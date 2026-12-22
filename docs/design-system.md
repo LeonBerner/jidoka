@@ -109,6 +109,7 @@ holds the job and step rows as `jobAndon` and `stepAndon`.
 | Step `pending` | `queued` | Pending, and its lamp is dark |
 | Step `succeeded`, `approved` | `done` | the duration, Approved |
 | Step `skipped`, `cancelled` | `cancelled` | Skipped, Resumed, Cancelled |
+| Step `sent_back`, and the run that it ended | `cancelled` | Sent back, with `undo-2` |
 | Runner busy / online / not responding | `running` / `done` / `stopped` | Busy (holds a job) / Online / Not responding |
 | PR open / merged / closed unmerged | neutral / `done` / `cancelled` | Open / Merged / Closed |
 | Merge-gate risk low, medium / high | neutral / `attention` | Low risk, Medium risk / High risk |
@@ -666,6 +667,15 @@ A decision comes before both the runs and the panel: a gate to approve, or a pul
 person. On a phone the decision therefore leads the page, and a pick of a step brings the panel into
 view. A gate before a trigger step that reads a file lists every job that an approval starts, before
 Approve. Each job shows its repository, title, inputs and its whole prompt in a scrolling well.
+
+The gate also shows the change so far: the files of each commit, then the files not committed. A
+diff has no hue, because a hue is a state. An added line has the hover background and `+`, and a
+removed line has `−`. The files start open when the whole change has at most 200 lines.
+
+A line's
+number is a button that opens a comment under the line. Each file takes one Tab for its lines, and
+the arrow keys move between them. One Send back takes the reason and every comment. It becomes the
+primary button once a comment has text.
 
 A held pull request that the merge gate judged has Merge, the primary button of the panel. It opens
 a dialog that says why the pull request waits, in Jidoka's words, beside the verdict of the merge

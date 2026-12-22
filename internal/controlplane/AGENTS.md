@@ -155,6 +155,10 @@ agents and runners all reach Jidoka through it.
   `checksReadTimeout`, and leaves out what it does not hear, so a slow forge never holds the page.
 - A gate shows the jobs that the trigger steps after it would start (`gateTriggers`). It reads them
   from the checkpoint that the run paused with.
+- A gate's change also comes from that checkpoint (`gate_change.go`). A person comments only on a
+  line that the change shows, and only on the change that they read. Held by
+  `TestSendBackGateRefusesWhatItCannotPlace`. The quoted code has its secrets masked
+  (`TestAQuotedLineHidesItsSecretsAndIsCut`).
 
 ### Projects and home repositories
 

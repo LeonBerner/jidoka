@@ -29,16 +29,47 @@ for (const [viewport, size] of Object.entries(viewports)) {
       const controls = [
         // The details scroll, so the keyboard can reach them to scroll them.
         gate.locator("[data-gate-details]"),
+        // Each file of the change has one stop for its lines, however many it has.
+        ...["migrations/0042_customer_region.sql", "internal/customers/region.go", "scripts/backfill.sh"].flatMap(path => {
+          const file = gate.locator(`[data-changed-file="${path}"]`);
+          return [file.locator("summary"), file.locator("button[data-line]").first()];
+        }),
         gate.getByRole("textbox", { name: "Reason" }),
         gate.getByRole("button", { name: "Approve" }),
         gate.getByRole("button", { name: "Deny" }),
       ];
+      // Send back stays off until there is something to say.
+      await expect(gate.getByRole("button", { name: "Send back" })).toBeDisabled();
       await controls[0].focus();
       for (const [index, control] of controls.entries()) {
         if (index) await page.keyboard.press("Tab");
         await expect(control).toBeFocused();
         expect(await ring(control)).toBe("solid");
       }
+    });
+
+    test("a person comments on lines of the change, and one Send back takes every comment", async ({ page }) => {
+      await open(page, "#/jobs/j_gate");
+      const gate = page.locator("[data-gate]");
+      const file = gate.locator('[data-changed-file="internal/customers/region.go"]');
+      await file.getByRole("button", { name: "Comment on line 18" }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(file.getByRole("button", { name: "Comment on line 19 before the change" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(file.getByRole("textbox")).toBeFocused();
+      await page.keyboard.type("Say why an unknown country was empty.");
+      await gate.locator('[data-changed-file="scripts/backfill.sh"]').getByRole("button", { name: "Comment on line 4", exact: true }).click();
+      await page.keyboard.type("Read it from the environment.");
+      const posted = page.waitForRequest(request => request.url().endsWith("/SendBackGate"));
+      await gate.getByRole("button", { name: "Send back" }).click();
+      expect((await posted).postDataJSON()).toEqual({
+        jobId: "j_gate",
+        runId: "run_gate_1",
+        comments: [
+          { commit: "7c1e0b2f9a4d6385e1c7b0a92d4f6e8135a7c9d0", path: "internal/customers/region.go", line: 19, side: "DIFF_SIDE_OLD", body: "Say why an unknown country was empty." },
+          { path: "scripts/backfill.sh", line: 4, side: "DIFF_SIDE_NEW", body: "Read it from the environment." },
+        ],
+      });
     });
 
     test("a plan's gate lists every job it would start, with its repository and prompt, before Approve", async ({ page }) => {

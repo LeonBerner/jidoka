@@ -204,6 +204,8 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 				hasTimeout:    step.Gate.hasTimeout,
 				details:       step.Gate.details,
 				hasDetails:    step.Gate.hasDetails,
+				sendBackTo:    step.Gate.sendBackTo,
+				hasSendBackTo: step.Gate.hasSendBackTo,
 			}
 		} else if step.Trigger.set {
 			if step.Agent != "" || step.Run != "" {
@@ -234,7 +236,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 				if _, ok := agents[step.Agent]; !ok {
 					return rawPipeline{}, fmt.Errorf("step %s: agent %q is not in agents/", step.Name, step.Agent)
 				}
-				run = "jidoka agent " + step.Agent
+				run = agentStep + step.Agent
 				hasCommand = true
 			case strings.TrimSpace(step.Run) != "":
 				hasCommand = true

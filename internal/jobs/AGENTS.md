@@ -40,7 +40,7 @@ and the store writes what `Decide` returned.
   automated job at a gate (`retry_test.go`).
 - A retry resumes where the run that ended did, from the same checkpoint
   (`TestARetryStartsWhereTheFailedRunStarted`).
-- A person's turn (`Reply`, `GateApproved`, `RunAgain`) counts lost runners, failed runs and usage
+- A person's turn (`Reply`, `GateApproved`, `GateSentBack`, `RunAgain`) counts lost runners, failed runs and usage
   limits from zero. A PR Steward requeue does the same (`retry_test.go`).
 
 ### Usage limits
@@ -64,8 +64,8 @@ and the store writes what `Decide` returned.
   the formal check's "a run over budget never retries").
 - `Job.OverBudget` holds what the run went over while the job is failed. It goes away at the job's
   next turn (`TestARunOverBudgetIsNeverRetried`).
-- `Job.Spent` adds the spend of each `RunEnded`, across retries and PR Steward's runs. A reply or a
-  `RunAgain` starts it from zero. A `RunAgain` with a `Budget` sets `Job.Budget`
+- `Job.Spent` adds the spend of each `RunEnded`, across retries and PR Steward's runs. A reply, a
+  `GateSentBack` or a `RunAgain` starts it from zero. A `RunAgain` with a `Budget` sets `Job.Budget`
   (`TestAJobsSpendCountsUntilAPersonsTurn`).
 
 ### Replies, comments and fixes
@@ -109,6 +109,9 @@ and the store writes what `Decide` returned.
 
 ### Gates and the merge gate run
 
+- A `GateSentBack` resumes the job from an earlier step, and always from the gate's checkpoint. Its
+  message and comments are one entry of the job's log, so the next prompt ends with all of them
+  (`sent_back_test.go`).
 - A gate's approval keeps the head that it covered (`Gate.Head`). `ApprovedHead` gives that head to
   the engine for the next run only (`TestOnlyTheRunAnApprovalStartsNeedsTheApprovedHead`).
 - A run can end with an open pull request and a `RunEnded.MergeGateHead`. That leaves the job

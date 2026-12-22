@@ -69,6 +69,7 @@ func TestASignalIsRefusedForWhoMayNotWrite(t *testing.T) {
 	for _, signal := range []orchestrator.Signal{
 		orchestrator.ApproveGate{By: "bob", ActsFor: bob},
 		orchestrator.DenyGate{By: "bob", ActsFor: bob},
+		orchestrator.SendBackGate{By: "bob", ActsFor: bob, ToStep: "work"},
 		orchestrator.Rerun{By: "bob", ActsFor: bob},
 		orchestrator.Rerun{By: "bob", ActsFor: bob, FromStep: "work"},
 		orchestrator.Rerun{By: "bob", ActsFor: bob, FromStep: "work", AllowHeldPush: true},

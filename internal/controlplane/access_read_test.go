@@ -54,6 +54,9 @@ var readCalls = map[string]func(*testing.T, *fixture) readCall{
 	"jidoka.v1.JobService.GetJob": func(t *testing.T, f *fixture) readCall {
 		return readCall{body: map[string]any{"jobId": f.assign(t, "read").ID}, sees: "owner/repo", one: true}
 	},
+	"jidoka.v1.JobService.GetGateChange": func(t *testing.T, f *fixture) readCall {
+		return readCall{body: map[string]any{"jobId": f.waitingJob(t)}, sees: "runId", one: true}
+	},
 	"jidoka.v1.JobService.FindJobsByCommit": func(t *testing.T, f *fixture) readCall {
 		commit, job := strings.Repeat("a", 40), f.mergedJob(t)
 		f.github.SetCommitPRs(commit, fakegh.CommitPR{Repo: "owner/repo", Number: 7, Merged: true})
@@ -347,7 +350,7 @@ func TestAWriteToAHiddenJobDoesNotTellItsState(t *testing.T) {
 	f := newFixture(t)
 	dev, _, secret := f.twoRepos(t)
 	for method, body := range map[string]map[string]any{
-		"RerunJob": {}, "ReplyJob": {"message": "Hello"}, "ApproveGate": {}, "DenyGate": {}, "MergePullRequest": {}, "CancelJob": {},
+		"RerunJob": {}, "ReplyJob": {"message": "Hello"}, "ApproveGate": {}, "DenyGate": {}, "SendBackGate": {}, "MergePullRequest": {}, "CancelJob": {},
 	} {
 		body["jobId"] = secret.Id
 		response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+"/api/jidoka.v1.JobService/"+method, dev, body)

@@ -173,6 +173,9 @@ message StepGate {
   // details is the path of a file in the run's workspace that the approver reads
   // first. It is empty when there is none.
   string details = 3;
+  // send_back_to is the step where a job that a person sends back resumes. It
+  // is empty when the gate cannot send a job back.
+  string send_back_to = 4;
 }
 
 // StepScript is a script file in the factory that a step runs.
