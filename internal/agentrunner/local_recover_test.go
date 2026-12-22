@@ -23,7 +23,9 @@ import (
 
 const otherRun = "run_0123456789abcdef01234568"
 
-func marker(n int) string { return fmt.Sprintf("owner_%032x", n) }
+// Recovery stops every process that holds a marker, and the tests run in several
+// processes at once. So each process has markers of its own.
+func marker(n int) string { return fmt.Sprintf("owner_%016x%016x", os.Getpid(), n) }
 
 // ps on macOS hides the environment of system programs, so a system's sleep
 // would not do.
