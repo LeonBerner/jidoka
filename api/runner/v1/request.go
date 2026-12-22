@@ -84,6 +84,11 @@ type RunRequest struct {
 	// such as the commit an eval job's original job started from. Steps get it
 	// as JIDOKA_BASE_SHA and as JIDOKA_BASE_REF. Empty starts from the tip.
 	BaseSHA string `json:"base_sha,omitempty"`
+	// StartSHA is the commit that a forked job's new branch starts from. It is
+	// the commit that the job it was forked from started from. Steps get it as
+	// JIDOKA_START_SHA. They still diff against BaseBranch, which the job can
+	// merge into its branch later. Empty for any other job.
+	StartSHA string `json:"start_sha,omitempty"`
 	// HeadSHA is set only for a merge gate run. It is the head of the job's
 	// pull request that the runs before it left. The run checks it out and
 	// judges it. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint

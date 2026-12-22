@@ -209,6 +209,8 @@ when all of these are true:
   counts ([PR Steward](pr-steward.md#review-comments)).
 - A linked job that another job started with `on_pr` merges only after that job merged
   ([Jobs under another job](pipelines.md#jobs-under-another-job)).
+- The job is not a [forked job](run-api.md#fork-a-job). Its pull request does the same work as the
+  pull request of another job, so a person picks the one to merge.
 
 Anything else leaves the pull request open for a person. A `medium` or `high` risk change stays open
 with the gate's judgment on it as a comment.
@@ -617,6 +619,10 @@ stderr.
 - Repository checks need their tools on the runner. CI still runs everything on the pull request.
 - A scanner that is missing from a runner holds every push of that runner's jobs.
 - A patch over 4 MiB is not kept.
+- When a person forks a job, the first job still merges by itself when its project auto-merges. The
+  job page then asks about the pull request of the forked job. Jidoka does not close it.
+- The agent of a forked job can read the branch of the first job, because its token reads the whole
+  repository.
 - The merge gate run saves no checkpoint, so Retry from a step is not offered for it. A failed
   merge gate run retries as `retry: run_failed` says, at the same head. Run again runs the job from
   its first step.

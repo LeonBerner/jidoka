@@ -59,6 +59,7 @@ var runRequest = RunRequest{
 	Branch:       "jidoka/j_0123456789abcdef",
 	BaseBranch:   "main",
 	BaseSHA:      "5555555555555555555555555555555555555555",
+	StartSHA:     "8888888888888888888888888888888888888888",
 	HeadSHA:      "6666666666666666666666666666666666666666",
 	ReplayPR:     7,
 	PullRequest:  42,

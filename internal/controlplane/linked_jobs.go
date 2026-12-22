@@ -122,7 +122,7 @@ func willNotStart(child jobstore.Job, when string, owes bool) string {
 	return ""
 }
 
-func (s *Server) addChecks(ctx context.Context, records []jobstore.Job, views []*jidokav1.ChildJob) {
+func (s *Server) readChecks(ctx context.Context, records []jobstore.Job, set func(index int, checks *jidokav1.ChecksSummary)) {
 	forges := s.state().forges
 	if forges == nil {
 		return
@@ -143,7 +143,7 @@ func (s *Server) addChecks(ctx context.Context, records []jobstore.Job, views []
 			if err != nil {
 				return
 			}
-			views[index].Checks = checksSummary(checks)
+			set(index, checksSummary(checks))
 		})
 	}
 	wg.Wait()

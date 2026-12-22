@@ -78,6 +78,13 @@ _Avoid_: author, requester, creator
 A job that another job started through a trigger. The job that started it is its parent.
 _Avoid_: sub-job, downstream build
 
+**Forked job**:
+A job that tries the work of another job another way, with a different prompt, harness or model. A
+person forks the other job, and the forked job starts from the same commit on its own branch. Each
+of the two jobs has its own pull request, and the person keeps one. A forked job is not a linked
+job. Only a person merges its pull request.
+_Avoid_: clone, copy, variant, retry
+
 **Trigger**:
 A `trigger:` step or an `on_merge:` rule that starts a linked job. A `trigger:` step with `from`
 starts one for each entry of a file that an earlier step wrote. An entry's `on_pr` and `on_merge`

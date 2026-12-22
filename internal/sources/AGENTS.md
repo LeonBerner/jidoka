@@ -5,7 +5,7 @@ The sources module is the intake: every way that a job starts.
 ## Owns
 
 - `internal/sources`:
-  - `Intake`: the web app, the run API, MCP, linked triggers and evals
+  - `Intake`: the web app, the run API, MCP, linked triggers, forks and evals
   - `Schedule`: automations on cron
   - `Poller` and `TrackerRules`: trackers
   - the Linear tracker.
@@ -43,6 +43,14 @@ The sources module is the intake: every way that a job starts.
   pipelines that the candidate changes (`factory.Touched`). It never replays an eval job, or a job
   with no commit that it started from. Held by
   `TestStartEvalPicksTheNewestFinishedJobsOfThePipelinesTheCandidateChanges`.
+
+### Forked jobs
+
+- **The same start.** `Intake.Fork` starts a job from the commit that the first job started from.
+  It refuses a job whose start commit is not known, and an eval job. Held by
+  `TestAForkNeedsAKeyAStartCommitAndAJobThatIsNoEval`.
+- **Nothing that belongs to the first job.** A forked job gets no issue, no parent and no later
+  linked jobs (`TestAForkTriesTheWorkOfTheFirstJobFromTheSameCommit`).
 
 ### Automations
 

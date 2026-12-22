@@ -40,6 +40,10 @@ fi
 if [ -n "${JIDOKA_BASE_SHA:-}" ]; then
   # An eval job starts from the commit the job it replays started from.
   git switch -c "$JIDOKA_BRANCH" "$JIDOKA_BASE_SHA"
+elif [ -n "${JIDOKA_START_SHA:-}" ]; then
+  # A forked job starts from the commit the job it was forked from started from.
+  git cat-file -e "$JIDOKA_START_SHA^{commit}" 2> /dev/null || git fetch --quiet origin "$JIDOKA_START_SHA"
+  git switch -c "$JIDOKA_BRANCH" "$JIDOKA_START_SHA"
 elif [ -n "${JIDOKA_BASE_BRANCH:-}" ]; then
   git switch --no-track -c "$JIDOKA_BRANCH" "origin/$JIDOKA_BASE_BRANCH"
 else

@@ -190,7 +190,7 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 	var warm *runnerv1.Warm
 	// A warm workspace is built at the default branch's tip, which may hold
 	// what came after an eval job's base commit.
-	if hello.WarmWorkspaces && claim.Job.BaseSHA == "" {
+	if hello.WarmWorkspaces && !claim.Job.Eval {
 		warm = e.warmFor(ctx, claim.Run.ID, claim.Job.Repo)
 	}
 	autoMerge, err := e.autoMerges(ctx, claim.Job)
@@ -198,6 +198,12 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read whether this project auto-merges.")
 	}
 	guard := pipeline.PushGuard.Policy()
+	// An eval job's clone ends at its base commit. A forked job only starts
+	// there, so a later run can merge the base branch and still show its own change.
+	baseSHA, startSHA := claim.Job.BaseSHA, ""
+	if claim.Job.ForkOf != "" {
+		baseSHA, startSHA = "", claim.Job.BaseSHA
+	}
 	request := &runnerv1.RunRequest{
 		RunID:          claim.Run.ID,
 		JobID:          claim.Job.ID,
@@ -207,7 +213,8 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 		Repository:     claim.Job.Repo,
 		Branch:         claim.Job.Branch(),
 		BaseBranch:     claim.Job.BaseBranch,
-		BaseSHA:        claim.Job.BaseSHA,
+		BaseSHA:        baseSHA,
+		StartSHA:       startSHA,
 		HeadSHA:        claim.Run.Head,
 		FailedCheck:    failedCheck(claim.Job, claim.Run.Head),
 		ReplayPR:       replayPR,

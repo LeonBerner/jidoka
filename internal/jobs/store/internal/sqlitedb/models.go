@@ -97,6 +97,7 @@ type Job struct {
 	FixingCheck         string
 	AwaitsMerge         string
 	SentMerge           string
+	ForkOf              string
 }
 
 type JobEntry struct {

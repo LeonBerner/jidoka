@@ -41,6 +41,7 @@ type Job struct {
 	BaseSHA         string    `json:"base_sha,omitempty"`
 	ReplayOf        string    `json:"replay_of,omitempty"`
 	Trial           int       `json:"trial,omitempty"`
+	ForkOf          string    `json:"fork_of,omitempty"`
 	Later           Later     `json:"later,omitzero"`
 	// Only jobs.Decide changes the embedded jobs.Job.
 	jobs.Job
@@ -140,6 +141,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		BaseSHA:         row.BaseSha,
 		ReplayOf:        row.ReplayOf,
 		Trial:           int(row.Trial),
+		ForkOf:          row.ForkOf,
 		Later:           later,
 		Job: jobs.Job{
 			State:             jobs.State(row.State),
@@ -365,4 +367,8 @@ func (s *Store) ChildJobs(ctx context.Context, parentID string) ([]Job, error) {
 		return []Job{}, nil
 	}
 	return toJobs(s.pool.ListChildJobs(ctx, parentID))
+}
+
+func (s *Store) Forks(ctx context.Context, jobID string) ([]Job, error) {
+	return toJobs(s.pool.ListForks(ctx, jobID))
 }

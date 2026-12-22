@@ -240,6 +240,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if err := runnerv1.ValidateBaseSHA(request.BaseSHA); err != nil {
 		return nil, err
 	}
+	if err := runnerv1.ValidateStartSHA(request.StartSHA); err != nil {
+		return nil, err
+	}
 	if err := runnerv1.ValidateHeadSHA(request.HeadSHA); err != nil {
 		return nil, err
 	}
@@ -262,6 +265,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	)
 	if request.BaseSHA != "" {
 		environment = append(environment, "JIDOKA_BASE_SHA="+request.BaseSHA)
+	}
+	if request.StartSHA != "" {
+		environment = append(environment, "JIDOKA_START_SHA="+request.StartSHA)
 	}
 	if request.HeadSHA != "" {
 		environment = append(environment, "JIDOKA_HEAD_SHA="+request.HeadSHA)

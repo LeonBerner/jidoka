@@ -16,7 +16,7 @@ const lastRetryMillis = 30_000;
 
 function mentions(answer: GetJobResponse | undefined, changed: ReadonlySet<string>): boolean {
   if (!answer?.job) return false;
-  return changed.has(answer.job.id) || changed.has(answer.job.parentId) || answer.children.some(child => changed.has(child.id));
+  return changed.has(answer.job.id) || changed.has(answer.job.parentId) || answer.children.some(child => changed.has(child.id)) || answer.compared.some(({ job }) => job && changed.has(job.id));
 }
 
 class Scheduler {

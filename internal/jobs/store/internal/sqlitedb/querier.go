@@ -73,6 +73,7 @@ type Querier interface {
 	ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error)
 	// The pipelines are a JSON array of names. Eval jobs are left out.
 	ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error)
+	ListForks(ctx context.Context, forkOf string) ([]Job, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]JobEntry, error)
 	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
 	ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error)

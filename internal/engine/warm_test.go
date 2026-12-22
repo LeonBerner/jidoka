@@ -161,3 +161,21 @@ func TestAnEvalJobsRunGoesOutWithoutWarm(t *testing.T) {
 		t.Errorf("a job with no base got Warm %+v, want one at c1", warm)
 	}
 }
+
+func TestAForkedJobsRunStartsAtItsCommitAndDiffsAgainstTheBaseBranch(t *testing.T) {
+	e := newEngine(t)
+	e.AutoMerges = autoMerging(true)
+	onMain(fakeForge(e), "owner/repo", "c1", map[string]string{setupPath: warmSetup, "package-lock.json": "{}"})
+	fork := newJob(t, e, jobstore.NewJob{ForkOf: "j_first", BaseSHA: evalBase})
+	queueRuns(t, e)
+	request, err := e.Assign(t.Context(), "runner-1", warmHello)
+	if err != nil || request == nil || request.JobID != fork.ID {
+		t.Fatalf("request = %+v, err = %v; want a run of %s", request, err, fork.ID)
+	}
+	if request.StartSHA != evalBase || request.BaseSHA != "" || request.Vars["auto_merge"] != "false" {
+		t.Errorf("start %q, base %q, auto_merge %q; want the run to start at %s, with no base commit and no merge", request.StartSHA, request.BaseSHA, request.Vars["auto_merge"], evalBase)
+	}
+	if request.Warm == nil || request.Warm.Commit != "c1" {
+		t.Errorf("Warm = %+v, want one at c1", request.Warm)
+	}
+}

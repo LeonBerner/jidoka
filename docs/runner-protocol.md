@@ -272,6 +272,7 @@ field has none.
 
 | Field | Variable | Meaning |
 | --- | --- | --- |
+| `start_sha` | `JIDOKA_START_SHA` | Set only on the runs of a [forked job](run-api.md#fork-a-job): the full commit SHA that its new branch starts from. The runner refuses a value that is not a full SHA |
 | `head_sha` | `JIDOKA_HEAD_SHA` | Set only on a [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of the pull request head that the run judges. The runner refuses a value that is not a full SHA, and saves no checkpoint for the run |
 | `pull_request` | `JIDOKA_PR` | The number of the pull request that the job recorded. Absent while the job has none. `jidoka pr open` and `jidoka merge` read that pull request, and use it only while its head is the branch of the job |
 | `replay_pr` | `JIDOKA_REPLAY_PR` | Set only on an eval job's merge gate run: the number of the pull request that merged the work of the job that the eval job replays |

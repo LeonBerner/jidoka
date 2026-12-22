@@ -350,7 +350,7 @@ func TestAWriteToAHiddenJobDoesNotTellItsState(t *testing.T) {
 	f := newFixture(t)
 	dev, _, secret := f.twoRepos(t)
 	for method, body := range map[string]map[string]any{
-		"RerunJob": {}, "ReplyJob": {"message": "Hello"}, "ApproveGate": {}, "DenyGate": {}, "SendBackGate": {}, "MergePullRequest": {}, "CancelJob": {},
+		"RerunJob": {}, "ForkJob": {"key": "fork"}, "ReplyJob": {"message": "Hello"}, "ApproveGate": {}, "DenyGate": {}, "SendBackGate": {}, "MergePullRequest": {}, "CancelJob": {},
 	} {
 		body["jobId"] = secret.Id
 		response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+"/api/jidoka.v1.JobService/"+method, dev, body)

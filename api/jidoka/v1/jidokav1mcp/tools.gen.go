@@ -251,6 +251,46 @@ var Tools = []Tool{
 		ReadOnly: false,
 	},
 	{
+		Name:        "fork_job",
+		Procedure:   "/jidoka.v1.JobService/ForkJob",
+		Description: "ForkJob starts a new job that tries the work of another job another way, with a different prompt, harness or model. The new job has its own branch, which starts from the commit that the first job started from. It runs the first job's pipeline, inputs and labels with the factory as it is now. The first job keeps its branch and its pull request. The new job does not take the first job's issue, and Jidoka never merges its pull request without a person. A repeated key returns the job the first call created. It fails with these codes: - NOT_FOUND when no job has that ID - INVALID_ARGUMENT when the key, harness, model, effort or advisor is not valid, or when the job's pipeline or inputs no longer are - FAILED_PRECONDITION for an eval job, or for a job with no run that ended with a checkout, because Jidoka does not know its start commit",
+		InputSchema: json.RawMessage(`{
+	"additionalProperties": false,
+	"properties": {
+		"advisor": {
+			"description": "advisor is the model an agent may consult. Only the claude harness takes one.",
+			"type": "string"
+		},
+		"effort": {
+			"description": "effort is how hard the model thinks, such as \"high\".",
+			"type": "string"
+		},
+		"harness": {
+			"description": "harness is the agent harness to run. A harness other than the first job's also clears the first job's model, effort and advisor, because they belong to its harness.",
+			"type": "string"
+		},
+		"job_id": {
+			"description": "job_id names the job to fork.",
+			"type": "string"
+		},
+		"key": {
+			"description": "key identifies this request, as in CreateJobRequest. A retry with the same job and key gets the same new job. It is required, and at most 200 bytes.",
+			"type": "string"
+		},
+		"model": {
+			"description": "model is the model to run.",
+			"type": "string"
+		},
+		"prompt": {
+			"description": "prompt tells the agents what to do, in place of the first job's request.",
+			"type": "string"
+		}
+	},
+	"type": "object"
+}`),
+		ReadOnly: false,
+	},
+	{
 		Name:        "reply_job",
 		Procedure:   "/jidoka.v1.JobService/ReplyJob",
 		Description: "ReplyJob adds a note from the caller to a job, which the job's next run reads. It never stops a run. A job with no run going runs again at once, on the same branch. A job whose run is queued, running or waiting at a gate keeps the note for its next run. When that run ends, the job runs again instead of ending. It fails with these codes: - NOT_FOUND when no job has that ID - INVALID_ARGUMENT when the message is empty or over 4096 bytes - FAILED_PRECONDITION for an eval job, or for a job that ended while a run of it, or of another job of its automation, still goes",

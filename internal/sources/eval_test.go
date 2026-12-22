@@ -35,7 +35,7 @@ func newEvalIntake(t *testing.T) *Intake {
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, Pipelines: candidateFactory("default").Pipeline}
+	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, FactoryStore: factory.NewStore(db, store), Repositories: []string{"owner/repo"}, Pipelines: candidateFactory("default").Pipeline}
 }
 
 func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {

@@ -176,6 +176,13 @@ agents and runners all reach Jidoka through it.
   repository. It also warns about a public project with a private project in the same home.
 - A forge that gives no answer also gives a warning. Neither warning stops start or `Reload`.
 
+### Forking from the API
+
+- `ForkJob` checks who may write before it reads anything about the job
+  (`TestAWriteToAHiddenJobDoesNotTellItsState`).
+- `GetJob` lists a job's forks in `compared`, never in `children`, because a fork is not a linked job
+  (`TestAForkAndTheJobItWasForkedFromCompareWithEachOther`).
+
 ### Merging from the API
 
 - `MergePullRequest` decides nothing about a job. It merges an open pull request with Jidoka's

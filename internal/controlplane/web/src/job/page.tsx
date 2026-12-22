@@ -9,8 +9,10 @@ import { errorText, useRetry } from "../query";
 import { failureReason, isFinished, jobState } from "../jobs";
 import { blankStep, runViews } from "../step-log";
 import { CancelJob, DeleteJob, RunAgain, StartLikeThis } from "./actions";
+import { Compared, leftOpen, OtherPullRequests } from "./compared";
 import { Deliveries } from "./deliveries";
 import { JobFacts } from "./facts";
+import { Fork } from "./fork";
 import { GatePanel } from "./gate-panel";
 import { JobHeader } from "./header";
 import { HeldPushPanel } from "./held-push";
@@ -44,7 +46,7 @@ type JobViewProps = {
 };
 
 export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, retrying = false }: JobViewProps) {
-  const { job, history, runs, figures, steps: planned, wait, children, deliveries } = detail;
+  const { job, history, runs, figures, steps: planned, wait, children, deliveries, compared, startCommit } = detail;
   const [choice, setChoice] = useState(firstChoice);
   const stepColumn = useRef<HTMLDivElement>(null);
   const latest = runs.at(-1);
@@ -69,6 +71,7 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const resumable = resumableSteps(state, latest, planned);
   const heldPush = state === "failed" ? job.heldPush : undefined;
   const overBudget = state === "failed" ? job.overBudget : undefined;
+  const others = leftOpen(compared);
   const queued = waitLine(wait);
   const replies = repliesByRun(history);
   const latestView = views.at(-1);
@@ -94,12 +97,15 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
     overBudget && <OverBudgetPanel key="budget" job={job} over={overBudget} canRun={canRun} fromStep={resumable.includes(overBudget.step) ? overBudget.step : ""} />,
     failure && !heldPush && !overBudget && <FailurePanel key="failure" reason={failure} />,
     state === "queued" && <WhyItWaits key="wait" wait={wait} />,
+    others && <OtherPullRequests key="others" {...others} />,
+    compared.length > 0 && <Compared key="compared" compared={compared} jobId={job.id} />,
   ].filter(Boolean);
 
   return <div data-job-page className="flex min-w-0 flex-col">
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-6 pb-5 md:px-8">
       {error && <ErrorBanner message={error} onRetry={onRetry} retrying={retrying} />}
       <JobHeader job={job} state={state}>
+        {canRun && startCommit && <Fork job={job} prompt={prompt} />}
         {canRun && finished && <StartLikeThis jobId={job.id} />}
         {canRun && finished && <RunAgain jobId={job.id} primary={!resumable.length} />}
         {canRun && canCancel && <CancelJob jobId={job.id} />}

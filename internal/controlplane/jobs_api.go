@@ -211,13 +211,23 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apiError(err)
 	}
+	compared, err := s.comparedJobs(ctx, record)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	startCommit, err := s.intake.StartCommit(ctx, record)
+	if err != nil {
+		return nil, apiError(err)
+	}
 	loaded := s.factoryForJob(ctx, record, history)
 	response := &jidokav1.GetJobResponse{
-		Job:      s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), members),
-		Figures:  figuresMessage(figures),
-		Steps:    pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Override)),
-		Children: children,
-		Hold:     holdOf(record, entries),
+		Job:         s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), members),
+		Figures:     figuresMessage(figures),
+		Steps:       pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Override)),
+		Children:    children,
+		Hold:        holdOf(record, entries),
+		Compared:    compared,
+		StartCommit: startCommit,
 	}
 	if gate := response.Job.Gate; gate != nil {
 		gate.SendBackTo = s.sendBackStep(record)
@@ -492,6 +502,7 @@ func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn
 		CreatedAt:  timestamp(record.CreatedAt),
 		UpdatedAt:  timestamp(record.UpdatedAt),
 		ParentId:   record.ParentJobID,
+		ForkedFrom: record.ForkOf,
 	}
 	if gate := record.Gate; gate != nil {
 		job.Gate = &jidokav1.Gate{

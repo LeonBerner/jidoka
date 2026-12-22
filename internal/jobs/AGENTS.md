@@ -27,8 +27,10 @@ and the store writes what `Decide` returned.
 - An eval job (`Job.Eval`, source `eval`) makes every move that any job makes. `Decide` drops its
   effects that reach outside Jidoka: `StartLinked`, `Notify` and `Tell`. It never sets the job's
   `Shipping`, so nothing waits to merge it (`TestAnEvalJobMovesAlikeAndReachesNothingOutside`).
-- Only an eval job keeps a factory snapshot and a base commit. An eval job gets no issue to post
-  on (`eval_test.go`).
+- Only an eval job keeps a factory snapshot. Only an eval job and a forked job keep a base commit.
+  Neither gets an issue to post on (`eval_test.go`).
+- A forked job (`Job.ForkOf`) has no parent and no linked jobs to start later. Those belong to the
+  job that it was forked from (`TestAForkedJobTakesNothingThatBelongsToTheFirst`).
 
 ### Retries
 

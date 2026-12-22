@@ -124,9 +124,10 @@ func New(options Options) *Engine {
 }
 
 // An eval job's pull request never merges, whatever autoMerges reads for its
-// project.
+// project. Only a person merges a forked job's, so two pull requests for the
+// same work never both merge by themselves.
 func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
-	if job.Eval || e.AutoMerges == nil {
+	if job.Eval || job.ForkOf != "" || e.AutoMerges == nil {
 		return false, nil
 	}
 	return e.AutoMerges(ctx, job.Repo)
