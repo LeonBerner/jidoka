@@ -24,6 +24,9 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `src/assets/screenshots/`: the pictures of the web app. `npm run e2e:update` in
   `internal/controlplane/web` writes them from sample data, so do not edit them by hand
   ([how](../docs/development.md#update-the-pictures-of-the-site)).
+- `src/assets/video/`: the video of one job, its poster pictures and its captions. `npm run e2e:video`
+  in `internal/controlplane/web` records it from sample data
+  ([how](../docs/development.md#record-the-video-of-the-site)).
 - `checks/`: the rules of a static site and the link check, as an Astro integration. `rules.js`
   checks the built files and knows nothing of Astro. `integration.js` runs it at the end of each
   build, and a broken rule fails the build. `sloplint.js` runs sloplint over the built pages.
@@ -60,6 +63,8 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   therefore starts with the base path, and the build fails on a relative one.
 - The site has no `robots.txt`. Crawlers read it only at the root of the host, which is not ours.
 - The fonts come from the same Fontsource packages as the fonts of the web app.
+- The video loads nothing before the visitor starts it, apart from its poster picture. Keep
+  `preload="none"`, and never add `autoplay`.
 - `siteChecks` stays last in `astro.config.js`, because it checks what the other integrations write.
 - A page gets the install command from `README.md` through `installCommand`. Do not write the
   command in a page.

@@ -19,6 +19,7 @@ export default defineConfig({
       directives: [
         "default-src 'none'",
         "img-src 'self'",
+        "media-src 'self'",
         "font-src 'self'",
         // Lighthouse asks for robots.txt under this policy, and scores a blocked request as a broken file.
         "connect-src 'self'",

@@ -234,6 +234,22 @@ are in `site/src/assets/screenshots/`.
 CI takes the pictures too, but it does not compare them with the committed files. The baselines
 already find a changed screen.
 
+### Record the video of the site
+
+The landing page has a video of one job, in light and dark. It shows the real web app with sample
+data, and its clock runs fast so that the waits are short. The files are in `site/src/assets/video/`.
+
+1. Install `ffmpeg` with `libx264`. If it is not on your `PATH`, set `FFMPEG` to its path.
+2. In `internal/controlplane/web`, run `npm ci`, then `npx playwright install chromium`.
+3. To change what happens to the job, edit `e2e/video/story.js`. To change the order or the length of
+   the scenes, edit `play` in `e2e/video/record.js`.
+4. To change a caption, edit `site/src/assets/video/captions.json`. The page shows the same text.
+5. Run `npm run e2e:video`. It writes both videos and their poster pictures.
+6. Watch both videos to the end. Each must be 30 seconds or less, and under 5 MB.
+
+CI does not record the video. Record it again after a change to the Jobs page or the job page that a
+visitor would see.
+
 ### Read a failed diff in CI
 
 1. Download the `web-e2e-results` artifact of the failed run.
