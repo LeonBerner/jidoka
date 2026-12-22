@@ -40,7 +40,7 @@ func TestStepOpensAndFindsAPullRequest(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.Remote, app.DefaultBranch = newRemote(t), "main" })
 	step := NewStep(server.APIURL(), token, http.DefaultTransport)
-	if found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1"); err != nil || found != nil {
+	if found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1", ""); err != nil || found != nil {
 		t.Fatalf("BranchPR before opening = %+v, %v", found, err)
 	}
 	url, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/j_1", Title: "Use Postgres", Body: "## Summary"})
@@ -58,7 +58,7 @@ func TestStepOpensAndFindsAPullRequest(t *testing.T) {
 		app.Labels = []fakeforgejo.Label{{ID: 1, Name: "jidoka", Color: "0e8a16"}}
 		app.Pulls[0].Labels = []string{"jidoka"}
 	})
-	found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1")
+	found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1", "")
 	want := forge.BranchPR{Number: 1, URL: url, State: forge.PROpen, HeadSHA: forgetest.Git(t, app.Remote, "rev-parse", "jidoka/j_1"), Comments: []forge.PRComment{{Body: "first"}}, Labels: []string{"jidoka"}}
 	if err != nil || found == nil || found.Number != want.Number || found.URL != want.URL || found.State != want.State || found.HeadSHA != want.HeadSHA || !slices.Equal(found.Comments, want.Comments) || !slices.Equal(found.Labels, want.Labels) {
 		t.Fatalf("BranchPR = %+v, %v\nwant %+v", found, err, want)

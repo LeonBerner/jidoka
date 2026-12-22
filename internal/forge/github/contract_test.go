@@ -37,6 +37,12 @@ func (h *host) AddPull(head string, state forge.PRState, fork bool) int {
 	return h.pulls
 }
 
+func (h *host) AddPullInto(head, base string, state forge.PRState) int {
+	h.pulls++
+	h.github.AddBranchPR(head, base, h.pulls, strings.ToUpper(string(state)))
+	return h.pulls
+}
+
 func (h *host) Discuss(number int, reviews []forgetest.Review, comments []forge.ReviewComment) {
 	link := func(anchor string, index int) string {
 		return fmt.Sprintf("https://github.com/owner/repo/pull/%d#%s%d", number, anchor, index)

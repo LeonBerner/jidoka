@@ -42,19 +42,28 @@ func TokenScopes(ctx context.Context) ([]string, error) {
 	return scopes, classify(err)
 }
 
-func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
-	found, err := f.client.FindPR(ctx, repo.Path(), branch)
-	if err != nil || found == nil {
-		return nil, classify(err)
+func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.PR, error) {
+	found, err := f.client.FindPR(ctx, repo.Path(), branch, base)
+	return pullRef(found), classify(err)
+}
+
+func (f *Forge) PRByNumber(ctx context.Context, repo forge.RepoRef, number int) (*forge.PR, error) {
+	found, err := f.client.PRByNumber(ctx, repo.Path(), number)
+	return pullRef(found), classify(err)
+}
+
+func pullRef(found *ghclient.PRRef) *forge.PR {
+	if found == nil {
+		return nil
 	}
-	pr := &forge.PR{Number: found.Number, Closed: found.State == ghclient.StateClosed, Merged: found.State == ghclient.StateMerged, OpenedAt: found.CreatedAt, UpdatedAt: found.UpdatedAt}
+	pr := &forge.PR{Number: found.Number, Head: found.Head, Closed: found.State == ghclient.StateClosed, Merged: found.State == ghclient.StateMerged, OpenedAt: found.CreatedAt, UpdatedAt: found.UpdatedAt}
 	if pr.Merged {
 		pr.ChangedAt = found.MergedAt
 		pr.MergeSHA = found.MergeSHA
 	} else if pr.Closed {
 		pr.ChangedAt = found.ClosedAt
 	}
-	return pr, nil
+	return pr
 }
 
 func (f *Forge) PullRequest(ctx context.Context, repo forge.RepoRef, number int) (forge.PullRequest, error) {

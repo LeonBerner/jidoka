@@ -122,8 +122,12 @@ type measuredForge struct {
 
 var _ forge.Forge = measuredForge{}
 
-func (m measuredForge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
-	return timed(ctx, m.calls, m.service, "find_pr", func() (*forge.PR, error) { return m.next.FindPR(ctx, repo, branch) })
+func (m measuredForge) FindPR(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.PR, error) {
+	return timed(ctx, m.calls, m.service, "find_pr", func() (*forge.PR, error) { return m.next.FindPR(ctx, repo, branch, base) })
+}
+
+func (m measuredForge) PRByNumber(ctx context.Context, repo forge.RepoRef, number int) (*forge.PR, error) {
+	return timed(ctx, m.calls, m.service, "pr_by_number", func() (*forge.PR, error) { return m.next.PRByNumber(ctx, repo, number) })
 }
 
 func (m measuredForge) PullRequest(ctx context.Context, repo forge.RepoRef, number int) (forge.PullRequest, error) {

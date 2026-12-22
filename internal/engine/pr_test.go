@@ -18,7 +18,9 @@ func newIssueJob(t *testing.T, e *Engine) jobstore.Job {
 }
 
 func withPR(e *Engine) {
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+		return &forge.PR{Number: 42}, nil
+	}
 }
 
 func prReady(t *testing.T, e *Engine, job jobstore.Job) {

@@ -36,6 +36,15 @@ adapters.
 
 ### Pull requests and merges
 
+- `FindPR` and `BranchPR` find a pull request by its head and its base, never by its head alone.
+  A branch can have pull requests into more than one base. An empty base is the default branch,
+  which each adapter reads as its `CreatePR` does (contract case
+  `FindPRAndBranchPRFindOnlyThePullRequestIntoTheBase`).
+- Forgejo before v15 ignores the filters of a list. The Forgejo adapter therefore compares the
+  head and the base of each pull request itself.
+- `PRByNumber` reads a pull request whatever its base, and gives no head for the pull request of
+  a fork. `engine` and `ship` own the rule that says when a number names the pull request of a
+  job (contract case `PRByNumberReadsAPullRequestWhateverItsBase`).
 - `Merge` merges only while the head of the pull request is the head that it was given.
 - Where the base branch has a merge queue, `Merge` puts the pull request in the queue and returns
   `Queued`. It leaves the branch, and a pull request in the queue already is no error. A forge

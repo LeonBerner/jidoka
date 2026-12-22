@@ -14,6 +14,7 @@
         "base_sha": "5555555555555555555555555555555555555555",
         "head_sha": "6666666666666666666666666666666666666666",
         "replay_pr": 7,
+        "pull_request": 42,
         "issue": "#12",
         "part_of": "owner/home#3",
         "parent_job_url": "https://jidoka.example.com/#/jobs/j_fedcba9876543210",

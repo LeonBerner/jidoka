@@ -425,7 +425,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		shipped.Merged = true
 		mergeSHA = look.MergeSHA
 		if mergeSHA == "" && e.hasOnMerge(job) {
-			if found, findErr := host.FindPR(ctx, repo, job.Branch()); findErr == nil && found != nil && found.Merged {
+			if found, findErr := host.PRByNumber(ctx, repo, number); findErr == nil && found != nil && found.Merged {
 				mergeSHA = found.MergeSHA
 			}
 		}
@@ -510,12 +510,41 @@ func (e *Engine) creditSentMerge(ctx context.Context, job jobstore.Job, number i
 	return err
 }
 
+// lookUpPR finds the pull request of a job, which merges the job's branch
+// into its base. A branch can have pull requests into more than one base, and
+// only the one into the job's base is the job's.
+//
+// A person can change the base of a pull request on the forge. So the pull
+// request that the job recorded by its number stays the job's, whatever its
+// base is now. Its head must still be the job's branch. Each run of a job uses
+// the same branch. So an open pull request into the job's base comes before a
+// recorded one that is not open. ship.OpenPR and ship.Merge go by the same rule.
 func (e *Engine) lookUpPR(ctx context.Context, job jobstore.Job) (*forge.PR, error) {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
 		return nil, err
 	}
-	return host.FindPR(ctx, repo, job.Branch())
+	var recorded *forge.PR
+	if job.PRNumber > 0 {
+		recorded, err = host.PRByNumber(ctx, repo, job.PRNumber)
+		if err != nil {
+			return nil, err
+		}
+		if recorded != nil && recorded.Head != job.Branch() {
+			recorded = nil
+		}
+		if recorded != nil && !recorded.Closed && !recorded.Merged {
+			return recorded, nil
+		}
+	}
+	found, err := host.FindPR(ctx, repo, job.Branch(), job.BaseBranch)
+	if err != nil {
+		return nil, err
+	}
+	if recorded != nil && (found == nil || found.Closed || found.Merged) {
+		return recorded, nil
+	}
+	return found, nil
 }
 
 func (e *Engine) humanReviews(ctx context.Context, repository string, number int, until time.Time) (jobs.Reviews, error) {

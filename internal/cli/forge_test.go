@@ -28,10 +28,62 @@ func stepOnBranch(t *testing.T) {
 	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
 	t.Setenv("JIDOKA_FORGE_API_URL", "")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
+	t.Setenv("JIDOKA_PR", "")
 	t.Setenv("JIDOKA_ISSUE", "")
 	t.Setenv("JIDOKA_STARTED_BY", "")
 	t.Setenv("JIDOKA_DIR", "")
 	t.Setenv("JIDOKA_BASE_SHA", "")
+}
+
+func openPR(t *testing.T) string {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"pr", "open", "--title", "Use Postgres", "--body-file", "-"}, strings.NewReader("Body"), &stdout, &stderr, "test"); code != 0 {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+	}
+	return strings.TrimSpace(stdout.String())
+}
+
+// A person can open a pull request from the job's branch into another base.
+func TestPROpenLeavesAPullRequestIntoAnotherBaseAlone(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	stepOnBranch(t)
+	github.AddBranchPR("jidoka/j_1", "release-2", 3, "OPEN")
+	if url := openPR(t); url != "https://github.com/owner/repo/pull/7" {
+		t.Fatalf("pr open printed %q, want a pull request of the job's own", url)
+	}
+	for _, call := range github.Calls() {
+		if strings.HasPrefix(call, "pr edit") {
+			t.Fatalf("pr open edited a pull request that is not the job's: %q", call)
+		}
+	}
+}
+
+// A person can change the base of the job's pull request on the forge.
+func TestPROpenKeepsTheRecordedPullRequestWhoseBaseAPersonChanged(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
+	stepOnBranch(t)
+	github.AddBranchPR("jidoka/j_1", "release-2", 3, "OPEN")
+	t.Setenv("JIDOKA_PR", "3")
+	if url := openPR(t); url != "https://github.com/owner/repo/pull/3" {
+		t.Fatalf("pr open printed %q, want the pull request that the job recorded", url)
+	}
+	for _, call := range github.Calls() {
+		if strings.HasPrefix(call, "pr create") {
+			t.Fatalf("pr open opened a second pull request: %q", call)
+		}
+	}
+	if title := github.PRTitle(3); title != "Use Postgres" {
+		t.Fatalf("title = %q", title)
+	}
+
+	// The number is the job's only while the head is the job's branch.
+	github.AddBranchPR("feature", "main", 5, "OPEN")
+	t.Setenv("JIDOKA_PR", "5")
+	openPR(t)
+	if title := github.PRTitle(5); title != "" {
+		t.Fatalf("pr open edited the pull request of another branch: title = %q", title)
+	}
 }
 
 func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {

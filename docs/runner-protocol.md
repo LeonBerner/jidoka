@@ -253,6 +253,7 @@ field has none.
 | Field | Variable | Meaning |
 | --- | --- | --- |
 | `head_sha` | `JIDOKA_HEAD_SHA` | Set only on a [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of the pull request head that the run judges. The runner refuses a value that is not a full SHA, and saves no checkpoint for the run |
+| `pull_request` | `JIDOKA_PR` | The number of the pull request that the job recorded. Absent while the job has none. `jidoka pr open` and `jidoka merge` read that pull request, and use it only while its head is the branch of the job |
 | `replay_pr` | `JIDOKA_REPLAY_PR` | Set only on an eval job's merge gate run: the number of the pull request that merged the work of the job that the eval job replays |
 | `failed_check` | `JIDOKA_FAILED_CHECK` | Set only on a run that PR Steward sent to fix a failed check. It names the check, as [Fixing a failed check](#fixing-a-failed-check) says |
 | `push_guard` | `JIDOKA_PUSH_GUARD` | The pipeline's push guard, with its defaults filled in, as JSON. It goes to every step, over any value of the runner's own. The runner also gives the names of the secrets that it passes to steps in `JIDOKA_SECRET_NAMES` |

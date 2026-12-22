@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -325,7 +326,9 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 		Short: "Open or update the pull request for the current branch and print its URL",
 		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or into the " +
 			"repository's default branch when that is empty. Then print its URL. When the branch already has an open pull " +
-			"request, the command updates its title, body and base instead. So a second run never opens a second one.\n\n" +
+			"request into that base, the command updates its title and body instead. So a second run never opens a second one. " +
+			"The command leaves a pull request from the same branch into another base as it is. Only the pull request in " +
+			"$JIDOKA_PR, which the job recorded, is the job's whatever its base is now, and the command sets its base again.\n\n" +
 			"When the agent wrote $JIDOKA_DIR/route.json, the body ends with that route: the playbook that the agent followed, " +
 			"why, the principles that changed a decision and the checks it ran. When the route lists screens, the command first " +
 			"force-pushes their screenshots in $JIDOKA_DIR/" + ship.ScreenshotsDir + "/ to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
@@ -377,7 +380,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 				Base:  base,
 				Title: strings.TrimSpace(title),
 				Body:  body,
-			}, starter, options.stderr)
+			}, recordedPR(), starter, options.stderr)
 			if err != nil {
 				return fmt.Errorf("open the pull request: %w", err)
 			}
@@ -391,6 +394,12 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	_ = open.MarkFlagRequired("body-file")
 	pr.AddCommand(open)
 	return pr
+}
+
+// recordedPR is the number of the pull request that the job recorded, or 0.
+func recordedPR() int {
+	number, _ := strconv.Atoi(os.Getenv(runnerv1.PullRequestEnv))
+	return max(number, 0)
 }
 
 func jobStarter() ship.Starter {

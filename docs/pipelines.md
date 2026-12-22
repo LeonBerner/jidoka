@@ -597,7 +597,7 @@ supports. Steps reach the forge of the job through `jidoka`, with the token of t
 | `jidoka checkout --read <repository> --branch <branch>` | In a linked job of work that a home repository planned, clone the branch of [another linked job of the work](home-repository.md#the-other-linked-jobs-of-the-same-work) whose pull request is open. Print its path and the commit it is at |
 | `jidoka check` | Run the [repository checks](merging.md#repository-checks) and write `checks.json`. It calls no forge |
 | `jidoka push` | Name the [starter of the job](merging.md#who-started-the-job) as co-author on its new commits, check the change against the [push guard](merging.md#push-guard), and push the current branch to `origin`. Save `change.patch` when the guard holds the push or the forge rejects it |
-| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH`, or into the default branch when that is empty, and print its URL. [Pull request body](#pull-request-body) says what it adds. If the branch already has an open pull request, update its title, body and base. `--body-file -` reads the body from stdin. A refusal fails the step with the answer of the forge |
+| `jidoka pr open --title T --body-file F` | Open a ready pull request from the current branch into `$JIDOKA_BASE_BRANCH`, or into the default branch when that is empty, and print its URL. [Pull request body](#pull-request-body) says what it adds. If the branch already has an open pull request into that base, update its title and body. A pull request from the same branch into another base is left as it is, unless it is the one in `$JIDOKA_PR`. `--body-file -` reads the body from stdin. A refusal fails the step with the answer of the forge |
 | `jidoka merge` | Comment the judgment of the merge gate and label the pull request, then give it to the control plane |
 
 `git` works too. The credential helper of the step gives a token only for these repositories, on
@@ -653,6 +653,7 @@ so a factory of your own that calls `gh` keeps working.
 | `JIDOKA_BASE_REF` | `$JIDOKA_BASE_SHA` when it is set, else `origin/<base_branch>` when `base_branch` is set, else `origin/HEAD` |
 | `JIDOKA_BASE_SHA` | The commit that an [eval job](evals.md#try-a-factory-change-on-past-jobs) starts from. Set only on eval jobs. `jidoka checkout` ends the clone there. A checkout script branches from it and fetches nothing later, as the shipped `checkout.sh` does |
 | `JIDOKA_HEAD_SHA` | The head of the pull request that a [merge gate run](merging.md#merge-gate) judges. Set only in that run. A checkout script switches the branch of the job to it, as the shipped `checkout.sh` does |
+| `JIDOKA_PR` | The number of the pull request that the job recorded. Not set while the job has none. `jidoka pr open` and `jidoka merge` keep to that pull request after a person changes its base |
 | `JIDOKA_REPLAY_PR` | The number of the merged pull request of the job that an eval job replays. Set only in the merge gate run of the eval job. `jidoka holdout` fetches its [held-out tests](evals.md#held-out-tests) from it |
 | `JIDOKA_JOB_ID` | The ID of the job |
 | `JIDOKA_ISSUE` | The issue that the job works on, as its pull request names it. See [Issue forms](#issue-forms). `jidoka pr open` reads it |

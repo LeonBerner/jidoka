@@ -40,6 +40,12 @@ func (h *host) AddPull(head string, state forge.PRState, fork bool) int {
 	return pull.Number
 }
 
+func (h *host) AddPullInto(head, base string, state forge.PRState) int {
+	pull := h.server.AddPull(h.app, head, base)
+	h.server.Update(func() { pull.Closed, pull.Merged = state == forge.PRClosed, state == forge.PRMerged })
+	return pull.Number
+}
+
 // Call pull inside Update or Read.
 func (h *host) pull(number int) *fakeforgejo.Pull {
 	return h.app.Pulls[slices.IndexFunc(h.app.Pulls, func(pull *fakeforgejo.Pull) bool { return pull.Number == number })]

@@ -9,7 +9,12 @@ import (
 )
 
 type Step struct {
-	PR         *forge.BranchPR
+	PR *forge.BranchPR
+	// Base is the base of PR. Empty is the default branch.
+	Base string
+	// Others are more pull requests of the repository, which only PRByNumber
+	// reads.
+	Others     []*forge.BranchPR
 	Err        error
 	CreateErr  error
 	AssignErr  error
@@ -35,17 +40,38 @@ func (s *Step) Clone(_ context.Context, repo forge.RepoRef, directory string) er
 	return nil
 }
 
-func (s *Step) BranchPR(_ context.Context, _ forge.RepoRef, branch string) (*forge.BranchPR, error) {
-	if err := s.record("find %s", branch); err != nil {
+func (s *Step) BranchPR(_ context.Context, _ forge.RepoRef, branch, base string) (*forge.BranchPR, error) {
+	call := "find " + branch
+	if base != "" {
+		call += " into " + base
+	}
+	if err := s.record("%s", call); err != nil {
 		return nil, err
 	}
-	if s.PR == nil {
+	// A test that gives PR no head asks about its branch.
+	if s.PR == nil || s.Base != base || s.PR.Head != "" && s.PR.Head != branch {
 		return nil, nil
 	}
-	found := *s.PR
-	found.Comments = slices.Clone(s.PR.Comments)
-	found.Labels = slices.Clone(s.PR.Labels)
-	return &found, nil
+	return copyPR(s.PR), nil
+}
+
+func (s *Step) PRByNumber(_ context.Context, _ forge.RepoRef, number int) (*forge.BranchPR, error) {
+	if err := s.record("read %d", number); err != nil {
+		return nil, err
+	}
+	for _, pr := range append([]*forge.BranchPR{s.PR}, s.Others...) {
+		if pr != nil && pr.Number == number {
+			return copyPR(pr), nil
+		}
+	}
+	return nil, nil
+}
+
+func copyPR(pr *forge.BranchPR) *forge.BranchPR {
+	found := *pr
+	found.Comments = slices.Clone(pr.Comments)
+	found.Labels = slices.Clone(pr.Labels)
+	return &found
 }
 
 func (s *Step) CreatePR(_ context.Context, repo forge.RepoRef, change forge.PRChange) (string, error) {
@@ -61,7 +87,7 @@ func (s *Step) CreatePR(_ context.Context, repo forge.RepoRef, change forge.PRCh
 	number := s.NextNumber
 	s.NextNumber++
 	s.Created = append(s.Created, change)
-	s.PR = &forge.BranchPR{Number: number, URL: s.PRURL(repo, number), State: forge.PROpen}
+	s.PR, s.Base = &forge.BranchPR{Number: number, Head: change.Head, URL: s.PRURL(repo, number), State: forge.PROpen}, change.Base
 	return s.PR.URL, nil
 }
 
@@ -70,6 +96,9 @@ func (s *Step) EditPR(_ context.Context, _ forge.RepoRef, number int, change for
 		return err
 	}
 	s.Edited = append(s.Edited, change)
+	if change.Base != "" && s.PR != nil && s.PR.Number == number {
+		s.Base = change.Base
+	}
 	return nil
 }
 

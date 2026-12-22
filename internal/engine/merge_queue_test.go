@@ -23,7 +23,7 @@ func TestAMergeByTheQueueThatJidokaQueuedIsJidokas(t *testing.T) {
 	}
 
 	pull.PR.State, pull.PR.Queued, pull.PR.MergeSHA = forge.PRMerged, false, "queue-merge"
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		return &forge.PR{Number: 42, Merged: true, MergeSHA: "queue-merge"}, nil
 	}
 	checkPRs(t, e)
@@ -48,7 +48,7 @@ func TestAMergeWhoseAnswerIsLostIsJidokas(t *testing.T) {
 	}
 
 	pull.PR.State, pull.PR.MergeSHA = forge.PRMerged, "merge1"
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		return &forge.PR{Number: 42, Merged: true, MergeSHA: "merge1"}, nil
 	}
 	checkPRs(t, e)

@@ -25,7 +25,7 @@ type githubPRs struct {
 	err   error
 }
 
-func (g *githubPRs) find(_ context.Context, _ forge.RepoRef, _ string) (*forge.PR, error) {
+func (g *githubPRs) find(_ context.Context, _ forge.RepoRef, _, _ string) (*forge.PR, error) {
 	g.calls++
 	if g.err != nil {
 		return nil, g.err
@@ -151,7 +151,7 @@ func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
 func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 	e := newEngine(t)
 	opened := time.Now().UTC().Add(-time.Hour)
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		return &forge.PR{Number: 42, Merged: true, ChangedAt: time.Now().UTC(), OpenedAt: opened}, nil
 	}
 	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(opened)...)

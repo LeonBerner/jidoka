@@ -46,18 +46,30 @@ func (s *Step) Clone(ctx context.Context, repo forge.RepoRef, directory string) 
 	return nil
 }
 
-func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.BranchPR, error) {
-	found, err := s.client.branchPull(ctx, repo, branch)
+func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.BranchPR, error) {
+	found, err := s.client.branchPull(ctx, repo, branch, base)
 	if err != nil || found == nil {
 		return nil, err
 	}
+	return s.branchPR(ctx, repo, *found)
+}
+
+func (s *Step) PRByNumber(ctx context.Context, repo forge.RepoRef, number int) (*forge.BranchPR, error) {
+	found, err := s.client.pull(ctx, repo, number)
+	if err != nil {
+		return nil, unlessNotFound(err)
+	}
+	return s.branchPR(ctx, repo, found)
+}
+
+func (s *Step) branchPR(ctx context.Context, repo forge.RepoRef, found pull) (*forge.BranchPR, error) {
 	// Forgejo sends every comment on an issue in one answer, whatever page
 	// it is asked for.
 	var comments []comment
 	if err := s.client.do(ctx, http.MethodGet, fmt.Sprintf("%s/issues/%d/comments", repoPath(repo), found.Number), nil, nil, &comments); err != nil {
 		return nil, err
 	}
-	pr := &forge.BranchPR{Number: found.Number, URL: found.URL, State: found.state(), HeadSHA: found.Head.SHA}
+	pr := &forge.BranchPR{Number: found.Number, Head: found.head(), URL: found.URL, State: found.state(), HeadSHA: found.Head.SHA}
 	for _, comment := range comments {
 		pr.Comments = append(pr.Comments, forge.PRComment{Body: comment.Body})
 	}
@@ -70,6 +82,7 @@ func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch string) 
 func (s *Step) CreatePR(ctx context.Context, repo forge.RepoRef, change forge.PRChange) (string, error) {
 	base := change.Base
 	if base == "" {
+		// branchPull reads the default branch in the same way.
 		settings, err := s.client.repository(ctx, repo)
 		if err != nil {
 			return "", err

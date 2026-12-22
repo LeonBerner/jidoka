@@ -29,7 +29,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "merge",
 		Short: "Have the control plane merge the job's pull request once its checks pass, inside a step",
-		Long: "Hand the open pull request on $JIDOKA_BRANCH to the control plane, with the verdict in review.json and the " +
+		Long: "Hand the job's open pull request, from $JIDOKA_BRANCH into $JIDOKA_BASE_BRANCH, to the control plane, with the verdict in review.json and the " +
 			"optional merge-gate.json. Then end at once, so the runner does not wait on CI. The control plane merges the pull " +
 			"request when all of these are true:\n" +
 			"  - its project's auto-merge is on\n" +
@@ -56,6 +56,8 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 			return ship.Merge(command.Context(), ship.MergeOptions{
 				Control:       control,
 				Branch:        os.Getenv("JIDOKA_BRANCH"),
+				Base:          os.Getenv("JIDOKA_BASE_BRANCH"),
+				PR:            recordedPR(),
 				AutoMerge:     os.Getenv("JIDOKA_AUTO_MERGE") == "true",
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,

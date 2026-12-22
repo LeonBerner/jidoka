@@ -24,6 +24,9 @@ type Host interface {
 	// AddPull opens a pull request into main. A fork's head is in another
 	// repository.
 	AddPull(head string, state forge.PRState, fork bool) int
+	// AddPullInto opens one more pull request from head, into base. The branch
+	// keeps the pull requests that it has.
+	AddPullInto(head, base string, state forge.PRState) int
 	Discuss(number int, reviews []Review, comments []forge.ReviewComment)
 	SetCommits(number int, commits ...forge.Commit)
 	// FailCheck gives a pull request's head a failed CI job with that log.
@@ -82,6 +85,8 @@ var cases = []struct {
 }{
 	{"CloseClosesThePullRequestAndDeletesItsBranchOnce", closeOnce},
 	{"CloseFailsWhenTheBranchCannotBeDeleted", closeRefused},
+	{"FindPRAndBranchPRFindOnlyThePullRequestIntoTheBase", pullsIntoTwoBases},
+	{"PRByNumberReadsAPullRequestWhateverItsBase", pullByNumber},
 	{"MergeWithNoQueueMergesAndNamesTheMergeCommit", mergeWithNoQueue},
 	{"DeleteBranchDeletesOnlyTheBranchOfAMergedPullRequest", deleteBranch},
 	{"MergeReadsThePullRequestBackWhenTheAnswerIsLost", mergeAnswerLost},
@@ -114,7 +119,7 @@ func closeOnce(t *testing.T, h Host) {
 			t.Fatalf("Close(%d) = %v", number, err)
 		}
 	}
-	if found, err := h.Forge().FindPR(ctx, repo, "jidoka/j_1"); err != nil || found == nil || found.Number != open || !found.Closed || found.Merged {
+	if found, err := h.Forge().FindPR(ctx, repo, "jidoka/j_1", ""); err != nil || found == nil || found.Number != open || !found.Closed || found.Merged {
 		t.Fatalf("FindPR after Close = %+v, %v", found, err)
 	}
 	for number, want := range map[int]forge.PRState{fork: forge.PRClosed, merged: forge.PRMerged} {
@@ -124,6 +129,59 @@ func closeOnce(t *testing.T, h Host) {
 	}
 	if closed, deleted := h.Closed(), h.DeletedBranches(); !slices.Equal(closed, []int{open, fork}) || !slices.Equal(deleted, []string{"jidoka/j_1"}) {
 		t.Fatalf("closed %v and deleted %q; want %d and the fork's %d closed once and only jidoka/j_1 deleted", closed, deleted, open, fork)
+	}
+}
+
+func pullsIntoTwoBases(t *testing.T, h Host) {
+	ctx, repo := t.Context(), h.Repo()
+	const head = "jidoka/j_1"
+	intoMain := h.AddPullInto(head, "main", forge.PROpen)
+	intoRelease := h.AddPullInto(head, "release-2", forge.PROpen)
+	// A newer pull request into another base never comes before the open one.
+	h.AddPullInto(head, "release-2", forge.PRClosed)
+	closed := h.AddPullInto(head, "release-3", forge.PRClosed)
+	// An empty base is the default branch, which is main.
+	for base, want := range map[string]int{"": intoMain, "main": intoMain, "release-2": intoRelease, "release-3": closed} {
+		found, err := h.Forge().FindPR(ctx, repo, head, base)
+		if err != nil || found == nil || found.Number != want || found.Head != head || found.Closed != (want == closed) {
+			t.Errorf("FindPR into %q = %+v, %v; want #%d", base, found, err, want)
+		}
+		forStep, err := h.Step().BranchPR(ctx, repo, head, base)
+		if err != nil || forStep == nil || forStep.Number != want || forStep.Head != head {
+			t.Errorf("BranchPR into %q = %+v, %v; want #%d", base, forStep, err, want)
+		}
+	}
+	if found, err := h.Forge().FindPR(ctx, repo, head, "develop"); err != nil || found != nil {
+		t.Errorf("FindPR into a base with no pull request = %+v, %v", found, err)
+	}
+	if found, err := h.Step().BranchPR(ctx, repo, head, "develop"); err != nil || found != nil {
+		t.Errorf("BranchPR into a base with no pull request = %+v, %v", found, err)
+	}
+}
+
+func pullByNumber(t *testing.T, h Host) {
+	ctx, repo := t.Context(), h.Repo()
+	const head = "jidoka/j_1"
+	h.AddPullInto(head, "main", forge.PROpen)
+	moved := h.AddPullInto(head, "release-2", forge.PRClosed)
+	fork := h.AddPull("feature", forge.PROpen, true)
+	// Anyone can name a branch of a fork as a branch here, so a fork's pull
+	// request has no head.
+	for number, want := range map[int]string{moved: head, fork: ""} {
+		found, err := h.Forge().PRByNumber(ctx, repo, number)
+		if err != nil || found == nil || found.Number != number || found.Head != want || found.Closed != (number == moved) || found.Merged {
+			t.Errorf("Forge.PRByNumber(%d) = %+v, %v; want the head %q", number, found, err, want)
+		}
+		forStep, err := h.Step().PRByNumber(ctx, repo, number)
+		if err != nil || forStep == nil || forStep.Number != number || forStep.Head != want || (forStep.State == forge.PRClosed) != (number == moved) {
+			t.Errorf("Step.PRByNumber(%d) = %+v, %v; want the head %q", number, forStep, err, want)
+		}
+	}
+	if found, err := h.Forge().PRByNumber(ctx, repo, 999); err != nil || found != nil {
+		t.Errorf("Forge.PRByNumber of no pull request = %+v, %v", found, err)
+	}
+	if found, err := h.Step().PRByNumber(ctx, repo, 999); err != nil || found != nil {
+		t.Errorf("Step.PRByNumber of no pull request = %+v, %v", found, err)
 	}
 }
 

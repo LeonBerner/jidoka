@@ -10,9 +10,13 @@ import (
 )
 
 type Forge interface {
-	// FindPR returns the pull request for a branch: the open one, or
-	// otherwise the newest. It is nil when the branch has none.
-	FindPR(ctx context.Context, repo RepoRef, branch string) (*PR, error)
+	// FindPR returns the pull request from a branch into base: the open one,
+	// or otherwise the newest. An empty base is the default branch of the
+	// repository. A pull request from the same branch into another base is
+	// never found. It is nil when there is none.
+	FindPR(ctx context.Context, repo RepoRef, branch, base string) (*PR, error)
+	// PRByNumber reads a pull request as FindPR gives it, whatever its base.
+	PRByNumber(ctx context.Context, repo RepoRef, number int) (*PR, error)
 	PullRequest(ctx context.Context, repo RepoRef, number int) (PullRequest, error)
 	Checks(ctx context.Context, repo RepoRef, number int) ([]Check, error)
 	// CheckOutput reads what a check of a pull request's head printed, named
@@ -182,6 +186,10 @@ const (
 
 type PR struct {
 	Number int
+	// Head is the branch that the pull request merges from. It is empty for
+	// the pull request of a fork, because anyone can give a branch of a fork
+	// the name of a branch here.
+	Head string
 	// Closed means closed without merging.
 	Closed    bool
 	Merged    bool

@@ -155,6 +155,13 @@ events.
 
 ### Pull requests and merges
 
+- `lookUpPR` finds the pull request of a job by its branch and its base. A pull request from the
+  same branch into another base is never the job's
+  (`TestAPullRequestIntoAnotherBaseIsNeverTheJobs`).
+- The pull request that the job recorded stays the job's after a person changes its base, while
+  its head is the job's branch. An open pull request into the job's base comes before a recorded
+  one that is not open (`pull_lookup_test.go`). `ship` goes by the same rule in a step, with the
+  number in `RunRequest.PullRequest`.
 - `actOnComments` runs before `lookAt` in the same look. An error, or a comment that still waits,
   ends the look. Checks that pass therefore never merge past a request for changes
   (`comments_test.go`).

@@ -24,12 +24,25 @@ func (s *Step) Clone(ctx context.Context, repo forge.RepoRef, directory string) 
 	return stepFailure(s.client.Clone(ctx, repo.Path(), directory))
 }
 
-func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.BranchPR, error) {
-	found, err := s.client.BranchPR(ctx, repo.Path(), branch)
+// BranchPR finds the pull request as Forge.FindPR does. A step and the
+// control plane therefore never take two pull requests for the one of a job.
+func (s *Step) BranchPR(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.BranchPR, error) {
+	found, err := s.client.FindPR(ctx, repo.Path(), branch, base)
+	if err != nil || found == nil {
+		return nil, stepFailure(err)
+	}
+	return s.PRByNumber(ctx, repo, found.Number)
+}
+
+func (s *Step) PRByNumber(ctx context.Context, repo forge.RepoRef, number int) (*forge.BranchPR, error) {
+	found, err := s.client.BranchPR(ctx, repo.Path(), number)
 	if err != nil || found == nil {
 		return nil, stepFailure(err)
 	}
 	pr := &forge.BranchPR{Number: found.Number, URL: found.URL, State: prState(found.State), HeadSHA: found.HeadRefOid}
+	if !found.IsCrossRepository {
+		pr.Head = found.HeadRefName
+	}
 	for _, comment := range found.Comments {
 		pr.Comments = append(pr.Comments, forge.PRComment{Body: comment.Body, Hidden: comment.IsMinimized})
 	}

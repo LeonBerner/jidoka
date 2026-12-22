@@ -154,7 +154,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 				},
 			},
 		}}
-		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 			return &forge.PR{Number: 7}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
@@ -244,7 +244,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 				},
 			},
 		}}
-		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 			return &forge.PR{Number: 9}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)

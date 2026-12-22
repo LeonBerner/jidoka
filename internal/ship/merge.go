@@ -24,8 +24,12 @@ type MergeOptions struct {
 	// Handoff is where the step hands the pull request to the runner, which
 	// passes it to the control plane: the descriptor runnerv1.HandoffFDEnv
 	// names.
-	Handoff   io.Writer
-	Branch    string
+	Handoff io.Writer
+	Branch  string
+	// Base is the base branch of the job. Empty is the default branch.
+	Base string
+	// PR is the number of the pull request that the job recorded, or 0.
+	PR        int
 	AutoMerge bool
 	// WithoutReview merges with no review.json, for pipelines with no review
 	// step. Otherwise a missing review leaves the pull request open.
@@ -49,7 +53,7 @@ func Merge(ctx context.Context, options MergeOptions) error {
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
-	pr, err := options.Forge.BranchPR(ctx, options.Repo, options.Branch)
+	pr, err := jobPR(ctx, options.Forge, options.Repo, options.Branch, options.Base, options.PR)
 	if err != nil {
 		return fmt.Errorf("find the pull request: %w", err)
 	}

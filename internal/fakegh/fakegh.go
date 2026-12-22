@@ -31,6 +31,31 @@ show() { if [ -f "$1" ]; then cat "$1"; else echo "$2"; fi; }
 json_text() {
   { cat; printf x; } | sed 's/\\/\\\\/g; s/"/\\"/g' | awk 'BEGIN { ORS = "" } { text = text (NR > 1 ? "\\n" : "") $0 } END { sub(/x$/, "", text); print "\"" text "\"" }'
 }
+# entries prints each pull request of a list on a line of its own.
+entries() {
+  [ -f "$1" ] || return 0
+  sed 's/^\[//; s/\]$//; s/},{/}\
+{/g' "$1"
+}
+# into prints the entries that it reads which merge into the base $1, as a
+# list. An entry with no baseRefName merges into main.
+into() {
+  awk -v base="$1" 'BEGIN { printf "[" }
+    length($0) && (index($0, "\"baseRefName\":\"" base "\"") || (base == "main" && !index($0, "\"baseRefName\""))) { printf "%%s%%s", sep, $0; sep = "," }
+    END { print "]" }'
+}
+# rebase gives the pull request $1 the base $2 in every list.
+rebase() {
+  for list in "$dir"/prlist-*; do
+    [ -f "$list" ] || continue
+    grep -q "\"number\":$1," "$list" || continue
+    entries "$list" | sed "/\"number\":$1,/{
+s/,\"baseRefName\":\"[^\"]*\"//
+s/\"baseRefName\":\"[^\"]*\",//
+s|}\$|,\"baseRefName\":\"$2\"}|
+}" | awk 'BEGIN { printf "[" } length($0) { printf "%%s%%s", sep, $0; sep = "," } END { print "]" }' > "$list.new" && mv "$list.new" "$list"
+  done
+}
 case "$1 $2" in
 "repo clone")
   # gh repo clone REPO DIR -- GIT-FLAGS clones the remote the test set.
@@ -50,7 +75,13 @@ case "$1 $2" in
     file=$(grep -l "\"number\":$3," "$dir"/prlist-* 2>/dev/null | head -n 1)
     number=; [ -n "$file" ] && number=$3;;
   esac
-  if [ -z "$number" ]; then echo "no pull requests found for branch \"$3\"" >&2; exit 1; fi
+  if [ -z "$number" ]; then
+    case "$3" in
+    *[!0-9]*) echo "no pull requests found for branch \"$3\"" >&2;;
+    *) echo "GraphQL: Could not resolve to a PullRequest with the number of $3. (repository.pullRequest)" >&2;;
+    esac
+    exit 1
+  fi
   # The head is the branch's tip on the test's remote, as on GitHub.
   head=
   if [ -n "$branch" ] && [ -f "$dir/remote" ]; then
@@ -62,36 +93,45 @@ case "$1 $2" in
   *"--json reviewDecision"*)
     printf '{"reviewDecision":"%%s"}\n' "$(cat "$dir/review-decision" 2>/dev/null)";;
   *--json*)
-    state=$(sed -n 's/.*"number":'"$number"',"state":"\([A-Z]*\)".*/\1/p' "$file")
     # GitHub reads a pull request into a branch with a merge queue as blocked.
     status=CLEAN; if [ -f "$dir/merge-queue" ]; then status=BLOCKED; fi
-    merge_sha=$(sed -n 's/.*"mergeCommit":{"oid":"\([^"]*\)"}.*/\1/p' "$file")
-    if [ "$state" = MERGED ] && [ -n "$merge_sha" ]; then
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"%%s","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":{"oid":"%%s"}}\n' "$number" "$number" "$state" "$status" "$branch" "$fork" "$head" "$merge_sha"
-    else
-      printf '{"number":%%s,"url":"https://github.com/owner/repo/pull/%%s","state":"%%s","mergeStateStatus":"%%s","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":null}\n' "$number" "$number" "$state" "$status" "$branch" "$fork" "$head"
-    fi;;
+    # What the list holds of the pull request comes last, so it wins.
+    entry=$(entries "$file" | grep "\"number\":$number," | head -n 1 | sed 's/^{//; s/}$//')
+    printf '{"url":"https://github.com/owner/repo/pull/%%s","mergeStateStatus":"%%s","baseRefName":"main","headRefName":"%%s","isCrossRepository":%%s,"headRefOid":"%%s","mergeCommit":null,%%s}\n' "$number" "$status" "$branch" "$fork" "$head" "$entry";;
   *) echo "https://github.com/owner/repo/pull/$number";;
   esac
   exit 0;;
 "pr list")
   head=
-  while [ $# -gt 0 ]; do if [ "$1" = --head ]; then head=$2; fi; shift; done
-  show "$dir/prlist-$(printf %%s "$head" | tr / _)" '[]'
+  base=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    --head) head=$2;;
+    --base) base=$2;;
+    esac
+    shift
+  done
+  file="$dir/prlist-$(printf %%s "$head" | tr / _)"
+  if [ -z "$base" ]; then show "$file" '[]'; else entries "$file" | into "$base"; fi
   exit 0;;
 "pr create")
   number=$(cat "$dir/next-pr")
   echo $((number + 1)) > "$dir/next-pr"
   branch=$(git branch --show-current)
+  base=main
   while [ $# -gt 0 ]; do
     case "$1" in
     --head) branch=$2;;
+    --base) base=$2;;
     --title) printf '%%s\n' "$2" > "$dir/pr-title-$number";;
     --body-file) if [ "$2" = - ]; then cat > "$dir/pr-body-$number"; else cp "$2" "$dir/pr-body-$number"; fi;;
     esac
     shift
   done
-  printf '[{"number":%%s,"state":"OPEN","isCrossRepository":false}]' "$number" > "$dir/prlist-$(printf %%s "$branch" | tr / _)"
+  # The branch keeps the pull requests that it has, into this base and others.
+  list="$dir/prlist-$(printf %%s "$branch" | tr / _)"
+  { entries "$list"; printf '{"number":%%s,"state":"OPEN","isCrossRepository":false,"baseRefName":"%%s"}\n' "$number" "$base"; } |
+    awk 'BEGIN { printf "[" } length($0) { printf "%%s%%s", sep, $0; sep = "," } END { print "]" }' > "$list.new" && mv "$list.new" "$list"
   printf '%%s' "$branch" > "$dir/pr-branch-$number"
   # GitHub keeps the head as refs/pull/N/head, after the branch is gone too.
   if [ -f "$dir/remote" ]; then git -C "$(cat "$dir/remote")" update-ref "refs/pull/$number/head" "refs/heads/$branch" 2>/dev/null || true; fi
@@ -103,7 +143,7 @@ case "$1 $2" in
     case "$1" in
     --title) printf '%%s\n' "$2" > "$dir/pr-title-$number";;
     --body-file) if [ "$2" = - ]; then cat > "$dir/pr-body-$number"; else cp "$2" "$dir/pr-body-$number"; fi;;
-    --base) printf '%%s' "$2" > "$dir/pr-base-$number";;
+    --base) printf '%%s' "$2" > "$dir/pr-base-$number"; rebase "$number" "$2";;
     esac
     shift
   done
@@ -508,6 +548,21 @@ func (g *GitHub) SetBranchPR(branch string, number int, state string, fork bool)
 	if fork {
 		g.writeText("pr-fork-"+strconv.Itoa(number), "")
 	}
+}
+
+// AddBranchPR adds a pull request from a branch into base to those that the
+// branch has. SetBranchPR sets the only one, into main.
+func (g *GitHub) AddBranchPR(branch, base string, number int, state string) {
+	g.t.Helper()
+	name := "prlist-" + strings.ReplaceAll(branch, "/", "_")
+	var list []map[string]any
+	if body, err := os.ReadFile(filepath.Join(g.dir, name)); err == nil {
+		if err := json.Unmarshal(body, &list); err != nil {
+			g.t.Fatal(err)
+		}
+	}
+	g.write(name, append(list, map[string]any{"number": number, "state": state, "isCrossRepository": false, "baseRefName": base}))
+	g.writeText("pr-branch-"+strconv.Itoa(number), branch)
 }
 
 func (g *GitHub) SetBranchPRs(branch string, list []map[string]any) {

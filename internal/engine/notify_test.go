@@ -156,7 +156,7 @@ func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
 			spy := newWebhookSpy(t, http.StatusOK)
 			e := newEngine(t)
 			e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com/"
-			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return tc.pr, nil }
+			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) { return tc.pr, nil }
 
 			job := newPrivateJob(t, e, "Fix flaky test")
 			run := assignRun(t, e)
@@ -194,7 +194,7 @@ func TestWebhookTextEscapesSlackControlCharacters(t *testing.T) {
 	spy := newWebhookSpy(t, http.StatusOK)
 	e := newEngine(t)
 	e.NotifyWebhook = spy.server.URL
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return nil, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) { return nil, nil }
 
 	title := "<!channel> fix <https://example.com|docs> & ship"
 	newPrivateJob(t, e, title)
@@ -222,7 +222,9 @@ func TestWebhookOmitsLinkWithoutPublicURL(t *testing.T) {
 	spy := newWebhookSpy(t, http.StatusOK)
 	e := newEngine(t)
 	e.NotifyWebhook, e.PublicURL = spy.server.URL, ""
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+		return &forge.PR{Number: 42}, nil
+	}
 
 	job := newPrivateJob(t, e, "Add webhook")
 	run := assignRun(t, e)
@@ -262,7 +264,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
-		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 			return &forge.PR{Number: 42, Merged: true}, nil
 		}
 		newPrivateJob(t, e, "Merged directly")
@@ -307,7 +309,9 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
-		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 42}, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+			return &forge.PR{Number: 42}, nil
+		}
 		job := newPrivateJob(t, e, "Follow-up arrived")
 		run := assignRun(t, e)
 		if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "One more thing"}}); err != nil {
@@ -500,7 +504,9 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 		var log bytes.Buffer
 		e := newEngine(t)
 		e.NotifyWebhook, e.Log = webhookURL, &log
-		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 9}, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+			return &forge.PR{Number: 9}, nil
+		}
 		job := newPrivateJob(t, e, "Unreachable webhook")
 		run := assignRun(t, e)
 		complete(t, e, run.RunID, succeed(runnerv1.OutcomePRReady, "Opened"))
@@ -583,7 +589,9 @@ func webhookRow(t *testing.T, e *Engine, jobID string) jobstore.Delivery {
 
 func TestWithoutAWebhookTheRowIsDeliveredAsANoOp(t *testing.T) {
 	e := newEngine(t)
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 12}, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+		return &forge.PR{Number: 12}, nil
+	}
 
 	prJob := newPrivateJob(t, e, "PR without webhook")
 	run := assignRun(t, e)
