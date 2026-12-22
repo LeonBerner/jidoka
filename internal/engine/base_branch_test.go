@@ -48,7 +48,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 				PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: tc.mergeState, HeadSHA: "sha1"},
 				Checks: tc.checks,
 			}
-			fakeForge(e).FindPRFunc = func(_ context.Context, _ forge.RepoRef, _ string) (*forge.PR, error) {
+			fakeForge(e).FindPRFunc = func(_ context.Context, _ forge.RepoRef, _, _ string) (*forge.PR, error) {
 				return &forge.PR{Number: 42}, nil
 			}
 			fakeForge(e).SetPull("owner/repo", pull)
@@ -68,8 +68,13 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			}
 			completion := succeed(runnerv1.OutcomeNoChange, "Opened PR")
 			completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
-			if gate := handOver(t, e, firstRun, completion); gate.BaseBranch != "release/1.2" {
+			gate := handOver(t, e, firstRun, completion)
+			if gate.BaseBranch != "release/1.2" {
 				t.Fatalf("the merge gate run's BaseBranch = %q, want release/1.2", gate.BaseBranch)
+			}
+			// Only a run after the job recorded its pull request gets the number.
+			if firstRun.PullRequest != 0 || gate.PullRequest != 42 {
+				t.Fatalf("the runs got pull requests #%d and #%d, want none and #42", firstRun.PullRequest, gate.PullRequest)
 			}
 
 			pull.UpdateErr = tc.updateErr

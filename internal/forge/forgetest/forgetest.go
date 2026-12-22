@@ -45,7 +45,8 @@ type Comment struct {
 }
 
 type Forge struct {
-	FindPRFunc       func(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error)
+	FindPRFunc       func(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.PR, error)
+	PRByNumberFunc   func(ctx context.Context, repo forge.RepoRef, number int) (*forge.PR, error)
 	ReviewsFunc      func(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error)
 	PullCommitsErr   error
 	CommentFunc      func(ctx context.Context, repo forge.RepoRef, number int, body string) error
@@ -109,15 +110,26 @@ func numbered(repo forge.RepoRef, number int) string {
 	return repo.String() + "#" + strconv.Itoa(number)
 }
 
-func (f *Forge) SetPR(repo, branch string, pr *forge.PR) {
+// SetPR sets the pull request from a branch into the default branch.
+func (f *Forge) SetPR(repo, branch string, pr *forge.PR) { f.SetPRInto(repo, branch, "", pr) }
+
+// SetPRInto sets the pull request from a branch into base. The default branch
+// has no name here, so a test gives the base that its job has.
+func (f *Forge) SetPRInto(repo, branch, base string, pr *forge.PR) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	key := ref(repo).String() + " " + branch
+	key := prKey(ref(repo), branch, base)
 	if pr == nil {
 		delete(f.prs, key)
 		return
 	}
-	f.prs[key] = *pr
+	set := *pr
+	set.Head = branch
+	f.prs[key] = set
+}
+
+func prKey(repo forge.RepoRef, branch, base string) string {
+	return repo.String() + " " + branch + " " + base
 }
 
 func (f *Forge) SetPull(repo string, pull *Pull) {
@@ -172,17 +184,33 @@ func notFound(what string) error {
 	return forge.Classify(forge.NotFound, fmt.Errorf("%s not found", what))
 }
 
-func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
+func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.PR, error) {
 	if f.FindPRFunc != nil {
-		return f.FindPRFunc(ctx, repo, branch)
+		return f.FindPRFunc(ctx, repo, branch, base)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	pr, ok := f.prs[repo.String()+" "+branch]
+	pr, ok := f.prs[prKey(repo, branch, base)]
 	if !ok {
 		return nil, nil
 	}
 	return &pr, nil
+}
+
+// PRByNumber reads only what SetPR and SetPRInto set, and never asks
+// FindPRFunc.
+func (f *Forge) PRByNumber(ctx context.Context, repo forge.RepoRef, number int) (*forge.PR, error) {
+	if f.PRByNumberFunc != nil {
+		return f.PRByNumberFunc(ctx, repo, number)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for key, pr := range f.prs {
+		if pr.Number == number && strings.HasPrefix(key, repo.String()+" ") {
+			return &pr, nil
+		}
+	}
+	return nil, nil
 }
 
 func (f *Forge) pull(repo forge.RepoRef, number int) (*Pull, error) {
@@ -306,8 +334,8 @@ func (f *Forge) Close(_ context.Context, repo forge.RepoRef, number int) error {
 		}
 		pr.Closed = true
 		f.prs[key] = pr
-		if !slices.Contains(f.deleted, key) {
-			f.deleted = append(f.deleted, key)
+		if branch := repo.String() + " " + pr.Head; !slices.Contains(f.deleted, branch) {
+			f.deleted = append(f.deleted, branch)
 		}
 	}
 	if !found {

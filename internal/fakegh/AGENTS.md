@@ -18,6 +18,9 @@ The fakegh module is a fake `gh` command for tests.
 - **Pull request refs.** When a call opens or merges a pull request, the fake points
   `refs/pull/<n>/head` in the remote at the pull request's branch. GitHub keeps that ref after
   someone deletes the branch, and so does the fake.
+- **Bases.** A branch keeps a list of its pull requests. `AddBranchPR` and `pr create` add one
+  with its base, and `pr edit --base` moves one. `pr list --base` answers only the pull requests
+  into that base. A pull request with no base in the list merges into `main`.
 - **Labels.** An issue keeps the labels that calls add and remove, and `Labels` reads them. The
   repository keeps the labels that calls create on it, and `RepoLabels` reads them. As GitHub
   does, the fake answers HTTP 422 to a second label with the same name. It also answers 422 to a

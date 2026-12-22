@@ -260,7 +260,7 @@ func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
-			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 				if err := stop(e, job.ID); err != nil {
 					t.Fatal(err)
 				}
@@ -276,7 +276,9 @@ func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
 
 func TestALookAfterANewPullRequestResultIsKept(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 43}, nil }
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+		return &forge.PR{Number: 43}, nil
+	}
 	pull.PR.Number, pull.PR.MergeState = 43, forge.MergeBehind
 	fakeForge(e).SetPull("owner/repo", pull)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}

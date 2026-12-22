@@ -323,10 +323,20 @@ func (p pull) state() forge.PRState {
 
 func (p pull) fromFork() bool { return p.Head.RepoID != p.Base.RepoID }
 
-// Forgejo after v15 filters by head. An older one sends every pull request, so
-// branchPull checks each one too.
-func (c *client) branchPull(ctx context.Context, repo forge.RepoRef, name string) (*pull, error) {
-	mine := func(p pull) bool { return p.Head.Ref == name && !p.fromFork() }
+// branchPull finds the pull request from a branch into base. An empty base is
+// the default branch, which is where CreatePR opens a pull request with no
+// base. Forgejo after v15 filters by head. An older one sends every pull
+// request, so branchPull checks each one too. It checks the base itself on
+// every version.
+func (c *client) branchPull(ctx context.Context, repo forge.RepoRef, name, base string) (*pull, error) {
+	if base == "" {
+		settings, err := c.repository(ctx, repo)
+		if err != nil {
+			return nil, err
+		}
+		base = settings.DefaultBranch
+	}
+	mine := func(p pull) bool { return p.Head.Ref == name && p.Base.Ref == base && !p.fromFork() }
 	for _, state := range []string{"open", "closed"} {
 		query := url.Values{"state": {state}, "head": {name}, "sort": {"recentupdate"}}
 		// Open pull requests are few, so all are read. Closed ones can be

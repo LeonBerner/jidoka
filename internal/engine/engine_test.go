@@ -420,7 +420,7 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		{&forge.PR{Number: 42, Closed: true}, "no_change: Done"},
 	} {
 		e := newEngine(t)
-		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return test.pr, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) { return test.pr, nil }
 		job := newJob(t, e, jobstore.NewJob{})
 		request := assignRun(t, e)
 		complete(t, e, request.RunID, succeed("no_change", "Done"))
@@ -469,7 +469,7 @@ func TestReportRows(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
-			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return test.pr, nil }
+			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) { return test.pr, nil }
 			job := newJob(t, e, jobstore.NewJob{})
 			request := assignRun(t, e)
 			complete(t, e, request.RunID, test.completion)
@@ -559,7 +559,7 @@ func TestPRLookupFailureLeavesRunActiveSoRunnerRetries(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
 	failures := 1
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		if failures > 0 {
 			failures--
 			return nil, errors.New("github is down")
@@ -601,7 +601,9 @@ func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 	for _, outcome := range []string{"pr_ready", "no_change", "failed"} {
 		e := newEngine(t)
-		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) { return &forge.PR{Number: 1}, nil }
+		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+			return &forge.PR{Number: 1}, nil
+		}
 		job := newJob(t, e, jobstore.NewJob{})
 		request := assignRun(t, e)
 		complete(t, e, request.RunID, succeed(outcome, "Summary"))

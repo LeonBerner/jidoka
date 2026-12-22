@@ -58,7 +58,7 @@ func TestAMergeOnTheForgeSettlesTheMergeGatesVerdict(t *testing.T) {
 			fake.SetCommits("owner/repo", 42, commits...)
 			fake.PullCommitsErr = test.readErr
 			mergedAt := listed.MergeGateAt.Add(time.Hour)
-			fake.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+			fake.FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 				return &forge.PR{Number: 42, Merged: true, ChangedAt: mergedAt}, nil
 			}
 			if err := e.checkPR(t.Context(), listed); err != nil {

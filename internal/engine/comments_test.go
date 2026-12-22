@@ -48,7 +48,7 @@ func newReviewed(t *testing.T) *reviewed {
 		}
 		return ship.Writer{}, r.unsure
 	}
-	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		return &forge.PR{Number: 42, UpdatedAt: r.updated}, nil
 	}
 	return r

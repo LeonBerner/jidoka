@@ -25,6 +25,26 @@ func (c *Client) Public(ctx context.Context, repository string) (bool, error) {
 	return found.Private != nil && !*found.Private, nil
 }
 
+// defaultBranch is the branch that gh opens a pull request into when it is
+// given no base.
+func (c *Client) defaultBranch(ctx context.Context, repository string) (string, error) {
+	const operation = "read repository"
+	output, err := c.run(ctx, repository, operation, nil, "api", "--method", "GET", "repos/"+repository)
+	if err != nil {
+		return "", err
+	}
+	var found struct {
+		DefaultBranch string `json:"default_branch"`
+	}
+	if err := decode(operation, output, &found); err != nil {
+		return "", err
+	}
+	if found.DefaultBranch == "" {
+		return "", &Error{Kind: ErrorMalformed, Operation: operation, Detail: "no default branch"}
+	}
+	return found.DefaultBranch, nil
+}
+
 type Access struct {
 	DefaultBranch string
 	// Private is set for an internal repository too.

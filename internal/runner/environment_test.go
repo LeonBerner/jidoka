@@ -170,6 +170,24 @@ func TestAStepGetsTheIssueItsWorkIsPartOfAndItsParentJob(t *testing.T) {
 	}
 }
 
+func TestAStepGetsThePullRequestOfItsJobOnlyWhenTheJobRecordedOne(t *testing.T) {
+	for number, want := range map[int]string{42: "JIDOKA_PR=42", 0: ""} {
+		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", PullRequest: number}, Home: t.TempDir()}, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		for _, entry := range environment {
+			if strings.HasPrefix(entry, "JIDOKA_PR=") {
+				got = entry
+			}
+		}
+		if got != want {
+			t.Fatalf("pull request %d gives %q, want %q", number, got, want)
+		}
+	}
+}
+
 func TestAStepGetsThePullRequestItsEvalJobReplaysOnlyWhenItsRunHasOne(t *testing.T) {
 	for number, want := range map[int]string{7: "JIDOKA_REPLAY_PR=7", 0: ""} {
 		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", ReplayPR: number}, Home: t.TempDir()}, t.TempDir())

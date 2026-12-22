@@ -382,7 +382,9 @@ func (c *Client) Assign(ctx context.Context, repository string, number int, logi
 }
 
 type PRRef struct {
-	Number    int
+	Number int
+	// Head is empty for the pull request of a fork.
+	Head      string
 	State     string
 	MergedAt  time.Time
 	ClosedAt  time.Time
@@ -391,28 +393,61 @@ type PRRef struct {
 	MergeSHA  string
 }
 
-// PRs from forks are ignored, because anyone can name a fork's branch the same
+const prRefFields = "number,state,headRefName,isCrossRepository,mergedAt,closedAt,createdAt,updatedAt,mergeCommit"
+
+type prCandidate struct {
+	Number            int        `json:"number"`
+	State             string     `json:"state"`
+	HeadRefName       string     `json:"headRefName"`
+	IsCrossRepository bool       `json:"isCrossRepository"`
+	MergedAt          *time.Time `json:"mergedAt"`
+	ClosedAt          *time.Time `json:"closedAt"`
+	CreatedAt         *time.Time `json:"createdAt"`
+	UpdatedAt         time.Time  `json:"updatedAt"`
+	MergeCommit       *struct {
+		OID string `json:"oid"`
+	} `json:"mergeCommit"`
+}
+
+func (p prCandidate) reference() *PRRef {
+	reference := &PRRef{Number: p.Number, State: p.State, UpdatedAt: p.UpdatedAt}
+	if !p.IsCrossRepository {
+		reference.Head = p.HeadRefName
+	}
+	if p.MergedAt != nil {
+		reference.MergedAt = *p.MergedAt
+	}
+	if p.ClosedAt != nil {
+		reference.ClosedAt = *p.ClosedAt
+	}
+	if p.CreatedAt != nil {
+		reference.CreatedAt = *p.CreatedAt
+	}
+	if reference.State == StateMerged && p.MergeCommit != nil {
+		reference.MergeSHA = strings.TrimSpace(p.MergeCommit.OID)
+	}
+	return reference
+}
+
+// FindPR finds the pull request from branch into base. An empty base is the
+// default branch, which is where gh opens a pull request with no base. PRs
+// from forks are ignored, because anyone can name a fork's branch the same
 // way.
-func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef, error) {
+func (c *Client) FindPR(ctx context.Context, repository, branch, base string) (*PRRef, error) {
 	if err := validRepository(repository); err != nil {
 		return nil, err
 	}
-	output, err := c.run(ctx, repository, "find PR", nil, "pr", "list", "--repo", repository, "--head", branch, "--state", "all", "--limit", "100", "--json", "number,state,isCrossRepository,mergedAt,closedAt,createdAt,updatedAt,mergeCommit")
+	if base == "" {
+		var err error
+		if base, err = c.defaultBranch(ctx, repository); err != nil {
+			return nil, err
+		}
+	}
+	output, err := c.run(ctx, repository, "find PR", nil, "pr", "list", "--repo", repository, "--head", branch, "--base", base, "--state", "all", "--limit", "100", "--json", prRefFields)
 	if err != nil {
 		return nil, err
 	}
-	var candidates []struct {
-		Number            int        `json:"number"`
-		State             string     `json:"state"`
-		IsCrossRepository bool       `json:"isCrossRepository"`
-		MergedAt          *time.Time `json:"mergedAt"`
-		ClosedAt          *time.Time `json:"closedAt"`
-		CreatedAt         *time.Time `json:"createdAt"`
-		UpdatedAt         time.Time  `json:"updatedAt"`
-		MergeCommit       *struct {
-			OID string `json:"oid"`
-		} `json:"mergeCommit"`
-	}
+	var candidates []prCandidate
 	if err := decode("find PR", output, &candidates); err != nil {
 		return nil, err
 	}
@@ -421,19 +456,8 @@ func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef,
 		if candidate.IsCrossRepository {
 			continue
 		}
-		reference := &PRRef{Number: candidate.Number, State: candidate.State, UpdatedAt: candidate.UpdatedAt}
-		if candidate.MergedAt != nil {
-			reference.MergedAt = *candidate.MergedAt
-		}
-		if candidate.ClosedAt != nil {
-			reference.ClosedAt = *candidate.ClosedAt
-		}
-		if candidate.CreatedAt != nil {
-			reference.CreatedAt = *candidate.CreatedAt
-		}
-		if reference.State == StateMerged && candidate.MergeCommit != nil {
-			reference.MergeSHA = strings.TrimSpace(candidate.MergeCommit.OID)
-		}
+		reference := candidate.reference()
+		reference.Head = branch
 		if reference.State == StateOpen {
 			return reference, nil
 		}
@@ -442,6 +466,31 @@ func (c *Client) FindPR(ctx context.Context, repository, branch string) (*PRRef,
 		}
 	}
 	return found, nil
+}
+
+// PRByNumber is nil when the repository has no pull request with that number.
+func (c *Client) PRByNumber(ctx context.Context, repository string, number int) (*PRRef, error) {
+	var found prCandidate
+	if ok, err := c.viewPR(ctx, repository, number, prRefFields, &found); !ok {
+		return nil, err
+	}
+	return found.reference(), nil
+}
+
+func (c *Client) viewPR(ctx context.Context, repository string, number int, fields string, into any) (bool, error) {
+	const operation = "read pull request"
+	if err := validRepository(repository); err != nil {
+		return false, err
+	}
+	output, err := c.run(ctx, repository, operation, nil, "pr", "view", strconv.Itoa(number), "--repo", repository, "--json", fields)
+	var failure *Error
+	if errors.As(err, &failure) && strings.Contains(failure.Detail, "Could not resolve to a PullRequest") {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, decode(operation, output, into)
 }
 
 type PullRequest struct {
@@ -786,11 +835,13 @@ func (c *Client) Clone(ctx context.Context, repository, directory string) error 
 }
 
 type BranchPR struct {
-	Number     int    `json:"number"`
-	URL        string `json:"url"`
-	State      string `json:"state"`
-	HeadRefOid string `json:"headRefOid"`
-	Comments   []struct {
+	Number            int    `json:"number"`
+	URL               string `json:"url"`
+	State             string `json:"state"`
+	HeadRefOid        string `json:"headRefOid"`
+	HeadRefName       string `json:"headRefName"`
+	IsCrossRepository bool   `json:"isCrossRepository"`
+	Comments          []struct {
 		Body        string `json:"body"`
 		IsMinimized bool   `json:"isMinimized"`
 	} `json:"comments"`
@@ -799,20 +850,11 @@ type BranchPR struct {
 	} `json:"labels"`
 }
 
-func (c *Client) BranchPR(ctx context.Context, repository, branch string) (*BranchPR, error) {
-	if err := validRepository(repository); err != nil {
-		return nil, err
-	}
-	output, err := c.run(ctx, repository, "read branch pull request", nil, "pr", "view", branch, "--repo", repository, "--json", "number,url,state,headRefOid,comments,labels")
-	var failure *Error
-	if errors.As(err, &failure) && strings.Contains(failure.Detail, "no pull requests found") {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
+// BranchPR reads a pull request for a step. It is nil when the repository has
+// no pull request with that number.
+func (c *Client) BranchPR(ctx context.Context, repository string, number int) (*BranchPR, error) {
 	var pr BranchPR
-	if err := decode("read branch pull request", output, &pr); err != nil {
+	if ok, err := c.viewPR(ctx, repository, number, "number,url,state,headRefOid,headRefName,isCrossRepository,comments,labels", &pr); !ok {
 		return nil, err
 	}
 	return &pr, nil

@@ -62,6 +62,17 @@ request can merge.
   - a change to migrations
   - newly skipped tests
 
+### The pull request of a job
+
+- `OpenPR` and `Merge` find the pull request of the job by its branch and its base. They never
+  take a pull request from the same branch into another base for the job's
+  (`TestOpenPRLeavesAPullRequestIntoAnotherBaseAlone`).
+- A person can change the base of the job's pull request on the forge. The pull request that the
+  job recorded, in `$JIDOKA_PR`, stays the job's while its head is the job's branch. An open pull
+  request into the job's base comes before a recorded one that is not open
+  (`TestJobPRTakesTheRecordedPullRequestOnlyWithTheJobsBranch`). `lookUpPR` in `engine` goes by
+  the same rule.
+
 ### The head that merges
 
 - Only the head commit that the review and the merge gate judged can merge. The commit that

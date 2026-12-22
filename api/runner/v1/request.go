@@ -64,6 +64,10 @@ type Step struct {
 // a single tool call this long, stays quiet for this long.
 const DefaultIdleTimeout = 15 * time.Minute
 
+// PullRequestEnv names, to a run's steps, the number of the pull request that
+// the job recorded. A run of a job with none does not have it.
+const PullRequestEnv = "JIDOKA_PR"
+
 // RunRequest is everything a runner needs to start one run. It carries no
 // secrets beyond ForgeToken and the tokens in Read. The steps run in order in
 // one empty workspace.
@@ -92,6 +96,11 @@ type RunRequest struct {
 	// other run gets it, so the agent an eval tries cannot look up the change
 	// it is meant to make.
 	ReplayPR int `json:"replay_pr,omitempty"`
+	// PullRequest is the number of the pull request that the job recorded, or
+	// 0 when it recorded none. Steps get it as JIDOKA_PR. A step that edits or
+	// merges the job's pull request reads that one, and checks that its head
+	// is still the job's branch.
+	PullRequest int `json:"pull_request,omitempty"`
 	// Issue names the issue the job works on, the way its pull request links
 	// it. That is #12 in the job's own repository, owner/repo#12 in another,
 	// or a tracker's identifier such as ENG-123. Steps get it as JIDOKA_ISSUE.

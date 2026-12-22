@@ -61,6 +61,7 @@ var runRequest = RunRequest{
 	BaseSHA:      "5555555555555555555555555555555555555555",
 	HeadSHA:      "6666666666666666666666666666666666666666",
 	ReplayPR:     7,
+	PullRequest:  42,
 	FailedCheck:  "ci / test",
 	Issue:        "#12",
 	PartOf:       "owner/home#3",

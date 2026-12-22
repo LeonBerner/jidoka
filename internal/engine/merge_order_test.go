@@ -35,7 +35,7 @@ func newOrderSetup(t *testing.T, startedOn string) *orderSetup {
 	s := &orderSetup{e: e, parentPR: forge.PR{Number: 7}}
 	e.jobChanged = func(id string) { s.woken = append(s.woken, id) }
 	fake := fakeForge(e)
-	fake.FindPRFunc = func(_ context.Context, repo forge.RepoRef, _ string) (*forge.PR, error) {
+	fake.FindPRFunc = func(_ context.Context, repo forge.RepoRef, _, _ string) (*forge.PR, error) {
 		if repo.String() == "owner/api" {
 			pr := s.parentPR
 			return &pr, nil

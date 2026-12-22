@@ -126,7 +126,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		},
 	}
 
-	env.forge.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+	env.forge.FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		if env.pr == nil {
 			return nil, nil
 		}
@@ -300,20 +300,22 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	}
 }
 
-func TestOnMergeAutoMergeFallsBackToFindPRWhenLookMergeSHAEmpty(t *testing.T) {
+func TestOnMergeAutoMergeReadsThePullRequestWhenLookMergeSHAEmpty(t *testing.T) {
 	env := newOnMergeTestEnv(t)
 	ctx := t.Context()
 
 	parent, req := env.startParent(t, "auto-merge-fallback", "feature", nil, "Fallback SHA test")
 	env.handOver(t, req)
 
-	// The merge's own answer lacks the merge SHA, and a later FindPR has it.
+	// The merge's own answer lacks the merge SHA. A read of the pull request
+	// by its number has it after the merge.
 	env.pull.MergeSHA = ""
-	calls := 0
-	env.forge.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
-		calls++
-		if calls == 1 {
-			return &forge.PR{Number: 42}, nil
+	env.forge.FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
+		return &forge.PR{Number: 42}, nil
+	}
+	env.forge.PRByNumberFunc = func(_ context.Context, _ forge.RepoRef, number int) (*forge.PR, error) {
+		if number != 42 || len(env.pull.Merged) == 0 {
+			return nil, nil
 		}
 		return &forge.PR{Number: 42, Merged: true, MergeSHA: "fallbacksha2222222222222222222222222222"}, nil
 	}
@@ -759,7 +761,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 
 func mergedForge(pr *forge.PR) forge.Forges {
 	fake := forgetest.New()
-	fake.FindPRFunc = func(context.Context, forge.RepoRef, string) (*forge.PR, error) {
+	fake.FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		copied := *pr
 		return &copied, nil
 	}

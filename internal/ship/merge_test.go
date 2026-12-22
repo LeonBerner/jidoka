@@ -1,6 +1,7 @@
 package ship
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -274,5 +275,29 @@ func TestMergeHoldsAPullRequestWhoseFormalChecksDidNotPass(t *testing.T) {
 				t.Fatalf("the merge gate's comment does not say why it stays open:\n%s", host.PR.Comments[0].Body)
 			}
 		})
+	}
+}
+
+// A person can open a pull request from the job's branch into another base.
+func TestMergeHandsOverOnlyThePullRequestIntoTheJobsBase(t *testing.T) {
+	theirs := stepForge(forge.PROpen, "")
+	theirs.Base = "release-2"
+	directory := control(t, accepted)
+	var log bytes.Buffer
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", Base: "main", AutoMerge: true, Forge: theirs, Repo: testRepo, Log: &log}); err != nil {
+		t.Fatal(err)
+	}
+	if request := handedOver(t, directory); request != nil || !strings.Contains(log.String(), "No pull request to merge") {
+		t.Fatalf("handed over %+v with the log %q, want nothing handed over", request, log.String())
+	}
+
+	// The pull request that the job recorded is the job's after a person
+	// changed its base.
+	theirs.PR.Head = "jidoka/j_1"
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", Base: "main", PR: 7, AutoMerge: true, Forge: theirs, Repo: testRepo}); err != nil {
+		t.Fatal(err)
+	}
+	if request := handedOver(t, directory); request == nil || request.Head != "sha1" {
+		t.Fatalf("handed over %+v, want the recorded pull request", request)
 	}
 }

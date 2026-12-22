@@ -210,6 +210,7 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 		HeadSHA:        claim.Run.Head,
 		FailedCheck:    failedCheck(claim.Job, claim.Run.Head),
 		ReplayPR:       replayPR,
+		PullRequest:    claim.Job.PRNumber,
 		StartedBy:      e.startedBy(ctx, claim.Job),
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(autoMerge)},
 		Inputs:         inputs,

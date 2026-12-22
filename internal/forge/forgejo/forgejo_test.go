@@ -31,7 +31,7 @@ func newForge(server *fakeforgejo.Server) *Forge {
 func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 	server, app := newServer(t)
 	host := newForge(server)
-	if found, err := host.FindPR(t.Context(), repo, "jidoka/j_1"); err != nil || found != nil {
+	if found, err := host.FindPR(t.Context(), repo, "jidoka/j_1", ""); err != nil || found != nil {
 		t.Fatalf("FindPR with none = %+v, %v", found, err)
 	}
 	closed := server.AddPull(app, "jidoka/j_1", "main")
@@ -41,7 +41,7 @@ func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 		closed.Closed, closed.ChangedAt = true, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 		fork.Fork = true
 	})
-	found, err := host.FindPR(t.Context(), repo, "jidoka/j_1")
+	found, err := host.FindPR(t.Context(), repo, "jidoka/j_1", "")
 	if err != nil || found == nil || found.Number != open.Number || found.Closed || found.Merged || found.OpenedAt.IsZero() {
 		t.Fatalf("FindPR = %+v, %v; want the open #%d", found, err, open.Number)
 	}
@@ -51,7 +51,7 @@ func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 		}
 	}
 	server.Update(func() { open.Closed = true })
-	found, err = host.FindPR(t.Context(), repo, "jidoka/j_1")
+	found, err = host.FindPR(t.Context(), repo, "jidoka/j_1", "")
 	if err != nil || found == nil || found.Number != open.Number || !found.Closed {
 		t.Fatalf("FindPR with only closed ones = %+v, %v; want the newest, #%d", found, err, open.Number)
 	}
@@ -73,7 +73,7 @@ func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 		}
 	})
 	server.IgnoresHead = true
-	found, err := newForge(server).FindPR(t.Context(), repo, "jidoka/j_1")
+	found, err := newForge(server).FindPR(t.Context(), repo, "jidoka/j_1", "")
 	if err != nil || found == nil || found.Number != mine.Number || !found.Merged || found.MergeSHA != "landed" || found.ChangedAt.IsZero() || !found.UpdatedAt.Equal(mine.UpdatedAt) {
 		t.Fatalf("FindPR = %+v, %v", found, err)
 	}

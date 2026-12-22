@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,10 +15,33 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
+func TestFindPRAsksForTheBaseAndReadsTheDefaultBranchForNone(t *testing.T) {
+	github := fakegh.Install(t, "bot")
+	client := New()
+	const list = "pr list --repo owner/repo --head jidoka/j_1 --base %s --state all --limit 100 --json " + prRefFields
+	if _, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", "release/1.2"); err != nil {
+		t.Fatal(err)
+	}
+	if calls, want := github.Calls(), []string{fmt.Sprintf(list, "release/1.2")}; !slices.Equal(calls, want) {
+		t.Fatalf("calls = %q, want %q", calls, want)
+	}
+	// gh opens a pull request with no base into the default branch.
+	github.SetRepository(map[string]any{"default_branch": "trunk"})
+	github.AddBranchPR("jidoka/j_1", "main", 3, "OPEN")
+	github.AddBranchPR("jidoka/j_1", "trunk", 4, "OPEN")
+	found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", "")
+	if err != nil || found == nil || found.Number != 4 {
+		t.Fatalf("found = %+v, err = %v; want #4, into trunk", found, err)
+	}
+	if calls, want := github.Calls()[1:], []string{"api --method GET repos/owner/repo", fmt.Sprintf(list, "trunk")}; !slices.Equal(calls, want) {
+		t.Fatalf("calls = %q, want %q", calls, want)
+	}
+}
+
 func TestFindPRPrefersOpenAndIgnoresForks(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	client := New()
-	if found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1"); err != nil || found != nil {
+	if found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found != nil {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
 	github.SetBranchPRs("jidoka/j_1", []map[string]any{
@@ -25,7 +49,7 @@ func TestFindPRPrefersOpenAndIgnoresForks(t *testing.T) {
 		{"number": 4, "state": "CLOSED", "isCrossRepository": false},
 		{"number": 6, "state": "CLOSED", "isCrossRepository": false},
 	})
-	found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1")
+	found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", "")
 	if err != nil || found == nil || found.Number != 6 || found.State != StateClosed {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
@@ -33,13 +57,13 @@ func TestFindPRPrefersOpenAndIgnoresForks(t *testing.T) {
 		{"number": 4, "state": "OPEN", "isCrossRepository": false},
 		{"number": 6, "state": "CLOSED", "isCrossRepository": false},
 	})
-	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1"); err != nil || found.Number != 4 {
+	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found.Number != 4 {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
 	github.SetBranchPRs("jidoka/j_1", []map[string]any{
 		{"number": 4, "state": "MERGED", "isCrossRepository": false, "mergedAt": "2026-11-20T10:30:00Z", "closedAt": "2026-11-20T10:30:00Z", "createdAt": "2026-11-20T09:00:00Z", "mergeCommit": map[string]any{"oid": "deadbeef1234567890"}},
 	})
-	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1"); err != nil || found.State != StateMerged || found.MergedAt.Format(time.RFC3339) != "2026-11-20T10:30:00Z" || found.CreatedAt.Format(time.RFC3339) != "2026-11-20T09:00:00Z" || found.MergeSHA != "deadbeef1234567890" {
+	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found.State != StateMerged || found.MergedAt.Format(time.RFC3339) != "2026-11-20T10:30:00Z" || found.CreatedAt.Format(time.RFC3339) != "2026-11-20T09:00:00Z" || found.MergeSHA != "deadbeef1234567890" {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
 	if calls := github.Calls(); !strings.Contains(calls[len(calls)-1], "mergeCommit") {
@@ -48,7 +72,7 @@ func TestFindPRPrefersOpenAndIgnoresForks(t *testing.T) {
 	github.SetBranchPRs("jidoka/j_1", []map[string]any{
 		{"number": 5, "state": "CLOSED", "isCrossRepository": false, "mergeCommit": map[string]any{"oid": "ignoredsha"}},
 	})
-	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1"); err != nil || found.State != StateClosed || found.MergeSHA != "" {
+	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found.State != StateClosed || found.MergeSHA != "" {
 		t.Fatalf("closed PR found = %+v, err = %v", found, err)
 	}
 }

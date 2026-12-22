@@ -269,6 +269,9 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 	if request.ReplayPR > 0 {
 		environment = append(environment, "JIDOKA_REPLAY_PR="+strconv.Itoa(request.ReplayPR))
 	}
+	if request.PullRequest > 0 {
+		environment = append(environment, runnerv1.PullRequestEnv+"="+strconv.Itoa(request.PullRequest))
+	}
 	if request.FailedCheck != "" {
 		environment = append(environment, runnerv1.FailedCheckEnv+"="+request.FailedCheck)
 	}

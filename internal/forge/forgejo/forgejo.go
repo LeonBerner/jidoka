@@ -39,21 +39,49 @@ func New(options Options) *Forge {
 	return f
 }
 
-func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch string) (*forge.PR, error) {
-	found, err := f.client.branchPull(ctx, repo, branch)
+func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.PR, error) {
+	found, err := f.client.branchPull(ctx, repo, branch, base)
 	if err != nil || found == nil {
 		return nil, err
 	}
-	pr := &forge.PR{Number: found.Number, Merged: found.Merged, Closed: found.state() == forge.PRClosed, OpenedAt: found.CreatedAt, UpdatedAt: found.UpdatedAt}
-	if pr.Merged {
-		pr.MergeSHA = found.MergeCommitSHA
-		if found.MergedAt != nil {
-			pr.ChangedAt = *found.MergedAt
-		}
-	} else if pr.Closed && found.ClosedAt != nil {
-		pr.ChangedAt = *found.ClosedAt
+	return found.reference(), nil
+}
+
+func (f *Forge) PRByNumber(ctx context.Context, repo forge.RepoRef, number int) (*forge.PR, error) {
+	found, err := f.client.pull(ctx, repo, number)
+	if err != nil {
+		return nil, unlessNotFound(err)
 	}
-	return pr, nil
+	return found.reference(), nil
+}
+
+// A pull request that the forge does not have is none, and no error.
+func unlessNotFound(err error) error {
+	if forge.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
+func (p pull) reference() *forge.PR {
+	pr := &forge.PR{Number: p.Number, Head: p.head(), Merged: p.Merged, Closed: p.state() == forge.PRClosed, OpenedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+	if pr.Merged {
+		pr.MergeSHA = p.MergeCommitSHA
+		if p.MergedAt != nil {
+			pr.ChangedAt = *p.MergedAt
+		}
+	} else if pr.Closed && p.ClosedAt != nil {
+		pr.ChangedAt = *p.ClosedAt
+	}
+	return pr
+}
+
+// head is empty for the pull request of a fork.
+func (p pull) head() string {
+	if p.fromFork() {
+		return ""
+	}
+	return p.Head.Ref
 }
 
 func (f *Forge) PullRequest(ctx context.Context, repo forge.RepoRef, number int) (forge.PullRequest, error) {

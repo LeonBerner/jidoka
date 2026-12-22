@@ -40,10 +40,13 @@ func (r RepoRef) CloneURL() string {
 type Step interface {
 	// Clone clones the repository into directory, which must be empty.
 	Clone(ctx context.Context, repo RepoRef, directory string) error
-	// BranchPR returns the pull request for a branch, with its comments and
-	// labels: the open one, or otherwise the newest. It is nil when the branch
-	// has none.
-	BranchPR(ctx context.Context, repo RepoRef, branch string) (*BranchPR, error)
+	// BranchPR returns the pull request from a branch into base, with its
+	// comments and labels: the open one, or otherwise the newest. An empty base
+	// is the default branch of the repository. A pull request from the same
+	// branch into another base is never found. It is nil when there is none.
+	BranchPR(ctx context.Context, repo RepoRef, branch, base string) (*BranchPR, error)
+	// PRByNumber reads a pull request as BranchPR gives it, whatever its base.
+	PRByNumber(ctx context.Context, repo RepoRef, number int) (*BranchPR, error)
 	// CreatePR opens a ready-for-review pull request and returns its URL.
 	CreatePR(ctx context.Context, repo RepoRef, change PRChange) (string, error)
 	// EditPR replaces an open pull request's title, body and, when set, base.
@@ -72,7 +75,10 @@ type PRChange struct {
 }
 
 type BranchPR struct {
-	Number   int
+	Number int
+	// Head is the branch that the pull request merges from. It is empty for
+	// the pull request of a fork.
+	Head     string
 	URL      string
 	State    PRState
 	HeadSHA  string
