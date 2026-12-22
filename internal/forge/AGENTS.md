@@ -110,6 +110,10 @@ adapters.
 - `ReviewComments` and `PullCommits` read every page, oldest first. They set `Bot` for the account
   of a bot (contract cases `ReviewCommentsReadReviewsTheDiffAndTheConversationOldestFirst` and
   `PullCommitsNameTheirAuthors`).
+- The engine acts only on text newer than the last that it read. So it never comes back to a
+  comment that a read skipped. The adapters therefore read each list of `ReviewComments` that has
+  pages through `forge.ReadPages` (`TestReviewCommentsReadEveryTextWhenAListMoves` in each). GitHub
+  says in its `Link` header whether a list goes on.
 
 ### Accounts and permissions
 

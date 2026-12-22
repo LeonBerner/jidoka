@@ -15,19 +15,19 @@ type movingList struct {
 	reads []int
 }
 
-func (l *movingList) read(page int) ([]string, error) {
+func (l *movingList) read(page int) ([]string, bool, error) {
 	l.reads = append(l.reads, page)
 	if moved, ok := l.moves[len(l.reads)]; ok {
 		l.items = moved
 	}
 	start := min((page-1)*2, len(l.items))
-	return l.items[start:min(start+2, len(l.items))], nil
+	items := l.items[start:min(start+2, len(l.items))]
+	return items, len(items) < 2, nil
 }
 
 func (l *movingList) pages() Pages[string] {
 	return Pages[string]{
 		Read: l.read,
-		Ends: func(items []string) bool { return len(items) < 2 },
 		ID:   func(item string) string { return strings.ToLower(item) },
 	}
 }
@@ -99,12 +99,12 @@ func TestReadPagesReturnsTheErrorOfAPage(t *testing.T) {
 	for failing := 1; failing <= 3; failing++ {
 		list.reads = nil
 		pages := list.pages()
-		pages.Read = func(page int) ([]string, error) {
-			items, _ := list.read(page)
+		pages.Read = func(page int) ([]string, bool, error) {
+			items, last, _ := list.read(page)
 			if len(list.reads) == failing {
-				return nil, down
+				return nil, false, down
 			}
-			return items, nil
+			return items, last, nil
 		}
 		if got, _, err := ReadPages(pages); !errors.Is(err, down) || got != nil {
 			t.Fatalf("read %d failed: got %q, %v", failing, got, err)

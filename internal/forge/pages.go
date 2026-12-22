@@ -12,9 +12,8 @@ var errListMoved = errors.New("the list moved between two pages")
 
 // Pages is a list that a host serves by page number.
 type Pages[T any] struct {
-	Read func(page int) ([]T, error)
-	// Ends reports whether a page is the last one.
-	Ends func(items []T) bool
+	// Read returns a page, and whether it is the last one.
+	Read func(page int) (items []T, last bool, err error)
 	// Max is the number of pages to read. Zero is no limit.
 	Max int
 	// Done ends the read at the first item that it reports. It can be nil.
@@ -44,14 +43,14 @@ func ReadPages[T any](pages Pages[T]) (items []T, more bool, err error) {
 func readPagesOnce[T any](pages Pages[T]) ([]T, bool, error) {
 	var all, before []T
 	for page := 1; ; page++ {
-		items, err := pages.Read(page)
+		items, last, err := pages.Read(page)
 		if err != nil {
 			return nil, false, err
 		}
 		// This comes before any return, because a move can also empty or
 		// shorten the last page.
 		if page > 1 && pages.ID != nil {
-			again, err := pages.Read(page - 1)
+			again, _, err := pages.Read(page - 1)
 			if err != nil {
 				return nil, false, err
 			}
@@ -65,7 +64,7 @@ func readPagesOnce[T any](pages Pages[T]) ([]T, bool, error) {
 				return all, false, nil
 			}
 		}
-		if pages.Ends(items) {
+		if last {
 			return all, false, nil
 		}
 		if page == pages.Max {

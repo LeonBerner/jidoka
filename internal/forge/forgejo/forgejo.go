@@ -363,6 +363,8 @@ func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]
 	return reviews, nil
 }
 
+func (r review) id() string { return strconv.FormatInt(r.ID, 10) }
+
 func (r review) reviewState() forge.ReviewState {
 	switch {
 	case r.Dismissed:
@@ -381,7 +383,7 @@ func (r review) reviewState() forge.ReviewState {
 // comments of that comment's review.
 func (f *Forge) ReviewComments(ctx context.Context, repo forge.RepoRef, number int) ([]forge.ReviewComment, error) {
 	path := fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number)
-	reviews, err := list[review](ctx, f.client, path, nil, 0, nil)
+	reviews, err := checkedList(ctx, f.client, path, nil, 0, review.id, nil)
 	if err != nil {
 		return nil, err
 	}
