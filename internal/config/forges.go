@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -123,8 +122,8 @@ func applyForgeEntryDefaults(entry Forge, getenv func(string) string) (Forge, er
 	if entry.APIURL = strings.TrimRight(strings.TrimSpace(entry.APIURL), "/"); entry.APIURL == "" {
 		entry.APIURL = "https://" + entry.Host + "/api/v1"
 	}
-	if parsed, err := url.Parse(entry.APIURL); err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" || parsed.User != nil {
-		return Forge{}, errors.New(".api_url must be an http or https URL")
+	if err := checkHTTPURL(entry.APIURL); err != nil {
+		return Forge{}, fmt.Errorf(".api_url %w", err)
 	}
 	if entry.TokenEnv = strings.TrimSpace(entry.TokenEnv); entry.TokenEnv == "" {
 		return Forge{}, errors.New(".token_env is required: the environment variable that holds the bot's access token")

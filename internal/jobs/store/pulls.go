@@ -205,15 +205,17 @@ func (s *Store) StillShipping(ctx context.Context, listed Job) (bool, error) {
 			}
 			return err
 		}
-		ok = job.State == jobs.PRReady && job.Shipping != "" && sameTime(job.PRStateAt, listed.PRStateAt)
+		ok = job.State == jobs.PRReady && job.Shipping != "" && job.SamePRState(listed)
 		return nil
 	})
 	return ok, err
 }
 
-func sameTime(a, b *time.Time) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
+// SamePRState says that the pull request state of both jobs dates from the same
+// time.
+func (j Job) SamePRState(other Job) bool {
+	if j.PRStateAt == nil || other.PRStateAt == nil {
+		return j.PRStateAt == nil && other.PRStateAt == nil
 	}
-	return a.Equal(*b)
+	return j.PRStateAt.Equal(*other.PRStateAt)
 }

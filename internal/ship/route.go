@@ -102,12 +102,12 @@ func ParseRoute(body []byte) (Route, error) {
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return Route{}, errors.New("route.json must hold one JSON object")
 	}
-	route.Reason = oneLine(route.Reason)
+	route.Reason = OneLine(route.Reason)
 	for i := range route.Checks {
-		route.Checks[i] = oneLine(route.Checks[i])
+		route.Checks[i] = OneLine(route.Checks[i])
 	}
 	for i := range route.Screens {
-		route.Screens[i].Name = oneLine(route.Screens[i].Name)
+		route.Screens[i].Name = OneLine(route.Screens[i].Name)
 	}
 	if err := checkRoute(route); err != nil {
 		return Route{}, err
@@ -235,7 +235,7 @@ func codeSpan(text string) string {
 	return fence + text + fence
 }
 
-func oneLine(text string) string {
+func OneLine(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 

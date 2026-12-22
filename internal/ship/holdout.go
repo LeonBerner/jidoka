@@ -147,19 +147,6 @@ func writeHoldout(path string, holdout runnerv1.Holdout) error {
 	return os.WriteFile(path, append(body, '\n'), 0o600)
 }
 
-var ErrNoHoldout = errors.New("the holdout step wrote no holdout.json")
-
-func ReadHoldout(control string) (runnerv1.Holdout, error) {
-	body, err := os.ReadFile(filepath.Join(control, HoldoutFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return runnerv1.Holdout{}, ErrNoHoldout
-	}
-	if err != nil {
-		return runnerv1.Holdout{}, err
-	}
-	return ParseHoldout(body)
-}
-
 func ParseHoldout(body []byte) (runnerv1.Holdout, error) {
 	var holdout runnerv1.Holdout
 	if len(body) > runnerv1.MaxControlFileBytes {

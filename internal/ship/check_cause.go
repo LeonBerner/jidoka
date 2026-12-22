@@ -27,7 +27,7 @@ func ParseCheckCause(body []byte) (runnerv1.CheckCause, error) {
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return runnerv1.CheckCause{}, errors.New(name + " must hold one JSON object")
 	}
-	cause.Evidence = oneLine(cause.Evidence)
+	cause.Evidence = OneLine(cause.Evidence)
 	if err := cause.Validate(); err != nil {
 		return runnerv1.CheckCause{}, fmt.Errorf("%s: %w", name, err)
 	}

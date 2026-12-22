@@ -37,6 +37,8 @@ process and keeps the run's event log. Every runner kind uses it.
 - `HardenedGitEnvironment` gives `jidoka push` the same overrides that `workspaceGit` uses, before
   the step's own command-line config. A push therefore runs no program that the repository's
   `.git` names.
+- Read a file that a step can write through `OpenRegular` or `ReadRegular`. They refuse a link and
+  a file that is not regular. The Docker connector reads its exchange directory through them.
 - Treat the control directory of a step as hostile. Read a control file through
   `readControlBytes`, which opens only a regular file within a size limit. Write and remove
   control files through `writeControlFile` and `removeControlFile`, which follow no link that a

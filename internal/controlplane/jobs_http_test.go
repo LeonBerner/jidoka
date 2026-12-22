@@ -527,8 +527,14 @@ func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
 	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", rerun, err)
 	}
-	if report, err := f.store.LastReport(t.Context(), run.JobID); err != nil || report != "" {
-		t.Fatalf("the cancelled run's report landed: %q, %v", report, err)
+	entries, err := f.store.Entries(t.Context(), run.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Kind == jobstore.EntryReport {
+			t.Fatalf("the cancelled run's report landed: %q", entry.Body)
+		}
 	}
 }
 

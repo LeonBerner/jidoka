@@ -6,7 +6,7 @@ index 4e00425..0dcf5b8 100644
 --- a/internal/jobs/decide.go
 +++ b/internal/jobs/decide.go
 @@ -445,7 +445,7 @@ func retryRun(job Job, c change, failure Failure, policy RetryPolicy, now time.T
- 		c.message = sentence(c.message) + " " + retrying(again, failure, policy, now)
+ 		c.message = Sentence(c.message) + " " + retrying(again, failure, policy, now)
  	}
  	c.state = Working
 -	next, effects := move(job, c, now, false)

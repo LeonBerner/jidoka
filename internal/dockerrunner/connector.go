@@ -532,8 +532,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 		defer spool.Close()
 		events := path.Join("runtime", "runs", request.RunID, "events.jsonl")
 		stopTail = runner.TailLines(func() (*os.File, error) {
-			file, _, err := openRegularFileInRoot(exchangeRoot, events)
-			return file, err
+			return runner.OpenRegular(exchangeRoot, events)
 		}, spool)
 	}
 
@@ -699,62 +698,10 @@ func (c Connector) removeContainerContext(ctx context.Context, name string) (boo
 	return false, fmt.Errorf("docker container %s may still be running; remove it with docker rm -f %s", name, name)
 }
 
-func openRegularFileInRoot(root *os.Root, relPath string) (*os.File, os.FileInfo, error) {
-	file, err := root.OpenFile(relPath, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, nil, err
-	}
-	fInfo, err := file.Stat()
-	if err != nil {
-		_ = file.Close()
-		return nil, nil, err
-	}
-	if !fInfo.Mode().IsRegular() {
-		_ = file.Close()
-		return nil, nil, fmt.Errorf("%s is not a regular file", relPath)
-	}
-	// os.Root blocks symlink escapes outside the root, while still permitting
-	// intra-root symlinks. Verify each path component with Lstat so symlinks
-	// inside the container-writable exchange directory are rejected outright.
-	parts := strings.Split(relPath, "/")
-	for i := range parts {
-		prefix := strings.Join(parts[:i+1], "/")
-		info, err := root.Lstat(prefix)
-		if err != nil {
-			_ = file.Close()
-			return nil, nil, err
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			_ = file.Close()
-			return nil, nil, fmt.Errorf("%s traverses a symbolic link", relPath)
-		}
-		if i < len(parts)-1 {
-			if !info.IsDir() {
-				_ = file.Close()
-				return nil, nil, fmt.Errorf("%s parent is not a directory", relPath)
-			}
-		} else {
-			if !info.Mode().IsRegular() || !os.SameFile(info, fInfo) {
-				_ = file.Close()
-				return nil, nil, fmt.Errorf("%s changed or is not a regular file", relPath)
-			}
-		}
-	}
-	return file, fInfo, nil
-}
-
 func readResultFile(exchangeRoot *os.Root, relPath string, key runner.ResultKey) (runner.RunResult, error) {
-	file, _, err := openRegularFileInRoot(exchangeRoot, relPath)
+	body, err := runner.ReadRegular(exchangeRoot, relPath, runner.MaxResultBytes)
 	if err != nil {
 		return runner.RunResult{}, err
-	}
-	defer file.Close()
-	body, err := io.ReadAll(io.LimitReader(file, runner.MaxResultBytes+1))
-	if err != nil {
-		return runner.RunResult{}, err
-	}
-	if len(body) > runner.MaxResultBytes {
-		return runner.RunResult{}, errors.New("sandbox result exceeds size limit")
 	}
 	return runner.OpenResult(body, key)
 }

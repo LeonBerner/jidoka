@@ -334,12 +334,6 @@ func TestProgressFollowsTheStepAndTheActionItsAgentNamed(t *testing.T) {
 	if progress, err = f.store.Progress(ctx, runID); err != nil || progress.Action != "Run go test ./..." {
 		t.Fatalf("progress = %+v, err = %v", progress, err)
 	}
-	if step, err := f.store.CurrentStep(ctx, "job-1"); err != nil || step != "work" {
-		t.Fatalf("current step = %q, err = %v", step, err)
-	}
-	if step, err := f.store.CurrentStep(ctx, "job-2"); err != nil || step != "" {
-		t.Fatalf("current step of another job = %q, err = %v", step, err)
-	}
 	if none, err := f.store.Progress(ctx, "run_missing"); err != nil || none != (runstore.Progress{}) {
 		t.Fatalf("progress of a run that has none = %+v, err = %v", none, err)
 	}
@@ -383,8 +377,8 @@ func TestAStepNamedWithANULIsStoredWithoutIt(t *testing.T) {
 	if cursor, err := f.store.IngestEvents(t.Context(), runID, []json.RawMessage{event(1, "step.started", "name=wo\x00rk")}); err != nil || cursor != 1 {
 		t.Fatalf("cursor = %d, err = %v", cursor, err)
 	}
-	if step, err := f.store.CurrentStep(t.Context(), "job-1"); err != nil || step != "work" {
-		t.Fatalf("current step = %q, err = %v", step, err)
+	if progress, err := f.store.Progress(t.Context(), runID); err != nil || progress.Step != "work" {
+		t.Fatalf("progress = %+v, err = %v", progress, err)
 	}
 }
 

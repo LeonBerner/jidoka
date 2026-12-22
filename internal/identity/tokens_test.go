@@ -74,10 +74,10 @@ func TestTokensAuthenticateByHashOnly(t *testing.T) {
 	if !strings.HasPrefix(token, TokenPrefix) || len(token) != len(TokenPrefix)+64 {
 		t.Fatalf("token = %q", token)
 	}
-	if name, role, err := store.TokenName(t.Context(), token); err != nil || name != "runner-1" || role != RoleAll {
-		t.Fatalf("name = %q, err = %v", name, err)
+	if auth, err := store.Authenticate(t.Context(), token); err != nil || auth.Name != "runner-1" || auth.Role != RoleAll {
+		t.Fatalf("name = %q, err = %v", auth.Name, err)
 	}
-	if _, _, err := store.TokenName(t.Context(), "wrong"); !errors.Is(err, ErrNotFound) {
+	if _, err := store.Authenticate(t.Context(), "wrong"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("wrong token: %v", err)
 	}
 	var stored, prefix string
@@ -98,8 +98,8 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 	if _, err := store.q().ExecContext(t.Context(), `INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('old1','legacy',?,?,?)`, hashToken(legacy), database.Stamp(time.Now().UTC()), RoleAll); err != nil {
 		t.Fatal(err)
 	}
-	if name, role, err := store.TokenName(t.Context(), legacy); err != nil || name != "legacy" || role != RoleAll {
-		t.Fatalf("legacy auth = (%q, %q, %v)", name, role, err)
+	if auth, err := store.Authenticate(t.Context(), legacy); err != nil || auth.Name != "legacy" || auth.Role != RoleAll {
+		t.Fatalf("legacy auth = (%q, %q, %v)", auth.Name, auth.Role, err)
 	}
 	tokens, err := store.ListTokens(t.Context())
 	if err != nil || len(tokens) != 1 || tokens[0].Prefix != "" {
@@ -113,11 +113,11 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 	if !strings.HasPrefix(fresh, TokenPrefix) || fresh == legacy {
 		t.Fatalf("fresh = %q", fresh)
 	}
-	if _, _, err := store.TokenName(t.Context(), legacy); !errors.Is(err, ErrNotFound) {
+	if _, err := store.Authenticate(t.Context(), legacy); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("old legacy token still works: %v", err)
 	}
-	if name, role, err := store.TokenName(t.Context(), fresh); err != nil || name != "legacy" || role != RoleAll {
-		t.Fatalf("fresh auth = (%q, %q, %v)", name, role, err)
+	if auth, err := store.Authenticate(t.Context(), fresh); err != nil || auth.Name != "legacy" || auth.Role != RoleAll {
+		t.Fatalf("fresh auth = (%q, %q, %v)", auth.Name, auth.Role, err)
 	}
 
 	oldRunner, err := store.CreateToken(t.Context(), "vm-1", RoleRunner)
@@ -128,11 +128,11 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.TokenName(t.Context(), oldRunner); !errors.Is(err, ErrNotFound) {
+	if _, err := store.Authenticate(t.Context(), oldRunner); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("old runner token still works: %v", err)
 	}
-	if name, role, err := store.TokenName(t.Context(), newRunner); err != nil || name != "vm-1" || role != RoleRunner {
-		t.Fatalf("new runner auth = (%q, %q, %v)", name, role, err)
+	if auth, err := store.Authenticate(t.Context(), newRunner); err != nil || auth.Name != "vm-1" || auth.Role != RoleRunner {
+		t.Fatalf("new runner auth = (%q, %q, %v)", auth.Name, auth.Role, err)
 	}
 	if !slices.Equal(runners.forgotten, []string{"legacy", "vm-1"}) {
 		t.Fatalf("runners forgotten after regenerates = %v, want [legacy vm-1]", runners.forgotten)
@@ -164,7 +164,7 @@ func TestATokenNameIsNeverReused(t *testing.T) {
 	if err := store.RevokeToken(t.Context(), "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.TokenName(t.Context(), token); !errors.Is(err, ErrNotFound) {
+	if _, err := store.Authenticate(t.Context(), token); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("error = %v", err)
 	}
 	if err := store.RevokeToken(t.Context(), "alice"); !errors.Is(err, ErrNotFound) {
@@ -221,8 +221,8 @@ func TestTokenUseIsRecordedAtMostOncePerMinute(t *testing.T) {
 	} {
 		now := start.Add(step.at)
 		store.SetClock(func() time.Time { return now })
-		if name, role, err := store.TokenName(t.Context(), token); err != nil || name != "runner-1" || role != RoleAll {
-			t.Fatalf("at %v: name = %q, role = %q, err = %v", step.at, name, role, err)
+		if auth, err := store.Authenticate(t.Context(), token); err != nil || auth.Name != "runner-1" || auth.Role != RoleAll {
+			t.Fatalf("at %v: name = %q, role = %q, err = %v", step.at, auth.Name, auth.Role, err)
 		}
 		if got := writes(); got != step.writes {
 			t.Fatalf("at %v: writes = %d, want %d", step.at, got, step.writes)

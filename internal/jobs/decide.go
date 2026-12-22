@@ -455,7 +455,7 @@ func runEnded(job Job, e RunEnded, now time.Time) (Job, []Effect) {
 				return next, effects
 			}
 			// Running again before the limit resets would only hit it again.
-			c.message = sentence(c.message) + " " + pastLimit(job, e, now)
+			c.message = Sentence(c.message) + " " + pastLimit(job, e, now)
 		}
 		if failure, ok := failed(status, c.state, e.OverBudget != nil); ok && !held && !limited {
 			if next, effects, retried := retryRun(job, c, failure, e.Retry[failure], now); retried {
@@ -522,7 +522,7 @@ func retryRun(job Job, c change, failure Failure, policy RetryPolicy, now time.T
 		return job, nil, false
 	}
 	if failure == RunFailed {
-		c.message = sentence(c.message) + " " + retrying(again, failure, policy, now)
+		c.message = Sentence(c.message) + " " + retrying(again, failure, policy, now)
 	}
 	c.state = Working
 	next, effects := move(job, c, now, false)
@@ -606,7 +606,7 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 		c.message = overBudget(*e.OverBudget)
 	}
 	if c.state == Failed && e.PatchSaved {
-		c.message = sentence(c.message) + " " + PatchSaved
+		c.message = Sentence(c.message) + " " + PatchSaved
 	}
 	if e.Handover != nil {
 		// An eval job is never merged, so nothing waits on its checks to merge it. PR
@@ -836,7 +836,7 @@ func (h PushHeld) message() string {
 	if more := len(h.Findings) - len(named); more > 0 {
 		message += fmt.Sprintf("; and %d more", more)
 	}
-	return sentence(message)
+	return Sentence(message)
 }
 
 func approval(gate *Gate, reason string) string {
@@ -867,7 +867,8 @@ func denial(by, reason string) string {
 	return "Denied."
 }
 
-func sentence(text string) string {
+// Sentence ends text with a full stop, unless it ends with one or with an ellipsis.
+func Sentence(text string) string {
 	text = strings.TrimSpace(text)
 	if strings.HasSuffix(text, ".") || strings.HasSuffix(text, "…") {
 		return text
@@ -880,7 +881,7 @@ func unclaimed(e QueueTimedOut) string {
 	if e.Reason == "" {
 		return message + "."
 	}
-	return message + ", because " + sentence(e.Reason)
+	return message + ", because " + Sentence(e.Reason)
 }
 
 func formatDuration(d time.Duration) string {

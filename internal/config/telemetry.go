@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"net/url"
 	"strings"
 )
 
@@ -19,9 +18,8 @@ type Telemetry struct {
 func checkTelemetry(telemetry Telemetry, serverListen string, getenv func(string) string) (Telemetry, error) {
 	telemetry.OTLPEndpoint = strings.TrimSpace(telemetry.OTLPEndpoint)
 	if telemetry.OTLPEndpoint != "" {
-		parsed, err := url.Parse(telemetry.OTLPEndpoint)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			return Telemetry{}, errors.New("telemetry.otlp_endpoint must be an http or https URL, such as http://localhost:4318")
+		if err := checkHTTPURL(telemetry.OTLPEndpoint); err != nil {
+			return Telemetry{}, fmt.Errorf("telemetry.otlp_endpoint %w, such as http://localhost:4318", err)
 		}
 	}
 	telemetry.MetricsListen = strings.TrimSpace(telemetry.MetricsListen)

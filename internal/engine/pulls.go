@@ -385,7 +385,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 			if loadErr != nil ||
 				current.State != jobs.PRReady ||
 				current.Shipping == "" ||
-				!sameTime(current.PRStateAt, job.PRStateAt) ||
+				!current.SamePRState(job) ||
 				current.Retried[jobs.ChecksFailed] < maxRetries {
 				return nil
 			}
@@ -416,7 +416,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	case ship.LeftOpen:
 		if guarded.refused != nil {
 			// Jidoka refused this one, not the forge.
-			shipped.Message = "Left open: " + sentence(guarded.refused.Error()) + " " + host.PRURL(repo, number)
+			shipped.Message = "Left open: " + jobs.Sentence(guarded.refused.Error()) + " " + host.PRURL(repo, number)
 		}
 		if autoMergeTurnedOff && shipped.Message == "" {
 			shipped.Message = "Left open: auto-merge is off. " + host.PRURL(repo, number)
@@ -597,13 +597,6 @@ func (e *Engine) peopleCommits(ctx context.Context, repository string, number in
 		return 0, fmt.Errorf("nobody who may start jobs made commit %s", strings.Join(unknown, ", "))
 	}
 	return count, nil
-}
-
-func sameTime(a, b *time.Time) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
-	}
-	return a.Equal(*b)
 }
 
 func stewardLogReason(s *ship.Steward) string {

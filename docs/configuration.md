@@ -231,8 +231,8 @@ Each setting applies on reload.
 
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `notify.webhook` | HTTP or HTTPS URL | none | The URL that gets one JSON `POST` when a job needs a person. See [Webhook posts](#webhook-posts) |
-| `telemetry.otlp_endpoint` | URL | empty, which is off | The base URL of an OTLP/HTTP collector, such as `http://localhost:4318`. It turns each job into one [OpenTelemetry trace](monitoring.md#turn-on-job-traces) |
+| `notify.webhook` | HTTP or HTTPS URL | none | The URL that gets one JSON `POST` when a job needs a person. It must not hold a user name or password. See [Webhook posts](#webhook-posts) |
+| `telemetry.otlp_endpoint` | URL | empty, which is off | The base URL of an OTLP/HTTP collector, such as `http://localhost:4318`. It must not hold a user name or password. It turns each job into one [OpenTelemetry trace](monitoring.md#turn-on-job-traces) |
 | `telemetry.metrics_listen` | host and port | empty, which is off | An address of its own, such as `127.0.0.1:9464`, on which every control plane process serves its [metrics](monitoring.md#metrics) at `GET /metrics`. It must differ from `listen` |
 
 ### Environment variables

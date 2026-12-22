@@ -31,7 +31,6 @@ type Querier interface {
 	// Ends a running run, and ends none that stopped running meanwhile.
 	FinishRun(ctx context.Context, arg FinishRunParams) (int64, error)
 	GetCheckpoint(ctx context.Context, run string) (GetCheckpointRow, error)
-	GetCurrentStep(ctx context.Context, arg GetCurrentStepParams) (string, error)
 	GetEventBody(ctx context.Context, arg GetEventBodyParams) (string, error)
 	// What the oldest of a job's runs that read a home repository got.
 	GetFirstRunHome(ctx context.Context, jobID string) (GetFirstRunHomeRow, error)

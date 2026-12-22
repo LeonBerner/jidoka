@@ -3,9 +3,7 @@ package runstore
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -227,14 +225,6 @@ func toStage(row sqlitedb.ListJobRunStagesRow) runnerv1.StageResult {
 		stage.Cost = &row.Cost.Float64
 	}
 	return stage
-}
-
-func randomHex(bytes int) (string, error) {
-	buffer := make([]byte, bytes)
-	if _, err := rand.Read(buffer); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(buffer), nil
 }
 
 func boolToInt(v bool) int64 {

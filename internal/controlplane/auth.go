@@ -13,9 +13,8 @@ import (
 )
 
 const (
-	sessionCookie       = "jidoka_session"
-	secureSessionCookie = "__Host-jidoka_session"
-	sessionMaxAge       = identity.SessionAbsoluteTTL
+	sessionCookie = "jidoka_session"
+	sessionMaxAge = identity.SessionAbsoluteTTL
 )
 
 type Principal struct {
@@ -60,11 +59,35 @@ func isHTTPS(cfg config.Config, r *http.Request) bool {
 		(r != nil && r.TLS != nil)
 }
 
-func sessionCookieName(cfg config.Config, r *http.Request) string {
+// cookieName gives a cookie the __Host- prefix on HTTPS, which browsers refuse
+// on plain HTTP.
+func cookieName(name string, cfg config.Config, r *http.Request) string {
 	if isHTTPS(cfg, r) {
-		return secureSessionCookie
+		return "__Host-" + name
 	}
-	return sessionCookie
+	return name
+}
+
+func readCookie(name string, cfg config.Config, r *http.Request) (string, bool) {
+	cookie, err := r.Cookie(cookieName(name, cfg, r))
+	if err != nil || cookie.Value == "" {
+		return "", false
+	}
+	return cookie.Value, true
+}
+
+// A negative maxAge clears the cookie.
+func (s *Server) cookie(name string, r *http.Request, value string, maxAge time.Duration) *http.Cookie {
+	cfg := s.state().config
+	return &http.Cookie{
+		Name:     cookieName(name, cfg, r),
+		Value:    value,
+		Path:     "/",
+		MaxAge:   int(maxAge.Seconds()),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isHTTPS(cfg, r),
+	}
 }
 
 func publicAuthActive(cfg config.Config) bool {
@@ -80,32 +103,43 @@ func bearerToken(r *http.Request) string {
 	return token
 }
 
-func readSessionCookie(cfg config.Config, r *http.Request) (string, bool) {
-	cookie, err := r.Cookie(sessionCookieName(cfg, r))
-	if err != nil || cookie.Value == "" {
-		return "", false
+var (
+	errInvalidToken = errors.New("invalid token")
+	errLegacyToken  = errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator or runner token")
+)
+
+// authenticateToken returns the token also with errLegacyToken, so the audit
+// log can name it.
+func (s *Server) authenticateToken(ctx context.Context, token string) (identity.TokenAuth, int, error) {
+	if token == "" {
+		return identity.TokenAuth{}, http.StatusUnauthorized, errors.New("a token is required")
 	}
-	return cookie.Value, true
+	auth, err := s.identity.Authenticate(ctx, token)
+	if errors.Is(err, identity.ErrNotFound) {
+		return identity.TokenAuth{}, http.StatusUnauthorized, errInvalidToken
+	}
+	if err != nil {
+		return identity.TokenAuth{}, http.StatusInternalServerError, err
+	}
+	if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {
+		return auth, http.StatusForbidden, errLegacyToken
+	}
+	return auth, 0, nil
+}
+
+func requireTokenRole(name, role, want string) (int, error) {
+	if !identity.Allows(role, want) {
+		return http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", name, role, want)
+	}
+	return 0, nil
 }
 
 func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 	cfg := s.state().config
-	public := publicAuthActive(cfg)
-
 	if hasBearerHeader(r) {
-		token := bearerToken(r)
-		if token == "" {
-			return Principal{}, http.StatusUnauthorized, errors.New("a token is required")
-		}
-		auth, err := s.identity.Authenticate(r.Context(), token)
-		if errors.Is(err, identity.ErrNotFound) {
-			return Principal{}, http.StatusUnauthorized, errors.New("invalid token")
-		}
+		auth, status, err := s.authenticateToken(r.Context(), bearerToken(r))
 		if err != nil {
-			return Principal{}, http.StatusInternalServerError, err
-		}
-		if auth.Role == identity.RoleAll && public {
-			return Principal{}, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator or runner token")
+			return Principal{}, status, err
 		}
 		return Principal{
 			Kind:       "token",
@@ -123,13 +157,13 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 		return s.proxyMember(r, claim)
 	}
 
-	cookieVal, ok := readSessionCookie(cfg, r)
+	cookieVal, ok := readCookie(sessionCookie, cfg, r)
 	if !ok {
 		return Principal{}, http.StatusUnauthorized, errors.New("a token is required")
 	}
 	sess, err := s.identity.AuthenticateSession(r.Context(), cookieVal)
 	if errors.Is(err, identity.ErrNotFound) {
-		return Principal{}, http.StatusUnauthorized, errors.New("invalid token")
+		return Principal{}, http.StatusUnauthorized, errInvalidToken
 	}
 	if err != nil {
 		return Principal{}, http.StatusInternalServerError, err
@@ -138,8 +172,8 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 		if !cfg.Auth.TokenSigninEnabled() {
 			return Principal{}, http.StatusUnauthorized, errors.New("signing in with a token is turned off; sign in with GitHub")
 		}
-		if sess.TokenRole == identity.RoleAll && public {
-			return Principal{}, http.StatusForbidden, errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator or runner token")
+		if sess.TokenRole == identity.RoleAll && publicAuthActive(cfg) {
+			return Principal{}, http.StatusForbidden, errLegacyToken
 		}
 		return Principal{
 			Kind:       "token",
@@ -172,8 +206,8 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 
 func authorize(p Principal, wantScope string) (int, error) {
 	if p.Kind == "token" {
-		if !identity.Allows(p.TokenRole, identity.RoleOperator) {
-			return http.StatusForbidden, fmt.Errorf("token %q is a %s token and cannot do this; it needs a %s token", p.Name, p.TokenRole, identity.RoleOperator)
+		if status, err := requireTokenRole(p.Name, p.TokenRole, identity.RoleOperator); err != nil {
+			return status, err
 		}
 		if !identity.AllowsScope(p.TokenRole, p.TokenScope, wantScope) {
 			need := wantScope
@@ -211,22 +245,4 @@ func (s *Server) csrfMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// A negative maxAge clears the cookie.
-func (s *Server) sessionCookie(r *http.Request, value string, maxAge time.Duration) *http.Cookie {
-	cfg := s.state().config
-	return &http.Cookie{
-		Name:     sessionCookieName(cfg, r),
-		Value:    value,
-		Path:     "/",
-		MaxAge:   int(maxAge.Seconds()),
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		Secure:   isHTTPS(cfg, r),
-	}
-}
-
-func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge time.Duration) {
-	http.SetCookie(w, s.sessionCookie(r, value, maxAge))
 }
