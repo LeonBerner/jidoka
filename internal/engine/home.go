@@ -43,7 +43,7 @@ func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run runstore.
 	}
 	home, err := e.homeOf(ctx, job.Repo)
 	if err != nil {
-		return nil, sentence(fmt.Sprintf("Jidoka could not look up the home repository of %s: %v", job.Repo, err))
+		return nil, jobs.Sentence(fmt.Sprintf("Jidoka could not look up the home repository of %s: %v", job.Repo, err))
 	}
 	if home == "" {
 		return nil, ""
@@ -64,11 +64,11 @@ func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run runstore.
 	ctx, done := context.WithTimeout(ctx, homeReadTimeout)
 	defer done()
 	if err := e.mayReadHome(ctx, job.ActsFor, home, "go on with a job", job.ID, true); err != nil {
-		return nil, sentence(err.Error())
+		return nil, jobs.Sentence(err.Error())
 	}
 	read, err := e.readable(ctx, home, commit)
 	if err != nil {
-		return nil, sentence(fmt.Sprintf("Jidoka could not read %s, the home repository of %s: %v", home, job.Repo, err))
+		return nil, jobs.Sentence(fmt.Sprintf("Jidoka could not read %s, the home repository of %s: %v", home, job.Repo, err))
 	}
 	read.Home = true
 	if err := e.Runs.SetHome(ctx, run.ID, runstore.Home{Repo: home, SHA: read.Commit}); err != nil {

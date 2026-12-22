@@ -8,6 +8,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -27,25 +28,25 @@ func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, re
 	}
 	host, ref, err := forges.Resolve(repo)
 	if err != nil {
-		return runAccess{}, sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
 	}
 	access.endpoint = host.Endpoint()
 	token, err := host.StepToken(ctx, ref, forge.ScopeJob)
 	switch {
 	case errors.Is(err, forge.ErrNoStepToken):
 	case err != nil:
-		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not get a token for %s: %v", ref.Host, err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka could not get a token for %s: %v", ref.Host, err))
 	default:
 		access.token = token
 	}
 	if access.agent, err = agentToken(ctx, host, ref); err != nil {
-		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not get a token for %s that only reads: %v", ref.Host, err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka could not get a token for %s that only reads: %v", ref.Host, err))
 	}
 	found, err := host.Identity(ctx)
 	switch {
 	case errors.Is(err, forge.ErrNoIdentity):
 	case err != nil:
-		return runAccess{}, sentence(fmt.Sprintf("Jidoka could not look up its bot account on %s: %v", ref.Host, err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka could not look up its bot account on %s: %v", ref.Host, err))
 	default:
 		access.identity = found
 	}
@@ -78,7 +79,7 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.Refreshed
 	}
 	if err := e.mayGoOn(ctx, job, run); err != nil {
 		if access.Permanent(err) {
-			return runnerv1.RefreshedToken{}, errors.Join(err, e.refuse(ctx, runID, sentence(err.Error())))
+			return runnerv1.RefreshedToken{}, errors.Join(err, e.refuse(ctx, runID, jobs.Sentence(err.Error())))
 		}
 		return runnerv1.RefreshedToken{}, err
 	}

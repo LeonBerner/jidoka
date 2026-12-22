@@ -4,9 +4,7 @@ package jobstore
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"time"
 
@@ -99,12 +97,4 @@ func (s *Store) inTxReadOnly(ctx context.Context, work func(transaction) error) 
 	var changes []change
 	var committed []func()
 	return s.db.InTxReadOnly(ctx, func(tx *sql.Tx) error { return work(transaction{s.bind(tx), tx, &changes, &committed}) })
-}
-
-func randomHex(bytes int) (string, error) {
-	buffer := make([]byte, bytes)
-	if _, err := rand.Read(buffer); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(buffer), nil
 }

@@ -9,6 +9,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -126,7 +127,7 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 	access, failure := runCredentials(ctx, cfg, e.forges(), claim.Job.Repo)
 	if failure == "" && access.endpoint.TokenLifetime > 0 {
 		if err := pipeline.FitsInAToken(pipeline.Name, cfg.runTimeout, access.endpoint.TokenLifetime); err != nil {
-			failure = sentence(err.Error())
+			failure = jobs.Sentence(err.Error())
 		}
 	}
 	if failure != "" {
@@ -142,12 +143,12 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 	}
 	projects, err := e.readProjects(ctx, claim.Job, claim.Run)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("Jidoka could not look up the projects %s may read: %v", claim.Job.Repo, err)))
+		return nil, e.refuse(ctx, claim.Run.ID, jobs.Sentence(fmt.Sprintf("Jidoka could not look up the projects %s may read: %v", claim.Job.Repo, err)))
 	}
 	read = append(read, projects.read...)
 	siblings, err := e.siblingsForRun(ctx, claim.Job, projects.planner, read)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, sentence(fmt.Sprintf("Jidoka could not read the other linked jobs of this work: %v", err)))
+		return nil, e.refuse(ctx, claim.Run.ID, jobs.Sentence(fmt.Sprintf("Jidoka could not read the other linked jobs of this work: %v", err)))
 	}
 	steps := make([]runnerv1.Step, len(part.Steps))
 	for index, step := range part.Steps {

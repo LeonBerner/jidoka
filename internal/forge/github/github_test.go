@@ -106,7 +106,7 @@ func TestRefusalKeepsTransientErrorsAndReadsAsGitHubsAnswer(t *testing.T) {
 		t.Fatalf("timeout = %T (%v), want a transient error wrapping it", got, got)
 	}
 	rateLimit := &ghclient.Error{Kind: ghclient.ErrorRateLimit, Operation: "merge pull request", Detail: "API rate limit exceeded (HTTP 403)"}
-	if got := refusal(rateLimit); !forge.IsTransient(got) || !forge.IsRateLimited(got) {
+	if got := refusal(rateLimit); !forge.IsTransient(got) || forge.KindOf(got) != forge.RateLimited {
 		t.Fatalf("rate limit = %T (%v), want a transient rate limit", got, got)
 	}
 	refused := &ghclient.Error{Kind: ghclient.ErrorCommand, Operation: "merge pull request", Detail: "Required review is missing"}

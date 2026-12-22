@@ -115,14 +115,14 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 	if err != nil {
 		return Job{}, false, err
 	}
-	id, err := randomHex(8)
+	id, err := database.RandomHex(8)
 	if err != nil {
 		return Job{}, false, err
 	}
 	id = "j_" + id
 	traceID := ""
 	if s.tracing {
-		if traceID, err = randomHex(16); err != nil {
+		if traceID, err = database.RandomHex(16); err != nil {
 			return Job{}, false, err
 		}
 	}

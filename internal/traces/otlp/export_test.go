@@ -55,7 +55,7 @@ func spansToSend() []traces.Span {
 			Attrs: []traces.Attr{traces.String("jidoka.job.id", "j_1")}, Status: traces.Status{Code: traces.Error, Description: "failed"}},
 		{Trace: trace, ID: trace.SpanID("run", "r_1"), Parent: trace.SpanID("job"), Name: "invoke_agent a", Kind: traces.Client,
 			Start: start, End: start.Add(time.Minute),
-			Attrs: []traces.Attr{traces.Int("gen_ai.usage.input_tokens", 7), traces.Bool("ok", true)}},
+			Attrs: []traces.Attr{traces.Int("gen_ai.usage.input_tokens", 7)}},
 	}
 }
 
@@ -108,7 +108,6 @@ func TestExportSendsOTLPProtobufToTheEndpointsTracesPath(t *testing.T) {
 	}
 	want := map[string]*commonpb.AnyValue{
 		"gen_ai.usage.input_tokens": {Value: &commonpb.AnyValue_IntValue{IntValue: 7}},
-		"ok":                        {Value: &commonpb.AnyValue_BoolValue{BoolValue: true}},
 	}
 	for _, kv := range agent.Attributes {
 		if !proto.Equal(want[kv.Key], kv.Value) {

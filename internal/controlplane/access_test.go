@@ -16,6 +16,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
 )
 
 func TestEveryMethodDeclaresItsForgePermission(t *testing.T) {
@@ -280,4 +283,12 @@ func TestAMergeFromJidokaNeedsTheBaseBranchsRulesMet(t *testing.T) {
 			}
 		})
 	}
+}
+
+func methodForgePermission(m protoreflect.MethodDescriptor) jidokav1.ForgePermission {
+	options, _ := m.Options().(*descriptorpb.MethodOptions)
+	if options == nil {
+		return jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED
+	}
+	return proto.GetExtension(options, jidokav1.E_ForgePermission).(jidokav1.ForgePermission)
 }

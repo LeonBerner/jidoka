@@ -11,7 +11,6 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { GateSchema, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO, timestampMillis } from "@/lib/timestamp";
 import { relativeTime, useNow } from "../display";
-import { errorText } from "../query";
 import { GateJobs } from "./gate-jobs";
 import { useGateDecision } from "./use-gate-decision";
 
@@ -38,17 +37,10 @@ export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
   const gate = job.gate ?? create(GateSchema);
   const now = useNow(Boolean(gate.waitingSince || gate.timeoutAt));
   const [reason, setReason] = useState("");
-  const [error, setError] = useState("");
-  const { decide: decideGate, busy } = useGateDecision();
+  const { decide: decideGate, busy, error } = useGateDecision(job.id);
 
-  async function decide(action: "approve" | "deny") {
-    setError("");
-    try {
-      await decideGate(job.id, action, reason);
-      setReason("");
-    } catch (failure) {
-      setError(errorText(failure));
-    }
+  async function decide(decision: "approve" | "deny") {
+    if (await decideGate(decision, reason)) setReason("");
   }
 
   const countdown = gate.timeoutAt ? formatCountdown(gate.timeoutAt, now) : "";

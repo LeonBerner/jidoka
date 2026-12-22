@@ -167,8 +167,6 @@ func attribute(attr traces.Attr) *commonpb.KeyValue {
 		value.Value = &commonpb.AnyValue_StringValue{StringValue: v}
 	case int64:
 		value.Value = &commonpb.AnyValue_IntValue{IntValue: v}
-	case bool:
-		value.Value = &commonpb.AnyValue_BoolValue{BoolValue: v}
 	}
 	return &commonpb.KeyValue{Key: attr.Key, Value: value}
 }

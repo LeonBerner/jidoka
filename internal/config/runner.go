@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -176,9 +175,9 @@ func (r Runner) EffectiveEnv() []string {
 }
 
 func applyRunnerDefaults(runner Runner) (Runner, error) {
-	address, err := url.Parse(runner.ControlPlane)
-	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
-		return Runner{}, errors.New("control_plane must be an http or https URL")
+	err := checkHTTPURL(runner.ControlPlane)
+	if err != nil {
+		return Runner{}, fmt.Errorf("control_plane %w", err)
 	}
 	if runner.TokenFile == "" {
 		runner.TokenFile = filepath.FromSlash(defaultRunnerToken)

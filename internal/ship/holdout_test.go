@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,16 +86,24 @@ func holdoutIn(t *testing.T, directory, base string, number int) (runnerv1.Holdo
 		Base: base, PullRequest: number, Control: control, Log: &log,
 	})
 	if err != nil {
-		if _, readErr := ReadHoldout(control); !errors.Is(readErr, ErrNoHoldout) {
+		if _, readErr := readHoldout(control); !errors.Is(readErr, fs.ErrNotExist) {
 			t.Fatalf("Holdout failed with %v and left holdout.json: %v", err, readErr)
 		}
 		return holdout, given, log.String(), err
 	}
-	written, readErr := ReadHoldout(control)
+	written, readErr := readHoldout(control)
 	if readErr != nil || !reflect.DeepEqual(written, holdout) {
 		t.Fatalf("holdout.json = %+v, %v, want %+v", written, readErr, holdout)
 	}
 	return holdout, given, log.String(), nil
+}
+
+func readHoldout(control string) (runnerv1.Holdout, error) {
+	body, err := os.ReadFile(filepath.Join(control, HoldoutFile))
+	if err != nil {
+		return runnerv1.Holdout{}, err
+	}
+	return ParseHoldout(body)
 }
 
 func TestHeldOutTestsPassOnlyOnWorkThatMakesTheFix(t *testing.T) {
@@ -161,7 +170,7 @@ func TestAHoldoutThatCannotBeFetchedRecordsNothing(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "pull request #9") {
 		t.Fatalf("err = %v, want one that says pull request #9 could not be fetched", err)
 	}
-	if _, err := ReadHoldout(control); !errors.Is(err, ErrNoHoldout) {
+	if _, err := readHoldout(control); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("read = %v, want no holdout.json", err)
 	}
 }

@@ -253,7 +253,7 @@ test("Cancel job asks in place, Escape backs out, and confirming cancels the job
   failCancel = true;
   await click(cancelButton());
   await click(buttonNamed("Cancel job", query('[role="group"]')));
-  expect(query('[data-job-actions] [role="alert"]').textContent, "the server's words, without the code in front").toMatch(/^job has already ended$/);
+  expect(query('[data-job-actions] [role="alert"]').textContent, "the server's words, without the code in front").toMatch(/^Job has already ended\.$/);
   expect(question(), "a failed cancel puts the button back").toBe(null);
   expect(active(), "and focus with it").toBe(cancelButton());
   expect(refreshes(), "a failed cancel changes nothing, so the job is not read again").toBe(1);
@@ -496,7 +496,7 @@ test("admin Delete job asks in place, then calls DeleteJob and navigates to #/jo
   failDelete = true;
   await click(found(deleteButton(), "Delete job button"));
   await click(found(confirmButton(), "Delete job confirmation"));
-  expect(query('[data-job-actions] [role="alert"]').textContent).toMatch(/the job is still running/);
+  expect(query('[data-job-actions] [role="alert"]').textContent).toMatch(/The job is still running\./);
   expect(window.location.hash).toBe("#/jobs/j_1");
 
   failDelete = false;
@@ -617,7 +617,7 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
 
   failNext = true;
   await click(denyButton());
-  expect(query('[data-gate] [role="alert"]').textContent).toMatch(/^job is not waiting at a gate$/);
+  expect(query('[data-gate] [role="alert"]').textContent).toMatch(/^Job is not waiting at a gate\.$/);
   expect(refreshes(), "a refused decision changes nothing, so the job is not read again").toBe(3);
 });
 

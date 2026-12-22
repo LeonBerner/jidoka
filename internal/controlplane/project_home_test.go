@@ -175,7 +175,9 @@ func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
 		"owner/open": {Home: "owner/private-home"}, "owner/closed": {Home: "owner/private-home"},
 	})
 	access := func(repository string, private bool) {
-		f.server.githubCache.setAccess(repository, forge.Access{DefaultBranch: "main", Private: private}, f.server.currentTime().Add(time.Hour), f.server.githubCache.generation())
+		key := repoLookup(accessLookup, repository)
+		_, _, gen := f.server.githubCache.get(key, f.server.now())
+		f.server.githubCache.set(key, forge.Access{DefaultBranch: "main", Private: private}, f.server.now().Add(time.Hour), gen)
 	}
 	access("owner/open", false)
 	access("owner/closed", true)

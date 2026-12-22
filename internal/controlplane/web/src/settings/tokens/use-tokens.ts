@@ -2,7 +2,7 @@ import { useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import { useQuery } from "@connectrpc/connect-query";
 import { ListTokensResponseSchema, TokenService, type Token, type TokenRole, type TokenScope } from "../../gen/jidoka/v1/tokens_pb";
-import { errorText, useEndSession, useRetry, useRevalidating, useSeed, useWrite } from "../../query";
+import { errorText, useAction, useEndSession, useRetry, useRevalidating, useSeed, useWrite } from "../../query";
 import { sentence } from "../../settings";
 
 type Busy = { name: string; kind: string };
@@ -24,30 +24,20 @@ export function useTokens() {
   const regenerateToken = useWrite(TokenService.method.regenerateToken, { invalidates: [] });
   const revokeToken = useWrite(TokenService.method.revokeToken, { invalidates: [] });
   const tokens = list.data ?? null;
-  const [busy, setBusy] = useState<Busy | null>(null);
-  const [actionError, setActionError] = useState("");
+  const { busy, error: actionError, clearError, run } = useAction<Busy>();
   const [secret, setSecret] = useState<Secret | null>(null);
 
-  async function run<T extends { tokens: Token[] }>(name: string, kind: string, request: () => Promise<T>): Promise<T | null> {
-    if (busy) return null;
-    setBusy({ name, kind });
-    setActionError("");
-    try {
-      const next = await request();
-      await seed(TokenService.method.listTokens, {}, create(ListTokensResponseSchema, { tokens: next.tokens }));
-      return next;
-    } catch (failure) {
-      setActionError(sentence(errorText(failure)));
-      return null;
-    } finally {
-      setBusy(null);
-    }
+  async function write<Reply extends { tokens: Token[] }>(name: string, kind: string, request: () => Promise<Reply>, done: (reply: Reply) => void): Promise<boolean> {
+    return !busy && run({ name, kind }, async () => {
+      const reply = await request();
+      await seed(TokenService.method.listTokens, {}, create(ListTokensResponseSchema, { tokens: reply.tokens }));
+      done(reply);
+    });
   }
 
-  function reveal(made: Made | null, action: Secret["action"]): boolean {
-    if (made?.token) setSecret({ token: made.secret, name: made.token.name, action });
-    return Boolean(made);
-  }
+  const reveal = (action: Secret["action"]) => (made: Made) => {
+    if (made.token) setSecret({ token: made.secret, name: made.token.name, action });
+  };
 
   return {
     tokens,
@@ -61,17 +51,14 @@ export function useTokens() {
     actionError,
     secret,
     dismissSecret: () => setSecret(null),
-    clearError: () => setActionError(""),
-    create: async (body: NewToken) => reveal(await run("", "create", () => createToken.mutateAsync(body)), "created"),
-    regenerate: async (name: string) => reveal(await run(name, "regenerate", () => regenerateToken.mutateAsync({ name })), "regenerated"),
-    revoke: async (name: string) => {
+    clearError,
+    create: (body: NewToken) => write("", "create", () => createToken.mutateAsync(body), reveal("created")),
+    regenerate: (name: string) => write(name, "regenerate", () => regenerateToken.mutateAsync({ name }), reveal("regenerated")),
+    revoke: (name: string) => write(name, "revoke", () => revokeToken.mutateAsync({ name }), () => {
       // Revoking the token this browser signed in with ends its session.
-      const own = Boolean(tokens?.find(token => token.name === name && token.current));
-      const done = Boolean(await run(name, "revoke", () => revokeToken.mutateAsync({ name })));
-      if (done && own) endSession();
-      if (done) setSecret(current => (current?.name === name ? null : current));
-      return done;
-    },
+      if (tokens?.some(token => token.name === name && token.current)) endSession();
+      setSecret(current => (current?.name === name ? null : current));
+    }),
   };
 }
 

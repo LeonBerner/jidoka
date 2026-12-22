@@ -93,6 +93,19 @@ func (u *issueUser) neutral() tracker.User {
 	return tracker.User{ID: strconv.FormatInt(u.ID, 10), App: u.Type == "Bot"}
 }
 
+func (found issue) id() string { return strconv.Itoa(found.Number) }
+
+func (comment issueComment) id() string { return strconv.FormatInt(comment.ID, 10) }
+
+// Some entries of a timeline have no ID.
+func (event timelineEvent) id() string {
+	label := ""
+	if event.Label != nil {
+		label = event.Label.Name
+	}
+	return fmt.Sprintf("%s %s %s %q", event.Event, event.CreatedAt, event.Actor.neutral().ID, label)
+}
+
 func (found issue) neutral() labeltracker.Issue {
 	labels := make([]labeltracker.Label, 0, len(found.Labels))
 	for _, on := range found.Labels {
@@ -113,29 +126,22 @@ func (found issue) neutral() labeltracker.Issue {
 }
 
 // pages reports whether the list goes on past the pages it read.
-func pages[T any](ctx context.Context, client *ghclient.Client, repo forge.RepoRef, operation, path string, query url.Values, maxPages int, done func(T) bool) ([]T, bool, error) {
+func pages[T any](ctx context.Context, client *ghclient.Client, repo forge.RepoRef, operation, path string, query url.Values, maxPages int, id func(T) string, done func(T) bool) ([]T, bool, error) {
 	if query == nil {
 		query = url.Values{}
 	}
 	query.Set("per_page", strconv.Itoa(pageSize))
-	var all []T
-	for page := 1; page <= maxPages; page++ {
-		query.Set("page", strconv.Itoa(page))
-		var items []T
-		if err := client.REST(ctx, repo.Path(), operation, http.MethodGet, "repos/"+repo.Path()+path+"?"+query.Encode(), nil, &items); err != nil {
-			return nil, false, classify(err)
-		}
-		for _, item := range items {
-			all = append(all, item)
-			if done != nil && done(item) {
-				return all, false, nil
-			}
-		}
-		if len(items) < pageSize {
-			return all, false, nil
-		}
-	}
-	return all, true, nil
+	return forge.ReadPages(forge.Pages[T]{
+		Read: func(page int) ([]T, bool, error) {
+			query.Set("page", strconv.Itoa(page))
+			var items []T
+			err := client.REST(ctx, repo.Path(), operation, http.MethodGet, "repos/"+repo.Path()+path+"?"+query.Encode(), nil, &items)
+			return items, len(items) < pageSize, classify(err)
+		},
+		Max:  maxPages,
+		Done: done,
+		ID:   id,
+	})
 }
 
 // GitHub lists the issues that were updated first, so a list that goes on past
@@ -145,7 +151,7 @@ func (h issues) Labelled(ctx context.Context, repo forge.RepoRef, label string, 
 	if !since.IsZero() {
 		query.Set("since", since.UTC().Format(time.RFC3339))
 	}
-	found, more, err := pages[issue](ctx, h.client, repo, "list issues", "/issues", query, maxIssuePages, nil)
+	found, more, err := pages(ctx, h.client, repo, "list issues", "/issues", query, maxIssuePages, issue.id, nil)
 	if err != nil {
 		return nil, false, err
 	}
@@ -169,7 +175,7 @@ func (h issues) TextChangedAt(ctx context.Context, repo forge.RepoRef, number in
 }
 
 func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int) ([]labeltracker.LabelEvent, error) {
-	timeline, more, err := pages[timelineEvent](ctx, h.client, repo, "read timeline", fmt.Sprintf("/issues/%d/timeline", number), nil, maxTimelinePages, nil)
+	timeline, more, err := pages(ctx, h.client, repo, "read timeline", fmt.Sprintf("/issues/%d/timeline", number), nil, maxTimelinePages, timelineEvent.id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +195,7 @@ func (h issues) LabelEvents(ctx context.Context, repo forge.RepoRef, number int)
 func (h issues) Comments(ctx context.Context, repo forge.RepoRef, since, until time.Time) ([]labeltracker.Comment, error) {
 	pastUntil := func(comment issueComment) bool { return !until.IsZero() && comment.CreatedAt.After(until) }
 	query := url.Values{"since": {since.UTC().Format(time.RFC3339)}, "sort": {"created"}, "direction": {"asc"}}
-	found, more, err := pages(ctx, h.client, repo, "list comments", "/issues/comments", query, maxReplyPages, pastUntil)
+	found, more, err := pages(ctx, h.client, repo, "list comments", "/issues/comments", query, maxReplyPages, issueComment.id, pastUntil)
 	if err != nil {
 		return nil, err
 	}

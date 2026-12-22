@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@connectrpc/connect-query";
 import type { UserRole } from "../../gen/jidoka/v1/identity_pb";
 import { TeamService, type Invite } from "../../gen/jidoka/v1/team_pb";
-import { errorText, useRetry, useRevalidating, useWrite } from "../../query";
+import { errorText, useAction, useRetry, useRevalidating, useWrite } from "../../query";
 
 type Busy = { id: string; kind: string };
 
@@ -21,24 +21,12 @@ export function useTeam() {
   const revokeInvite = useWrite(TeamService.method.revokeInvite);
   const linkAccount = useWrite(TeamService.method.linkForgeAccount);
   const unlinkAccount = useWrite(TeamService.method.unlinkForgeAccount);
-  const [busy, setBusy] = useState<Busy | null>(null);
-  const [actionError, setActionError] = useState("");
+  const { busy, error: actionError, run: act } = useAction<Busy>();
   const [inviteLink, setInviteLink] = useState<InviteLink | null>(null);
   const loaded = members.data !== undefined && invites.data !== undefined;
 
-  async function run(id: string, kind: string, request: () => Promise<unknown>, fail: (reason: string) => void = setActionError): Promise<boolean> {
-    if (busy) return false;
-    setBusy({ id, kind });
-    setActionError("");
-    try {
-      await request();
-      return true;
-    } catch (failure) {
-      fail(errorText(failure));
-      return false;
-    } finally {
-      setBusy(null);
-    }
+  async function run(id: string, kind: string, request: () => Promise<unknown>, onError?: (reason: string) => void): Promise<boolean> {
+    return !busy && act({ id, kind }, request, onError);
   }
 
   return {

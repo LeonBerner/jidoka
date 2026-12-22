@@ -45,8 +45,6 @@ func KindOf(err error) ErrorKind {
 
 func IsNotFound(err error) bool { return KindOf(err) == NotFound }
 
-func IsRateLimited(err error) bool { return KindOf(err) == RateLimited }
-
 // IsTransient is also true of a rate limit, and of a cancelled or expired
 // context.
 func IsTransient(err error) bool {

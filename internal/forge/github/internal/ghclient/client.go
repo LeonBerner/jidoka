@@ -217,6 +217,17 @@ func decode(operation string, output []byte, target any) error {
 	return nil
 }
 
+// splitIncluded splits what gh api --include prints.
+func splitIncluded(operation string, output []byte) (http.Header, []byte, error) {
+	headers, body, _ := bytes.Cut(output, []byte("\r\n\r\n"))
+	response, err := http.ReadResponse(bufio.NewReader(io.MultiReader(bytes.NewReader(headers), strings.NewReader("\r\n\r\n"))), nil)
+	if err != nil {
+		return nil, nil, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "invalid response headers"}
+	}
+	defer response.Body.Close()
+	return response.Header, body, nil
+}
+
 func validRepository(repository string) error {
 	if _, err := forge.ParseGitHubRepo(repository); err != nil {
 		return fmt.Errorf("invalid GitHub repository %q", repository)
@@ -806,12 +817,10 @@ func (c *Client) Permission(ctx context.Context, repository, login, etag string)
 	if err != nil {
 		return Permission{}, err
 	}
-	headers, body, _ := bytes.Cut(output, []byte("\r\n\r\n"))
-	response, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(append(headers, "\r\n\r\n"...))), nil)
+	header, body, err := splitIncluded(operation, output)
 	if err != nil {
-		return Permission{}, &Error{Kind: ErrorMalformed, Operation: operation, Detail: "invalid response headers"}
+		return Permission{}, err
 	}
-	defer response.Body.Close()
 	// role_name may be a custom role's, which says nothing of what it allows.
 	// permission is always one of GitHub's own four.
 	var found struct {
@@ -821,7 +830,7 @@ func (c *Client) Permission(ctx context.Context, repository, login, etag string)
 	if err := decode(operation, body, &found); err != nil {
 		return Permission{}, err
 	}
-	return Permission{Permission: found.Permission, Account: found.User.neutral(), ETag: response.Header.Get("ETag")}, nil
+	return Permission{Permission: found.Permission, Account: found.User.neutral(), ETag: header.Get("ETag")}, nil
 }
 
 // A clone may take far longer than an API call, so only ctx, such as the step's
