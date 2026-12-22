@@ -58,21 +58,19 @@ export function RunnerCard({ runner, canRemove, now }: { runner: Runner; canRemo
       {card.state === "offline"
         ? <time dateTime={contact} title={contact} className="tabular-nums">Last contact {relativeTime(card.lastContact, now)}</time>
         : card.harnesses.length > 0 && <span data-runner-harnesses>{card.harnesses.map(harnessLabel).join(", ")}</span>}
-      {offerRemove && !removal.confirming && <Button ref={removal.trigger} variant="ghost" size="sm" onClick={removal.ask} disabled={removal.busy} aria-label={`Remove ${card.name}`} className="ml-auto">
+      {offerRemove && !removal.confirming && <Button {...removal.button} variant="ghost" size="sm" aria-label={`Remove ${card.name}`} className="ml-auto">
         <Trash2 aria-hidden="true" />Remove
       </Button>}
     </div>
-    {offerRemove && (removal.confirming || removal.error) && <div data-runner-actions className="flex flex-col items-end gap-2">
+    {offerRemove && removal.confirming && <div data-runner-actions className="flex flex-col items-end gap-2">
       {removal.error && <p role="alert" className="text-sm text-(--status-stopped-fg)">{removal.error}</p>}
-      {removal.confirming && <ConfirmInline
+      <ConfirmInline
+        {...removal.question}
         label={`Remove ${card.name}?`}
         message="It comes back if it asks for work again"
         confirmLabel="Remove"
         busyLabel="Removing"
-        busy={removal.busy}
-        onConfirm={removal.remove}
-        onCancel={removal.keep}
-      />}
+      />
     </div>}
   </li>;
 }

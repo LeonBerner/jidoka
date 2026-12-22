@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Bot, CalendarClock, ChartColumn, ChevronRight, FlaskConical, House, LoaderCircle, LogOut, PanelLeft, Plus, Rows3, Search, Server, Settings2, Workflow, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Brand } from "@/components/ui/brand";
@@ -8,6 +8,7 @@ import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { cn, focusRing, pressable } from "@/lib/utils";
 import { groupHeadings, navHref, navigation, phoneBarPages, settingsHref, type Crumb, type NavGroup, type NavPage } from "./routes";
 import { isSidebarShortcut, shortcutKeys } from "./shortcuts";
+import { useKeydown } from "./use-keydown";
 
 const icons: Record<NavPage, LucideIcon> = {
   home: House,
@@ -245,15 +246,11 @@ const panel = "min-w-0 flex-1 bg-background-surface md:min-h-0 md:overflow-y-aut
 
 export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount"> & Partial<Pick<ShellProps, "inboxCount">> & { crumbs: Crumb[]; children?: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSidebarShortcut(event, document)) return;
-      event.preventDefault();
-      setSidebarOpen(open => !open);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useKeydown(event => {
+    if (!isSidebarShortcut(event, document)) return;
+    event.preventDefault();
+    setSidebarOpen(open => !open);
+  });
 
   return <div className={frame}>
     {sidebarOpen && <Sidebar active={active} role={role} inboxCount={inboxCount} handle={handle} avatar={avatar} onOpenPalette={onOpenPalette} signOut={signOut} />}

@@ -1,38 +1,15 @@
-import { useEffect, useRef, useState } from "react";
 import { RunnerService, type Runner } from "@/gen/jidoka/v1/runners_pb";
-import { errorText, useWrite } from "../query";
+import { useAction, useWrite } from "../query";
+import { useConfirmButton } from "../use-confirm-button";
 
 export function useRemoval(runner: Runner) {
-  const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState("");
+  const { error, run, clearError } = useAction();
   const removeRunner = useWrite(RunnerService.method.removeRunner);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const reopened = useRef(false);
-
-  useEffect(() => {
-    if (!confirming && reopened.current) trigger.current?.focus();
-  }, [confirming]);
-
-  function ask() {
-    setError("");
-    setConfirming(true);
-  }
-
-  function keep() {
-    setError("");
-    reopened.current = true;
-    setConfirming(false);
-  }
-
-  async function remove() {
-    setError("");
-    try {
-      await removeRunner.mutateAsync({ name: runner.name });
-      setConfirming(false);
-    } catch (failure) {
-      setError(errorText(failure));
-    }
-  }
-
-  return { confirming, busy: removeRunner.isPending, error, trigger, ask, keep, remove };
+  const { confirming, button, question } = useConfirmButton(() => run("remove", () => removeRunner.mutateAsync({ name: runner.name })));
+  return {
+    confirming,
+    button,
+    question: { ...question, onCancel: () => { clearError(); question.onCancel(); } },
+    error,
+  };
 }

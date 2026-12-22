@@ -19,7 +19,6 @@ import { MergeButton } from "../job/merge-gate";
 import { overBudgetLine, RaiseBudgetButton } from "../job/over-budget";
 import { useGateDecision } from "../job/use-gate-decision";
 import { mergeGateRisk, mergesFromJidoka } from "../jobs";
-import { errorText } from "../query";
 import { checkLink } from "../settings";
 import type { NeedsYouRow } from "./home";
 import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./section";
@@ -27,21 +26,11 @@ import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./se
 function GateRow({ job, now }: { job: Job; now: number }) {
   const gate = job.gate;
   const [reason, setReason] = useState("");
-  const [error, setError] = useState("");
-  const { decide: decideGate, busy } = useGateDecision();
+  const { decide, busy, error } = useGateDecision(job.id);
   const countdown = formatCountdown(gate?.timeoutAt, now);
   const timeoutAt = timestampISO(gate?.timeoutAt);
   const titleId = `inbox-gate-${job.id}`;
   const reasonId = `inbox-reason-${job.id}`;
-
-  async function decide(action: "approve" | "deny") {
-    setError("");
-    try {
-      await decideGate(job.id, action, reason);
-    } catch (failure) {
-      setError(errorText(failure));
-    }
-  }
 
   return <div role="listitem" data-inbox-gate={job.id} className="flex gap-3 px-4 py-3">
     <StatusIcon state="attention" className="mt-0.5" />
@@ -57,11 +46,11 @@ function GateRow({ job, now }: { job: Job; now: number }) {
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={reasonId} className="sr-only">Reason for {job.title || job.id}</label>
         <Input id={reasonId} className="h-(--size-element-sm) text-sm sm:max-w-72" value={reason} onChange={(event: ChangeEvent<HTMLInputElement>) => setReason(event.target.value)} placeholder="Optional reason" disabled={Boolean(busy)} />
-        <Button size="sm" onClick={() => decide("approve")} disabled={Boolean(busy)} aria-busy={busy === "approve" || undefined} aria-describedby={titleId}>
+        <Button size="sm" onClick={() => decide("approve", reason)} disabled={Boolean(busy)} aria-busy={busy === "approve" || undefined} aria-describedby={titleId}>
           {busy === "approve" ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Check aria-hidden="true" />}
           {busy === "approve" ? "Approving" : "Approve"}
         </Button>
-        <Button size="sm" onClick={() => decide("deny")} disabled={Boolean(busy)} aria-busy={busy === "deny" || undefined} aria-describedby={titleId}>
+        <Button size="sm" onClick={() => decide("deny", reason)} disabled={Boolean(busy)} aria-busy={busy === "deny" || undefined} aria-describedby={titleId}>
           {busy === "deny" ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <X aria-hidden="true" />}
           {busy === "deny" ? "Denying" : "Deny"}
         </Button>

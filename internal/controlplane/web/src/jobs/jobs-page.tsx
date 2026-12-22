@@ -1,18 +1,20 @@
-import { useEffect, useRef, type MouseEvent } from "react";
-import { callUnaryMethod, createConnectQueryKey, useQuery, useTransport } from "@connectrpc/connect-query";
-import { keepPreviousData, useQueries } from "@tanstack/react-query";
+import { useRef, type MouseEvent } from "react";
+import { useQuery } from "@connectrpc/connect-query";
+import { keepPreviousData } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
-import { JobListView, JobService, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
+import { JobListView, JobService } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import { useJobDetails } from "../home/use-job-details";
 import { viewerHandle } from "../inbox";
 import { runningJobs } from "../jobs";
 import { errorText, useRetry } from "../query";
 import { jobHref } from "../routes";
 import { isBareKey } from "../shortcuts";
 import { jobSteps, type StepView } from "../step-log";
+import { useKeydown } from "../use-keydown";
 import { JobFilters } from "./job-filters";
 import { JobList } from "./job-list";
 import { JobPreview } from "./job-preview";
@@ -21,21 +23,6 @@ import { JobsEmpty, NoMatches } from "./jobs-empty";
 import { JobsSkeleton } from "./jobs-skeleton";
 import { currentTab, endedMost, endedPage, groupJobs, hasFilters, matchesState, stateOfTab, suggestedLabel, tabsOf, type ListState } from "./list";
 import { useKeptList, useSavedViews } from "./use-list-state";
-
-function useDetails(ids: string[]): Map<string, GetJobResponse> {
-  const transport = useTransport();
-  const answers = useQueries({
-    queries: ids.map(jobId => ({
-      queryKey: createConnectQueryKey({ schema: JobService.method.getJob, input: { jobId }, transport, cardinality: "finite" }),
-      queryFn: ({ signal }) => callUnaryMethod(transport, JobService.method.getJob, { jobId }, { signal }),
-      structuralSharing: false,
-    })),
-  });
-  return new Map(ids.flatMap((id, index) => {
-    const detail = answers[index].data;
-    return detail ? [[id, detail] as const] : [];
-  }));
-}
 
 function rowLink(id: string): HTMLAnchorElement | null {
   const row = [...document.querySelectorAll<HTMLElement>("[data-job-row]")].find(item => item.dataset.jobRow === id);
@@ -66,31 +53,27 @@ export function JobsPage({ runners = [], role = UserRole.ADMIN, me }: JobsPagePr
   const selected = rows.some(job => job.id === kept.selected) ? kept.selected : rows[0]?.id ?? "";
   const progress = runningJobs(runners);
   const live = groups.find(group => group.id === "on_the_line")?.jobs.map(job => job.id) ?? [];
-  const details = useDetails(live);
+  const { details } = useJobDetails(live);
   const steps = new Map<string, StepView[]>([...details].map(([id, detail]) => [id, jobSteps(detail, progress.get(id))]));
   const now = Date.now();
 
   const select = (id: string) => setKept(previous => ({ ...previous, selected: id }));
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const step = isBareKey("j", event, document) ? 1 : isBareKey("k", event, document) ? -1 : 0;
-      if (step && rows.length) {
-        event.preventDefault();
-        const at = rows.findIndex(job => job.id === selected);
-        const next = rows[Math.min(rows.length - 1, Math.max(0, at + step))];
-        select(next.id);
-        rowLink(next.id)?.focus();
-        return;
-      }
-      const target = event.target instanceof Element ? event.target : null;
-      if (selected && isBareKey("Enter", event, document) && !target?.closest(controls)) {
-        event.preventDefault();
-        window.location.hash = jobHref(selected);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+  useKeydown(event => {
+    const step = isBareKey("j", event, document) ? 1 : isBareKey("k", event, document) ? -1 : 0;
+    if (step && rows.length) {
+      event.preventDefault();
+      const at = rows.findIndex(job => job.id === selected);
+      const next = rows[Math.min(rows.length - 1, Math.max(0, at + step))];
+      select(next.id);
+      rowLink(next.id)?.focus();
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    if (selected && isBareKey("Enter", event, document) && !target?.closest(controls)) {
+      event.preventDefault();
+      window.location.hash = jobHref(selected);
+    }
   });
 
   function openOrSelect(event: MouseEvent<HTMLAnchorElement>, id: string) {

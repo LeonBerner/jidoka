@@ -190,7 +190,7 @@ test("a failed request leaves the dialog open with the reason, and it closes aga
   await click(query('button[aria-label="Edit triage"]'));
   await eventually(() => expect(document.querySelectorAll("#automation-edit-repo option").length).toBe(2));
   await click(query('button[type="submit"]', openDialog()));
-  await eventually(() => expect(openDialog().querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/schedule is not a cron expression/));
+  await eventually(() => expect(openDialog().querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Schedule is not a cron expression\./));
   expect(query<HTMLButtonElement>('button[type="submit"]', openDialog()).disabled, "it can be tried again").toBe(false);
   await press(active(), "Escape");
   await eventually(() => expect(dialog()).toBe(null));

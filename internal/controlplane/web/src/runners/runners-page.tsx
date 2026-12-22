@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@connectrpc/connect-query";
 import { Plus } from "lucide-react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -9,6 +9,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { cardGrid } from "@/lib/utils";
+import { useRetry } from "../query";
 import { fleetSummary, missingLabels, queueLine, stalled } from "./fleet";
 import { QueueWarnings } from "./queue-warnings";
 import { RunnerCard } from "./runner-card";
@@ -36,19 +37,10 @@ type RunnersPageProps = {
 };
 
 export function RunnersPage({ runners = [], queue, loaded, error, role = UserRole.ADMIN, now, onRetry }: RunnersPageProps) {
-  const [retrying, setRetrying] = useState(false);
+  const { retry, retrying } = useRetry(async () => onRetry?.());
   const [adding, setAdding] = useState(false);
   const addingId = useId();
   const queued = useQuery(JobService.method.listJobs, queuedRequest, { enabled: missingLabels(queue).length > 0 });
-  const retry = useCallback(async () => {
-    if (!onRetry) return;
-    setRetrying(true);
-    try {
-      await onRetry();
-    } finally {
-      setRetrying(false);
-    }
-  }, [onRetry]);
   const isAdmin = role === UserRole.ADMIN;
   const loading = !loaded && !error;
 
