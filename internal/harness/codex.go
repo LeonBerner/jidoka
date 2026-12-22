@@ -126,8 +126,8 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, meter Meter, now func() t
 			// Codex counts cached tokens within its input tokens.
 			*usage.Input += e.Usage.Input
 			*usage.CachedInput += e.Usage.CachedInput
-			metered(meter, usage)
 			*usage.Output += e.Usage.Output
+			metered(meter, usage)
 			return []string{fmt.Sprintf("Finished turn %d", turns)}, true
 		case "turn.failed":
 			if hit := limitInText("codex", e.Error.Message, now(), time.Local); hit != nil {
