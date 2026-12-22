@@ -38,6 +38,7 @@ class ChangesCodeTest(unittest.TestCase):
             ["LICENSE"],
             ["site/package.json", "internal/engine/engine.go"],
             ["website/index.html"],
+            ["site/public/favicon.svg"],
         ):
             with self.subTest(paths=paths):
                 self.assertTrue(changes_code(paths))
@@ -49,6 +50,7 @@ class ChangesSiteTest(unittest.TestCase):
             [],
             ["site/src/pages/index.astro"],
             ["site/AGENTS.md"],
+            ["site/public/favicon.svg"],
             ["internal/engine/engine.go", "site/astro.config.js"],
             ["docs/design-system/tokens.css"],
             ["README.md"],

@@ -1,9 +1,10 @@
 """Tells CI which checks a pull request needs: the code checks or the docs checks, and the site checks.
 
-CI runs the code checks unless each changed file is a doc or a file of the public site. Such a
-pull request runs the docs checks instead: the packages in scripts/docs-tests.txt, whose tests
-read the docs. The site checks run beside either of them, when a file that the site or its CI
-job reads changed. A push to main runs the code checks and the site checks.
+CI runs the code checks unless each changed file is a doc or a file of the public site that no
+test of the web app reads. Such a pull request runs the docs checks instead: the packages in
+scripts/docs-tests.txt, whose tests read the docs. The site checks run beside either of them, when
+a file that the site or its CI job reads changed. A push to main runs the code checks and the site
+checks.
 
 Writes code=true or code=false, and site=true or site=false, to $GITHUB_OUTPUT.
 """
@@ -33,13 +34,19 @@ def is_doc(path):
     return path.endswith("/AGENTS.md")  # a module's guide
 
 
+# A file of the site that a test of the web app reads: brand-mark.test.ts compares the marks.
+SITE_CODE_INPUTS = {"site/public/favicon.svg"}
+
+
 def in_site(path):
     return path.startswith("site/")
 
 
 def changes_code(paths):
     """No changed files at all also counts as code, so an empty diff never skips a check."""
-    return not paths or not all(is_doc(path) or in_site(path) for path in paths)
+    return not paths or not all(
+        is_doc(path) or (in_site(path) and path not in SITE_CODE_INPUTS) for path in paths
+    )
 
 
 def changes_site(paths):

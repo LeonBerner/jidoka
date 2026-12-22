@@ -1,58 +1,210 @@
-* {
+/* Hallmark · shape: long document · genre: modern-minimal · theme: custom · idea: "Ledger at a larger scale: the header is the rail that the andon cord hangs from" · vibe: "a ledger: ink on a light ground, calm"
+ * paper: oklch(0.975 0.004 265) light, oklch(0.175 0.009 265) dark · accent: the ink itself (no hue) · display: Geist · body: Geist · code: Geist Mono
+ * nav: the rail of the mark, a full-width bar in ink with the wordmark and two links · footer: one row of four links
+ * posture: committed · contrast: pass (design-tokens.test.ts) */
+/* Hallmark · waive 23 · posture: committed, and the accent is the ink itself · the rail of the mark and every heading are the same ink, so no hue paints the page */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
+html,
 body {
+  overflow-x: clip;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   margin: 0;
   background: var(--color-background-body);
   color: var(--color-text-primary);
-  font: var(--weight-normal) var(--text-md) / var(--text-md--line-height) var(--font-sans);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
 }
 
 main {
-  max-width: var(--size-form);
-  margin: 0 auto;
-  padding: var(--spacing-12) var(--spacing-5);
+  flex: 1;
+}
+
+main:focus {
+  outline: none;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--size-page);
+  margin-inline: auto;
+  padding-inline: var(--spacing-gutter);
+}
+
+section {
+  padding-block: var(--spacing-section);
+}
+
+section + section {
+  padding-top: 0;
+}
+
+h1,
+h2,
+h3 {
+  min-width: 0;
+  margin: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 h1 {
-  margin: 0 0 var(--spacing-4);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
-  line-height: var(--text-lg--line-height);
-}
-
-h1 a {
-  text-decoration: none;
+  font-size: var(--text-display-lg);
+  line-height: var(--text-display-lg--line-height);
+  letter-spacing: var(--text-display-lg--letter-spacing);
 }
 
 h2 {
-  margin: var(--spacing-10) 0 var(--spacing-2);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
+  font-size: var(--text-display-md);
+  line-height: var(--text-display-md--line-height);
+  letter-spacing: var(--text-display-md--letter-spacing);
+}
+
+h3 {
+  margin-top: var(--spacing-12);
+  font-size: var(--text-display-sm);
+  line-height: var(--text-display-sm--line-height);
 }
 
 p {
-  max-width: var(--size-prose);
-  margin: 0 0 var(--spacing-4);
+  max-width: var(--size-measure);
+  margin: var(--spacing-4) 0 0;
+  text-wrap: pretty;
+}
+
+h3 + p {
+  margin-top: var(--spacing-2);
+}
+
+.lead {
+  margin-top: var(--spacing-6);
+  color: var(--color-text-secondary);
+  font-size: var(--text-lead);
+  line-height: var(--text-lead--line-height);
 }
 
 a {
   color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
-a:focus-visible,
-pre:focus-visible {
+a:active {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
   outline: 2px solid var(--focus-outline-color);
   outline-offset: 2px;
 }
 
 pre {
-  margin: 0 0 var(--spacing-6);
-  padding: var(--spacing-4);
+  max-width: 100%;
+  margin: var(--spacing-6) 0 0;
+  padding: var(--spacing-5);
   overflow-x: auto;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-container);
   background: var(--color-background-sunken);
-  font: var(--text-sm) / var(--text-sm--line-height) var(--font-mono);
+  font-size: var(--text-base);
+}
+
+code {
+  font-family: var(--font-mono);
+}
+
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: var(--spacing-1);
+  left: var(--spacing-1);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-hit-target);
+  padding-inline: var(--spacing-4);
+  border-radius: var(--radius-element);
+  background: var(--color-background-overlay);
+}
+
+.skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.rail {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.rail .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--size-rail);
+}
+
+/* The bar is 4px taller than a link on a phone, so a ring with an offset would leave it. */
+.rail :focus-visible {
+  outline-color: var(--color-on-accent);
+  outline-offset: 0;
+}
+
+.rail a {
+  margin-inline: calc(var(--spacing-1) * -1);
+  padding-inline: var(--spacing-1);
+}
+
+.rail a,
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-hit-target);
+  text-decoration: none;
+}
+
+.rail a:hover,
+.foot a:hover {
+  text-decoration: underline;
+}
+
+.wordmark {
+  font-size: var(--text-display-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.rail nav {
+  display: flex;
+  gap: var(--spacing-6);
+}
+
+.foot {
+  padding-block: var(--spacing-6);
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--spacing-6);
 }
