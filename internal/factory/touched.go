@@ -86,7 +86,7 @@ func inputsEqual(a, b Input) bool {
 }
 
 func triggerSpecsEqual(a, b TriggerSpec) bool {
-	return a.Pipeline == b.Pipeline && maps.Equal(a.Vars, b.Vars)
+	return a.Pipeline == b.Pipeline && maps.Equal(a.Vars, b.Vars) && sameValue(a.Sample, b.Sample)
 }
 
 func retryEqual(a, b Retry) bool {

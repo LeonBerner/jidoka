@@ -132,6 +132,9 @@ message PipelineTrigger {
   repeated string pipelines = 4;
   // max is the most entries from may hold.
   int32 max = 5;
+  // sample is the share of merges that start the pipeline, from 0 to 1. It is
+  // unset when every merge does, and for a trigger step.
+  optional double sample = 6;
 }
 
 // StepDefinition is a step as its pipeline file defines it. A step is a

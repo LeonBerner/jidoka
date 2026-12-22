@@ -25,12 +25,13 @@ import (
 )
 
 type onMergeTestEnv struct {
-	store  *jobstore.Store
-	intake *sources.Intake
-	eng    *engine.Engine
-	pr     *forge.PR
-	pull   *forgetest.Pull
-	forge  *forgetest.Forge
+	store   *jobstore.Store
+	intake  *sources.Intake
+	eng     *engine.Engine
+	factory *factory.Factory
+	pr      *forge.PR
+	pull    *forgetest.Pull
+	forge   *forgetest.Forge
 }
 
 func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
@@ -110,9 +111,10 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	}
 
 	env := &onMergeTestEnv{
-		store:  store,
-		intake: intake,
-		forge:  forgetest.New(),
+		store:   store,
+		intake:  intake,
+		factory: fac,
+		forge:   forgetest.New(),
 		pull: &forgetest.Pull{
 			PR: forge.PullRequest{
 				Number:     42,
@@ -411,6 +413,28 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 		if err != nil || got.ID != children[idx].ID {
 			t.Fatalf("JobBySourceKey(%q) = %+v, err=%v (want %s)", key, got, err, children[idx].ID)
 		}
+	}
+}
+
+func TestOnMergeStartsOnlyTheEntriesWhoseSampleTakesTheJob(t *testing.T) {
+	env := newOnMergeTestEnv(t)
+	ctx := t.Context()
+	multi := env.factory.Pipelines["multi"]
+	multi.OnMerge[0].Sample = new(float64)
+	multi.OnMerge[2].Sample = new(1.0)
+
+	parent, req := env.startParent(t, "sampled-1", "multi", nil, "Sampled change")
+	env.judge(t, req, nil)
+	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "sampledsha666666666666666666666666666666", ChangedAt: time.Now().UTC()}
+	engine.AdvanceJobs(t, env.eng, parent.ID)
+
+	deliverOutbox(t, env.eng)
+	children, err := env.store.ChildJobs(ctx, parent.ID)
+	if err != nil || len(children) != 2 {
+		t.Fatalf("children = %+v (err=%v), want 2", children, err)
+	}
+	if children[0].Agent != "deploy" || children[0].Vars["environment"] != "production" || children[1].Agent != "notify" {
+		t.Fatalf("children = %+v, want the entry with no sample and the entry with sample 1", children)
 	}
 }
 

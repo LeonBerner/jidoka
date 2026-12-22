@@ -290,6 +290,30 @@ func (t *rawTriggerYAML) UnmarshalYAML(value *yaml.Node) error {
 	}
 }
 
+func unmarshalSample(value *yaml.Node) (*float64, *yaml.Node, error) {
+	var sample *float64
+	rest := *value
+	rest.Content = nil
+	for i := 0; i+1 < len(value.Content); i += 2 {
+		keyNode, valNode := value.Content[i], value.Content[i+1]
+		if keyNode.Kind != yaml.ScalarNode || keyNode.Value != "sample" {
+			rest.Content = append(rest.Content, keyNode, valNode)
+			continue
+		}
+		if sample != nil {
+			return nil, nil, fmt.Errorf("line %d: duplicate on_merge key %q", keyNode.Line, keyNode.Value)
+		}
+		var rate float64
+		number := valNode.Kind == yaml.ScalarNode && (valNode.Tag == "!!float" || valNode.Tag == "!!int")
+		// The comparison is false for .nan too.
+		if !number || valNode.Decode(&rate) != nil || !(rate >= 0 && rate <= 1) {
+			return nil, nil, fmt.Errorf("line %d: on_merge sample must be a number from 0 to 1, such as 0.2", valNode.Line)
+		}
+		sample = &rate
+	}
+	return sample, &rest, nil
+}
+
 func parseOnMerge(value *yaml.Node) ([]TriggerSpec, bool, error) {
 	if value == nil || value.Kind == 0 {
 		return nil, false, nil
@@ -298,7 +322,11 @@ func parseOnMerge(value *yaml.Node) ([]TriggerSpec, bool, error) {
 		if node.Kind != yaml.MappingNode {
 			return TriggerSpec{}, fmt.Errorf("line %d: on_merge entry must be a mapping", node.Line)
 		}
-		pipeline, _, vars, _, err := unmarshalTriggerMapping(node, "on_merge")
+		sample, rest, err := unmarshalSample(node)
+		if err != nil {
+			return TriggerSpec{}, err
+		}
+		pipeline, _, vars, _, err := unmarshalTriggerMapping(rest, "on_merge")
 		if err != nil {
 			return TriggerSpec{}, err
 		}
@@ -310,7 +338,7 @@ func parseOnMerge(value *yaml.Node) ([]TriggerSpec, bool, error) {
 		if len(vars) > 0 {
 			copiedVars = maps.Clone(vars)
 		}
-		return TriggerSpec{Pipeline: pipeline, Vars: copiedVars}, nil
+		return TriggerSpec{Pipeline: pipeline, Vars: copiedVars, Sample: sample}, nil
 	}
 	switch value.Kind {
 	case yaml.ScalarNode:

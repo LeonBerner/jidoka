@@ -125,6 +125,7 @@ func TestPipelineEqualComparesEveryFieldItsFileSets(t *testing.T) {
 		"no trigger":        func(p *Pipeline) { p.Steps[2].Trigger = nil },
 		"on_merge pipeline": func(p *Pipeline) { p.OnMerge[0].Pipeline = "announce-v2" },
 		"on_merge vars":     func(p *Pipeline) { p.OnMerge[0].Vars = map[string]string{"channel": "dev"} },
+		"on_merge sample":   func(p *Pipeline) { p.OnMerge[0].Sample = new(float64) },
 		"no on_merge":       func(p *Pipeline) { p.OnMerge = nil },
 		"input default": func(p *Pipeline) {
 			p.Inputs = map[string]Input{"environment": {Description: "Where to.", Default: new(string)}}

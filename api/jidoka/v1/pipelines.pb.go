@@ -485,7 +485,10 @@ type PipelineTrigger struct {
 	// one an entry gets when it names none.
 	Pipelines []string `protobuf:"bytes,4,rep,name=pipelines,proto3" json:"pipelines,omitempty"`
 	// max is the most entries from may hold.
-	Max           int32 `protobuf:"varint,5,opt,name=max,proto3" json:"max,omitempty"`
+	Max int32 `protobuf:"varint,5,opt,name=max,proto3" json:"max,omitempty"`
+	// sample is the share of merges that start the pipeline, from 0 to 1. It is
+	// unset when every merge does, and for a trigger step.
+	Sample        *float64 `protobuf:"fixed64,6,opt,name=sample,proto3,oneof" json:"sample,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -551,6 +554,13 @@ func (x *PipelineTrigger) GetPipelines() []string {
 func (x *PipelineTrigger) GetMax() int32 {
 	if x != nil {
 		return x.Max
+	}
+	return 0
+}
+
+func (x *PipelineTrigger) GetSample() float64 {
+	if x != nil && x.Sample != nil {
+		return *x.Sample
 	}
 	return 0
 }
@@ -1193,16 +1203,18 @@ const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12(\n" +
 	"\rdefault_value\x18\x03 \x01(\tH\x00R\fdefaultValue\x88\x01\x01B\x10\n" +
-	"\x0e_default_value\"\xec\x01\n" +
+	"\x0e_default_value\"\x94\x02\n" +
 	"\x0fPipelineTrigger\x12\x1a\n" +
 	"\bpipeline\x18\x01 \x01(\tR\bpipeline\x12>\n" +
 	"\x06inputs\x18\x02 \x03(\v2&.jidoka.v1.PipelineTrigger.InputsEntryR\x06inputs\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\tR\x04from\x12\x1c\n" +
 	"\tpipelines\x18\x04 \x03(\tR\tpipelines\x12\x10\n" +
-	"\x03max\x18\x05 \x01(\x05R\x03max\x1a9\n" +
+	"\x03max\x18\x05 \x01(\x05R\x03max\x12\x1b\n" +
+	"\x06sample\x18\x06 \x01(\x01H\x00R\x06sample\x88\x01\x01\x1a9\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\t\n" +
+	"\a_sample\"\xe6\x02\n" +
 	"\x0eStepDefinition\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03run\x18\x02 \x01(\tR\x03run\x12'\n" +
@@ -1332,6 +1344,7 @@ func file_jidoka_v1_pipelines_proto_init() {
 	file_jidoka_v1_access_proto_init()
 	file_jidoka_v1_runners_proto_init()
 	file_jidoka_v1_pipelines_proto_msgTypes[3].OneofWrappers = []any{}
+	file_jidoka_v1_pipelines_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

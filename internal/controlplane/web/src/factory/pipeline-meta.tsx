@@ -22,6 +22,7 @@ function MergeLine({ spec }: { spec: PipelineTrigger }) {
     <Zap className="size-(--size-icon-sm) text-text-secondary" aria-hidden="true" />
     <Code>{spec.pipeline}</Code>
     {sortedEntries(spec.inputs).map(([name, value]) => <Code key={name}>{name}={value}</Code>)}
+    {spec.sample !== undefined && <span className="text-text-secondary">On {Number((spec.sample * 100).toPrecision(3))}% of merges</span>}
   </li>;
 }
 
