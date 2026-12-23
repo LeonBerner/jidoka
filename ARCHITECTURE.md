@@ -201,7 +201,7 @@ internal/sandbox       the Seatbelt and bubblewrap sandboxes a local runner can 
 internal/harness       agent files, Claude Code, Codex, Pi and agy commands and stream formatters, and the ACP client
 internal/triggers      cron schedule parsing
 internal/updater       self-update from GitHub releases
-internal/archtest      the dependency rule, checked against the import graph, and the rules that keep the code cheap to read: vocabulary, file size, module guides, test tiers and portable skills
+internal/archtest      the dependency rule, checked against the import graph, and the rules that keep the code cheap to read: file size, module guides, test tiers and portable skills
 internal/fakegh        a fake gh command for tests
 internal/fakeforgejo   a fake Forgejo REST API for tests, optionally backed by a local Git remote
 internal/splittest     runs a package's tests in several processes of its test binary, for tests that change the environment

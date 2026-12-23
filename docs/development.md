@@ -266,6 +266,7 @@ It runs these parts in order:
 - It regenerates the code from the API contract and the SQL queries.
 - It runs the frontend tests, type-checks the frontend and rebuilds the embedded assets.
 - It tests the checks of the public site, then builds the site and checks it.
+- It checks the format of the Go code, and prints the [writing](writing.md#the-check) warnings.
 - It checks and vets the Go code, and runs staticcheck on it.
 - It runs the Go tests with the race detector.
 - It builds all Go packages.
@@ -284,6 +285,9 @@ whose tests read the docs.
 `Site checks` builds and checks the [public site](public-site.md). It then runs sloplint over the
 pages, and Lighthouse over two of them. It runs when a pull request changes `site/` or a file that
 the site reads, such as a guide or `docs/design-system/tokens.css`.
+
+`Writing` warns about text that breaks the [writing rules](writing.md#the-check), in the files that
+a pull request changes. It never blocks a merge.
 
 [scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
 fails unless those checks passed.

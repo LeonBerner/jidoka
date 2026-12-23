@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 
@@ -27,6 +28,10 @@ func checkSkills(files map[string][]byte) []string {
 		problems = append(problems, problem.Error())
 	}
 	return problems
+}
+
+func isBinary(content []byte) bool {
+	return bytes.IndexByte(content[:min(len(content), 8000)], 0) >= 0
 }
 
 func checkPortable(name, content string) []string {
