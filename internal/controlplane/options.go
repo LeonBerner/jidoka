@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"io"
 	"net"
 	"time"
 
@@ -9,6 +10,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
 // Option replaces a part of the outside world that New otherwise takes from
@@ -21,6 +24,7 @@ type outside struct {
 	intervals        Intervals
 	githubWeb        string
 	githubAPI        string
+	linear           string
 	metricsListening func(net.Addr)
 }
 
@@ -53,6 +57,11 @@ func WithGitHubAddress(web, api string) Option {
 	return func(o *outside) { o.githubWeb, o.githubAPI = web, api }
 }
 
+// WithLinearAddress replaces api.linear.app with address.
+func WithLinearAddress(address string) Option {
+	return func(o *outside) { o.linear = address }
+}
+
 // WithMetricsListening calls listening with the address of the metrics listener
 // before Serve reports its own.
 func WithMetricsListening(listening func(net.Addr)) Option {
@@ -80,6 +89,19 @@ func (o outside) loadApp(ctx context.Context, jidokaConfig config.Config, loaded
 		app.WithBaseURL(o.githubAPI, newGitHubClient())
 	}
 	return app, keyHash, err
+}
+
+func (o outside) linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+	poller, err := linearPoller(ctx, jidokaConfig, loaded, intake, store, log)
+	if poller == nil || o.linear == "" {
+		return poller, err
+	}
+	linear := poller.Tracker.(*sources.Linear)
+	linear.Endpoint = o.linear + "/graphql"
+	if linear.Credentials != nil {
+		linear.Credentials.Endpoint = o.linear + "/oauth/token"
+	}
+	return poller, nil
 }
 
 func (o outside) forgesFor(app *githubapp.App, configured []config.Forge) forge.Forges {
