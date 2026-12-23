@@ -198,7 +198,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   ]));
   expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected");
   expect(query('[data-integration="MCP"] a').getAttribute("href"), "a bot connects with a token of its own").toBe("#/settings/tokens");
-  expect(query('[data-integration="Forgejo"] a').getAttribute("href"), "config.yaml sets a Forgejo, so its guide opens").toMatch(/forgejo\.md#set-it-up$/);
+  expect(query('[data-integration="Forgejo"] a').getAttribute("href"), "config.yaml sets a Forgejo, so its guide opens").toMatch(/\/forgejo\/#set-it-up$/);
   expect(query('[data-integration="Forgejo"] a').getAttribute("target")).toBe("_blank");
 
   await click(query('[data-integration="GitHub"] a'));
@@ -214,7 +214,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   const problems = queryAll('[data-branch="owner/api"] [data-slot=problem]');
   expect(problems.map(problem => (query("a", problem).textContent ?? "").replace(" (opens in a new tab)", ""))).toStrictEqual(["Protect the branch", "Use a login with write access"]);
   expect(query("a", problems[0]).getAttribute("href")).toMatch(/docs\.github\.com.*branch-protection-rule/);
-  expect(query("a", problems[1]).getAttribute("href")).toMatch(/credentials\.md#github-token-scopes/);
+  expect(query("a", problems[1]).getAttribute("href")).toMatch(/\/credentials\/reference\/#github-token-scopes/);
   expect(document.querySelector('[data-branch="owner/web"] [data-slot=problem]'), "a protected branch says nothing is wrong").toBe(null);
 
   await navigate("#/settings/integrations/linear");
@@ -235,7 +235,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(document.querySelector("[data-linear-mapping]")).toBe(null);
   const unmapped = query("[data-slot=empty-state]");
   expect(unmapped.textContent).toMatch(/No projects or teams are mapped/);
-  expect(query("a", unmapped).getAttribute("href")).toMatch(/linear\.md#which-repository-a-job-runs-in/);
+  expect(query("a", unmapped).getAttribute("href")).toMatch(/\/linear\/reference\/#which-repository-a-job-runs-in/);
 
   factoryUpdates = [
     { path: "agents/publish.md", status: "edited" },

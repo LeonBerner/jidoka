@@ -23,8 +23,8 @@ one team.
 - **The site shares one file with the web app**, `docs/design-system/tokens.css`. It shares no
   components and no other styles, because a dense app and a public page change for different reasons.
 - **One file holds the address.** `site` and `base` in `site/astro.config.js` are the only place
-  that names the address of the site. Every internal link takes the base path from there, so the
-  site can move to a domain of its own.
+  in `site/` that names the address of the site. Every internal link takes the base path from there, so
+  the site can move to a domain of its own.
 - **The site keeps the rules below**, and the build checks them. The checks are an Astro integration
   in `site/checks/`, so no build can leave them out.
 

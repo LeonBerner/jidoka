@@ -3,19 +3,19 @@ import { TokenScope, type Token } from "../gen/jidoka/v1/tokens_pb";
 import { sentence } from "../settings";
 import { isForgeCheck, isProblem } from "../setup";
 
-export const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/";
+export const docs = "https://leonberner.github.io/jidoka/docs/";
 
 export const fixes = {
-  handle: `${docs}configuration.md#control-plane-configyaml`,
-  app: `${docs}github-app.md#set-it-up`,
-  appCheck: `${docs}github-app.md#5-check-it-works`,
-  appInstall: `${docs}github-app.md#3-install-it-on-your-repositories`,
-  token: `${docs}credentials.md#github-token-scopes`,
-  forgejo: `${docs}forgejo.md#3-configure-it`,
-  forgejoBot: `${docs}forgejo.md#1-make-a-bot-account`,
-  githubIssues: `${docs}github-issues.md#set-it-up`,
-  linear: `${docs}linear.md#set-it-up`,
-  linearRouting: `${docs}linear.md#which-repository-a-job-runs-in`,
+  handle: `${docs}configuration/reference/#control-plane-configyaml`,
+  app: `${docs}github-app/#set-it-up`,
+  appCheck: `${docs}github-app/#5-check-it-works`,
+  appInstall: `${docs}github-app/#3-install-it-on-your-repositories`,
+  token: `${docs}credentials/reference/#github-token-scopes`,
+  forgejo: `${docs}forgejo/#3-configure-it`,
+  forgejoBot: `${docs}forgejo/#1-make-a-bot-account`,
+  githubIssues: `${docs}github-issues/#set-it-up`,
+  linear: `${docs}linear/#set-it-up`,
+  linearRouting: `${docs}linear/reference/#which-repository-a-job-runs-in`,
   githubProtection: "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule",
   forgejoProtection: "https://forgejo.org/docs/latest/user/protection/",
 };
@@ -59,7 +59,7 @@ export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck
       does: "Opens and merges pull requests on a Forgejo server of your own, and starts jobs from its issues",
       state: standing(forges),
       detail: found(forges, forges.map(check => check.name).join(", ")),
-      href: `${docs}forgejo.md#set-it-up`,
+      href: `${docs}forgejo/#set-it-up`,
     },
     {
       name: "Linear",
@@ -83,7 +83,7 @@ export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck
       does: "Sends each job to your collector as one trace",
       state: standing(traces),
       detail: "",
-      href: `${docs}monitoring.md#turn-on-job-traces`,
+      href: `${docs}monitoring/#turn-on-job-traces`,
     },
   ];
 }

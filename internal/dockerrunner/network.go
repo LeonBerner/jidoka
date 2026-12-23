@@ -43,7 +43,7 @@ func (c Connector) ListenForSteps(ctx context.Context, log io.Writer) (net.Liste
 		return nil, "", fmt.Errorf("docker.network %s: a container on it reaches nothing, the runner's egress proxy included", name)
 	}
 	if len(c.Config.AllowedHosts) > 0 && !network.Internal {
-		fmt.Fprintf(log, "jidoka: warning: docker.allowed_hosts limits only what goes through the runner's egress proxy, and a container on docker.network %s can reach other hosts without it; use a network made with docker network create --internal (docs/runners.md#network)\n", name)
+		fmt.Fprintf(log, "jidoka: warning: docker.allowed_hosts limits only what goes through the runner's egress proxy, and a container on docker.network %s can reach other hosts without it; use a network made with docker network create --internal (https://leonberner.github.io/jidoka/docs/runners/how-it-works/#network)\n", name)
 	}
 	if c.osName() == "darwin" {
 		if network.Internal {

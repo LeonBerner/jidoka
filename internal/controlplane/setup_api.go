@@ -184,7 +184,7 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	ghIssues := st.config.GitHubIssues
 	issues := &jidokav1.GitHubIssuesSettings{
 		Enabled: st.githubIssues != nil,
-		Docs:    docs + "github-issues.md#set-it-up",
+		Docs:    docs + "github-issues/#set-it-up",
 	}
 	if issues.Enabled {
 		issues.Label = ghIssues.EffectiveLabel()
@@ -294,7 +294,7 @@ func (a setupAPI) GetLinearSettings(context.Context, *connect.Request[jidokav1.G
 		Enabled:       st.linear != nil,
 		CredentialEnv: []string{config.LinearClientIDEnv, config.LinearClientSecretEnv},
 		Renews:        true,
-		Docs:          docs + "linear.md#set-it-up",
+		Docs:          docs + "linear/#set-it-up",
 	}
 	if response.Enabled && !linear.UsesClientCredentials() {
 		response.CredentialEnv = []string{config.LinearTokenEnv}

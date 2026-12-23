@@ -23,7 +23,7 @@ type githubApp interface {
 	Installed(ctx context.Context, repository string) error
 }
 
-const docs = "https://github.com/LeonBerner/jidoka/blob/main/docs/"
+const docs = "https://leonberner.github.io/jidoka/docs/"
 
 func hasGitHubToken() bool {
 	return strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
@@ -38,12 +38,12 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		github.Ok = false
 		github.Detail = "Neither a GitHub App nor GH_TOKEN is configured."
 		github.Fix = "Configure github.app in config.yaml, or set GH_TOKEN in the control plane and runner environments."
-		github.Link = docs + "github-app.md"
+		github.Link = docs + "github-app/"
 	case st.app == nil:
 		github.Ok = true
 		github.Detail = "No GitHub App is set, so runs use GH_TOKEN."
 		github.Fix = "Set up a GitHub App so each run gets a short-lived token and commits as the app."
-		github.Link = docs + "github-app.md"
+		github.Link = docs + "github-app/"
 	default:
 		if identity, err := s.appIdentity(ctx, st.app, refresh); err != nil {
 			github.Detail = "Jidoka cannot reach the GitHub App: " + err.Error()
@@ -112,7 +112,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 	} else {
 		linear.Detail = "Off. This is optional."
 		linear.Fix = "Set linear.projects or linear.teams in config.yaml, and the Linear app's LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET, to start jobs from Linear."
-		linear.Link = docs + "linear.md#set-it-up"
+		linear.Link = docs + "linear/#set-it-up"
 	}
 	setup.Checks = append(setup.Checks, linear)
 
@@ -128,7 +128,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 	} else {
 		ghIssues.Detail = "Off. This is optional."
 		ghIssues.Fix = "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues."
-		ghIssues.Link = docs + "github-issues.md#set-it-up"
+		ghIssues.Link = docs + "github-issues/#set-it-up"
 	}
 	setup.Checks = append(setup.Checks, ghIssues)
 	setup.Checks = append(setup.Checks, s.tracesCheck())
@@ -150,7 +150,7 @@ func (s *Server) tracesCheck() *jidokav1.SetupCheck {
 	} else {
 		check.Detail = "Off. This is optional."
 		check.Fix = "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace."
-		check.Link = docs + "monitoring.md#turn-on-job-traces"
+		check.Link = docs + "monitoring/#turn-on-job-traces"
 	}
 	return check
 }
@@ -170,7 +170,7 @@ func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 			if err != nil {
 				check.Detail = "Jidoka cannot sign in to " + entry.Host + ": " + err.Error()
 				check.Fix = "Check that " + entry.TokenEnv + " holds an access token of " + entry.Handle + ", and the forge's api_url and handle in config.yaml (forges, token_env)."
-				check.Link = docs + "forgejo.md"
+				check.Link = docs + "forgejo/"
 			} else {
 				check.Ok = true
 				check.Detail = "Connected to Forgejo as " + identity.Name + "."
@@ -284,7 +284,7 @@ func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (
 			fixes = append(fixes, "Connect a runner with at least the isolation the pipelines need, or lower their isolation.")
 		}
 		check.Fix = strings.Join(fixes, " ")
-		check.Link = docs + "runners.md"
+		check.Link = docs + "runners/"
 	}
 	return check, true
 }
