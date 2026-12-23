@@ -19,10 +19,6 @@ func (f *fixture) jobClient() jidokav1connect.JobServiceClient {
 	return jidokav1connect.NewJobServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
-func (f *fixture) runClient() jidokav1connect.RunServiceClient {
-	return jidokav1connect.NewRunServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
 func promptJob(key string) *jidokav1.CreateJobRequest {
 	return &jidokav1.CreateJobRequest{
 		Key:        key,
