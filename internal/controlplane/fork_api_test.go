@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"strings"
@@ -7,24 +7,16 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 var forkBase = strings.Repeat("f", 40)
 
-func (f *fixture) forkableJob(t *testing.T) string {
+func fork(t *testing.T, p *planetest.Plane, request *jidokav1.ForkJobRequest) (*jidokav1.ForkJobResponse, error) {
 	t.Helper()
-	job := f.assign(t, "forkable")
-	f.finishWithChange(t, job.ID, forkBase)
-	return job.ID
-}
-
-func (f *fixture) forkJob(t *testing.T, request *jidokav1.ForkJobRequest) (*jidokav1.ForkJobResponse, error) {
-	t.Helper()
-	response, err := f.jobClient().ForkJob(t.Context(), withToken(connect.NewRequest(request), f.token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
+	return planetest.Call(t, p.Operator.Jobs.ForkJob, request)
 }
 
 func comparedIDs(detail *jidokav1.GetJobResponse) string {
@@ -36,24 +28,32 @@ func comparedIDs(detail *jidokav1.GetJobResponse) string {
 }
 
 func TestAForkAndTheJobItWasForkedFromCompareWithEachOther(t *testing.T) {
-	f := newFixture(t)
-	first := f.forkableJob(t)
-	if alone := f.jobDetail(t, first); alone.StartCommit != forkBase || len(alone.Compared) != 0 {
+	at := newPlace(t, planetest.Repository)
+	first := at.changed(t, false).Id
+	if alone := at.Job(t, first); alone.StartCommit != forkBase || len(alone.Compared) != 0 {
 		t.Fatalf("start commit = %q, compared = %v; want %s and nothing to compare", alone.StartCommit, alone.Compared, forkBase)
 	}
-	forked, err := f.forkJob(t, &jidokav1.ForkJobRequest{Key: "one", JobId: first, Harness: "codex", Prompt: "Do it another way"})
+	forked, err := fork(t, at.Plane, &jidokav1.ForkJobRequest{Key: "one", JobId: first, Harness: "codex", Prompt: "Do it another way"})
 	if err != nil || !forked.Created || forked.Job.ForkedFrom != first || forked.Job.ParentId != "" || forked.Job.Harness != "codex" {
 		t.Fatalf("forked = %v, err = %v", forked, err)
 	}
-	f.github.SetBranchPR("jidoka/"+forked.Job.Id, 7, "OPEN", false)
-	f.finishWithChange(t, forked.Job.Id, forkBase)
-	f.github.SetChecks([]map[string]string{{"name": "test", "state": "SUCCESS", "bucket": "pass"}})
-	second, err := f.forkJob(t, &jidokav1.ForkJobRequest{Key: "two", JobId: first})
+	at.GitHub.SetBranchPR("jidoka/"+forked.Job.Id, 7, "OPEN", false)
+	run := at.runner.Next(t)
+	if run.JobID != forked.Job.Id {
+		t.Fatalf("run = %+v, want the fork's", run)
+	}
+	at.runner.Complete(t, run.RunID, runnerv1.Completion{
+		State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #7."}, Tokens: new(int64(700)),
+		Change: &runnerv1.Change{BaseSHA: forkBase, Files: 2, Additions: 30, Deletions: 5},
+	})
+	at.WaitForState(t, forked.Job.Id, jidokav1.JobState_JOB_STATE_PR_READY)
+	at.GitHub.SetChecks([]map[string]string{{"name": "test", "state": "SUCCESS", "bucket": "pass"}})
+	second, err := fork(t, at.Plane, &jidokav1.ForkJobRequest{Key: "two", JobId: first})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	detail := f.jobDetail(t, first)
+	detail := at.Job(t, first)
 	if got, want := comparedIDs(detail), first+" "+forked.Job.Id+" "+second.Job.Id; got != want {
 		t.Fatalf("the first job compares %s, want %s", got, want)
 	}
@@ -67,25 +67,23 @@ func TestAForkAndTheJobItWasForkedFromCompareWithEachOther(t *testing.T) {
 	if waiting := detail.Compared[2]; waiting.Change != nil || waiting.Checks != nil {
 		t.Errorf("the row of a job with no run = %v, want no change and no checks", waiting)
 	}
-	if got, want := comparedIDs(f.jobDetail(t, second.Job.Id)), first+" "+second.Job.Id; got != want {
+	if got, want := comparedIDs(at.Job(t, second.Job.Id)), first+" "+second.Job.Id; got != want {
 		t.Errorf("the second fork compares %s, want %s", got, want)
 	}
 
-	if err := f.store.DeleteJob(t.Context(), first); err != nil {
-		t.Fatal(err)
-	}
-	if orphan := f.jobDetail(t, forked.Job.Id); len(orphan.Compared) != 0 || orphan.Job.ForkedFrom != first {
+	planetest.Must(t, at.Operator.Jobs.DeleteJob, &jidokav1.DeleteJobRequest{JobId: first})
+	if orphan := at.Job(t, forked.Job.Id); len(orphan.Compared) != 0 || orphan.Job.ForkedFrom != first {
 		t.Errorf("once the first job is gone, compared = %v, forked from %q", orphan.Compared, orphan.Job.ForkedFrom)
 	}
 }
 
 func TestForkJobRefusesAJobWithNoStartCommit(t *testing.T) {
-	f := newFixture(t)
-	id := f.run(t, "not-started").Id
-	if detail := f.jobDetail(t, id); detail.StartCommit != "" {
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("not-started")).Id
+	if detail := p.Job(t, id); detail.StartCommit != "" {
 		t.Fatalf("start commit = %q, want none", detail.StartCommit)
 	}
-	if _, err := f.forkJob(t, &jidokav1.ForkJobRequest{Key: "one", JobId: id}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := fork(t, p, &jidokav1.ForkJobRequest{Key: "one", JobId: id}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("err = %v, want failed_precondition", err)
 	}
 }

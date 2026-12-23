@@ -1,9 +1,7 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os"
 	"regexp"
@@ -19,44 +17,39 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1mcp"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-func (f *fixture) mcpCall(t *testing.T, token string, payload any) (*http.Response, []byte) {
-	t.Helper()
-	response := f.call(t, http.MethodPost, "/mcp", token, payload)
-	return response.Result(), response.Body.Bytes()
+type toolResult struct {
+	Content []struct {
+		Text string `json:"text"`
+	} `json:"content"`
+	IsError bool `json:"isError"`
 }
 
-func (f *fixture) mcpTool(t *testing.T, token, name string, args map[string]any) mcpCallResult {
-	t.Helper()
-	resp, body := f.mcpCall(t, token, map[string]any{
-		"jsonrpc": "2.0",
-		"id":      1,
-		"method":  "tools/call",
-		"params":  map[string]any{"name": name, "arguments": args},
-	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("MCP tools/call %s: status = %d: %s", name, resp.StatusCode, body)
+func rpc(method string, params any) map[string]any {
+	call := map[string]any{"jsonrpc": "2.0", "id": 1, "method": method}
+	if params != nil {
+		call["params"] = params
 	}
-	var rpc struct {
-		Error  *jsonRPCError  `json:"error"`
-		Result *mcpCallResult `json:"result"`
-	}
-	if err := json.Unmarshal(body, &rpc); err != nil {
-		t.Fatalf("decode RPC response: %v: %s", err, body)
-	}
-	if rpc.Error != nil {
-		t.Fatalf("unexpected JSON-RPC error for %s: %+v", name, rpc.Error)
-	}
-	if rpc.Result == nil || len(rpc.Result.Content) == 0 {
-		t.Fatalf("empty result for %s: %s", name, body)
-	}
-	return *rpc.Result
+	return call
 }
 
-func mcpOutput[M proto.Message](t *testing.T, result mcpCallResult, message M) M {
+func callTool(t *testing.T, by *planetest.Client, name string, args map[string]any) toolResult {
+	t.Helper()
+	answer := by.Post(t, "/mcp", rpc("tools/call", map[string]any{"name": name, "arguments": args}))
+	var reply struct {
+		Error  json.RawMessage `json:"error"`
+		Result toolResult      `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(answer.Body), &reply); err != nil || answer.Status != http.StatusOK || reply.Error != nil || len(reply.Result.Content) == 0 {
+		t.Fatalf("%s = %d: %s, err = %v", name, answer.Status, answer.Body, err)
+	}
+	return reply.Result
+}
+
+func mcpOutput[M proto.Message](t *testing.T, result toolResult, message M) M {
 	t.Helper()
 	if result.IsError {
 		t.Fatalf("tool error: %s", result.Content[0].Text)
@@ -67,7 +60,7 @@ func mcpOutput[M proto.Message](t *testing.T, result mcpCallResult, message M) M
 	return message
 }
 
-func mcpFailure(t *testing.T, result mcpCallResult) string {
+func mcpFailure(t *testing.T, result toolResult) string {
 	t.Helper()
 	if !result.IsError {
 		t.Fatalf("tool call succeeded, want an error: %s", result.Content[0].Text)
@@ -76,10 +69,9 @@ func mcpFailure(t *testing.T, result mcpCallResult) string {
 }
 
 func TestMCPHandshakeAndProtocol(t *testing.T) {
-	f := newFixture(t)
-	runToken := f.newScopedToken(t, "grokbot", identity.ScopeRun)
+	grokbot := planetest.Start(t, planetest.Options{}).HostToken(t, "grokbot", identity.ScopeRun)
 
-	resp, body := f.mcpCall(t, runToken, map[string]any{
+	answer := grokbot.Post(t, "/mcp", map[string]any{
 		"jsonrpc": "2.0",
 		"id":      "init-1",
 		"method":  "initialize",
@@ -89,8 +81,8 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 			"clientInfo":      map[string]any{"name": "grokbot", "version": "1.0"},
 		},
 	})
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("initialize status = %d: %s", resp.StatusCode, body)
+	if answer.Status != http.StatusOK {
+		t.Fatalf("initialize status = %d: %s", answer.Status, answer.Body)
 	}
 	var initResp struct {
 		ID     string `json:"id"`
@@ -105,72 +97,66 @@ func TestMCPHandshakeAndProtocol(t *testing.T) {
 			} `json:"capabilities"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal(body, &initResp); err != nil {
-		t.Fatalf("%v: %s", err, body)
+	if err := json.Unmarshal([]byte(answer.Body), &initResp); err != nil {
+		t.Fatalf("%v: %s", err, answer.Body)
 	}
 	if initResp.ID != "init-1" || initResp.Result.ProtocolVersion != "2025-03-26" || initResp.Result.ServerInfo.Name != "jidoka" || initResp.Result.ServerInfo.Version != "v1.2.3" || initResp.Result.Capabilities.Tools == nil {
 		t.Fatalf("init = %+v", initResp)
 	}
 
-	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
-	if resp.StatusCode != http.StatusAccepted || len(bytes.TrimSpace(body)) != 0 {
-		t.Fatalf("notification status = %d, body = %q", resp.StatusCode, body)
+	answer = grokbot.Post(t, "/mcp", map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
+	if answer.Status != http.StatusAccepted || len(strings.TrimSpace(answer.Body)) != 0 {
+		t.Fatalf("notification status = %d, body = %q", answer.Status, answer.Body)
 	}
 
-	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "ping"})
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"result":{}`) {
-		t.Fatalf("ping = %d: %s", resp.StatusCode, body)
+	answer = grokbot.Post(t, "/mcp", map[string]any{"jsonrpc": "2.0", "id": 2, "method": "ping"})
+	if answer.Status != http.StatusOK || !strings.Contains(answer.Body, `"result":{}`) {
+		t.Fatalf("ping = %d: %s", answer.Status, answer.Body)
 	}
 
-	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 4, "method": "nope/method"})
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), fmt.Sprintf(`"code":%d`, jsonRPCMethodNotFound)) {
-		t.Fatalf("unknown method = %d: %s", resp.StatusCode, body)
+	answer = grokbot.Post(t, "/mcp", map[string]any{"jsonrpc": "2.0", "id": 4, "method": "nope/method"})
+	if answer.Status != http.StatusOK || !strings.Contains(answer.Body, `"code":-32601`) {
+		t.Fatalf("unknown method = %d: %s", answer.Status, answer.Body)
 	}
-	resp, body = f.mcpCall(t, runToken, map[string]any{"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": map[string]any{"name": "delete_everything"}})
-	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), fmt.Sprintf(`"code":%d`, jsonRPCInvalidParams)) {
-		t.Fatalf("unknown tool = %d: %s", resp.StatusCode, body)
+	answer = grokbot.Post(t, "/mcp", map[string]any{"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": map[string]any{"name": "delete_everything"}})
+	if answer.Status != http.StatusOK || !strings.Contains(answer.Body, `"code":-32602`) {
+		t.Fatalf("unknown tool = %d: %s", answer.Status, answer.Body)
 	}
 
-	resp, body = f.mcpCall(t, runToken, []map[string]any{
+	answer = grokbot.Post(t, "/mcp", []map[string]any{
 		{"jsonrpc": "2.0", "id": 10, "method": "ping"},
 		{"jsonrpc": "2.0", "method": "notifications/initialized"},
 		{"jsonrpc": "2.0", "id": 11, "method": "tools/list"},
 	})
-	var replies []jsonRPCResponse
-	if err := json.Unmarshal(body, &replies); err != nil || resp.StatusCode != http.StatusOK || len(replies) != 2 {
-		t.Fatalf("batch = %d: %s, err = %v", resp.StatusCode, body, err)
+	var replies []json.RawMessage
+	if err := json.Unmarshal([]byte(answer.Body), &replies); err != nil || answer.Status != http.StatusOK || len(replies) != 2 {
+		t.Fatalf("batch = %d: %s, err = %v", answer.Status, answer.Body, err)
 	}
 
-	if got := f.call(t, http.MethodGet, "/mcp", runToken, nil); got.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("GET /mcp status = %d, want 405", got.Code)
+	if got := grokbot.Get(t, "/mcp"); got.Status != http.StatusMethodNotAllowed {
+		t.Fatalf("GET /mcp status = %d, want 405", got.Status)
 	}
 }
 
 func TestMCPRefusesCallersWithoutAUsableBearerToken(t *testing.T) {
-	f := newFixture(t)
-	runnerToken := f.newToken(t, "vm-runner", identity.RoleRunner)
-	revoked := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-	if err := f.identity.RevokeToken(t.Context(), "grokbot"); err != nil {
+	p := planetest.Start(t, planetest.Options{})
+	revoked := p.HostToken(t, "grokbot", identity.ScopeRun)
+	if err := p.Stores.Identity.RevokeToken(t.Context(), "grokbot"); err != nil {
 		t.Fatal(err)
 	}
-	list := map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
-
 	for name, test := range map[string]struct {
-		token string
-		want  int
+		by   *planetest.Client
+		want int
 	}{
-		"no token":      {"", http.StatusUnauthorized},
-		"unknown token": {"jd_nope", http.StatusUnauthorized},
+		"no token":      {p.Anyone(), http.StatusUnauthorized},
+		"unknown token": {p.WithToken("jd_nope"), http.StatusUnauthorized},
 		"revoked token": {revoked, http.StatusUnauthorized},
-		"runner token":  {runnerToken, http.StatusForbidden},
+		"runner token":  {p.WithToken(p.NewRunner(t, "vm-runner").Token), http.StatusForbidden},
+		"a session":     {p.SignIn(t, p.Operator.Token), http.StatusUnauthorized},
 	} {
-		if resp, body := f.mcpCall(t, test.token, list); resp.StatusCode != test.want {
-			t.Errorf("%s: status = %d, want %d: %s", name, resp.StatusCode, test.want, body)
+		if answer := test.by.Post(t, "/mcp", rpc("tools/list", nil)); answer.Status != test.want {
+			t.Errorf("%s: status = %d, want %d: %s", name, answer.Status, test.want, answer.Body)
 		}
-	}
-
-	if response := f.call(t, http.MethodPost, "/mcp", "", []byte(`{"jsonrpc":"2.0","id":1,"method":"ping"}`), f.signInCookie(t, f.token)); response.Code != http.StatusUnauthorized {
-		t.Fatalf("cookie auth on /mcp = %d, want 401", response.Code)
 	}
 }
 
@@ -209,8 +195,7 @@ func TestMCPToolListIsTheContract(t *testing.T) {
 		t.Fatal("no method of the contract opts in to MCP")
 	}
 
-	f := newFixture(t)
-	_, body := f.mcpCall(t, f.newScopedToken(t, "watcher", identity.ScopeRead), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	body := planetest.Start(t, planetest.Options{}).HostToken(t, "watcher", identity.ScopeRead).Post(t, "/mcp", rpc("tools/list", nil)).Body
 	var reply struct {
 		Result struct {
 			Tools []struct {
@@ -227,7 +212,7 @@ func TestMCPToolListIsTheContract(t *testing.T) {
 			} `json:"tools"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal(body, &reply); err != nil {
+	if err := json.Unmarshal([]byte(body), &reply); err != nil {
 		t.Fatalf("%v: %s", err, body)
 	}
 
@@ -291,145 +276,136 @@ func TestMCPDocListsEveryTool(t *testing.T) {
 }
 
 func TestMCPToolsRunTheConnectProcedures(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	var audit bytes.Buffer
-	f.server.auditLog = newAuditLogger(&audit)
-	run := f.newScopedToken(t, "grokbot", identity.ScopeRun)
-	read := f.newScopedToken(t, "watcher", identity.ScopeRead)
+	p := planetest.Start(t, planetest.Options{})
+	run := p.HostToken(t, "grokbot", identity.ScopeRun)
+	read := p.HostToken(t, "watcher", identity.ScopeRead)
 
 	arguments := map[string]any{"key": "slack:C1:100", "repository": "owner/repo", "prompt": "Add MCP support\n\nInclude scope checks."}
-	created := mcpOutput(t, f.mcpTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{})
-	if !created.Created || created.Job.Source != jobstore.OriginMCP || created.Job.CreatedBy != "grokbot" || created.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
+	created := mcpOutput(t, callTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{})
+	if !created.Created || created.Job.Source != "mcp" || created.Job.CreatedBy != "grokbot" || created.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("created = %v", created)
 	}
 	jobID := created.Job.Id
-	if again := mcpOutput(t, f.mcpTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{}); again.Created || again.Job.Id != jobID {
+	if again := mcpOutput(t, callTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{}); again.Created || again.Job.Id != jobID {
 		t.Fatalf("repeated = %v", again)
 	}
-	if record, err := f.store.Job(t.Context(), jobID); err != nil || record.Origin != jobstore.OriginMCP {
-		t.Fatalf("stored job = %+v, err = %v", record, err)
-	}
-	if direct, err := f.createJob(t, run, promptJob("direct")); err != nil || direct.Job.Source != jobstore.OriginAPI {
-		t.Fatalf("direct = %v, err = %v", direct, err)
+	direct := planetest.Must(t, run.Jobs.CreateJob, planetest.NewJob("direct")).Job
+	if direct.Source != "api" {
+		t.Fatalf("direct = %v, want a job from the API", direct)
 	}
 
-	got := mcpOutput(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
+	got := mcpOutput(t, callTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
 	if got.Job.Id != jobID || got.Job.Repository != "owner/repo" {
 		t.Fatalf("get_job = %v", got)
 	}
-	if text := f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}).Content[0].Text; !strings.HasPrefix(text, `{"job":{"id":"`+jobID+`","title"`) {
+	if text := callTool(t, read, "get_job", map[string]any{"job_id": jobID}).Content[0].Text; !strings.HasPrefix(text, `{"job":{"id":"`+jobID+`","title"`) {
 		t.Fatalf("get_job text = %s", text)
 	}
-	listed := mcpOutput(t, f.mcpTool(t, read, "list_jobs", map[string]any{"source": "mcp", "states": []string{"JOB_STATE_QUEUED"}}), &jidokav1.ListJobsResponse{})
+	listed := mcpOutput(t, callTool(t, read, "list_jobs", map[string]any{"source": "mcp", "states": []string{"JOB_STATE_QUEUED"}}), &jidokav1.ListJobsResponse{})
 	if len(listed.Jobs) != 1 || listed.Jobs[0].Id != jobID {
 		t.Fatalf("list_jobs = %v", listed)
 	}
 
-	advance(t, f.server.engine, jobID)
-	runRequest := f.mustNextRun(t, f.token, stepsHello)
+	planetest.Must(t, run.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: direct.Id})
+	runner := p.NewRunner(t, "runner-1")
+	runRequest := runner.Next(t)
 	if runRequest.JobID != jobID {
 		t.Fatalf("given run %+v for job %s", runRequest, jobID)
 	}
-	f.ingest(t, runRequest.RunID, stepEvent(1, "work"), outputEvent(2, "stdout", "Cloning owner/repo...\n"))
-	withRun := mcpOutput(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
+	sendEvents(t, runner, runRequest.RunID, stepEvent(1, "work"), outputEvent(2, "stdout", "Cloning owner/repo...\n"))
+	withRun := mcpOutput(t, callTool(t, read, "get_job", map[string]any{"job_id": jobID}), &jidokav1.GetJobResponse{})
 	if len(withRun.Runs) != 1 || withRun.Runs[0].Id != runRequest.RunID {
 		t.Fatalf("runs = %v", withRun.Runs)
 	}
-	output := mcpOutput(t, f.mcpTool(t, read, "get_run_output", map[string]any{"run_id": withRun.Runs[0].Id}), &jidokav1.GetRunOutputResponse{})
+	output := mcpOutput(t, callTool(t, read, "get_run_output", map[string]any{"run_id": withRun.Runs[0].Id}), &jidokav1.GetRunOutputResponse{})
 	if output.Output != "Cloning owner/repo...\n" || output.NextCursor != 2 || len(output.Steps) != 1 || output.Steps[0].Name != "work" {
 		t.Fatalf("get_run_output = %v", output)
 	}
 
-	if text := mcpFailure(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID, "reason": "because"})); !strings.Contains(text, "invalid arguments") {
+	if text := mcpFailure(t, callTool(t, run, "cancel_job", map[string]any{"job_id": jobID, "reason": "because"})); !strings.Contains(text, "invalid arguments") {
 		t.Fatalf("unknown argument: %s", text)
 	}
-	if text := mcpFailure(t, f.mcpTool(t, run, "list_jobs", map[string]any{"limit": "many"})); !strings.Contains(text, "invalid arguments") {
+	if text := mcpFailure(t, callTool(t, run, "list_jobs", map[string]any{"limit": "many"})); !strings.Contains(text, "invalid arguments") {
 		t.Fatalf("wrong type: %s", text)
 	}
 
-	if text := mcpFailure(t, f.mcpTool(t, read, "get_job", map[string]any{"job_id": "j_missing"})); text != `not_found: job "j_missing" not found` {
+	if text := mcpFailure(t, callTool(t, read, "get_job", map[string]any{"job_id": "j_missing"})); text != `not_found: job "j_missing" not found` {
 		t.Fatalf("missing job: %s", text)
 	}
 
-	if text := mcpFailure(t, f.mcpTool(t, read, "cancel_job", map[string]any{"job_id": jobID})); !strings.HasPrefix(text, "permission_denied: ") {
+	if text := mcpFailure(t, callTool(t, read, "cancel_job", map[string]any{"job_id": jobID})); !strings.HasPrefix(text, "permission_denied: ") {
 		t.Fatalf("read token cancel_job: %s", text)
 	}
-	if still, err := f.store.Job(t.Context(), jobID); err != nil || still.State == "cancelled" {
-		t.Fatalf("job after a refused cancel = %+v, err = %v", still, err)
+	if still := p.Job(t, jobID).Job.State; still != jidokav1.JobState_JOB_STATE_RUNNING {
+		t.Fatalf("job after a refused cancel = %s", still)
 	}
 
-	cancelled := mcpOutput(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID}), &jidokav1.CancelJobResponse{})
+	cancelled := mcpOutput(t, callTool(t, run, "cancel_job", map[string]any{"job_id": jobID}), &jidokav1.CancelJobResponse{})
 	if cancelled.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED {
 		t.Fatalf("cancelled = %v", cancelled)
 	}
-	if text := mcpFailure(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": jobID})); !strings.HasPrefix(text, "failed_precondition: ") {
+	if text := mcpFailure(t, callTool(t, run, "cancel_job", map[string]any{"job_id": jobID})); !strings.HasPrefix(text, "failed_precondition: ") {
 		t.Fatalf("second cancel: %s", text)
 	}
-	ended := mcpOutput(t, f.mcpTool(t, run, "create_job", map[string]any{"key": "ended", "repository": "owner/repo", "prompt": "End me"}), &jidokav1.CreateJobResponse{})
-	mcpOutput(t, f.mcpTool(t, run, "cancel_job", map[string]any{"job_id": ended.Job.Id}), &jidokav1.CancelJobResponse{})
-	rerun := mcpOutput(t, f.mcpTool(t, run, "rerun_job", map[string]any{"job_id": ended.Job.Id}), &jidokav1.RerunJobResponse{})
+	ended := mcpOutput(t, callTool(t, run, "create_job", map[string]any{"key": "ended", "repository": "owner/repo", "prompt": "End me"}), &jidokav1.CreateJobResponse{})
+	mcpOutput(t, callTool(t, run, "cancel_job", map[string]any{"job_id": ended.Job.Id}), &jidokav1.CancelJobResponse{})
+	rerun := mcpOutput(t, callTool(t, run, "rerun_job", map[string]any{"job_id": ended.Job.Id}), &jidokav1.RerunJobResponse{})
 	if rerun.Job.Id != ended.Job.Id || rerun.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v", rerun)
 	}
-	replied := mcpOutput(t, f.mcpTool(t, run, "reply_job", map[string]any{"job_id": ended.Job.Id, "message": "Keep it short."}), &jidokav1.ReplyJobResponse{})
+	replied := mcpOutput(t, callTool(t, run, "reply_job", map[string]any{"job_id": ended.Job.Id, "message": "Keep it short."}), &jidokav1.ReplyJobResponse{})
 	if replied.Job.Id != ended.Job.Id || replied.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("reply = %v", replied)
 	}
 
-	if _, err := f.createAutomation(t, "nightly", automationSpec("Update dependencies")); err != nil {
-		t.Fatal(err)
-	}
-	if automations := mcpOutput(t, f.mcpTool(t, read, "list_automations", nil), &jidokav1.ListAutomationsResponse{}); len(automations.Automations) != 1 || automations.Automations[0].Name != "nightly" {
+	planetest.Must(t, p.Operator.Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{
+		Name: "nightly", Spec: &jidokav1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: "Update dependencies"},
+	})
+	if automations := mcpOutput(t, callTool(t, read, "list_automations", nil), &jidokav1.ListAutomationsResponse{}); len(automations.Automations) != 1 || automations.Automations[0].Name != "nightly" {
 		t.Fatalf("list_automations = %v", automations)
 	}
-	started := mcpOutput(t, f.mcpTool(t, run, "run_automation", map[string]any{"name": "nightly"}), &jidokav1.RunAutomationResponse{})
+	started := mcpOutput(t, callTool(t, run, "run_automation", map[string]any{"name": "nightly"}), &jidokav1.RunAutomationResponse{})
 	if !started.Created || started.Job.CreatedBy != "grokbot" {
 		t.Fatalf("run_automation = %v", started)
 	}
-	if stats := mcpOutput(t, f.mcpTool(t, read, "get_stats", map[string]any{"days": 7}), &jidokav1.GetStatsResponse{}); stats.Days != 7 {
+	if stats := mcpOutput(t, callTool(t, read, "get_stats", map[string]any{"days": 7}), &jidokav1.GetStatsResponse{}); stats.Days != 7 {
 		t.Fatalf("get_stats = %v", stats)
 	}
 
-	records := parseAuditRecords(t, audit.String())
 	for action, target := range map[string]string{"job.started": jobID, "job.cancelled": jobID, "job.rerun": ended.Job.Id} {
-		if !hasAudit(records, action, target, "grokbot") {
-			t.Errorf("no %s audit record for %s by grokbot in %s", action, target, audit.String())
+		if !audited(p, action, target, "grokbot") {
+			t.Errorf("no %s audit record for %s by grokbot in %+v", action, target, p.Log.Audit(action))
 		}
 	}
 }
 
 func TestMCPToolsDecideGates(t *testing.T) {
-	f := newFixture(t)
-	loaded := gatedFactory()
-	f.server.factory = loaded
-	f.server.engine.Factory = loaded
-	run := f.newScopedToken(t, "mcp-operator", identity.ScopeRun)
-
-	plain := f.run(t, "mcp-plain")
-	approving := pauseJobAtGate(t, f, "mcp-gate-1", "# Spec 1")
-	denying := pauseJobAtGate(t, f, "mcp-gate-2", "# Spec 2")
-
-	returning := pauseJobAtGate(t, f, "mcp-gate-3", "# Spec 3")
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	run := p.HostToken(t, "mcp-operator", identity.ScopeRun)
+	runner := p.NewRunner(t, "runner-1")
+	approving := waitsAtTheSpec(t, p, runner, planetest.NewJob("mcp-gate-1"), "# Spec 1")
+	denying := waitsAtTheSpec(t, p, runner, planetest.NewJob("mcp-gate-2"), "# Spec 2")
+	returning := waitsAtTheSpec(t, p, runner, planetest.NewJob("mcp-gate-3"), "# Spec 3")
+	plain := p.StartJob(t, planetest.NewJob("mcp-plain"))
 	for _, tool := range []string{"approve_gate", "deny_gate"} {
-		if text := mcpFailure(t, f.mcpTool(t, run, tool, map[string]any{"job_id": plain.Id})); !strings.HasPrefix(text, "failed_precondition: ") {
+		if text := mcpFailure(t, callTool(t, run, tool, map[string]any{"job_id": plain.Id})); !strings.HasPrefix(text, "failed_precondition: ") {
 			t.Errorf("%s on a job that is not waiting: %s", tool, text)
 		}
 	}
 
-	approved := mcpOutput(t, f.mcpTool(t, run, "approve_gate", map[string]any{"job_id": approving.ID, "reason": "  looks solid  "}), &jidokav1.ApproveGateResponse{})
+	approved := mcpOutput(t, callTool(t, run, "approve_gate", map[string]any{"job_id": approving, "reason": "  looks solid  "}), &jidokav1.ApproveGateResponse{})
 	if approved.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || approved.Job.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved.Job.Gate.DecidedBy != "mcp-operator" || approved.Job.Gate.Reason != "looks solid" {
 		t.Fatalf("approved = %v", approved)
 	}
-	denied := mcpOutput(t, f.mcpTool(t, run, "deny_gate", map[string]any{"job_id": denying.ID}), &jidokav1.DenyGateResponse{})
+	denied := mcpOutput(t, callTool(t, run, "deny_gate", map[string]any{"job_id": denying}), &jidokav1.DenyGateResponse{})
 	if denied.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.DecidedBy != "mcp-operator" {
 		t.Fatalf("denied = %v", denied)
 	}
-	read := mcpOutput(t, f.mcpTool(t, run, "get_gate_change", map[string]any{"job_id": returning.ID}), &jidokav1.GetGateChangeResponse{})
+	read := mcpOutput(t, callTool(t, run, "get_gate_change", map[string]any{"job_id": returning}), &jidokav1.GetGateChangeResponse{})
 	if read.RunId == "" {
 		t.Fatalf("change = %v", read)
 	}
-	sent := mcpOutput(t, f.mcpTool(t, run, "send_back_gate", map[string]any{"job_id": returning.ID, "message": "Name the owner."}), &jidokav1.SendBackGateResponse{})
+	sent := mcpOutput(t, callTool(t, run, "send_back_gate", map[string]any{"job_id": returning, "message": "Name the owner."}), &jidokav1.SendBackGateResponse{})
 	if sent.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || sent.Job.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_SENT_BACK || sent.Job.Gate.DecidedBy != "mcp-operator" {
 		t.Fatalf("sent back = %v", sent)
 	}
