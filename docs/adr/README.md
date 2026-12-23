@@ -43,3 +43,4 @@ of Jidoka.
 | [0028](0028-a-kubernetes-runner-registers-each-run-with-the-clusters-proxy.md) | A Kubernetes runner registers each run's password, tokens and keys with the cluster's egress proxy before its Job starts, so no step there holds a forge token |
 | [0029](0029-metrics-are-scraped-from-a-listener-of-their-own.md) | Each control-plane process serves Prometheus metrics on a listener of its own behind an optional token, modules record through a `Meter` port, and only the leader reports the queue and the fleet |
 | [0030](0030-the-public-site-is-static-files.md) | The public site is static files that Astro builds from `site/`, outside the binary, and its build fails on a broken link or a broken rule for a static site |
+| [0031](0031-the-control-plane-gives-forge-tokens-to-other-agents.md) | The running control plane gives coding agents outside Jidoka forge tokens that only read, and each agent holds a Jidoka token for its repositories |

@@ -11,13 +11,14 @@ import (
 )
 
 const lockActiveTokenNamed = `-- name: LockActiveTokenNamed :one
-SELECT id, role, scope, expires_at FROM tokens WHERE name = ?1 AND revoked_at IS NULL
+SELECT id, role, scope, forge_read, expires_at FROM tokens WHERE name = ?1 AND revoked_at IS NULL
 `
 
 type LockActiveTokenNamedRow struct {
 	ID        string
 	Role      string
 	Scope     string
+	ForgeRead string
 	ExpiresAt sql.NullString
 }
 
@@ -29,6 +30,7 @@ func (q *Queries) LockActiveTokenNamed(ctx context.Context, name string) (LockAc
 		&i.ID,
 		&i.Role,
 		&i.Scope,
+		&i.ForgeRead,
 		&i.ExpiresAt,
 	)
 	return i, err

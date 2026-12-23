@@ -39,6 +39,7 @@ something, the part below says so. Two parts have pages of their own:
 | Member | Everything a viewer can, plus cancel jobs. In a repository their own forge account may write to: start, rerun and reply to jobs, decide gates, merge held pull requests and save automations | Change settings, tokens or the team. Have Jidoka write where they may not |
 | Viewer | In a repository their own forge account may read: read its jobs, with their prompts, output, events and saved patches, and its insights and automations. Also runners and pipelines | Start, stop or decide anything. Read settings, tokens or the team. Read what is of another repository |
 | Runner token | Take runs it matches and report on the runs it holds | Anything a person can do |
+| Forge access token | Get GitHub tokens that only read the repositories that it names, for [an agent outside Jidoka](docs/other-agents.md) | Anything else |
 | Anyone who can write on a tracker or forge | Write issue text, comments and files that a step's agent reads | Start a job or reply to one, unless they are a team member who may write to the repository or, on Linear, in `linear.allowed_users` |
 
 ### Access through the forge
@@ -115,6 +116,12 @@ repository that the token covers. Run one deployment per trust domain.
 A [GitHub App](docs/github-app.md) removes this. Each run's token reaches its own repository
 alone, cannot change workflows or settings, and expires after an hour. The app's private key stays
 on the control plane.
+
+#### Tokens for agents outside Jidoka
+
+An agent outside Jidoka holds its GitHub token itself, not a placeholder. The token only reads one
+repository, and works for up to an hour wherever it goes. The limits hold only when the agent has an
+OS user of its own. [GitHub access for other agents](docs/other-agents.md#limits) lists the gaps.
 
 #### Tokens for a home repository and its projects
 

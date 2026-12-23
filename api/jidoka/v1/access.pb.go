@@ -39,6 +39,9 @@ const (
 	Access_ACCESS_RUN Access = 3
 	// ACCESS_ADMIN needs a full-scope operator token or an admin user.
 	Access_ACCESS_ADMIN Access = 4
+	// ACCESS_FORGE needs a token with the role forge. No user and no other token
+	// can call the method, not even an admin.
+	Access_ACCESS_FORGE Access = 5
 )
 
 // Enum value maps for Access.
@@ -49,6 +52,7 @@ var (
 		2: "ACCESS_READ",
 		3: "ACCESS_RUN",
 		4: "ACCESS_ADMIN",
+		5: "ACCESS_FORGE",
 	}
 	Access_value = map[string]int32{
 		"ACCESS_UNSPECIFIED": 0,
@@ -56,6 +60,7 @@ var (
 		"ACCESS_READ":        2,
 		"ACCESS_RUN":         3,
 		"ACCESS_ADMIN":       4,
+		"ACCESS_FORGE":       5,
 	}
 )
 
@@ -97,7 +102,8 @@ const (
 	ForgePermission_FORGE_PERMISSION_UNSPECIFIED ForgePermission = 0
 	// FORGE_PERMISSION_NOT_NEEDED is for a method that only an admin may call. It
 	// is also for a method that makes Jidoka do nothing on a forge and tells
-	// nothing of a repository.
+	// nothing of a repository. The last case is a method with ACCESS_FORGE. An
+	// admin named the repositories when they made the token.
 	ForgePermission_FORGE_PERMISSION_NOT_NEEDED ForgePermission = 1
 	// FORGE_PERMISSION_WRITE needs an account with write access to the repository,
 	// linked to the caller. It fails with PERMISSION_DENIED without one, and with
@@ -191,14 +197,15 @@ var File_jidoka_v1_access_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_access_proto_rawDesc = "" +
 	"\n" +
-	"\x16jidoka/v1/access.proto\x12\tjidoka.v1\x1a google/protobuf/descriptor.proto*f\n" +
+	"\x16jidoka/v1/access.proto\x12\tjidoka.v1\x1a google/protobuf/descriptor.proto*x\n" +
 	"\x06Access\x12\x16\n" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x01\x12\x0f\n" +
 	"\vACCESS_READ\x10\x02\x12\x0e\n" +
 	"\n" +
 	"ACCESS_RUN\x10\x03\x12\x10\n" +
-	"\fACCESS_ADMIN\x10\x04*\x8b\x01\n" +
+	"\fACCESS_ADMIN\x10\x04\x12\x10\n" +
+	"\fACCESS_FORGE\x10\x05*\x8b\x01\n" +
 	"\x0fForgePermission\x12 \n" +
 	"\x1cFORGE_PERMISSION_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bFORGE_PERMISSION_NOT_NEEDED\x10\x01\x12\x1a\n" +

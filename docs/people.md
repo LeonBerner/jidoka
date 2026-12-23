@@ -17,6 +17,7 @@ starts.
    jidoka token create <name> --scope run    # scoped bot token: list, inspect, run, approve, deny and cancel jobs
    jidoka token create <name> --scope read   # read-only bot token: list and inspect jobs
    jidoka token create <name> --runner       # runner token: take runs and report on them
+   jidoka token create <name> --forge-read owner/name   # forge access token: get GitHub tokens that read
    ```
 
    The command prints the token's secret.
@@ -77,6 +78,7 @@ jidoka user enable <id-or-login>
 | Scoped, `run` | `--scope run` | List, inspect, run, approve, deny and cancel jobs. It cannot sign in to the web app, or manage tokens and projects |
 | Scoped, `read` | `--scope read` | List and inspect jobs. It cannot sign in to the web app, or manage tokens and projects |
 | Runner | `--runner` | Poll for runs and report on its own runs. It gets 403 anywhere else. `init` makes the token of the `local` runner a runner token |
+| Forge access | `--forge-read owner/name` | Get GitHub tokens that only read the named repositories, for [an agent outside Jidoka](other-agents.md). It gets 403 anywhere else |
 | `any` | made before tokens had roles | Both operator and runner work. `jidoka token list` shows it as `any`. Replace it with one token of each kind |
 
 ## Roles

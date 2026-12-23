@@ -43,6 +43,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{s}, limit))
 	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{s}, limit))
 	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{s}, limit))
+	mount(jidokav1connect.NewForgeServiceHandler(forgeAPI{s}, limit))
 	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{s}, limit))
 	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{server: s, role: role}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
 }
@@ -73,14 +74,18 @@ func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Hand
 			return
 		}
 		scope, ok := accessScope(needed)
-		if !ok {
+		if !ok && needed != jidokav1.Access_ACCESS_FORGE {
 			refusedWith(r.Context(), http.StatusInternalServerError)
 			writeConnectError(w, http.StatusInternalServerError, s.internal(r.URL.Path, fmt.Errorf("%s has no access in the API contract", r.URL.Path)))
 			return
 		}
 		check := func() (Principal, int, error) {
 			p, status, err := s.authenticateRequest(r)
-			if err == nil {
+			switch {
+			case err != nil:
+			case needed == jidokav1.Access_ACCESS_FORGE:
+				status, err = authorizeForge(p)
+			default:
 				status, err = authorize(p, scope)
 			}
 			if status >= http.StatusInternalServerError {

@@ -64,6 +64,15 @@ agents and runners all reach Jidoka through it.
   call to a method without it, so no method is open by mistake
   (`TestEveryMethodInTheContractStatesItsAccess`).
 
+### Forge tokens for other agents
+
+- Only a token with `RoleForge` can call `CreateReadToken`, and only for a project that the token
+  names ([ADR 0031](../../docs/adr/0031-the-control-plane-gives-forge-tokens-to-other-agents.md),
+  `TestAForgeTokenGetsATokenThatOnlyReadsItsRepositories`).
+- The method asks the forge for `ScopeRead` alone. The audit log gets `forge.token.created` for each
+  answer and each refusal, and never the forge token.
+- The method is not an MCP tool.
+
 ### Errors and caching
 
 - On the API, MCP, the runner protocol and GitHub sign-in, the control plane answers a failure on

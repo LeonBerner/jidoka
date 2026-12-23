@@ -24,8 +24,9 @@ func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
 		LastUsedAt: timestampPointer(token.LastUsedAt),
 		RevokedAt:  timestampPointer(token.RevokedAt),
 		Current:    token.RevokedAt == nil && token.Name == current,
+		ForgeRead:  token.ForgeRead,
 	}
-	if token.Role != identity.RoleRunner {
+	if identity.Allows(token.Role, identity.RoleOperator) {
 		message.Scope = tokenScopes.value(token.Scope, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
 	}
 	return message

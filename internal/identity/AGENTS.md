@@ -30,6 +30,10 @@ sessions, invites, API tokens and GitHub sign-in.
 - **Names are never reused.** A token name belongs to one token and the tokens regenerated from it.
   A new token never takes a name that a revoked token had (`ErrTokenNameUsed`), so a runner's runs
   never pass to a token made later. Held by `TestATokenNameIsNeverReused`.
+- **A forge access token does one thing.** `RoleForge` holds no scope and mixes with no other role.
+  Not even a token from before roles acts as one. It names at least one repository, and keeps its
+  repositories when someone regenerates it. Held by
+  `TestAForgeTokenKeepsItsRepositoriesAndDoesNothingElse`.
 - **Unknown roles allow nothing.** A role that identity does not know gets `ScopeNone`, which
   allows nothing.
 - **A token has an owner.** A token belongs to the user who was shown its secret

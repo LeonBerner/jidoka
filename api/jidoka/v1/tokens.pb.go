@@ -36,6 +36,9 @@ const (
 	// TOKEN_ROLE_ANY is a token from before roles, which acts as both an operator
 	// and a runner. A new token never has it.
 	TokenRole_TOKEN_ROLE_ANY TokenRole = 3
+	// TOKEN_ROLE_FORGE is for a coding agent outside Jidoka. It can only get forge
+	// tokens for its repositories. Only jidoka token create makes one.
+	TokenRole_TOKEN_ROLE_FORGE TokenRole = 4
 )
 
 // Enum value maps for TokenRole.
@@ -45,12 +48,14 @@ var (
 		1: "TOKEN_ROLE_OPERATOR",
 		2: "TOKEN_ROLE_RUNNER",
 		3: "TOKEN_ROLE_ANY",
+		4: "TOKEN_ROLE_FORGE",
 	}
 	TokenRole_value = map[string]int32{
 		"TOKEN_ROLE_UNSPECIFIED": 0,
 		"TOKEN_ROLE_OPERATOR":    1,
 		"TOKEN_ROLE_RUNNER":      2,
 		"TOKEN_ROLE_ANY":         3,
+		"TOKEN_ROLE_FORGE":       4,
 	}
 )
 
@@ -229,7 +234,7 @@ type Token struct {
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// role is what the token is for.
 	Role TokenRole `protobuf:"varint,2,opt,name=role,proto3,enum=jidoka.v1.TokenRole" json:"role,omitempty"`
-	// scope is how much an operator token may do. A runner token has no scope.
+	// scope is how much an operator token may do. Any other token has no scope.
 	Scope TokenScope `protobuf:"varint,3,opt,name=scope,proto3,enum=jidoka.v1.TokenScope" json:"scope,omitempty"`
 	// prefix is the first characters of the secret, to tell tokens apart.
 	Prefix    string                 `protobuf:"bytes,4,opt,name=prefix,proto3" json:"prefix,omitempty"`
@@ -239,7 +244,10 @@ type Token struct {
 	// revoked_at is when the token was revoked. It is unset for an active token.
 	RevokedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
 	// current is true for the active token that made this call.
-	Current       bool `protobuf:"varint,8,opt,name=current,proto3" json:"current,omitempty"`
+	Current bool `protobuf:"varint,8,opt,name=current,proto3" json:"current,omitempty"`
+	// forge_read lists the repositories that a token with the role forge can get
+	// forge tokens for. It is empty for any other token.
+	ForgeRead     []string `protobuf:"bytes,9,rep,name=forge_read,json=forgeRead,proto3" json:"forge_read,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -328,6 +336,13 @@ func (x *Token) GetCurrent() bool {
 		return x.Current
 	}
 	return false
+}
+
+func (x *Token) GetForgeRead() []string {
+	if x != nil {
+		return x.ForgeRead
+	}
+	return nil
 }
 
 // CreateTokenRequest says what token to make.
@@ -668,7 +683,7 @@ const file_jidoka_v1_tokens_proto_rawDesc = "" +
 	"\x16jidoka/v1/tokens.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\"\x13\n" +
 	"\x11ListTokensRequest\">\n" +
 	"\x12ListTokensResponse\x12(\n" +
-	"\x06tokens\x18\x01 \x03(\v2\x10.jidoka.v1.TokenR\x06tokens\"\xd8\x02\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x10.jidoka.v1.TokenR\x06tokens\"\xf7\x02\n" +
 	"\x05Token\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12(\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x14.jidoka.v1.TokenRoleR\x04role\x12+\n" +
@@ -680,7 +695,9 @@ const file_jidoka_v1_tokens_proto_rawDesc = "" +
 	"lastUsedAt\x129\n" +
 	"\n" +
 	"revoked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12\x18\n" +
-	"\acurrent\x18\b \x01(\bR\acurrent\"\x7f\n" +
+	"\acurrent\x18\b \x01(\bR\acurrent\x12\x1d\n" +
+	"\n" +
+	"forge_read\x18\t \x03(\tR\tforgeRead\"\x7f\n" +
 	"\x12CreateTokenRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12(\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x14.jidoka.v1.TokenRoleR\x04role\x12+\n" +
@@ -698,12 +715,13 @@ const file_jidoka_v1_tokens_proto_rawDesc = "" +
 	"\x12RevokeTokenRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"?\n" +
 	"\x13RevokeTokenResponse\x12(\n" +
-	"\x06tokens\x18\x01 \x03(\v2\x10.jidoka.v1.TokenR\x06tokens*k\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x10.jidoka.v1.TokenR\x06tokens*\x81\x01\n" +
 	"\tTokenRole\x12\x1a\n" +
 	"\x16TOKEN_ROLE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13TOKEN_ROLE_OPERATOR\x10\x01\x12\x15\n" +
 	"\x11TOKEN_ROLE_RUNNER\x10\x02\x12\x12\n" +
-	"\x0eTOKEN_ROLE_ANY\x10\x03*j\n" +
+	"\x0eTOKEN_ROLE_ANY\x10\x03\x12\x14\n" +
+	"\x10TOKEN_ROLE_FORGE\x10\x04*j\n" +
 	"\n" +
 	"TokenScope\x12\x1b\n" +
 	"\x17TOKEN_SCOPE_UNSPECIFIED\x10\x00\x12\x14\n" +

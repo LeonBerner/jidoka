@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
@@ -29,6 +31,7 @@ const (
 	RoleAll      = ""
 	RoleOperator = "operator"
 	RoleRunner   = "runner"
+	RoleForge    = "forge"
 )
 
 // ScopeAll is empty. ScopeNone allows no operator action, and no token can have
@@ -40,7 +43,10 @@ const (
 	ScopeNone = "none"
 )
 
-func Allows(role, want string) bool { return role == RoleAll || role == want }
+// Allows lets a token from before roles act as an operator and a runner, and never as RoleForge.
+func Allows(role, want string) bool {
+	return role == want || role == RoleAll && want != RoleForge
+}
 
 func AllowsScope(role, scope, wantScope string) bool {
 	if !Allows(role, RoleOperator) {
@@ -119,18 +125,30 @@ func (s *Store) CreateToken(ctx context.Context, name, role string) (string, err
 }
 
 func (s *Store) CreateScopedToken(ctx context.Context, name, role, scope string, maker Maker) (string, error) {
-	return s.createToken(ctx, name, role, scope, maker, sql.NullString{})
+	return s.createToken(ctx, newTokenRow{name: name, role: role, scope: scope, maker: maker})
+}
+
+// CreateForgeToken makes a token that can only get forge tokens that read the repositories in read.
+func (s *Store) CreateForgeToken(ctx context.Context, name string, read []string, maker Maker) (string, error) {
+	return s.createToken(ctx, newTokenRow{name: name, role: RoleForge, forgeRead: read, maker: maker})
 }
 
 func (s *Store) CreateExpiringToken(ctx context.Context, name, role string, lifetime time.Duration) (string, error) {
 	if lifetime <= 0 {
 		return "", errors.New("a token's lifetime must be positive")
 	}
-	return s.createToken(ctx, name, role, ScopeAll, Maker{}, orNull(database.Stamp(s.now().Add(lifetime))))
+	return s.createToken(ctx, newTokenRow{name: name, role: role, expiresAt: orNull(database.Stamp(s.now().Add(lifetime)))})
 }
 
-func (s *Store) createToken(ctx context.Context, name, role, scope string, maker Maker, expiresAt sql.NullString) (string, error) {
-	name = strings.TrimSpace(name)
+type newTokenRow struct {
+	name, role, scope string
+	forgeRead         []string
+	maker             Maker
+	expiresAt         sql.NullString
+}
+
+func (s *Store) createToken(ctx context.Context, row newTokenRow) (string, error) {
+	name, role, scope := strings.TrimSpace(row.name), row.role, row.scope
 	if name == "" {
 		return "", errors.New("token name is required")
 	}
@@ -138,7 +156,7 @@ func (s *Store) createToken(ctx context.Context, name, role, scope string, maker
 		return "", errors.New("token name cannot contain /")
 	}
 	switch role {
-	case RoleAll, RoleOperator, RoleRunner:
+	case RoleAll, RoleOperator, RoleRunner, RoleForge:
 	default:
 		return "", fmt.Errorf("unknown token role %q", role)
 	}
@@ -149,6 +167,12 @@ func (s *Store) createToken(ctx context.Context, name, role, scope string, maker
 	}
 	if scope != ScopeAll && role != RoleOperator {
 		return "", fmt.Errorf("scope %q can only be set on an operator token", scope)
+	}
+	if (role == RoleForge) != (len(row.forgeRead) > 0) {
+		return "", errors.New("a forge token needs the repositories that it can read, and no other token has them")
+	}
+	if slices.ContainsFunc(row.forgeRead, func(repo string) bool { return repo == "" || strings.ContainsFunc(repo, unicode.IsSpace) }) {
+		return "", errors.New("a repository name cannot be empty or have a space")
 	}
 	id, err := randomHex(8)
 	if err != nil {
@@ -173,12 +197,12 @@ func (s *Store) createToken(ctx context.Context, name, role, scope string, maker
 		if used > 0 {
 			return ErrTokenNameUsed
 		}
-		owner, err := maker.owner(ctx, tx)
+		owner, err := row.maker.owner(ctx, tx)
 		if err != nil {
 			return err
 		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
-			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope, ExpiresAt: expiresAt, CreatedBy: owner,
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: database.Stamp(s.now()), Role: role, Prefix: prefix, Scope: scope, ForgeRead: strings.Join(row.forgeRead, " "), ExpiresAt: row.expiresAt, CreatedBy: owner,
 		})
 	})
 	if err != nil {
@@ -219,7 +243,7 @@ func (s *Store) RegenerateTokenWithID(ctx context.Context, name string, maker Ma
 			return err
 		}
 		return tx.InsertToken(ctx, sqlitedb.InsertTokenParams{
-			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: now, Role: old.Role, Prefix: prefix, Scope: old.Scope, ExpiresAt: old.ExpiresAt, CreatedBy: owner,
+			ID: id, Name: name, TokenHash: hashToken(token), CreatedAt: now, Role: old.Role, Prefix: prefix, Scope: old.Scope, ForgeRead: old.ForgeRead, ExpiresAt: old.ExpiresAt, CreatedBy: owner,
 		})
 	})
 	if err != nil {
@@ -232,6 +256,7 @@ type TokenInfo struct {
 	Name       string
 	Role       string
 	Scope      string
+	ForgeRead  []string
 	Prefix     string
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
@@ -249,6 +274,7 @@ func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
 			Name:       row.Name,
 			Role:       row.Role,
 			Scope:      row.Scope,
+			ForgeRead:  strings.Fields(row.ForgeRead),
 			Prefix:     row.Prefix,
 			CreatedAt:  parseStamp(row.CreatedAt),
 			LastUsedAt: database.ParseTime(row.LastUsedAt),
@@ -296,10 +322,11 @@ func (s *Store) HasActiveRoleAllToken(ctx context.Context) (bool, error) {
 const tokenUseInterval = time.Minute
 
 type TokenAuth struct {
-	ID    string
-	Name  string
-	Role  string
-	Scope string
+	ID        string
+	Name      string
+	Role      string
+	Scope     string
+	ForgeRead []string
 }
 
 func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, error) {
@@ -310,7 +337,7 @@ func (s *Store) Authenticate(ctx context.Context, token string) (TokenAuth, erro
 	if err != nil {
 		return TokenAuth{}, found(err)
 	}
-	auth := TokenAuth{ID: row.ID, Name: row.Name, Role: row.Role, Scope: row.Scope}
+	auth := TokenAuth{ID: row.ID, Name: row.Name, Role: row.Role, Scope: row.Scope, ForgeRead: strings.Fields(row.ForgeRead)}
 	if !row.Stale {
 		return auth, nil
 	}

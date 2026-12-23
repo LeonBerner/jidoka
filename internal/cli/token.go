@@ -10,6 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/spf13/cobra"
@@ -33,17 +34,27 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{Use: "token", Short: "Manage tokens for developers and runners"}
 	var runner bool
 	var scope string
+	var forgeRead []string
 	create := &cobra.Command{
 		Use:   "create <name>",
 		Short: "Create a token and print it once",
 		Long: "Create a token and print it once. By default a token has full operator access, to sign in and use the API " +
 			"and MCP. Use --scope read or --scope run to limit it to reading or running jobs. Use --runner for a runner's " +
-			"token, which can only take runs and report on them.",
+			"token, which can only take runs and report on them. Use --forge-read for a coding agent outside Jidoka. Its " +
+			"token can only get short-lived GitHub tokens that read the repositories that you name.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			scope = strings.TrimSpace(scope)
 			if runner && scope != "" {
 				return errors.New("--runner and --scope cannot be used together")
+			}
+			if len(forgeRead) > 0 && (runner || scope != "") {
+				return errors.New("--forge-read cannot be used with --runner or --scope")
+			}
+			for _, repository := range forgeRead {
+				if _, err := forge.ParseGitHubRepo(repository); err != nil {
+					return fmt.Errorf("--forge-read: %w", err)
+				}
 			}
 			db, err := openDatabase(options)
 			if err != nil {
@@ -51,11 +62,15 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			}
 			defer db.Close()
 			store := identityOn(db)
-			role := identity.RoleOperator
-			if runner {
-				role = identity.RoleRunner
+			var token string
+			switch {
+			case len(forgeRead) > 0:
+				token, err = store.CreateForgeToken(command.Context(), args[0], forgeRead, identity.Maker{})
+			case runner:
+				token, err = store.CreateToken(command.Context(), args[0], identity.RoleRunner)
+			default:
+				token, err = store.CreateScopedToken(command.Context(), args[0], identity.RoleOperator, scope, identity.Maker{})
 			}
-			token, err := store.CreateScopedToken(command.Context(), args[0], role, scope, identity.Maker{})
 			if err != nil {
 				return err
 			}
@@ -65,6 +80,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 	}
 	create.Flags().BoolVar(&runner, "runner", false, "make a runner's token, which can only take runs and report on them")
 	create.Flags().StringVar(&scope, "scope", "", "limit an operator token's access: read or run")
+	create.Flags().StringArrayVar(&forgeRead, "forge-read", nil, "make a token that can only get GitHub tokens that read this repository, as owner/name. Can be repeated")
 	root.AddCommand(create)
 	root.AddCommand(&cobra.Command{
 		Use:   "list",
@@ -84,7 +100,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			table := tabwriter.NewWriter(options.stdout, 0, 4, 2, ' ', 0)
 			fmt.Fprintln(table, "NAME\tROLE\tPREFIX\tSCOPE\tCREATED\tLAST USED\tREVOKED")
 			for _, token := range tokens {
-				fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", token.Name, displayRole(token.Role), displayPrefix(token.Prefix), displayScope(token.Role, token.Scope), token.CreatedAt.Format(time.RFC3339), displayTime(token.LastUsedAt), displayTime(token.RevokedAt))
+				fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", token.Name, displayRole(token.Role), displayPrefix(token.Prefix), displayScope(token), token.CreatedAt.Format(time.RFC3339), displayTime(token.LastUsedAt), displayTime(token.RevokedAt))
 			}
 			return table.Flush()
 		},
@@ -122,14 +138,16 @@ func displayRole(role string) string {
 }
 
 // Runner tokens have no scope. Operator tokens without a scope have full access.
-func displayScope(role, scope string) string {
-	if role == identity.RoleRunner {
+func displayScope(token identity.TokenInfo) string {
+	switch {
+	case token.Role == identity.RoleRunner:
 		return "-"
-	}
-	if scope == identity.ScopeAll {
+	case token.Role == identity.RoleForge:
+		return "read:" + strings.Join(token.ForgeRead, ",")
+	case token.Scope == identity.ScopeAll:
 		return "full"
 	}
-	return scope
+	return token.Scope
 }
 
 func displayPrefix(prefix string) string {

@@ -9,7 +9,7 @@ runners together.
 
 | Kind | Commands |
 | --- | --- |
-| Operator commands | `init`, `start`, `reload`, `eval`, `blame`, `runner`, `token`, `invite`, `user`, `admin`, `factory`, `update` and `kubernetes` |
+| Operator commands | `init`, `start`, `reload`, `eval`, `blame`, `runner`, `token`, `github`, `invite`, `user`, `admin`, `factory`, `update` and `kubernetes` |
 | Commands that a step runs inside a run | `agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `check`, `verify`, `holdout` and `lessons` |
 | Hidden commands | the `inside` commands that a Docker or Kubernetes run uses inside its container |
 
@@ -56,6 +56,11 @@ runners together.
 - After the first look of a wait answered, a look that times out or cannot reach the control
   plane asks again. Any other failure, or a failure on the first look, ends the command
   (`TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer`, `TestAWaitEndsOnAFailureItCannotWaitOut`).
+- `jidoka github` never reads `config.yaml` or the state file, because git runs a credential helper in
+  the folder of any repository. That repository could otherwise send the Jidoka token to its own
+  address (`TestGitHubCommandsIgnoreTheConfigOfTheRepositoryTheyRunIn`).
+- `jidoka github credential` answers only for `https://github.com`. When it gets no token, it tells
+  git to quit, so git never waits for a password (`TestGitTakesTheTokenAndStopsWhenThereIsNone`).
 - `jidoka eval compare` only formats what the control plane returns.
 
 ### Step commands and tokens

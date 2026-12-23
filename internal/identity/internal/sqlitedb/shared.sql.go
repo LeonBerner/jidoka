@@ -361,7 +361,7 @@ func (q *Queries) GetOpenInvite(ctx context.Context, arg GetOpenInviteParams) (G
 }
 
 const getTokenBySecretHash = `-- name: GetTokenBySecretHash :one
-SELECT id, name, role, scope, CAST((last_used_at IS NULL OR last_used_at < ?1) AS BOOLEAN) AS stale
+SELECT id, name, role, scope, forge_read, CAST((last_used_at IS NULL OR last_used_at < ?1) AS BOOLEAN) AS stale
 FROM tokens WHERE token_hash = ?2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?3)
 `
 
@@ -372,11 +372,12 @@ type GetTokenBySecretHashParams struct {
 }
 
 type GetTokenBySecretHashRow struct {
-	ID    string
-	Name  string
-	Role  string
-	Scope string
-	Stale bool
+	ID        string
+	Name      string
+	Role      string
+	Scope     string
+	ForgeRead string
+	Stale     bool
 }
 
 // stale says the token has not been used since cutoff, so the caller should record this use.
@@ -388,6 +389,7 @@ func (q *Queries) GetTokenBySecretHash(ctx context.Context, arg GetTokenBySecret
 		&i.Name,
 		&i.Role,
 		&i.Scope,
+		&i.ForgeRead,
 		&i.Stale,
 	)
 	return i, err
@@ -581,8 +583,8 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 }
 
 const insertToken = `-- name: InsertToken :exec
-INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at, created_by)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, forge_read, expires_at, created_by)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
 `
 
 type InsertTokenParams struct {
@@ -593,6 +595,7 @@ type InsertTokenParams struct {
 	Role      string
 	Prefix    string
 	Scope     string
+	ForgeRead string
 	ExpiresAt sql.NullString
 	CreatedBy sql.NullString
 }
@@ -606,6 +609,7 @@ func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error 
 		arg.Role,
 		arg.Prefix,
 		arg.Scope,
+		arg.ForgeRead,
 		arg.ExpiresAt,
 		arg.CreatedBy,
 	)
@@ -915,13 +919,14 @@ func (q *Queries) ListPendingInvites(ctx context.Context, now string) ([]ListPen
 }
 
 const listTokens = `-- name: ListTokens :many
-SELECT name, role, scope, prefix, created_at, last_used_at, revoked_at FROM tokens ORDER BY created_at, id
+SELECT name, role, scope, forge_read, prefix, created_at, last_used_at, revoked_at FROM tokens ORDER BY created_at, id
 `
 
 type ListTokensRow struct {
 	Name       string
 	Role       string
 	Scope      string
+	ForgeRead  string
 	Prefix     string
 	CreatedAt  string
 	LastUsedAt sql.NullString
@@ -941,6 +946,7 @@ func (q *Queries) ListTokens(ctx context.Context) ([]ListTokensRow, error) {
 			&i.Name,
 			&i.Role,
 			&i.Scope,
+			&i.ForgeRead,
 			&i.Prefix,
 			&i.CreatedAt,
 			&i.LastUsedAt,

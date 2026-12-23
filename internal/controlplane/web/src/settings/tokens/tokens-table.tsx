@@ -41,6 +41,7 @@ function TokenName({ token, revoked = false }: { token: Token; revoked?: boolean
         <Badge title={about}>{role}</Badge>
         {scope && <Badge title={scope[1]}>{scope[0]}</Badge>}
       </span>
+      {token.forgeRead.length > 0 && <span className="text-xs break-words text-text-secondary">Reads {token.forgeRead.join(", ")}</span>}
       <span className="text-xs text-text-secondary md:hidden">
         {revoked ? <>Revoked <Day value={token.revokedAt} /></> : token.lastUsedAt ? <>Last used <LastUsed value={token.lastUsedAt} /></> : "Never used"}
       </span>

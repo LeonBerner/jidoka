@@ -460,6 +460,9 @@ func TestDemotingAUserRevokesTheTokensTheirRoleCannotHold(t *testing.T) {
 		}
 		secrets[token.name] = secret
 	}
+	if secrets["helper"], err = store.CreateForgeToken(ctx, "helper", []string{"owner/repo"}, Maker{UserID: dev.User.ID}); err != nil {
+		t.Fatal(err)
+	}
 	valid := func() []string {
 		var names []string
 		for name, secret := range secrets {
@@ -517,5 +520,42 @@ func TestRegeneratingATokenGivesItToWhoeverRegeneratedIt(t *testing.T) {
 	}
 	if _, err := store.Authenticate(ctx, regenerated); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a token after the user who regenerated it was disabled: err = %v", err)
+	}
+}
+
+func TestAForgeTokenKeepsItsRepositoriesAndDoesNothingElse(t *testing.T) {
+	store, _ := openStoreWithRunners(t)
+	ctx := t.Context()
+	first, err := store.CreateForgeToken(ctx, "helper", []string{"owner/repo", "owner/other"}, Maker{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := store.RegenerateToken(ctx, "helper", Maker{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Authenticate(ctx, first); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the old secret: err = %v", err)
+	}
+	auth, err := store.Authenticate(ctx, second)
+	if err != nil || auth.Role != RoleForge || !slices.Equal(auth.ForgeRead, []string{"owner/repo", "owner/other"}) {
+		t.Fatalf("auth = %+v, err = %v", auth, err)
+	}
+	for _, scope := range []string{ScopeRead, ScopeRun, ScopeAll} {
+		if AllowsScope(auth.Role, auth.Scope, scope) {
+			t.Errorf("a forge token has the scope %q", scope)
+		}
+	}
+	if Allows(auth.Role, RoleRunner) || Allows(RoleAll, RoleForge) || Allows(RoleOperator, RoleForge) {
+		t.Error("the role forge mixes with another role")
+	}
+	if _, err := store.CreateForgeToken(ctx, "none", nil, Maker{}); err == nil {
+		t.Error("made a forge token with no repository")
+	}
+	if _, err := store.CreateForgeToken(ctx, "space", []string{"owner/a owner/b"}, Maker{}); err == nil {
+		t.Error("made a forge token for a name with a space")
+	}
+	if _, err := store.CreateToken(ctx, "bare", RoleForge); err == nil {
+		t.Error("CreateToken made a forge token with no repository")
 	}
 }

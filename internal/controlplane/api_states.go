@@ -167,6 +167,7 @@ var tokenRoles = names[string, jidokav1.TokenRole]{
 	{identity.RoleOperator, jidokav1.TokenRole_TOKEN_ROLE_OPERATOR},
 	{identity.RoleRunner, jidokav1.TokenRole_TOKEN_ROLE_RUNNER},
 	{identity.RoleAll, jidokav1.TokenRole_TOKEN_ROLE_ANY},
+	{identity.RoleForge, jidokav1.TokenRole_TOKEN_ROLE_FORGE},
 }
 
 var tokenScopes = names[string, jidokav1.TokenScope]{

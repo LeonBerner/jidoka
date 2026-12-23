@@ -59,6 +59,9 @@ enum TokenRole {
   // TOKEN_ROLE_ANY is a token from before roles, which acts as both an operator
   // and a runner. A new token never has it.
   TOKEN_ROLE_ANY = 3;
+  // TOKEN_ROLE_FORGE is for a coding agent outside Jidoka. It can only get forge
+  // tokens for its repositories. Only jidoka token create makes one.
+  TOKEN_ROLE_FORGE = 4;
 }
 
 // TokenScope is how much an operator token may do.
@@ -89,7 +92,7 @@ message Token {
   string name = 1;
   // role is what the token is for.
   TokenRole role = 2;
-  // scope is how much an operator token may do. A runner token has no scope.
+  // scope is how much an operator token may do. Any other token has no scope.
   TokenScope scope = 3;
   // prefix is the first characters of the secret, to tell tokens apart.
   string prefix = 4;
@@ -100,6 +103,9 @@ message Token {
   google.protobuf.Timestamp revoked_at = 7;
   // current is true for the active token that made this call.
   bool current = 8;
+  // forge_read lists the repositories that a token with the role forge can get
+  // forge tokens for. It is empty for any other token.
+  repeated string forge_read = 9;
 }
 
 // CreateTokenRequest says what token to make.

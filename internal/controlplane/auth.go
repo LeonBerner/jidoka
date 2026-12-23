@@ -25,8 +25,9 @@ type Principal struct {
 	SessionID   string
 	Name        string
 	Role        string // "admin", "member", or "viewer"
-	TokenRole   string // raw token role ("", "operator", "runner")
+	TokenRole   string // raw token role ("", "operator", "runner", "forge")
 	TokenScope  string // raw token scope ("", "run", "read")
+	ForgeRead   []string
 	GitHubLogin string
 	Email       string
 	DisplayName string
@@ -149,6 +150,7 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 			Role:       identity.ScopeToUserRole(auth.Scope),
 			TokenRole:  auth.Role,
 			TokenScope: auth.Scope,
+			ForgeRead:  auth.ForgeRead,
 			ViaCookie:  false,
 		}, 0, nil
 	}
@@ -202,6 +204,13 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 		AvatarURL:   sess.AvatarURL,
 		ViaCookie:   true,
 	}, 0, nil
+}
+
+func authorizeForge(p Principal) (int, error) {
+	if p.Kind == "token" {
+		return requireTokenRole(p.Name, p.TokenRole, identity.RoleForge)
+	}
+	return http.StatusForbidden, errors.New("only a token from jidoka token create --forge-read can do this")
 }
 
 func authorize(p Principal, wantScope string) (int, error) {

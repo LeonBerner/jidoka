@@ -11,7 +11,7 @@ import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
  * Describes the file jidoka/v1/access.proto.
  */
 export const file_jidoka_v1_access: GenFile = /*@__PURE__*/
-  fileDesc("ChZqaWRva2EvdjEvYWNjZXNzLnByb3RvEglqaWRva2EudjEqZgoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19QVUJMSUMQARIPCgtBQ0NFU1NfUkVBRBACEg4KCkFDQ0VTU19SVU4QAxIQCgxBQ0NFU1NfQURNSU4QBCqLAQoPRm9yZ2VQZXJtaXNzaW9uEiAKHEZPUkdFX1BFUk1JU1NJT05fVU5TUEVDSUZJRUQQABIfChtGT1JHRV9QRVJNSVNTSU9OX05PVF9ORUVERUQQARIaChZGT1JHRV9QRVJNSVNTSU9OX1dSSVRFEAISGQoVRk9SR0VfUEVSTUlTU0lPTl9SRUFEEAM6SwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoDjIRLmppZG9rYS52MS5BY2Nlc3NSBmFjY2VzczpnChBmb3JnZV9wZXJtaXNzaW9uEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY04YDIAEoDjIaLmppZG9rYS52MS5Gb3JnZVBlcm1pc3Npb25SD2ZvcmdlUGVybWlzc2lvbkI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("ChZqaWRva2EvdjEvYWNjZXNzLnByb3RvEglqaWRva2EudjEqeAoGQWNjZXNzEhYKEkFDQ0VTU19VTlNQRUNJRklFRBAAEhEKDUFDQ0VTU19QVUJMSUMQARIPCgtBQ0NFU1NfUkVBRBACEg4KCkFDQ0VTU19SVU4QAxIQCgxBQ0NFU1NfQURNSU4QBBIQCgxBQ0NFU1NfRk9SR0UQBSqLAQoPRm9yZ2VQZXJtaXNzaW9uEiAKHEZPUkdFX1BFUk1JU1NJT05fVU5TUEVDSUZJRUQQABIfChtGT1JHRV9QRVJNSVNTSU9OX05PVF9ORUVERUQQARIaChZGT1JHRV9QRVJNSVNTSU9OX1dSSVRFEAISGQoVRk9SR0VfUEVSTUlTU0lPTl9SRUFEEAM6SwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoDjIRLmppZG9rYS52MS5BY2Nlc3NSBmFjY2VzczpnChBmb3JnZV9wZXJtaXNzaW9uEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY04YDIAEoDjIaLmppZG9rYS52MS5Gb3JnZVBlcm1pc3Npb25SD2ZvcmdlUGVybWlzc2lvbkI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * Access is the least access a caller needs to call a method. Every method in
@@ -56,6 +56,14 @@ export enum Access {
    * @generated from enum value: ACCESS_ADMIN = 4;
    */
   ADMIN = 4,
+
+  /**
+   * ACCESS_FORGE needs a token with the role forge. No user and no other token
+   * can call the method, not even an admin.
+   *
+   * @generated from enum value: ACCESS_FORGE = 5;
+   */
+  FORGE = 5,
 }
 
 /**
@@ -83,7 +91,8 @@ export enum ForgePermission {
   /**
    * FORGE_PERMISSION_NOT_NEEDED is for a method that only an admin may call. It
    * is also for a method that makes Jidoka do nothing on a forge and tells
-   * nothing of a repository.
+   * nothing of a repository. The last case is a method with ACCESS_FORGE. An
+   * admin named the repositories when they made the token.
    *
    * @generated from enum value: FORGE_PERMISSION_NOT_NEEDED = 1;
    */
