@@ -301,7 +301,7 @@ in the run's log, and the run goes on.
 
 #### Part of an issue
 
-`part_of` is the issue of the job that planned a [linked job](pipelines.md#linked-jobs-from-a-file),
+`part_of` is the issue of the job that planned a [linked job](linked-jobs.md#linked-jobs-from-a-file),
 or a planning job's own issue. A job with `part_of` has no `issue`. `part_of` is absent when the
 job's repository is public and the planning job's repository is not.
 

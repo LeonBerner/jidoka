@@ -477,7 +477,7 @@ A step gets only these variables from the runner:
 
 - `PATH`, `LANG`, `TMPDIR` and `PLAYWRIGHT_BROWSERS_PATH` (see
   [Runners with a browser](#runners-with-a-browser))
-- the variables that Jidoka sets (see [What a step gets](pipelines.md#what-a-step-gets))
+- the variables that Jidoka sets (see [What a step gets](step-reference.md#variables))
 - the variables named in `env`
 - a placeholder for its forge token and for each entry in
   [`credentials`](credentials.md#keep-keys-out-of-steps)

@@ -13,6 +13,7 @@ export const splits = {
   "docs/github-issues.md": { reference: "Settings", howItWorks: "How it works" },
   "docs/home-repository.md": { reference: "Reference", howItWorks: "How it works" },
   "docs/linear.md": { reference: "Settings", howItWorks: "How it works" },
+  "docs/linked-jobs.md": { reference: "Trigger fields", howItWorks: "How it works" },
   "docs/merging.md": { reference: "Starter policies", howItWorks: "How it works" },
   "docs/monitoring.md": { reference: "Spans", howItWorks: "How it works" },
   "docs/pipelines.md": { reference: "Pipeline settings", howItWorks: "How a run works" },

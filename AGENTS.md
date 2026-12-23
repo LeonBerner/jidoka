@@ -40,6 +40,6 @@ accepted types.
 
 If a change alters something that a person sees, show it before and after in the pull request, under
 **Screenshots**. In a Jidoka job, `jidoka pr open` adds that section from the
-[screenshots](docs/pipelines.md#screenshots) of the job.
+[screenshots](docs/step-reference.md#screenshots) of the job.
 
 Leave references to agent sessions out of commits and pull requests.

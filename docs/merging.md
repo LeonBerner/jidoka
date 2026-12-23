@@ -208,7 +208,7 @@ when all of these are true:
 - No review comment that asks for changes waits, and Jidoka can find out whether each comment
   counts ([PR Steward](pr-steward.md#review-comments)).
 - A linked job that another job started with `on_pr` merges only after that job merged
-  ([Jobs under another job](pipelines.md#jobs-under-another-job)).
+  ([Jobs under another job](linked-jobs.md#jobs-under-another-job)).
 - The job is not a [forked job](run-api.md#fork-a-job). Its pull request does the same work as the
   pull request of another job, so a person picks the one to merge.
 
@@ -503,7 +503,7 @@ names. An agent cannot leave one there to run with the token that writes.
 `jidoka check` reads `.jidoka/checks.yaml` from `$JIDOKA_BASE_REF` (or `--base`), never from the
 change, so a change cannot turn off the checks that run on it. It runs every check in order, even
 after one fails. It runs them without the step's forge token, because a check runs the change's own
-code. It writes [`checks.json`](pipelines.md#control-files) and fails when a check failed. Its last
+code. It writes [`checks.json`](step-reference.md#control-files) and fails when a check failed. Its last
 line names the checks that failed, so the job's result does too.
 
 The default pipeline's `check` step runs `scripts/check.sh`. When a check fails, the `fix-checks`

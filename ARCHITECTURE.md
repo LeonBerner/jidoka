@@ -209,8 +209,10 @@ internal/splittest     runs a package's tests in several processes of its test b
 
 ## More to read
 
-- [Factory](docs/factory.md) and [Pipelines](docs/pipelines.md): pipelines, agents, gates,
-  triggers, retries and the merge gate.
+- [Factory](docs/factory.md) and [Pipelines](docs/pipelines.md): pipelines, agents, inputs and
+  retries.
+- [Gates](docs/gates.md), [Linked jobs](docs/linked-jobs.md) and [Merging](docs/merging.md):
+  approvals, triggers and the merge gate.
 - [Runners](docs/runners.md) and [Credentials](docs/credentials.md): where steps run, and what
   they can reach.
 - [Configuration](docs/configuration.md): every setting in `config.yaml` and `runner.yaml`.

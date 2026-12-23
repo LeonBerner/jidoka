@@ -169,9 +169,9 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 func TestWorkedExamplePipelinesLoad(t *testing.T) {
 	root := repoRoot(t)
 
-	raw, err := os.ReadFile(filepath.Join(root, "docs", "pipelines.md"))
+	raw, err := os.ReadFile(filepath.Join(root, "docs", "linked-jobs.md"))
 	if err != nil {
-		t.Fatalf("read docs/pipelines.md: %v", err)
+		t.Fatalf("read docs/linked-jobs.md: %v", err)
 	}
 	doc := string(raw)
 
@@ -473,7 +473,7 @@ func extractYAMLBlockAfterHeading(t *testing.T, doc, heading string) string {
 	t.Helper()
 	_, after, ok := strings.Cut(doc, heading)
 	if !ok {
-		t.Fatalf("heading %q not found in docs/pipelines.md", heading)
+		t.Fatalf("heading %q not found in docs/linked-jobs.md", heading)
 	}
 	_, block, ok := strings.Cut(after, "```yaml\n")
 	if !ok {

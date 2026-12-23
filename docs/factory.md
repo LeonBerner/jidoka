@@ -94,7 +94,7 @@ job runs it until you opt in. Score a share of the merges to compare pipelines a
 
 The scorer job is a linked job of the job that it scores. The `score` agent reads the request and
 the diff of the merge commit, changes nothing and writes
-[`score.json`](pipelines.md#control-files). The score blocks nothing, and never changes the job that
+[`score.json`](step-reference.md#control-files). The score blocks nothing, and never changes the job that
 it is about. The pipeline has a [budget](budgets.md) of its own.
 
 After a rebase merge of more than one commit, the merge commit is the last of them. The agent then
@@ -121,7 +121,10 @@ it. [Configuration](configuration.md) describes every setting.
 
 | Topic | Page |
 | --- | --- |
-| Steps, inputs, gates, triggers, retries, and what a step gets | [Pipelines](pipelines.md) |
+| Steps, inputs, retries and timeouts | [Pipelines](pipelines.md) |
+| Gates | [Gates](gates.md) |
+| Triggers and linked jobs | [Linked jobs](linked-jobs.md) |
+| The commands, variables and files of a step | [Step reference](step-reference.md) |
 | Pipelines to copy | [Pipeline recipes](recipes.md) |
 | Agents, harnesses, skills and project overlays | [Agents](agents-and-skills.md) |
 | Jobs that start on a schedule or by hand | [Automations](automations.md) |
