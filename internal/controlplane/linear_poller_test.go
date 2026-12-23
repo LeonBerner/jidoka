@@ -46,15 +46,25 @@ func newLinear(t *testing.T) *fakeLinear {
 
 func (l *fakeLinear) asked(t *testing.T, authorization string) {
 	t.Helper()
+	l.got(t, &l.tokens, authorization)
+}
+
+func (l *fakeLinear) signedIn(t *testing.T, credentials string) {
+	t.Helper()
+	l.got(t, &l.signIns, credentials)
+}
+
+func (l *fakeLinear) got(t *testing.T, received *[]string, want string) {
+	t.Helper()
 	for deadline := time.Now().Add(soon); ; time.Sleep(5 * time.Millisecond) {
 		l.mu.Lock()
-		tokens := slices.Clone(l.tokens)
+		values := slices.Clone(*received)
 		l.mu.Unlock()
-		if slices.Contains(tokens, authorization) {
+		if slices.Contains(values, want) {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("Linear was asked with %q, want %q", tokens, authorization)
+			t.Fatalf("Linear got %q, want %q", values, want)
 		}
 	}
 }
