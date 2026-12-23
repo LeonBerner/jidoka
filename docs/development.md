@@ -264,7 +264,7 @@ It runs these parts in order:
 
 - It installs the locked frontend dependencies.
 - It regenerates the code from the API contract and the SQL queries.
-- It runs the frontend tests, type-checks the frontend and rebuilds the embedded assets.
+- It runs the frontend tests, type-checks the frontend and builds the web app.
 - It tests the checks of the public site, then builds the site and checks it.
 - It checks the format of the Go code, and prints the [writing](writing.md#the-check) warnings.
 - It checks and vets the Go code, and runs staticcheck on it.
