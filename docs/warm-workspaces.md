@@ -182,4 +182,4 @@ the architecture that the setup ran on.
   cluster.
 - **Who chooses what runs start from**: an image holds the project's source, and a run starts from
   whatever the tag holds, so keep `warm_repository` private. What the setup can reach is in
-  [Security](../SECURITY.md#runners).
+  [Security](runner-security.md#warm-workspaces).

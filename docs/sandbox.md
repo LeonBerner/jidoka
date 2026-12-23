@@ -11,7 +11,7 @@ options make a local runner stronger:
 
 A Docker or Kubernetes [runner](runners.md) gives a stronger level with containers. A pipeline
 names the least level that its jobs may run under, and the control plane holds a job until a runner
-gives that level. [Security](../SECURITY.md#trust-model) says what each level does not stop.
+gives that level. [Runner security](runner-security.md) says what each level does not stop.
 
 ## Prepare a Linux host for the sandbox
 
@@ -369,7 +369,7 @@ runner that gives the level, or lower the pipeline's `isolation:`.
   takes its labels. Give runner tokens only to runners whose configuration you control.
 - **Network**: a sandboxed step can reach any host over IP, and on Linux some Unix sockets, as
   [What a sandboxed step can reach](#what-a-sandboxed-step-can-reach) says.
-  [Security](../SECURITY.md#trust-model) lists what else the sandbox does not stop.
+  [Runner security](runner-security.md#the-local-sandbox) lists what else the sandbox does not stop.
 - **Other runners**: the runner rejects `runner.yaml` when the sandbox is on together with a
   `docker:` or `kubernetes:` block. Those runners isolate steps in containers or pods.
 - **Other hosts**: the runner rejects `runner.yaml` when the sandbox is on and the host is not

@@ -280,7 +280,7 @@ The `agy` row comes from its documentation, because no login run here used `agy`
 - **A step that can read the runner can read the credentials.** That is a local runner with neither
   the [sandbox](sandbox.md) nor [`step_users`](sandbox.md#run-steps-as-another-user). On macOS,
   prefer `file` to an exported variable, because a step can read the environment of the program
-  that started the runner. See [The local sandbox](../SECURITY.md#the-local-sandbox).
+  that started the runner. See [The local sandbox](runner-security.md#the-local-sandbox).
 - **A login is not a credential.** [Login mode](#login-mode) gives steps the login itself.
 
 ### Tools that need the key in `env`

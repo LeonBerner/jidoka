@@ -285,7 +285,7 @@ to read, not instructions.
 
 Jidoka's account must be able to read the home repository, and so must whoever the job acts for.
 Jidoka asks the forge when the job and each run start, as it does about
-[write access](../SECURITY.md#who-can-do-what) to the project. A job for someone who may not read
+[write access](access.md#who-has-jidoka-write) to the project. A job for someone who may not read
 the home does not start, and the reason names the home repository.
 
 A project is left out of what a job can read in two cases. In the first, whoever the job acts for

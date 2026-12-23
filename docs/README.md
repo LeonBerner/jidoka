@@ -64,6 +64,8 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | --- | --- |
 | [Architecture](../ARCHITECTURE.md) | See the parts of Jidoka and the life of a job |
 | [Security](../SECURITY.md) | See what a step can do, and what Jidoka protects |
+| [Access](access.md) | See who can read and write what through Jidoka |
+| [Runner security](runner-security.md) | See what a step can reach on each kind of runner |
 | [Vision](../VISION.md) | See what Jidoka is for, what is built and what comes next |
 | [Glossary](../GLOSSARY.md) | Look up the words that Jidoka uses |
 | [Service level objectives](slo.md) | See how fast the control plane works at scale, and run the load harness |
