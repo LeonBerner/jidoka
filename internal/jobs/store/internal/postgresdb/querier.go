@@ -53,9 +53,6 @@ type Querier interface {
 	// empty when none is due. It reads only idx_outbox_due.
 	GetOutboxBacklog(ctx context.Context, now string) ([]GetOutboxBacklogRow, error)
 	GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (sql.NullString, error)
-	// Writes an event of a log another database wrote, with the seq it has there. The caller
-	// holds the job, and writes the whole log, so the seqs have no gap.
-	ImportJobEvent(ctx context.Context, arg ImportJobEventParams) error
 	InsertEntry(ctx context.Context, arg InsertEntryParams) error
 	InsertJob(ctx context.Context, arg InsertJobParams) error
 	// A row whose key is there already is the same effect written again, so it adds none.
@@ -92,7 +89,6 @@ type Querier interface {
 	// The repos are a JSON array, which counts unless every_repo is 1.
 	ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error)
 	ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestCreatedParams) ([]Job, error)
-	ListJobsWithEvents(ctx context.Context) ([]string, error)
 	// The factory snapshots that jobs keep for every run, which eval jobs do.
 	ListKeptSnapshots(ctx context.Context) ([]string, error)
 	// The repos are a JSON array, which counts unless every_repo is 1.
@@ -127,9 +123,6 @@ type Querier interface {
 	LockPlaces(ctx context.Context, repo string) error
 	MarkInputRead(ctx context.Context, arg MarkInputReadParams) error
 	MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error
-	// Writes a job's whole row, which a rebuild takes from the job's last event: an insert when the job
-	// has no row, and an update of every column but its seq otherwise.
-	RestoreJob(ctx context.Context, arg RestoreJobParams) error
 	// Records a failed attempt. It matches only while next_attempt_at is still the worker's claim, so
 	// a worker whose claim ran out cannot cut short the claim of the worker that took the row next.
 	RetryOutbox(ctx context.Context, arg RetryOutboxParams) error

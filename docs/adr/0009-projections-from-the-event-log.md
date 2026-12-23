@@ -1,6 +1,6 @@
 # 0009: The jobs read model is a projection of the job event log
 
-*   **Status:** Accepted, amended by [0012](0012-retention-by-kind-of-data.md)
+*   **Status:** Superseded by [0034](0034-the-jobs-row-is-the-truth.md)
 *   **Date:** 2026-12-06
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#80](https://github.com/LeonBerner/jidoka/issues/80)
 
