@@ -101,7 +101,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := runner.CheckTokenLasts(request, timeout, "a Kubernetes run"); err != nil {
 		return failure(err)
 	}
-	registered, err := c.newRun(request, true, timeout)
+	registered, err := c.newRun(request, timeout)
 	if err == nil {
 		err = c.register(ctx, &registered)
 	}
