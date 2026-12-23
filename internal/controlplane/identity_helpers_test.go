@@ -10,7 +10,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
@@ -112,14 +111,6 @@ func (f *fixture) repositories(token string) ([]string, error) {
 	return response.Msg.Repositories, nil
 }
 
-func (f *fixture) listTokens(token string) ([]*jidokav1.Token, error) {
-	response, err := f.tokenClient().ListTokens(context.Background(), withToken(connect.NewRequest(&jidokav1.ListTokensRequest{}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Tokens, nil
-}
-
 func (f *fixture) createToken(t *testing.T, request *jidokav1.CreateTokenRequest) (*connect.Response[jidokav1.CreateTokenResponse], error) {
 	t.Helper()
 	return f.tokenClient().CreateToken(t.Context(), withToken(connect.NewRequest(request), f.token))
@@ -141,15 +132,6 @@ func (f *fixture) getLedger(t *testing.T, token string, request *jidokav1.GetLed
 		t.Fatal(err)
 	}
 	return response.Msg
-}
-
-func tokenByName(tokens []*jidokav1.Token, name string) *jidokav1.Token {
-	for _, token := range tokens {
-		if token.Name == name {
-			return token
-		}
-	}
-	return nil
 }
 
 func (f *fixture) listing(repositories []string, projects map[string]config.Project) {
@@ -189,15 +171,6 @@ func findCookie(response *http.Response) *http.Cookie {
 func (f *fixture) newToken(t *testing.T, name, role string) string {
 	t.Helper()
 	token, err := f.identity.CreateToken(t.Context(), name, role)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return token
-}
-
-func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
-	t.Helper()
-	token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, scope, identity.Maker{})
 	if err != nil {
 		t.Fatal(err)
 	}

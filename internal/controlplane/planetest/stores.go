@@ -38,6 +38,12 @@ func InstallSQLite(t testing.TB, path string) {
 	installed.Copy(t, path)
 }
 
+// OpenStores is for a control plane that a test makes itself.
+func OpenStores(t testing.TB) controlplane.Stores {
+	t.Helper()
+	return openStores(t, false)
+}
+
 // openStores keeps the workflows of a test on PostgreSQL in a SQLite file,
 // because DBOS has one schema for a whole PostgreSQL database.
 func openStores(t testing.TB, sqlite bool) controlplane.Stores {

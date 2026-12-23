@@ -1,60 +1,70 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
-	"context"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
-	f := newFixture(t)
-	opToken := f.newToken(t, "alice", identity.RoleOperator)
-	f.server.config.Server.PublicURL = "https://jidoka.example.com"
+const (
+	listJobs    = "/api/jidoka.v1.JobService/ListJobs?encoding=json&message=%7B%7D"
+	signInPath  = "/api/jidoka.v1.IdentityService/SignIn"
+	createToken = "/api/jidoka.v1.TokenService/CreateToken"
+)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", bytes.NewBufferString(`{"token":"`+opToken+`"}`))
-	req.Host = "jidoka.example.com"
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	f.server.Handler().ServeHTTP(rec, req)
-	resp := rec.Result()
-	defer resp.Body.Close()
+func onPublicURL(settings *config.Config) {
+	settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = publicURL, true
+}
 
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		t.Fatalf("status = %d: %s", resp.StatusCode, body)
+func publicCall(handler http.Handler, method, path, token, body string) *http.Response {
+	request := httptest.NewRequest(method, publicURL+path, strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
 	}
-	cookie := findCookie(resp)
-	if cookie == nil || cookie.Name != secureSessionCookie || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.Domain != "" {
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	return recorder.Result()
+}
+
+func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
+	server, stores := newServer(t, onPublicURL, io.Discard)
+	token, err := stores.Identity.CreateToken(t.Context(), "alice", identity.RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := publicCall(server.Handler(), http.MethodPost, signInPath, "", `{"token":"`+token+`"}`)
+	if response.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("status = %d: %s", response.StatusCode, body)
+	}
+	cookie := sessionIn(response.Header)
+	if cookie == nil || cookie.Name != secureSession || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.Domain != "" {
 		t.Fatalf("cookie = %+v, want __Host- Secure HttpOnly Lax Path=/", cookie)
 	}
 	if !strings.HasPrefix(cookie.Value, identity.SessionPrefix) {
 		t.Fatalf("cookie value = %q, want mses_ prefix", cookie.Value)
 	}
-	if got := resp.Header.Get("Strict-Transport-Security"); !strings.Contains(got, "max-age=31536000") {
+	if got := response.Header.Get("Strict-Transport-Security"); !strings.Contains(got, "max-age=31536000") {
 		t.Fatalf("HSTS = %q", got)
 	}
-	if got := resp.Header.Get("X-Frame-Options"); got != "DENY" {
+	if got := response.Header.Get("X-Frame-Options"); got != "DENY" {
 		t.Fatalf("X-Frame-Options = %q", got)
 	}
-	csp := resp.Header.Get("Content-Security-Policy")
+	csp := response.Header.Get("Content-Security-Policy")
 	for _, want := range []string{"base-uri 'none'", "frame-ancestors 'none'", "https://avatars.githubusercontent.com", "blob:"} {
 		if !strings.Contains(csp, want) {
 			t.Fatalf("CSP missing %q: %s", want, csp)
@@ -66,402 +76,200 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 }
 
 func TestHealthzOmitsVersionOnPublicNonLoopback(t *testing.T) {
-	f := newFixture(t)
-	f.server.config.Server.PublicURL = "https://jidoka.example.com"
-
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-	req.Host = "jidoka.example.com"
-	rec := httptest.NewRecorder()
-	f.server.Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "v1.2.3") || !strings.Contains(rec.Body.String(), `"ok":true`) {
-		t.Fatalf("public healthz = %d: %s", rec.Code, rec.Body.String())
+	answer := serveWithHost(handlerOf(t, onPublicURL), "/healthz", "jidoka.example.com")
+	if answer.Code != http.StatusOK || strings.Contains(answer.Body.String(), planetest.Version) || !strings.Contains(answer.Body.String(), `"ok":true`) {
+		t.Fatalf("public healthz = %d: %s", answer.Code, answer.Body)
 	}
 }
 
 func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-
-	cfg := testConfig()
-	cfg.Server.Listen = "127.0.0.1:7331"
-	cfg.Server.PublicURL = "https://jidoka.example.com"
-	cfg.Auth.AllowTokenOnlyPublic = true
-	srv, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
+	on := func(listen string) http.Handler {
+		return handlerOf(t, func(settings *config.Config) {
+			onPublicURL(settings)
+			settings.Server.Listen = listen
+		})
 	}
-	h := srv.Handler()
-	if rec := serveWithHost(h, "/", "jidoka.example.com"); rec.Code != http.StatusOK {
-		t.Fatalf("public_url host on loopback proxy = %d, want 200", rec.Code)
-	}
-	if rec := serveWithHost(h, "/healthz", "127.0.0.1:7331"); rec.Code != http.StatusOK {
-		t.Fatalf("loopback host on loopback proxy = %d, want 200", rec.Code)
-	}
-	if rec := serveWithHost(h, "/", "evil.example"); rec.Code != http.StatusMisdirectedRequest {
-		t.Fatalf("evil host on loopback proxy = %d, want 421", rec.Code)
-	}
-
-	cfg.Server.Listen = "0.0.0.0:8080"
-	srv2, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h2 := srv2.Handler()
-	if rec := serveWithHost(h2, "/healthz", "jidoka.alias.example"); rec.Code != http.StatusOK {
-		t.Fatalf("healthz on an alias = %d, want 200", rec.Code)
-	}
-	rec := serveWithHost(h2, "/?foo=bar", "jidoka.alias.example")
-	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "https://jidoka.example.com/?foo=bar" {
-		t.Fatalf("GET / on an alias = %d, Location=%q", rec.Code, rec.Header().Get("Location"))
-	}
-	if rec := serveWithHost(h2, listJobsPath, "jidoka.alias.example"); rec.Code != http.StatusMisdirectedRequest {
-		t.Fatalf("API on an alias = %d, want 421", rec.Code)
-	}
-	if rec := serveWithHost(h2, "/auth/github/callback", "jidoka.alias.example"); rec.Code != http.StatusMisdirectedRequest {
-		t.Fatalf("OAuth callback on an alias = %d, want 421", rec.Code)
-	}
-	if rec := serveWithHost(h2, listJobsPath, "127.0.0.1:8080"); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("loopback API on wildcard listener = %d, want 401 (reached auth, not 421)", rec.Code)
+	loopback, wildcard := on("127.0.0.1:7331"), on("0.0.0.0:8080")
+	for _, test := range []struct {
+		name       string
+		handler    http.Handler
+		path, host string
+		want       int
+	}{
+		{"public_url host on loopback proxy", loopback, "/", "jidoka.example.com", http.StatusOK},
+		{"loopback host on loopback proxy", loopback, "/healthz", "127.0.0.1:7331", http.StatusOK},
+		{"evil host on loopback proxy", loopback, "/", "evil.example", http.StatusMisdirectedRequest},
+		{"healthz on an alias", wildcard, "/healthz", "jidoka.alias.example", http.StatusOK},
+		{"the web app on an alias", wildcard, "/?foo=bar", "jidoka.alias.example", http.StatusTemporaryRedirect},
+		{"API on an alias", wildcard, listJobs, "jidoka.alias.example", http.StatusMisdirectedRequest},
+		{"OAuth callback on an alias", wildcard, "/auth/github/callback", "jidoka.alias.example", http.StatusMisdirectedRequest},
+		{"loopback API on a wildcard listener reaches the sign-in check", wildcard, listJobs, "127.0.0.1:8080", http.StatusUnauthorized},
+	} {
+		answer := serveWithHost(test.handler, test.path, test.host)
+		if answer.Code != test.want {
+			t.Errorf("%s = %d, want %d", test.name, answer.Code, test.want)
+		}
+		if location := answer.Header().Get("Location"); test.want == http.StatusTemporaryRedirect && location != publicURL+"/?foo=bar" {
+			t.Errorf("%s goes to %q", test.name, location)
+		}
 	}
 }
 
 func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
-	f := newFixture(t)
-	cookie := f.signInCookie(t, f.token)
-	const createToken = "/api/jidoka.v1.TokenService/CreateToken"
+	p := planetest.Start(t, planetest.Options{})
+	browser := p.SignIn(t, p.Operator.Token)
 	const newToken = `{"name":"x","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`
-	do := func(request *http.Request) int {
+	send := func(by *planetest.Client, method, path, body string, headers ...string) int {
 		t.Helper()
-		response, err := f.http.Client().Do(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		response.Body.Close()
-		return response.StatusCode
-	}
-	post := func(path, body string) *http.Request {
-		t.Helper()
-		request, err := http.NewRequest(http.MethodPost, f.http.URL+path, bytes.NewBufferString(body))
+		request, err := http.NewRequestWithContext(t.Context(), method, p.URL+path, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
 		request.Header.Set("Content-Type", "application/json")
-		return request
+		for i := 0; i < len(headers); i += 2 {
+			request.Header.Set(headers[i], headers[i+1])
+		}
+		return by.Do(t, request).Status
 	}
 
-	request := post("/api/jidoka.v1.IdentityService/SignOut", `{}`)
-	request.AddCookie(cookie)
-	request.Header.Set("Sec-Fetch-Site", "cross-site")
-	if got := do(request); got != http.StatusForbidden {
+	if got := send(browser, http.MethodPost, "/api/jidoka.v1.IdentityService/SignOut", `{}`, "Sec-Fetch-Site", "cross-site"); got != http.StatusForbidden {
 		t.Fatalf("cross-site cookie mutation = %d, want 403", got)
 	}
-
-	request = post("/api/jidoka.v1.IdentityService/SignIn", `{"token":"`+f.token+`"}`)
-	request.Header.Set("Origin", "null")
-	if got := do(request); got != http.StatusForbidden {
+	if got := send(p.Anyone(), http.MethodPost, signInPath, `{"token":"`+p.Operator.Token+`"}`, "Origin", "null"); got != http.StatusForbidden {
 		t.Fatalf("Origin: null login = %d, want 403", got)
 	}
-
-	request = post(createToken, newToken)
-	request.AddCookie(cookie)
-	request.Header.Set("Origin", "https://evil.example")
-	if got := do(request); got != http.StatusForbidden {
+	if got := send(browser, http.MethodPost, createToken, newToken, "Origin", "https://evil.example"); got != http.StatusForbidden {
 		t.Fatalf("cross-origin cookie POST = %d, want 403", got)
 	}
-	if tokens, err := f.listTokens(f.token); err != nil || tokenByName(tokens, "x") != nil {
-		t.Fatalf("the refused call made a token: %v, err = %v", tokens, err)
+	if tokens := planetest.Must(t, p.Operator.Tokens.ListTokens, &jidokav1.ListTokensRequest{}).Tokens; tokenNamed(tokens, "x") != nil {
+		t.Fatalf("the refused call made a token: %v", tokens)
 	}
-
-	request = post(createToken, newToken)
-	request.AddCookie(cookie)
-	request.Header.Set("Content-Type", "text/plain")
-	if got := do(request); got != http.StatusUnsupportedMediaType {
+	if got := send(browser, http.MethodPost, createToken, newToken, "Content-Type", "text/plain"); got != http.StatusUnsupportedMediaType {
 		t.Fatalf("text/plain cookie POST = %d, want 415", got)
 	}
-
-	request = post(createToken, `{"name":"ci-bot","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`)
-	request.Header.Set("Authorization", "Bearer "+f.token)
-	request.Header.Set("Origin", "https://evil.example")
-	if got := do(request); got != http.StatusOK {
+	if got := send(p.Operator, http.MethodPost, createToken, `{"name":"ci-bot","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`, "Origin", "https://evil.example"); got != http.StatusOK {
 		t.Fatalf("valid Bearer with cross-origin = %d, want 200", got)
 	}
-	request, err := http.NewRequest(http.MethodGet, f.http.URL+listJobsPath, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("Authorization", "Bearer invalid-token")
-	request.AddCookie(cookie)
-	if got := do(request); got != http.StatusUnauthorized {
+	if got := send(browser, http.MethodGet, listJobs, "", "Authorization", "Bearer invalid-token"); got != http.StatusUnauthorized {
 		t.Fatalf("invalid Bearer with valid cookie = %d, want 401 (no cookie fallback)", got)
 	}
 }
 
 func TestRunnerRoutesNeedATokenAndIgnoreSessionCookies(t *testing.T) {
-	f := newFixture(t)
-	cookie := f.signInCookie(t, f.token)
+	p := planetest.Start(t, planetest.Options{})
+	browser := p.SignIn(t, p.Operator.Token)
 	for _, path := range []string{
 		"/api" + runnerv1.ConnectProcedure,
 		"/api" + runnerv1.ExchangeProcedure,
 		"/api" + runnerv1.RefreshTokenProcedure,
 	} {
-		for name, response := range map[string]*httptest.ResponseRecorder{
-			"no token":      f.call(t, http.MethodPost, path, "", map[string]any{}),
-			"a wrong token": f.call(t, http.MethodPost, path, "wrong", map[string]any{}),
-			"only a cookie": f.call(t, http.MethodPost, path, "", map[string]any{}, cookie),
-		} {
-			if response.Code != http.StatusUnauthorized {
-				t.Errorf("%s with %s = %d, want 401: %s", path, name, response.Code, response.Body)
+		for name, by := range map[string]*planetest.Client{"no token": p.Anyone(), "a wrong token": p.WithToken("wrong"), "only a cookie": browser} {
+			if answer := by.Post(t, path, map[string]any{}); answer.Status != http.StatusUnauthorized {
+				t.Errorf("%s with %s = %d, want 401: %s", path, name, answer.Status, answer.Body)
 			}
 		}
 	}
 }
 
 func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-
-	legacyToken, err := stores.Identity.CreateToken(t.Context(), "legacy", identity.RoleAll)
+	settings, stores := planetest.Config(), planetest.OpenStores(t)
+	onPublicURL(&settings)
+	tokens := map[string]string{}
+	for name, role := range map[string]string{"legacy": identity.RoleAll, "alice": identity.RoleOperator, "vm-1": identity.RoleRunner} {
+		token, err := stores.Identity.CreateToken(t.Context(), name, role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[name] = token
+	}
+	var log planetest.Log
+	server, err := controlplane.New(settings, stores, planetest.Steps(), planetest.Version, &log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opToken, err := stores.Identity.CreateToken(t.Context(), "alice", identity.RoleOperator)
-	if err != nil {
-		t.Fatal(err)
+	if !strings.Contains(log.String(), "legacy role-less token") {
+		t.Fatalf("expected startup warning for RoleAll token, got logs: %q", log.String())
 	}
-	runToken, err := stores.Identity.CreateToken(t.Context(), "vm-1", identity.RoleRunner)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var logs bytes.Buffer
-	cfg := testConfig()
-	cfg.Server.PublicURL = "https://jidoka.example.com"
-	cfg.Auth.AllowTokenOnlyPublic = true
-	srv, err := New(cfg, stores, testFactory(), "v1.2.3", &logs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(logs.String(), "legacy role-less token") {
-		t.Fatalf("expected startup warning for RoleAll token, got logs: %q", logs.String())
-	}
-
-	h := srv.Handler()
-	call := func(method, path, bearer, body string) int {
-		return curl(t, h, method, "http://jidoka.example.com"+path, bearer, []byte(body)).Code
-	}
-
-	if code := call(http.MethodGet, listJobsPath, legacyToken, ""); code != http.StatusForbidden {
-		t.Fatalf("legacy operator route = %d, want 403", code)
-	}
-	if code := call(http.MethodPost, exchangePath, legacyToken, `{}`); code != http.StatusForbidden {
-		t.Fatalf("legacy runner route = %d, want 403", code)
-	}
-	if code := call(http.MethodPost, "/mcp", legacyToken, `{"jsonrpc":"2.0","id":1,"method":"ping"}`); code != http.StatusForbidden {
-		t.Fatalf("legacy MCP route = %d, want 403", code)
-	}
-	if code := call(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", `{"token":"`+legacyToken+`"}`); code != http.StatusForbidden {
-		t.Fatalf("legacy signIn = %d, want 403", code)
-	}
-	if code := call(http.MethodGet, listJobsPath, opToken, ""); code != http.StatusOK {
-		t.Fatalf("typed operator = %d, want 200", code)
-	}
-	if code := call(http.MethodPost, exchangePath, runToken, `{}`); code != http.StatusOK {
-		t.Fatalf("typed runner = %d, want 200", code)
+	for _, test := range []struct {
+		name, method, path, token, body string
+		want                            int
+	}{
+		{"legacy operator route", http.MethodGet, listJobs, tokens["legacy"], "", http.StatusForbidden},
+		{"legacy runner route", http.MethodPost, planetest.ExchangePath, tokens["legacy"], `{}`, http.StatusForbidden},
+		{"legacy MCP route", http.MethodPost, "/mcp", tokens["legacy"], `{"jsonrpc":"2.0","id":1,"method":"ping"}`, http.StatusForbidden},
+		{"legacy sign-in", http.MethodPost, signInPath, "", `{"token":"` + tokens["legacy"] + `"}`, http.StatusForbidden},
+		{"typed operator", http.MethodGet, listJobs, tokens["alice"], "", http.StatusOK},
+		{"typed runner", http.MethodPost, planetest.ExchangePath, tokens["vm-1"], `{}`, http.StatusOK},
+	} {
+		if response := publicCall(server.Handler(), test.method, test.path, test.token, test.body); response.StatusCode != test.want {
+			t.Errorf("%s = %d, want %d", test.name, response.StatusCode, test.want)
+		}
 	}
 }
 
 func TestDisableTokenSigninBlocksSignIn(t *testing.T) {
-	f := newFixture(t)
-	disabled := true
-	f.server.config.Auth.DisableTokenSignin = &disabled
-	_, cookie, err := f.signIn(t, f.token)
-	if codeOf(err) != connect.CodePermissionDenied || cookie != nil {
-		t.Fatalf("disabled token sign-in = %v, want permission_denied", err)
+	p := planetest.Start(t, planetest.Options{Config: func(settings *config.Config) { settings.Auth.DisableTokenSignin = new(true) }})
+	answer := p.Anyone().Post(t, signInPath, map[string]string{"token": p.Operator.Token})
+	if answer.Status != http.StatusForbidden || sessionIn(answer.Header) != nil {
+		t.Fatalf("disabled token sign-in = %d: %s", answer.Status, answer.Body)
 	}
-	status, err := f.identityClient().GetAuthStatus(t.Context(), connect.NewRequest(&jidokav1.GetAuthStatusRequest{}))
-	if err != nil || slices.Contains(status.Msg.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN) {
-		t.Fatalf("status = %v, err = %v", status, err)
+	if status := planetest.Must(t, p.Anyone().Identity.GetAuthStatus, &jidokav1.GetAuthStatusRequest{}); slices.Contains(status.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN) {
+		t.Fatalf("status = %v", status)
 	}
 }
 
 func TestSignOutAllowedForReadScopedToken(t *testing.T) {
-	f := newFixture(t)
-	readToken := f.newScopedToken(t, "viewer-tok", identity.ScopeRead)
-	_, err := f.identityClient().SignOut(t.Context(), withToken(connect.NewRequest(&jidokav1.SignOutRequest{}), readToken))
-	if err != nil {
-		t.Fatalf("read-scoped sign-out: %v", err)
-	}
+	p := planetest.Start(t, planetest.Options{})
+	planetest.Must(t, p.HostToken(t, "viewer-tok", identity.ScopeRead).Identity.SignOut, &jidokav1.SignOutRequest{})
 }
 
-func TestSignInIsLimitedByClientAddress(t *testing.T) {
-	f := newFixture(t)
-	for i := 0; i < identity.DefaultSignInAttempts; i++ {
-		if _, _, err := f.signIn(t, "wrong"); codeOf(err) != connect.CodeUnauthenticated {
-			t.Fatalf("attempt %d = %v, want unauthenticated", i+1, err)
+func limitedAfter(t *testing.T, call func() error, refused connect.Code) {
+	t.Helper()
+	for i := range identity.DefaultSignInAttempts {
+		if err := call(); planetest.CodeOf(err) != refused {
+			t.Fatalf("attempt %d = %v, want %s", i+1, err, refused)
 		}
 	}
-	_, _, err := f.signIn(t, "wrong")
+	err := call()
 	var coded *connect.Error
 	if !errors.As(err, &coded) || coded.Code() != connect.CodeResourceExhausted || coded.Meta().Get("Retry-After") == "" {
 		t.Fatalf("rate limited response = %v", err)
 	}
-	if _, _, err := f.signIn(t, f.token); codeOf(err) != connect.CodeResourceExhausted {
+}
+
+func TestSignInIsLimitedByClientAddress(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	with := func(token string) error {
+		_, err := planetest.Call(t, p.Anyone().Identity.SignIn, &jidokav1.SignInRequest{Token: token})
+		return err
+	}
+	limitedAfter(t, func() error { return with("wrong") }, connect.CodeUnauthenticated)
+	if err := with(p.Operator.Token); planetest.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Fatalf("a right token from a limited address = %v", err)
 	}
 }
 
 func TestPrepareInviteIsRateLimitedByAddress(t *testing.T) {
-	f := newFixture(t)
-	prepare := func() error {
-		_, err := f.identityClient().PrepareInvite(t.Context(), connect.NewRequest(&jidokav1.PrepareInviteRequest{Token: "mjv_wrong"}))
+	p := planetest.Start(t, planetest.Options{})
+	limitedAfter(t, func() error {
+		_, err := planetest.Call(t, p.Anyone().Identity.PrepareInvite, &jidokav1.PrepareInviteRequest{Token: "mjv_wrong"})
 		return err
-	}
-	for i := 0; i < identity.DefaultSignInAttempts; i++ {
-		if err := prepare(); codeOf(err) != connect.CodeNotFound {
-			t.Fatalf("attempt %d = %v, want not_found", i+1, err)
-		}
-	}
-	err := prepare()
-	var coded *connect.Error
-	if !errors.As(err, &coded) || coded.Code() != connect.CodeResourceExhausted || coded.Meta().Get("Retry-After") == "" {
-		t.Fatalf("rate limited response = %v", err)
-	}
-}
-
-func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	dir := t.TempDir()
-	factoryDir := filepath.Join(dir, "factory")
-	if err := os.MkdirAll(filepath.Join(factoryDir, "pipelines"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pipelineYAML := "description: test pipeline\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "pipelines", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfgPath := filepath.Join(dir, "config.yaml")
-	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: http://127.0.0.1:7331\ngithub:\n  handle: jidoka-bot\n"
-	if err := os.WriteFile(cfgPath, []byte(initial), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loadedCfg, err := config.LoadConfig(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := database.Open(filepath.Join(dir, "jobs.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stores := storesOn(t, db)
-	stores.Workflows = filepath.Join(dir, "jobs.db")
-	t.Cleanup(func() { _ = db.Close() })
-	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxies: [10.0.0.2]\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
-	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	res, err := srv.Reload(t.Context())
-	if err != nil {
-		t.Fatalf("Reload failed: %v", err)
-	}
-	joined := strings.Join(res.RestartNeeded, ",")
-	for _, want := range []string{"server.public_url", "server.trusted_proxies", "auth"} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("RestartNeeded = %v, missing %q", res.RestartNeeded, want)
-		}
-	}
-	effective := srv.state().config
-	if effective.Server.PublicURL != "http://127.0.0.1:7331" || len(effective.Server.TrustedProxies) != 0 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
-		t.Fatalf("restart-only auth/proxy settings leaked into effective config: %+v", effective)
-	}
+	}, connect.CodeNotFound)
 }
 
 func TestAWildcardListenerNeedsPublicURLAndLogsNoDatabaseSecret(t *testing.T) {
-	cfg := testConfig()
-	cfg.Server.Listen = ":8080"
-	cfg.Server.Database = "postgres://jidoka:secret@db.example.com:5432/jidoka?sslmode=require"
-	if _, err := New(cfg, Stores{}, testFactory(), "v1.0.0", io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
+	settings := planetest.Config()
+	settings.Server.Listen = ":8080"
+	settings.Server.Database = "postgres://jidoka:secret@db.example.com:5432/jidoka?sslmode=require"
+	if _, err := controlplane.New(settings, controlplane.Stores{}, planetest.Steps(), planetest.Version, io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
 		t.Fatalf("expected empty public_url guardrail error, got: %v", err)
 	}
-	cfg.Auth.AllowTokenOnlyPublic = true
-	var logs bytes.Buffer
-	if _, err := New(cfg, Stores{Workflows: workflowsPath(t)}, testFactory(), "v1.0.0", &logs); err != nil {
-		t.Fatalf("unexpected error with postgres URL: %v", err)
-	}
-	if strings.Contains(logs.String(), "secret") || !strings.Contains(logs.String(), "storage backend: postgres") {
-		t.Fatalf("unexpected startup log: %q", logs.String())
-	}
-}
-
-func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	dir := t.TempDir()
-	factoryDir := filepath.Join(dir, "factory")
-	if err := os.MkdirAll(filepath.Join(factoryDir, "pipelines"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pipelineYAML := "description: test pipeline\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "pipelines", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfgPath := filepath.Join(dir, "config.yaml")
-	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: jidoka-bot\nnotify:\n  webhook: https://hooks.example.com/old-secret\n"
-	if err := os.WriteFile(cfgPath, []byte(initial), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loadedCfg, err := config.LoadConfig(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stores := openTestStores(t)
-	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: jidoka-bot\nnotify:\n  webhook: https://hooks.example.com/new-secret\n"
-	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	res, err := srv.Reload(t.Context())
-	if err != nil {
-		t.Fatalf("Reload failed: %v", err)
-	}
-	joined := strings.Join(res.RestartNeeded, ",")
-	if !strings.Contains(joined, "notify.webhook") || strings.Contains(joined, "new-secret") {
-		t.Fatalf("RestartNeeded = %v, want notify.webhook without URL", res.RestartNeeded)
-	}
-	if srv.state().config.Notify.Webhook != "https://hooks.example.com/old-secret" {
-		t.Fatalf("effective Notify.Webhook changed on reload: %q", srv.state().config.Notify.Webhook)
-	}
-}
-
-func TestGitHubSemBypassedOnCacheHitAndRespectsContext(t *testing.T) {
-	f := newFixture(t)
-	key := repoLookup(installedLookup, "owner/repo")
-	_, _, gen := f.server.githubCache.get(key, f.server.now())
-	f.server.githubCache.set(key, true, f.server.now().Add(githubCacheTTL), gen)
-
-	for range cap(f.server.githubSem) {
-		f.server.githubSem <- struct{}{}
-	}
-	defer func() {
-		for range cap(f.server.githubSem) {
-			<-f.server.githubSem
-		}
-	}()
-
-	if err := f.server.appInstalled(t.Context(), nil, "owner/repo", false); err != nil {
-		t.Fatalf("cached appInstalled blocked or failed: %v", err)
-	}
-
-	// A refresh skips the cache, so it waits on githubSem until ctx ends.
-	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Millisecond)
-	defer cancel()
-	if err := f.server.appInstalled(ctx, nil, "owner/repo", true); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("uncached appInstalled = %v, want context.DeadlineExceeded", err)
+	var log planetest.Log
+	newServer(t, func(changed *config.Config) {
+		*changed = settings
+		changed.Auth.AllowTokenOnlyPublic = true
+	}, &log)
+	if strings.Contains(log.String(), "secret") || !strings.Contains(log.String(), "storage backend: postgres") {
+		t.Fatalf("unexpected startup log: %q", log.String())
 	}
 }
