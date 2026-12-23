@@ -39,21 +39,6 @@ figcaption {
   line-height: var(--text-base--line-height);
 }
 
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* Without a script, a button that needs one would do nothing. */
-@media (scripting: none) {
-  .scripted {
-    display: none !important;
-  }
-}
-
 /* The first screen. The cord starts at the header, so only the text has space above it. */
 .first {
   display: grid;

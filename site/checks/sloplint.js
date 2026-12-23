@@ -12,6 +12,7 @@ const sloplint = fileURLToPath(new URL("../node_modules/hallmark/skills/hallmark
 // src/layouts is not here, because sloplint cannot see which styles a layout imports, and reports
 // them as missing. It still checks the layout on every built page.
 const sources = ["src/components", "src/pages", "src/styles"];
+const stamp = "src/styles/page.css";
 // Each group of guides has a sloplint and a Chrome of its own, because one takes minutes for all of them.
 const guideGroups = 4;
 
@@ -63,8 +64,9 @@ async function run(pages) {
     return Promise.all([
       lint("page", sources, others),
       // The scope "page" is for a page that persuades, and it allows 80 words on a screen. A reader
-      // opens a guide to work with it, as an operator opens a screen of the app.
-      ...groups.filter((group) => group.length > 0).map((group) => lint("app", [], group)),
+      // opens a guide to work with it, as an operator opens a screen of the app. sloplint
+      // reads the waivers only from a source file, so each group also gets the stamp.
+      ...groups.filter((group) => group.length > 0).map((group) => lint("app", [stamp], group)),
     ]);
   });
 }

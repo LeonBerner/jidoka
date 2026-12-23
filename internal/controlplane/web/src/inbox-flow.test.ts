@@ -138,7 +138,7 @@ test("a new install's Home lists each setup problem with the page that fixes it,
   expect(rows.map(row => row.dataset.inboxSetup)).toStrictEqual(["GitHub", "Runner", "Projects"]);
   expect(rows[1].textContent).toMatch(/Needs setting up.*No runner has connected yet\. Start one with jidoka runner start/);
   expect(rows.map(row => [...row.querySelectorAll("a")].map(link => [link.textContent?.replace(" (opens in a new tab)", ""), link.getAttribute("href")]))).toStrictEqual([
-    [["Open GitHub settings", "#/settings/integrations/github"], ["Read how", "https://github.com/LeonBerner/jidoka/blob/main/docs/github-app.md"]],
+    [["Open GitHub settings", "#/settings/integrations/github"], ["Read how", "https://leonberner.github.io/jidoka/docs/github-app/"]],
     [["Open Runners", "#/runners"]],
     [["Open Projects settings", "#/settings/projects"]],
   ]);

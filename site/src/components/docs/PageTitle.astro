@@ -1,9 +1,12 @@
 ---
-const { title, parts } = Astro.locals.starlightRoute.entry.data;
+import TableOfContentsList from "./TableOfContentsList.astro";
+
+const { entry, toc } = Astro.locals.starlightRoute;
+const { title, parts = [] } = entry.data;
 ---
 
-{/* The skip link and the first link of "On this page" go to this id. */}
-<h1 id="_top">{title}</h1>
+{/* The skip link, the search and the first link of "On this page" go to this id. */}
+<h1 id="_top" tabindex="-1">{title}</h1>
 {
   parts.length > 0 && (
     <nav class="parts" aria-label="Parts of this guide">
@@ -13,5 +16,15 @@ const { title, parts } = Astro.locals.starlightRoute.entry.data;
         </a>
       ))}
     </nav>
+  )
+}
+{
+  toc && (
+    <details class="headings print:hidden">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+        <TableOfContentsList toc={toc.items} />
+      </nav>
+    </details>
   )
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"iter"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -62,8 +63,13 @@ var skipOptionPattern = regexp.MustCompile("(?:^|[^\\w$.])(skip|todo)\\s*:\\s*(?
 // (defaulting to origin/HEAD) that no LLM judgment can override:
 //   - changes to CI/CD workflow files (.github/workflows/, and Forgejo
 //     Actions' .forgejo/workflows/ and .gitea/workflows/)
+//   - changes to local CI actions (.github/actions/, .forgejo/actions/,
+//     .gitea/actions/), which workflows run with their secrets
 //   - changes to agent settings (.claude/, .mcp.json, .codex/), which can
 //     start hooks and MCP servers in later agent steps
+//   - changes to agent instructions (AGENTS.md, CLAUDE.md), which every later
+//     agent step in the repository reads
+//   - changes to CODEOWNERS, which decides who must approve a change
 //   - changes to the merge policy (.jidoka/merge-policy.md, MERGE_POLICY.md)
 //   - changes to the warm workspace setup (.jidoka/setup.yaml), which runs on
 //     every warm runner and reaches every later run of the project
@@ -140,14 +146,25 @@ func ApplyTripwire(control string, gate Gate, findings []string) (Gate, error) {
 	return overridden, nil
 }
 
-func protectedPathReason(path string) string {
-	clean := filepath.ToSlash(strings.TrimPrefix(path, "./"))
+var agentInstructionFiles = []string{"agents.md", "agents.override.md", "claude.md", "claude.local.md"}
+
+// codeOwnersPaths holds every place GitHub, Forgejo and Gitea read CODEOWNERS.
+var codeOwnersPaths = []string{"codeowners", ".github/codeowners", "docs/codeowners", ".forgejo/codeowners", ".gitea/codeowners"}
+
+func protectedPathReason(name string) string {
+	clean := filepath.ToSlash(strings.TrimPrefix(name, "./"))
 	lower := strings.ToLower(clean)
 	switch {
 	case strings.HasPrefix(lower, ".github/workflows/"), strings.HasPrefix(lower, ".forgejo/workflows/"), strings.HasPrefix(lower, ".gitea/workflows/"):
 		return "modifies workflow file " + clean
+	case strings.HasPrefix(lower, ".github/actions/"), strings.HasPrefix(lower, ".forgejo/actions/"), strings.HasPrefix(lower, ".gitea/actions/"):
+		return "modifies CI action " + clean
 	case strings.HasPrefix(lower, ".claude/"), lower == ".mcp.json", strings.HasPrefix(lower, ".codex/"):
 		return "modifies agent settings " + clean
+	case slices.Contains(agentInstructionFiles, path.Base(lower)):
+		return "modifies agent instructions " + clean
+	case slices.Contains(codeOwnersPaths, lower):
+		return "modifies code owners " + clean
 	case lower == ".jidoka/merge-policy.md" || lower == "merge_policy.md":
 		return "modifies merge policy " + clean
 	case lower == ".jidoka/setup.yaml":

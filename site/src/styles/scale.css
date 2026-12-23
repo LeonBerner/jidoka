@@ -1,4 +1,4 @@
-/* What the public site adds to docs/design-system/tokens.css. docs/design-system.md#public-site says why. */
+/* What the public site adds to docs/design-system/tokens.css. docs/public-site.md#look-of-the-site says why. */
 :root {
   --text-display-lg: clamp(2.5rem, 1rem + 3.9vw, 4.5rem);
   --text-display-lg--line-height: 1.05;
@@ -13,9 +13,14 @@
   --text-body: 1.0625rem;
   --text-body--line-height: 1.55;
 
+  --text-guide-title: clamp(2rem, 1.6rem + 1.3vw, 2.75rem);
+  --text-guide-title--line-height: 1.1;
+  --text-guide-task: clamp(1.5rem, 1.4rem + 0.4vw, 1.75rem);
+  --text-guide-task--line-height: 1.2;
+
   --spacing-section: clamp(56px, 8vw, 120px);
   --spacing-gutter: clamp(20px, 3vw, 48px);
-  --size-measure: 62ch;
+  --size-measure: 58ch;
 
   /* One unit of the mark's 32-unit grid, at the size of the cord. The rail is 4 units thick. */
   --size-mark-unit: clamp(12px, 1.15vw, 16px);

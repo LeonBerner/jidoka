@@ -81,7 +81,7 @@ jobs:
       - name: Run sloplint over the built site
         working-directory: site
         run: npm run sloplint
-      - name: Run Lighthouse over the landing page
+      - name: Run Lighthouse over the landing page and a long guide
         working-directory: site
         run: npm run lighthouse
 

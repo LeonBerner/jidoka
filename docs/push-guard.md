@@ -165,3 +165,7 @@ stderr.
   merge.
 - A scanner that is missing from a runner holds every push of that runner's jobs.
 - A patch over 4 MiB is not kept.
+- When the guard holds a push for a secret, the control plane still keeps the change, so that a
+  person can allow the push. If the secret is real, revoke it.
+- If a change not committed adds what looks like a secret, the run saves no checkpoint. Nobody can
+  then allow its held push, but the page still shows `change.patch`.

@@ -43,7 +43,7 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | [Step reference](step-reference.md) | Look up the commands, variables and files that a step can use |
 | [Pipeline recipes](recipes.md) | Copy a pipeline for a review by a second model, deploys, inputs or observe mode |
 | [Agents and skills](agents-and-skills.md) | Write agents, give them skills, and choose a harness, a model and an effort |
-| [Automations](automations.md) | Start jobs on a schedule |
+| [Automations](automations.md) | Start jobs on a cron schedule |
 | [Merging](merging.md) | Choose a merge policy, and see what a change needs before it merges |
 | [Push guard](push-guard.md) | Choose which changes Jidoka holds before a push, and allow a held push |
 | [Checks](checks.md) | Declare the checks that every change must pass, and add formal checks |
@@ -81,5 +81,6 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | [Releasing](releasing.md) | Title commits, release a version, and replace the signing key |
 | [Writing](writing.md) | Write docs, comments and pull requests in short, plain sentences |
 | [Design system](design-system.md) | Build web app screens with the tokens, the components and the mark |
+| [Public site](public-site.md) | Change and publish the public site, its pictures and its video, and keep its look |
 | [Architecture decisions](adr/README.md) | Read why Jidoka is built the way it is |
 | [Examples](../examples/README.md) | See the files that `jidoka init` installs |

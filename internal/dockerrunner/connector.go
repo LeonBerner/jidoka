@@ -204,7 +204,7 @@ func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 		fmt.Fprintln(log, "jidoka: note: Docker runner using default runtime (runc); set docker.runtime: runsc (gVisor) for stronger isolation on untrusted repositories")
 	}
 	if cfg.Network == "" && log != nil {
-		fmt.Fprintln(log, "jidoka: warning: docker.network is unset, so steps run on Docker's default bridge and reach what the host reaches, including a cloud metadata address such as 169.254.169.254; set docker.network to a network that blocks it (docs/runners.md#network)")
+		fmt.Fprintln(log, "jidoka: warning: docker.network is unset, so steps run on Docker's default bridge and reach what the host reaches, including a cloud metadata address such as 169.254.169.254; set docker.network to a network that blocks it (https://leonberner.github.io/jidoka/docs/runners/how-it-works/#network)")
 	}
 	return nil
 }

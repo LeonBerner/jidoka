@@ -170,8 +170,13 @@ the judge returned:
 
 - changes a workflow file in `.github/workflows/`, or Forgejo's `.forgejo/workflows/` and
   `.gitea/workflows/`
+- changes a local CI action in `.github/actions/`, `.forgejo/actions/` or `.gitea/actions/`, which
+  workflows run with their secrets
 - changes agent settings: `.claude/`, `.mcp.json` or `.codex/`, which can start hooks and MCP
   servers in later agent steps
+- changes agent instructions: `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md` or `CLAUDE.local.md`
+  in any folder, which every later agent step reads
+- changes `CODEOWNERS` at the root or in `.github/`, `docs/`, `.forgejo/` or `.gitea/`
 - changes the merge policy: `.jidoka/merge-policy.md` or `MERGE_POLICY.md`
 - changes the [warm workspace](warm-workspaces.md) setup, `.jidoka/setup.yaml`, which runs on every
   warm runner

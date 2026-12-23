@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { drawDiagram } from "./diagram.js";
 import { readGroups, readPages } from "./guides.js";
+import { mainGuides } from "./main-guides.js";
 import { splits } from "./split.js";
 
 const repository = "https://code.test/jidoka";
@@ -70,6 +71,7 @@ const FILES = {
   "SECURITY.md": "# Security\n\nText.\n",
   "examples/pipelines/one.yaml": "steps: []\n",
 };
+const MAIN_GUIDES = ["docs/long.md", "SECURITY.md"];
 const SPLITS = { "docs/long.md": { reference: "Reference", howItWorks: "How it works" } };
 
 function read(changed = {}, options = {}) {
@@ -78,7 +80,7 @@ function read(changed = {}, options = {}) {
     mkdirSync(join(root, dirname(path)), { recursive: true });
     writeFileSync(join(root, path), content);
   }
-  const pages = readPages({ root, base: "/base/", repository, splits: SPLITS, ...options });
+  const pages = readPages({ root, base: "/base/", repository, splits: SPLITS, mainGuides: MAIN_GUIDES, ...options });
   return Object.fromEntries(pages.map((page) => [page.id, page]));
 }
 
@@ -194,8 +196,37 @@ test("a diagram is an SVG with no style and no address of another host", () => {
   assert.match(drawDiagram("flowchart LR\n  A --> B"), /<polyline class="edge"/);
 });
 
+test("a name in a table does not break, and an address breaks after a slash", () => {
+  const html = short("| Setting | Use |\n| --- | --- |\n| `merge-gate` | Run `jidoka merge` at `https://a.test/b` |");
+  assert.match(html, /<div class="table" role="group" aria-label="Table" tabindex="0"><table>/);
+  assert.match(html, /<code class="name">merge-gate<\/code>/);
+  assert.match(html, /<code>jidoka merge<\/code>/);
+  assert.match(html, /<code>https:\/\/<wbr>a\.test\/<wbr>b<\/code>/);
+});
+
+test("only a paragraph that starts with the label is a caution", () => {
+  assert.match(short("**Caution:** Back up first."), /<p class="caution"><strong>Caution:<\/strong>/);
+  assert.match(short("**Warning:** Keep it secret."), /<p class="caution">/);
+  assert.ok(!short("A **Warning:** in a text.\n\n**Note:** Text.").includes("caution"));
+});
+
+test("the search has the text of each section, with the blocks apart", () => {
+  const { sections } = read({ "docs/short.md": "# Short\n\nTop.\n\n## One\n\n- a\n- `b`\n\n| C | D |\n| --- | --- |\n| e | f |\n\n```mermaid\nflowchart LR\n  X --> Y\n```\n\n### Two\n" })["docs/short"];
+  assert.deepEqual(sections, [
+    { heading: "", anchor: "_top", text: "Top." },
+    { heading: "One", anchor: "one", text: "a b C D e f" },
+    { heading: "Two", anchor: "two", text: "" },
+  ]);
+});
+
+test("the docs home shows one to three guides of each group", () => {
+  const main = (...files) => () => read({}, { mainGuides: files });
+  assert.throws(main("docs/long.md"), /has 0 guides of the group "Understand it", not 1 to 3/);
+  assert.throws(main(...MAIN_GUIDES, "docs/development.md"), /names docs\/development\.md, which is not a guide on the site/);
+});
+
 test("the split table fits the guides of the repository", () => {
   const root = fileURLToPath(new URL("../../..", import.meta.url));
-  const pages = readPages({ root, base: "/", repository, splits });
+  const pages = readPages({ root, base: "/", repository, splits, mainGuides });
   assert.ok(pages.length > readGroups(root).flatMap(({ guides }) => guides).length);
 });

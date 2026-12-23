@@ -112,7 +112,7 @@ site-build:
 site-sloplint: site-build
     cd site && npm run sloplint
 
-# Build the public site, and check the Lighthouse scores of its landing page. It needs Chrome.
+# Build the public site, and check the Lighthouse scores of its landing page and a long guide. It needs Chrome.
 site-lighthouse: site-build
     cd site && npm run lighthouse
 

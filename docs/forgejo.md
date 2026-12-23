@@ -191,7 +191,8 @@ scripts that call `gh` work only on GitHub repositories.
 - **Branch updates** merge the base into the branch, whatever update style the repository defaults
   to. The new head has the old head and the base as its parents. Only such a head counts as
   Jidoka's own update, and only when the pull request's diff makes the same edits as before.
-- **The tripwire** treats `.forgejo/workflows/` and `.gitea/workflows/` like `.github/workflows/`.
+- **The tripwire** treats `.forgejo/workflows/` and `.gitea/workflows/` like `.github/workflows/`,
+  and `.forgejo/actions/` and `.gitea/actions/` like `.github/actions/`.
 - **Linked accounts** keep the account's numeric ID, which never changes, so a link survives a
   rename. A member has one account on each server, and an account belongs to one member.
 - **Who may read and write.** Jidoka shows a person the jobs of the repositories that their linked

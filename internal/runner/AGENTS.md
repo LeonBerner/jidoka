@@ -172,7 +172,8 @@ process and keeps the run's event log. Every runner kind uses it.
 - The runner reads the process table without a child process: `/proc` on Linux and the
   `kern.proc.all` sysctl on macOS. A signal to the runner's process group or cgroup therefore
   cannot stop the scan (`TestCleanupSurvivesSIGTERMToTheRunnersGroup`). The owner scan needs
-  `ps`, so it runs in a process group of its own, and once more when a signal stops it.
+  `ps`, so it runs in a process group of its own. A signal can still stop `ps` while it starts, so
+  the runner starts it again for up to 2 seconds.
 - When a scan fails, the runner still kills the step's group and all that the other scan found.
   The cleanup then reports the failed scan, and the run fails, not cancelled.
 - With `Workspace.Owners` set, the owner marker of a step is on disk before the step starts. A
@@ -191,6 +192,10 @@ process and keeps the run's event log. Every runner kind uses it.
 - A step that fails or times out after `checkout` saves a checkpoint, except in a merge gate run
   (`canCheckpointStep`). A checkpoint over `runnerv1.MaxPatchBytes` fails closed. The runner
   never cuts it short.
+- A checkpoint holds no secret that `runnerv1.FindSecrets` finds (`withoutSecrets`). The runner
+  masks the control files. It saves no checkpoint when a commit or an uncommitted change adds a
+  secret, because a mask would break the patch. A checkpoint from a step whose push was held keeps
+  its commits, so that a person can still allow the push (`checkpoint_secrets_test.go`).
 
 ### The home of a step
 

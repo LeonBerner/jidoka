@@ -21,7 +21,8 @@ export default defineConfig({
         "img-src 'self'",
         "media-src 'self'",
         "font-src 'self'",
-        // Lighthouse asks for robots.txt under this policy, and scores a blocked request as a broken file.
+        // The search loads its index. Lighthouse also asks for robots.txt under this policy, and scores a
+        // blocked request as a broken file.
         "connect-src 'self'",
         "base-uri 'none'",
         "form-action 'none'",
