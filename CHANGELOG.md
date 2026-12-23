@@ -2,6 +2,47 @@
 
 Every release of Jidoka, newest first. Release-please writes each section from the Conventional Commit titles of the pull requests merged since the last release.
 
+## [0.9.0](https://github.com/LeonBerner/jidoka/compare/v0.8.1...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** find the job behind a line with jidoka blame ([#631](https://github.com/LeonBerner/jidoka/issues/631)) ([175d0fb](https://github.com/LeonBerner/jidoka/commit/175d0fbbc9d7616cc9d8dd9133e576fea565af8e))
+* **config:** read the GitHub App key from a command ([#656](https://github.com/LeonBerner/jidoka/issues/656)) ([2876fad](https://github.com/LeonBerner/jidoka/commit/2876fad5d7c6bf4d1d755543e9842fee983b5126))
+* **controlplane:** link to the guides on the public site ([#662](https://github.com/LeonBerner/jidoka/issues/662)) ([0928e16](https://github.com/LeonBerner/jidoka/commit/0928e16d3532c1a83136069e068ac9ec94516c7e))
+* **factory:** ship a pipeline that scores a merged change ([#618](https://github.com/LeonBerner/jidoka/issues/618)) ([01fdf11](https://github.com/LeonBerner/jidoka/commit/01fdf1131df4024e925b844dc8c36df8a3a3f3b3))
+* **factory:** start an on_merge pipeline for only a share of merges ([#613](https://github.com/LeonBerner/jidoka/issues/613)) ([2518e05](https://github.com/LeonBerner/jidoka/commit/2518e058854e31332905eeeb67c8c2ac580c05fc))
+* **forge:** let agents outside Jidoka read as their owner ([#661](https://github.com/LeonBerner/jidoka/issues/661)) ([d3123bf](https://github.com/LeonBerner/jidoka/commit/d3123bfd6c171455209c0f0bd0532fe1d9a57472))
+* **insights:** keep the scores that scorer jobs give merged changes ([#617](https://github.com/LeonBerner/jidoka/issues/617)) ([6e4a55c](https://github.com/LeonBerner/jidoka/commit/6e4a55cae2b2261200f10d54c1ba6de56445e3b6))
+* **jobs:** fork a job to try its work another way ([#641](https://github.com/LeonBerner/jidoka/issues/641)) ([b306145](https://github.com/LeonBerner/jidoka/commit/b306145b512b0e2d0d0e080dcd2c2f8c20e7b04a))
+* **jobs:** send a job back from a gate with comments on its change ([#639](https://github.com/LeonBerner/jidoka/issues/639)) ([334a1f4](https://github.com/LeonBerner/jidoka/commit/334a1f4c7d431912a62f51eed8a225847dea266e))
+* **ship:** rebase once and push again when the job's branch moved ([#603](https://github.com/LeonBerner/jidoka/issues/603)) ([1b75bb1](https://github.com/LeonBerner/jidoka/commit/1b75bb1aef0dbe6028f45ddeddc31a7e534e2f3c))
+* **sources:** set a job's base branch from a base:&lt;branch&gt; label ([#582](https://github.com/LeonBerner/jidoka/issues/582)) ([3b0e6fb](https://github.com/LeonBerner/jidoka/commit/3b0e6fbf2d6c828e38b2ea88157e4d365e5872ff))
+
+
+### Fixes
+
+* **cli:** clone and stage screenshots in the object format of the source ([#581](https://github.com/LeonBerner/jidoka/issues/581)) ([6727a60](https://github.com/LeonBerner/jidoka/commit/6727a6015ea603c6fe3184dad5b2ad3aa8661c0e))
+* close seven small bugs in Forgejo, the engine, the control plane and the web app ([#604](https://github.com/LeonBerner/jidoka/issues/604)) ([59fcf2c](https://github.com/LeonBerner/jidoka/commit/59fcf2ce688b62acc0c8b881322ebd2620d3fc87))
+* **factory:** refuse a timeout under one second ([#612](https://github.com/LeonBerner/jidoka/issues/612)) ([f9e25f3](https://github.com/LeonBerner/jidoka/commit/f9e25f36f45875e5c716c8fa0a5e0a6acf71c74a))
+* **forge:** count a required check with no run as unmet ([#590](https://github.com/LeonBerner/jidoka/issues/590)) ([09c2a76](https://github.com/LeonBerner/jidoka/commit/09c2a76ac46f56efa2871b2f494ab0722b3acba0))
+* **forge:** find a job's pull request by its head and its base ([#600](https://github.com/LeonBerner/jidoka/issues/600)) ([61cf244](https://github.com/LeonBerner/jidoka/commit/61cf244c2618943f56fc163444b54d03f483be8a))
+* **forge:** never skip a comment when a pull request's list moves ([#605](https://github.com/LeonBerner/jidoka/issues/605)) ([6f89582](https://github.com/LeonBerner/jidoka/commit/6f89582d885f0c219fe1242c4f72f7766ffb7f0d))
+* **forge:** read a list again when it moves between two pages ([#602](https://github.com/LeonBerner/jidoka/issues/602)) ([a798580](https://github.com/LeonBerner/jidoka/commit/a7985800d6162b57d74d4f9ade05f3e18fb808ac))
+* **forge:** read the pull request back when the answer to a merge is lost ([#591](https://github.com/LeonBerner/jidoka/issues/591)) ([10c826e](https://github.com/LeonBerner/jidoka/commit/10c826e8e19f126ce3a2967c4a2b3495bf2d0829))
+* **harness:** price the output of the latest codex turn against the budget ([#611](https://github.com/LeonBerner/jidoka/issues/611)) ([0f3fe05](https://github.com/LeonBerner/jidoka/commit/0f3fe053b205de70386a2a8d71e693c57939dfa8))
+* **insights:** leave unknown costs and commits out of the ledger's averages ([#610](https://github.com/LeonBerner/jidoka/issues/610)) ([4001d15](https://github.com/LeonBerner/jidoka/commit/4001d15db9cd3ee1f25f3546072f62823507d67f))
+* **jobs:** keep a person's merge on the job before it goes to the forge ([#593](https://github.com/LeonBerner/jidoka/issues/593)) ([5709e44](https://github.com/LeonBerner/jidoka/commit/5709e4475962a922f8ea0496b46fd5388ad4844d))
+* **runner:** keep secrets out of checkpoints ([#658](https://github.com/LeonBerner/jidoka/issues/658)) ([8f75069](https://github.com/LeonBerner/jidoka/commit/8f750693865afc29f92d2dd170d3c44c3ed40e3e))
+* **runner:** lower the priority of a step on macOS from inside the step ([#594](https://github.com/LeonBerner/jidoka/issues/594)) ([6a0fbb5](https://github.com/LeonBerner/jidoka/commit/6a0fbb5345790387ec0957aab3d284c72e348e04))
+* **runner:** mask GitHub's stateless App tokens ([#645](https://github.com/LeonBerner/jidoka/issues/645)) ([849c368](https://github.com/LeonBerner/jidoka/commit/849c368e0bb71c0dbf73a885e8850b2f00012b5e))
+* **runner:** read the process table without ps, so a stop cannot kill the scan ([#588](https://github.com/LeonBerner/jidoka/issues/588)) ([3fdf3f3](https://github.com/LeonBerner/jidoka/commit/3fdf3f3f041ba0b2eb071f19909f29540b7f09b5))
+* **runner:** start the owner scan again until signals stop killing it ([#663](https://github.com/LeonBerner/jidoka/issues/663)) ([9e3c242](https://github.com/LeonBerner/jidoka/commit/9e3c242c3a62f7219c9f33579fab40f997826210))
+* **ship:** merge through a merge queue and count the queue's merge as Jidoka's ([#592](https://github.com/LeonBerner/jidoka/issues/592)) ([1b7af05](https://github.com/LeonBerner/jidoka/commit/1b7af0584757eb110c5e9cf4990e03e6b737343c))
+* **ship:** stop the wait for a check that stays pending ([#607](https://github.com/LeonBerner/jidoka/issues/607)) ([9b8c65e](https://github.com/LeonBerner/jidoka/commit/9b8c65eab66a7dd55bfb786bffcd1acc875a8505))
+* **tracker:** never take a part of a tracker's list for the whole list ([#599](https://github.com/LeonBerner/jidoka/issues/599)) ([8895060](https://github.com/LeonBerner/jidoka/commit/88950600bb13d0e7d84b3a345e567b9c4b75dce2))
+* **web:** send the Project and Source filters to the control plane ([#609](https://github.com/LeonBerner/jidoka/issues/609)) ([286ff0b](https://github.com/LeonBerner/jidoka/commit/286ff0b683af00035acd1016e55e5249e2c8251c))
+
 ## [0.8.1](https://github.com/LeonBerner/jidoka/compare/v0.8.0...v0.8.1) (2026-12-21)
 
 
