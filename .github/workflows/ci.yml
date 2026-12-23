@@ -290,7 +290,10 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # The image the baselines were rendered in. e2e/gate.js derives the same tag
+    permissions:
+      contents: read
+      actions: read # the baselines are an artifact of another run
+    # The image the baselines are rendered in. e2e/gate.js derives the same tag
     # from @playwright/test, so bump both together.
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
@@ -305,17 +308,48 @@ jobs:
       - name: Check page layout and sloplint
         working-directory: internal/controlplane/web
         run: npm run e2e -- --no-screenshots
-      # Advisory: a changed screenshot warns and uploads the diffs, but does not
+      - name: Take the screenshot baselines
+        if: github.event_name == 'push'
+        working-directory: internal/controlplane/web
+        run: npx playwright test e2e/screens.spec.js --update-snapshots=all
+      - name: Keep the baselines for later pull requests
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-screenshots
+          path: internal/controlplane/web/e2e/screenshots
+          if-no-files-found: error
+          retention-days: 30
+      # Advisory from here on: a changed screenshot warns and uploads the diffs, but does not
       # fail the job. Pixel comparison is too brittle to block a merge on.
+      - name: Find the baselines of main
+        id: baselines
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        working-directory: internal/controlplane/web
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node e2e/baselines.js
+      - name: Download the baselines
+        id: download
+        if: steps.baselines.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-screenshots
+          path: internal/controlplane/web/e2e/screenshots
+          run-id: ${{ steps.baselines.outputs.run-id }}
+          github-token: ${{ github.token }}
       - name: Compare screenshots
         id: screenshots
-        if: success()
+        if: steps.download.outcome == 'success'
         continue-on-error: true
         working-directory: internal/controlplane/web
         run: npx playwright test e2e/screens.spec.js
       - name: Report changed screenshots
         if: steps.screenshots.outcome == 'failure'
-        run: echo "::warning title=Screenshots changed::Some screens no longer match their baselines. Download the web-e2e-results artifact and open report/index.html; if the change is intended, run npm run e2e:update."
+        run: echo "::warning title=Screenshots changed::Some screens differ from main. Download the web-e2e-results artifact and open report/index.html to see them side by side."
       - name: Upload screenshot diffs
         if: failure() || steps.screenshots.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

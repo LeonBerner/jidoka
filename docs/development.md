@@ -143,26 +143,34 @@ yourself, run the frontend build first, not at the same time.
 
 ## Check the web app's screens
 
-`npm run e2e` (or `just e2e`) is the browser gate for the web app. It compares every screen with a
-committed screenshot, checks the layout and runs sloplint. The [web gate](#web-gate) section
+`npm run e2e` (or `just e2e`) is the browser gate for the web app. It compares every screen with the
+screenshot of `main`, checks the layout and runs sloplint. The [web gate](#web-gate) section
 describes what it checks.
 
-1. Run the gate:
+1. Download the baselines of `main`, if you want to compare screenshots:
+
+   ```sh
+   just e2e-baselines
+   ```
+
+   The command needs a GitHub CLI that is signed in. Without baselines, the gate still checks the
+   layout and runs sloplint.
+2. Run the gate:
 
    ```sh
    cd internal/controlplane/web && npm run e2e
    ```
 
    On macOS and Windows the gate runs itself in Docker, so Docker must run.
-2. If a screenshot fails, open the report:
+3. If a screenshot fails, open the report:
 
    ```sh
    npx playwright show-report e2e/report
    ```
 
    The report shows the baseline and this run side by side, with a slider.
-3. If you meant the change, [update the baselines](#update-the-baselines). If you did not, the red
-   pixels show where to look.
+4. If you did not mean the change, the red pixels show where to look. If you meant it, show the screen
+   before and after in the pull request.
 
 ### Add a fixture
 
@@ -171,19 +179,21 @@ Fixtures live in `internal/controlplane/web/e2e/fixtures/`, one scenario in each
 
 1. Add the responses for the new state to a scenario.
 2. Add a row for the state to `screens` in `e2e/screens.spec.js`. A new route needs a row too.
-3. Run `npm run e2e:update`.
+3. Run `npm run e2e`.
 
 To look at a scenario by hand, run `node e2e/server.js`. It serves the build with the `factory`
 fixtures on port 4173. `E2E_SCENARIO=empty` picks another scenario.
 
-### Update the baselines
+### Update the pictures and the sloplint baseline
 
-1. After a change that is meant to move pixels, run `npm run e2e:update` (or `just e2e-update`).
+1. If you change a screen that the public site shows, run `npm run e2e:update` (or `just e2e-update`).
+   It writes `site/src/assets/screenshots/`. Do not edit that folder by hand.
 2. If a new sloplint failure must stay, edit `e2e/sloplint-baseline.json` by hand, so that a
    reviewer sees it. `npm run e2e:update` never adds a sloplint entry.
 3. Look at every changed PNG in the diff before you commit.
 
-Do not edit `site/src/assets/screenshots/` by hand. `npm run e2e:update` writes it.
+`npm run e2e:update` also writes your own baselines to `e2e/screenshots/`. To see only what your next
+edit moves, run it before that edit.
 
 ### Read a failed diff in CI
 
@@ -396,10 +406,11 @@ covers files that exist.
 checks three things:
 
 - **Screenshots.** It opens every screen in Playwright at desktop (1440×900) and phone (390×844)
-  sizes. It compares a full-page screenshot with the committed baseline in
-  `internal/controlplane/web/e2e/screenshots/`. The gate shoots a screen in dark until its redesign
-  moves it onto the design tokens. Then the screen lists `themes` in `e2e/screens.spec.js`, and the
-  gate shoots it in light too. The gate shoots the primitives gallery at `#/gallery` in both.
+  sizes. It compares a full-page screenshot with the baseline in
+  `internal/controlplane/web/e2e/screenshots/`, which Git ignores. The gate shoots a screen in dark
+  until its redesign moves it onto the design tokens. Then the screen lists `themes` in
+  `e2e/screens.spec.js`, and the gate shoots it in light too. The gate shoots the primitives gallery
+  at `#/gallery` in both.
 - **Layout.** It asserts layout promises on the rendered page (`e2e/layout.spec.js`). Examples are
   one heading for each page, five items in the phone navigation, the Jobs list beside its preview,
   and skeletons while loading.
@@ -408,9 +419,13 @@ checks three things:
   `e2e/sloplint-baseline.json` lists it.
 
 The sloplint baseline holds the failures that the UI had when the gate arrived, so the baseline can
-only shrink. If you fix a failure, the gate asks you to drop it. `npm run e2e:update` rewrites every
-screenshot baseline and the [pictures of the site](public-site.md#update-the-pictures-of-the-site),
-and drops fixed entries from the sloplint baseline.
+only shrink. If you fix a failure, the gate asks you to drop it. `npm run e2e:update` drops
+fixed entries from it. It also writes the
+[pictures of the site](public-site.md#update-the-pictures-of-the-site).
+
+The screenshot baselines are not in Git. Each CI run on `main` takes them, and keeps them for 30 days
+as the `web-screenshots` artifact. A pull request compares with the run of its base commit, or with
+the newest run on `main`. `npm run e2e:baselines` downloads the newest ones.
 
 The baselines are Linux Chromium renders, because fonts render differently on each platform. On
 macOS and Windows the gate runs itself in the pinned Playwright Docker image
@@ -428,8 +443,8 @@ A failed screenshot leaves three images for each test in `e2e/results/<test>/`:
 
 In CI, `Web UI checks` requires the layout checks and sloplint (`npm run e2e -- --no-screenshots`).
 It only warns about screenshots. A changed screen adds a "Screenshots changed" warning to the run,
-and does not fail it. When either check fails, CI uploads both folders as the `web-e2e-results`
-artifact.
+and does not fail it. If no run on `main` kept its baselines, CI compares nothing and says so. When
+either check fails, CI uploads both folders as the `web-e2e-results` artifact.
 
 ### Fixture scenarios
 

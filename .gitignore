@@ -17,6 +17,9 @@ internal/controlplane/web/dist/
 internal/controlplane/web/e2e/results/
 internal/controlplane/web/e2e/report/
 
+# The screenshot baselines, an artifact of the CI runs on main
+internal/controlplane/web/e2e/screenshots/
+
 # The public site
 site/node_modules/
 site/dist/
