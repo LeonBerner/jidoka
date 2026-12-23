@@ -12,7 +12,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
@@ -41,21 +40,6 @@ func signIn(t *testing.T, p *planetest.Plane, token string) *http.Cookie {
 	return cookie
 }
 
-func beside(t *testing.T, p *planetest.Plane, change func(*config.Config)) *planetest.Plane {
-	t.Helper()
-	settings := planetest.Config()
-	change(&settings)
-	server, err := controlplane.New(settings, planetest.StoresOn(p.Stores.Database, p.Stores.Workflows), planetest.Steps(), planetest.Version, p.Log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	web := httptest.NewServer(server.Handler())
-	t.Cleanup(web.Close)
-	other := *p
-	other.Server, other.URL = server, web.URL
-	return &other
-}
-
 func TestSignInSetsAnOpaqueSessionCookie(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	response, err := p.Anyone().Identity.SignIn(t.Context(), connect.NewRequest(&jidokav1.SignInRequest{Token: p.Operator.Token}))
@@ -78,7 +62,7 @@ func TestSignInSetsAnOpaqueSessionCookie(t *testing.T) {
 }
 
 func TestSignInCookieIsSecureUnderTLS(t *testing.T) {
-	p := beside(t, planetest.Start(t, planetest.Options{}), func(settings *config.Config) { settings.Server.TLSCert = "cert.pem" })
+	p := planetest.Start(t, planetest.Options{}).Beside(t, planetest.Options{Config: func(settings *config.Config) { settings.Server.TLSCert = "cert.pem" }})
 	if cookie := signIn(t, p, p.Operator.Token); !cookie.Secure || cookie.Name != secureSession {
 		t.Fatalf("cookie = %+v, want Secure __Host- cookie", cookie)
 	}
@@ -95,9 +79,9 @@ func TestSignInCookieNameFollowsThePublicURL(t *testing.T) {
 		{"http://127.0.0.1:7331", planetest.SessionCookie, false},
 		{"", planetest.SessionCookie, false},
 	} {
-		served := beside(t, p, func(settings *config.Config) {
+		served := p.Beside(t, planetest.Options{Config: func(settings *config.Config) {
 			settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = test.publicURL, true
-		})
+		}})
 		if cookie := signIn(t, served, p.Operator.Token); cookie.Name != test.name || cookie.Secure != test.secure {
 			t.Errorf("public_url %q: cookie = %+v, want %s secure=%v", test.publicURL, cookie, test.name, test.secure)
 		}
@@ -170,7 +154,7 @@ func TestRevokingATokenEndsItsSignIn(t *testing.T) {
 func TestTurningTokenSignInOffEndsTheSessionsTokensSignedIn(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	signedIn := signIn(t, p, p.Operator.Token)
-	restarted := beside(t, p, func(settings *config.Config) { settings.Auth.DisableTokenSignin = new(true) })
+	restarted := p.Beside(t, planetest.Options{Config: func(settings *config.Config) { settings.Auth.DisableTokenSignin = new(true) }})
 	if err := reads(t, restarted.WithSession(signedIn)); planetest.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a token's session after token sign-in was turned off: err = %v", err)
 	}

@@ -13,8 +13,8 @@ import (
 // no log may hold it.
 const GitHubToken = "gho_super_secret_ephemeral_token"
 
-// GitHubAPI is the part of GitHub that Jidoka calls without gh: the sign-in and
-// the lookup of accounts.
+// GitHubAPI is the part of GitHub that Jidoka calls without gh: the sign-in, the
+// lookup of accounts and the GitHub App.
 type GitHubAPI struct {
 	URL string
 
@@ -23,6 +23,7 @@ type GitHubAPI struct {
 	user     map[string]any
 	emails   []map[string]any
 	accounts map[string]int64
+	app      githubApp
 }
 
 // Email is one address of a GitHub account.
@@ -33,12 +34,13 @@ type Email struct {
 
 func NewGitHubAPI(t testing.TB) *GitHubAPI {
 	t.Helper()
-	g := &GitHubAPI{accounts: map[string]int64{}}
+	g := &GitHubAPI{accounts: map[string]int64{}, app: githubApp{installed: map[string]bool{}, looks: map[string]int{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /login/oauth/access_token", g.exchangeCode)
 	mux.HandleFunc("GET /user", g.withToken(func() any { return g.user }))
 	mux.HandleFunc("GET /user/emails", g.withToken(func() any { return g.emails }))
 	mux.HandleFunc("GET /users/{login}", g.account)
+	g.mountApp(mux)
 	web := httptest.NewServer(mux)
 	t.Cleanup(web.Close)
 	g.URL = web.URL

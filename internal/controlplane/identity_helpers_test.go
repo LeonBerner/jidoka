@@ -9,7 +9,6 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
@@ -76,15 +75,6 @@ func (f *fixture) addProject(t *testing.T, repository string) (*jidokav1.Setup, 
 	return response.Msg.Setup, nil
 }
 
-func (f *fixture) removeProject(t *testing.T, repository string) (*jidokav1.Setup, error) {
-	t.Helper()
-	response, err := f.setupClient().RemoveProject(t.Context(), withToken(connect.NewRequest(&jidokav1.RemoveProjectRequest{Repository: repository}), f.token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Setup, nil
-}
-
 func (f *fixture) githubSettings(t *testing.T, refresh bool) *jidokav1.GetGitHubSettingsResponse {
 	t.Helper()
 	response, err := f.setupClient().GetGitHubSettings(t.Context(), withToken(connect.NewRequest(&jidokav1.GetGitHubSettingsRequest{Refresh: refresh}), f.token))
@@ -132,14 +122,6 @@ func (f *fixture) getLedger(t *testing.T, token string, request *jidokav1.GetLed
 		t.Fatal(err)
 	}
 	return response.Msg
-}
-
-func (f *fixture) listing(repositories []string, projects map[string]config.Project) {
-	f.server.mu.Lock()
-	defer f.server.mu.Unlock()
-	f.server.config.GitHub.Repositories = repositories
-	f.server.config.Projects = projects
-	f.server.intake.Update(f.server.config.Server.EffectiveDefaultPipeline(), repositories, f.server.factory.Pipeline)
 }
 
 const (

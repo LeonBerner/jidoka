@@ -1,8 +1,6 @@
-package controlplane
+package controlplane_test
 
 import (
-	"context"
-	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -14,30 +12,27 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-type fakeApp struct {
-	broken    bool
-	installed map[string]bool
+const githubAnswerLasts = 30 * time.Second
+
+func getSetup(t *testing.T, p *planetest.Plane, refresh bool) *jidokav1.Setup {
+	t.Helper()
+	return planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{Refresh: refresh}).Setup
 }
 
-func (a fakeApp) Identity(context.Context) (githubapp.Identity, error) {
-	if a.broken {
-		return githubapp.Identity{}, errors.New("GitHub replied 401: bad JWT")
-	}
-	return githubapp.Identity{Slug: "jidokaagent", Name: "jidokaagent[bot]"}, nil
+func add(t *testing.T, p *planetest.Plane, repository string) (*jidokav1.Setup, error) {
+	t.Helper()
+	return setupOf(planetest.Call(t, p.Operator.Setup.AddProject, &jidokav1.AddProjectRequest{Repository: repository}))
 }
 
-func (a fakeApp) Installed(_ context.Context, repository string) error {
-	if a.installed[strings.ToLower(repository)] {
-		return nil
-	}
-	return errors.New("the GitHub App is not installed on " + repository)
+func remove(t *testing.T, p *planetest.Plane, repository string) (*jidokav1.Setup, error) {
+	t.Helper()
+	return setupOf(planetest.Call(t, p.Operator.Setup.RemoveProject, &jidokav1.RemoveProjectRequest{Repository: repository}))
 }
 
 func check(setup *jidokav1.Setup, name string) *jidokav1.SetupCheck {
@@ -49,100 +44,112 @@ func check(setup *jidokav1.Setup, name string) *jidokav1.SetupCheck {
 	return &jidokav1.SetupCheck{}
 }
 
+func withApp(app *config.GitHubApp, repositories ...string) func(*config.Config) {
+	return func(settings *config.Config) {
+		settings.GitHub.App, settings.GitHub.Repositories, settings.Projects = app, repositories, nil
+	}
+}
+
+func startWithApp(t *testing.T, installed, connected []string) (*planetest.Plane, *planetest.GitHubAPI) {
+	t.Helper()
+	github := planetest.NewGitHubAPI(t)
+	return planetest.Start(t, planetest.Options{GitHubAPI: github, Config: withApp(github.App(t, installed...), connected...)}), github
+}
+
+func looks(github *planetest.GitHubAPI, want map[string]int) (map[string]int, bool) {
+	got, same := map[string]int{}, true
+	for repository, count := range want {
+		got[repository] = github.Looks(repository)
+		same = same && got[repository] == count
+	}
+	return got, same
+}
+
 func TestSetupListsWhatIsMissingUntilEveryRequiredCheckPasses(t *testing.T) {
-	f := newFixture(t)
-	f.server.app = fakeApp{installed: map[string]bool{"owner/repo": true}}
-	setup := f.getSetup(t, false)
+	p, _ := startWithApp(t, []string{"owner/repo"}, nil)
+	setup := getSetup(t, p, false)
 	if setup.Ready || !check(setup, "GitHub").Ok || check(setup, "Runner").Ok || check(setup, "Projects").Ok || check(setup, "Linear").Required {
 		t.Fatalf("setup = %+v", setup)
 	}
 	if setup.InstallUrl != "https://github.com/apps/jidokaagent/installations/new" || !strings.Contains(check(setup, "GitHub").Detail, "jidokaagent[bot]") {
 		t.Fatalf("setup = %+v", setup)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
-	added, err := f.addProject(t, "https://github.com/owner/repo/")
+	isOnline(t, p.NewRunner(t, "vm"), laptop())
+	added, err := add(t, p, "https://github.com/owner/repo/")
 	if err != nil || !added.Ready || len(added.Projects) != 1 {
 		t.Fatalf("setup = %v, err = %v", added, err)
 	}
-	if project := added.Projects[0]; project.Repository != "owner/repo" || project.Source != jidokav1.ProjectSource_PROJECT_SOURCE_APP || project.AddedBy != "runner-1" || project.Problem != "" {
+	if project := added.Projects[0]; project.Repository != "owner/repo" || project.Source != jidokav1.ProjectSource_PROJECT_SOURCE_APP || project.AddedBy != planetest.OperatorName || project.Problem != "" {
 		t.Fatalf("project = %v", project)
 	}
-	if repositories, err := f.repositories(f.token); err != nil || !slices.Contains(repositories, "owner/repo") {
-		t.Fatalf("repositories = %v, err = %v", repositories, err)
+	if listed := planetest.Must(t, p.Operator.Setup.ListRepositories, &jidokav1.ListRepositoriesRequest{}); !slices.Contains(listed.Repositories, "owner/repo") {
+		t.Fatalf("repositories = %v", listed.Repositories)
 	}
-	removed, err := f.removeProject(t, "owner/repo")
+	removed, err := remove(t, p, "owner/repo")
 	if err != nil || removed.Ready || len(removed.Projects) != 0 {
 		t.Fatalf("setup = %v, err = %v", removed, err)
 	}
 }
 
 func TestAddingAProjectNeedsARealNameAndTheAppInstalled(t *testing.T) {
-	f := newFixture(t)
-	f.server.app = fakeApp{}
+	p, _ := startWithApp(t, nil, nil)
 	for _, repo := range []string{"not a repo", "owner/", "owner/missing", "codeberg.org/owner/repo"} {
-		if _, err := f.addProject(t, repo); codeOf(err) != connect.CodeInvalidArgument {
+		if _, err := add(t, p, repo); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%q: err = %v, want invalid_argument", repo, err)
 		}
 	}
-	if projects, _ := f.server.factoryStore.Projects(t.Context()); len(projects) != 0 {
+	if projects := getSetup(t, p, false).Projects; len(projects) != 0 {
 		t.Fatalf("projects = %+v", projects)
 	}
 }
 
 func TestAddingAProjectStoresItsOwnerAndName(t *testing.T) {
-	f := newFixture(t)
+	p := planetest.Start(t, planetest.Options{Config: lists(nil, nil)})
 	for _, repo := range []string{"https://github.com/owner/one.git", "github.com/owner/two"} {
-		if _, err := f.addProject(t, repo); err != nil {
+		if _, err := add(t, p, repo); err != nil {
 			t.Fatalf("%q: %v", repo, err)
 		}
 	}
-	projects, err := f.server.factoryStore.Projects(t.Context())
-	if err != nil || len(projects) != 2 || projects[0].Repo != "owner/one" || projects[1].Repo != "owner/two" {
-		t.Fatalf("projects = %+v, err = %v", projects, err)
+	projects := getSetup(t, p, false).Projects
+	if len(projects) != 2 || projects[0].Repository != "owner/one" || projects[1].Repository != "owner/two" {
+		t.Fatalf("projects = %+v", projects)
 	}
 }
 
 func TestSetupFlagsConfigReposTheAppCannotReach(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	f.server.app = fakeApp{}
-	setup := f.getSetup(t, false)
+	p, _ := startWithApp(t, nil, []string{"owner/repo"})
+	setup := getSetup(t, p, false)
 	projects := check(setup, "Projects")
-	if projects.Ok || setup.Projects[0].Source != jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG || !strings.Contains(setup.Projects[0].Problem, "not installed") || projects.Link != setup.InstallUrl {
+	if projects.Ok || setup.Projects[0].Source != jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG || !strings.Contains(setup.Projects[0].Problem, "not installed") || setup.InstallUrl == "" || projects.Link != setup.InstallUrl {
 		t.Fatalf("setup = %+v", setup)
 	}
-	if _, err := f.removeProject(t, "owner/repo"); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := remove(t, p, "owner/repo"); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("removing a config repo: err = %v, want failed_precondition", err)
 	}
-	if _, err := f.removeProject(t, "owner/other"); codeOf(err) != connect.CodeNotFound {
+	if _, err := remove(t, p, "owner/other"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("removing an unknown repo: err = %v, want not_found", err)
 	}
 }
 
 func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
-	f.server.app = fakeApp{broken: true}
-	if setup := f.getSetup(t, false); check(setup, "GitHub").Ok || !strings.Contains(check(setup, "GitHub").Detail, "bad JWT") {
+	broken, github := startWithApp(t, nil, []string{"owner/repo"})
+	isOnline(t, broken.NewRunner(t, "vm"), laptop())
+	github.RefuseApp("bad JWT")
+	if setup := getSetup(t, broken, false); check(setup, "GitHub").Ok || !strings.Contains(check(setup, "GitHub").Detail, "bad JWT") {
 		t.Fatalf("setup = %+v", setup)
 	}
 
-	f.server.app = nil
+	p := broken.Beside(t, planetest.Options{})
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
-	setup := f.getSetup(t, false)
+	setup := getSetup(t, p, false)
 	gh := check(setup, "GitHub")
 	if setup.Ready || gh.Ok || !gh.Required || !strings.Contains(gh.Detail, "GH_TOKEN") || !strings.Contains(gh.Fix, "github.app") || gh.Link == "" {
 		t.Fatalf("missing github credentials: setup = %+v, gh = %+v", setup, gh)
 	}
 
 	t.Setenv("GH_TOKEN", "ghp_testtoken")
-	setup = f.getSetup(t, false)
+	setup = getSetup(t, p, false)
 	gh = check(setup, "GitHub")
 	if !setup.Ready || !gh.Ok || !strings.Contains(gh.Detail, "GH_TOKEN") || gh.Link == "" {
 		t.Fatalf("GH_TOKEN fallback: setup = %+v, gh = %+v", setup, gh)
@@ -150,109 +157,99 @@ func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
 
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "ghp_fallback")
-	setup = f.getSetup(t, false)
+	setup = getSetup(t, p, false)
 	if !setup.Ready || !check(setup, "GitHub").Ok {
 		t.Fatalf("GITHUB_TOKEN fallback: setup = %+v", setup)
 	}
 }
 
 func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
-	f := newFixture(t)
-	now := time.Now().UTC()
-	f.server.now = func() time.Time { return now }
-
-	setup := f.getSetup(t, false)
-	rc := check(setup, "Runner")
-	if rc.Ok || !strings.Contains(rc.Fix, "jidoka runner check --repo <owner/name>") {
+	clock := planetest.NewClock(time.Now().UTC())
+	p := planetest.Start(t, planetest.Options{Clock: clock})
+	const hint = "jidoka runner check --repo <owner/name>"
+	if rc := check(getSetup(t, p, false), "Runner"); rc.Ok || !strings.Contains(rc.Fix, hint) {
 		t.Fatalf("no runners: runner check = %+v", rc)
 	}
-
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
+	isOnline(t, p.NewRunner(t, "vm"), laptop())
+	if rc := check(getSetup(t, p, false), "Runner"); !rc.Ok {
+		t.Fatalf("an online runner: runner check = %+v", rc)
 	}
-	now = time.Now().UTC().Add(2 * fleet.OnlineWindow)
-	setup = f.getSetup(t, false)
-	rc = check(setup, "Runner")
-	if rc.Ok || !strings.Contains(rc.Fix, "jidoka runner check --repo <owner/name>") {
+	clock.Advance(2 * fleet.OnlineWindow)
+	if rc := check(getSetup(t, p, false), "Runner"); rc.Ok || !strings.Contains(rc.Fix, hint) {
 		t.Fatalf("offline runner: runner check = %+v", rc)
 	}
 }
 
 func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
-		Agents:    map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "review": {Name: "review", Harness: "agy"}},
+	agents := func(pipelines ...factory.Pipeline) *factory.Factory {
+		loaded := planetest.Pipelines(append(pipelines, factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}})...)
+		loaded.Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "review": {Name: "review", Harness: "agy"}}
+		return loaded
 	}
-	if setup := f.getSetup(t, false); check(setup, "Agents").Name != "" {
-		t.Fatalf("an agents check with no runner online: %+v", check(setup, "Agents"))
+	p := planetest.Start(t, planetest.Options{Factory: agents()})
+	if found := check(getSetup(t, p, false), "Agents"); found.Name != "" {
+		t.Fatalf("an agents check with no runner online: %+v", found)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
+	vm := p.NewRunner(t, "vm")
+	unprobed := laptop()
+	unprobed.Probed = false
+
+	isOnline(t, vm, laptop("claude"))
+	if found := check(getSetup(t, p, false), "Agents"); found.Ok || found.Required || !found.Warning || !strings.Contains(found.Detail, "default needs agy and claude") || !strings.Contains(found.Fix, "Install the missing harness") || strings.Contains(found.Fix, "runner.yaml") {
+		t.Fatalf("agents = %+v", found)
 	}
-	setup := f.getSetup(t, false)
-	if agents := check(setup, "Agents"); agents.Ok || agents.Required || !agents.Warning || !strings.Contains(agents.Detail, "default needs agy and claude") || !strings.Contains(agents.Fix, "Install the missing harness") || strings.Contains(agents.Fix, "runner.yaml") {
-		t.Fatalf("agents = %+v", agents)
+	isOnline(t, vm, laptop("agy", "claude"))
+	if found := check(getSetup(t, p, false), "Agents"); !found.Ok {
+		t.Fatalf("agents = %+v", found)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "agy", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
+	isOnline(t, vm, laptop())
+	if found := check(getSetup(t, p, false), "Agents"); found.Ok {
+		t.Fatalf("a probed runner with no agents passed: %+v", found)
 	}
-	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
-		t.Fatalf("agents = %+v", check(setup, "Agents"))
+	isOnline(t, vm, unprobed)
+	if found := check(getSetup(t, p, false), "Agents"); !found.Ok {
+		t.Fatalf("agents = %+v", found)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
+
+	p = p.Beside(t, planetest.Options{Factory: agents(factory.Pipeline{Name: "ios", RunsOn: []string{"macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}})})
+	if found := check(getSetup(t, p, false), "Agents"); found.Ok || !strings.Contains(found.Detail, "ios needs label macos") || !strings.Contains(found.Fix, "runner.yaml") || !strings.Contains(found.Fix, "runs_on") || strings.Contains(found.Fix, "harness") {
+		t.Fatalf("agents (missing label only) = %+v", found)
 	}
-	if setup := f.getSetup(t, false); check(setup, "Agents").Ok {
-		t.Fatalf("a probed runner with no agents passed: %+v", check(setup, "Agents"))
+	isOnline(t, vm, laptop("claude"))
+	if found := check(getSetup(t, p, false), "Agents"); found.Ok || !strings.Contains(found.Fix, "harness") || !strings.Contains(found.Fix, "runner.yaml") || !strings.Contains(found.Fix, "runs_on") {
+		t.Fatalf("agents (missing harness and label) = %+v", found)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
-	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
-		t.Fatalf("agents = %+v", check(setup, "Agents"))
-	}
-	f.server.factory.Pipelines["ios"] = factory.Pipeline{Name: "ios", RunsOn: []string{"macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}}
-	setup = f.getSetup(t, false)
-	if agents := check(setup, "Agents"); agents.Ok || !strings.Contains(agents.Detail, "ios needs label macos") || !strings.Contains(agents.Fix, "runner.yaml") || !strings.Contains(agents.Fix, "runs_on") || strings.Contains(agents.Fix, "harness") {
-		t.Fatalf("agents (missing label only) = %+v", agents)
-	}
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
-	setup = f.getSetup(t, false)
-	if agents := check(setup, "Agents"); agents.Ok || !strings.Contains(agents.Fix, "harness") || !strings.Contains(agents.Fix, "runner.yaml") || !strings.Contains(agents.Fix, "runs_on") {
-		t.Fatalf("agents (missing harness and label) = %+v", agents)
-	}
-	if err := f.fleet.RecordRunner(t.Context(), "mac-mini", runnerv1.Hello{Harnesses: []string{"steps", "agy", "claude"}, Labels: []string{"macos"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
-	if setup := f.getSetup(t, false); !check(setup, "Agents").Ok {
-		t.Fatalf("agents = %+v", check(setup, "Agents"))
+	mac := laptop("agy", "claude")
+	mac.Labels = []string{"macos"}
+	isOnline(t, p.NewRunner(t, "mac-mini"), mac)
+	if found := check(getSetup(t, p, false), "Agents"); !found.Ok {
+		t.Fatalf("agents = %+v", found)
 	}
 }
 
 func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
 	t.Setenv("GH_TOKEN", "ghp_testtoken")
-	f := newFixture(t)
-	f.connect(t)
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
-	setup := f.getSetup(t, false)
+	isOnline(t, p.NewRunner(t, "vm"), laptop())
+	setup := getSetup(t, p, false)
 	if !setup.Ready || check(setup, "Factory").Name != "" || len(setup.FactoryUpdates) != 0 {
 		t.Fatalf("setup = %+v", setup)
 	}
-	if updates := f.pipelines(t).FactoryUpdates; len(updates) != 0 {
+	pipelines := func() []*jidokav1.FactoryUpdate {
+		return planetest.Must(t, p.Operator.Pipelines.ListPipelines, &jidokav1.ListPipelinesRequest{}).FactoryUpdates
+	}
+	if updates := pipelines(); len(updates) != 0 {
 		t.Fatalf("unexpected factory updates in pipelines: %v", updates)
 	}
 
-	f.server.factory.Updates = []factory.FileUpdate{
+	outdated := planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
+	outdated.Updates = []factory.FileUpdate{
 		{Path: "agents/publish.md", Status: factory.FileEdited},
 		{Path: "scripts/publish.sh", Status: factory.FileOutdated},
 		{Path: "scripts/revise.sh", Status: factory.FileMissing},
 	}
-	setup = f.getSetup(t, false)
+	p = p.Beside(t, planetest.Options{Factory: outdated})
+	setup = getSetup(t, p, false)
 	factoryCheck := check(setup, "Factory")
 	if !setup.Ready || factoryCheck.Ok || factoryCheck.Required || !factoryCheck.Warning {
 		t.Fatalf("setup = %+v, factoryCheck = %+v", setup, factoryCheck)
@@ -265,27 +262,21 @@ func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
 	if !strings.Contains(factoryCheck.Fix, "jidoka factory upgrade") || !strings.Contains(factoryCheck.Fix, "jidoka reload") || strings.Contains(factoryCheck.Fix, "restart") {
 		t.Fatalf("fix = %q", factoryCheck.Fix)
 	}
-	if len(setup.FactoryUpdates) != 3 {
-		t.Fatalf("factory_updates = %+v", setup.FactoryUpdates)
-	}
-
 	want := []*jidokav1.FactoryUpdate{
 		{Path: "agents/publish.md", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
 		{Path: "scripts/publish.sh", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
 		{Path: "scripts/revise.sh", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 	}
-	requireProtos(t, want, f.pipelines(t).FactoryUpdates)
+	sameMessages(t, want, setup.FactoryUpdates)
+	sameMessages(t, want, pipelines())
 }
 
 func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
 	t.Setenv("GH_TOKEN", "ghp_testtoken")
-	f := newFixture(t)
-	f.connect(t)
-	if err := f.fleet.RecordRunner(t.Context(), "vm", runnerv1.Hello{Harnesses: []string{"steps"}, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
+	isOnline(t, p.NewRunner(t, "vm"), laptop())
 
-	setup := f.getSetup(t, false)
+	setup := getSetup(t, p, false)
 	if !setup.Ready {
 		t.Fatalf("setup = %+v", setup)
 	}
@@ -298,313 +289,141 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 		t.Fatalf("github issues off check = %+v", ghIssues)
 	}
 
-	f.server.config.GitHub.Repositories = []string{"owner/repo"}
-	f.server.config.GitHubIssues = &config.GitHubIssues{}
-	f.server.githubIssues = &sources.Poller{}
-	setup = f.getSetup(t, false)
-	ghIssues = check(setup, "GitHub Issues")
-	if !ghIssues.Ok || ghIssues.Required || !strings.Contains(ghIssues.Detail, `"jidoka"`) || !strings.Contains(ghIssues.Detail, "1 watched repository") {
-		t.Fatalf("github issues on (1 repo) = %+v", ghIssues)
-	}
-
-	f.server.config.GitHub.Repositories = []string{"owner/repo", "owner/docs"}
-	f.server.config.GitHubIssues = &config.GitHubIssues{
-		Label:        "agent-work",
-		Repositories: []string{"owner/repo", "owner/docs"},
-	}
-	setup = f.getSetup(t, false)
-	ghIssues = check(setup, "GitHub Issues")
-	if !ghIssues.Ok || ghIssues.Required || !strings.Contains(ghIssues.Detail, `"agent-work"`) || !strings.Contains(ghIssues.Detail, "2 watched repositories") {
-		t.Fatalf("github issues on (2 repos) = %+v", ghIssues)
-	}
-}
-
-type testClock struct {
-	mu  sync.Mutex
-	now time.Time
-}
-
-func newTestClock() *testClock {
-	return &testClock{now: time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)}
-}
-
-func (c *testClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *testClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
-}
-
-type countingApp struct {
-	mu             sync.Mutex
-	broken         bool
-	installed      map[string]bool
-	identityCalls  int
-	installedCalls map[string]int
-	onInstalled    func(ctx context.Context, repository string)
-}
-
-func newCountingApp(installed ...string) *countingApp {
-	repos := make(map[string]bool, len(installed))
-	for _, repo := range installed {
-		repos[strings.ToLower(repo)] = true
-	}
-	return &countingApp{
-		installed:      repos,
-		installedCalls: map[string]int{},
-	}
-}
-
-func (a *countingApp) Identity(context.Context) (githubapp.Identity, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.identityCalls++
-	if a.broken {
-		return githubapp.Identity{}, errors.New("GitHub replied 401: bad JWT")
-	}
-	return githubapp.Identity{Slug: "jidokaagent", Name: "jidokaagent[bot]"}, nil
-}
-
-func (a *countingApp) Installed(ctx context.Context, repository string) error {
-	a.mu.Lock()
-	hook := a.onInstalled
-	a.mu.Unlock()
-	if hook != nil {
-		hook(ctx, repository)
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	key := strings.ToLower(repository)
-	a.installedCalls[key]++
-	if a.installed[key] {
-		return nil
-	}
-	return errors.New("the GitHub App is not installed on " + repository)
-}
-
-func (a *countingApp) setBroken(broken bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.broken = broken
-}
-
-func (a *countingApp) setInstalled(repository string, ok bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.installed[strings.ToLower(repository)] = ok
-}
-
-func (a *countingApp) counts() (int, map[string]int) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	copied := make(map[string]int, len(a.installedCalls))
-	for k, v := range a.installedCalls {
-		copied[k] = v
-	}
-	return a.identityCalls, copied
-}
-
-func parallelBarrier(n int, timeout time.Duration) (func(ctx context.Context, _ string), func() bool) {
-	var mu sync.Mutex
-	arrived := 0
-	allArrived := make(chan struct{})
-	timedOut := false
-	hook := func(ctx context.Context, _ string) {
-		mu.Lock()
-		arrived++
-		if arrived == n {
-			close(allArrived)
-		}
-		mu.Unlock()
-		select {
-		case <-allArrived:
-		case <-time.After(timeout):
-			mu.Lock()
-			timedOut = true
-			mu.Unlock()
-		case <-ctx.Done():
+	for _, test := range []struct {
+		repositories []string
+		issues       config.GitHubIssues
+		label, count string
+	}{
+		{[]string{"owner/repo"}, config.GitHubIssues{}, `"jidoka"`, "1 watched repository"},
+		{[]string{"owner/repo", "owner/docs"}, config.GitHubIssues{Label: "agent-work", Repositories: []string{"owner/repo", "owner/docs"}}, `"agent-work"`, "2 watched repositories"},
+	} {
+		watching := p.Beside(t, planetest.Options{Config: func(settings *config.Config) {
+			settings.GitHub.Repositories, settings.GitHubIssues = test.repositories, &test.issues
+		}})
+		ghIssues := check(getSetup(t, watching, false), "GitHub Issues")
+		if !ghIssues.Ok || ghIssues.Required || !strings.Contains(ghIssues.Detail, test.label) || !strings.Contains(ghIssues.Detail, test.count) {
+			t.Fatalf("github issues on %v = %+v", test.repositories, ghIssues)
 		}
 	}
-	ok := func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return arrived == n && !timedOut
+}
+
+func TestSetupSaysWhetherJobsAreTraced(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	if got := check(getSetup(t, p, false), "OpenTelemetry"); got.Ok || got.Required || got.Warning || !strings.Contains(got.Fix, "telemetry.otlp_endpoint") || !strings.HasSuffix(got.Link, "/docs/monitoring/#turn-on-job-traces") {
+		t.Errorf("with no endpoint, the check = %+v", got)
 	}
-	return hook, ok
+	traced := p.Beside(t, planetest.Options{Config: func(settings *config.Config) { settings.Telemetry.OTLPEndpoint = "http://127.0.0.1:4318" }})
+	if got := check(getSetup(t, traced, false), "OpenTelemetry"); !got.Ok || got.Fix != "" {
+		t.Errorf("with an endpoint, the check = %+v", got)
+	}
 }
 
 func TestSetupChecksInstallationsInParallel(t *testing.T) {
-	f := newFixture(t)
 	repos := []string{"owner/one", "owner/two", "owner/three"}
-	f.server.intake.Repositories = repos
-	app := newCountingApp("owner/one", "owner/three")
-	hook, allConcurrent := parallelBarrier(len(repos), 2*time.Second)
-	app.onInstalled = hook
-	f.server.app = app
-
-	setup := f.getSetup(t, false)
-	if !allConcurrent() {
-		t.Fatal("app.Installed was not called concurrently across projects")
+	p, github := startWithApp(t, []string{"owner/one", "owner/three"}, repos)
+	met := github.Meet(len(repos))
+	setup := getSetup(t, p, false)
+	if !met() {
+		t.Fatal("Jidoka did not look at the installations at the same time")
 	}
 	if len(setup.Projects) != 3 {
 		t.Fatalf("projects = %+v", setup.Projects)
 	}
-	if setup.Projects[0].Repository != "owner/one" || setup.Projects[0].Problem != "" {
-		t.Fatalf("project 0 = %+v", setup.Projects[0])
-	}
-	if setup.Projects[1].Repository != "owner/two" || !strings.Contains(setup.Projects[1].Problem, "not installed") {
-		t.Fatalf("project 1 = %+v", setup.Projects[1])
-	}
-	if setup.Projects[2].Repository != "owner/three" || setup.Projects[2].Problem != "" {
-		t.Fatalf("project 2 = %+v", setup.Projects[2])
+	for index, repository := range repos {
+		project := setup.Projects[index]
+		if missing := strings.Contains(project.Problem, "not installed"); project.Repository != repository || missing != (repository == "owner/two") || (!missing && project.Problem != "") {
+			t.Fatalf("project %d = %+v", index, project)
+		}
 	}
 }
 
 func TestSetupCachesIdentityAndInstallationsUntilTTLAndRefresh(t *testing.T) {
-	f := newFixture(t)
-	clock := newTestClock()
-	f.server.now = clock.Now
-	f.server.intake.Repositories = []string{"owner/ok", "owner/missing"}
-	app := newCountingApp("owner/ok")
-	f.server.app = app
-
-	setup := f.getSetup(t, false)
-	if !check(setup, "GitHub").Ok || setup.Projects[0].Problem != "" || setup.Projects[1].Problem == "" {
-		t.Fatalf("setup = %+v", setup)
-	}
-	idCalls, repoCalls := app.counts()
-	if idCalls != 1 || repoCalls["owner/ok"] != 1 || repoCalls["owner/missing"] != 1 {
-		t.Fatalf("after first request: id=%d repos=%v", idCalls, repoCalls)
-	}
-
-	clock.Advance(githubCacheTTL / 2)
-	setup = f.getSetup(t, false)
-	if setup.Projects[0].Problem != "" || setup.Projects[1].Problem == "" {
-		t.Fatalf("within TTL setup = %+v", setup)
-	}
-	idCalls, repoCalls = app.counts()
-	if idCalls != 1 || repoCalls["owner/ok"] != 1 || repoCalls["owner/missing"] != 2 {
-		t.Fatalf("within TTL: id=%d repos=%v", idCalls, repoCalls)
-	}
-
-	app.setInstalled("owner/missing", true)
-	setup = f.getSetup(t, false)
-	if setup.Projects[1].Problem != "" {
-		t.Fatalf("expected immediate recovery: %+v", setup.Projects[1])
-	}
-	idCalls, repoCalls = app.counts()
-	if idCalls != 1 || repoCalls["owner/ok"] != 1 || repoCalls["owner/missing"] != 3 {
-		t.Fatalf("after recovery: id=%d repos=%v", idCalls, repoCalls)
-	}
-
-	f.getSetup(t, false)
-	idCalls, repoCalls = app.counts()
-	if idCalls != 1 || repoCalls["owner/ok"] != 1 || repoCalls["owner/missing"] != 3 {
-		t.Fatalf("cached second check: id=%d repos=%v", idCalls, repoCalls)
-	}
-
-	f.getSetup(t, true)
-	idCalls, repoCalls = app.counts()
-	if idCalls != 2 || repoCalls["owner/ok"] != 2 || repoCalls["owner/missing"] != 4 {
-		t.Fatalf("after refresh: id=%d repos=%v", idCalls, repoCalls)
-	}
-
-	clock.Advance(githubCacheTTL)
-	f.getSetup(t, false)
-	idCalls, repoCalls = app.counts()
-	if idCalls != 3 || repoCalls["owner/ok"] != 3 || repoCalls["owner/missing"] != 5 {
-		t.Fatalf("after TTL expiry: id=%d repos=%v", idCalls, repoCalls)
-	}
-
-	app.setBroken(true)
-	setup = f.getSetup(t, true)
-	if check(setup, "GitHub").Ok {
+	clock, github := planetest.NewClock(time.Now().UTC()), planetest.NewGitHubAPI(t)
+	p := planetest.Start(t, planetest.Options{Clock: clock, GitHubAPI: github, Config: withApp(github.App(t, "owner/ok"), "owner/ok", "owner/missing")})
+	github.RefuseApp("bad JWT")
+	if setup := getSetup(t, p, true); check(setup, "GitHub").Ok {
 		t.Fatalf("expected broken GitHub check: %+v", setup)
 	}
-	app.setBroken(false)
-	setup = f.getSetup(t, false)
-	if !check(setup, "GitHub").Ok {
-		t.Fatalf("expected immediate recovery from identity error: %+v", setup)
+	github.RefuseApp("")
+	ok, missing := github.Looks("owner/ok"), github.Looks("owner/missing")
+
+	for _, step := range []struct {
+		name          string
+		before        func()
+		refresh       bool
+		ok, missing   int
+		missingIsGone bool
+	}{
+		{"at once after a refusal", func() {}, false, 0, 1, false},
+		{"within the time of an answer", func() { clock.Advance(githubAnswerLasts / 2) }, false, 0, 2, false},
+		{"at once after an install", func() { github.Install("owner/missing", true) }, false, 0, 3, true},
+		{"again", func() {}, false, 0, 3, true},
+		{"after a refresh", func() {}, true, 1, 4, true},
+		{"after the time of an answer", func() { clock.Advance(githubAnswerLasts) }, false, 2, 5, true},
+	} {
+		step.before()
+		setup := getSetup(t, p, step.refresh)
+		if !check(setup, "GitHub").Ok || setup.Projects[0].Problem != "" || (setup.Projects[1].Problem == "") != step.missingIsGone {
+			t.Fatalf("%s: setup = %+v", step.name, setup)
+		}
+		if got, same := looks(github, map[string]int{"owner/ok": ok + step.ok, "owner/missing": missing + step.missing}); !same {
+			t.Fatalf("%s: looks = %v, want %d and %d more than %d and %d", step.name, got, step.ok, step.missing, ok, missing)
+		}
 	}
 }
 
 func TestProjectAddAndRemoveInvalidateGitHubCache(t *testing.T) {
-	f := newFixture(t)
-	clock := newTestClock()
-	f.server.now = clock.Now
-	f.server.intake.Repositories = []string{"owner/keep"}
-	app := newCountingApp("owner/keep", "owner/temp")
-	f.server.app = app
-
-	f.getSetup(t, false)
-	_, repoCalls := app.counts()
-	if repoCalls["owner/keep"] != 1 {
-		t.Fatalf("repos = %v", repoCalls)
+	clock, github := planetest.NewClock(time.Now().UTC()), planetest.NewGitHubAPI(t)
+	p := planetest.Start(t, planetest.Options{Clock: clock, GitHubAPI: github, Config: withApp(github.App(t, "owner/keep", "owner/temp"), "owner/keep")})
+	looked := func(when string, want map[string]int) {
+		t.Helper()
+		if got, same := looks(github, want); !same {
+			t.Fatalf("%s: looks = %v, want %v", when, got, want)
+		}
 	}
 
-	if setup, err := f.addProject(t, "owner/temp"); err != nil || len(setup.Projects) != 2 {
+	getSetup(t, p, false)
+	looked("at first", map[string]int{"owner/keep": 1})
+	if setup, err := add(t, p, "owner/temp"); err != nil || len(setup.Projects) != 2 {
 		t.Fatalf("add: setup = %v, err = %v", setup, err)
 	}
-	_, repoCalls = app.counts()
-	if repoCalls["owner/keep"] != 1 || repoCalls["owner/temp"] != 1 {
-		t.Fatalf("after add: repos = %v", repoCalls)
-	}
-
-	if setup, err := f.removeProject(t, "owner/temp"); err != nil || len(setup.Projects) != 1 {
+	looked("after add", map[string]int{"owner/keep": 1, "owner/temp": 1})
+	if setup, err := remove(t, p, "owner/temp"); err != nil || len(setup.Projects) != 1 {
 		t.Fatalf("remove: setup = %v, err = %v", setup, err)
 	}
-	_, repoCalls = app.counts()
-	if repoCalls["owner/keep"] != 1 {
-		t.Fatalf("after remove: repos = %v", repoCalls)
-	}
+	looked("after remove", map[string]int{"owner/keep": 1})
 
-	app.setInstalled("owner/temp", false)
-	if _, err := f.addProject(t, "owner/temp"); codeOf(err) != connect.CodeInvalidArgument {
+	github.Install("owner/temp", false)
+	if _, err := add(t, p, "owner/temp"); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("re-add uninstalled repo: err = %v, want invalid_argument", err)
 	}
-	_, repoCalls = app.counts()
-	if repoCalls["owner/temp"] != 2 {
-		t.Fatalf("expected live check on re-add: repos = %v", repoCalls)
-	}
+	looked("a live look on re-add", map[string]int{"owner/temp": 2})
 
-	app.setInstalled("owner/temp", true)
-	if setup, err := f.addProject(t, "owner/temp"); err != nil || len(setup.Projects) != 2 {
+	github.Install("owner/temp", true)
+	if setup, err := add(t, p, "owner/temp"); err != nil || len(setup.Projects) != 2 {
 		t.Fatalf("re-add: setup = %v, err = %v", setup, err)
 	}
-	f.getSetup(t, false)
-	_, repoCalls = app.counts()
-	if repoCalls["owner/temp"] != 3 {
-		t.Fatalf("expected cached hit after re-add: repos = %v", repoCalls)
-	}
+	getSetup(t, p, false)
+	looked("a cached answer after re-add", map[string]int{"owner/temp": 3})
 }
 
 func TestSetupAndSettingsCacheRaceFree(t *testing.T) {
-	f := newFixture(t)
-	clock := newTestClock()
-	f.server.now = clock.Now
-	f.server.intake.Repositories = []string{"owner/one", "owner/two"}
-	f.server.app = newCountingApp("owner/one", "owner/two", "owner/extra")
-
-	ctx := t.Context()
+	p, _ := startWithApp(t, []string{"owner/one", "owner/two", "owner/extra"}, []string{"owner/one", "owner/two"})
+	ctx, setup := t.Context(), p.Operator.Setup
 	var wait sync.WaitGroup
 	for i := range 8 {
 		wait.Go(func() {
 			for j := range 5 {
 				switch (i + j) % 4 {
 				case 0:
-					_, _ = f.setupClient().GetSetup(ctx, withToken(connect.NewRequest(&jidokav1.GetSetupRequest{}), f.token))
+					_, _ = setup.GetSetup(ctx, connect.NewRequest(&jidokav1.GetSetupRequest{}))
 				case 1:
-					_, _ = f.setupClient().GetSetup(ctx, withToken(connect.NewRequest(&jidokav1.GetSetupRequest{Refresh: true}), f.token))
+					_, _ = setup.GetSetup(ctx, connect.NewRequest(&jidokav1.GetSetupRequest{Refresh: true}))
 				case 2:
-					_, _ = f.setupClient().GetGitHubSettings(ctx, withToken(connect.NewRequest(&jidokav1.GetGitHubSettingsRequest{}), f.token))
+					_, _ = setup.GetGitHubSettings(ctx, connect.NewRequest(&jidokav1.GetGitHubSettingsRequest{}))
 				case 3:
-					_, _ = f.setupClient().AddProject(ctx, withToken(connect.NewRequest(&jidokav1.AddProjectRequest{Repository: "owner/extra"}), f.token))
-					_, _ = f.setupClient().RemoveProject(ctx, withToken(connect.NewRequest(&jidokav1.RemoveProjectRequest{Repository: "owner/extra"}), f.token))
+					_, _ = setup.AddProject(ctx, connect.NewRequest(&jidokav1.AddProjectRequest{Repository: "owner/extra"}))
+					_, _ = setup.RemoveProject(ctx, connect.NewRequest(&jidokav1.RemoveProjectRequest{Repository: "owner/extra"}))
 				}
 			}
 		})
