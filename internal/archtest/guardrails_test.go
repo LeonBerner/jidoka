@@ -64,6 +64,19 @@ func TestCheckDocsTests(t *testing.T) {
 	}
 }
 
+func TestNoDocHasTheNameOfAnInstructionFile(t *testing.T) {
+	for _, problem := range checkDocNames(trackedFiles(t)) {
+		t.Error(problem)
+	}
+}
+
+func TestCheckDocNames(t *testing.T) {
+	problems := checkDocNames(map[string][]byte{"docs/agents.md": nil, "docs/Claude.md": nil, "AGENTS.md": nil, "site/AGENTS.md": nil, "docs/agents-and-skills.md": nil})
+	if len(problems) != 2 || !strings.HasPrefix(problems[0], "docs/Claude.md is named") || !strings.HasPrefix(problems[1], "docs/agents.md is named") {
+		t.Errorf("problems = %q, want one for docs/Claude.md and one for docs/agents.md", problems)
+	}
+}
+
 func lines(n int) []byte { return []byte(strings.Repeat("x\n", n)) }
 
 func TestCheckFileSizes(t *testing.T) {

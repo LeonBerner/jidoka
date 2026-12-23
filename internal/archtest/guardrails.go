@@ -177,6 +177,33 @@ func checkDocsTests(files map[string][]byte, list []byte) []string {
 	return problems
 }
 
+// instructionFile matches the names that coding agents load as instructions.
+// Some file systems ignore case, so a doc must not take one in another case.
+var instructionFile = regexp.MustCompile(`(?i)^(agents|claude)\.md$`)
+
+func checkDocNames(files map[string][]byte) []string {
+	var problems []string
+	for _, file := range sortedKeys(files) {
+		if name := path.Base(file); instructionFile.MatchString(name) && name != "AGENTS.md" && name != "CLAUDE.md" {
+			problems = append(problems, fmt.Sprintf("%s is named like an agent's instruction file: agents load it as instructions where case does not count. Rename it", file))
+		}
+	}
+	return problems
+}
+
+func skipped(file string) bool {
+	segments := strings.Split(file, "/")
+	for i, segment := range segments {
+		switch {
+		case segment == ".git", segment == "node_modules", segment == "dist":
+			return true
+		case segment == "src" && i+1 < len(segments) && segments[i+1] == "gen":
+			return true
+		}
+	}
+	return false
+}
+
 func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for key := range m {

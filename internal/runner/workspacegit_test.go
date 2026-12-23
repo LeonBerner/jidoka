@@ -232,6 +232,7 @@ var stepSideGit = []string{
 	"internal/forge/forgejo/step.go",       // jidoka forge clone, run by a step
 	"internal/fakeforgejo/fakeforgejo.go",  // a test server's own bare repositories
 	"internal/forge/forgetest/contract.go", // the Forge contract's own test repositories
+	"internal/tools/prose/main.go",         // a check that a developer or CI runs on this repository
 }
 
 func TestOnlyWorkspaceGitRunsGit(t *testing.T) {

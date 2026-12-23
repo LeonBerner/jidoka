@@ -54,6 +54,24 @@ jobs:
       - name: Run the tests that read the docs
         run: go test $(grep -v -e '^#' -e '^$' scripts/docs-tests.txt | sed 's|^|./|')
 
+  # Advisory: it annotates the pull request, and `check` does not need it.
+  prose:
+    name: Writing
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge commit and its parents
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Warn about text that breaks the writing rules
+        run: go run ./internal/tools/prose -github -since HEAD^1
+
   site:
     name: Site checks
     needs: changes

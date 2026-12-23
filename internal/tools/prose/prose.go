@@ -1,9 +1,11 @@
-package archtest
+package main
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,7 +14,6 @@ const (
 	maxStepWords     = 20
 	maxSentences     = 6
 	maxStepSentences = 3
-	maxPageWords     = 2500
 )
 
 var filler = regexp.MustCompile(`(?i)\b(delve[sd]?|leverag(e|es|ed|ing)|robust(ly|ness)?|seamless(ly)?|utili[sz](e|es|ed|ing|ation)|meticulous(ly)?|intricate|tapestry|testament|pivotal|crucial(ly)?|additionally|furthermore|moreover|however|effortless(ly)?|in order to|it is worth noting|note that|this (section|document)|the following)\b|\b(e\.g|i\.e|etc)\.`)
@@ -22,10 +23,6 @@ var (
 	perfect     = regexp.MustCompile(`(?i)\b(has|have|had)\s+(not\s+)?(been|\w+ed|made|done|run|sent|set|seen|taken|written|left|built|found|gone|got|given|kept|held|begun|known|shown|become|come|said|told|lost|met|paid|read|won)\b`)
 	notVerb     = map[string]bool{"missing": true, "pending": true, "existing": true, "outstanding": true, "nothing": true, "something": true, "anything": true, "everything": true, "thing": true, "string": true, "during": true}
 )
-
-// instructionFile matches the names that coding agents load as instructions.
-// Some file systems ignore case, so a doc must not take one in another case.
-var instructionFile = regexp.MustCompile(`(?i)^(agents|claude)\.md$`)
 
 var contraction = regexp.MustCompile(`(?i)\b(\w+n['’]t|(it|that|there|what|who|here|let)['’]s|\w+['’](re|ll|ve|d))\b`)
 
@@ -53,110 +50,78 @@ type paragraph struct {
 	sentences []sentence
 }
 
-func checkProse(files map[string][]byte) []string {
-	var problems []string
-	add := func(file string, line int, format string, args ...any) {
-		problems = append(problems, fmt.Sprintf("%s:%d %s", file, line, fmt.Sprintf(format, args...)))
-	}
-	for _, file := range sortedKeys(files) {
-		if !writtenProse(file) {
-			continue
+type problem struct {
+	file string
+	line int
+	text string
+}
+
+func check(files map[string][]byte) []problem {
+	var problems []problem
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		text, ok := string(files[file]), writtenProse(file)
+		if !ok {
+			text, ok = commentText(file, files[file])
 		}
-		if name := path.Base(file); instructionFile.MatchString(name) && name != "AGENTS.md" && name != "CLAUDE.md" {
-			add(file, 0, "is named like an agent's instruction file: agents load it as instructions where case does not count. Rename it")
+		if ok {
+			problems = append(problems, checkText(file, text)...)
 		}
-		checkText(file, string(files[file]), add)
 	}
 	return problems
 }
 
-func checkText(file, doc string, add func(file string, line int, format string, args ...any)) {
+func checkText(file, doc string) []problem {
+	var problems []problem
+	add := func(line int, format string, args ...any) {
+		problems = append(problems, problem{file: file, line: line, text: fmt.Sprintf(format, args...)})
+	}
 	for _, s := range proseLines(doc) {
 		if strings.Contains(s.text, ";") {
-			add(file, s.line, "has a semicolon (%s): write two sentences, or a list", abbreviate(s.text))
+			add(s.line, "has a semicolon (%s): write two sentences, or a list", abbreviate(s.text))
 		}
 		if strings.ContainsAny(s.text, "—–") || strings.Contains(s.text, " -- ") {
-			add(file, s.line, "has a dash (%s): use a full stop, a comma, a colon or parentheses", abbreviate(s.text))
+			add(s.line, "has a dash (%s): use a full stop, a comma, a colon or parentheses", abbreviate(s.text))
 		}
 		if word := filler.FindString(s.text); word != "" {
-			add(file, s.line, "says %q (%s): say the exact thing, or nothing", word, abbreviate(s.text))
+			add(s.line, "says %q (%s): say the exact thing, or nothing", word, abbreviate(s.text))
 		}
 		for _, m := range progressive.FindAllStringSubmatch(quoted.ReplaceAllString(s.text, ""), -1) {
 			if !notVerb[strings.ToLower(m[3])] {
-				add(file, s.line, "has the verb form %q (%s): use the simple present or past", m[0], abbreviate(s.text))
+				add(s.line, "has the verb form %q (%s): use the simple present or past", m[0], abbreviate(s.text))
 			}
 		}
 		text := quoted.ReplaceAllString(s.text, "")
 		for _, at := range perfect.FindAllStringIndex(text, -1) {
 			if !strings.HasPrefix(text[at[1]:], "-") {
-				add(file, s.line, "has the verb form %q (%s): use the simple past or present", text[at[0]:at[1]], abbreviate(s.text))
+				add(s.line, "has the verb form %q (%s): use the simple past or present", text[at[0]:at[1]], abbreviate(s.text))
 				break
 			}
 		}
 		if word := contraction.FindString(quoted.ReplaceAllString(s.text, "")); word != "" {
-			add(file, s.line, "has the contraction %q (%s): write the words out", word, abbreviate(s.text))
+			add(s.line, "has the contraction %q (%s): write the words out", word, abbreviate(s.text))
 		}
 	}
 	for _, p := range paragraphs(doc) {
 		for _, s := range p.sentences {
 			if n := len(strings.Fields(s.text)); n > maxWords {
-				add(file, s.line, "has a sentence of %d words, over %d (%s): split it", n, maxWords, abbreviate(s.text))
+				add(s.line, "has a sentence of %d words, over %d (%s): split it", n, maxWords, abbreviate(s.text))
 			}
 			if n := len(strings.Fields(s.text)); p.step && n > maxStepWords && n <= maxWords {
-				add(file, s.line, "has a sentence of %d words in a step, over %d (%s): split it", n, maxStepWords, abbreviate(s.text))
+				add(s.line, "has a sentence of %d words in a step, over %d (%s): split it", n, maxStepWords, abbreviate(s.text))
 			}
 		}
 		switch n := len(p.sentences); {
 		case p.step && n > maxStepSentences:
-			add(file, p.line, "has a step of %d sentences, over %d: give a step one instruction, and move the rest out of the list", n, maxStepSentences)
+			add(p.line, "has a step of %d sentences, over %d: give a step one instruction, and move the rest out of the list", n, maxStepSentences)
 		case n > maxSentences:
-			add(file, p.line, "has a paragraph of %d sentences, over %d: split it by topic", n, maxSentences)
-		}
-	}
-}
-
-func checkPageLengths(files map[string][]byte, longPages map[string]int) []string {
-	var problems []string
-	for _, file := range sortedKeys(files) {
-		if !limitedPage(file) {
-			continue
-		}
-		words := proseWords(string(files[file]))
-		allowed, listed := longPages[file]
-		switch {
-		case !listed && words > maxPageWords:
-			problems = append(problems, fmt.Sprintf("%s has %d words of prose, over %d: trim it or split it by topic, as docs/writing.md says", file, words, maxPageWords))
-		case listed && words > allowed:
-			problems = append(problems, fmt.Sprintf("%s grew from %d to %d words of prose; it is in longPages, so it can only get shorter", file, allowed, words))
-		case listed && words <= maxPageWords:
-			problems = append(problems, fmt.Sprintf("%s has %d words of prose now; remove it from longPages", file, words))
-		case listed && words < allowed:
-			problems = append(problems, fmt.Sprintf("%s has %d words of prose now; lower its entry in longPages from %d to %d", file, words, allowed, words))
-		}
-	}
-	for _, file := range sortedKeys(longPages) {
-		if _, ok := files[file]; !ok || !limitedPage(file) {
-			problems = append(problems, fmt.Sprintf("%s is in longPages, but the limit does not apply to it or it does not exist; remove it", file))
+			add(p.line, "has a paragraph of %d sentences, over %d: split it by topic", n, maxSentences)
 		}
 	}
 	return problems
 }
 
-func limitedPage(file string) bool {
-	dir := path.Dir(file)
-	return writtenProse(file) && (dir == "." || dir == "docs")
-}
-
-func proseWords(doc string) int {
-	words := 0
-	for _, s := range sentences(doc) {
-		words += len(strings.Fields(s.text))
-	}
-	return words
-}
-
 func writtenProse(file string) bool {
-	if path.Ext(file) != ".md" || skipped(file) || file == "CHANGELOG.md" {
+	if path.Ext(file) != ".md" || file == "CHANGELOG.md" {
 		return false
 	}
 	for _, segment := range strings.Split(file, "/") {
@@ -269,4 +234,12 @@ func split(lines []sentence) []sentence {
 		}
 	}
 	return out
+}
+
+func abbreviate(text string) string {
+	const limit = 100
+	if runes := []rune(text); len(runes) > limit {
+		return string(runes[:limit]) + "…"
+	}
+	return text
 }

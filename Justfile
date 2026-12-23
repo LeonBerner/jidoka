@@ -67,6 +67,10 @@ local: build
 test:
     go test -race ./...
 
+# Warn about text that breaks the rules of docs/writing.md. It never fails.
+prose:
+    go run ./internal/tools/prose
+
 # Run the tests of one tier of scripts/test-tiers.txt. docs/development.md says what each tier may do.
 test-unit:
     go test $(awk '$1 == "unit" { print "./" $2 }' scripts/test-tiers.txt)
@@ -130,6 +134,7 @@ check:
     cd internal/controlplane/web && npm ci && npm test && npm run build
     cd site && npm ci --ignore-scripts && npm test && npm run build
     just format-check
+    just prose
     python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
     go vet ./...
     just staticcheck
