@@ -12,6 +12,7 @@ const (
 	maxStepWords     = 20
 	maxSentences     = 6
 	maxStepSentences = 3
+	maxPageWords     = 2500
 )
 
 var filler = regexp.MustCompile(`(?i)\b(delve[sd]?|leverag(e|es|ed|ing)|robust(ly|ness)?|seamless(ly)?|utili[sz](e|es|ed|ing|ation)|meticulous(ly)?|intricate|tapestry|testament|pivotal|crucial(ly)?|additionally|furthermore|moreover|however|effortless(ly)?|in order to|it is worth noting|note that|this (section|document)|the following)\b|\b(e\.g|i\.e|etc)\.`)
@@ -112,6 +113,46 @@ func checkText(file, doc string, add func(file string, line int, format string, 
 			add(file, p.line, "has a paragraph of %d sentences, over %d: split it by topic", n, maxSentences)
 		}
 	}
+}
+
+func checkPageLengths(files map[string][]byte, longPages map[string]int) []string {
+	var problems []string
+	for _, file := range sortedKeys(files) {
+		if !limitedPage(file) {
+			continue
+		}
+		words := proseWords(string(files[file]))
+		allowed, listed := longPages[file]
+		switch {
+		case !listed && words > maxPageWords:
+			problems = append(problems, fmt.Sprintf("%s has %d words of prose, over %d: trim it or split it by topic, as docs/writing.md says", file, words, maxPageWords))
+		case listed && words > allowed:
+			problems = append(problems, fmt.Sprintf("%s grew from %d to %d words of prose; it is in longPages, so it can only get shorter", file, allowed, words))
+		case listed && words <= maxPageWords:
+			problems = append(problems, fmt.Sprintf("%s has %d words of prose now; remove it from longPages", file, words))
+		case listed && words < allowed:
+			problems = append(problems, fmt.Sprintf("%s has %d words of prose now; lower its entry in longPages from %d to %d", file, words, allowed, words))
+		}
+	}
+	for _, file := range sortedKeys(longPages) {
+		if _, ok := files[file]; !ok || !limitedPage(file) {
+			problems = append(problems, fmt.Sprintf("%s is in longPages, but the limit does not apply to it or it does not exist; remove it", file))
+		}
+	}
+	return problems
+}
+
+func limitedPage(file string) bool {
+	dir := path.Dir(file)
+	return writtenProse(file) && (dir == "." || dir == "docs")
+}
+
+func proseWords(doc string) int {
+	words := 0
+	for _, s := range sentences(doc) {
+		words += len(strings.Fields(s.text))
+	}
+	return words
 }
 
 func writtenProse(file string) bool {
