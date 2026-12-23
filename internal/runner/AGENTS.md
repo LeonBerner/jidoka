@@ -172,7 +172,8 @@ process and keeps the run's event log. Every runner kind uses it.
 - The runner reads the process table without a child process: `/proc` on Linux and the
   `kern.proc.all` sysctl on macOS. A signal to the runner's process group or cgroup therefore
   cannot stop the scan (`TestCleanupSurvivesSIGTERMToTheRunnersGroup`). The owner scan needs
-  `ps`, so it runs in a process group of its own, and once more when a signal stops it.
+  `ps`, so it runs in a process group of its own. A signal can still stop `ps` while it starts, so
+  the runner starts it again for up to 2 seconds.
 - When a scan fails, the runner still kills the step's group and all that the other scan found.
   The cleanup then reports the failed scan, and the run fails, not cancelled.
 - With `Workspace.Owners` set, the owner marker of a step is on disk before the step starts. A

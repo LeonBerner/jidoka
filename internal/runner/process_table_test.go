@@ -82,6 +82,21 @@ func TestCleanupSurvivesSIGTERMToTheRunnersGroup(t *testing.T) {
 	t.Fatalf("tool %d in a process group of its own survived", tool)
 }
 
+func TestTheOwnerScanRunsAgainWhenSignalsStopIt(t *testing.T) {
+	bin := t.TempDir()
+	tries := filepath.Join(bin, "tries")
+	script := "#!/bin/sh\necho try >> '" + tries + "'\nn=0\nwhile read -r _; do n=$((n+1)); done < '" + tries + "'\n" +
+		"[ $n -gt 7 ] || kill -TERM $$\necho '4242 tool " + ownerVariable + "=marker'\n"
+	if err := os.WriteFile(filepath.Join(bin, "ps"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	owned, err := ownedProcesses(nil, map[string]bool{"marker": true})
+	if err != nil || len(owned) != 1 || owned[0] != 4242 {
+		t.Fatalf("owned = %v, %v, want process 4242", owned, err)
+	}
+}
+
 // The helper plays three roles: the runner, a step, and a tool PTY of the step.
 // The tool leads a process group of its own.
 func TestTerminatedGroupHelper(t *testing.T) {
@@ -134,9 +149,14 @@ func runTerminatedGroup() int {
 			}
 		}
 	}()
+	reaped := make(chan struct{})
+	go func() {
+		_ = step.Wait()
+		close(reaped)
+	}()
 	err = terminateProcessTree(step.Process, processOwner{marker: marker})
 	close(done)
-	_ = step.Wait()
+	<-reaped
 	if err != nil {
 		os.Stderr.WriteString(err.Error() + "\n")
 		return 1
