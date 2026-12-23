@@ -52,8 +52,8 @@ that this repository's release workflow built a download, run:
 
 <!-- x-release-please-start-version -->
 ```sh
-gh attestation verify jidoka_0.8.1_linux_amd64.tar.gz --repo LeonBerner/jidoka
-gh attestation verify oci://ghcr.io/leonberner/jidoka:v0.8.1 --repo LeonBerner/jidoka
+gh attestation verify jidoka_0.9.0_linux_amd64.tar.gz --repo LeonBerner/jidoka
+gh attestation verify oci://ghcr.io/leonberner/jidoka:v0.9.0 --repo LeonBerner/jidoka
 ```
 <!-- x-release-please-end -->
 
@@ -64,7 +64,7 @@ Upgrade an install in place:
 <!-- x-release-please-start-version -->
 ```sh
 jidoka update                   # latest release
-jidoka update --version=v0.8.1  # a specific release
+jidoka update --version=v0.9.0  # a specific release
 ```
 <!-- x-release-please-end -->
 
