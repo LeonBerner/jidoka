@@ -9,6 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -117,6 +118,32 @@ func TestWhyALaterJobWillNotStart(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (f *fixture) twoRepos(t *testing.T) (dev string, open, secret *jidokav1.Job) {
+	t.Helper()
+	f.teamSessions(t)
+	fake := forgetest.New()
+	fake.SetPermission("owner/repo", "2", forge.PermissionRead)
+	f.server.forges = fake.Forges()
+	f.server.intake.Repositories = []string{"owner/repo", "owner/secret"}
+	user, err := f.identity.UserByAccount(t.Context(), identity.GitHubHost, "2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dev, err = f.identity.CreateScopedToken(t.Context(), "dev-laptop", identity.RoleOperator, identity.ScopeRun, identity.Maker{UserID: user.ID}); err != nil {
+		t.Fatal(err)
+	}
+	start := func(repo string) *jidokav1.Job {
+		request := promptJob("in " + repo)
+		request.Repository, request.Work = repo, &jidokav1.CreateJobRequest_Prompt{Prompt: "Do it"}
+		created, err := f.createJob(t, f.token, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return created.Job
+	}
+	return dev, start("owner/repo"), start("owner/secret")
 }
 
 func TestALinkedJobThePersonMayNotReadIsLeftOut(t *testing.T) {

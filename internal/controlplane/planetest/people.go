@@ -60,3 +60,38 @@ func (p *Plane) signIn(t testing.TB, user identity.User) *Person {
 	cookie := &http.Cookie{Name: SessionCookie, Value: secret}
 	return &Person{Client: p.WithSession(cookie), User: user, Cookie: cookie}
 }
+
+// SignIn signs a browser in with an operator token.
+func (p *Plane) SignIn(t testing.TB, token string) *Client {
+	t.Helper()
+	answer := p.Anyone().Post(t, "/api/jidoka.v1.IdentityService/SignIn", map[string]string{"token": token})
+	for _, cookie := range (&http.Response{Header: answer.Header}).Cookies() {
+		if cookie.Name == SessionCookie {
+			return p.WithSession(cookie)
+		}
+	}
+	t.Fatalf("sign in = %d: %s, want a session cookie", answer.Status, answer.Body)
+	return nil
+}
+
+// TokenOf gives a person an operator token with this scope, as a token of
+// their laptop.
+func (p *Plane) TokenOf(t testing.TB, person *Person, scope string) *Client {
+	t.Helper()
+	return p.token(t, person.User.GitHubLogin()+"-laptop", scope, identity.Maker{UserID: person.User.ID})
+}
+
+// HostToken gives an operator token with this scope, made on the host.
+func (p *Plane) HostToken(t testing.TB, name, scope string) *Client {
+	t.Helper()
+	return p.token(t, name, scope, identity.Maker{})
+}
+
+func (p *Plane) token(t testing.TB, name, scope string, maker identity.Maker) *Client {
+	t.Helper()
+	secret, err := p.Stores.Identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, scope, maker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.WithToken(secret)
+}
