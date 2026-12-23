@@ -48,7 +48,7 @@ func TestEachRoleServesItsOwnRoutes(t *testing.T) {
 		RoleFanout:    {health: true, watch: true},
 		RoleScheduler: {health: true},
 	} {
-		web := httptest.NewServer(server.handler(role))
+		web := httptest.NewServer(server.Handler(role))
 		client := jidokav1connect.NewJobServiceClient(web.Client(), web.URL+"/api")
 		found := func(err error) bool { return connect.CodeOf(err) != connect.CodeUnimplemented }
 		_, listErr := client.ListJobs(t.Context(), withToken(connect.NewRequest(&jidokav1.ListJobsRequest{}), token))

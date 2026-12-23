@@ -23,10 +23,6 @@ func (f *fixture) setupClient() jidokav1connect.SetupServiceClient {
 	return jidokav1connect.NewSetupServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
-func (f *fixture) insightsClient() jidokav1connect.InsightsServiceClient {
-	return jidokav1connect.NewInsightsServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
 func asSession[T any](request *connect.Request[T], cookie *http.Cookie) *connect.Request[T] {
 	request.Header().Set("Cookie", (&http.Cookie{Name: cookie.Name, Value: cookie.Value}).String())
 	return request
@@ -104,24 +100,6 @@ func (f *fixture) repositories(token string) ([]string, error) {
 func (f *fixture) createToken(t *testing.T, request *jidokav1.CreateTokenRequest) (*connect.Response[jidokav1.CreateTokenResponse], error) {
 	t.Helper()
 	return f.tokenClient().CreateToken(t.Context(), withToken(connect.NewRequest(request), f.token))
-}
-
-func (f *fixture) getStats(t *testing.T, request *jidokav1.GetStatsRequest) *jidokav1.GetStatsResponse {
-	t.Helper()
-	response, err := f.insightsClient().GetStats(t.Context(), withToken(connect.NewRequest(request), f.token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return response.Msg
-}
-
-func (f *fixture) getLedger(t *testing.T, token string, request *jidokav1.GetLedgerRequest) *jidokav1.GetLedgerResponse {
-	t.Helper()
-	response, err := f.insightsClient().GetLedger(t.Context(), withToken(connect.NewRequest(request), token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return response.Msg
 }
 
 const (

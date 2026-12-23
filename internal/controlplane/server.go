@@ -668,9 +668,8 @@ func newForges(app *githubapp.App, configured []config.Forge) forge.Forges {
 	return forges
 }
 
-func (s *Server) Handler() http.Handler { return s.handler(RoleAll) }
-
-func (s *Server) handler(role Role) http.Handler {
+// Handler answers what a process of this role answers.
+func (s *Server) Handler(role Role) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	if role != RoleScheduler {
@@ -759,7 +758,7 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 		onListening(listener.Addr())
 	}
 	httpServer := &http.Server{
-		Handler:           s.handler(role),
+		Handler:           s.Handler(role),
 		ReadHeaderTimeout: httpReadHeaderTimeout,
 		ReadTimeout:       httpReadTimeout,
 		WriteTimeout:      httpWriteTimeout,

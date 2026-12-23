@@ -60,7 +60,7 @@ func newFixtureWith(t *testing.T, stores Stores, cfg config.Config) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	web := httptest.NewUnstartedServer(server.Handler())
+	web := httptest.NewUnstartedServer(server.Handler(RoleAll))
 	web.Config.Protocols = serverProtocols()
 	web.Start()
 	t.Cleanup(web.Close)
@@ -317,7 +317,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	web := httptest.NewServer(server.Handler())
+	web := httptest.NewServer(server.Handler(RoleAll))
 	defer web.Close()
 	f := &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
 

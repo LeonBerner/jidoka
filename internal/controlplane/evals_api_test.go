@@ -1,112 +1,108 @@
-package controlplane
+package controlplane_test
 
 import (
-	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func (f *fixture) evalClient() jidokav1connect.EvalServiceClient {
-	return jidokav1connect.NewEvalServiceClient(f.http.Client(), f.http.URL+"/api")
+const legacyPipeline = "description: Legacy.\nsteps:\n  - name: legacy-step\n    run: echo legacy-run\n"
+
+func candidate(description string) map[string]string {
+	return map[string]string{"pipelines/default.yaml": "description: " + description + "\nsteps:\n  - name: work\n    run: candidate.sh\n"}
 }
 
-var candidateFiles = map[string]string{"pipelines/default.yaml": "description: The candidate.\nsteps:\n  - name: work\n    run: candidate.sh\n"}
-
-func (f *fixture) finishWithChange(t *testing.T, jobID, base string) {
+func startEval(t *testing.T, p *planetest.Plane, request *jidokav1.StartEvalRequest) (*jidokav1.StartEvalResponse, error) {
 	t.Helper()
-	advance(t, f.server.engine, jobID)
-	run, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || run == nil {
-		t.Fatalf("run = %+v, err = %v", run, err)
-	}
-	tokens := int64(700)
-	completion := runnerv1.Completion{
-		State:  string(runs.Succeeded),
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
-		Tokens: &tokens,
-		Change: &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 30, Deletions: 5},
-	}
-	f.mustComplete(t, f.token, run.RunID, completion)
+	return planetest.Call(t, p.Operator.Evals.StartEval, request)
+}
+
+func getEval(t *testing.T, by *planetest.Client, name string) (*jidokav1.GetEvalResponse, error) {
+	t.Helper()
+	return planetest.Call(t, by.Evals.GetEval, &jidokav1.GetEvalRequest{Eval: name})
+}
+
+func changesCode(t *testing.T, p *planetest.Plane, runner *planetest.Runner, key, pipeline, base string) string {
+	t.Helper()
+	request := planetest.NewJob(key)
+	request.Pipeline = pipeline
+	job := p.StartJob(t, request)
+	completion := planetest.Succeeded("Done.")
+	completion.Report.Outcome = runnerv1.OutcomeNoChange
+	completion.Tokens, completion.Change = new(int64(700)), &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 30, Deletions: 5}
+	runner.Complete(t, runner.Next(t).RunID, completion)
+	return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE).Job.Id
 }
 
 func TestAnEvalStartsReplaysAndReportsThem(t *testing.T) {
-	f := newFixture(t)
+	p := planetest.Start(t, planetest.Options{})
+	runner := p.NewRunner(t, "runner-1")
 	base := strings.Repeat("f", 40)
-	original := f.assign(t, "eval-original")
-	f.finishWithChange(t, original.ID, base)
+	original := changesCode(t, p, runner, "eval-original", "", base)
 
-	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}, Trials: 2}), f.token))
+	started, err := startEval(t, p, &jidokav1.StartEvalRequest{FactoryFiles: candidate("The candidate."), JobIds: []string{original}, Trials: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.Msg.Eval == "" || len(started.Msg.Jobs) != 2 || started.Msg.Jobs[0].OriginalJobId != original.ID || started.Msg.Jobs[0].Trial != 1 || started.Msg.Jobs[1].Trial != 2 {
-		t.Fatalf("started = %+v, want 2 trials of the job", started.Msg)
+	if started.Eval == "" || len(started.Jobs) != 2 || started.Jobs[0].OriginalJobId != original || started.Jobs[0].Trial != 1 || started.Jobs[1].Trial != 2 {
+		t.Fatalf("started = %+v, want 2 trials of the job", started)
 	}
-	replay, err := f.store.Job(t.Context(), started.Msg.Jobs[0].EvalJobId)
-	if err != nil || !replay.Eval || replay.BaseSHA != base {
-		t.Fatalf("eval job = %+v, err = %v", replay, err)
-	}
+	replay := started.Jobs[0].EvalJobId
 
-	report, err := f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: started.Msg.Eval}), f.token))
-	if err != nil || len(report.Msg.Rows) != 2 || report.Msg.Rows[1].Trial != 2 {
+	report, err := getEval(t, p.Operator, started.Eval)
+	if err != nil || len(report.Rows) != 2 || report.Rows[1].Trial != 2 {
 		t.Fatalf("report = %+v, err = %v, want a row for each trial", report, err)
 	}
-	if got := report.Msg.Eval; got.GetName() != started.Msg.Eval || got.GetJobs() != 2 || got.GetEnded() != 0 || got.GetLive().GetJobs() != 0 || got.GetCandidate().GetJobs() != 0 {
+	if got := report.Eval; got.GetName() != started.Eval || got.GetJobs() != 2 || got.GetEnded() != 0 || got.GetLive().GetJobs() != 0 || got.GetCandidate().GetJobs() != 0 {
 		t.Fatalf("eval = %+v, want two eval jobs, still queued, so no totals yet", got)
 	}
-	row := report.Msg.Rows[0]
+	row := report.Rows[0]
 	if row.Trial != 1 {
 		t.Fatalf("the first row is trial %d, want 1", row.Trial)
 	}
-	if got := row.Original; got.JobId != original.ID || got.State != jidokav1.JobState_JOB_STATE_DONE || got.Tokens != 700 || got.RunTime == nil ||
+	if got := row.Original; got.JobId != original || got.State != jidokav1.JobState_JOB_STATE_DONE || got.Tokens != 700 || got.RunTime == nil ||
 		got.Change.GetBaseSha() != base || got.Change.GetFiles() != 2 || got.Change.GetAdditions() != 30 || got.Change.GetDeletions() != 5 {
 		t.Fatalf("original = %+v", got)
 	}
-	if got := row.Eval; got.JobId != replay.ID || got.State != jidokav1.JobState_JOB_STATE_QUEUED || got.Change != nil || got.Cost != nil || got.RunTime != nil {
+	if got := row.Eval; got.JobId != replay || got.State != jidokav1.JobState_JOB_STATE_QUEUED || got.Change != nil || got.Cost != nil || got.RunTime != nil {
 		t.Fatalf("eval = %+v", got)
+	}
+
+	for range started.Jobs {
+		run := runner.Next(t)
+		if run.JobID != replay && run.JobID != started.Jobs[1].EvalJobId || run.BaseSHA != base || run.Steps[0].Run != "candidate.sh" {
+			t.Fatalf("run = %+v, want a replay of the candidate from the commit of the original", run)
+		}
+		runner.Complete(t, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work"})
 	}
 }
 
 func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
-	f := newFixture(t)
-	original := f.assign(t, "eval-original")
-	f.finishWithChange(t, original.ID, strings.Repeat("f", 40))
+	p := planetest.Start(t, planetest.Options{})
+	original := changesCode(t, p, p.NewRunner(t, "runner-1"), "eval-original", "", strings.Repeat("f", 40))
 	start := func(description string) string {
-		files := map[string]string{"pipelines/default.yaml": "description: " + description + "\nsteps:\n  - name: work\n    run: candidate.sh\n"}
-		started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: files, JobIds: []string{original.ID}, Trials: 2}), f.token))
+		started, err := startEval(t, p, &jidokav1.StartEvalRequest{FactoryFiles: candidate(description), JobIds: []string{original}, Trials: 2})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return started.Msg.Eval
+		return started.Eval
 	}
 	router, baseline := start("The router."), start("The baseline.")
-	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	reader := p.HostToken(t, "ci-read", identity.ScopeRead)
 	compare := func(names ...string) (*jidokav1.CompareEvalsResponse, error) {
-		response, err := f.evalClient().CompareEvals(t.Context(), withToken(connect.NewRequest(&jidokav1.CompareEvalsRequest{Evals: names}), reader))
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg, nil
+		return planetest.Call(t, reader.Evals.CompareEvals, &jidokav1.CompareEvalsRequest{Evals: names})
 	}
 
 	compared, err := compare(router, baseline)
-	if err != nil || len(compared.JobIds) != 1 || compared.JobIds[0] != original.ID || len(compared.Evals) != 2 || compared.Evals[0].Name != router {
+	if err != nil || len(compared.JobIds) != 1 || compared.JobIds[0] != original || len(compared.Evals) != 2 || compared.Evals[0].Name != router {
 		t.Fatalf("compared = %+v, err = %v", compared, err)
 	}
 	if trials := compared.Evals[1].Trials; len(trials) != 2 || trials[1].Trial != 2 || trials[1].Jobs != 1 || trials[1].Ended != 0 {
@@ -117,124 +113,83 @@ func TestEvalsCompareOverTheJobsBothReplayed(t *testing.T) {
 		t.Fatalf("verdicts = %+v, want a tie by the merge gate, since neither ran held-out tests", verdicts)
 	}
 	for name, names := range map[string][]string{"one eval": {router}, "an eval named twice": {router, " " + router}} {
-		if _, err := compare(names...); codeOf(err) != connect.CodeInvalidArgument {
+		if _, err := compare(names...); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: err = %v, want invalid argument", name, err)
 		}
 	}
-	if _, err := compare(router, "nothing"); codeOf(err) != connect.CodeNotFound {
+	if _, err := compare(router, "nothing"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("an unknown eval: err = %v, want not found", err)
 	}
 }
 
-func finishedJob(t *testing.T, store *jobstore.Store, key, pipeline, base string) jobstore.Job {
-	t.Helper()
-	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/alpha", Title: "T", Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), nil, nil)
-	if err != nil || claim == nil {
-		t.Fatalf("claim = %+v, err = %v", claim, err)
-	}
-	completion := runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Change: &runnerv1.Change{BaseSHA: base, Files: 1, Additions: 3}}
-	ended := jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}}
-	if _, _, err := store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	return job
-}
-
 func TestAnEvalOfTheFactoryDirectoryReplaysTheJobsOfThePipelinesItChanges(t *testing.T) {
-	f := newReloadFixture(t)
+	files := newFactoryFiles(t)
+	files.write(t, "pipelines/legacy.yaml", legacyPipeline)
+	p := files.start(t, planetest.Options{})
+	runner := p.NewRunner(t, "runner-1")
 	base := strings.Repeat("a", 40)
-	touched := finishedJob(t, f.store, "api:default", "default", base)
-	finishedJob(t, f.store, "api:legacy", "legacy", base)
-	writeFile(t, filepath.Join(f.factoryDir, "pipelines", "default.yaml"), "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
+	touched := changesCode(t, p, runner, "default", "default", base)
+	changesCode(t, p, runner, "legacy", "legacy", base)
+	files.write(t, "pipelines/default.yaml", "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
 
-	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{CandidateOnDisk: true}), f.token))
+	started, err := startEval(t, p, &jidokav1.StartEvalRequest{CandidateOnDisk: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(started.Msg.Jobs) != 1 || started.Msg.Jobs[0].OriginalJobId != touched.ID {
-		t.Fatalf("started = %+v, want the default pipeline's job alone", started.Msg)
+	if len(started.Jobs) != 1 || started.Jobs[0].OriginalJobId != touched {
+		t.Fatalf("started = %+v, want the default pipeline's job alone", started)
 	}
-	report, err := f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: started.Msg.Eval}), f.token))
+	report, err := getEval(t, p.Operator, started.Eval)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := report.Msg.Eval; got.GetName() != started.Msg.Eval || got.GetJobs() != 1 || got.GetEnded() != 0 || got.GetStartedBy() != "alice" || got.GetStartedAt() == nil {
+	if got := report.Eval; got.GetName() != started.Eval || got.GetJobs() != 1 || got.GetEnded() != 0 || got.GetStartedBy() != planetest.OperatorName || got.GetStartedAt() == nil {
 		t.Fatalf("eval = %+v", got)
 	}
-	listed, err := f.evalClient().ListEvals(t.Context(), withToken(connect.NewRequest(&jidokav1.ListEvalsRequest{}), f.token))
-	if err != nil || len(listed.Msg.Evals) != 1 || listed.Msg.Evals[0].GetName() != started.Msg.Eval || listed.Msg.Evals[0].GetJobs() != 1 {
-		t.Fatalf("evals = %+v, err = %v", listed, err)
+	evals := planetest.Must(t, p.Operator.Evals.ListEvals, &jidokav1.ListEvalsRequest{}).Evals
+	if len(evals) != 1 || evals[0].GetName() != started.Eval || evals[0].GetJobs() != 1 {
+		t.Fatalf("evals = %+v", evals)
 	}
 }
 
 func TestAnEvalOfTheFactoryDirectoryNeedsAChangeItCanTry(t *testing.T) {
-	f := newReloadFixture(t)
-	start := func(client jidokav1connect.EvalServiceClient, request *jidokav1.StartEvalRequest) connect.Code {
+	files := newFactoryFiles(t)
+	files.write(t, "pipelines/legacy.yaml", legacyPipeline)
+	p := files.start(t, planetest.Options{})
+	refused := func(name string, p *planetest.Plane, request *jidokav1.StartEvalRequest, want connect.Code) {
 		t.Helper()
-		_, err := client.StartEval(t.Context(), withToken(connect.NewRequest(request), f.token))
-		return codeOf(err)
+		if _, err := startEval(t, p, request); planetest.CodeOf(err) != want {
+			t.Errorf("%s = %v, want %v", name, err, want)
+		}
 	}
 	onDisk := &jidokav1.StartEvalRequest{CandidateOnDisk: true}
-	if got := start(f.evalClient(), onDisk); got != connect.CodeFailedPrecondition {
-		t.Errorf("an unchanged factory directory = %v, want failed precondition", got)
-	}
-	if got := start(f.evalClient(), &jidokav1.StartEvalRequest{CandidateOnDisk: true, FactoryFiles: candidateFiles}); got != connect.CodeInvalidArgument {
-		t.Errorf("files sent with candidate_on_disk = %v, want invalid argument", got)
-	}
+	refused("an unchanged factory directory", p, onDisk, connect.CodeFailedPrecondition)
+	refused("files sent with candidate_on_disk", p, &jidokav1.StartEvalRequest{CandidateOnDisk: true, FactoryFiles: candidate("The candidate.")}, connect.CodeInvalidArgument)
 
-	writeFile(t, filepath.Join(f.factoryDir, "pipelines", "legacy.yaml"), "description: Legacy v2.\nsteps:\n  - name: legacy-step\n    run: echo legacy-run-2\n")
-	if got := start(f.evalClient(), onDisk); got != connect.CodeFailedPrecondition {
-		t.Errorf("a change to a pipeline with no job to replay = %v, want failed precondition", got)
-	}
-	if got := start(f.evalClient(), &jidokav1.StartEvalRequest{CandidateOnDisk: true, Count: 101}); got != connect.CodeInvalidArgument {
-		t.Errorf("a count over 100 = %v, want invalid argument", got)
-	}
-	api := httptest.NewServer(f.server.handler(RoleAPI))
-	t.Cleanup(api.Close)
-	if got := start(jidokav1connect.NewEvalServiceClient(api.Client(), api.URL+"/api"), onDisk); got != connect.CodeFailedPrecondition {
-		t.Errorf("an api process = %v, want failed precondition", got)
-	}
-	writeFile(t, filepath.Join(f.factoryDir, "pipelines", "legacy.yaml"), "steps: [")
-	if got := start(f.evalClient(), onDisk); got != connect.CodeFailedPrecondition {
-		t.Errorf("a factory directory that does not load = %v, want failed precondition", got)
-	}
-
-	plain := newFixture(t)
-	if _, err := plain.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(onDisk), plain.token)); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("no configuration file = %v, want failed precondition", err)
-	}
+	files.write(t, "pipelines/legacy.yaml", "description: Legacy v2.\nsteps:\n  - name: legacy-step\n    run: echo legacy-run-2\n")
+	refused("a change to a pipeline with no job to replay", p, onDisk, connect.CodeFailedPrecondition)
+	refused("a count over 100", p, &jidokav1.StartEvalRequest{CandidateOnDisk: true, Count: 101}, connect.CodeInvalidArgument)
+	refused("an api process", p.As(t, controlplane.RoleAPI), onDisk, connect.CodeFailedPrecondition)
+	files.write(t, "pipelines/legacy.yaml", "steps: [")
+	refused("a factory directory that does not load", p, onDisk, connect.CodeFailedPrecondition)
+	refused("no configuration file", p.Beside(t, planetest.Options{}), onDisk, connect.CodeFailedPrecondition)
 }
 
 func TestAnEvalNeedsJobsThatAreThere(t *testing.T) {
-	f := newFixture(t)
-	reader, err := f.identity.CreateScopedToken(t.Context(), "ci-read", identity.RoleOperator, identity.ScopeRead, identity.Maker{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{"j_missing"}}), f.token))
-	if codeOf(err) != connect.CodeInvalidArgument {
+	p := planetest.Start(t, planetest.Options{})
+	if _, err := startEval(t, p, &jidokav1.StartEvalRequest{FactoryFiles: candidate("The candidate."), JobIds: []string{"j_missing"}}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("StartEval of an unknown job = %v, want invalid argument", err)
 	}
-	_, err = f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: "nothing"}), reader))
-	if codeOf(err) != connect.CodeNotFound {
+	if _, err := getEval(t, p.HostToken(t, "ci-read", identity.ScopeRead), "nothing"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("GetEval of no eval with a read token = %v, want not found", err)
 	}
 }
 
 func TestABlankEvalNameIsNoEval(t *testing.T) {
-	f := newFixture(t)
-	ordinary := f.assign(t, "ordinary")
-	f.finishWithChange(t, ordinary.ID, strings.Repeat("f", 40))
+	p := planetest.Start(t, planetest.Options{})
+	changesCode(t, p, p.NewRunner(t, "runner-1"), "ordinary", "", strings.Repeat("f", 40))
 	for _, name := range []string{"", "  "} {
-		report, err := f.evalClient().GetEval(t.Context(), withToken(connect.NewRequest(&jidokav1.GetEvalRequest{Eval: name}), f.token))
-		if codeOf(err) != connect.CodeNotFound {
+		if report, err := getEval(t, p.Operator, name); planetest.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("GetEval(%q) = %+v, %v, want not found", name, report, err)
 		}
 	}

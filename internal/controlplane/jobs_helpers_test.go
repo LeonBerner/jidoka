@@ -8,7 +8,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const listJobsPath = "/api/jidoka.v1.JobService/ListJobs?encoding=json&message=%7B%7D"
@@ -128,23 +127,6 @@ func (f *fixture) rerunJob(t *testing.T, id, fromStep, token string) (*jidokav1.
 		return nil, err
 	}
 	return response.Msg.Job, nil
-}
-
-func (f *fixture) assign(t *testing.T, key string) jobstore.Job {
-	t.Helper()
-	f.connect(t)
-	request := promptJob(key)
-	request.Title = "T"
-	request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Do it"}
-	created, err := f.createJob(t, f.token, request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	job, err := f.store.Job(t.Context(), created.Job.Id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return job
 }
 
 func (f *fixture) pipelineStepNames(t *testing.T, id string) []string {

@@ -20,7 +20,7 @@ func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	web := httptest.NewServer(server.Handler())
+	web := httptest.NewServer(server.Handler(RoleAll))
 	t.Cleanup(web.Close)
 	f := &fixture{server: server, http: web}
 	operator, err := stores.Identity.CreateToken(t.Context(), "alice", identity.RoleOperator)
