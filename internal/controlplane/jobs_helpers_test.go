@@ -7,6 +7,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/config"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -142,39 +143,6 @@ func (f *fixture) rerunJob(t *testing.T, id, fromStep, token string) (*jidokav1.
 	return response.Msg.Job, nil
 }
 
-func (f *fixture) replyJob(t *testing.T, id, message, token string) (*jidokav1.Job, error) {
-	t.Helper()
-	response, err := f.jobClient().ReplyJob(t.Context(), withToken(connect.NewRequest(&jidokav1.ReplyJobRequest{JobId: id, Message: message}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Job, nil
-}
-
-func (f *fixture) deleteJob(t *testing.T, id, token string) error {
-	t.Helper()
-	_, err := f.jobClient().DeleteJob(t.Context(), withToken(connect.NewRequest(&jidokav1.DeleteJobRequest{JobId: id}), token))
-	return err
-}
-
-func (f *fixture) listRunEvents(t *testing.T, runID string, after int64, token string) (*jidokav1.ListRunEventsResponse, error) {
-	t.Helper()
-	response, err := f.runClient().ListRunEvents(t.Context(), withToken(connect.NewRequest(&jidokav1.ListRunEventsRequest{RunId: runID, AfterCursor: after}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
-}
-
-func (f *fixture) getRunPatch(t *testing.T, runID, token string) (*jidokav1.GetRunPatchResponse, error) {
-	t.Helper()
-	response, err := f.runClient().GetRunPatch(t.Context(), withToken(connect.NewRequest(&jidokav1.GetRunPatchRequest{RunId: runID}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
-}
-
 func (f *fixture) assign(t *testing.T, key string) jobstore.Job {
 	t.Helper()
 	f.connect(t)
@@ -199,4 +167,13 @@ func (f *fixture) pipelineStepNames(t *testing.T, id string) []string {
 		names = append(names, step.Name)
 	}
 	return names
+}
+
+func (f *fixture) connect(t *testing.T) {
+	t.Helper()
+	f.server.mu.Lock()
+	defer f.server.mu.Unlock()
+	f.server.config.GitHub.Repositories = []string{"owner/repo"}
+	f.server.config.Projects = map[string]config.Project{"owner/repo": {AutoMerge: true}}
+	f.server.intake.Repositories = []string{"owner/repo"}
 }
