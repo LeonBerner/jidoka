@@ -3,6 +3,7 @@ package planetest
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -46,14 +47,19 @@ type AuditRecord struct {
 	Peer      string `json:"peer"`
 }
 
-// Audit lists the audit log's records of one action, oldest first.
-func (l *Log) Audit(action string) []AuditRecord {
+// AuditRecords lists the audit log, oldest first.
+func (l *Log) AuditRecords() []AuditRecord {
 	var records []AuditRecord
 	for line := range strings.Lines(l.String()) {
 		var record AuditRecord
-		if json.Unmarshal([]byte(line), &record) == nil && record.Audit && record.Action == action {
+		if json.Unmarshal([]byte(line), &record) == nil && record.Audit {
 			records = append(records, record)
 		}
 	}
 	return records
+}
+
+// Audit lists the records of one action.
+func (l *Log) Audit(action string) []AuditRecord {
+	return slices.DeleteFunc(l.AuditRecords(), func(record AuditRecord) bool { return record.Action != action })
 }

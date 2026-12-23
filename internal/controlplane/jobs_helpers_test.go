@@ -11,8 +11,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-const listJobsPath = "/api/jidoka.v1.JobService/ListJobs?encoding=json&message=%7B%7D"
-
 func jobProcedure(method string) string { return "/api/jidoka.v1.JobService/" + method }
 
 func (f *fixture) jobClient() jidokav1connect.JobServiceClient {
