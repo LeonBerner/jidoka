@@ -167,27 +167,3 @@ sql:
         sql_package: database/sql
         emit_interface: true
         omit_unused_structs: true
-  - engine: sqlite
-    schema: internal/database/migrations/sqlite
-    queries:
-      - internal/scores/store/queries/shared.sql
-      - internal/scores/store/queries/sqlite.sql
-    gen:
-      go:
-        package: sqlitedb
-        out: internal/scores/store/internal/sqlitedb
-        sql_package: database/sql
-        emit_interface: true
-        omit_unused_structs: true
-  - engine: postgresql
-    schema: internal/database/migrations/postgres
-    queries:
-      - internal/scores/store/queries/shared.sql
-      - internal/scores/store/queries/postgres.sql
-    gen:
-      go:
-        package: postgresdb
-        out: internal/scores/store/internal/postgresdb
-        sql_package: database/sql
-        emit_interface: true
-        omit_unused_structs: true

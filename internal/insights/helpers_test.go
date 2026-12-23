@@ -9,7 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 )
 
 type fixture struct {
@@ -23,7 +22,7 @@ func openStore(t *testing.T) fixture {
 	db := databasetest.Open(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	return fixture{Store: store, insights: New(store, runs, scorestore.New(db)), db: db}
+	return fixture{Store: store, insights: New(store, runs), db: db}
 }
 
 func (f fixture) SetClock(now func() time.Time) {

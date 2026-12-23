@@ -73,7 +73,6 @@ func TestNoDocHasTheNameOfAnInstructionFile(t *testing.T) {
 var notOnPostgresInCI = map[string]string{
 	"internal/archtest":      "only the sample files of a test open PostgreSQL",
 	"internal/lessons/store": "#735 removes the package",
-	"internal/scores/store":  "#734 removes the package",
 }
 
 func TestCIRunsEveryPostgresTestOnPostgres(t *testing.T) {

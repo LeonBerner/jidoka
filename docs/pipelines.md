@@ -319,7 +319,6 @@ job whose runner keeps getting lost runs three times in all.
 | --- | --- |
 | `default` | `checkout`, `implement`, `check`, `publish`, `merge-gate` and `merge`. The last two run in its [merge gate run](merging.md#merge-gate). Its `check` step runs the [repository checks](checks.md#repository-checks). A job that names no pipeline uses it |
 | `formal-verify` | Adds a `verify` step before `merge` that runs the [formal checks](checks.md#formal-checks) of the repository |
-| `score` | `checkout` and `score`. It [scores a merged change](factory.md#score-merged-changes). It runs only when a pipeline names it under `on_merge` |
 
 The factory carries these shipped files for the pipelines:
 

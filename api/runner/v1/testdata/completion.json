@@ -172,11 +172,6 @@
     "passed": true,
     "output": "--- FAIL: TestAdd"
   },
-  "score": {
-    "step": "score",
-    "score": 4,
-    "summary": "Small and tested."
-  },
   "push_held": {
     "findings": [
       "changes protected path .github/workflows/ci.yml"

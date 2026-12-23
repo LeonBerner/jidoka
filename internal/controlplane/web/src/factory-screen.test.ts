@@ -141,10 +141,10 @@ test("a pipeline's page shows its file, figures, steps with their kind and agent
 test("a pipeline's page says what share of merges starts a sampled pipeline", async () => {
   await render(React.createElement(PipelineMeta, { pipeline: pipelineSpec({
     name: "default",
-    onMerge: [{ pipeline: "score", sample: 0.2 }, { pipeline: "audit", sample: 0.005 }, { pipeline: "paused", sample: 0 }, { pipeline: "deploy" }],
+    onMerge: [{ pipeline: "docs", sample: 0.2 }, { pipeline: "audit", sample: 0.005 }, { pipeline: "paused", sample: 0 }, { pipeline: "deploy" }],
   }) }));
   expect(queryAll("[data-slot=description-list] li").map(item => item.textContent)).toStrictEqual([
-    "scoreOn 20% of merges", "auditOn 0.5% of merges", "pausedOn 0% of merges", "deploy",
+    "docsOn 20% of merges", "auditOn 0.5% of merges", "pausedOn 0% of merges", "deploy",
   ]);
 });
 

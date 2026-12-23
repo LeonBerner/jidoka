@@ -95,22 +95,10 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 			t.Fatalf("default merge step run = %q, want jidoka merge --without-review --require-gate", mergeStep.Run)
 		}
 		// jidoka init stays small. Its pipelines are the default pipeline,
-		// formal-verify and score. formal-verify does nothing in a
-		// repository without formal checks, and score runs only when an
-		// on_merge names it. Recipes stay in examples/pipelines.
-		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify", "score"}) {
-			t.Fatalf("shipped pipelines = %v, want default, formal-verify and score", got)
-		}
-		score, _ := loaded.Pipeline("score")
-		if len(score.OnMerge) != 0 || score.MergeGateRun != "" || score.Budget == nil {
-			t.Fatalf("score = %+v, want a budget, and nothing that merges or that a merge starts", score)
-		}
-		for _, step := range score.Steps {
-			for _, writes := range []string{"jidoka push", "jidoka pr", "jidoka merge", "publish.sh"} {
-				if strings.Contains(step.Run, writes) {
-					t.Fatalf("score's step %s runs %s; a scorer job changes nothing", step.Name, writes)
-				}
-			}
+		// formal-verify. formal-verify does nothing in a repository without
+		// formal checks. Recipes stay in examples/pipelines.
+		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify"}) {
+			t.Fatalf("shipped pipelines = %v, want default and formal-verify", got)
 		}
 		formal, _ := loaded.Pipeline("formal-verify")
 		judged, ok := formal.MergeGate()
@@ -125,7 +113,7 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "jidoka verify" || judged.Steps[3].Run != mergeStep.Run {
 			t.Fatalf("formal-verify's merge gate run = %v, want %v, with jidoka verify last before the default merge", judged.Steps, wantJudged)
 		}
-		for _, agent := range []string{"implement", "fix-checks", "review", "revise", "publish", "merge-gate", "score"} {
+		for _, agent := range []string{"implement", "fix-checks", "review", "revise", "publish", "merge-gate"} {
 			if _, ok := loaded.Agents[agent]; !ok {
 				t.Fatalf("agent %q missing from examples/factory/agents", agent)
 			}

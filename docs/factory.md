@@ -29,7 +29,7 @@ Check the factory before each restart or reload, and in CI on each change to `fa
 
    ```sh
    $ jidoka factory check
-   factory loads: 3 pipelines, 7 agents, 0 automations
+   factory loads: 2 pipelines, 6 agents, 0 automations
    ```
 
    The command runs the checks that `jidoka start` and `jidoka reload` run on the factory
@@ -69,36 +69,6 @@ Settings page.
    This overwrites every edited file with its shipped copy.
 3. Commit the changed files and `factory/manifest.yaml`.
 4. Run `jidoka reload`. You do not need to restart the control plane.
-
-## Score merged changes
-
-The shipped `score` pipeline gives a merged change a score from 1 to 5, with a short summary. No
-job runs it until you opt in. Score a share of the merges to compare pipelines and models over time.
-
-1. Add a pipeline that extends `default` and starts `score` when its pull request merges:
-
-   ```yaml
-   # pipelines/scored.yaml
-   description: Run the default pipeline, and score one in five of the merged changes.
-   extends: default
-   on_merge:
-     - pipeline: score
-       sample: 0.2
-   ```
-
-2. Set `default_pipeline: scored` in `config.yaml`, or name `scored` in a job.
-3. To score with another harness or model, change the front matter of `agents/score.md`.
-4. Run `jidoka reload`.
-5. After some merges, read the scores with `ListScores` of the `InsightsService` API. It can keep
-   the scores of one repository, one pipeline or one span of time.
-
-The scorer job is a linked job of the job that it scores. The `score` agent reads the request and
-the diff of the merge commit, changes nothing and writes
-[`score.json`](step-reference.md#control-files). The score blocks nothing, and never changes the job that
-it is about. The pipeline has a [budget](budgets.md) of its own.
-
-After a rebase merge of more than one commit, the merge commit is the last of them. The agent then
-sees only that commit's diff. A squash merge or a merge commit gives it the whole change.
 
 ## Settings that need a restart
 
