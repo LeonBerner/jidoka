@@ -80,15 +80,6 @@ func (f *fixture) listJobs(t *testing.T, token string, request *jidokav1.ListJob
 	return response.Msg, nil
 }
 
-func (f *fixture) jobList(t *testing.T, request *jidokav1.ListJobsRequest) *jidokav1.ListJobsResponse {
-	t.Helper()
-	list, err := f.listJobs(t, f.token, request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return list
-}
-
 func (f *fixture) getJobAs(t *testing.T, id, token string) (*jidokav1.GetJobResponse, error) {
 	t.Helper()
 	response, err := f.jobClient().GetJob(t.Context(), withToken(connect.NewRequest(&jidokav1.GetJobRequest{JobId: id}), token))

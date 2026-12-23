@@ -239,8 +239,9 @@ func TestSettingsTurnsAutoMergeOnForAProjectAddedInTheApp(t *testing.T) {
 }
 
 func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
+	clock := planetest.NewClock(time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC))
 	p := planetest.Start(t, planetest.Options{
-		Clock:  planetest.NewClock(time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)),
+		Clock:  clock,
 		Config: lists([]string{"owner/repo"}, map[string]config.Project{"owner/repo": {DailyBudget: &runnerv1.Budget{USD: new(50.0)}}}),
 	})
 	if got := projectIn(addProject(t, p, "owner/app"), "owner/repo").DailyBudget; got.GetUsd() != 50 {
@@ -280,6 +281,7 @@ func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 		}
 	}
 	nightly := func() string {
+		clock.Advance(time.Second)
 		return planetest.Must(t, p.Operator.Automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "nightly"}).Job.Id
 	}
 	spends(nightly(), 10, 6)

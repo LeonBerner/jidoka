@@ -122,7 +122,3 @@ func requireProtos[M proto.Message](t *testing.T, want, got []M) {
 		}
 	}
 }
-
-func automationSpec(prompt string) *jidokav1.AutomationSpec {
-	return &jidokav1.AutomationSpec{Repository: "owner/repo", Pipeline: "default", Prompt: prompt}
-}

@@ -1,119 +1,107 @@
-package controlplane
+package controlplane_test
 
 import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
+func automationNamed(t *testing.T, p *planetest.Plane, name string) *jidokav1.Automation {
+	t.Helper()
+	for _, automation := range automationsOf(t, p) {
+		if automation.Name == name {
+			return automation
+		}
+	}
+	t.Fatalf("no automation is named %s", name)
+	return nil
+}
+
+func startsAJobOnce(t *testing.T, p *planetest.Plane, name string, isDue func()) *jidokav1.Job {
+	t.Helper()
+	before := automationNamed(t, p, name).LastJob.GetJob().GetId()
+	isDue()
+	for deadline := time.Now().Add(soon); ; time.Sleep(5 * time.Millisecond) {
+		if last := automationNamed(t, p, name).LastJob.GetJob(); last.GetId() != before {
+			return last
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the schedule did not start %s", name)
+		}
+	}
+}
+
 func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
-	f := newFixture(t)
-	ctx := t.Context()
-	if err := f.server.factoryStore.AddProject(ctx, "owner/repo", "boss"); err != nil {
-		t.Fatal(err)
-	}
-	boss, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	invite, _, err := f.identity.CreateInvite(ctx, identity.UserRoleMember, identity.GitHubAccount{ID: "2", Login: "alice"}, "", boss.User.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	alice, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "2", Login: "alice"}, "github-id:1", invite.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := f.identity.CreateScopedToken(ctx, "alice-laptop", identity.RoleOperator, identity.ScopeRun, identity.Maker{UserID: alice.User.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.github.SetAccount(2, "alice")
-	f.github.SetPermission(2, "write")
-	spec := automationSpec("Review the open pull requests.")
+	clock := planetest.NewClock(time.Now().UTC())
+	p := planetest.Start(t, planetest.Options{Clock: clock, Intervals: controlplane.Intervals{Sources: 10 * time.Millisecond}})
+	dev := p.NewTeam(t).Member
+	p.GitHub.SetPermission(2, "write")
+	spec := onDefault("Review the open pull requests.")
 	spec.Schedule = "0 9 * * *"
-	if _, err := f.automationClient().CreateAutomation(ctx, withToken(connect.NewRequest(&jidokav1.CreateAutomationRequest{Name: "nightly", Spec: spec}), token)); err != nil {
+	planetest.Must(t, p.TokenOf(t, dev, identity.ScopeRun).Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "nightly", Spec: spec})
+	if _, err := createAutomation(t, p, "sweep", spec); err != nil {
 		t.Fatal(err)
 	}
-	due := func() {
-		t.Helper()
-		if err := f.store.SetCursor(ctx, "schedule", "nightly", time.Now().Add(-48*time.Hour)); err != nil {
-			t.Fatal(err)
-		}
-		if err := f.server.schedule.Poll(ctx); err != nil {
-			t.Fatal(err)
-		}
+	if got := automationNamed(t, p, "nightly"); got.CreatedBy != "dev" || got.Paused || got.NextDue == nil {
+		t.Fatalf("automation = %v, want dev's, due and not paused", got)
 	}
-	started := func() int {
-		t.Helper()
-		jobs, err := f.store.ListJobs(ctx, jobstore.JobFilter{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return len(jobs)
-	}
-
-	listed := func() *jidokav1.Automation {
-		t.Helper()
-		automations := f.automations(t)
-		if len(automations) != 1 {
-			t.Fatalf("automations = %v", automations)
-		}
-		return automations[0]
-	}
-	if got := listed(); got.CreatedBy != "alice" || got.Paused || got.NextDue == nil {
-		t.Fatalf("automation = %v, want alice's, due and not paused", got)
-	}
-
-	setUser := func(role string, disabled bool) {
-		t.Helper()
-		if _, err := f.identity.UpdateUser(ctx, alice.User.ID, &role, &disabled); err != nil {
+	for _, name := range []string{"nightly", "sweep"} {
+		if err := p.Stores.Jobs.SetCursor(t.Context(), "schedule", name, clock.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	setUser(identity.UserRoleMember, true)
-	due()
-	if n := started(); n != 0 {
-		t.Fatalf("the automation of a disabled member started %d jobs, want none", n)
+	staysOff := func(who string) {
+		t.Helper()
+		for range 2 {
+			started := startsAJobOnce(t, p, "sweep", func() { clock.Advance(25 * time.Hour) })
+			if _, err := cancel(t, p, started.Id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := automationNamed(t, p, "nightly"); got.LastJob != nil || got.CreatedBy != "dev" || !got.Paused || got.NextDue != nil || got.Spec.Schedule != "0 9 * * *" {
+			t.Fatalf("automation of %s = %v, want no job, and it paused with its schedule and no next due", who, got)
+		}
+		for _, record := range p.Log.AuditRecords() {
+			if record.Outcome == "denied" {
+				t.Fatalf("the schedule tried to start the automation of %s: %+v", who, record)
+			}
+		}
 	}
-	if got := listed(); got.CreatedBy != "alice" || !got.Paused || got.NextDue != nil || got.Spec.Schedule != "0 9 * * *" {
-		t.Fatalf("automation = %v, want it paused with its schedule and no next due", got)
-	}
-	setUser(identity.UserRoleViewer, false)
-	due()
-	if n := started(); n != 0 || !listed().Paused {
-		t.Fatalf("the automation of a viewer started %d jobs, want none and paused", n)
+	update := func(request *jidokav1.UpdateMemberRequest) {
+		t.Helper()
+		planetest.Must(t, p.Operator.Team.UpdateMember, request)
 	}
 
-	setUser(identity.UserRoleMember, false)
-	due()
-	if n := started(); n != 1 || listed().Paused {
-		t.Fatalf("jobs = %d, want the schedule to start one again once alice may", n)
+	update(turned(dev.User.ID, true))
+	staysOff("a disabled member")
+	update(withRole(dev.User.ID, jidokav1.UserRole_USER_ROLE_VIEWER))
+	update(turned(dev.User.ID, false))
+	staysOff("a viewer")
+
+	started := startsAJobOnce(t, p, "nightly", func() { update(withRole(dev.User.ID, jidokav1.UserRole_USER_ROLE_MEMBER)) })
+	if automationNamed(t, p, "nightly").Paused {
+		t.Fatal("the automation is still paused once dev may start jobs")
 	}
 
-	if _, err := f.store.Cancel(ctx, listed().LastJob.Job.Id, "test"); err != nil {
+	if _, err := cancel(t, p, started.Id); err != nil {
 		t.Fatal(err)
 	}
-	setUser(identity.UserRoleMember, true)
-	ran, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	update(turned(dev.User.ID, true))
+	ran, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly"})
 	if err != nil || !ran.Created {
 		t.Fatalf("run by hand: %v, %v", ran, err)
 	}
 }
 
 func TestAnAutomationSavedOnTheHostActsForNoOne(t *testing.T) {
-	f := newFixture(t)
-	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
-		t.Fatal(err)
-	}
-	spec := automationSpec("Sweep.")
+	p := planetest.Start(t, planetest.Options{})
+	spec := onDefault("Sweep.")
 	spec.Schedule = "0 9 * * *"
-	created, err := f.createAutomation(t, "sweep", spec)
+	created, err := createAutomation(t, p, "sweep", spec)
 	if err != nil {
 		t.Fatal(err)
 	}

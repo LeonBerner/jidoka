@@ -129,18 +129,6 @@ const (
 	secureOAuthCookie   = "__Host-jidoka_oauth"
 )
 
-func (f *fixture) signInCookie(t *testing.T, token string) *http.Cookie {
-	t.Helper()
-	_, cookie, err := f.signIn(t, token)
-	if err != nil {
-		t.Fatalf("sign in failed: %v", err)
-	}
-	if cookie == nil {
-		t.Fatal("sign in returned no session cookie")
-	}
-	return cookie
-}
-
 func findCookie(response *http.Response) *http.Cookie {
 	for _, cookie := range response.Cookies() {
 		if cookie.Name == sessionCookie || cookie.Name == secureSessionCookie {

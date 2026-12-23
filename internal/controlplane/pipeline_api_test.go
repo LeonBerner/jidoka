@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"strings"
@@ -9,12 +9,11 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-func multiPipelineFactory() *factory.Factory {
+func threePipelines() *factory.Factory {
 	return &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"default": {
@@ -41,18 +40,10 @@ func multiPipelineFactory() *factory.Factory {
 	}
 }
 
-func (f *fixture) useMultiPipelineFactory() {
-	fac := multiPipelineFactory()
-	f.server.factory = fac
-	f.server.engine.Factory = fac
-	f.server.intake.Update("default", []string{"owner/repo"}, fac.Pipeline)
-}
-
 func TestListPipelinesExposesTriggerPipelines(t *testing.T) {
-	f := newFixture(t)
-	f.useMultiPipelineFactory()
+	p := planetest.Start(t, planetest.Options{Factory: threePipelines()})
 
-	listed := f.pipelines(t)
+	listed := pipelinesOf(t, p)
 	if listed.DefaultPipeline != "default" || len(listed.Pipelines) != 3 {
 		t.Fatalf("pipelines = %v", listed)
 	}
@@ -66,13 +57,12 @@ func TestListPipelinesExposesTriggerPipelines(t *testing.T) {
 }
 
 func TestCreateJobPipelineIsRunAndListed(t *testing.T) {
-	f := newFixture(t)
-	f.useMultiPipelineFactory()
+	p := planetest.Start(t, planetest.Options{Factory: threePipelines()})
 
-	request := promptJob("run-with-pipeline")
+	request := planetest.NewJob("run-with-pipeline")
 	request.Pipeline = "fast"
 	request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Run on fast pipeline"}
-	response, err := f.createJob(t, f.token, request)
+	response, err := create(t, p, request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,13 +71,13 @@ func TestCreateJobPipelineIsRunAndListed(t *testing.T) {
 		t.Fatalf("created job = %v, want pipeline fast", created)
 	}
 
-	other := promptJob("run-with-pipeline-2")
+	other := planetest.NewJob("run-with-pipeline-2")
 	other.Pipeline = "fast"
-	if _, err := f.createJob(t, f.token, other); err != nil {
+	if _, err := create(t, p, other); err != nil {
 		t.Fatal(err)
 	}
 
-	list := f.jobList(t, &jidokav1.ListJobsRequest{})
+	list := listed(t, p, &jidokav1.ListJobsRequest{})
 	if len(list.Jobs) != 2 {
 		t.Fatalf("list jobs = %v", list)
 	}
@@ -96,109 +86,93 @@ func TestCreateJobPipelineIsRunAndListed(t *testing.T) {
 			t.Fatalf("listed job = %v, want pipeline fast", j)
 		}
 	}
-	if got := f.getJob(t, created.Id); got.Pipeline != "fast" {
+	if got := p.Job(t, created.Id).Job; got.Pipeline != "fast" {
 		t.Fatalf("getJob = %v, want pipeline fast", got)
 	}
-	steps := f.jobDetail(t, created.Id).Steps
+	steps := p.Job(t, created.Id).Steps
 	if len(steps) != 1 || steps[0].Name != "work" {
 		t.Fatalf("steps = %v", steps)
 	}
 }
 
 func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
-	f := newFixture(t)
-	f.useMultiPipelineFactory()
+	p := planetest.Start(t, planetest.Options{Factory: threePipelines()})
 
-	request := promptJob("unknown-pipeline")
+	request := planetest.NewJob("unknown-pipeline")
 	request.Pipeline = "nonexistent"
-	if _, err := f.createJob(t, f.token, request); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `pipeline "nonexistent" does not exist`) {
+	if _, err := create(t, p, request); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `pipeline "nonexistent" does not exist`) {
 		t.Fatalf("unknown pipeline: err = %v", err)
 	}
 
-	parentRequest := promptJob("parent-child-pipeline")
+	parentRequest := planetest.NewJob("parent-child-pipeline")
 	parentRequest.Pipeline = "default"
 	parentRequest.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Parent job"}
-	created, err := f.createJob(t, f.token, parentRequest)
+	created, err := create(t, p, parentRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
 	parent := created.Job
-	if _, err := f.store.QueueRun(t.Context(), parent.Id, runnerv1.StepsHarness, nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || runReq == nil {
-		t.Fatalf("Assign = %+v, err = %v", runReq, err)
-	}
-	f.mustComplete(t, f.token, runReq.RunID, runnerv1.Completion{
-		State:    string(runs.Succeeded),
-		Report:   &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."},
-		Triggers: []runnerv1.TriggerRequest{{Step: "trigger-deploy", Pipeline: "deploy"}},
-	})
+	runner := p.NewRunner(t, "runner-1")
+	completion := planetest.Succeeded("Done.")
+	completion.Triggers = []runnerv1.TriggerRequest{{Step: "trigger-deploy", Pipeline: "deploy"}}
+	runner.Complete(t, runner.Next(t).RunID, completion)
 
-	detail := f.jobDetail(t, parent.Id)
-	if len(detail.Children) != 1 || detail.Children[0].Pipeline != "deploy" {
-		t.Fatalf("children = %v, want one child on pipeline deploy", detail.Children)
+	if children := p.WaitForChildren(t, parent.Id, 1); children[0].Pipeline != "deploy" {
+		t.Fatalf("children = %v, want one child on pipeline deploy", children)
 	}
 }
 
 func TestAutomationsTakeAPipelineOnCreateUpdateListAndRun(t *testing.T) {
-	f := newFixture(t)
-	f.useMultiPipelineFactory()
+	p := planetest.Start(t, planetest.Options{Factory: threePipelines()})
 
-	fast := automationSpec("Run fast checks.")
+	fast := onDefault("Run fast checks.")
 	fast.Pipeline = "fast"
-	created, err := f.createAutomation(t, "nightly-fast", fast)
+	created, err := createAutomation(t, p, "nightly-fast", fast)
 	if err != nil || created.Spec.Pipeline != "fast" {
 		t.Fatalf("created automation = %v, err = %v, want pipeline fast", created, err)
 	}
 
-	updated, err := f.updateAutomation(t, "nightly-fast", automationSpec("Run default checks."))
+	updated, err := updateAutomation(t, p, "nightly-fast", onDefault("Run default checks."))
 	if err != nil || updated.Spec.Pipeline != "default" {
 		t.Fatalf("updated automation = %v, err = %v, want pipeline default", updated, err)
 	}
-	missing := automationSpec("Run it.")
+	missing := onDefault("Run it.")
 	missing.Pipeline = "nonexistent"
-	if _, err := f.updateAutomation(t, "nightly-fast", missing); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `pipeline "nonexistent" does not exist`) {
+	if _, err := updateAutomation(t, p, "nightly-fast", missing); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `pipeline "nonexistent" does not exist`) {
 		t.Fatalf("update with unknown pipeline: err = %v", err)
 	}
 
-	if listed := f.automations(t); len(listed) != 1 || listed[0].Spec.Pipeline != "default" {
+	if listed := automationsOf(t, p); len(listed) != 1 || listed[0].Spec.Pipeline != "default" {
 		t.Fatalf("listed automations = %v", listed)
 	}
 
 	override := "fast"
-	started, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &override})
+	started, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &override})
 	if err != nil || !started.Created || started.Job.Pipeline != "fast" {
 		t.Fatalf("run with pipeline override = %v, err = %v, want a job on fast", started, err)
 	}
 	unknown := "nonexistent"
-	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &unknown}); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &unknown}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("run with unknown pipeline: err = %v", err)
 	}
 }
 
 func TestSettingsReportThePipelineGitHubIssuesAndLinearUse(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	f.server.config.Server.DefaultPipeline = "fast"
-	f.server.config.GitHubIssues = &config.GitHubIssues{
-		Pipeline: "issues-pipe",
-		Token:    "ghp_test",
+	work := []runnerv1.Step{{Name: "work", Run: "true"}}
+	options := planetest.Options{Factory: planetest.Pipelines(
+		factory.Pipeline{Name: "fast", Steps: work}, factory.Pipeline{Name: "issues-pipe", Steps: work}, factory.Pipeline{Name: "linear-pipe", Steps: work},
+	), Config: startsWith("fast")}
+	p := planetest.Start(t, options)
+	options.Config = func(settings *config.Config) {
+		settings.Server.DefaultPipeline = "fast"
+		settings.GitHubIssues = &config.GitHubIssues{Pipeline: "issues-pipe", Token: "ghp_test"}
+		settings.Linear = config.Linear{AppUserID: "app-1", AllowedUsers: []string{"u1"}, Pipeline: "linear-pipe", Teams: map[string]string{"ENG": "owner/repo"}, Token: "lin_test"}
 	}
-	f.server.githubIssues = &sources.Poller{}
-	f.server.config.Linear = config.Linear{
-		AppUserID:    "app-1",
-		AllowedUsers: []string{"u1"},
-		Pipeline:     "linear-pipe",
-		Teams:        map[string]string{"ENG": "owner/repo"},
+	p = p.Beside(t, options)
+	if issues := githubSettings(t, p, false).Issues; issues.Pipeline != "issues-pipe" {
+		t.Fatalf("github issues settings = %v", issues)
 	}
-	f.server.linear = &sources.Poller{}
-
-	if gh := f.githubSettings(t, false).Issues; gh.Pipeline != "issues-pipe" {
-		t.Fatalf("github issues settings = %v", gh)
-	}
-	if lin := f.linearSettings(t); lin.Pipeline != "linear-pipe" {
-		t.Fatalf("linear settings = %v", lin)
+	if linear := planetest.Must(t, p.Operator.Setup.GetLinearSettings, &jidokav1.GetLinearSettingsRequest{}); linear.Pipeline != "linear-pipe" {
+		t.Fatalf("linear settings = %v", linear)
 	}
 }
