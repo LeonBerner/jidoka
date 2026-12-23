@@ -139,3 +139,16 @@ func (r *Runner) ack(t testing.TB, message runnerv1.RunnerMessage) runnerv1.Ack 
 	}
 	return *answers[0].Ack
 }
+
+// RefreshToken asks for a new forge token for a run.
+func (r *Runner) RefreshToken(t testing.TB, runID string) (string, error) {
+	t.Helper()
+	client := connect.NewClient[runnerv1.RefreshTokenRequest, runnerv1.RefreshedToken](http.DefaultClient, r.url+"/api"+runnerv1.RefreshTokenProcedure, connect.WithCodec(runnerv1.Codec{}))
+	request := connect.NewRequest(&runnerv1.RefreshTokenRequest{RunID: runID})
+	request.Header().Set("Authorization", "Bearer "+r.Token)
+	response, err := client.CallUnary(t.Context(), request)
+	if err != nil {
+		return "", err
+	}
+	return response.Msg.Token, nil
+}

@@ -10,6 +10,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
@@ -48,18 +49,6 @@ func (f *fixture) signIn(t *testing.T, token string) (*connect.Response[jidokav1
 		return nil, nil, err
 	}
 	return response, sessionCookieIn(response.Header()), nil
-}
-
-func (f *fixture) me(token string, cookie *http.Cookie) (*jidokav1.GetMeResponse, error) {
-	request := withToken(connect.NewRequest(&jidokav1.GetMeRequest{}), token)
-	if cookie != nil {
-		asSession(request, cookie)
-	}
-	response, err := f.identityClient().GetMe(context.Background(), request)
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
 }
 
 func (f *fixture) getSetup(t *testing.T, refresh bool) *jidokav1.Setup {
@@ -123,20 +112,6 @@ func (f *fixture) listTokens(token string) ([]*jidokav1.Token, error) {
 	return response.Msg.Tokens, nil
 }
 
-func (f *fixture) createToken(t *testing.T, request *jidokav1.CreateTokenRequest) (*connect.Response[jidokav1.CreateTokenResponse], error) {
-	t.Helper()
-	return f.tokenClient().CreateToken(t.Context(), withToken(connect.NewRequest(request), f.token))
-}
-
-func (f *fixture) mustCreateToken(t *testing.T, name string, role jidokav1.TokenRole, scope jidokav1.TokenScope) *jidokav1.CreateTokenResponse {
-	t.Helper()
-	response, err := f.createToken(t, &jidokav1.CreateTokenRequest{Name: name, Role: role, Scope: scope})
-	if err != nil {
-		t.Fatalf("create token %s: %v", name, err)
-	}
-	return response.Msg
-}
-
 func (f *fixture) getStats(t *testing.T, request *jidokav1.GetStatsRequest) *jidokav1.GetStatsResponse {
 	t.Helper()
 	response, err := f.insightsClient().GetStats(t.Context(), withToken(connect.NewRequest(request), f.token))
@@ -170,4 +145,48 @@ func (f *fixture) listing(repositories []string, projects map[string]config.Proj
 	f.server.config.GitHub.Repositories = repositories
 	f.server.config.Projects = projects
 	f.server.intake.Update(f.server.config.Server.EffectiveDefaultPipeline(), repositories, f.server.factory.Pipeline)
+}
+
+const (
+	secureSessionCookie = "__Host-jidoka_session"
+	secureOAuthCookie   = "__Host-jidoka_oauth"
+)
+
+func (f *fixture) signInCookie(t *testing.T, token string) *http.Cookie {
+	t.Helper()
+	_, cookie, err := f.signIn(t, token)
+	if err != nil {
+		t.Fatalf("sign in failed: %v", err)
+	}
+	if cookie == nil {
+		t.Fatal("sign in returned no session cookie")
+	}
+	return cookie
+}
+
+func findCookie(response *http.Response) *http.Cookie {
+	for _, cookie := range response.Cookies() {
+		if cookie.Name == sessionCookie || cookie.Name == secureSessionCookie {
+			return cookie
+		}
+	}
+	return nil
+}
+
+func (f *fixture) newToken(t *testing.T, name, role string) string {
+	t.Helper()
+	token, err := f.identity.CreateToken(t.Context(), name, role)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
+	t.Helper()
+	token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, scope, identity.Maker{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
 }
