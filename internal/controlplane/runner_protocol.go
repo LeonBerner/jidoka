@@ -37,7 +37,7 @@ func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 	timedCall := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.timed(strings.TrimPrefix(procedure, "/"), s.requireRunner(handler))))
 	}
-	mount(runnerv1.ConnectProcedure, s.outliveTimeouts(s.counted(streamRunner, connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, s.connectRunner, options...))))
+	mount(runnerv1.ConnectProcedure, outliveTimeouts(s.sendTimeout, s.counted(streamRunner, connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, s.connectRunner, options...))))
 	timedCall(runnerv1.ExchangeProcedure, connect.NewUnaryHandler(runnerv1.ExchangeProcedure, s.exchange, options...))
 	timedCall(runnerv1.RefreshTokenProcedure, connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, s.refreshToken, options...))
 }

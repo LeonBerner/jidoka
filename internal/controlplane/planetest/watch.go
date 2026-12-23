@@ -21,22 +21,31 @@ func Watch[Q, A any](t testing.TB, method func(context.Context, *connect.Request
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	source, err := method(ctx, connect.NewRequest(message))
-	if err != nil {
-		t.Fatal(err)
-	}
 	stream := &Stream[A]{t: t, messages: make(chan *A, 256), ended: make(chan error, 1)}
+	opened := make(chan error, 1)
 	go func() {
+		source, err := method(ctx, connect.NewRequest(message))
+		opened <- err
+		if err != nil {
+			return
+		}
 		defer source.Close()
 		for source.Receive() {
 			stream.messages <- source.Msg()
 		}
-		err := source.Err()
-		if err == nil {
+		if err = source.Err(); err == nil {
 			err = io.EOF
 		}
 		stream.ended <- err
 	}()
+	select {
+	case err := <-opened:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(patience):
+		t.Fatalf("the stream did not open in %s", patience)
+	}
 	return stream
 }
 

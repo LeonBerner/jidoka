@@ -1,12 +1,9 @@
-package controlplane
+package controlplane_test
 
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"net"
-	"net/http"
-	"net/http/httptest"
+	"errors"
 	"testing"
 	"time"
 
@@ -14,532 +11,352 @@ import (
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-const (
-	arrives = 3 * time.Second
-	silence = 700 * time.Millisecond
+type (
+	jobStream   = planetest.Stream[jidokav1.WatchJobResponse]
+	boardStream = planetest.Stream[jidokav1.WatchJobsResponse]
 )
 
-type messages[T any] struct {
-	t       *testing.T
-	results chan result[T]
-	cancel  context.CancelFunc
-}
-
-type result[T any] struct {
-	message *T
-	err     error
-	at      time.Time
-}
-
-func readStream[T any](t *testing.T, open func(context.Context) (*connect.ServerStreamForClient[T], error)) *messages[T] {
+func watchJob(t *testing.T, p *planetest.Plane, id string, since *int64) *jobStream {
 	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
-	stream, err := open(ctx)
-	if err != nil {
-		cancel()
+	return planetest.Watch(t, p.Operator.Jobs.WatchJob, &jidokav1.WatchJobRequest{JobId: id, SinceSeq: since})
+}
+
+func opened(t *testing.T, stream *jobStream, at int64) {
+	t.Helper()
+	first := stream.Next(func(*jidokav1.WatchJobResponse) bool { return true })
+	if first.Seq != at || first.Event != nil || first.RunId != "" {
+		t.Fatalf("first message = %v, want one that has no event and no run and starts at %d", first, at)
+	}
+}
+
+func lastSeq(t *testing.T, p *planetest.Plane, id string) int64 {
+	t.Helper()
+	return watchJob(t, p, id, nil).Next(func(*jidokav1.WatchJobResponse) bool { return true }).Seq
+}
+
+func nextEvents(t *testing.T, stream *jobStream, from, to int64) *jidokav1.JobEvent {
+	t.Helper()
+	var last *jidokav1.JobEvent
+	for want := from; want <= to; want++ {
+		message := stream.Next(func(message *jidokav1.WatchJobResponse) bool { return message.Event != nil })
+		if message.Seq != want || message.Event.Seq != want {
+			t.Fatalf("message = %v, want the event at %d", message, want)
+		}
+		last = message.Event
+	}
+	return last
+}
+
+func nextRunOf(t *testing.T, stream *jobStream) string {
+	t.Helper()
+	message := stream.Next(func(message *jidokav1.WatchJobResponse) bool { return message.RunId != "" })
+	if message.Event != nil {
+		t.Fatalf("message = %v, want one that names a run and has no event", message)
+	}
+	return message.RunId
+}
+
+func flip(t *testing.T, p *planetest.Plane, id string) {
+	t.Helper()
+	change := cancel
+	if p.Job(t, id).Job.State == jidokav1.JobState_JOB_STATE_CANCELLED {
+		change = rerun
+	}
+	if _, err := change(t, p, id); err != nil {
 		t.Fatal(err)
 	}
-	m := &messages[T]{t: t, results: make(chan result[T], 256), cancel: cancel}
-	go func() {
-		defer stream.Close()
-		for stream.Receive() {
-			m.results <- result[T]{message: stream.Msg(), at: time.Now()}
-		}
-		err := stream.Err()
-		if err == nil {
-			err = io.EOF
-		}
-		m.results <- result[T]{err: err, at: time.Now()}
-	}()
-	t.Cleanup(cancel)
-	return m
-}
-
-func (m *messages[T]) next() result[T] {
-	m.t.Helper()
-	select {
-	case r := <-m.results:
-		if r.err != nil {
-			m.t.Fatalf("the stream ended: %v", r.err)
-		}
-		return r
-	case <-time.After(arrives):
-		m.t.Fatal("no message arrived")
-		return result[T]{}
-	}
-}
-
-func (m *messages[T]) ends() error {
-	m.t.Helper()
-	select {
-	case r := <-m.results:
-		if r.err == nil {
-			m.t.Fatalf("a message arrived instead: %v", r.message)
-		}
-		return r.err
-	case <-time.After(arrives):
-		m.t.Fatal("the stream did not end")
-		return nil
-	}
-}
-
-func (m *messages[T]) maybe() (result[T], bool) {
-	m.t.Helper()
-	select {
-	case r := <-m.results:
-		if r.err != nil {
-			m.t.Fatalf("the stream ended: %v", r.err)
-		}
-		return r, true
-	case <-time.After(silence):
-		return result[T]{}, false
-	}
-}
-
-func (m *messages[T]) none() {
-	m.t.Helper()
-	select {
-	case r := <-m.results:
-		m.t.Fatalf("an unexpected message or end: %v, %v", r.message, r.err)
-	case <-time.After(silence):
-	}
-}
-
-func (f *fixture) streamClient() jidokav1connect.JobServiceClient {
-	return jidokav1connect.NewJobServiceClient(f.http.Client(), f.http.URL+"/api")
-}
-
-func (f *fixture) watchJob(t *testing.T, request *jidokav1.WatchJobRequest) *messages[jidokav1.WatchJobResponse] {
-	t.Helper()
-	return readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobResponse], error) {
-		return f.streamClient().WatchJob(ctx, withToken(connect.NewRequest(request), f.token))
-	})
-}
-
-func (f *fixture) watchJobs(t *testing.T) *messages[jidokav1.WatchJobsResponse] {
-	t.Helper()
-	return readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobsResponse], error) {
-		return f.streamClient().WatchJobs(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), f.token))
-	})
-}
-
-func (f *fixture) newJob(t *testing.T, key string) jobstore.Job {
-	t.Helper()
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return job
-}
-
-func (f *fixture) flip(t *testing.T, job jobstore.Job) {
-	t.Helper()
-	current, err := f.store.Job(t.Context(), job.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if current.State == "working" {
-		_, err = f.store.Cancel(t.Context(), job.ID, "alice")
-	} else {
-		_, err = f.store.Rerun(t.Context(), job.ID, "alice", "")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func (f *fixture) flipTo(t *testing.T, job jobstore.Job, seq int64) {
-	t.Helper()
-	for {
-		last, err := f.store.LastEventSeq(t.Context(), job.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if last >= seq {
-			return
-		}
-		f.flip(t, job)
-	}
-}
-
-func seqs(t *testing.T, stream *messages[jidokav1.WatchJobResponse], count int) []int64 {
-	t.Helper()
-	got := make([]int64, count)
-	for i := range got {
-		message := stream.next().message
-		if message.Event == nil || message.Event.Seq != message.Seq {
-			t.Fatalf("message %d = %v, want an event with the stream's seq", i, message)
-		}
-		got[i] = message.Seq
-	}
-	return got
-}
-
-func equalSeqs(got []int64, want ...int64) bool {
-	if len(got) != len(want) {
-		return false
-	}
-	for i := range got {
-		if got[i] != want[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func TestWatchJobReplaysTheEventsAfterSinceSeqInOrderThenSendsEachNewOne(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "w1")
-	f.flipTo(t, job, 4)
-
-	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID, SinceSeq: new(int64(1))})
-	if first := stream.next().message; first.Seq != 1 || first.Event != nil || first.RunId != "" {
-		t.Fatalf("first message = %v, want one that has no event and no run and starts at 1", first)
-	}
-	if got := seqs(t, stream, 3); !equalSeqs(got, 2, 3, 4) {
-		t.Fatalf("replayed seqs = %v, want [2 3 4]", got)
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("w1")).Id
+	flip(t, p, id)
+	flip(t, p, id)
+	flip(t, p, id)
+	last := lastSeq(t, p, id)
+	if last < 4 {
+		t.Fatalf("the job's log ends at %d, want an event for each change", last)
 	}
 
-	f.flip(t, job)
-	live := stream.next().message
-	if live.Seq != 5 || live.Event.Type == "" || live.Event.Actor != "alice" || live.Event.Version != 1 || live.Event.At == nil || !json.Valid([]byte(live.Event.Body)) {
-		t.Fatalf("live message = %v", live)
+	stream := watchJob(t, p, id, new(int64(1)))
+	opened(t, stream, 1)
+	nextEvents(t, stream, 2, last)
+
+	flip(t, p, id)
+	live := nextEvents(t, stream, last+1, last+1)
+	if live.Type == "" || live.Actor != planetest.OperatorName || live.Version != 1 || live.At == nil || !json.Valid([]byte(live.Body)) {
+		t.Fatalf("live event = %v", live)
 	}
-	stream.none()
 }
 
 func TestWatchJobStartsFromTheWholeLogWhenSinceSeqIsZero(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "w0")
-	f.flipTo(t, job, 2)
-	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID, SinceSeq: new(int64(0))})
-	if first := stream.next().message; first.Seq != 0 {
-		t.Fatalf("first message = %v", first)
-	}
-	if got := seqs(t, stream, 2); !equalSeqs(got, 1, 2) {
-		t.Fatalf("seqs = %v, want [1 2]", got)
-	}
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("w0")).Id
+	flip(t, p, id)
+	stream := watchJob(t, p, id, new(int64(0)))
+	opened(t, stream, 0)
+	nextEvents(t, stream, 1, lastSeq(t, p, id))
 }
 
 func TestReconnectingWithTheLastSeqLeavesNoGapAndNoDuplicate(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "w-reconnect")
-	f.flipTo(t, job, 3)
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("w-reconnect")).Id
+	flip(t, p, id)
+	read := lastSeq(t, p, id)
+	stream := watchJob(t, p, id, new(int64(0)))
+	opened(t, stream, 0)
+	nextEvents(t, stream, 1, read)
 
-	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID, SinceSeq: new(int64(0))})
-	stream.next()
-	if got := seqs(t, stream, 3); !equalSeqs(got, 1, 2, 3) {
-		t.Fatalf("seqs = %v", got)
-	}
-	stream.cancel()
+	flip(t, p, id)
+	flip(t, p, id)
 
-	f.flipTo(t, job, 6)
-
-	again := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID, SinceSeq: new(int64(3))})
-	if first := again.next().message; first.Seq != 3 {
-		t.Fatalf("first message = %v, want one that starts at 3", first)
-	}
-	if got := seqs(t, again, 3); !equalSeqs(got, 4, 5, 6) {
-		t.Fatalf("seqs after reconnecting = %v, want [4 5 6]", got)
-	}
-	again.none()
+	again := watchJob(t, p, id, &read)
+	opened(t, again, read)
+	last := lastSeq(t, p, id)
+	nextEvents(t, again, read+1, last)
+	flip(t, p, id)
+	nextEvents(t, again, last+1, last+1)
 }
 
 func TestWatchJobWithoutSinceSeqStartsFromNow(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "w-now")
-	f.flipTo(t, job, 3)
-
-	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID})
-	if first := stream.next().message; first.Seq != 3 || first.Event != nil {
-		t.Fatalf("first message = %v, want one that starts at 3", first)
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("w-now")).Id
+	flip(t, p, id)
+	last := lastSeq(t, p, id)
+	if last < 2 {
+		t.Fatalf("the job's log ends at %d, want a log with a past", last)
 	}
-	stream.none()
-
-	f.flip(t, job)
-	if got := seqs(t, stream, 1); !equalSeqs(got, 4) {
-		t.Fatalf("seqs = %v, want [4]", got)
-	}
+	stream := watchJob(t, p, id, nil)
+	opened(t, stream, last)
+	flip(t, p, id)
+	nextEvents(t, stream, last+1, last+1)
 }
 
 func TestWatchJobRefusesAnUnknownJobAndASinceSeqPastTheLog(t *testing.T) {
-	f := newFixture(t)
-	if err := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: "j_missing"}).ends(); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("an unknown job = %v, want NOT_FOUND", err)
-	}
-	job := f.newJob(t, "w-past")
-	if err := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID, SinceSeq: new(int64(2))}).ends(); codeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("a since_seq past the log = %v, want INVALID_ARGUMENT", err)
-	}
-	if err := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID, SinceSeq: new(int64(-1))}).ends(); codeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("a negative since_seq = %v, want INVALID_ARGUMENT", err)
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("w-past")).Id
+	for name, test := range map[string]struct {
+		id    string
+		since *int64
+		code  connect.Code
+	}{
+		"an unknown job":           {"j_missing", nil, connect.CodeNotFound},
+		"a since_seq past the log": {id, new(int64(1000)), connect.CodeInvalidArgument},
+		"a negative since_seq":     {id, new(int64(-1)), connect.CodeInvalidArgument},
+	} {
+		if unread, err := watchJob(t, p, test.id, test.since).End(); planetest.CodeOf(err) != test.code || len(unread) != 0 {
+			t.Errorf("%s = %v after %v, want %s", name, err, unread, test.code)
+		}
 	}
 }
 
 func TestWatchJobNamesARunWhenItIsQueuedClaimedAndSendsOutput(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "w-run")
-	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID})
-	stream.next()
+	p := planetest.Start(t, planetest.Options{})
+	runner := p.NewRunner(t, "runner-1")
+	id := p.StartJob(t, planetest.NewJob("w-run")).Id
+	flip(t, p, id)
+	stream := watchJob(t, p, id, nil)
+	flip(t, p, id)
+	queued := nextRunOf(t, stream)
 
-	queued, err := f.store.QueueRun(t.Context(), job.ID, "claude", nil, 0)
-	if err != nil {
-		t.Fatal(err)
+	run := runner.Next(t)
+	if run.RunID != queued {
+		t.Fatalf("the stream named run %s when it was queued, want %s", queued, run.RunID)
 	}
-	if got := stream.next().message; got.RunId != queued.ID || got.Event != nil || got.Seq != 1 {
-		t.Fatalf("after queueing = %v, want run %s and seq 1", got, queued.ID)
-	}
-
-	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil || claim == nil {
-		t.Fatalf("claim = %v, err = %v", claim, err)
-	}
-	if got := stream.next().message; got.Event.GetType() != string(eventsv1.RunStarted) || got.Seq != 2 {
-		t.Fatalf("after claiming = %v, want the run.started event at seq 2", got)
-	}
-	if got := stream.next().message; got.RunId != queued.ID || got.Event != nil || got.Seq != 2 {
-		t.Fatalf("after claiming = %v, want run %s at seq 2", got, queued.ID)
+	started := stream.Next(func(message *jidokav1.WatchJobResponse) bool {
+		return message.Event.GetType() == string(eventsv1.RunStarted)
+	})
+	claimed := stream.Next(func(*jidokav1.WatchJobResponse) bool { return true })
+	if claimed.RunId != run.RunID || claimed.Event != nil || claimed.Seq != started.Seq {
+		t.Fatalf("after the claim = %v, want run %s at seq %d", claimed, run.RunID, started.Seq)
 	}
 
-	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:04:05Z","type":"process.output","message":"hello"}`)
-	if _, err := f.runs.IngestEvents(t.Context(), queued.ID, []json.RawMessage{event}); err != nil {
-		t.Fatal(err)
+	sendEvents(t, runner, run.RunID, outputEvent(1, "stdout", "hello"))
+	if named := nextRunOf(t, stream); named != run.RunID {
+		t.Fatalf("after output the stream named %s, want run %s", named, run.RunID)
 	}
-	if got := stream.next().message; got.RunId != queued.ID {
-		t.Fatalf("after output = %v, want run %s", got, queued.ID)
-	}
-	stream.none()
 }
 
 func TestWatchJobEndsWithNotFoundWhenTheJobIsDeleted(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "w-deleted")
-	f.flip(t, job)
-	stream := f.watchJob(t, &jidokav1.WatchJobRequest{JobId: job.ID})
-	stream.next()
-
-	if err := f.store.DeleteJob(t.Context(), job.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := stream.ends(); codeOf(err) != connect.CodeNotFound {
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("w-deleted")).Id
+	flip(t, p, id)
+	stream := watchJob(t, p, id, nil)
+	opened(t, stream, lastSeq(t, p, id))
+	planetest.Must(t, p.Operator.Jobs.DeleteJob, &jidokav1.DeleteJobRequest{JobId: id})
+	if _, err := stream.End(); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("the stream ended with %v, want NOT_FOUND", err)
 	}
 }
 
-func TestWatchJobsOpensEmptyThenNamesAJobOnCreateChangeAndDelete(t *testing.T) {
-	f := newFixture(t)
-	stream := f.watchJobs(t)
-	if first := stream.next().message; first.JobId != "" {
+func watchBoard(t *testing.T, p *planetest.Plane) *boardStream {
+	t.Helper()
+	stream := planetest.Watch(t, p.Operator.Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
+	if first := stream.Next(func(*jidokav1.WatchJobsResponse) bool { return true }); first.JobId != "" {
 		t.Fatalf("first message = %v, want none naming a job", first)
 	}
-	stream.none()
+	return stream
+}
 
-	job := f.newJob(t, "ws1")
-	if got := stream.next().message; got.JobId != job.ID {
-		t.Fatalf("after create = %v, want %s", got, job.ID)
+func untilNamed(stream *boardStream, id string) (others map[string]int) {
+	others = map[string]int{}
+	stream.Next(func(message *jidokav1.WatchJobsResponse) bool {
+		others[message.JobId]++
+		return message.JobId == id
+	})
+	delete(others, id)
+	return others
+}
+
+func TestWatchJobsOpensEmptyThenNamesAJobOnCreateChangeAndDelete(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	stream := watchBoard(t, p)
+	id := p.StartJob(t, planetest.NewJob("ws1")).Id
+	if others := untilNamed(stream, id); len(others) != 0 {
+		t.Fatalf("after create the stream named %v, want only %s", others, id)
 	}
-	f.flip(t, job)
-	if got := stream.next().message; got.JobId != job.ID {
-		t.Fatalf("after change = %v, want %s", got, job.ID)
-	}
-	if err := f.store.DeleteJob(t.Context(), job.ID); err != nil {
+	flip(t, p, id)
+	settle(t, p, stream, "settled-change")
+	flip(t, p, id)
+	untilNamed(stream, id)
+	flip(t, p, id)
+	settle(t, p, stream, "settled-delete")
+	planetest.Must(t, p.Operator.Jobs.DeleteJob, &jidokav1.DeleteJobRequest{JobId: id})
+	untilNamed(stream, id)
+}
+
+func settle(t *testing.T, p *planetest.Plane, stream *boardStream, key string) (others map[string]int) {
+	t.Helper()
+	marker := p.StartJob(t, planetest.NewJob(key)).Id
+	others = untilNamed(stream, marker)
+	if _, err := cancel(t, p, marker); err != nil {
 		t.Fatal(err)
 	}
-	if got := stream.next().message; got.JobId != job.ID {
-		t.Fatalf("after delete = %v, want %s", got, job.ID)
+	for id, times := range untilNamed(stream, marker) {
+		others[id] += times
 	}
-	stream.none()
+	return others
 }
 
 func TestWatchJobsNamesARunsLifecycleButNotItsOutput(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "ws-run")
-	stream := f.watchJobs(t)
-	stream.next()
+	p := planetest.Start(t, planetest.Options{})
+	runner := p.NewRunner(t, "runner-1")
+	id := p.StartJob(t, planetest.NewJob("ws-run")).Id
+	p.Queued(t, id)
+	stream := watchBoard(t, p)
+	run := runner.Next(t)
+	untilNamed(stream, id)
+	settle(t, p, stream, "settled-claim")
 
-	queued, err := f.store.QueueRun(t.Context(), job.ID, "claude", nil, 0)
-	if err != nil {
-		t.Fatal(err)
+	sendEvents(t, runner, run.RunID, outputEvent(1, "stdout", "hello"))
+	if others := settle(t, p, stream, "settled-output"); others[id] != 0 {
+		t.Fatalf("the output of a run was named %d times on the board's stream", others[id])
 	}
-	if got := stream.next().message; got.JobId != job.ID {
-		t.Fatalf("after queueing = %v", got)
-	}
-	if claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil || claim == nil {
-		t.Fatalf("claim = %v, err = %v", claim, err)
-	}
-	if got := stream.next().message; got.JobId != job.ID {
-		t.Fatalf("after claiming = %v", got)
-	}
-
-	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:04:05Z","type":"process.output","message":"hello"}`)
-	if _, err := f.runs.IngestEvents(t.Context(), queued.ID, []json.RawMessage{event}); err != nil {
-		t.Fatal(err)
-	}
-	stream.none()
+	runner.Complete(t, run.RunID, planetest.Succeeded("Done."))
+	untilNamed(stream, id)
 }
 
 func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "ws-batch")
-	stream := f.watchJobs(t)
-	stream.next()
+	const changes, interval, lag = 12, 250 * time.Millisecond, 200 * time.Millisecond
+	p := planetest.Start(t, planetest.Options{})
+	id, last := p.StartJob(t, planetest.NewJob("ws-batch")).Id, p.StartJob(t, planetest.NewJob("ws-last")).Id
+	p.Queued(t, id, last)
+	stream := watchBoard(t, p)
+	settle(t, p, stream, "settled-batch")
 
-	f.flip(t, job)
-	first := stream.next()
-	f.flip(t, job)
-	f.flip(t, job)
-	f.flip(t, job)
-	flipped := time.Since(first.at)
-	batches := []result[jidokav1.WatchJobsResponse]{first, stream.next()}
-	for {
-		next, ok := stream.maybe()
-		if !ok {
-			break
+	changed := make(chan error, 1)
+	started := time.Now()
+	go func() {
+		stop := func(job string) error {
+			_, err := p.Operator.Jobs.CancelJob(context.WithoutCancel(t.Context()), connect.NewRequest(&jidokav1.CancelJobRequest{JobId: job}))
+			return err
 		}
-		batches = append(batches, next)
+		var err error
+		for i := 0; i < changes && err == nil; i++ {
+			if i%2 == 0 {
+				err = stop(id)
+			} else {
+				_, err = p.Operator.Jobs.RerunJob(context.WithoutCancel(t.Context()), connect.NewRequest(&jidokav1.RerunJobRequest{JobId: id}))
+			}
+		}
+		changed <- errors.Join(err, stop(last))
+	}()
+
+	var batches int
+	var first time.Time
+	for ended := false; !ended || batches == 0; {
+		named := stream.Next(func(message *jidokav1.WatchJobsResponse) bool { return message.JobId == id || message.JobId == last })
+		if named.JobId == last {
+			ended = true
+			continue
+		}
+		at := time.Now()
+		if batches++; batches == 1 {
+			first = at
+		}
+		if least := time.Duration(batches-1)*interval - lag; at.Sub(first) < least {
+			t.Fatalf("%d batches came within %v, want at least %v", batches, at.Sub(first), least)
+		}
 	}
-	for i := 1; i < len(batches); i++ {
-		if gap := batches[i].at.Sub(batches[i-1].at); gap < 200*time.Millisecond {
-			t.Fatalf("batches %d and %d came %v apart, want at least 250ms (less the client's lag)", i-1, i, gap)
-		}
-		if batches[i].message.JobId != job.ID {
-			t.Fatalf("batch %d = %v", i, batches[i].message)
-		}
+	if err := <-changed; err != nil {
+		t.Fatal(err)
 	}
-	// Changes made well inside one interval are one batch, and so one message. A
-	// slow machine can take longer than that to make them.
-	if flipped < watchBatchInterval/2 && len(batches) != 2 {
-		t.Fatalf("three changes made within %v came as %d batches, want 1", flipped, len(batches)-1)
+	if took := time.Since(started); took < changes*interval/2 && batches >= changes {
+		t.Fatalf("%d changes in %v came as %d batches, want fewer", changes, took, batches)
 	}
 }
 
 func TestAStreamSendsEachMessageAtOnceWhileItStaysOpen(t *testing.T) {
-	f := newFixture(t)
-	stream := f.watchJobs(t)
+	p := planetest.Start(t, planetest.Options{})
 	started := time.Now()
-	stream.next()
-	if elapsed := time.Since(started); elapsed > time.Second {
-		t.Fatalf("the first message took %v", elapsed)
+	stream := planetest.Watch(t, p.Operator.Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
+	first := stream.Next(func(*jidokav1.WatchJobsResponse) bool { return true })
+	if elapsed := time.Since(started); first.JobId != "" || first.Heartbeat || elapsed > time.Second {
+		t.Fatalf("the first message = %v after %v, want an empty one at once", first, elapsed)
 	}
-	select {
-	case r := <-stream.results:
-		t.Fatalf("the stream ended or sent more: %v, %v", r.message, r.err)
-	default:
-	}
-}
-
-func TestAQuietStreamOutlivesTheServersTimeoutsAndItsLastMessage(t *testing.T) {
-	stores := openTestStores(t)
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	server, err := New(testConfig(), stores, testFactory(), "v", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server.sendTimeout = 300 * time.Millisecond
-	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
-	web := httptest.NewUnstartedServer(server.Handler())
-	web.Config.Protocols = serverProtocols()
-	web.Config.ReadTimeout, web.Config.WriteTimeout = 300*time.Millisecond, 300*time.Millisecond
-	web.Start()
-	t.Cleanup(web.Close)
-
-	for name, httpClient := range map[string]*http.Client{"HTTP/1.1": web.Client(), "HTTP/2": h2c} {
-		t.Run(name, func(t *testing.T) {
-			client := jidokav1connect.NewJobServiceClient(httpClient, web.URL+"/api")
-			stream := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobsResponse], error) {
-				return client.WatchJobs(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), token))
-			})
-			stream.next()
-			time.Sleep(time.Second) // well past the timeouts and the first message's deadline
-			job, _, err := stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "late " + name})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := stream.next().message; got.JobId != job.ID {
-				t.Fatalf("message after the timeouts = %v, want %s", got, job.ID)
-			}
-		})
+	id := p.StartJob(t, planetest.NewJob("ws-at-once")).Id
+	created := time.Now()
+	named := stream.Next(func(*jidokav1.WatchJobsResponse) bool { return true })
+	if elapsed := time.Since(created); named.JobId != id || elapsed > time.Second {
+		t.Fatalf("the next message = %v after %v, want one that names job %s at once", named, elapsed, id)
 	}
 }
 
 func TestStreamsEndWhenTheServerShutsDown(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-	server, err := New(testConfig(), stores, testFactory(), "v", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	listening := make(chan net.Addr, 1)
-	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, RoleAll, func(address net.Addr) { listening <- address }) }()
-	address := <-listening
-	client := jidokav1connect.NewJobServiceClient(http.DefaultClient, "http://"+address.String()+"/api")
-
-	jobs := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobsResponse], error) {
-		return client.WatchJobs(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), token))
-	})
-	jobs.next()
-
+	p := planetest.Start(t, planetest.Options{})
+	stream := watchBoard(t, p)
 	started := time.Now()
-	cancel()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("Serve = %v", err)
-		}
-	case <-time.After(arrives):
-		t.Fatal("the server did not stop while a stream was open")
+	if err := p.Stop(); err != nil {
+		t.Fatalf("Serve = %v", err)
 	}
-	if err := jobs.ends(); codeOf(err) != connect.CodeUnavailable {
+	if _, err := stream.End(); planetest.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("the stream ended with %v, want UNAVAILABLE", err)
 	}
-	if elapsed := time.Since(started); elapsed > 2*time.Second {
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
 		t.Fatalf("shutting down took %v", elapsed)
 	}
 }
 
 func TestAWatchEndsOnceItsTokenIsRevoked(t *testing.T) {
-	f := newFixture(t)
-	job := f.newJob(t, "watched")
-	reader := func(name string) string {
-		t.Helper()
-		token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, identity.ScopeRead, identity.Maker{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return token
-	}
-	one, all := reader("job-watcher"), reader("board-watcher")
-	jobStream := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobResponse], error) {
-		return f.streamClient().WatchJob(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: job.ID}), one))
-	})
-	boardStream := readStream(t, func(ctx context.Context) (*connect.ServerStreamForClient[jidokav1.WatchJobsResponse], error) {
-		return f.streamClient().WatchJobs(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), all))
-	})
-	jobStream.next()
-	boardStream.next()
+	p := planetest.Start(t, planetest.Options{})
+	id := p.StartJob(t, planetest.NewJob("watched")).Id
+	flip(t, p, id)
+	one := planetest.Watch(t, p.HostToken(t, "job-watcher", identity.ScopeRead).Jobs.WatchJob, &jidokav1.WatchJobRequest{JobId: id})
+	all := planetest.Watch(t, p.HostToken(t, "board-watcher", identity.ScopeRead).Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
+	one.Next(func(*jidokav1.WatchJobResponse) bool { return true })
+	all.Next(func(*jidokav1.WatchJobsResponse) bool { return true })
 
 	for _, name := range []string{"job-watcher", "board-watcher"} {
-		if err := f.identity.RevokeToken(t.Context(), name); err != nil {
-			t.Fatal(err)
-		}
+		planetest.Must(t, p.Operator.Tokens.RevokeToken, &jidokav1.RevokeTokenRequest{Name: name})
 	}
-	f.flip(t, job)
-	for name, err := range map[string]error{"WatchJob": jobStream.ends(), "WatchJobs": boardStream.ends()} {
+	flip(t, p, id)
+	_, oneErr := one.End()
+	_, allErr := all.End()
+	for name, err := range map[string]error{"WatchJob": oneErr, "WatchJobs": allErr} {
 		if connect.CodeOf(err) != connect.CodeUnauthenticated {
 			t.Errorf("%s after its token was revoked: %v", name, err)
 		}

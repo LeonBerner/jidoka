@@ -33,12 +33,12 @@ type streamWriter struct {
 
 // The server's timeouts bound a unary call and would end a stream after two
 // minutes. Each message gets its own write deadline instead (see send).
-func (s *Server) outliveTimeouts(next http.Handler) http.Handler {
+func outliveTimeouts(sendTimeout time.Duration, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		controller := http.NewResponseController(w)
 		_ = controller.SetReadDeadline(time.Time{})
 		_ = controller.SetWriteDeadline(time.Time{})
-		writer := streamWriter{controller: controller, timeout: s.sendTimeout}
+		writer := streamWriter{controller: controller, timeout: sendTimeout}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), streamKey{}, writer)))
 	})
 }

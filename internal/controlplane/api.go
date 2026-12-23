@@ -59,7 +59,7 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 			return
 		}
 		if method.IsStreamingServer() {
-			s.outliveTimeouts(s.authorized(method, s.counted(streamWatch, next))).ServeHTTP(w, r)
+			outliveTimeouts(s.sendTimeout, s.authorized(method, s.counted(streamWatch, next))).ServeHTTP(w, r)
 			return
 		}
 		s.timed(procedure(method), s.authorized(method, next)).ServeHTTP(w, r)
