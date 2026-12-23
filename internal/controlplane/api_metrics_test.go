@@ -1,7 +1,6 @@
-package controlplane
+package controlplane_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -18,62 +17,37 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func scraped(t *testing.T, s *Server) string {
-	t.Helper()
-	recorder := httptest.NewRecorder()
-	prometheus.Handler(s.metrics, "").ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("scrape: %d", recorder.Code)
-	}
-	return recorder.Body.String()
-}
+var (
+	methodLabel   = regexp.MustCompile(`jidoka_api_request_seconds_count\{method="([^"]*)"`)
+	exampleMetric = regexp.MustCompile(`\b(?:jidoka|go|process)_[a-z0-9_]*[a-z0-9]\b`)
+)
 
-func scrapes(t *testing.T, s *Server, want ...string) {
+func listRunners(t *testing.T, by *planetest.Client) error {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		body := scraped(t, s)
-		missing := ""
-		for _, line := range want {
-			if !strings.Contains(body, line) {
-				missing = line
-				break
-			}
-		}
-		if missing == "" {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no %q in:\n%s", missing, body)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	_, err := planetest.Call(t, by.Runners.ListRunners, &jidokav1.ListRunnersRequest{})
+	return err
 }
-
-func metricsFixture(t *testing.T) *fixture {
-	t.Helper()
-	return newFixtureWith(t, openTestStores(t), metricsConfig(""))
-}
-
-var methodLabel = regexp.MustCompile(`jidoka_api_request_seconds_count\{method="([^"]*)"`)
 
 func TestAnAPICallIsTimedByItsProcedureAndCode(t *testing.T) {
-	f := metricsFixture(t)
-	f.listRunners(t, f.token)
-	if _, err := f.runnerClient().ListRunners(t.Context(), withToken(connect.NewRequest(&jidokav1.ListRunnersRequest{}), "wrong")); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	p := planetest.Start(t, measured())
+	if err := listRunners(t, p.Operator); err != nil {
+		t.Fatal(err)
+	}
+	if err := listRunners(t, p.WithToken("wrong")); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a wrong token: %v", err)
 	}
-	if _, err := f.streamClient().GetJob(t.Context(), withToken(connect.NewRequest(&jidokav1.GetJobRequest{JobId: "job_missing"}), f.token)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := planetest.Call(t, p.Operator.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: "job_missing"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a missing job: %v", err)
 	}
-	if got := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+"/api"+runnerv1.RefreshTokenProcedure, "wrong", map[string]any{}); got.Code != http.StatusUnauthorized {
-		t.Fatalf("a runner with a wrong token: %d", got.Code)
+	if got := p.WithToken("wrong").Post(t, "/api"+runnerv1.RefreshTokenProcedure, map[string]any{}); got.Status != http.StatusUnauthorized {
+		t.Fatalf("a runner with a wrong token: %d", got.Status)
 	}
-	scrapes(t, f.server,
+	scrapes(t, p,
 		`jidoka_api_request_seconds_count{method="`+strings.TrimPrefix(runnerv1.RefreshTokenProcedure, "/")+`",code="unauthenticated"} 1`,
 		`jidoka_api_request_seconds_count{method="jidoka.v1.RunnerService/ListRunners",code="ok"} 1`,
 		`jidoka_api_request_seconds_count{method="jidoka.v1.RunnerService/ListRunners",code="unauthenticated"} 1`,
@@ -83,9 +57,14 @@ func TestAnAPICallIsTimedByItsProcedureAndCode(t *testing.T) {
 }
 
 func TestAnUnknownRouteOrMethodAddsNoLabelValue(t *testing.T) {
-	f := metricsFixture(t)
-	f.listRunners(t, f.token)
-	before := methodLabel.FindAllString(scraped(t, f.server), -1)
+	p := planetest.Start(t, measured())
+	if err := listRunners(t, p.Operator); err != nil {
+		t.Fatal(err)
+	}
+	before := methodLabel.FindAllString(scraped(t, p), -1)
+	if len(before) == 0 {
+		t.Fatal("no call was timed")
+	}
 	for _, path := range []string{
 		"/api/jidoka.v1.RunnerService/NoSuchMethod",
 		"/api/jidoka.v1.NoSuchService/ListRunners",
@@ -93,12 +72,12 @@ func TestAnUnknownRouteOrMethodAddsNoLabelValue(t *testing.T) {
 		"/api/owner/repo/issues/7",
 		"/api" + runnerv1.ExchangeProcedure + "/extra",
 	} {
-		if got := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+path, f.token, map[string]any{}); got.Code != http.StatusNotFound {
-			t.Errorf("%s: %d, want 404", path, got.Code)
+		if got := p.Operator.Post(t, path, map[string]any{}); got.Status != http.StatusNotFound {
+			t.Errorf("%s: %d, want 404", path, got.Status)
 		}
 	}
-	body := scraped(t, f.server)
-	if after := methodLabel.FindAllString(body, -1); strings.Join(after, "\n") != strings.Join(before, "\n") {
+	body := scraped(t, p)
+	if after := methodLabel.FindAllString(body, -1); !slices.Equal(after, before) {
 		t.Errorf("series before:\n%s\nafter:\n%s", strings.Join(before, "\n"), strings.Join(after, "\n"))
 	}
 	for _, word := range []string{"NoSuch", "owner", "issues"} {
@@ -109,108 +88,91 @@ func TestAnUnknownRouteOrMethodAddsNoLabelValue(t *testing.T) {
 }
 
 func TestAStreamIsCountedWhileItIsOpenAndNotTimed(t *testing.T) {
-	f := metricsFixture(t)
-	scrapes(t, f.server, `jidoka_streams_open{kind="watch"} 0`, `jidoka_streams_open{kind="runner"} 0`)
-	watch := f.watchJobs(t)
-	stream := f.welcomed(t, f.token, stepsHello)
-	scrapes(t, f.server, `jidoka_streams_open{kind="watch"} 1`, `jidoka_streams_open{kind="runner"} 1`)
+	p := planetest.Start(t, measured())
+	runner := p.NewRunner(t, "runner-1")
+	scrapes(t, p, `jidoka_streams_open{kind="watch"} 0`, `jidoka_streams_open{kind="runner"} 0`)
+	watch := planetest.Watch(t, p.Operator.Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
+	stream := runner.Welcomed(t)
+	scrapes(t, p, `jidoka_streams_open{kind="watch"} 1`, `jidoka_streams_open{kind="runner"} 1`)
 
-	refused := openStream(t, f.http.URL, "wrong", stepsHello)
-	if err := refused.end(5 * time.Second); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if err := p.RunnerWith("runner-1", "wrong").Connect(t, runnerv1.RunnerMessage{Hello: &runner.Hello}).End(); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a runner with a wrong token: %v", err)
 	}
-	stream2, err := f.streamClient().WatchJobs(t.Context(), withToken(connect.NewRequest(&jidokav1.WatchJobsRequest{}), "wrong"))
-	if err == nil {
-		stream2.Receive()
-		err = stream2.Err()
-		stream2.Close()
-	}
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := planetest.Watch(t, p.WithToken("wrong").Jobs.WatchJobs, &jidokav1.WatchJobsRequest{}).End(); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a watch with a wrong token: %v", err)
 	}
-	scrapes(t, f.server, `jidoka_streams_open{kind="watch"} 1`, `jidoka_streams_open{kind="runner"} 1`)
+	scrapes(t, p, `jidoka_streams_open{kind="watch"} 1`, `jidoka_streams_open{kind="runner"} 1`)
 
-	watch.cancel()
-	_ = stream.stream.CloseRequest()
-	_ = stream.stream.CloseResponse()
-	scrapes(t, f.server, `jidoka_streams_open{kind="watch"} 0`, `jidoka_streams_open{kind="runner"} 0`)
-	if body := scraped(t, f.server); strings.Contains(body, `method="jidoka.v1.JobService/WatchJobs"`) || strings.Contains(body, `method="`+strings.TrimPrefix(runnerv1.ConnectProcedure, "/")+`"`) {
+	watch.Close()
+	stream.Close()
+	scrapes(t, p, `jidoka_streams_open{kind="watch"} 0`, `jidoka_streams_open{kind="runner"} 0`)
+	if body := scraped(t, p); strings.Contains(body, `method="jidoka.v1.JobService/WatchJobs"`) || strings.Contains(body, `method="`+strings.TrimPrefix(runnerv1.ConnectProcedure, "/")+`"`) {
 		t.Errorf("a stream was timed as a request:\n%s", body)
 	}
 }
 
 func TestABatchOfEventsIsTimedByWhetherItWasStored(t *testing.T) {
-	f := metricsFixture(t)
-	f.queueJob(t, "k")
-	stream := f.welcomed(t, f.token, stepsHello)
-	stream.send(runnerv1.RunnerMessage{Ready: &runnerv1.Ready{}})
-	run := stream.receive(5 * time.Second).Run
+	p := planetest.Start(t, measured())
+	p.StartJob(t, planetest.NewJob("k"))
+	stream := p.NewRunner(t, "runner-1").Welcomed(t)
+	stream.Ready()
+	run := stream.Receive(soon).Run
 	if run == nil {
 		t.Fatal("no run")
 	}
 	event, _ := json.Marshal(runnerv1.RunEvent{Sequence: 1, Type: "agent.message"})
-	stream.send(runnerv1.RunnerMessage{Events: &runnerv1.Events{RunID: run.RunID, Events: []json.RawMessage{event}}})
-	if ack := stream.receive(5 * time.Second).Ack; ack == nil || ack.Error != "" {
+	stream.Send(runnerv1.RunnerMessage{Events: &runnerv1.Events{RunID: run.RunID, Events: []json.RawMessage{event}}})
+	if ack := stream.Receive(soon).Ack; ack == nil || ack.Error != "" {
 		t.Fatalf("ack = %+v", ack)
 	}
-	stream.send(runnerv1.RunnerMessage{Events: &runnerv1.Events{RunID: "run_000000000000000000000000", Events: []json.RawMessage{event}}})
-	if ack := stream.receive(5 * time.Second).Ack; ack == nil || ack.Error == "" {
+	stream.Send(runnerv1.RunnerMessage{Events: &runnerv1.Events{RunID: "run_000000000000000000000000", Events: []json.RawMessage{event}}})
+	if ack := stream.Receive(soon).Ack; ack == nil || ack.Error == "" {
 		t.Fatalf("ack = %+v, want a refusal", ack)
 	}
-	scrapes(t, f.server,
+	scrapes(t, p,
 		`jidoka_run_event_batch_seconds_count{outcome="stored"} 1`,
 		`jidoka_run_event_batch_seconds_count{outcome="refused"} 1`,
 	)
 }
 
 func TestTheLeaderGaugeIsOneOnlyWhileThisProcessLeads(t *testing.T) {
-	f := metricsFixture(t)
-	scrapes(t, f.server, "jidoka_leader 0\n")
-	running := make(chan struct{})
-	f.server.bgWorkers = func(ctx context.Context) {
-		close(running)
-		<-ctx.Done()
+	options := measured()
+	options.Clock, options.Intervals.Lease = planetest.NewClock(time.Now().UTC()), 20*time.Millisecond
+	p := planetest.Start(t, options)
+	scrapes(t, p, "jidoka_leader 1\n", "jidoka_runs_queued 0\n")
+	release := p.TakeLease(t)
+	scrapes(t, p, "jidoka_leader 0\n")
+	for deadline := time.Now().Add(soon); strings.Contains(scraped(t, p), "jidoka_runs_queued 0\n"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("a control plane that lost the lease still reports the queue")
+		}
 	}
-	ctx, stop := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() { defer close(done); f.server.runBackgroundWorkers(ctx) }()
-	<-running
-	scrapes(t, f.server, "jidoka_leader 1\n")
-	stop()
-	<-done
-	scrapes(t, f.server, "jidoka_leader 0\n")
+	release()
+	scrapes(t, p, "jidoka_leader 1\n", "jidoka_runs_queued 0\n")
 }
 
 func TestTheOutboxReportsItsBacklogAndEachAttempt(t *testing.T) {
 	var calls atomic.Int32
-	webhook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	seen := make(chan struct{})
+	webhook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if calls.Add(1) == 1 {
+			<-seen
 			w.WriteHeader(http.StatusServiceUnavailable)
-			return
 		}
-		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(webhook.Close)
-	cfg := metricsConfig("")
-	cfg.Notify.Webhook = webhook.URL
-	f := newFixtureWith(t, openTestStores(t), cfg)
-	run := f.queueRun(t)
-	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
-	if err := f.server.readQueueGauges(t.Context()); err != nil {
-		t.Fatal(err)
+	options := measured()
+	options.Config = func(settings *config.Config) {
+		withMetrics("")(settings)
+		settings.Notify.Webhook = webhook.URL
 	}
-	scrapes(t, f.server, `jidoka_outbox_undelivered{kind="webhook"} 1`, `jidoka_outbox_undelivered{kind="trace"} 0`, `jidoka_outbox_oldest_due_seconds{kind="webhook"} `)
-
-	for deadline := time.Now().Add(5 * time.Second); calls.Load() < 2; time.Sleep(50 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("the webhook was called %d times, want 2", calls.Load())
-		}
-		_ = f.server.engine.Deliver(t.Context())
-	}
-	if err := f.server.readQueueGauges(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	scrapes(t, f.server,
+	p := planetest.Start(t, options)
+	p.StartJob(t, planetest.NewJob("fails"))
+	runner := p.NewRunner(t, "runner-1")
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
+	scrapes(t, p, `jidoka_outbox_undelivered{kind="webhook"} 1`, `jidoka_outbox_undelivered{kind="trace"} 0`, `jidoka_outbox_oldest_due_seconds{kind="webhook"} `)
+	close(seen)
+	scrapes(t, p,
 		`jidoka_outbox_attempts_total{kind="webhook",outcome="failed"} 1`,
 		`jidoka_outbox_attempts_total{kind="webhook",outcome="delivered"} 1`,
 		`jidoka_outbox_undelivered{kind="webhook"} 0`,
@@ -219,9 +181,7 @@ func TestTheOutboxReportsItsBacklogAndEachAttempt(t *testing.T) {
 }
 
 func TestEachProcessReportsItsDatabasePoolAndItsRuntime(t *testing.T) {
-	f := metricsFixture(t)
-	f.listRunners(t, f.token)
-	scrapes(t, f.server,
+	scrapes(t, planetest.Start(t, measured()),
 		"jidoka_db_connections_open ",
 		"jidoka_db_connections_in_use ",
 		"jidoka_db_connections_max ",
@@ -235,12 +195,11 @@ func TestEachProcessReportsItsDatabasePoolAndItsRuntime(t *testing.T) {
 }
 
 func TestTheMonitoringDocListsEveryMetric(t *testing.T) {
-	f := metricsFixture(t)
 	doc, err := os.ReadFile("../../docs/monitoring.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := f.server.metrics.Names()
+	names := planetest.Start(t, measured()).Server.MetricNames()
 	if len(names) < 20 {
 		t.Fatalf("only %d metrics were made: %v", len(names), names)
 	}
@@ -251,11 +210,8 @@ func TestTheMonitoringDocListsEveryMetric(t *testing.T) {
 	}
 }
 
-var exampleMetric = regexp.MustCompile(`\b(?:jidoka|go|process)_[a-z0-9_]*[a-z0-9]\b`)
-
 func TestTheExampleDashboardAndAlertsNameOnlyMetricsJidokaExports(t *testing.T) {
-	f := metricsFixture(t)
-	exported := f.server.metrics.Names()
+	exported := planetest.Start(t, measured()).Server.MetricNames()
 	dashboard, err := os.ReadFile("../../deploy/monitoring/grafana-dashboard.json")
 	if err != nil {
 		t.Fatal(err)

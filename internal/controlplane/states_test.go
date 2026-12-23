@@ -5,12 +5,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
 )
-
-func pausedAt(step, message string) jobs.RunEnded {
-	return jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: step, Message: message}}
-}
 
 func TestJobStateFollowsTheJob(t *testing.T) {
 	for _, test := range []struct {

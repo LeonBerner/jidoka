@@ -14,6 +14,8 @@ type Stream[A any] struct {
 	t        testing.TB
 	messages chan *A
 	ended    chan error
+	// Close leaves the stream, as a client that goes away does.
+	Close func()
 }
 
 // Watch opens a stream, which closes when the test ends.
@@ -21,7 +23,7 @@ func Watch[Q, A any](t testing.TB, method func(context.Context, *connect.Request
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	stream := &Stream[A]{t: t, messages: make(chan *A, 256), ended: make(chan error, 1)}
+	stream := &Stream[A]{t: t, messages: make(chan *A, 256), ended: make(chan error, 1), Close: cancel}
 	opened := make(chan error, 1)
 	go func() {
 		source, err := method(ctx, connect.NewRequest(message))

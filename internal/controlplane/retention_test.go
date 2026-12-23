@@ -1,322 +1,175 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
-func seedPrunableAndActiveJobs(t *testing.T, store *jobstore.Store, runStore *runstore.Store, base time.Time) (oldFailedRunID, activeWaitingRunID string) {
-	t.Helper()
-	ctx := t.Context()
-	store.SetClock(func() time.Time { return base })
-
-	oldJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
-		ActsFor:   jobs.ActsForOperator,
-		Source:    "api",
-		Repo:      "owner/repo",
-		Title:     "Old failed job",
-		Body:      "Fix old issue",
-		Agent:     "default",
-		CreatedBy: "alice",
-		SourceKey: "api:retention-old-failed",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.QueueRun(ctx, oldJob.ID, runnerv1.StepsHarness, nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	claim1, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil, nil)
-	if err != nil || claim1 == nil {
-		t.Fatalf("ClaimRun old = (%+v, %v)", claim1, err)
-	}
-	if _, err := runStore.IngestEvents(ctx, claim1.Run.ID, []json.RawMessage{
-		json.RawMessage(`{"sequence":1,"time":"2026-10-01T10:00:00Z","type":"step.started","message":"name=work"}`),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{
-		RunID:      claim1.Run.ID,
-		Status:     runs.Failed,
-		FailedStep: "work",
-		Patch:      []byte("patch-old"),
-		Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "aaa", BaseRef: "main", Patch: []byte("cp-old")},
-	}, jobs.RunEnded{}, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-
-	waitJob, _, err := store.CreateJob(ctx, jobstore.NewJob{
-		ActsFor:   jobs.ActsForOperator,
-		Source:    "api",
-		Repo:      "owner/repo",
-		Title:     "Old waiting gate",
-		Body:      "Approve spec",
-		Agent:     "default",
-		CreatedBy: "alice",
-		SourceKey: "api:retention-old-waiting",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.QueueRun(ctx, waitJob.ID, runnerv1.StepsHarness, nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	claim2, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, base.Add(time.Hour), nil, nil)
-	if err != nil || claim2 == nil {
-		t.Fatalf("ClaimRun wait = (%+v, %v)", claim2, err)
-	}
-	if _, err := runStore.IngestEvents(ctx, claim2.Run.ID, []json.RawMessage{
-		json.RawMessage(`{"sequence":1,"time":"2026-10-01T10:00:00Z","type":"step.started","message":"name=spec"}`),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{
-		RunID:      claim2.Run.ID,
-		Status:     runs.Waiting,
-		Patch:      []byte("patch-wait"),
-		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "bbb", BaseRef: "main", Patch: []byte("cp-wait")},
-	}, pausedAt("approve-spec", "Approve?"), nil, nil); err != nil {
-		t.Fatal(err)
-	}
-
-	return claim1.Run.ID, claim2.Run.ID
-}
-
 func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-	store := stores.Jobs
-	ctx := t.Context()
-
-	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
-	oldFailedRunID, activeWaitingRunID := seedPrunableAndActiveJobs(t, store, stores.Runs, base)
-
-	later := func() time.Time { return base.Add(10 * 24 * time.Hour) }
-	store.SetClock(later)
-	stores.Leases.SetClock(later)
-
-	retentionDays := 5
-	checkpointDays := 2
-	cfg := testConfig()
-	cfg.Server.RetentionDays = &retentionDays
-	cfg.Server.CheckpointRetentionDays = &checkpointDays
-
-	// Hold the leader lease with another holder so standby does NOT prune.
-	acquired, err := stores.Leases.AcquireOrRenew(ctx, defaultLeaderLeaseName, "other-leader", 30*time.Second)
-	if err != nil || !acquired {
-		t.Fatalf("AcquireOrRenew(other-leader) = (%v, %v)", acquired, err)
-	}
-
-	var standbyLog syncBuffer
-	standby, err := New(cfg, stores, testFactory(), "v1", &standbyLog)
-	if err != nil {
-		t.Fatal(err)
-	}
-	standby.retentionInterval = 20 * time.Millisecond
-	standby.leaderCfg = leaderConfig{
-		holderID:        "cp_standby",
-		ttl:             10 * time.Second,
-		renewInterval:   200 * time.Millisecond,
-		acquireInterval: 50 * time.Millisecond,
-		rpcTimeout:      2 * time.Second,
-		safetyMargin:    500 * time.Millisecond,
-		releaseTimeout:  2 * time.Second,
-		drainTimeout:    2 * time.Second,
-	}
-
-	standbyCtx, cancelStandby := context.WithCancel(ctx)
-	standbyDone := make(chan struct{})
-	go func() {
-		defer close(standbyDone)
-		standby.runLeaderSupervisorWithDrain(standbyCtx, nil)
-	}()
-
-	time.Sleep(150 * time.Millisecond)
-	if _, err := stores.Runs.Checkpoint(ctx, oldFailedRunID); err != nil {
-		t.Fatalf("standby pruned checkpoint while not leader: %v", err)
-	}
-	if _, err := stores.Runs.Patch(ctx, oldFailedRunID); err != nil {
-		t.Fatalf("standby pruned patch while not leader: %v", err)
-	}
-	cancelStandby()
-	<-standbyDone
-
-	if err := stores.Leases.Release(ctx, defaultLeaderLeaseName, "other-leader"); err != nil {
-		t.Fatal(err)
-	}
-
-	var leaderLog syncBuffer
-	leader, err := New(cfg, stores, testFactory(), "v1", &leaderLog)
-	if err != nil {
-		t.Fatal(err)
-	}
-	leader.retentionInterval = 25 * time.Millisecond
-	leader.leaderCfg = standby.leaderCfg
-	leader.leaderCfg.holderID = "cp_leader"
-
-	leaderCtx, cancelLeader := context.WithCancel(ctx)
-	leaderDone := make(chan struct{})
-	go func() {
-		defer close(leaderDone)
-		leader.runLeaderSupervisorWithDrain(leaderCtx, nil)
-	}()
-
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if strings.Contains(leaderLog.String(), "applied retention") {
-			break
+	clock := planetest.NewClock(time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC))
+	p := planetest.Start(t, planetest.Options{
+		Clock:     clock,
+		Intervals: controlplane.Intervals{Lease: 20 * time.Millisecond, Retention: 20 * time.Millisecond},
+		Factory: planetest.Steps(
+			runnerv1.Step{Name: "work", Run: "true"},
+			runnerv1.Step{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Approve?"}},
+		),
+		Config: func(settings *config.Config) {
+			withMetrics("")(settings)
+			settings.Server.RetentionDays, settings.Server.CheckpointRetentionDays = new(5), new(2)
+		},
+	})
+	runner := p.NewRunner(t, "runner-1")
+	ends := func(key string, completion runnerv1.Completion) (jobID, runID string) {
+		t.Helper()
+		job := p.StartJob(t, planetest.NewJob(key))
+		run := runner.Next(t)
+		if ack := runner.SendEvents(t, run.RunID, json.RawMessage(`{"sequence":1,"time":"2026-10-01T10:00:00Z","type":"step.started","message":"name=work"}`)); ack.Error != "" {
+			t.Fatal(ack.Error)
 		}
-		time.Sleep(25 * time.Millisecond)
+		completion.Patch = []byte("patch of " + key)
+		runner.Complete(t, run.RunID, completion)
+		return job.Id, run.RunID
 	}
-	cancelLeader()
-	<-leaderDone
+	failedJob, failedRun := ends("failed", runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "aaa", BaseRef: "main", Patch: []byte("cp-old")}})
+	waitingJob, waitingRun := ends("waiting", runnerv1.Completion{State: string(runs.Waiting), GateStep: "approve-spec", Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "bbb", BaseRef: "main", Patch: []byte("cp-wait")}})
+	kept := func(jobID, runID string) (events int, step string, patch, checkpoint bool) {
+		t.Helper()
+		_, err := planetest.Call(t, p.Operator.Runs.GetRunPatch, &jidokav1.GetRunPatchRequest{RunId: runID})
+		if err != nil && planetest.CodeOf(err) != connect.CodeNotFound {
+			t.Fatal(err)
+		}
+		progress, progressErr := p.Stores.Runs.Progress(t.Context(), runID)
+		if progressErr != nil {
+			t.Fatal(progressErr)
+		}
+		listed := planetest.Must(t, p.Operator.Runs.ListRunEvents, &jidokav1.ListRunEventsRequest{RunId: runID})
+		return len(listed.Events), progress.Step, err == nil, p.Job(t, jobID).Runs[0].HasCheckpoint
+	}
+	const applied = "jidoka: applied retention "
 
-	gotLog := leaderLog.String()
-	wantLog := "jidoka: applied retention (compacted runs=0 events=1 patches=1 progress=1 checkpoints=1)"
-	if !strings.Contains(gotLog, wantLog) {
-		t.Fatalf("leader log = %q, want substring %q", gotLog, wantLog)
+	release := p.TakeLease(t)
+	scrapes(t, p, "jidoka_leader 0\n")
+	clock.Advance(10 * 24 * time.Hour)
+	time.Sleep(150 * time.Millisecond)
+	if events, step, patch, checkpoint := kept(failedJob, failedRun); events != 1 || step != "work" || !patch || !checkpoint || strings.Contains(p.Log.String(), applied) {
+		t.Fatalf("a standby applied retention: %d events, step %q, patch %v, checkpoint %v", events, step, patch, checkpoint)
 	}
 
-	if _, err := stores.Runs.Checkpoint(ctx, oldFailedRunID); !errors.Is(err, runstore.ErrNotFound) {
-		t.Fatalf("old failed checkpoint = %v, want ErrNotFound", err)
+	release()
+	for deadline := time.Now().Add(soon); !strings.Contains(p.Log.String(), applied); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the leader applied no retention")
+		}
 	}
-	if _, err := stores.Runs.Patch(ctx, oldFailedRunID); !errors.Is(err, runstore.ErrNotFound) {
-		t.Fatalf("old failed patch = %v, want ErrNotFound", err)
+	if want := applied + "(compacted runs=0 events=1 patches=1 progress=1 checkpoints=1)"; !strings.Contains(p.Log.String(), want) {
+		t.Fatalf("log = %s, want %q", p.Log, want)
 	}
-	if page, err := stores.Runs.Events(ctx, oldFailedRunID, 0); err != nil || len(page.Events) != 0 {
-		t.Fatalf("old failed events = (%d, %v), want 0", len(page.Events), err)
+	if events, step, patch, checkpoint := kept(failedJob, failedRun); events != 0 || step != "" || patch || checkpoint {
+		t.Fatalf("the failed run still has %d events, step %q, patch %v, checkpoint %v", events, step, patch, checkpoint)
 	}
-	if progress, err := stores.Runs.Progress(ctx, oldFailedRunID); err != nil || progress.Step != "" {
-		t.Fatalf("old failed progress = (%+v, %v), want empty", progress, err)
-	}
-
-	if _, err := stores.Runs.Checkpoint(ctx, activeWaitingRunID); err != nil {
-		t.Fatalf("active waiting checkpoint lost: %v", err)
-	}
-	if _, err := stores.Runs.Patch(ctx, activeWaitingRunID); err != nil {
-		t.Fatalf("active waiting patch lost: %v", err)
-	}
-	if page, err := stores.Runs.Events(ctx, activeWaitingRunID, 0); err != nil || len(page.Events) != 1 {
-		t.Fatalf("active waiting events = (%d, %v), want 1", len(page.Events), err)
+	if events, _, patch, checkpoint := kept(waitingJob, waitingRun); events != 1 || !patch || !checkpoint {
+		t.Fatalf("the waiting run has %d events, patch %v, checkpoint %v, want all of them", events, patch, checkpoint)
 	}
 }
 
 func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-	store := stores.Jobs
-	ctx := t.Context()
-	base := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
-	store.SetClock(func() time.Time { return base })
-	stores.Factory.SetClock(func() time.Time { return base })
+	clock := planetest.NewClock(time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC))
+	p := planetest.Start(t, planetest.Options{Clock: clock, Intervals: controlplane.Intervals{Retention: 10 * time.Millisecond}})
 	for _, hash := range []string{"unused", "queued"} {
-		job, _, err := store.CreateJob(ctx, jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
+		job, _, err := p.Stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, stores.Factory.ForRun(hash, []byte(hash)), 0); err != nil {
+		if _, err := p.Stores.Jobs.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, p.Stores.Factory.ForRun(hash, []byte(hash)), 0); err != nil {
 			t.Fatal(err)
 		}
 		if hash == "unused" {
-			if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
+			if _, err := cancel(t, p, job.ID); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	store.SetClock(func() time.Time { return base.Add(24 * time.Hour) })
-	stores.Factory.SetClock(func() time.Time { return base.Add(24 * time.Hour) })
-
-	server, err := New(testConfig(), stores, testFactory(), "v1", &syncBuffer{})
-	if err != nil {
-		t.Fatal(err)
+	if _, err := p.Stores.Factory.Snapshot(t.Context(), "unused"); err != nil {
+		t.Fatalf("the snapshot of a job that was just cancelled = %v, want it kept", err)
 	}
-	server.applyRetentionOnce(ctx)
 
-	if _, err := stores.Factory.Snapshot(ctx, "unused"); !errors.Is(err, factory.ErrNotFound) {
-		t.Fatalf("unused snapshot = %v, want ErrNotFound", err)
+	clock.Advance(24 * time.Hour)
+	for deadline := time.Now().Add(soon); ; time.Sleep(5 * time.Millisecond) {
+		_, err := p.Stores.Factory.Snapshot(t.Context(), "unused")
+		if errors.Is(err, factory.ErrNotFound) {
+			break
+		}
+		if err != nil || time.Now().After(deadline) {
+			t.Fatalf("unused snapshot = %v, want ErrNotFound", err)
+		}
 	}
-	if _, err := stores.Factory.Snapshot(ctx, "queued"); err != nil {
+	if _, err := p.Stores.Factory.Snapshot(t.Context(), "queued"); err != nil {
 		t.Fatalf("snapshot of a queued run lost: %v", err)
 	}
 }
 
 func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
-	dir := t.TempDir()
-	factoryDir := filepath.Join(dir, "factory")
-	writeFile(t, filepath.Join(factoryDir, "pipelines", "default.yaml"), "description: Default test pipeline.\nsteps:\n  - name: work\n    run: \"true\"\n")
-	cfgPath := filepath.Join(dir, "config.yaml")
-	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
-
-	loadedCfg, err := config.LoadConfig(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	loadedFactory, err := factory.Load(loadedCfg.Server.Factory)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stores := openTestStores(t)
-	srv, err := New(loadedCfg, stores, loadedFactory, "v1", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	writeFile(t, cfgPath, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: default\n  retention_days: 14\n  output_retention_days: 2\n  checkpoint_retention_days: 3\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n")
-
-	res, err := srv.Reload(t.Context())
-	if err != nil {
-		t.Fatalf("Reload: %v", err)
-	}
-	if len(res.RestartNeeded) != 0 {
-		t.Fatalf("RestartNeeded = %v, want empty", res.RestartNeeded)
-	}
-	for _, want := range []string{
-		"server.retention_days: 30 -> 14",
-		"server.output_retention_days: 7 -> 2",
-		"server.checkpoint_retention_days: 7 -> 3",
-	} {
-		if !slices.Contains(res.Changed, want) {
-			t.Fatalf("Changed = %v, missing %q", res.Changed, want)
+	const applied, day = "jidoka: applied retention (compacted runs=", 24 * time.Hour
+	files := newFactoryFiles(t)
+	clock := planetest.NewClock(time.Now())
+	p := files.start(t, planetest.Options{Clock: clock, Intervals: controlplane.Intervals{Retention: 10 * time.Millisecond}})
+	job := p.StartJob(t, planetest.NewJob("failed"))
+	runner := p.NewRunner(t, "runner-1")
+	run := runner.Next(t).RunID
+	sendEvents(t, runner, run, stepEvent(1, "work"), outputEvent(2, "stdout", "one\n"), outputEvent(3, "stdout", "two\n"))
+	runner.Complete(t, run, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Patch: []byte("the patch"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "aaa", BaseRef: "main", Patch: []byte("the checkpoint")}})
+	keeps := func(patch, checkpoint bool) {
+		t.Helper()
+		_, err := planetest.Call(t, p.Operator.Runs.GetRunPatch, &jidokav1.GetRunPatchRequest{RunId: run})
+		if err != nil && planetest.CodeOf(err) != connect.CodeNotFound {
+			t.Fatal(err)
+		}
+		if has := p.Job(t, job.Id).Runs[0].HasCheckpoint; (err == nil) != patch || has != checkpoint {
+			t.Fatalf("patch = %v, checkpoint = %v, want %v and %v; log = %s", err == nil, has, patch, checkpoint, p.Log)
 		}
 	}
-	st := srv.state()
-	if server := st.config.Server; server.EffectiveRetentionDays() != 14 || server.EffectiveOutputRetentionDays() != 2 || server.EffectiveCheckpointRetentionDays() != 3 {
-		t.Fatalf("reloaded retention = (%d, %d, %d), want (14, 2, 3)", server.EffectiveRetentionDays(), server.EffectiveOutputRetentionDays(), server.EffectiveCheckpointRetentionDays())
+	expires := func(want string) {
+		t.Helper()
+		for deadline := time.Now().Add(soon); !strings.Contains(p.Log.String(), want); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("log = %s, want %q", p.Log, want)
+			}
+		}
 	}
+
+	clock.Advance(2*day + time.Hour)
+	time.Sleep(50 * time.Millisecond)
+	if strings.Contains(p.Log.String(), applied) {
+		t.Fatalf("retention applied before the reload: %s", p.Log)
+	}
+	files.configure(t, "server:\n  listen: 127.0.0.1:0\n  factory: factory\n  default_pipeline: default\n  retention_days: 14\n  output_retention_days: 2\n  checkpoint_retention_days: 3\ngithub:\n  handle: "+planetest.Handle+"\n  repositories:\n    - "+planetest.Repository+"\n")
+	reloaded := planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{})
+	if want := []string{"server.retention_days: 30 -> 14", "server.output_retention_days: 7 -> 2", "server.checkpoint_retention_days: 7 -> 3"}; !slices.Equal(reloaded.Changed, want) || len(reloaded.RestartNeeded) != 0 {
+		t.Fatalf("reload = %v, want %q and no restart", reloaded, want)
+	}
+	expires(applied + "1 events=0 patches=0 progress=0 checkpoints=0)")
+	keeps(true, true)
+	clock.Advance(day)
+	expires(applied + "0 events=0 patches=0 progress=0 checkpoints=1)")
+	keeps(true, false)
+	clock.Advance(11 * day)
+	expires("patches=1")
+	keeps(false, false)
 }

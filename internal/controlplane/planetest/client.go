@@ -67,6 +67,13 @@ func (p *Plane) WithSession(cookie *http.Cookie) *Client {
 	return p.client("Cookie", (&http.Cookie{Name: cookie.Name, Value: cookie.Value}).String())
 }
 
+// Metrics calls the metrics listener as a scraper with this token does.
+func (p *Plane) Metrics(token string) *Client {
+	client := p.WithToken(token)
+	client.url = p.MetricsURL
+	return client
+}
+
 func (p *Plane) client(header, value string) *Client {
 	caller := &http.Client{
 		Transport:     credentials{header: header, value: value, next: http.DefaultTransport},
