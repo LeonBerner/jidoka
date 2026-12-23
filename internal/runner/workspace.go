@@ -550,6 +550,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			}
 			extraFiles = append(extraFiles, linkedJobFiles(request.Steps)...)
 			cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name, extraFiles...)
+			if cpErr == nil {
+				cp, cpErr = withoutSecrets(cp, slices.Concat(secrets, workspace.secretValues()), request.PushAllowedBy != "")
+			}
 			if cpErr != nil {
 				entry.State = string(StateFailed)
 				if errors.Is(cpErr, errCheckpointTooLarge) {
@@ -674,6 +677,9 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				// A merge gate run starts over at its head, so it keeps nothing to resume from.
 				if request.HeadSHA == "" && canCheckpointStep(request.Steps, index) {
 					cp, cpErr := captureCheckpoint(workspace, request.Branch, request.BaseBranch, step.Name, linkedJobFiles(request.Steps)...)
+					if cpErr == nil {
+						cp, cpErr = withoutSecrets(cp, slices.Concat(secrets, workspace.secretValues()), output.PushHeld != nil || request.PushAllowedBy != "")
+					}
 					if cpErr != nil {
 						entry.Error = strings.TrimPrefix(entry.Error+"; no checkpoint saved, so this run cannot resume: "+cpErr.Error(), "; ")
 					}

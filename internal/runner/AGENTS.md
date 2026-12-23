@@ -191,6 +191,10 @@ process and keeps the run's event log. Every runner kind uses it.
 - A step that fails or times out after `checkout` saves a checkpoint, except in a merge gate run
   (`canCheckpointStep`). A checkpoint over `runnerv1.MaxPatchBytes` fails closed. The runner
   never cuts it short.
+- A checkpoint holds no secret that `runnerv1.FindSecrets` finds (`withoutSecrets`). The runner
+  masks the control files. It saves no checkpoint when a commit or an uncommitted change adds a
+  secret, because a mask would break the patch. A checkpoint from a step whose push was held keeps
+  its commits, so that a person can still allow the push (`checkpoint_secrets_test.go`).
 
 ### The home of a step
 

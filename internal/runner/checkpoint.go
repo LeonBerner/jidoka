@@ -14,12 +14,14 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const checkpointCommandTimeout = 30 * time.Second
 
 var (
 	errCheckpointTooLarge  = errors.New("checkpoint exceeds maximum size")
+	errCheckpointSecret    = errors.New("the workspace holds a secret")
 	defaultCheckpointBases = []string{"origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master"}
 	validGitSHA            = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
 )
@@ -92,6 +94,29 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 		return nil, fmt.Errorf("%w (%d bytes; limit is %d bytes)", errCheckpointTooLarge, cp.SizeBytes(), runnerv1.MaxPatchBytes)
 	}
 	return cp, nil
+}
+
+// A person can allow a held push only from its checkpoint, so commitsJudged
+// keeps the commits that the push guard already reported.
+func withoutSecrets(checkpoint *runnerv1.Checkpoint, secrets []string, commitsJudged bool) (*runnerv1.Checkpoint, error) {
+	for name, body := range checkpoint.ControlFiles {
+		checkpoint.ControlFiles[name] = runnerv1.MaskSecrets(body, secrets...)
+	}
+	named := make([]ship.Secret, len(secrets))
+	for index, value := range secrets {
+		named[index] = ship.Secret{Name: "a secret of this run", Value: value}
+	}
+	findings := ship.SecretsInPatch(string(checkpoint.Worktree), named)
+	if !commitsJudged {
+		findings = append(ship.SecretsInPatch(string(checkpoint.Patch), named), findings...)
+	}
+	switch len(findings) {
+	case 0:
+		return checkpoint, nil
+	case 1:
+		return nil, fmt.Errorf("%w: it %s", errCheckpointSecret, findings[0])
+	}
+	return nil, fmt.Errorf("%w: it %s, and there are %d more findings", errCheckpointSecret, findings[0], len(findings)-1)
 }
 
 // The steps that ran before it can change the control directory, so the files
