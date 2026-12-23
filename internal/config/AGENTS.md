@@ -28,9 +28,9 @@ runners.
 
 ### Secrets
 
-- **Not in the YAML.** Secrets come from the environment or from secret files, never from the
-  YAML. Their fields are `yaml:"-"`, so a secret in the file is an unknown key. Held by
-  `TestForgesNeverReadATokenFromTheFile`.
+- **Not in the YAML.** Secrets come from the environment, from secret files or from
+  `github.app.private_key_command`, never from the YAML. Their fields are `yaml:"-"`, so a secret
+  in the file is an unknown key. Held by `TestForgesNeverReadATokenFromTheFile`.
 - **`credentials`.** `credentials` names each secret that a runner keeps from its steps, with the
   hosts that can receive it. A name cannot be in `env` too, because `env` would give steps the
   value. A Kubernetes runner reads keys of its Secret, never a `file`. `LoadRunner` reads no

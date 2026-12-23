@@ -2,11 +2,9 @@ package controlplane
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"reflect"
 	"slices"
 	"sort"
@@ -15,7 +13,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -70,7 +67,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
 	}
 
-	nextApp, nextAppKeyHash, err := loadAppWithHash(effectiveConfig, nextFactory)
+	nextApp, nextAppKeyHash, err := loadApp(ctx, effectiveConfig, nextFactory)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
@@ -163,18 +160,6 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		RestartNeeded:  restartNeeded,
 		FactoryWarning: warning,
 	}, nil
-}
-
-func loadAppWithHash(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
-	app, err := loadApp(jidokaConfig, loaded)
-	if err != nil || app == nil {
-		return app, [32]byte{}, err
-	}
-	body, err := os.ReadFile(jidokaConfig.GitHub.App.PrivateKeyFile)
-	if err != nil {
-		return nil, [32]byte{}, fmt.Errorf("read the GitHub App private key: %w", err)
-	}
-	return app, sha256.Sum256(body), nil
 }
 
 func restartSettingsDiff(prev, next config.Config) []string {
@@ -392,7 +377,7 @@ func diffGitHubApp(prev *config.GitHubApp, prevHash [32]byte, next *config.GitHu
 		return "github.app: enabled"
 	case prev != nil && next == nil:
 		return "github.app: disabled"
-	case prev.ID != next.ID || prev.PrivateKeyFile != next.PrivateKeyFile || prevHash != nextHash:
+	case prev.ID != next.ID || prev.PrivateKeyFile != next.PrivateKeyFile || !slices.Equal(prev.PrivateKeyCommand, next.PrivateKeyCommand) || prevHash != nextHash:
 		return "github.app: updated"
 	default:
 		return ""

@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -118,5 +120,48 @@ func TestNewAllowsALongRunWhoseEveryStepFitsInAToken(t *testing.T) {
 	short := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Timeout: 50 * time.Minute, Steps: []runnerv1.Step{{Name: "work", Run: "true", TimeoutMillis: (2 * time.Hour).Milliseconds()}}}}}
 	if _, err := New(appConfig(t, ""), Stores{Workflows: workflowsPath(t)}, short, "v", io.Discard); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestReloadRunsTheKeyCommandAgainAndKeepsTheOldKeyWhenItFails(t *testing.T) {
+	rf := newReloadFixture(t)
+	keyPath := filepath.Join(rf.dir, "app.pem")
+	useKey := func() {
+		t.Helper()
+		if err := os.Rename(writeAppKey(t), keyPath); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reload := func(want ...string) {
+		t.Helper()
+		status, res, errMsg := rf.postReload(t, rf.token)
+		if status != http.StatusOK || !slices.Equal(res.Changed, want) {
+			t.Fatalf("reload = %d %+v err=%q, want %q", status, res, errMsg, want)
+		}
+	}
+	useKey()
+	original, err := os.ReadFile(rf.configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, rf.configPath, strings.Replace(string(original), "github:\n", "github:\n  app:\n    id: 7\n    private_key_command: [sh, -c, \"echo run >> runs && cat app.pem\"]\n", 1))
+
+	reload("github.app: enabled")
+	reload()
+	useKey()
+	reload("github.app: updated")
+
+	before := rf.server.state()
+	if err := os.Remove(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(errMsg, "private key from the command sh") {
+		t.Fatalf("status = %d, err = %q", status, errMsg)
+	}
+	if after := rf.server.state(); after.app != before.app || after.appKeyHash != before.appKeyHash {
+		t.Fatal("a failed key command replaced the app")
+	}
+	if runs, err := os.ReadFile(filepath.Join(rf.dir, "runs")); err != nil || strings.Count(string(runs), "run") != 4 {
+		t.Fatalf("four reloads ran the command: %q, err = %v", runs, err)
 	}
 }

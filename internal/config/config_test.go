@@ -225,13 +225,29 @@ func TestLoadConfigReadsTheGitHubApp(t *testing.T) {
 	}
 	for _, test := range []struct{ body, want string }{
 		{"github:\n  app:\n    private_key_file: app.pem\n", "github.app.id"},
-		{"github:\n  app:\n    id: 1\n", "github.app.private_key_file"},
+		{"github:\n  app:\n    id: 1\n", "github.app.private_key_file or github.app.private_key_command is required"},
+		{"github:\n  app:\n    id: 1\n    private_key_command: []\n", "github.app.private_key_file or github.app.private_key_command is required"},
+		{"github:\n  app:\n    id: 1\n    private_key_command: [\"\", read]\n", "must start with the name of a program"},
+		{"github:\n  app:\n    id: 1\n    private_key_command: op read key\n", "cannot unmarshal"},
+		{"github:\n  app:\n    id: 1\n    private_key_file: app.pem\n    private_key_command: [op, read, key]\n", "cannot both be set"},
 		{"github:\n  app:\n    id: 1\n    private_key: secret\n", "unknown key private_key"},
 	} {
 		writeTestFile(t, path, test.body)
 		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v", test.body, err)
 		}
+	}
+}
+
+func TestLoadConfigKeepsThePrivateKeyCommandAsItIsWritten(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	writeTestFile(t, path, "github:\n  handle: bot\n  app:\n    id: 123\n    private_key_command: [op, read, \"op://vault/$item/~key.pem\"]\n")
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app := loaded.GitHub.App; app.PrivateKeyFile != "" || !slices.Equal(app.PrivateKeyCommand, []string{"op", "read", "op://vault/$item/~key.pem"}) {
+		t.Fatalf("app = %+v", app)
 	}
 }
 

@@ -176,6 +176,7 @@ github:
 | `github.review_bots` | list of logins | none | The review bots whose findings on a job's pull request start a fix run, such as `coderabbitai[bot]`. See [Review bots](#review-bots) |
 | `github.app.id` | integer | none | The [GitHub App](github-app.md)'s App ID. It gives each run a short-lived token |
 | `github.app.private_key_file` | path | none | The app's private key file. Keep it out of git |
+| `github.app.private_key_command` | list: a program and its arguments | none | A command that prints the app's private key, in place of `private_key_file`. See [Read the key from a password manager](github-app.md#read-the-key-from-a-password-manager) |
 | `forges` | list | none | Code hosts besides GitHub, such as a Forgejo server. See [Other forges](#other-forges) |
 
 ### Other forges

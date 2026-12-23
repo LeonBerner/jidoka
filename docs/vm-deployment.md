@@ -64,7 +64,8 @@ reach it, so the runner needs a key or a token for the agent.
 3. Set up a [GitHub App](github-app.md). Each run then gets a token for its own repository that
    lasts an hour.
 4. Put the app's key at `/home/jidoka/.jidoka/github-app.pem`, and add `github.app` to
-   `config.yaml`.
+   `config.yaml`. The key can also come from a
+   [password manager](github-app.md#read-the-key-from-a-password-manager).
 5. Run `exit`, and then `su - jidoka-runner`. You are in `/home/jidoka-runner`.
 6. In `runner.yaml`, keep `ANTHROPIC_API_KEY` in `credentials`. For a Claude subscription, run
    `/opt/jidoka-agents/.local/bin/claude setup-token`, and name `CLAUDE_CODE_OAUTH_TOKEN` there
