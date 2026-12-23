@@ -428,6 +428,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		{pipeline: "pr-only-observe.yaml"},
 		{pipeline: "frontend.yaml"},
 		{pipeline: "plan-across-repos.yaml", agents: []string{"plan-across-repos.md"}},
+		{pipeline: "review-lessons.yaml", agents: []string{"review-lessons.md"}},
 	} {
 		t.Run("standalone/"+tc.pipeline, func(t *testing.T) {
 			soloDir := t.TempDir()
@@ -466,6 +467,52 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		if !strings.Contains(docText, ref) {
 			t.Errorf("docs/recipes.md does not link gallery pipeline %s", ref)
 		}
+	}
+}
+
+func TestReviewLessonsLoadsWithItsAutomationAndCannotMerge(t *testing.T) {
+	root := repoRoot(t)
+	directory := t.TempDir()
+	if err := os.CopyFS(directory, os.DirFS(filepath.Join(root, "examples", "factory"))); err != nil {
+		t.Fatal(err)
+	}
+	for from, to := range map[string]string{
+		"pipelines/review-lessons.yaml":       "pipelines/review-lessons.yaml",
+		"pipelines/agents/review-lessons.md":  "agents/review-lessons.md",
+		"pipelines/scripts/review-lessons.py": "scripts/review-lessons.py",
+		"automations/review-lessons.md":       "automations/review-lessons.md",
+	} {
+		body, err := os.ReadFile(filepath.Join(root, "examples", from))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(directory, to)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(directory, to), body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	loaded, err := factory.Load(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipeline, ok := loaded.Pipeline("review-lessons")
+	if !ok {
+		t.Fatal("review-lessons pipeline missing")
+	}
+	var steps []string
+	for _, step := range pipeline.Steps {
+		steps = append(steps, step.Name)
+		if _, merges := runnerv1.ParseMergeStep(step.Run); merges {
+			t.Errorf("step %s merges; a person must decide", step.Name)
+		}
+	}
+	if want := []string{"checkout", "collect", "learn", "propose"}; !slices.Equal(steps, want) || pipeline.MergeGateRun != "" {
+		t.Errorf("steps = %v with merge gate run %q, want %v and none", steps, pipeline.MergeGateRun, want)
+	}
+	if len(loaded.Automations) != 1 || loaded.Automations[0].Pipeline != "review-lessons" {
+		t.Errorf("automations = %+v, want one that runs review-lessons", loaded.Automations)
 	}
 }
 

@@ -27,8 +27,9 @@ to use them, such as `pipelines/cross-model-review.yaml`.
 | Path | What it holds |
 | --- | --- |
 | `automations/lessons.md` | An automation that runs the lessons pass weekly, once you set its `repo`. |
+| `automations/review-lessons.md` | An automation that runs the `review-lessons` recipe monthly, once you set its `repo` and `repositories`. |
 | `merge-policies/` | Starter `.jidoka/merge-policy.md` templates: `conservative`, `balanced`, `fast-startup`, and `strict-fintech`. See [Merge policies](../docs/merging.md#choose-a-merge-policy). |
-| `pipelines/` | Pipeline recipes to copy: cross-model review, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, and PR-only observe mode. See [Pipeline recipes](../docs/recipes.md). |
+| `pipelines/` | Pipeline recipes to copy: cross-model review, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, PR-only observe mode, and lessons from review comments. See [Pipeline recipes](../docs/recipes.md). |
 
 `jidoka init` does not install the recipes in `pipelines/`. Copy the ones that you want into
 `factory/pipelines/`, and run `jidoka reload`.

@@ -1,0 +1,49 @@
+# Lessons from review comments: read what people asked for in review on merged
+# pull requests, let an agent find what came up more than once, and propose it
+# in one pull request on this factory's repository. A person decides, because
+# the pipeline has no merge step. It is an alternative to the built-in lessons
+# pipeline that the project tries out. docs/lessons.md compares the two.
+#
+# Copy this file to factory/pipelines/review-lessons.yaml, agents/review-lessons.md
+# to factory/agents/ and scripts/review-lessons.py to factory/scripts/. Then add
+# the automation in examples/automations/review-lessons.md. The runner needs
+# python3 and gh.
+description: Find what people asked for more than once in review, and propose it in one pull request on the factory. A person decides.
+timeout: 60m
+
+inputs:
+  repositories:
+    description: The GitHub repositories whose pull requests the job reads, with a space between them. Empty is the job's own repository
+    default: ""
+  days:
+    description: How many days back the job reads merged pull requests
+    default: "31"
+  threshold:
+    description: How many pull requests a lesson's comments must come from, 2 or more
+    default: "2"
+  branch_prefix:
+    description: Read only pull requests whose branch starts with this. Empty reads every pull request
+    default: jidoka/
+
+steps:
+  - name: checkout
+    timeout: 5m
+    run: checkout.sh
+
+  # Writes corrections.json: each comment by a person who can write to the
+  # repository, when a commit followed it before the merge.
+  - name: collect
+    timeout: 15m
+    run: review-lessons.py collect
+
+  # Runs agents/review-lessons.md, which edits the factory and lists its lessons
+  # in lessons.json. Its token only reads.
+  - name: learn
+    agent: review-lessons
+
+  # Reads the comments from GitHub again, so nothing that the agent wrote counts
+  # as evidence. It refuses a lesson with too few pull requests behind it, and a
+  # change to anything but rules and skills.
+  - name: propose
+    timeout: 15m
+    run: review-lessons.py propose
