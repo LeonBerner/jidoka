@@ -5,13 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -23,6 +24,35 @@ const MaxLog = 10 << 20
 const SourceDirectory = "/source/repository"
 
 const HomeDirectory = "/home/agent"
+
+type podRequest struct {
+	runnerv1.RunRequest
+	Access      egress.Access    `json:"access"`
+	Environment []string         `json:"environment,omitempty"`
+	ResultKey   runner.ResultKey `json:"result_key"`
+}
+
+func readPodRequest(exchange string) (podRequest, error) {
+	var request podRequest
+	body, err := os.ReadFile(filepath.Join(exchange, "request.json"))
+	if err == nil {
+		err = json.Unmarshal(body, &request)
+	}
+	if err != nil {
+		return request, fmt.Errorf("read sandbox request: %w", err)
+	}
+	return request, nil
+}
+
+// takePodRequest removes the request once it reads it, so no step finds the
+// result key in it.
+func takePodRequest(exchange string) (podRequest, error) {
+	request, err := readPodRequest(exchange)
+	if err != nil {
+		return request, err
+	}
+	return request, os.Remove(filepath.Join(exchange, "request.json"))
+}
 
 func Receive(input io.Reader, directory string) error {
 	body, err := io.ReadAll(io.LimitReader(input, runner.MaxRequestBytes+1))
@@ -41,45 +71,6 @@ func Receive(input io.Reader, directory string) error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(directory, "ready"), []byte("ready"), 0o600)
-}
-
-const accessFile = "access"
-
-// ReceiveAccess writes a new file and renames it, so a retried send replaces the first.
-func ReceiveAccess(input io.Reader, directory string) error {
-	body, err := io.ReadAll(io.LimitReader(input, maxAccess+1))
-	if err != nil {
-		return err
-	}
-	if len(body) > maxAccess || !json.Valid(body) {
-		return errors.New("invalid sandbox access")
-	}
-	temporary, err := os.CreateTemp(directory, ".access-*")
-	if err != nil {
-		return err
-	}
-	_, writeErr := temporary.Write(body)
-	if err := errors.Join(writeErr, temporary.Close()); err != nil {
-		_ = os.Remove(temporary.Name())
-		return err
-	}
-	return os.Rename(temporary.Name(), filepath.Join(directory, accessFile))
-}
-
-const maxAccess = 128 << 10
-
-// readAccess removes the access from the exchange volume, which outlives the clone.
-func readAccess(ctx context.Context, exchange string) (egress.Access, error) {
-	var access egress.Access
-	path := filepath.Join(exchange, accessFile)
-	if err := waitFile(ctx, path); err != nil {
-		return access, err
-	}
-	body, err := os.ReadFile(path)
-	if err == nil {
-		err = json.Unmarshal(body, &access)
-	}
-	return access, errors.Join(err, os.Remove(path))
 }
 
 func waitFile(ctx context.Context, path string) error {
@@ -111,15 +102,6 @@ func Prepare(ctx context.Context, exchange, source string) error {
 	return os.MkdirAll(source, 0o700)
 }
 
-func proxyPassword(access egress.Access) string {
-	proxy, err := url.Parse(access.Proxy)
-	if err != nil || proxy.User == nil {
-		return ""
-	}
-	password, _ := proxy.User.Password()
-	return password
-}
-
 func useProxy(access egress.Access) error {
 	encoded, err := json.Marshal(access)
 	if err != nil {
@@ -131,10 +113,6 @@ func useProxy(access egress.Access) error {
 func Inside(ctx context.Context, exchange, root, home string) error {
 	request, err := takePodRequest(exchange)
 	if err != nil {
-		return err
-	}
-	opening, outcome := howStarted(exchange, request)
-	if err = os.Setenv(runner.WarmEnv, opening); err != nil {
 		return err
 	}
 	for _, entry := range request.Environment {
@@ -149,7 +127,6 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 	} else {
 		result = runner.RunInside(ctx, request.RunRequest, root, home, filepath.Join(exchange, "runtime"))
 	}
-	result.Warm = outcome
 	if err = runner.WriteResult(filepath.Join(exchange, "result.json"), request.ResultKey, result); err != nil {
 		return err
 	}

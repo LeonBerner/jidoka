@@ -1,6 +1,6 @@
 # 0023: Warm workspaces on Kubernetes are images
 
-*   **Status:** Accepted
+*   **Status:** Superseded by [0033](0033-kubernetes-runners-keep-no-warm-workspaces.md)
 *   **Date:** 2026-12-16
 
 ## Context

@@ -132,7 +132,7 @@ func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {
 			t.Errorf("the proxy gets a key it does not fill in:\n%s", text)
 		}
 	}
-	job := string(mustJSON(keeping().manifest("test-job", 300, warmImage{})))
+	job := string(mustJSON(keeping().manifest("test-job", 300)))
 	if strings.Contains(job, "ANTHROPIC_API_KEY") || strings.Contains(job, "GH_TOKEN") {
 		t.Errorf("the Job names a credential the proxy keeps:\n%s", job)
 	}
@@ -164,7 +164,7 @@ func TestAProxyWithOtherCredentialsStopsTheRun(t *testing.T) {
 }
 
 func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
-	object := keeping().manifest("test-job", 300, warmImage{})
+	object := keeping().manifest("test-job", 300)
 	text := string(mustJSON(object))
 	for _, forbidden := range []string{"hostPath", "privileged", "hostNetwork", "control_plane", "codex-auth", "/credentials", "readOnly\":true,\"name\":\"source"} {
 		if strings.Contains(text, forbidden) {
@@ -192,6 +192,15 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 	}
 	if !strings.Contains(string(mustJSON(agent["env"])), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC") {
 		t.Fatal("Claude Code can try hosts the proxy blocks")
+	}
+}
+
+func TestVolumeSizeSetsTheVolumesAndTheStorage(t *testing.T) {
+	c := Connector{Config: configuration()}
+	c.Config.VolumeSize = "6Gi"
+	text := string(mustJSON(c.manifest("run", 300)))
+	if strings.Count(text, `"sizeLimit":"6144Mi"`) != 4 || !strings.Contains(text, `"ephemeral-storage":"16384Mi"`) {
+		t.Fatalf("manifest = %s", text)
 	}
 }
 
@@ -453,7 +462,7 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 			}
 			seen = append(seen, string(body))
 			return base(ctx, bytes.NewReader(body), limit, args...)
-		case args[0] == "create" || strings.Contains(line, "jidoka inside access"):
+		case args[0] == "create":
 			body, _ := io.ReadAll(input)
 			seen = append(seen, line+" "+string(body))
 			return base(ctx, strings.NewReader(string(body)), limit, args...)
@@ -505,7 +514,7 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 	if len(registered) != len(want) || !strings.HasPrefix(prepared.Environment[0], "ANTHROPIC_API_KEY=jidoka-placeholder-") {
 		t.Errorf("registered = %+v, environment = %q", registered, prepared.Environment)
 	}
-	if password := proxyPassword(prepared.Access); password != fake.registrations[0].Password || !strings.HasPrefix(prepared.Access.Proxy, "http://run:") || !strings.Contains(prepared.Access.Authority, "BEGIN CERTIFICATE") {
+	if !strings.HasPrefix(prepared.Access.Proxy, "http://run:"+fake.registrations[0].Password+"@") || !strings.Contains(prepared.Access.Authority, "BEGIN CERTIFICATE") {
 		t.Errorf("access = %+v", prepared.Access)
 	}
 	if openWhenDeleted != 1 || fake.open() != 0 {
@@ -529,28 +538,6 @@ func TestARunTheProxyLostSaysSo(t *testing.T) {
 		result := c.Execute(t.Context(), fixtureRequest(), t.TempDir())
 		if said := strings.Contains(result.Error, "the egress proxy restarted"); said == succeeds {
 			t.Errorf("succeeds = %v: result = %+v", succeeds, result)
-		}
-	}
-}
-
-func TestTheCloneReadsItsAccessAndRemovesIt(t *testing.T) {
-	exchange := t.TempDir()
-	if err := ReceiveAccess(strings.NewReader(`{"proxy":"http://run:first@egress:3128"}`), exchange); err != nil {
-		t.Fatal(err)
-	}
-	if err := ReceiveAccess(strings.NewReader(`{"proxy":"http://run:second@egress:3128"}`), exchange); err != nil {
-		t.Fatal(err)
-	}
-	access, err := readAccess(t.Context(), exchange)
-	if err != nil || proxyPassword(access) != "second" {
-		t.Fatalf("access = %+v, err = %v", access, err)
-	}
-	if entries, _ := os.ReadDir(exchange); len(entries) != 0 {
-		t.Fatalf("left in the exchange volume: %v", entries)
-	}
-	for _, bad := range []string{"not json", `"` + strings.Repeat("x", maxAccess) + `"`} {
-		if ReceiveAccess(strings.NewReader(bad), exchange) == nil {
-			t.Fatalf("%.20s was accepted", bad)
 		}
 	}
 }

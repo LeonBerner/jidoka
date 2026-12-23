@@ -124,8 +124,7 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "acp: [-opencode]\n", "must be a plain name"},
 		{runnerBase + "acp: [opencode]\nkubernetes:\n  secret: s\n", "acp: a runner on kubernetes cannot see what its steps run on"},
 		{runnerBase + "acp: [opencode]\ndocker:\n  image: img:latest\n  harnesses: [claude]\n", "acp: a Docker runner with docker.harnesses offers only those"},
-		{runnerBase + "warm_workspaces: true\nkubernetes:\n  secret: s\n", "set both warm_workspaces: true and kubernetes.warm_repository, or neither"},
-		{runnerBase + "kubernetes:\n  secret: s\n  warm_repository: registry.example/warm\n", "set both warm_workspaces: true and kubernetes.warm_repository, or neither"},
+		{runnerBase + "warm_workspaces: true\nkubernetes:\n  secret: s\n", "a Kubernetes runner does not support warm workspaces"},
 	} {
 		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v, want %q", test.body, err, test.want)

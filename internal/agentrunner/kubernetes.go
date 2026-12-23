@@ -25,13 +25,8 @@ func NewKubernetes(runnerConfig config.Runner) (*Kubernetes, error) {
 		return nil, err
 	}
 	connector := kuberunner.Connector{Config: *runnerConfig.Kubernetes, Env: runnerConfig.Env, Credentials: runnerConfig.Credentials}
-	if runnerConfig.WarmWorkspaces {
-		connector.Warm, connector.RefreshToken = &kuberunner.WarmImages{Repository: runnerConfig.Kubernetes.WarmRepository}, refreshToken(runnerConfig)
-	}
 	return &Kubernetes{connector: connector, dataDirectory: runnerConfig.DataDirectory}, nil
 }
-
-func (k *Kubernetes) KeepsWarmWorkspaces() bool { return k.connector.Warm != nil }
 
 func (k *Kubernetes) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
 	return k.connector.Execute(ctx, request, k.dataDirectory)

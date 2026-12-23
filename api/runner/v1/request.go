@@ -315,24 +315,6 @@ func (r RunRequest) WithoutTokens() RunRequest {
 	return r
 }
 
-// WithTokens is the request with the tokens of fresh in place of its own. A
-// repository fresh has no token for keeps the one it has.
-func (r RunRequest) WithTokens(fresh RefreshedToken) RunRequest {
-	if fresh.Token != "" {
-		r.ForgeToken = fresh.Token
-	}
-	if fresh.Agent != "" {
-		r.AgentToken = fresh.Agent
-	}
-	r.Read = slices.Clone(r.Read)
-	for index, each := range r.Read {
-		if token := fresh.Read[each.Repository]; token != "" {
-			r.Read[index].Token = token
-		}
-	}
-	return r
-}
-
 // StartedBy is a person's account on the forge of a job they started.
 type StartedBy struct {
 	// Login is the account's login now. Steps get it as StartedByEnv.

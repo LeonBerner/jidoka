@@ -7,7 +7,7 @@ from a copy of what it left. The clone and the installed dependencies are then i
 
 A repository names its setup, such as installing its dependencies, in `.jidoka/setup.yaml`. Warm
 workspaces are off by default, because a warm workspace takes as much disk as the project's clone
-and dependencies.
+and dependencies. Only local and Docker runners keep them.
 
 ## Turn on warm workspaces
 
@@ -17,9 +17,7 @@ and dependencies.
    warm_workspaces: true
    ```
 
-2. On a Kubernetes runner, also
-   [name a repository for the images](#keep-warm-workspaces-on-kubernetes).
-3. Add `.jidoka/setup.yaml` to the project's default branch:
+2. Add `.jidoka/setup.yaml` to the project's default branch:
 
    ```yaml
    # .jidoka/setup.yaml
@@ -29,37 +27,13 @@ and dependencies.
    key: [package-lock.json, go.sum]
    ```
 
-4. Add what the setup makes, such as `node_modules/`, to `.gitignore`. After the setup, `git status`
+3. Add what the setup makes, such as `node_modules/`, to `.gitignore`. After the setup, `git status`
    must show nothing.
-5. Restart the runner. On a local or Docker runner, `jidoka runner check` prints how much disk the
-   warm workspaces take.
+4. Restart the runner. `jidoka runner check` prints how much disk the warm workspaces
+   take.
 
 The first step's output of each run then starts with a line that says how the run started. The
 [first lines](#first-lines-of-a-run) are listed below.
-
-## Keep warm workspaces on Kubernetes
-
-A Kubernetes runner keeps a warm workspace as an image, because its Jobs share no disk and every
-cluster can pull an image.
-
-1. Name a repository for the images, and set the volume size if the default is too small:
-
-   ```yaml
-   warm_workspaces: true
-   kubernetes:
-     warm_repository: registry.example.com/jidoka-warm
-     volume_size: 4Gi
-   ```
-
-   Use a repository in the same registry as the runner image if you can. The registry then shares
-   the runner image's layers, and the runner does not copy them.
-2. Make the repository private, and let only the runner push to it.
-3. Let the runner pull and push in `warm_repository` and pull the runner image. The runner signs in
-   as `docker` does, from `config.json` in `DOCKER_CONFIG` or `~/.docker`.
-4. For a runner in the cluster, mount a Secret that holds a `config.json`, and set `DOCKER_CONFIG`
-   to its directory.
-5. Let the nodes pull from the repository, as they pull the runner image.
-6. Set a retention rule on the repository. The runner deletes no image.
 
 ## Build the warm workspaces again
 
@@ -81,8 +55,6 @@ After you upgrade such a tool, remove `data_directory/warm/`, and the next runs 
 | Key | Meaning |
 | --- | --- |
 | `warm_workspaces` | Keep a warm workspace for each project. Default `false` |
-| `kubernetes.warm_repository` | The image repository where a Kubernetes runner keeps warm workspaces |
-| `kubernetes.volume_size` | The limit of the workspace and of the home of each run, each on its own. Default 2 GiB |
 
 ### First lines of a run
 
@@ -99,8 +71,7 @@ No warm workspace 3f2a91c: the setup left changes git does not ignore, such as d
 A local or Docker runner keeps one warm workspace for each project in `data_directory/warm/`. A
 Docker runner keeps the warm workspaces of each image apart, by the image's name and ID. After you
 change the image, the runner builds again. It removes the old image's warm workspaces when it next
-starts. A local runner keeps one set. A Kubernetes runner keeps them as images in
-`warm_repository`.
+starts. A local runner keeps one set.
 
 ### The key
 
@@ -144,24 +115,6 @@ macOS and `cp --reflink=auto` on Linux. A file system such as APFS, Btrfs or XFS
 There, a copy shares the warm workspace's blocks until a run changes a file. What a run changes
 never reaches the warm workspace or a later run. No step ever gets the warm workspace itself.
 
-### Warm workspaces on Kubernetes
-
-A Kubernetes runner builds and uses an image in these stages:
-
-1. The runner creates a Job for the setup, under gVisor and behind the egress proxy, as a run's Job
-   is. One container clones the repository through the egress proxy, which holds the run's token
-   or `GH_TOKEN` from the Secret. The setup runs in the next container, which gets neither the
-   token nor anything of `env` or `credentials`.
-2. The runner reads what the setup left out of the Pod, and pushes it as it reads. It pushes the
-   runner image with one more layer. It stores none of it on its own disk.
-3. Before a run's Pod gets its request or any key of the Secret, it runs that image in a
-   container. The container copies the workspace and home into the run's own volumes. The other
-   containers run the runner image as always.
-
-The image's tag is a hash of the runner image and the key, so a new runner image or a new key builds
-again. Runners that share a repository and a runner image share what they built. Runs go to nodes of
-the architecture that the setup ran on.
-
 ## Limits
 
 - **A run never needs a warm workspace**: a run never fails because of its warm workspace. When the
@@ -175,11 +128,6 @@ the architecture that the setup ran on.
 - **Eval jobs**: the runs of an [eval job](evals.md) start empty, without the warm workspace. The
   warm workspace is built at the tip of the default branch, which may hold the change that the
   replayed job made.
-- **Kubernetes images**: a run whose image is gone, or that its node cannot pull, starts cold. A
-  setup that outgrows `volume_size` leaves the run cold. Raise `volume_size` when a project's
-  dependencies need more.
-- **Kubernetes is untested**: Jidoka has not yet built or pulled a warm workspace's image on a real
-  cluster.
-- **Who chooses what runs start from**: an image holds the project's source, and a run starts from
-  whatever the tag holds, so keep `warm_repository` private. What the setup can reach is in
-  [Security](runner-security.md#warm-workspaces).
+- **Kubernetes runners**: a Kubernetes runner keeps no warm workspaces, and it does not start with
+  `warm_workspaces: true`. If the runs of a project need a fast start, use a Docker runner.
+- **What the setup can reach**: see [Security](runner-security.md#warm-workspaces).

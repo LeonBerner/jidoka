@@ -84,46 +84,7 @@ func (c WarmCloner) Clone(ctx context.Context, request runnerv1.RunRequest, work
 	return WarmMeta{Branch: branch, Commit: commit}, nil
 }
 
-// No process that holds the token may outlive the clone, so SetUpInside runs in
-// a process of its own.
-func (c WarmCloner) CloneInside(ctx context.Context, request runnerv1.RunRequest, root string) (WarmMeta, error) {
-	if request.Warm == nil {
-		return WarmMeta{}, errors.New("the run has no warm workspace to build")
-	}
-	token, err := RunToken(request, os.Getenv("GH_TOKEN"))
-	if err != nil {
-		return WarmMeta{}, err
-	}
-	if c.Access, err = insideAccess(); err != nil {
-		return WarmMeta{}, err
-	}
-	c.Environment = insideEnvironment(os.Environ())
-	workspace := filepath.Join(root, "workspace")
-	if err := os.MkdirAll(workspace, 0o700); err != nil {
-		return WarmMeta{}, err
-	}
-	meta, err := c.Clone(ctx, request, workspace, token)
-	if err != nil {
-		return WarmMeta{}, fmt.Errorf("clone %s at %s: %w", request.Repository, request.Warm.Commit, err)
-	}
-	if reason := checkWarm(ctx, workspace, false, nil, []string{token}); reason != "" {
-		return WarmMeta{}, errors.New(reason)
-	}
-	return meta, nil
-}
-
-// Its process must hold none of the run's secrets.
-func SetUpInside(ctx context.Context, setup runnerv1.RunRequest, root, home, runtime string, cloned bool) error {
-	if reason := setupFailure(RunInside(ctx, setup, root, home, runtime)); reason != "" {
-		return errors.New(reason)
-	}
-	if reason := checkWarm(ctx, filepath.Join(root, "workspace"), cloned, insideEnvironment(os.Environ()), nil); reason != "" {
-		return errors.New(reason)
-	}
-	return errors.Join(RemoveAll(filepath.Join(root, "control")), RemoveAll(runtime))
-}
-
-func WarmSetup(request runnerv1.RunRequest) (runnerv1.RunRequest, error) {
+func warmSetup(request runnerv1.RunRequest) (runnerv1.RunRequest, error) {
 	id, err := randomID("run", 12)
 	if err != nil {
 		return runnerv1.RunRequest{}, err

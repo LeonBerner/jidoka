@@ -76,8 +76,8 @@ runners.
   as another user cannot use this user's logins. `NewLocal`, not the config, checks that each slot
   gets a user of its own. The setting changes neither the runner's kind nor its isolation. Held by
   `TestLoadRunnerRejectsStepUsersItCannotApply`.
-- **Kubernetes warm workspaces.** A Kubernetes runner needs `warm_workspaces` and
-  `kubernetes.warm_repository` together, so neither is a setting with no effect. Held by
+- **Kubernetes warm workspaces.** A Kubernetes runner refuses `warm_workspaces`, because it keeps
+  none and the setting would have no effect. Held by
   `TestLoadRunnerRejectsInvalidConfiguration`.
 - **Isolation is not a key.** A runner's isolation follows from how `runner.yaml` runs steps
   (`Runner.Isolation`), never from a key of its own. So a runner cannot claim more isolation than

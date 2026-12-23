@@ -69,11 +69,6 @@ for the project's later runs.
 - A dependency that the setup installs is in every later run of the project until the key changes,
   so protect the default branch.
 
-A Kubernetes runner clones in a container of its own, pushes the result as an image, and starts
-runs from that image. So whoever can push to `kubernetes.warm_repository` also chooses what runs
-start from. Its setup goes through the cluster's egress proxy with a password of its own, and
-that password picks no credential. The clone's password is gone before the setup starts.
-
 ## The local sandbox
 
 `sandbox.enabled: true` in `runner.yaml` runs every step under a Seatbelt profile on macOS, and

@@ -1,6 +1,6 @@
 # 0028: A Kubernetes runner registers each run with the cluster's proxy
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0033](0033-kubernetes-runners-keep-no-warm-workspaces.md)
 *   **Date:** 2026-12-19
 
 ## Context
