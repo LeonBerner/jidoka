@@ -18,10 +18,6 @@ type Querier interface {
 	// never both take one: the second finds it no longer due. A kind that is sent in order leaves a
 	// row alone while an earlier row of its job and kind is not delivered.
 	ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error)
-	// Empties the snapshot of every event written before a time, except the newest event of its
-	// job, unless the job is one of a JSON array of protected jobs. A job's projection is the
-	// snapshot of its newest event, so no other snapshot is read again.
-	ClearSnapshots(ctx context.Context, arg ClearSnapshotsParams) (int64, error)
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)
 	// The jobs a filter matches. The states are a JSON array of names, which may include running
 	// and queued, the working jobs that do and do not have a run running. An empty array matches
@@ -80,8 +76,6 @@ type Querier interface {
 	ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMovesRow, error)
 	ListJobOrigins(ctx context.Context, arg ListJobOriginsParams) ([]string, error)
 	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
-	// A job's human touches, in a fixed order so two readings of the same touches compare equal.
-	ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error)
 	// The IDs are a JSON array. The jobs come in no order.
 	ListJobsByID(ctx context.Context, ids string) ([]Job, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)

@@ -207,7 +207,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	<-leaderDone
 
 	gotLog := leaderLog.String()
-	wantLog := "jidoka: applied retention (compacted runs=0 events=1 patches=1 progress=1 checkpoints=1 snapshots=2)"
+	wantLog := "jidoka: applied retention (compacted runs=0 events=1 patches=1 progress=1 checkpoints=1)"
 	if !strings.Contains(gotLog, wantLog) {
 		t.Fatalf("leader log = %q, want substring %q", gotLog, wantLog)
 	}

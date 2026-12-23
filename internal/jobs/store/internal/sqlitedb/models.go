@@ -8,13 +8,6 @@ import (
 	"database/sql"
 )
 
-type HumanTouch struct {
-	JobID  string
-	Kind   string
-	Author string
-	At     string
-}
-
 type Job struct {
 	ID                  string
 	Seq                 int64
@@ -119,7 +112,6 @@ type JobEvent struct {
 	Body    string
 	Actor   string
 	At      string
-	Job     string
 }
 
 type Outbox struct {
