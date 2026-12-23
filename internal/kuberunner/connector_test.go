@@ -257,33 +257,24 @@ func (f *fakeEgress) sealed(result runner.RunResult) []byte {
 func (f *fakeEgress) answer(line string, input io.Reader) ([]byte, error) {
 	body, _ := io.ReadAll(input)
 	if strings.HasSuffix(line, "jidoka kubernetes register") {
-		var registrations []egress.Registration
-		if err := json.Unmarshal(body, &registrations); err != nil {
+		var registration egress.Registration
+		if err := json.Unmarshal(body, &registration); err != nil {
 			return nil, err
 		}
-		var authority []byte
-		for _, registration := range registrations {
-			f.registrations = append(f.registrations, registration)
-			var err error
-			if authority, err = f.proxy.Register(registration); err != nil {
-				return nil, err
-			}
-		}
-		return authority, nil
+		f.registrations = append(f.registrations, registration)
+		return f.proxy.Register(registration)
 	}
-	var ended []egress.Unregistration
+	var ended egress.Unregistration
 	if err := json.Unmarshal(body, &ended); err != nil {
 		return nil, err
 	}
 	if f.lost {
 		return nil, &commandFailure{cause: errors.New("exit status 1"), hint: errUnknownRunLine}
 	}
-	for _, each := range ended {
-		if err := f.proxy.Unregister(each.Password); err != nil {
-			return nil, &commandFailure{cause: err, hint: errUnknownRunLine}
-		}
-		f.ended = append(f.ended, each.Password)
+	if err := f.proxy.Unregister(ended.Password); err != nil {
+		return nil, &commandFailure{cause: err, hint: errUnknownRunLine}
 	}
+	f.ended = append(f.ended, ended.Password)
 	return nil, nil
 }
 

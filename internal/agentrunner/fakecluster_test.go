@@ -79,21 +79,17 @@ func fakeKubectl(args []string) int {
 	}
 	registrations, steps, _ := strings.Cut(string(addresses), "\n")
 	if strings.HasPrefix(line, "exec -i deploy/jidoka-egress -c proxy -- jidoka kubernetes ") {
-		var batch []json.RawMessage
-		if err := json.NewDecoder(os.Stdin).Decode(&batch); err != nil {
+		body, err := io.ReadAll(os.Stdin)
+		if err != nil {
 			return fail(err.Error())
 		}
 		method := map[string]string{"register": http.MethodPut, "unregister": http.MethodDelete}[args[len(args)-1]]
-		var answer []byte
-		for _, body := range batch {
-			var err error
-			answer, err = egress.SendRegistration(context.Background(), registrations, method, body)
-			if errors.Is(err, egress.ErrUnknownRun) {
-				return fail("jidoka: the egress proxy does not know the run")
-			}
-			if err != nil {
-				return fail(err.Error())
-			}
+		answer, err := egress.SendRegistration(context.Background(), registrations, method, body)
+		if errors.Is(err, egress.ErrUnknownRun) {
+			return fail("jidoka: the egress proxy does not know the run")
+		}
+		if err != nil {
+			return fail(err.Error())
 		}
 		_, _ = os.Stdout.Write(answer)
 		return 0
