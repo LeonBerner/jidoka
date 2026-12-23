@@ -98,8 +98,6 @@ type Server struct {
 	oauthHTTPClient      *http.Client
 	githubCache          githubLookupCache
 	githubSem            chan struct{}
-	leaderCfg            leaderConfig
-	bgWorkers            func(context.Context)
 	runnerBackstop       time.Duration
 	sendTimeout          time.Duration
 	metrics              *prometheus.Registry
@@ -365,7 +363,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		forgejoIssuesChanged: make(chan struct{}, 1),
 		now:                  outside.now,
 		runnerBackstop:       outside.intervals.Runners,
-		leaderCfg:            leaderConfig{renewInterval: outside.intervals.Lease, acquireInterval: outside.intervals.Lease},
 		sendTimeout:          defaultSendTimeout,
 		config:               jidokaConfig,
 		store:                store,
@@ -782,7 +779,8 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 				}
 			}()
 			defer func() { <-checked }()
-			s.runLeaderSupervisorWithDrain(bgCtx, drainCtx)
+			lease := s.outside.intervals.Lease
+			leadership{leases: s.leases, config: leaderConfig{renewInterval: lease, acquireInterval: lease}, now: s.now, log: s.log, work: s.runBackgroundWorkers}.run(bgCtx, drainCtx)
 		}
 	}()
 
@@ -795,11 +793,7 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 		err = errors.Join(httpServer.Shutdown(shutdown), <-served)
 	}
 	stopBG()
-	drainBudget := s.leaderCfg.drainTimeout
-	if drainBudget <= 0 {
-		drainBudget = backgroundShutdownTimeout
-	}
-	drainTimer := time.AfterFunc(drainBudget, cancelDrain)
+	drainTimer := time.AfterFunc(backgroundShutdownTimeout, cancelDrain)
 	defer drainTimer.Stop()
 	<-bgDone
 	if errors.Is(err, http.ErrServerClosed) {
