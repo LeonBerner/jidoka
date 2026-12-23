@@ -25,7 +25,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 )
@@ -90,7 +89,7 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	// process's connection can hold the port for a moment while the process is down. The
 	// start tries again for a while before it gives up.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Lessons: lessonstore.New(db), Scores: scorestore.New(db)}, loaded, "test", log)
+		server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store), Scores: scorestore.New(db)}, loaded, "test", log)
 		if err != nil {
 			t.Fatal(err)
 		}

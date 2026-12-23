@@ -20,7 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	lessonstore "github.com/LeonBerner/jidoka/internal/lessons/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -80,7 +79,6 @@ type Options struct {
 	// stops a pull request that already waits for its checks.
 	AutoMerges   func(ctx context.Context, repo string) (bool, error)
 	Traces       SpanExporter
-	Lessons      *lessonstore.Store
 	Scores       *scorestore.Store
 	MayStartJobs func(ctx context.Context, login string) (bool, error)
 	// An error from Writer stops work on every comment until a later look.
@@ -206,9 +204,6 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	pipeline, ok := cfg.factory.Pipeline(job.Agent)
 	if !ok {
 		return e.cannotRun(ctx, job.ID, missingPipelineMessage(job.Agent))
-	}
-	if err := e.collectLessons(ctx, pipeline, job); err != nil {
-		return err
 	}
 	// The job can leave working between the listing and here.
 	var snapshot jobstore.Snapshot
@@ -449,9 +444,6 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
-	}
-	if err == nil && moved && runStatus == runs.Succeeded {
-		e.landLessons(ctx, runFac, loadedJob, runID, completion.LessonGroups)
 	}
 	if err == nil && completion.Warm != "" {
 		e.logWarm(runID, completion.Warm)

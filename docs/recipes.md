@@ -64,7 +64,7 @@ Every recipe is in [`examples/pipelines/`](../examples/pipelines/).
 | [`pr-only-observe.yaml`](../examples/pipelines/pr-only-observe.yaml) | Sensitive repositories, or trial runs that never merge by themselves | `extends: default`, step `run:` override (`JIDOKA_AUTO_MERGE=false`) | None |
 | [`frontend.yaml`](../examples/pipelines/frontend.yaml) | Changes to a web app's screens, where the agent takes screenshots with Playwright | `extends: default`, `runs_on: [browser]` | A [runner with a browser](runners.md#runners-with-a-browser) |
 | [`plan-across-repos.yaml`](../examples/pipelines/plan-across-repos.yaml) | One request in a [home repository](home-repository.md) that changes several of its projects | `jidoka checkout --read --all`, `gate:`, `trigger:` with `from` | Copy [`agents/plan-across-repos.md`](../examples/pipelines/agents/plan-across-repos.md) to `factory/agents/plan-across-repos.md`, and set `home:` for each project |
-| [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) | Rules that people asked for more than once in review, proposed to the factory | `inputs:`, a script before and after an agent, an automation | Its agent and its script. [Lessons](lessons.md#try-the-pipeline-that-reads-review-comments) has the steps |
+| [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) | Rules that people asked for more than once in review, proposed to the factory | `inputs:`, a script before and after an agent, an automation | Its agent and its script. [Lessons](lessons.md) has the steps |
 
 [Merging](merging.md) says how to tune `.jidoka/merge-policy.md`.
 
@@ -203,10 +203,9 @@ When the request is unclear, the plan starts nothing and writes its questions to
 
 ### Lessons from review comments
 
-The recipe [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) is an alternative to the
-built-in lessons pass that we try out.
-[Lessons](lessons.md#try-the-pipeline-that-reads-review-comments) says how to install it, and how the
-two compare.
+The recipe [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) reads the review
+comments on merged pull requests. It proposes what people asked for more than once as a change to
+the factory. [Lessons](lessons.md) says how to install it.
 
 ### Reaching the forge
 

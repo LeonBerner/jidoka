@@ -162,7 +162,7 @@ api/events/v1          the job event log: one body struct per event type and the
 api/runner/v1          the runner protocol: every payload between control plane and runners, and the rules both apply, such as what a merge step is
 api/runner/sdk         a runner's side of the runner protocol in Go, which Jidoka's runners and the example runner in api/runner/sdk/example run on
 api/runner/conformance the suite every runner passes: a scripted control plane that checks what a runner sends against the spec
-internal/cli           CLI commands (init, start, reload, eval, runner, token, invite, user, factory, update, agent, ship, checkout, pr, lessons)
+internal/cli           CLI commands (init, start, reload, eval, runner, token, invite, user, factory, update, agent, ship, checkout, pr)
 internal/config        YAML configuration loading and validation for control plane and runners
 internal/jobs          a job's lifecycle as one pure state machine, Decide, with its golden table
 internal/jobs/access   answers whether the forge lets whoever a job acts for have Jidoka write to a repository, for every path that makes Jidoka act, and which repositories a person may read
@@ -170,15 +170,13 @@ internal/jobs/store    owns the jobs table and what hangs off a job (its log, it
 internal/runs          a run's lifecycle as one pure state machine
 internal/runs/store    owns the runs table and what a run saves (events, progress, stages, patch, checkpoint, the change it measured); the jobs store calls it inside the transactions that change a job and its run together
 internal/insights      the stats Insights and Home show, the ledger, each job's figures and eval reports; owns no table and reads facts from the jobs store, the runs store and the scores store, joining them in Go
-internal/lessons       lessons from corrections, pure: which corrections on a merged job count (Corrections) and what a lessons pass proposes (Plan)
-internal/lessons/store owns the lessons, their evidence and the merged jobs a pass read, recording what Plan decides
 internal/scores/store  owns the scores that scorer jobs gave merged changes, apart from the jobs that they are about
 internal/traces        a job as one OpenTelemetry trace: the span model, derived span IDs and pure builders from stored facts (ADR 0011); its otlp package exports spans to an OTLP/HTTP collector
 internal/metrics       the port modules record metrics through, with bounded labels; its prometheus package serves them in the Prometheus text format on a listener of their own
 internal/database      opens SQLite or PostgreSQL, migrates the schema, and hands out the pool and transactions that each module's generated queries run on; it owns the leader leases and no module's tables
 internal/identity      owns users, sessions, invites, API tokens and the state of a GitHub sign-in
 internal/fleet         owns the runners: what each machine or cluster that asks for work last said about itself
-internal/engine        the durable orchestrator (a DBOS workflow per job), run queue, leases, PR Steward, eval candidates, the lessons a lessons pass reads and records, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans); turns what runners and forges report into events
+internal/engine        the durable orchestrator (a DBOS workflow per job), run queue, leases, PR Steward, eval candidates, and the worker that delivers the outbox (child jobs, messages on issues, the webhook, tracker updates, trace spans); turns what runners and forges report into events
 
 internal/ship          merge-gate evaluation, check watcher, branch updates and merge handoff
 internal/sources       schedules, the Linear tracker, the poller of every tracker and the single intake path

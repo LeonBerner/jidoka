@@ -54,7 +54,6 @@ var controlPlane = []string{
 	"internal/factory/...",
 	"internal/triggers/...",
 	"internal/traces/...",
-	"internal/lessons/...",
 	"internal/scores/...",
 }
 
@@ -173,16 +172,6 @@ var rules = []rule{
 		why:     "insights owns no table: it reads facts from the jobs store, the runs store and the scores store and joins them itself, so it holds no SQL and never imports the database",
 	},
 
-	{
-		from:    []string{"internal/lessons"},
-		mayOnly: []string{"api/runner/v1", "internal/forge"},
-		why:     "lessons decide what corrections teach with no I/O: they read the forge's neutral types and mask secrets by the runner protocol's rule",
-	},
-	{
-		from:    []string{"internal/lessons/store/..."},
-		mayOnly: append([]string{"internal/database/...", "internal/lessons/..."}, shared...),
-		why:     "the lessons store owns its tables and records what lessons.Plan decides, and knows no other module",
-	},
 	{
 		from:    []string{"internal/scores/..."},
 		mayOnly: append([]string{"internal/database/...", "internal/scores/..."}, shared...),

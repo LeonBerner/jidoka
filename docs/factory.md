@@ -29,7 +29,7 @@ Check the factory before each restart or reload, and in CI on each change to `fa
 
    ```sh
    $ jidoka factory check
-   factory loads: 4 pipelines, 9 agents, 0 automations
+   factory loads: 3 pipelines, 7 agents, 0 automations
    ```
 
    The command runs the checks that `jidoka start` and `jidoka reload` run on the factory
@@ -132,7 +132,7 @@ it. [Configuration](configuration.md) describes every setting.
 | The changes that Jidoka holds before a push | [Push guard](push-guard.md) |
 | Repository checks and formal checks | [Checks](checks.md) |
 | Failed checks and review comments on an open pull request | [PR Steward](pr-steward.md) |
-| Lessons that Jidoka learns from corrections | [Lessons](lessons.md) |
+| A pipeline that learns from review comments | [Lessons](lessons.md) |
 | Prices and budgets | [Budgets](budgets.md) |
 | Workspaces that stay ready between jobs | [Warm workspaces](warm-workspaces.md) |
 | Work across the projects of a home repository | [Home repository](home-repository.md) |

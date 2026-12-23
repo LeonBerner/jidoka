@@ -163,11 +163,8 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 			return nil, e.refuse(ctx, claim.Run.ID, message)
 		}
 	}
-	files, err := e.lessonsFiles(ctx, cfg.factory.FilesFor(claim.Job.Repo), part, claim.Job)
+	files, err := e.withReviewHistory(ctx, cfg.factory.FilesFor(claim.Job.Repo), claim.Job.ID)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the lessons this pass starts from.")
-	}
-	if files, err = e.withReviewHistory(ctx, files, claim.Job.ID); err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the job's earlier reviews.")
 	}
 	replayPR, err := e.replayPR(ctx, claim.Job, claim.Run)

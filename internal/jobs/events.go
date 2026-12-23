@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -189,8 +188,6 @@ type PRComments struct {
 }
 
 func PRCommentKey(host, id string) string { return prCommentPrefix + host + ":" + id }
-
-func IsPRComment(key string) bool { return strings.HasPrefix(key, prCommentPrefix) }
 
 const prCommentPrefix = "pr-comment:"
 

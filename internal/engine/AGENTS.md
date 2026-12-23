@@ -14,10 +14,9 @@ events.
   timeouts are in `queue.go`, leases in `leases.go`, and run completion is `Complete`.
 - Pull requests: the pull request watch, PR Steward and the merge.
 - Linked jobs: linked job triggers and `on_merge`.
-- Evals and lessons: an eval's candidate snapshot, and what a lessons pass reads and records
-  (`lessons.go`).
+- Evals: an eval's candidate snapshot.
 - The outbox worker (`outbox.go`). It delivers the rows in the table below.
-- No table. The engine works through the jobs, runs, factory, lessons and scores stores. DBOS migrates its
+- No table. The engine works through the jobs, runs, factory and scores stores. DBOS migrates its
   own tables outside the goose history: in the SQLite file, or in the `dbos` schema on PostgreSQL.
 
 | What the outbox worker delivers | Where it goes |
@@ -93,7 +92,7 @@ events.
   - its pipeline or its merge gate run is gone
   - it has no run timeout left
   - no forge token would outlast a step
-  - the engine cannot read its checkpoint, its lessons input, its issue or its replayed pull
+  - the engine cannot read its checkpoint, its issue or its replayed pull
     request.
 - The engine refuses a job as over budget when the job's runs have spent its budget. It also
   refuses a job when the ended runs of the UTC day have spent the daily budget of its project or
@@ -288,14 +287,6 @@ events.
 - A run that someone cancels while it runs still sends its subtree
   (`TestARunCancelledWhileItRunsIsExportedWithItsSteps`). `Assign` names each step's span by the
   step's position, the one that the runs store keeps (`traces_test.go`).
-
-### Lessons passes
-
-- A lessons pass collects its corrections in `advance`, before `advance` queues its run. It never
-  collects them from a lessons pass's own jobs (`lessons_test.go`).
-- `Complete` records only a succeeded run's report, and plans again from the store. The run's word
-  counts only for grouping (`lessons_test.go`).
-- An eval of a lessons pass collects and records nothing (`lessons_test.go`).
 
 ### Scores
 

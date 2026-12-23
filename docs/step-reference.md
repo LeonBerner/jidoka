@@ -168,8 +168,6 @@ commit never picks them up. Each file must be a regular file of at most 64 KiB.
 | `score.json` | How good a merged change is: a `score`, a whole number from 1 to 5, and a short `summary`. The control plane keeps it when `on_merge` started the job. The change that it scores, and that job, stay as they are. A file that is not valid gives no score, and the job goes on |
 | `first-review.json` | The review that `scripts/revise.sh` set aside, with what the reviser did about each finding |
 | `screenshots/` | The PNG screenshots that `route.json` lists, named like `jobs-board-light.png`. At most 10 screens, and 5 MiB a file. See [Screenshots](#screenshots) |
-| `lessons-groups.json` | The groups of a [lessons pass](lessons.md): a JSON array. Each entry has the `lesson` it adds to, or none, a one-line `statement`, its `change` (`rule`, `skill`, `check`, `sharpen` or `remove`), the IDs of its `evidence`, and whether the factory has it `stated`. A run that succeeds reports it to the control plane |
-| `lessons-plan.md` | What `jidoka lessons plan` asks the lessons-write agent to change: each lesson, its kind, its folder and its evidence. It is there only when a lesson qualified |
 | `push-held.json` | What the [push guard](push-guard.md) found, from `jidoka push`, when it held the push. When the step fails, the job shows as **Push held** |
 | `retry-at` | When to try again, an RFC 3339 time, from a step that exits with status `75` because a [usage limit](pipelines.md#usage-limits) stopped it. The job waits until then and resumes at that step |
 | `checks.json` | What `jidoka check` found. See [Checks file](#checks-file). The `fix-checks` agent reads it |
