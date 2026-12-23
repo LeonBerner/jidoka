@@ -327,7 +327,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Metrics:    meter,
 		Log:        log,
 	})
-	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
+	linear, err := outside.linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
 		return nil, err
 	}

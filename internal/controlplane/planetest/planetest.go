@@ -39,6 +39,8 @@ type Options struct {
 	// GitHubAPI answers in place of github.com and api.github.com, which the
 	// fake gh does not.
 	GitHubAPI *GitHubAPI
+	// LinearURL answers in place of api.linear.app.
+	LinearURL string
 	Clock     *Clock
 	Intervals controlplane.Intervals
 	// SQLite is for a test of what SQLite does, also when the tests run on
@@ -145,6 +147,9 @@ func (p *Plane) newServer(t testing.TB, options Options) *controlplane.Server {
 	}
 	if options.GitHubAPI != nil {
 		seams = append(seams, controlplane.WithGitHubAddress(options.GitHubAPI.URL, options.GitHubAPI.URL))
+	}
+	if options.LinearURL != "" {
+		seams = append(seams, controlplane.WithLinearAddress(options.LinearURL))
 	}
 	if options.Clock != nil {
 		seams = append(seams, controlplane.WithClock(options.Clock.Now))
