@@ -14,24 +14,6 @@ func (f *fixture) setupClient() jidokav1connect.SetupServiceClient {
 	return jidokav1connect.NewSetupServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
-func (f *fixture) githubSettings(t *testing.T, refresh bool) *jidokav1.GetGitHubSettingsResponse {
-	t.Helper()
-	response, err := f.setupClient().GetGitHubSettings(t.Context(), withToken(connect.NewRequest(&jidokav1.GetGitHubSettingsRequest{Refresh: refresh}), f.token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return response.Msg
-}
-
-func (f *fixture) linearSettings(t *testing.T) *jidokav1.GetLinearSettingsResponse {
-	t.Helper()
-	response, err := f.setupClient().GetLinearSettings(t.Context(), withToken(connect.NewRequest(&jidokav1.GetLinearSettingsRequest{}), f.token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return response.Msg
-}
-
 func (f *fixture) repositories(token string) ([]string, error) {
 	response, err := f.setupClient().ListRepositories(context.Background(), withToken(connect.NewRequest(&jidokav1.ListRepositoriesRequest{}), token))
 	if err != nil {
