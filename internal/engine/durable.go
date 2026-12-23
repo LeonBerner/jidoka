@@ -30,6 +30,8 @@ const (
 	wakeTopic       = "wake"
 	maxSteps        = 100
 	shutdownTimeout = 3 * time.Second
+	endingPoll      = 10 * time.Millisecond
+	endingLimit     = time.Second
 )
 
 // A Durable workflow holds no job state (ADR 0013). It decides only when to
@@ -38,7 +40,10 @@ type Durable struct {
 	engine *Engine
 	config dbos.Config
 	client dbos.Context
+	ending chan ending
 }
+
+type ending struct{ jobID, workflowID string }
 
 var _ orchestrator.Orchestrator = (*Durable)(nil)
 
@@ -51,7 +56,7 @@ func newDurable(e *Engine, database, schema string) (*Durable, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Durable{engine: e, config: dbos.Config{
+	d := &Durable{engine: e, ending: make(chan ending, 64), config: dbos.Config{
 		AppName:            durableApp,
 		ApplicationVersion: durableVersion,
 		ExecutorID:         durableExecutor,
@@ -185,17 +190,64 @@ func (d *Durable) start(ctx context.Context) (dbos.Context, error) {
 }
 
 // supervise repairs a live job without a workflow. A crash between a store
-// command and its wake leaves one, and so does a workflow that ended after
-// maxSteps.
+// command and its wake leaves one. So do a workflow that ended after maxSteps
+// and a wake that came as its workflow ended.
 func (d *Durable) supervise(ctx context.Context, runtime dbos.Context) {
-	for {
-		if err := d.adopt(ctx, runtime); err != nil && ctx.Err() == nil {
+	repair := func(err error) {
+		if err != nil && ctx.Err() == nil {
 			fmt.Fprintf(d.engine.Log, "jidoka: supervise workflows: %v\n", err)
 		}
-		if !d.engine.wait(ctx, d.engine.prInterval()) {
+	}
+	repair(d.adopt(ctx, runtime))
+	ticker := time.NewTicker(d.engine.prInterval())
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
 			return
+		case ended := <-d.ending:
+			repair(d.reopen(ctx, runtime, ended))
+		case <-ticker.C:
+			repair(d.adopt(ctx, runtime))
 		}
 	}
+}
+
+// reopen starts a workflow for a job that moved after its old workflow last
+// looked, and waits only endingLimit because all jobs share this loop.
+func (d *Durable) reopen(ctx context.Context, runtime dbos.Context, ended ending) error {
+	limited, cancel := dbos.WithTimeout(runtime, endingLimit)
+	defer cancel()
+	handle, err := dbos.RetrieveWorkflow[string](limited, ended.workflowID)
+	if err != nil {
+		return err
+	}
+	for {
+		status, err := handle.GetStatus()
+		if err != nil {
+			return err
+		}
+		if status.Status != dbos.WorkflowStatusPending {
+			break
+		}
+		if !d.engine.wait(ctx, endingPoll) {
+			return nil
+		}
+		if limited.Err() != nil {
+			return fmt.Errorf("workflow %s is still pending %s after its end", ended.workflowID, endingLimit)
+		}
+	}
+	job, err := d.engine.Store.Job(ctx, ended.jobID)
+	if errors.Is(err, jobstore.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, live := steps[awaiting(job)]; !live {
+		return nil
+	}
+	return d.ensure(runtime, ended.jobID, false)
 }
 
 func (d *Durable) adopt(ctx context.Context, runtime dbos.Context) error {
@@ -242,6 +294,7 @@ func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 			return "", err
 		}
 		if next.Ended {
+			d.ends(ctx, jobID)
 			return "the job ended", nil
 		}
 		if next.Failed {
@@ -257,7 +310,20 @@ func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 			return "", err
 		}
 	}
+	d.ends(ctx, jobID)
 	return "the history is full", nil
+}
+
+// ends does not wait for a busy supervisor, which looks at every job anyway.
+func (d *Durable) ends(ctx dbos.Context, jobID string) {
+	workflowID, err := dbos.GetWorkflowID(ctx)
+	if err != nil {
+		return
+	}
+	select {
+	case d.ending <- ending{jobID: jobID, workflowID: workflowID}:
+	default:
+	}
 }
 
 func backoff(wait time.Duration, failures int) time.Duration {

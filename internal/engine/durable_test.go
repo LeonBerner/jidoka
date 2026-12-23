@@ -429,6 +429,50 @@ func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	}
 }
 
+func TestADurableJobMovesWhenItsWakeCameAsItsWorkflowEnded(t *testing.T) {
+	db := newDurableDatabase(t)
+	e := db.engine(t)
+	e.PRInterval = time.Hour
+	d := db.durable(t, e)
+	lead(t, d)
+	job := startDurableJob(t, d, "default")
+	complete(t, e, claim(t, e).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
+	ends(t, d, job.ID)
+
+	if _, err := e.Signal(t.Context(), job.ID, orchestrator.Rerun{By: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	d.ending <- ending{jobID: job.ID, workflowID: workflowsOf(t, d, job.ID)[0].ID}
+	if again := claim(t, e); again.JobID != job.ID {
+		t.Fatalf("run = %+v, want the rerun of %s", again, job.ID)
+	}
+}
+
+func TestAnEndedWorkflowThatStaysPendingDoesNotHoldTheOtherJobs(t *testing.T) {
+	db := newDurableDatabase(t)
+	e := db.engine(t)
+	e.PRInterval = time.Hour
+	d := db.durable(t, e)
+	lead(t, d)
+	job := startDurableJob(t, d, "default")
+	complete(t, e, claim(t, e).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
+	ends(t, d, job.ID)
+	stuck := startDurableJob(t, d, "default")
+	claim(t, e)
+	if status := workflowsOf(t, d, stuck.ID)[0].Status; status != dbos.WorkflowStatusPending {
+		t.Fatalf("workflow = %s, want it pending", status)
+	}
+
+	if _, err := e.Signal(t.Context(), job.ID, orchestrator.Rerun{By: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	d.ending <- ending{jobID: stuck.ID, workflowID: workflowsOf(t, d, stuck.ID)[0].ID}
+	d.ending <- ending{jobID: job.ID, workflowID: workflowsOf(t, d, job.ID)[0].ID}
+	if again := claim(t, e); again.JobID != job.ID {
+		t.Fatalf("run = %+v, want the rerun of %s", again, job.ID)
+	}
+}
+
 func TestADurableLeaderAdoptsAJobMadeWhileItWasDown(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
