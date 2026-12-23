@@ -156,7 +156,7 @@ Every job uses the `default` pipeline unless it names another.
 | --- | --- |
 | `checkout` | Clones the repository onto the job's branch |
 | `implement` | Plans briefly, writes tests, runs the repository's checks, and reviews its own diff |
-| `check` | Runs the checks that the repository declares in `.jidoka/checks.yaml`, if any. When one fails, an agent gets one round to fix it. Jidoka never pushes a change that still fails ([repository checks](docs/merging.md#repository-checks)) |
+| `check` | Runs the checks that the repository declares in `.jidoka/checks.yaml`, if any. When one fails, an agent gets one round to fix it. Jidoka never pushes a change that still fails ([repository checks](docs/checks.md#repository-checks)) |
 | `publish` | Opens one pull request. `factory/agents/publish.md` says how to write it |
 | `merge-gate` | Runs without GitHub credentials. It rates the risk of the change against `.jidoka/merge-policy.md` on the default branch, or `factory/prompts/merge-policy.md` when the repository has none |
 | `merge` | Posts the merge-gate comment, and hands the pull request to the control plane so that the runner does not wait on CI |
@@ -207,7 +207,9 @@ workflows and the live updates can run as separate processes from one binary, wi
 | [Gates](docs/gates.md) | Steps that pause a job until a person approves it |
 | [Linked jobs](docs/linked-jobs.md) | Jobs that start other jobs, such as a deploy after a merge |
 | [Recipes](docs/recipes.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |
-| [Merging](docs/merging.md) | The merge gate, merge policies, the push guard and repository checks |
+| [Merging](docs/merging.md) | The merge gate, merge policies and the tripwire |
+| [Push guard](docs/push-guard.md) | The changes that Jidoka holds before a push |
+| [Checks](docs/checks.md) | Repository checks and formal checks |
 | [Runners](docs/runners.md) | Local runners, Docker (with optional gVisor) and Kubernetes |
 | [Configuration](docs/configuration.md) | Every setting |
 | [Run API](docs/run-api.md) | Starting and following jobs from any system |

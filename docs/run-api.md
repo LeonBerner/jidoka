@@ -516,7 +516,7 @@ job that ended.
 - **From a step.** With `fromStep`, the run carries on from that step of the latest run. It
   starts in the workspace that the run saved when it failed, and the failed run has
   `hasCheckpoint`. The step must come after `checkout`, and not after the step that failed.
-- **With a held push.** A job whose push the [push guard](merging.md#push-guard) held has a
+- **With a held push.** A job whose push the [push guard](push-guard.md) held has a
   `heldPush`, with the `step` and its `findings`. Send that step as `fromStep` and set
   `allowHeldPush`. The run then pushes the change, and the job records who allowed it.
 - **Without a held push.** `allowHeldPush` fails with `invalid_argument` where no push was held.

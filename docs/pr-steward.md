@@ -107,7 +107,7 @@ The fix run's prompt tells the agent to fetch `origin` and merge the job's targe
 `origin/<base_branch>` when `base_branch` is set, or `origin/HEAD` otherwise. The agent resolves any
 conflicts, inspects and fixes the failing check, runs local checks and commits on the branch. The
 run then pushes the update, and `merge-gate` runs again, with `review` when the pipeline has one.
-The run goes through the [repository checks](merging.md#repository-checks) like any other.
+The run goes through the [repository checks](checks.md#repository-checks) like any other.
 
 ### What the agent learns about a failed check
 

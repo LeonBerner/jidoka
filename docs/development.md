@@ -242,7 +242,7 @@ already find a changed screen.
 ## Run the formal checks
 
 1. If the `java` on your `PATH` is older than Java 11, set `JAVA_HOME`.
-2. Run the checks that your change touches with [`jidoka verify`](merging.md#formal-checks).
+2. Run the checks that your change touches with [`jidoka verify`](checks.md#formal-checks).
 3. Stage each new file. `just verify-mutants` runs on a copy that holds only what git tracks.
 4. Run `just verify-mutants [name...]`. Each check must fail on each of its mutants.
 

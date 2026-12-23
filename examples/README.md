@@ -47,11 +47,11 @@ model: gemini-4-neon-high
 
 ## How the shipped pipelines work
 
-- **`default`**: The `check` step runs the [repository checks](../docs/merging.md#repository-checks)
+- **`default`**: The `check` step runs the [repository checks](../docs/checks.md#repository-checks)
   in `.jidoka/checks.yaml` before the pipeline pushes anything. When the project's `auto_merge` is
   on, approved pull requests of low risk merge once their checks pass.
 - **`formal-verify`**: The `verify` step runs the repository's
-  [formal checks](../docs/merging.md#formal-checks) in `.jidoka/verify/` that the change touches.
+  [formal checks](../docs/checks.md#formal-checks) in `.jidoka/verify/` that the change touches.
   When one fails or drifted, the pipeline leaves the pull request open for a person. In a
   repository with no formal checks, the pipeline merges as `default` does.
 - **`lessons`**: The lessons pass groups the corrections that people made on merged jobs into

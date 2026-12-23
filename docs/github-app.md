@@ -197,7 +197,7 @@ arrives without a token. It also uses it for `jidoka runner check`, which runs w
 plane.
 
 Before a person merges from the web app, Jidoka asks GitHub whether the required review and checks
-are there. It leaves out an approval by whoever [started the job](merging.md#who-started-the-job).
+are there. It leaves out an approval by whoever [started the job](people.md#who-started-the-job).
 For a rule of another kind, Jidoka has only GitHub's merge state. GitHub does not document whether
 that state counts a rule that the app can bypass, so keep the app off every bypass list.
 

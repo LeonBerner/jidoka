@@ -128,7 +128,9 @@ it. [Configuration](configuration.md) describes every setting.
 | Pipelines to copy | [Pipeline recipes](recipes.md) |
 | Agents, harnesses, skills and project overlays | [Agents](agents-and-skills.md) |
 | Jobs that start on a schedule or by hand | [Automations](automations.md) |
-| The merge gate, merge policies, the push guard, repository checks and formal checks | [Merging](merging.md) |
+| The merge gate, merge policies and the tripwire | [Merging](merging.md) |
+| The changes that Jidoka holds before a push | [Push guard](push-guard.md) |
+| Repository checks and formal checks | [Checks](checks.md) |
 | Failed checks and review comments on an open pull request | [PR Steward](pr-steward.md) |
 | Lessons that Jidoka learns from corrections | [Lessons](lessons.md) |
 | Prices and budgets | [Budgets](budgets.md) |

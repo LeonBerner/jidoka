@@ -303,7 +303,7 @@ The token that only reads stops an agent's own push. It does not stop all pushes
   hook, filter, fsmonitor or other program that the repository's `.git` names.
 - **A local runner without the sandbox** gives steps the user's own `gh` login and SSH keys.
 
-The [push guard and the tripwire](merging.md#push-guard) and the forge's branch rules stay the
+The [push guard and the tripwire](push-guard.md) and the forge's branch rules stay the
 backstop.
 
 ### When a login refreshes inside a run
