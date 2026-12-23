@@ -1,0 +1,35 @@
+---
+import { links } from "../../links.js";
+
+const { editUrl, pagination } = Astro.locals.starlightRoute;
+const neighbours = [
+  { ...pagination.prev, name: "Previous" },
+  { ...pagination.next, name: "Next" },
+].filter(({ href }) => href);
+---
+
+<footer class="page-end">
+  {
+    neighbours.length > 0 && (
+      <nav class="neighbours print:hidden" aria-label="More guides">
+        {neighbours.map(({ name, href, label }) => (
+          <a href={href} rel={name === "Next" ? "next" : "prev"}>
+            <span>{name}</span>
+            {label}
+          </a>
+        ))}
+      </nav>
+    )
+  }
+  <p>
+    This page describes the <code>main</code> branch, which can be newer than your version. The <a href={links.releases}>releases</a> list
+    what each version changed.
+  </p>
+  {
+    editUrl && (
+      <p>
+        <a href={editUrl}>Edit this page</a>
+      </p>
+    )
+  }
+</footer>

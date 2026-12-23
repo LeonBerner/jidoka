@@ -60,9 +60,11 @@ Astro 7.5.3 needs Node.js 22.23.4, so this decision raises the version in `.tool
 The guides in `docs/` are pages of the site too
 ([#628](https://github.com/LeonBerner/jidoka/issues/628)). The Markdown files stay the only source.
 
-- **[Starlight](https://starlight.astro.build) frames the pages.** It gives the sidebar and the list
-  of headings. Some of its parts use inline styles, inline scripts, the storage of the browser or
-  `innerHTML`. The site replaces those parts, and does not make a rule weaker for them.
+- **[Starlight](https://starlight.astro.build) makes the pages.** It gives the routes, the groups
+  of the sidebar and the list of headings. The site draws the frame of a page itself, so that a guide
+  has the same header, footer and width as the landing page. Some parts of Starlight use inline
+  styles, inline scripts, the storage of the browser or `innerHTML`. The site replaces those parts
+  too, and does not make a rule weaker for them.
 - **The site reads the Markdown itself**, with `satteri`, the parser that Astro uses. One pass over
   the tree can then check each link, split a long guide and show the HTML in a guide as text.
   `github-slugger` gives each heading the same anchor as on GitHub.
@@ -72,12 +74,30 @@ The guides in `docs/` are pages of the site too
 - **Code has one colour.** Both highlighters of Astro and Starlight write inline styles. The design
   system also keeps colour for a state.
 
+### The search
+
+The search of the guides runs in the browser
+([#629](https://github.com/LeonBerner/jidoka/issues/629)). The build writes the text of each guide to
+`docs/search.json`, and a page loads that file when a visitor first uses the search box. The site
+ranks the results itself, in about 100 lines.
+
+- **It sends nothing to another host.** The index is a file of the site.
+- **It shows text as text.** The script makes an element for each result, and never writes HTML.
+- **It needs no WebAssembly**, so the Content Security Policy allows none.
+- **A test holds the ranking.** `site/src/docs/search.test.js` searches the real guides for eight
+  words, and checks the first result for each.
+
+The index has about 580 KB, or 180 KB as GitHub Pages compresses it. That is small enough to load as
+one file. If the guides grow to several times their size, the search needs an index in parts.
+
 ### Alternatives
 
 - **Serve the site from the control plane.** The site would then share a process with the jobs and
   the credentials of a team, and would need a server.
 - **Write the pages by hand.** That works for a landing page. The guides need Markdown, navigation
   and search, and Astro has a docs framework for them.
+- **Search with Pagefind**, which Starlight brings. It loads its index in parts, so it fits a much
+  larger site. It needs WebAssembly, and its own search box writes the results as HTML.
 - **Render the guides with the web app.** A visitor would download a React app to read text.
 
 ## Consequences

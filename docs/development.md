@@ -281,9 +281,9 @@ because a test of the web app reads it. Docs are the root Markdown files, `docs/
 `Docs checks`. `Docs checks` runs the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt),
 whose tests read the docs.
 
-`Site checks` builds the [public site](public-site.md) and checks it. It then runs sloplint
-over the pages, and Lighthouse over the landing page. It runs when a pull request changes `site/`, a
-guide or another file that the site reads, such as `docs/design-system/tokens.css`.
+`Site checks` builds and checks the [public site](public-site.md). It then runs sloplint over the
+pages, and Lighthouse over two of them. It runs when a pull request changes `site/` or a file that
+the site reads, such as a guide or `docs/design-system/tokens.css`.
 
 [scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
 fails unless those checks passed.

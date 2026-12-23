@@ -2,13 +2,14 @@
 import { links } from "../links.js";
 
 const home = import.meta.env.BASE_URL;
+const inDocs = Astro.url.pathname.startsWith(links.docs);
 ---
 
 <header class="rail">
   <div class="wrap">
     <a class="wordmark" href={home}>Jidoka</a>
     <nav aria-label="Main">
-      <a href={links.docs}>Docs</a>
+      <a href={links.docs} aria-current={inDocs ? "true" : undefined}>Docs</a>
       <a href={links.github}>GitHub</a>
     </nav>
   </div>

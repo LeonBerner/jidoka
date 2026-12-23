@@ -17,8 +17,12 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   checks and rewrites the links, splits a long guide and makes the HTML. `split.js` names the
   headings where the pages of a guide start. `loader.js` gives the pages to Astro, and
   `starlight.js` sets up Starlight and replaces the parts of it that break a rule of the site.
-- `src/components/docs/`: the parts of Starlight that the site replaces.
-- `src/links.js`: the links that leave the site.
+- `src/docs/search.js` and `src/docs/search-box.js`: the search. The first makes the index and ranks
+  the results. The second runs the search box in the browser.
+- `src/docs/main-guides.js`: the guides that the docs home shows.
+- `src/components/docs/`: the parts of Starlight that the site replaces, such as the frame of a page.
+- `src/pages/docs/`: the docs home and the index of the search.
+- `src/links.js`: the links that more than one page uses.
 - `theme.js`: a Vite plugin that makes the dark tokens follow `prefers-color-scheme`.
 - `policy.js`: an Astro integration that puts the Content Security Policy first in each page.
 - `src/assets/screenshots/`: the pictures of the web app. `npm run e2e:update` in
@@ -30,7 +34,7 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `checks/`: the rules of a static site and the link check, as an Astro integration. `rules.js`
   checks the built files and knows nothing of Astro. `integration.js` runs it at the end of each
   build, and a broken rule fails the build. `sloplint.js` runs sloplint over the built pages.
-  `lighthouse.js` runs Lighthouse over the landing page, and holds the budget of each score and of
+  `lighthouse.js` runs Lighthouse over the landing page and one long guide, and holds the budget of each score and of
   the first load.
 
 ## Invariants
@@ -43,7 +47,7 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   `import.meta.env.BASE_URL`, and `/` is at its end. An internal link ends with `/` too.
 - The site takes its values from `docs/design-system/tokens.css`. It shares nothing else with the
   web app. A value that only the site uses goes in `src/styles/scale.css`, by the
-  [rules for the public site](../docs/design-system.md#public-site).
+  [rules for the public site](../docs/public-site.md#look-of-the-site).
 - `public/favicon.svg` is a copy of the mark. `brand-mark.test.ts` in the web app compares it with
   the source.
 - `Metadata.astro` writes the metadata of every page. A page of `Layout.astro` gives it a `title` and
@@ -52,6 +56,11 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `docs/README.md` decides which guides are on the site, and the groups and the order of the
   sidebar. Only the group **Work on Jidoka** stays off the site. A new guide needs no change here,
   and the build fails when `docs/README.md` does not list it.
+- `src/docs/main-guides.js` names one to three guides of each group. If you add a group to
+  `docs/README.md`, name its main guides there. The build fails when a group has none.
+- The search shows text as text. `search-box.js` makes elements, and never writes HTML.
+- If a test in `search.test.js` names the wrong first result, read the results before you change a
+  score. A better heading or a better line in `docs/README.md` is often the right change.
 - HTML in a guide shows as text. The only raw HTML in a guide is a diagram that `diagram.js` drew.
 - Before you split a guide in `split.js`, check that it has more than about 1,400 words. Do not split
   a page of **Understand Jidoka**, `recipes.md` or `runner-protocol.md`.
@@ -95,8 +104,10 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `theme.test.js` and `policy.test.js` test the two build steps.
 - `src/docs/guides.test.js` tests the guides on a small repository: the split, each kind of link and
   the HTML that a guide must not add.
+- `src/docs/search.test.js` tests the ranking on small pages, and the first result for eight words on
+  the real guides.
 - `src/line/line.test.js` tests the steps and the lamps of the line against the default pipeline.
 - `just site-sloplint` builds the site and runs sloplint over it. It needs Chrome.
-- `just site-lighthouse` builds the site and checks the Lighthouse scores of the landing page in the
-  mobile profile. It needs Chrome.
+- `just site-lighthouse` builds the site and checks the Lighthouse scores of the landing page and of
+  one long guide, in the mobile profile. It needs Chrome.
 - **Site checks** in CI runs `npm test`, the build, sloplint and Lighthouse.

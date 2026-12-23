@@ -1,0 +1,10 @@
+---
+import Footer from "../Footer.astro";
+---
+
+<slot name="header" />
+<div class="wrap docs">
+  <slot name="sidebar" />
+  <slot />
+</div>
+<Footer />

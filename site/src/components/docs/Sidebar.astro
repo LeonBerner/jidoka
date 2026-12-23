@@ -1,7 +1,37 @@
 ---
-import SidebarSublist from "@astrojs/starlight/components/SidebarSublist.astro";
+import Search from "./Search.astro";
 
 const { sidebar } = Astro.locals.starlightRoute;
+const hasCurrent = ({ entries }) => entries.some(({ isCurrent }) => isCurrent);
+const open = sidebar.find(hasCurrent) ?? sidebar[0];
 ---
 
-<SidebarSublist sublist={sidebar} />
+<aside class="side print:hidden">
+  <Search />
+  <button type="button" class="all scripted" aria-expanded="false" aria-controls="guides" data-guides>All guides</button>
+  <nav id="guides" aria-label="Guides">
+    {
+      sidebar.map((group) => (
+        <details name="guides" open={group === open}>
+          <summary>{group.label}</summary>
+          <ul>
+            {group.entries.map(({ href, label, isCurrent }) => (
+              <li>
+                <a href={href} aria-current={isCurrent ? "page" : undefined}>
+                  <span>{label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))
+    }
+  </nav>
+</aside>
+
+<script>
+  const button = document.querySelector("[data-guides]");
+  button.addEventListener("click", () => {
+    button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+  });
+</script>
