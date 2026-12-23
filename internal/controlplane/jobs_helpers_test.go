@@ -49,27 +49,6 @@ func (f *fixture) run(t *testing.T, key string) *jidokav1.Job {
 	return created.Job
 }
 
-func (f *fixture) runWith(t *testing.T, key, pipeline, repository, prompt string, inputs map[string]string) (*jidokav1.Job, error) {
-	t.Helper()
-	request := promptJob(key)
-	request.Pipeline, request.Repository, request.Inputs = pipeline, repository, inputs
-	request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: prompt}
-	created, err := f.createJob(t, f.token, request)
-	if err != nil {
-		return nil, err
-	}
-	return created.Job, nil
-}
-
-func (f *fixture) mustRunWith(t *testing.T, key, pipeline, repository, prompt string, inputs map[string]string) *jidokav1.Job {
-	t.Helper()
-	job, err := f.runWith(t, key, pipeline, repository, prompt, inputs)
-	if err != nil {
-		t.Fatalf("start job %s: %v", key, err)
-	}
-	return job
-}
-
 func (f *fixture) listJobs(t *testing.T, token string, request *jidokav1.ListJobsRequest) (*jidokav1.ListJobsResponse, error) {
 	t.Helper()
 	response, err := f.jobClient().ListJobs(t.Context(), withToken(connect.NewRequest(request), token))
@@ -97,45 +76,9 @@ func (f *fixture) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
 	return detail
 }
 
-func lacking(detail *jidokav1.GetJobResponse) *jidokav1.RunnerLacks {
-	for _, reason := range detail.GetWait().GetReasons() {
-		if lacks := reason.GetRunnerLacks(); lacks != nil {
-			return lacks
-		}
-	}
-	return nil
-}
-
 func (f *fixture) getJob(t *testing.T, id string) *jidokav1.Job {
 	t.Helper()
 	return f.jobDetail(t, id).Job
-}
-
-func (f *fixture) cancelJob(t *testing.T, id, token string) (*jidokav1.Job, error) {
-	t.Helper()
-	response, err := f.jobClient().CancelJob(t.Context(), withToken(connect.NewRequest(&jidokav1.CancelJobRequest{JobId: id}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Job, nil
-}
-
-func (f *fixture) rerunJob(t *testing.T, id, fromStep, token string) (*jidokav1.Job, error) {
-	t.Helper()
-	response, err := f.jobClient().RerunJob(t.Context(), withToken(connect.NewRequest(&jidokav1.RerunJobRequest{JobId: id, FromStep: fromStep}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Job, nil
-}
-
-func (f *fixture) pipelineStepNames(t *testing.T, id string) []string {
-	t.Helper()
-	var names []string
-	for _, step := range f.jobDetail(t, id).Steps {
-		names = append(names, step.Name)
-	}
-	return names
 }
 
 func (f *fixture) connect(t *testing.T) {

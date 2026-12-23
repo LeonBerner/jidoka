@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/prototext"
-	"google.golang.org/protobuf/proto"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
@@ -109,16 +107,4 @@ func (f *fixture) reloadAs(t *testing.T, token string) (*jidokav1.ReloadResponse
 		return nil, err
 	}
 	return response.Msg, nil
-}
-
-func requireProtos[M proto.Message](t *testing.T, want, got []M) {
-	t.Helper()
-	if len(want) != len(got) {
-		t.Fatalf("got %d messages, want %d:\n%v", len(got), len(want), got)
-	}
-	for i := range want {
-		if !proto.Equal(want[i], got[i]) {
-			t.Fatalf("message %d:\n got: %v\nwant: %v", i, prototext.Format(got[i]), prototext.Format(want[i]))
-		}
-	}
 }
