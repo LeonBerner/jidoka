@@ -249,7 +249,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err := checkAddedHomes(context.Background(), jidokaConfig, stores.Factory); err != nil {
 		return nil, err
 	}
-	app, appKeyHash, err := loadApp(context.Background(), jidokaConfig, loaded)
+	app, appKeyHash, err := outside.loadApp(context.Background(), jidokaConfig, loaded)
 	if err != nil {
 		return nil, err
 	}
@@ -393,9 +393,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		log:                  log,
 		csrf:                 http.NewCrossOriginProtection(),
 		auditLog:             newAuditLogger(log),
-		githubOAuthBase:      defaultGitHubOAuthBase,
-		githubAPIBase:        defaultGitHubAPIBase,
-		oauthHTTPClient:      &http.Client{Timeout: 10 * time.Second},
+		githubOAuthBase:      outside.githubWeb,
+		githubAPIBase:        outside.githubAPI,
+		oauthHTTPClient:      newGitHubClient(),
 		githubSem:            make(chan struct{}, maxConcurrentGitHubLookups),
 		metrics:              registry,
 		gauges:               newQueueGauges(meter),

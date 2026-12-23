@@ -28,6 +28,8 @@ const (
 	defaultGitHubAPIBase   = "https://api.github.com"
 )
 
+func newGitHubClient() *http.Client { return &http.Client{Timeout: 10 * time.Second} }
+
 func randomBase64URL(nBytes int) (string, error) {
 	buf := make([]byte, nBytes)
 	if _, err := rand.Read(buf); err != nil {
