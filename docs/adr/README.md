@@ -13,7 +13,7 @@ of Jidoka.
 
 | Record | Decision |
 | --- | --- |
-| [0001](0001-modular-monolith.md) | A modular monolith, hexagonal at the edges, with a dependency rule `internal/archtest` checks |
+| [0001](0001-modular-monolith.md) | Superseded by 0032. A modular monolith, hexagonal at the edges, with a dependency rule `internal/archtest` checks |
 | [0002](0002-no-backward-compatibility.md) | No backward compatibility before the first users |
 | [0003](0003-api-contract.md) | The public API is a protobuf contract in `api/`, served over Connect and generated into Go and TypeScript |
 | [0004](0004-schema-migrations.md) | One goose migration history for SQLite and PostgreSQL, with a test that both schemas match |
@@ -44,3 +44,4 @@ of Jidoka.
 | [0029](0029-metrics-are-scraped-from-a-listener-of-their-own.md) | Each control-plane process serves Prometheus metrics on a listener of its own behind an optional token, modules record through a `Meter` port, and only the leader reports the queue and the fleet |
 | [0030](0030-the-public-site-is-static-files.md) | The public site is static files that Astro builds from `site/`, outside the binary, and its build fails on a broken link or a broken rule for a static site |
 | [0031](0031-other-agents-read-as-their-owner-through-the-control-plane.md) | A coding agent outside Jidoka reads a repository only while the owner of its token may read it on the forge, with a short GitHub token or through the control plane for Forgejo |
+| [0032](0032-modules-around-one-job-core.md) | 15 modules around one job core that calls downward only, with features beside it, and a script that measures how far a change spreads |
