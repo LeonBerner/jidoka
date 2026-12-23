@@ -295,3 +295,14 @@ agents and runners all reach Jidoka through it.
 | `go test ./internal/controlplane` | Contract tests, on SQLite, or on PostgreSQL with `TEST_POSTGRES_URL` set |
 | `cd internal/controlplane/web && npm test` | Vitest. Run `npm run build` to type-check. |
 | `just e2e` | Screenshots against fixtures, layout checks and sloplint |
+
+- A new test goes in the package `controlplane_test` and starts its control plane with
+  [`planetest`](planetest). It sees what a caller sees: an answer of the API, a message of the
+  runner protocol, a page or an audit line. So it can judge new code behind the same API.
+- `planetest` runs `Serve`, so a job moves on its own. A test waits for a state
+  (`Plane.WaitForState`) or for a run (`Runner.Next`). Before `Runner.Look` can show that a runner
+  gets no run, `Plane.Queued` must wait until the run is in the queue.
+- What a test must control from outside goes in an `Option` of `New` (`options.go`), such as the
+  clock. A test does not change a field of the server.
+- Older tests in the package `controlplane` use `newFixture` and private fields. Move a test to
+  `planetest` when you change it.

@@ -34,7 +34,7 @@ The e2e module holds end-to-end tests of the whole run path, and nothing else.
   (`waitDeadline`), not for a fixed time. It fails at once when a job ends in another final state
   (`waitForState`, `eventually`). So a slow machine passes, and a wrong state fails fast.
 - **A migrated copy.** A system on SQLite starts on a copy of a database that a control plane has
-  run on once (`installed` in `plane_test.go`). So it skips the migrations, which take most of a
+  run on once (`planetest.InstallSQLite`). So it skips the migrations, which take most of a
   second under the race detector. The crash tests start `jidoka start` on a new database, as a
   fresh install does.
 

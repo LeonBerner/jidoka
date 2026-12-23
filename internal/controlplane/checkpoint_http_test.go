@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"strings"
@@ -8,37 +8,25 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestRerunFromStepHTTP(t *testing.T) {
-	f := newFixture(t)
-	loaded := &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{
-			"default": {
-				Name: "default",
-				Steps: []runnerv1.Step{
-					{Name: "checkout", Run: "true"},
-					{Name: "implement", Run: "true"},
-					{Name: "review", Run: "true"},
-					{Name: "publish", Run: "true"},
-				},
-			},
-		},
-		Files: map[string]string{},
-	}
-	f.server.factory = loaded
-	f.server.engine.Factory = loaded
-
-	job := f.assign(t, "resume-1")
-	advance(t, f.server.engine, job.ID)
-	run1, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || run1 == nil {
-		t.Fatalf("run1 = %+v, err = %v", run1, err)
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Steps(
+		runnerv1.Step{Name: "checkout", Run: "true"},
+		runnerv1.Step{Name: "implement", Run: "true"},
+		runnerv1.Step{Name: "review", Run: "true"},
+		runnerv1.Step{Name: "publish", Run: "true"},
+	)})
+	runner := p.NewRunner(t, "runner-1")
+	rerun := func(id, fromStep string) (*jidokav1.RerunJobResponse, error) {
+		return planetest.Call(t, p.Operator.Jobs.RerunJob, &jidokav1.RerunJobRequest{JobId: id, FromStep: fromStep})
 	}
 
-	completion := runnerv1.Completion{
+	job := p.StartJob(t, planetest.NewJob("resume-1"))
+	run1 := runner.Next(t)
+	runner.Complete(t, run1.RunID, runnerv1.Completion{
 		State:      string(runs.Failed),
 		Error:      "step review: exit 1",
 		FailedStep: "review",
@@ -54,12 +42,10 @@ func TestRerunFromStepHTTP(t *testing.T) {
 			{Name: "review", Kind: "step", State: "failed", Error: "exit 1"},
 			{Name: "publish", Kind: "step", State: runnerv1.StageSkipped},
 		},
-	}
-	f.mustComplete(t, f.token, run1.RunID, completion)
+	})
 
-	detail := f.jobDetail(t, job.ID)
-	if len(detail.Runs) != 1 || detail.Runs[0].FailedStep != "review" || !detail.Runs[0].HasCheckpoint {
-		t.Fatalf("runs = %v", detail.Runs)
+	if page := p.Job(t, job.Id); len(page.Runs) != 1 || page.Runs[0].FailedStep != "review" || !page.Runs[0].HasCheckpoint {
+		t.Fatalf("runs = %v", page.Runs)
 	}
 
 	for _, tc := range []struct {
@@ -70,60 +56,55 @@ func TestRerunFromStepHTTP(t *testing.T) {
 		{"nonexistent", "is not in pipeline"},
 		{"publish", "after failed step"},
 	} {
-		_, err := f.rerunJob(t, job.ID, tc.step, f.token)
-		if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
+		_, err := rerun(job.Id, tc.step)
+		if planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("from_step=%q: err = %v", tc.step, err)
 		}
 	}
 
-	rerun, err := f.rerunJob(t, job.ID, "review", f.token)
-	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
-		t.Fatalf("rerun from_step = %v, err = %v", rerun, err)
+	resumed, err := rerun(job.Id, "review")
+	if err != nil || resumed.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("rerun from_step = %v, err = %v", resumed, err)
 	}
-	advance(t, f.server.engine, job.ID)
-	run2, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || run2 == nil {
-		t.Fatalf("run2 = %+v, err = %v", run2, err)
-	}
+	run2 := runner.Next(t)
 	if run2.ResumeFromStep != "review" || run2.Checkpoint == nil || string(run2.Checkpoint.Patch) != "patch-data" {
 		t.Fatalf("run2 = %+v", run2)
 	}
 
-	f.mustComplete(t, f.token, run2.RunID, runnerv1.Completion{
+	runner.Complete(t, run2.RunID, runnerv1.Completion{
 		State:      string(runs.Failed),
 		Error:      "step checkout: exit 1",
 		FailedStep: "checkout",
 	})
 
-	if _, err := f.rerunJob(t, job.ID, "review", f.token); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {
+	if _, err := rerun(job.Id, "review"); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {
 		t.Fatalf("expected INVALID_ARGUMENT without checkpoint, got %v", err)
 	}
 
-	full, err := f.rerunJob(t, job.ID, "", f.token)
-	if err != nil || full.State != jidokav1.JobState_JOB_STATE_QUEUED {
+	full, err := rerun(job.Id, "")
+	if err != nil || full.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("full rerun = %v, err = %v", full, err)
 	}
-	advance(t, f.server.engine, job.ID)
-	run3, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || run3 == nil {
-		t.Fatalf("run3 = %+v, err = %v", run3, err)
-	}
-	if run3.ResumeFromStep != "" || run3.Checkpoint != nil {
+	if run3 := runner.Next(t); run3.ResumeFromStep != "" || run3.Checkpoint != nil {
 		t.Fatalf("expected full rerun without resume state, got %+v", run3)
 	}
 }
 
 func TestRerunWhileWaitingReturnsConflict(t *testing.T) {
-	f := newFixture(t)
-	job := f.assign(t, "waiting-rerun")
-	if _, _, err := f.store.Apply(t.Context(), job.ID, pausedAt("approve", "Proceed?")); err != nil {
-		t.Fatal(err)
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Steps(
+		runnerv1.Step{Name: "implement", Run: "true"},
+		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Proceed?"}},
+	)})
+	job := p.StartJob(t, planetest.NewJob("waiting-rerun"))
+	runner := p.NewRunner(t, "runner-1")
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Waiting), GateStep: "approve", Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "1111111"}})
+	if state := p.Job(t, job.Id).Job.State; state != jidokav1.JobState_JOB_STATE_WAITING {
+		t.Fatalf("state = %v, want waiting", state)
 	}
 
-	if _, err := f.rerunJob(t, job.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("full rerun while waiting: err = %v, want FAILED_PRECONDITION", err)
-	}
-	if _, err := f.rerunJob(t, job.ID, "implement", f.token); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("rerun from_step while waiting: err = %v, want FAILED_PRECONDITION", err)
+	for _, step := range []string{"", "implement"} {
+		if _, err := planetest.Call(t, p.Operator.Jobs.RerunJob, &jidokav1.RerunJobRequest{JobId: job.Id, FromStep: step}); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("rerun from %q while waiting: err = %v, want FAILED_PRECONDITION", step, err)
+		}
 	}
 }
