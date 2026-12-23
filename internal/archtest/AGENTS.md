@@ -5,7 +5,7 @@ The repository's guardrails, as tests.
 ## Owns
 
 - The dependency rule: `rules` in `imports_test.go`, from
-  [ADR 0001](../../docs/adr/0001-modular-monolith.md).
+  [ADR 0032](../../docs/adr/0032-modules-around-one-job-core.md).
 - The vocabulary rule: `allowedWords` in `vocabulary_test.go`, from [GLOSSARY.md](../../GLOSSARY.md).
 - The file-size limit (`maxLines`), module guides and test tiers in `guardrails.go`, with
   `oversized` in `guardrails_test.go` and the list in
@@ -33,7 +33,7 @@ The repository's guardrails, as tests.
 
 ## Invariants
 
-- The dependency rule has no list of exceptions (ADR 0001). Fix a forbidden import by moving the
+- The dependency rule has no list of exceptions (ADR 0032). Fix a forbidden import by moving the
   code, or by an interface the importing module defines. Do not widen a rule's `mayOnly` to make
   it pass. Add a rule when a new module appears.
 - `allowedWords` only shrinks: an entry that excuses nothing fails, unless it is `standing`. Add
