@@ -14,7 +14,7 @@ frontend:
 
 build: frontend
     mkdir -p bin
-    go build -o bin/jidoka ./cmd/jidoka
+    go build -tags webapp -o bin/jidoka ./cmd/jidoka
 
 # Start the local control plane.
 control-plane: build

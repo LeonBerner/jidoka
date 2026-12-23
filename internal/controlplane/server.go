@@ -3,7 +3,6 @@ package controlplane
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,9 +42,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
-
-//go:embed all:web/dist
-var webAssets embed.FS
 
 const (
 	maxRequestBytes           = 1 << 20
@@ -685,7 +681,7 @@ func (s *Server) handler(role Role) http.Handler {
 		s.mountRunnerProtocol(mux)
 		mux.Handle("/mcp", s.mcpHandler(mux))
 		mux.HandleFunc(forgeReadRoute, s.readForge)
-		mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, "web/dist"))))
+		mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, webRoot))))
 	}
 	var handler http.Handler = s.proxyHeaders(s.csrfMiddleware(mux))
 	cfg := s.state().config

@@ -15,6 +15,8 @@ The `jidoka` binary: the control plane, runner and step commands in one executab
 - **Version stamp.** The release, the Dockerfiles and CI stamp the version with
   `-ldflags "-X main.version=..."`. `version` must stay a package-level `var` named `version` in
   `main`, or the stamp does nothing.
+- **Web app.** A binary for people is built with `-tags webapp`. Without the tag, it serves a page that
+  says how to build the web app.
 - **Writes that can end.** On a pipe or socket, stdout and stderr are non-blocking duplicates.
   A write to a closed reader could otherwise block forever. With the duplicates, an interrupt can
   end the write.

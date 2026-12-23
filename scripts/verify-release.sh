@@ -48,8 +48,10 @@ for target in "${targets[@]}"; do
   test -x "$target_dir/jidoka"
   go version -m "$target_dir/jidoka" | grep -F "GOOS=$goos"
   go version -m "$target_dir/jidoka" | grep -F "GOARCH=$goarch"
+  go version -m "$target_dir/jidoka" | grep -F -- "-tags=webapp"
 
   if [[ "$target" == "$host_target" ]]; then
     test "$("$target_dir/jidoka" version)" = "$version"
+    python3 "$(dirname "$0")/check_web_app.py" "$target_dir/jidoka"
   fi
 done
