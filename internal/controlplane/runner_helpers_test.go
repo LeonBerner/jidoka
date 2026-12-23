@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -114,15 +113,6 @@ func (f *fixture) refreshToken(t *testing.T, token, runID string) (string, error
 		return "", err
 	}
 	return response.Msg.Token, nil
-}
-
-func (f *fixture) newRunnerToken(t *testing.T, name string) string {
-	t.Helper()
-	token, err := f.identity.CreateToken(t.Context(), name, identity.RoleRunner)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return token
 }
 
 type testStream struct {

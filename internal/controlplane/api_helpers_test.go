@@ -35,12 +35,3 @@ func (f *fixture) listRunners(t *testing.T, token string) *jidokav1.ListRunnersR
 	}
 	return response.Msg
 }
-
-func (f *fixture) removeRunner(t *testing.T, name, token string) (*jidokav1.RemoveRunnerResponse, error) {
-	t.Helper()
-	response, err := f.runnerClient().RemoveRunner(t.Context(), withToken(connect.NewRequest(&jidokav1.RemoveRunnerRequest{Name: name}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
-}
