@@ -2,12 +2,24 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
+  # Each day on main, instead of after each merge. Release calls this workflow before it builds.
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit or tag to check
+        type: string
+        default: ""
 
 permissions:
   contents: read
+
+# A new push to a pull request ends the run of the push before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 env:
   # A race-built process sleeps a second before it exits. The tests run their
@@ -15,19 +27,27 @@ env:
   GORACE: atexit_sleep_ms=0
 
 jobs:
-  # A pull request that changes only docs or the public site runs the docs checks, not the
-  # code checks. The site checks run when an input of the site changes.
-  # scripts/ci_changes.py says which files are which.
+  # scripts/ci_changes.py says which checks this run needs.
   changes:
     name: Changed files
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      tests: ${{ steps.classify.outputs.tests }}
       site: ${{ steps.classify.outputs.site }}
+      macos: ${{ steps.classify.outputs.macos }}
+      postgres: ${{ steps.classify.outputs.postgres }}
+      web: ${{ steps.classify.outputs.web }}
+      formal: ${{ steps.classify.outputs.formal }}
+      waits: ${{ steps.classify.outputs.waits }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
           fetch-depth: 0
       - name: Classify the changed files
@@ -35,7 +55,15 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/ci_changes.py
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        # Asks for the base, because a rerun keeps the old event when the pull request below merged.
+        run: |
+          if [ -n "$PULL_REQUEST" ]; then
+            BASE_REF=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --jq .base.ref)
+            export BASE_REF
+          fi
+          python3 scripts/ci_changes.py
 
   docs:
     name: Docs checks
@@ -46,6 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -81,6 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -112,6 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -181,12 +212,13 @@ jobs:
   linux-tests:
     name: Linux tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -217,12 +249,13 @@ jobs:
   macos:
     name: macOS checks
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.macos == 'true'
     runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -244,7 +277,7 @@ jobs:
   postgres:
     name: PostgreSQL 16 tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.postgres == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -264,6 +297,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -287,7 +321,7 @@ jobs:
   web-e2e:
     name: Web UI checks
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -301,6 +335,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Install frontend dependencies
         working-directory: internal/controlplane/web
@@ -364,12 +399,13 @@ jobs:
   images:
     name: Image builds
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Check that the binary of each image has the web app
         run: |
@@ -384,12 +420,13 @@ jobs:
   formal:
     name: Formal checks
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.formal != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -409,8 +446,10 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq just
-      - name: Run each formal check and show that it fails on its mutants
-        run: just verify-mutants
+      - name: Run the formal checks and show that each one fails on its mutants
+        env:
+          CHECKS: ${{ needs.changes.outputs.formal }}
+        run: just verify-mutants $CHECKS
 
   check:
     name: check
@@ -429,39 +468,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # A skipped job passes a required check, so this job decides: every check
-      # passed for a code change, and the docs checks passed for any other change.
-      # The site checks passed when an input of the site changed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # A skipped job passes a required check, so this job decides: each check that the change needs
+      # passed, and no other check ran.
       - name: Require every check the change needs
         env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          CODE: ${{ needs.changes.outputs.code }}
-          DOCS_RESULT: ${{ needs.docs.result }}
-          SITE: ${{ needs.changes.outputs.site }}
-          SITE_RESULT: ${{ needs.site.result }}
-          LINUX_RESULT: ${{ needs.linux.result }}
-          LINUX_TESTS_RESULT: ${{ needs.linux-tests.result }}
-          MACOS_RESULT: ${{ needs.macos.result }}
-          POSTGRES_RESULT: ${{ needs.postgres.result }}
-          WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
-          IMAGES_RESULT: ${{ needs.images.result }}
-          FORMAL_RESULT: ${{ needs.formal.result }}
-        run: |
-          test "$CHANGES_RESULT" = success
-          if [ "$CODE" = true ]; then
-            platform=success docs=skipped
-          else
-            test "$CODE" = false
-            platform=skipped docs=success
-          fi
-          test "$DOCS_RESULT" = "$docs"
-          if [ "$SITE" = true ]; then
-            site=success
-          else
-            test "$SITE" = false
-            site=skipped
-          fi
-          test "$SITE_RESULT" = "$site"
-          for result in "$LINUX_RESULT" "$LINUX_TESTS_RESULT" "$MACOS_RESULT" "$POSTGRES_RESULT" "$WEB_E2E_RESULT" "$IMAGES_RESULT" "$FORMAL_RESULT"; do
-            test "$result" = "$platform"
-          done
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci_result.py

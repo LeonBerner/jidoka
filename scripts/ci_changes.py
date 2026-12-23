@@ -1,17 +1,27 @@
-"""Tells CI which checks a pull request needs: the code checks or the docs checks, and the site checks.
+"""Tells CI which checks a run needs.
 
-CI runs the code checks unless each changed file is a doc or a file of the public site that no
-test of the web app reads. Such a pull request runs the docs checks instead: the packages in
+A pull request runs the code checks unless each changed file is a doc or a file of the public site
+that no test of the web app reads. Such a pull request runs the docs checks instead: the packages in
 scripts/docs-tests.txt, whose tests read the docs. The site checks run beside either of them, when
-a file that the site or its CI job reads changed. A push to main runs the code checks and the site
-checks.
+a file that the site or its CI job reads changed.
 
-Writes code=true or code=false, and site=true or site=false, to $GITHUB_OUTPUT.
+The macOS, PostgreSQL, web and formal checks run for a pull request only when it changes what they
+test. A pull request on top of another one runs only the Linux checks, until its base is main. The
+run of each day on main and the run before a release leave nothing out. A day without a new commit
+runs only the docs checks.
+
+Writes code, tests, site, macos, postgres and web as true or false to $GITHUB_OUTPUT, waits=true for
+a pull request that is not on main yet, and formal as the names of the formal checks to run.
 """
 
 import os
+import pathlib
+import re
 import subprocess
 import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # What the site checks read outside site/, apart from the guides. The landing page shows the install
 # command of README.md, the steps of the default pipeline and the logos of the harnesses.
@@ -34,6 +44,8 @@ def is_doc(path):
         return False  # the web app's tests read its tokens
     if path.startswith("docs/"):
         return True
+    if path == ".release-please-manifest.json":
+        return True  # only release-please reads it, and each release pull request changes it
     if "/" not in path and path.endswith(".md"):
         return True  # README.md, VISION.md, GLOSSARY.md and the other root docs
     return path.endswith("/AGENTS.md")  # a module's guide
@@ -71,6 +83,78 @@ def changes_site(paths):
     )
 
 
+# A change of one of these can change the result of any check.
+EVERYTHING = {".github/workflows/ci.yml", ".tool-versions", "go.mod", "go.sum", "scripts/ci_changes.py"}
+
+# The code that behaves differently on macOS: processes, sandboxes and the update of the binary.
+MACOS = ("internal/agentrunner/", "internal/runner/", "internal/sandbox/", "internal/updater/")
+
+POSTGRES = ("internal/database/", "internal/e2e/", "internal/engine/")
+
+WEB = ("docs/design-system/", "internal/controlplane/web/")
+
+
+def changes_macos(paths):
+    return any(path.startswith(MACOS) or "darwin" in path for path in paths)
+
+
+def changes_postgres(paths):
+    return any(path.startswith(POSTGRES) or "/store/" in path or path.endswith(".sql") for path in paths)
+
+
+def changes_web(paths):
+    return any(path.startswith(WEB) for path in paths)
+
+
+def formal_checks():
+    """The files that each formal check covers, from the front matter of its skill."""
+    covers = {}
+    for skill in sorted(ROOT.glob(".jidoka/verify/*/SKILL.md")):
+        front = skill.read_text(encoding="utf-8").split("\n---\n")[0]
+        listed = front.split("\ncovers:\n")[1]
+        covers[skill.parent.name] = set(re.findall(r"^  - ([^#\n]+)", listed, re.M))
+    return covers
+
+
+def changes_formal(paths):
+    checks = formal_checks()
+    if any(path in ("scripts/tlc.sh", "scripts/verify-mutants.sh", "justfile") for path in paths):
+        return list(checks)
+    return [
+        name for name, covers in checks.items()
+        if any(path in covers or path.startswith(f".jidoka/verify/{name}/") for path in paths)
+    ]
+
+
+def full_run():
+    return {
+        "code": True, "tests": True, "site": True, "macos": True, "postgres": True, "web": True,
+        "waits": False, "formal": list(formal_checks()),
+    }
+
+
+def quiet_day():
+    return dict.fromkeys(full_run(), False) | {"formal": []}
+
+
+def pull_request(paths, base):
+    if base != "main":
+        return quiet_day() | {"code": changes_code(paths), "site": changes_site(paths), "waits": True}
+    if not paths or EVERYTHING.intersection(paths):
+        return full_run()
+    code = changes_code(paths)
+    return {
+        "code": code,
+        "tests": code,
+        "site": changes_site(paths),
+        "macos": changes_macos(paths),
+        "postgres": changes_postgres(paths),
+        "web": changes_web(paths),
+        "waits": False,
+        "formal": changes_formal(paths),
+    }
+
+
 def changed_files(base, head):
     out = subprocess.run(
         ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}"],
@@ -79,16 +163,31 @@ def changed_files(base, head):
     return [path for path in out.split("\0") if path]
 
 
+def new_commits(hours):
+    out = subprocess.run(["git", "log", "-1", "--format=%ct"], check=True, capture_output=True, text=True).stdout
+    return time.time() - int(out) < hours * 3600
+
+
+def output(value):
+    if isinstance(value, list):
+        return " ".join(value)
+    return "true" if value else "false"
+
+
 def main():
-    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    if event == "pull_request":
         paths = changed_files(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
-        code, site = changes_code(paths), changes_site(paths)
-        print(f"{len(paths)} changed files; {'code' if code else 'no code'}, {'site' if site else 'no site'}")
+        print(f"{len(paths)} changed files, on top of {os.environ['BASE_REF']}")
+        needs = pull_request(paths, os.environ["BASE_REF"])
+    elif event == "schedule" and not new_commits(hours=26):  # GitHub can start a run late
+        needs = quiet_day()
     else:
-        code = site = True
-        print("not a pull request; every check runs")
-    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.write(f"code={'true' if code else 'false'}\nsite={'true' if site else 'false'}\n")
+        needs = full_run()
+    lines = [f"{name}={output(value)}" for name, value in needs.items()]
+    print("\n".join(lines))
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+        out.write("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

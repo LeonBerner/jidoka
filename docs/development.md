@@ -218,7 +218,7 @@ Changes reach `main` only through a pull request.
 
 ## Update a dependency
 
-Dependabot checks Go and npm dependencies each week and GitHub Actions each month.
+Dependabot looks for new versions each month, and for security fixes at once.
 
 1. Read the upstream release notes.
 2. Keep each manifest and its lockfile in sync.
@@ -283,25 +283,32 @@ It runs these parts in order:
 
 ### CI checks
 
-CI requires these checks on the current revision of the pull request: `check`, `Linux checks`,
-`Linux tests`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks`, `Image builds` and
-`Formal checks`.
+A pull request runs only the checks that its files need, and a new push cancels the run before it.
+[scripts/ci_changes.py](../scripts/ci_changes.py) decides:
 
-Some pull requests change only docs or the public site. The favicon of the site is an exception,
-because a test of the web app reads it. Docs are the root Markdown files, `docs/` except
-`docs/design-system/`, and module guides. Such a pull request skips those checks and runs
-`Docs checks`. `Docs checks` runs the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt),
-whose tests read the docs.
+| Check | Runs for a change of |
+| --- | --- |
+| `Linux checks`, `Linux tests`, `Image builds` | Any code |
+| `macOS checks` | The runner, the sandbox, the updater or a file for macOS |
+| `PostgreSQL 16 tests` | A store, SQL, the database or the engine |
+| `Web UI checks` | The web app or `docs/design-system/` |
+| `Formal checks` | A file that a formal check covers |
+| `Site checks` | `site/`, or a file that the [site](public-site.md) reads, such as a guide |
+| `Docs checks` | Only docs or the site. It runs [scripts/docs-tests.txt](../scripts/docs-tests.txt). |
 
-`Site checks` builds and checks the [public site](public-site.md). It then runs sloplint over the
-pages, and Lighthouse over two of them. It runs when a pull request changes `site/` or a file that
-the site reads, such as a guide or `docs/design-system/tokens.css`.
+A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. The required check `check`
+fails unless each check that the change needs passed.
 
 `Writing` warns about text that breaks the [writing rules](writing.md#the-check), in the files that
 a pull request changes. It never blocks a merge.
 
-[scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
-fails unless those checks passed.
+All checks also run each day on `main` and before a release, but not after a merge. So a fault on
+macOS or PostgreSQL can reach `main`, but not a release. Start the `CI` workflow by hand to run them
+all on a branch.
+
+In a stack, only the lowest pull request runs its checks. The others run `Linux checks`, and their
+`check` fails until their base is `main`. Merge from the bottom, one at a time. If no checks start
+then, run the workflow again.
 
 ## Formal checks
 
@@ -396,7 +403,7 @@ compare when its `sync_commit` moves. `scripts/tlc.sh` fails a spec whose covera
 that never ran.
 
 Each check must fail on a broken version of what it checks. Every patch in its `mutants/` folder
-breaks one property. The `Formal checks` CI job runs `just verify-mutants` for every check.
+breaks one property. The `Formal checks` CI job runs `just verify-mutants`.
 `go test ./internal/archtest` checks that `jidoka verify` can read every check, and that every check
 covers files that exist.
 
