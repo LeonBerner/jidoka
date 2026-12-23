@@ -100,9 +100,13 @@ verify-mutants *checks:
 e2e:
     cd internal/controlplane/web && npm ci && npm run e2e
 
-# Rewrite the web screenshot baselines and the site's pictures.
+# Take local web screenshot baselines, and rewrite the site's pictures.
 e2e-update:
     cd internal/controlplane/web && npm ci && npm run e2e:update
+
+# Download the web screenshot baselines of main.
+e2e-baselines:
+    cd internal/controlplane/web && npm run e2e:baselines
 
 # Serve the public site, and reload it on each change.
 site:

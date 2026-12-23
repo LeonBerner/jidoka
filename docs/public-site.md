@@ -100,14 +100,13 @@ are in `site/src/assets/screenshots/`.
 
 1. To add a picture or change a crop, edit `sitePictures` in
    `internal/controlplane/web/e2e/screens.spec.js`.
-2. Run `just e2e-update`. It writes the pictures with the
-   [baselines](development.md#update-the-baselines).
+2. Run `just e2e-update`. It writes the pictures.
 3. Look at each picture at 640 pixels wide. If you cannot read its text, crop it to a smaller part.
 
 `README.md` shows the picture of the Jobs page, so it changes too.
 
-CI takes the pictures too, but it does not compare them with the committed files. The baselines
-already find a changed screen.
+CI takes the pictures too, but it does not compare them with the committed files. The
+comparison with the [baselines](development.md#web-gate) already finds a changed screen.
 
 ## Record the video of the site
 
