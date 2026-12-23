@@ -302,7 +302,7 @@ The environment variables that the control plane process reads also need a resta
 | `sandbox.read` | list of paths | none | More paths that sandboxed steps can read. It accepts `~` and paths relative to `runner.yaml` |
 | `sandbox.write` | list of paths | none | More paths that sandboxed steps can read and write. Every run shares them |
 | `step_users` | list of OS users | none, which runs steps as the runner's own user | The OS users that a local runner starts steps as, such as `[jidoka-step-1, jidoka-step-2]`. See [Step users](#step-users) |
-| `warm_workspaces` | boolean | `false`, for the storage it takes | Keep each project's [warm workspace](warm-workspaces.md), so that the project's runs start from a copy of what its setup left. It is in `data_directory/warm/`, or an image for a Kubernetes runner. A Kubernetes runner needs `kubernetes.warm_repository` with it |
+| `warm_workspaces` | boolean | `false`, for the storage it takes | Keep each project's [warm workspace](warm-workspaces.md), so that the project's runs start from a copy of what its setup left. It is in `data_directory/warm/`. Not allowed with `kubernetes` |
 | `docker.*` | block | none | Make this a hardened Docker container runner. See [Docker settings](#docker-settings) |
 | `kubernetes.*` | block | none | Make this a Kubernetes runner. See [Kubernetes settings](#kubernetes-settings) |
 
@@ -337,7 +337,6 @@ A runner can have `docker` or `kubernetes`, not both.
 | `kubernetes.secret` | Secret name | none, required | The one Secret that holds the keys of `credentials` and `env` |
 | `kubernetes.proxy_url` | `http://<host>:3128` | none, required | The egress proxy |
 | `kubernetes.allowed_hosts` | list of host names | none | More hosts that steps can reach |
-| `kubernetes.warm_repository` | image repository | none | The image repository for [warm workspaces](warm-workspaces.md), such as `registry.example.com/jidoka-warm`, without a tag. Set it and `warm_workspaces: true` together |
 | `kubernetes.volume_size` | a number and `Gi` or `Mi` | `2Gi` | The most that each volume of a run holds, such as its workspace or its home. Each container asks its node for twice this and 4 GiB of ephemeral storage |
 
 ## How it works

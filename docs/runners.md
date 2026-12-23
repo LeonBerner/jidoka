@@ -14,9 +14,9 @@ A runner is one of three kinds, which its `runner.yaml` chooses:
   Kubernetes.
 - **Kubernetes runner**: a process in the cluster that starts one gVisor Job for each run.
 
-The [sandbox](sandbox.md) can confine each step of a local runner to its own run. A runner can
-also keep [warm workspaces](warm-workspaces.md), so that each run starts with the project's clone
-and dependencies in place.
+The [sandbox](sandbox.md) can confine each step of a local runner to its own run. A local or Docker
+runner can keep [warm workspaces](warm-workspaces.md), so that runs start with the clone and
+dependencies in place.
 
 ## Add a local runner
 

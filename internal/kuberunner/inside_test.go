@@ -17,7 +17,6 @@ import (
 // holds the result key, must be gone before the first step starts.
 func TestNoStepFindsTheResultKey(t *testing.T) {
 	t.Setenv(runner.AccessEnv, "")
-	t.Setenv(runner.WarmEnv, "")
 	shared, err := egress.NewShared(nil, nil, io.Discard)
 	if err != nil {
 		t.Fatal(err)

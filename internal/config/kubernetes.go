@@ -7,23 +7,19 @@ import (
 )
 
 type Kubernetes struct {
-	Context        string   `yaml:"context"`
-	Kubeconfig     string   `yaml:"kubeconfig"`
-	Namespace      string   `yaml:"namespace"`
-	Image          string   `yaml:"image"`
-	Secret         string   `yaml:"secret"`
-	ProxyURL       string   `yaml:"proxy_url"`
-	AllowedHosts   []string `yaml:"allowed_hosts"`
-	WarmRepository string   `yaml:"warm_repository"`
-	VolumeSize     string   `yaml:"volume_size"`
+	Context      string   `yaml:"context"`
+	Kubeconfig   string   `yaml:"kubeconfig"`
+	Namespace    string   `yaml:"namespace"`
+	Image        string   `yaml:"image"`
+	Secret       string   `yaml:"secret"`
+	ProxyURL     string   `yaml:"proxy_url"`
+	AllowedHosts []string `yaml:"allowed_hosts"`
+	VolumeSize   string   `yaml:"volume_size"`
 }
 
 const DefaultVolumeSize = "2Gi"
 
-var (
-	warmRepositoryPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?(/[a-z0-9]+([._-]+[a-z0-9]+)*)+$`)
-	volumeSizePattern     = regexp.MustCompile(`^([1-9][0-9]{0,5})(Mi|Gi)$`)
-)
+var volumeSizePattern = regexp.MustCompile(`^([1-9][0-9]{0,5})(Mi|Gi)$`)
 
 func (k Kubernetes) VolumeMebibytes() int {
 	size := k.VolumeSize
@@ -57,9 +53,6 @@ func (k Kubernetes) Validate() error {
 	}
 	if !regexp.MustCompile(`^http://[a-z0-9.-]+:3128$`).MatchString(k.ProxyURL) {
 		return fmt.Errorf("Kubernetes requires the restricted HTTP CONNECT proxy on port 3128")
-	}
-	if k.WarmRepository != "" && !warmRepositoryPattern.MatchString(k.WarmRepository) {
-		return fmt.Errorf("Kubernetes warm_repository %q is not an image repository such as registry.example.com/jidoka-warm, without a tag", k.WarmRepository)
 	}
 	if k.VolumeMebibytes() == 0 {
 		return fmt.Errorf("Kubernetes volume_size %q is not a size such as 4Gi or 512Mi", k.VolumeSize)

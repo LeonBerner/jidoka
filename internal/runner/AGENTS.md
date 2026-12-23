@@ -16,10 +16,7 @@ process and keeps the run's event log. Every runner kind uses it.
   [egress proxy](../egress/AGENTS.md).
 - **Warm workspaces.** `WarmStore` (`warm.go`) keeps the warm workspaces of a local or Docker
   runner under `<data_directory>/warm/`, and makes the copy that each run starts from. The parts
-  of a build are in `warmbuild.go`. Some runners have sandboxes that share no disk with them.
-  Such a runner runs two parts in a sandbox: `WarmCloner.CloneInside` with the token, then
-  `SetUpInside` in a process without it. `StartKept` (`warmkept.go`) finds or builds what such a
-  runner keeps, once for each key.
+  of a build are in `warmbuild.go`.
 - **The host half of the exchange.** The Docker and Kubernetes connectors share `Spool`
   (`spool.go`), `TailLines` (`tail.go`), `EndedState`, `MaxResultBytes`, `LimitedWriter` and
   `CheckTokenLasts`. Each connector keeps its own start, wait and stop, because these share no

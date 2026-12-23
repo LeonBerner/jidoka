@@ -6,31 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
-	"github.com/google/go-containerregistry/pkg/name"
-	"github.com/google/go-containerregistry/pkg/registry"
-	v1 "github.com/google/go-containerregistry/pkg/v1"
-	"github.com/google/go-containerregistry/pkg/v1/empty"
-	"github.com/google/go-containerregistry/pkg/v1/mutate"
-	"github.com/google/go-containerregistry/pkg/v1/remote"
-
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func jobPath(state, job string) string { return filepath.Join(state, "jobs", job) }
@@ -140,20 +129,12 @@ func fakeKubectl(args []string) int {
 	case strings.HasPrefix(line, "get pod "):
 		fmt.Print(`{"status":{"phase":"Running"}}`)
 	case args[0] == "logs":
-	case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"), strings.HasSuffix(line, "-- jidoka inside access"):
+	case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"):
 		body, err := io.ReadAll(os.Stdin)
 		if err != nil {
 			return fail(err.Error())
 		}
-		receive := kuberunner.Receive
-		if strings.HasSuffix(line, "access") {
-			receive = kuberunner.ReceiveAccess
-		}
-		if err := receive(strings.NewReader(strings.ReplaceAll(string(body), "@"+fakeEgressHost, "@"+steps)), volume("/exchange")); err != nil {
-			return fail(err.Error())
-		}
-	case strings.HasSuffix(line, "-c setup -- jidoka inside export"):
-		if err := kuberunner.Export(os.Stdout, volume(kuberunner.SourceDirectory), volume(kuberunner.HomeDirectory)); err != nil {
+		if err := kuberunner.Receive(strings.NewReader(strings.ReplaceAll(string(body), "@"+fakeEgressHost, "@"+steps)), volume("/exchange")); err != nil {
 			return fail(err.Error())
 		}
 	case strings.Contains(line, "-- test -f "):
@@ -316,15 +297,6 @@ func runFakePod(ctx context.Context, state, directory string) error {
 		return err
 	}
 	spec := job.Spec.Template.Spec
-	if first := spec.InitContainers[0]; first.Name == "warm" {
-		if err := unpackWarmImage(first.Image, directory); err != nil {
-			return err
-		}
-		if err := kuberunner.CopyWarm(ctx, filepath.Join(directory, "exchange"), filepath.Join(directory, kuberunner.SourceDirectory), filepath.Join(directory, kuberunner.HomeDirectory), filepath.Join(directory, kuberunner.WarmDirectory)); err != nil {
-			return err
-		}
-		spec.InitContainers = spec.InitContainers[1:]
-	}
 	// prepare waits for the request. The fake has no network to probe.
 	for ready := filepath.Join(directory, "exchange", "ready"); ; time.Sleep(10 * time.Millisecond) {
 		if _, err := os.Stat(ready); err == nil {
@@ -354,29 +326,6 @@ func runFakePod(ctx context.Context, state, directory string) error {
 	return nil
 }
 
-func unpackWarmImage(reference, directory string) error {
-	parsed, err := name.ParseReference(reference)
-	if err != nil {
-		return err
-	}
-	image, err := remote.Image(parsed)
-	if err != nil {
-		return err
-	}
-	layers, err := image.Layers()
-	if err != nil {
-		return err
-	}
-	content, err := layers[len(layers)-1].Uncompressed()
-	if err != nil {
-		return err
-	}
-	defer content.Close()
-	unpack := exec.Command("tar", "-xpf", "-", "-C", directory)
-	unpack.Stdin, unpack.Stderr = content, os.Stderr
-	return unpack.Run()
-}
-
 func fakeContainer() int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
@@ -386,10 +335,6 @@ func fakeContainer() int {
 	switch command := os.Getenv("FAKE_KUBE_COMMAND"); command {
 	case "jidoka inside run":
 		err = kuberunner.Inside(ctx, exchange, source, home)
-	case "jidoka inside clone":
-		err = kuberunner.Clone(ctx, exchange, source, runner.WarmCloner{})
-	case "jidoka inside setup":
-		err = kuberunner.SetUp(ctx, exchange, source, home)
 	default:
 		err = fmt.Errorf("unknown command %q", command)
 	}
@@ -398,27 +343,4 @@ func fakeContainer() int {
 		return 1
 	}
 	return 0
-}
-
-func fakeRegistry(t *testing.T) (host, image string) {
-	t.Helper()
-	server := httptest.NewServer(registry.New(registry.Logger(log.New(io.Discard, "", 0))))
-	t.Cleanup(server.Close)
-	host = strings.TrimPrefix(server.URL, "http://")
-	base, err := mutate.ConfigFile(empty.Image, &v1.ConfigFile{OS: "linux", Architecture: runtime.GOARCH})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tag, err := name.NewTag(host + "/runner:latest")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := remote.Write(tag, base); err != nil {
-		t.Fatal(err)
-	}
-	digest, err := base.Digest()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return host, host + "/runner@" + digest.String()
 }

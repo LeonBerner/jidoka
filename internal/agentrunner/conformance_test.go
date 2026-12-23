@@ -122,9 +122,8 @@ func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
 			stopFakeJob(job)
 		}
 	})
-	images, base := fakeRegistry(t)
 	fakeEgress(t, state)
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: base, Secret: "jidoka-agent", ProxyURL: "http://" + fakeEgressHost, WarmRepository: images + "/jidoka-warm"}}
+	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: "registry.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://" + fakeEgressHost}}
 	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -637,6 +636,9 @@ func TestConformance(t *testing.T) {
 		}},
 
 		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor Executor, _, _, output string) {
+			if !keepsWarmWorkspaces(executor) {
+				t.Skip("this runner keeps no warm workspaces")
+			}
 			results := make(chan runner.RunResult, 2)
 			for index := range 2 {
 				request := conformanceRequest(runnerv1.Step{Name: "use", Run: "test -f ready"})

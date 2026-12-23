@@ -243,8 +243,8 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 			return Runner{}, errors.New("step_users: a step that runs as another user cannot use this user's logins; remove login or step_users")
 		}
 	}
-	if runner.Kubernetes != nil && runner.WarmWorkspaces != (runner.Kubernetes.WarmRepository != "") {
-		return Runner{}, errors.New("warm_workspaces: a Kubernetes runner keeps warm workspaces as images; set both warm_workspaces: true and kubernetes.warm_repository, or neither")
+	if runner.Kubernetes != nil && runner.WarmWorkspaces {
+		return Runner{}, errors.New("warm_workspaces: a Kubernetes runner does not support warm workspaces; remove the setting")
 	}
 	if slices.Contains(runner.EffectiveEnv(), ProxySecretEnv) {
 		return Runner{}, fmt.Errorf("%s proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", ProxySecretEnv)

@@ -35,7 +35,7 @@ of Jidoka.
 | [0020](0020-skills-one-router-and-formal-checks.md) | Nine principles behind one `core` router with implement and review modes, `jobs.Decide` checked in Go by bounded search and concurrent parts in TLA+, and the verify step opt-in until it moves into `default` |
 | [0021](0021-one-label-tracker-for-forge-issues.md) | GitHub's and Forgejo's issues are one `labeltracker.Tracker` over a small `Host` port each forge fills, and GitHub's goes through `gh` |
 | [0022](0022-credentials-stay-in-the-runners-proxy.md) | Model keys stay in an egress proxy, the runner's own or the cluster's, as does the forge token on local and Docker runners, and steps hold placeholders it fills in for the hosts each credential is bound to |
-| [0023](0023-warm-workspaces-on-kubernetes-are-images.md) | A Kubernetes runner keeps warm workspaces as images in the operator's registry, pushed by the runner and copied by an init container |
+| [0023](0023-warm-workspaces-on-kubernetes-are-images.md) | Superseded by 0033. A Kubernetes runner keeps warm workspaces as images in the operator's registry, pushed by the runner and copied by an init container |
 | [0024](0024-the-forge-decides-who-may-have-jidoka-write.md) | The forge decides who may have Jidoka write: every job acts for someone, and one check asks the forge about them before Jidoka starts, approves, pushes or merges |
 | [0025](0025-a-review-is-told-what-earlier-reviews-found.md) | Each run reports its reviews, and later runs of the job, the merge gate run included, get them as claims to check. The merge still reads only the review that its own run wrote |
 | [0026](0026-one-repository-per-job-and-a-home-repository.md) | A job keeps one repository: work across repositories is linked jobs, the operator names a project's home repository in `config.yaml`, other repositories are read-only, and a trigger can choose its linked jobs at run time |
@@ -45,3 +45,4 @@ of Jidoka.
 | [0030](0030-the-public-site-is-static-files.md) | The public site is static files that Astro builds from `site/`, outside the binary, and its build fails on a broken link or a broken rule for a static site |
 | [0031](0031-other-agents-read-as-their-owner-through-the-control-plane.md) | A coding agent outside Jidoka reads a repository only while the owner of its token may read it on the forge, with a short GitHub token or through the control plane for Forgejo |
 | [0032](0032-modules-around-one-job-core.md) | 15 modules around one job core that calls downward only, with features beside it, and a script that measures how far a change spreads |
+| [0033](0033-kubernetes-runners-keep-no-warm-workspaces.md) | A Kubernetes runner keeps no warm workspaces and refuses the setting, so it registers only runs with the egress proxy |

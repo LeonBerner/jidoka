@@ -8,9 +8,9 @@ The Kubernetes runner runs each run in its own gVisor Kubernetes Job, behind an 
 - `internal/kuberunner`: the `Connector` that drives `kubectl`, the Job manifest, the in-Job
   `jidoka inside prepare` and `run` commands, and the objects that `jidoka kubernetes install`
   applies.
-- `WarmImages` (`warmimage.go`) and the Job that builds one (`warm.go`): warm workspaces as images
-  in `kubernetes.warm_repository`, and the in-Job `clone`, `setup` and `export` commands. See
-  [ADR 0023](../../docs/adr/0023-warm-workspaces-on-kubernetes-are-images.md).
+
+It keeps no warm workspaces
+([ADR 0033](../../docs/adr/0033-kubernetes-runners-keep-no-warm-workspaces.md)).
 
 ## Invariants
 
@@ -40,24 +40,6 @@ The Kubernetes runner runs each run in its own gVisor Kubernetes Job, behind an 
   because Kubernetes has no name-only grant and its Jobs mount the Secret anyway.
 - **Token lifetime.** A run longer than its app token starts nothing.
 
-### Warm workspaces
-
-- **Only `clone` gets a real password.** In a warm workspace's build, only the `clone` init
-  container gets the password that picks the run's token. The connector sends it once the
-  container starts. The container removes it from the exchange volume once it reads it, and ends
-  before the setup's container starts. Held by `TestABuildClonesWithTheTokenAndSetsUpWithoutIt`.
-- **The setup gets nothing.** The setup's container gets a password that picks nothing. Held by
-  `TestTheSetupsContainerGetsNoCredential`.
-- **A run never fails for its warm workspace.** A run starts cold when the build fails, when a
-  node cannot pull the image, or when the copy fails. Held by
-  `TestARunWhoseWarmImageCannotBePulledStartsCold` and `TestACopyThatFailsLeavesTheRunCold`.
-- **No broken exports.** The build never pushes an export that breaks off. Held by
-  `TestABrokenExportIsNotPushed`.
-- **Only the copy runs the warm image.** Only the `warm` init container runs a warm workspace's
-  image. It copies the workspace and home before anything secret is in the Pod. `prepare`, which
-  probes the network, and the agent container always run the pinned runner image. Held by
-  `TestOnlyTheCopyRunsTheWarmImage`.
-
 ### The Job and the proxy
 
 - **Hardened Job.** The Job runs under `runtimeClassName: gvisor`, non-root, with a read-only
@@ -69,14 +51,14 @@ The Kubernetes runner runs each run in its own gVisor Kubernetes Job, behind an 
 - **Allowed destinations.** The proxy allows only CONNECT to port 443 on allowed hosts that
   resolve to public addresses. A new forge adds its hosts to `forgeHosts`. Held by
   `TestProxyDeniesUnapprovedAndInternalDestinations`.
-- **A signed result.** The connector sends a new result key in the run's request. The agent and
-  setup containers remove the request once they read it, before any step starts. The connector
+- **A signed result.** The connector sends a new result key in the run's request. The agent
+  container removes the request once it reads it, before any step starts. The connector
   takes only a `result.json` that the key signed. Held by `TestNoStepFindsTheResultKey`.
 - **What ends a run.** A failed Kubernetes call does not end a run. Only a Pod that is gone or
   stopped ends it, because a failed Kubernetes call says nothing about the agent.
 
 ## Tests
 
-- `go test ./internal/kuberunner` (contract). The tests fake `kubectl` and keep the registry in
-  memory, so they need no cluster. The shared runner suite is in
+- `go test ./internal/kuberunner` (contract). The tests fake `kubectl`, so they need no
+  cluster. The shared runner suite is in
   [internal/agentrunner](../agentrunner/AGENTS.md).
