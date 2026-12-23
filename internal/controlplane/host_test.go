@@ -31,7 +31,7 @@ func newServer(t *testing.T, change func(*config.Config), log io.Writer) (*contr
 func handlerOf(t *testing.T, change func(*config.Config)) http.Handler {
 	t.Helper()
 	server, _ := newServer(t, change, io.Discard)
-	return server.Handler()
+	return server.Handler(controlplane.RoleAll)
 }
 
 func listeningOn(listen string) func(*config.Config) {

@@ -12,6 +12,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
@@ -90,7 +91,7 @@ func TestSignInCookieNameFollowsThePublicURL(t *testing.T) {
 
 func TestSessionCookieIsSecureWhenRequestUsesTLSWithoutConfigTLSCert(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	web := httptest.NewTLSServer(p.Server.Handler())
+	web := httptest.NewTLSServer(p.Server.Handler(controlplane.RoleAll))
 	t.Cleanup(web.Close)
 	client := jidokav1connect.NewIdentityServiceClient(web.Client(), web.URL+"/api")
 

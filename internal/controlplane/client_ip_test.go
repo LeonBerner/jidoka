@@ -86,7 +86,7 @@ func TestAttemptsAroundTheLoadBalancerCannotLockAnotherAddressOut(t *testing.T) 
 func TestTheAuditLogRecordsWhoSentARequest(t *testing.T) {
 	var log planetest.Log
 	server, _ := newServer(t, behind("10.0.0.2/32"), &log)
-	handler := server.Handler()
+	handler := server.Handler(controlplane.RoleAll)
 	signInFrom(handler, "10.0.0.2:4321", "198.51.100.1")
 	signInFrom(handler, "192.0.2.1:4321", "198.51.100.1")
 
@@ -106,7 +106,7 @@ func TestTheAuditLogRecordsWhoSentARequest(t *testing.T) {
 func TestTheLogNamesEachSenderWhoseHeaderItIgnored(t *testing.T) {
 	var log planetest.Log
 	server, _ := newServer(t, behind("10.0.0.2/32"), &log)
-	handler := server.Handler()
+	handler := server.Handler(controlplane.RoleAll)
 	for range 3 {
 		signInFrom(handler, "192.0.2.1:4321", "198.51.100.1")
 	}

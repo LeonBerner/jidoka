@@ -46,7 +46,7 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response := publicCall(server.Handler(), http.MethodPost, signInPath, "", `{"token":"`+token+`"}`)
+	response := publicCall(server.Handler(controlplane.RoleAll), http.MethodPost, signInPath, "", `{"token":"`+token+`"}`)
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(response.Body)
 		t.Fatalf("status = %d: %s", response.StatusCode, body)
@@ -201,7 +201,7 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 		{"typed operator", http.MethodGet, listJobs, tokens["alice"], "", http.StatusOK},
 		{"typed runner", http.MethodPost, planetest.ExchangePath, tokens["vm-1"], `{}`, http.StatusOK},
 	} {
-		if response := publicCall(server.Handler(), test.method, test.path, test.token, test.body); response.StatusCode != test.want {
+		if response := publicCall(server.Handler(controlplane.RoleAll), test.method, test.path, test.token, test.body); response.StatusCode != test.want {
 			t.Errorf("%s = %d, want %d", test.name, response.StatusCode, test.want)
 		}
 	}

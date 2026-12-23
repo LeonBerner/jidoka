@@ -92,7 +92,14 @@ func (p *Plane) Beside(t testing.TB, options Options) *Plane {
 		setClock(other.Stores, options.Clock.Now)
 	}
 	other.Server = other.newServer(t, options)
-	web := httptest.NewServer(other.Server.Handler())
+	return other.As(t, controlplane.RoleAll)
+}
+
+// As answers calls as a process of one role does.
+func (p *Plane) As(t testing.TB, role controlplane.Role) *Plane {
+	t.Helper()
+	other := *p
+	web := httptest.NewServer(p.Server.Handler(role))
 	t.Cleanup(web.Close)
 	other.URL = web.URL
 	other.Operator = other.WithToken(p.Operator.Token)
