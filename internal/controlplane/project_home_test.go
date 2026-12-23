@@ -1,62 +1,66 @@
-package controlplane
+package controlplane_test
 
 import (
-	"io"
-	"maps"
-	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-func (f *fixture) setProjectHome(t *testing.T, repository, home string) (*jidokav1.Setup, error) {
+func setHome(t *testing.T, p *planetest.Plane, repository, home string) (*jidokav1.Setup, error) {
 	t.Helper()
-	request := &jidokav1.SetProjectHomeRequest{Repository: repository, Home: home}
-	response, err := f.setupClient().SetProjectHome(t.Context(), withToken(connect.NewRequest(request), f.token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Setup, nil
-}
-
-func homesIn(setup *jidokav1.Setup) map[string]string {
-	homes := map[string]string{}
-	for _, project := range setup.Projects {
-		if project.Home != "" {
-			homes[project.Repository] = project.Home
-		}
-	}
-	return homes
+	return setupOf(planetest.Call(t, p.Operator.Setup.SetProjectHome, &jidokav1.SetProjectHomeRequest{Repository: repository, Home: home}))
 }
 
 func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {
-	f := newFixture(t)
-	f.listing([]string{"owner/repo", "Owner/Home"}, map[string]config.Project{"owner/repo": {Home: "Owner/Home"}})
-	for _, repository := range []string{"owner/app", "owner/docs"} {
-		if _, err := f.addProject(t, repository); err != nil {
-			t.Fatal(err)
-		}
+	github := homeOnForge("Owner/Home")
+	for _, repository := range []string{"owner/app", "owner/repo"} {
+		github.SetAccess(repository, forge.Access{DefaultBranch: "main"})
 	}
-	setup, err := f.setProjectHome(t, "Owner/App", "https://github.com/owner/home")
+	p := planetest.Start(t, planetest.Options{
+		Config: lists([]string{"owner/repo", "Owner/Home"}, map[string]config.Project{"owner/repo": {Home: "Owner/Home"}}),
+		Forges: github.Forges(),
+	})
+	addProject(t, p, "owner/app")
+	addProject(t, p, "owner/docs")
+	setup, err := setHome(t, p, "Owner/App", "https://github.com/owner/home")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]string{"owner/repo": "Owner/Home", "owner/app": "Owner/Home"}; !maps.Equal(homesIn(setup), want) {
-		t.Fatalf("homes = %v, want %v", homesIn(setup), want)
-	}
-	if projects, err := f.server.homeProjects(t.Context(), "owner/home"); err != nil || !slices.Equal(projects, []string{"owner/app", "owner/repo"}) {
-		t.Fatalf("the projects of the home = %v, %v", projects, err)
-	}
-	if projects, err := f.server.homeProjects(t.Context(), "owner/app"); err != nil || len(projects) != 0 {
-		t.Fatalf("the projects of a repository that is no home = %v, %v", projects, err)
+	sameHomes(t, setup, map[string]string{"owner/repo": "Owner/Home", "owner/app": "Owner/Home"})
+
+	runner := p.NewRunner(t, "runner-1")
+	for _, test := range []struct {
+		repository, home string
+		projects         []string
+	}{
+		{"owner/home", "", []string{"owner/app", "owner/repo"}},
+		{"owner/app", "Owner/Home", nil},
+	} {
+		startIn(t, p, test.repository, "a job of "+test.repository)
+		run := runner.Next(t)
+		var home string
+		projects := run.Unreadable
+		for _, read := range run.Read {
+			if read.Home {
+				home = read.Repository
+			} else {
+				projects = append(projects, read.Repository)
+			}
+		}
+		slices.Sort(projects)
+		if home != test.home || !slices.Equal(projects, test.projects) {
+			t.Fatalf("a run of %s reads the home %q and the projects %v, want %q and %v", test.repository, home, projects, test.home, test.projects)
+		}
 	}
 
 	for _, refused := range []struct {
@@ -72,97 +76,81 @@ func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {
 		{"one that has a home repository in Settings", "owner/docs", "owner/app", connect.CodeInvalidArgument, "has a home repository itself"},
 		{"one that has a home repository in config.yaml", "owner/docs", "owner/repo", connect.CodeInvalidArgument, "has a home repository itself"},
 	} {
-		if _, err := f.setProjectHome(t, refused.repository, refused.home); codeOf(err) != refused.code || !strings.Contains(err.Error(), refused.want) {
+		if _, err := setHome(t, p, refused.repository, refused.home); planetest.CodeOf(err) != refused.code || !strings.Contains(err.Error(), refused.want) {
 			t.Fatalf("%s: err = %v, want %s with %q", refused.name, err, refused.code, refused.want)
 		}
 	}
-
-	if setup, err = f.setProjectHome(t, "owner/app", ""); err != nil || homesIn(setup)["owner/app"] != "" {
-		t.Fatalf("homes after clearing = %v, err = %v", homesIn(setup), err)
+	if setup, err = setHome(t, p, "owner/app", ""); err != nil {
+		t.Fatal(err)
 	}
+	sameHomes(t, setup, map[string]string{"owner/repo": "Owner/Home"})
 }
 
 func TestAHomeRepositoryCannotGetOneOrBeRemovedWhileAProjectNamesIt(t *testing.T) {
-	f := newFixture(t)
-	f.listing([]string{"owner/repo"}, nil)
-	for _, repository := range []string{"owner/home", "owner/app"} {
-		if _, err := f.addProject(t, repository); err != nil {
-			t.Fatal(err)
-		}
+	p := planetest.Start(t, planetest.Options{})
+	remove := func(repository string) error {
+		_, err := planetest.Call(t, p.Operator.Setup.RemoveProject, &jidokav1.RemoveProjectRequest{Repository: repository})
+		return err
 	}
-	if _, err := f.setProjectHome(t, "owner/app", "owner/home"); err != nil {
+	addProject(t, p, "owner/home")
+	addProject(t, p, "owner/app")
+	if _, err := setHome(t, p, "owner/app", "owner/home"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.setProjectHome(t, "owner/home", "owner/repo"); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "has a home repository itself") {
+	if _, err := setHome(t, p, "owner/home", "owner/repo"); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "has a home repository itself") {
 		t.Fatalf("giving the home repository one: err = %v", err)
 	}
-	if _, err := f.removeProject(t, "Owner/Home"); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "the home repository of owner/app") {
+	if err := remove("Owner/Home"); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "the home repository of owner/app") {
 		t.Fatalf("removing the home repository: err = %v", err)
 	}
-	if repositories, err := f.repositories(f.token); err != nil || !slices.Contains(repositories, "owner/home") {
-		t.Fatalf("repositories = %v, err = %v, want owner/home kept", repositories, err)
+	if setup := planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup; projectIn(setup, "owner/home") == nil {
+		t.Fatalf("projects = %v, want owner/home kept", setup.Projects)
 	}
-	if _, err := f.setProjectHome(t, "owner/app", ""); err != nil {
+	if _, err := setHome(t, p, "owner/app", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.removeProject(t, "owner/home"); err != nil {
+	if err := remove("owner/home"); err != nil {
 		t.Fatalf("removing it once no project names it: %v", err)
 	}
 }
 
-func TestAReloadNamesEachHomeRepositoryItChanges(t *testing.T) {
-	before := map[string]config.Project{"owner/a": {Home: "owner/home"}, "owner/b": {Home: "owner/home"}}
-	after := map[string]config.Project{"owner/a": {Home: "owner/home"}, "owner/c": {Home: "owner/home"}}
-	want := []string{"projects.owner/b.home: owner/home -> none", "projects.owner/c.home: none -> owner/home"}
-	if got := diffProjects(before, after); !slices.Equal(got, want) {
-		t.Fatalf("changes = %q, want %q", got, want)
-	}
-}
-
-func githubSection(repositories ...string) string {
-	return "github:\n  handle: jidoka-bot\n  repositories: [" + strings.Join(repositories, ", ") + "]\n"
-}
-
 func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing.T) {
-	rf := newReloadFixture(t)
-	const alphaHome = "projects:\n  owner/alpha:\n    home: owner/home\n"
-	rf.writeConfig(t, githubSection("owner/alpha", "owner/home", "owner/base"), alphaHome)
-	status, result, errMsg := rf.postReload(t, rf.token)
-	if status != http.StatusOK || !slices.Contains(result.Changed, "projects.owner/alpha.home: none -> owner/home") {
-		t.Fatalf("status = %d, result = %+v, err = %q", status, result, errMsg)
+	files := newFactoryFiles(t)
+	repositories := []string{"owner/alpha", "owner/home", "owner/base"}
+	files.configure(t, onDisk(repositories, ""))
+	p := files.start(t, planetest.Options{})
+	files.configure(t, onDisk(repositories, "projects:\n  owner/alpha:\n    home: owner/home\n"))
+	if changed := planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}).Changed; !slices.Contains(changed, "projects.owner/alpha.home: none -> owner/home") {
+		t.Fatalf("changed = %q", changed)
 	}
-	if err := rf.server.factoryStore.AddProject(t.Context(), "owner/app", "alice"); err != nil {
-		t.Fatal(err)
-	}
-	setup, err := rf.setProjectHome(t, "owner/app", "owner/home")
+	addProject(t, p, "owner/app")
+	setup, err := setHome(t, p, "owner/app", "owner/home")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{"owner/alpha": "owner/home", "owner/app": "owner/home"}
-	if !maps.Equal(homesIn(setup), want) {
-		t.Fatalf("homes = %v, want %v", homesIn(setup), want)
-	}
+	sameHomes(t, setup, want)
 
-	for name, broken := range map[string]struct {
-		config []string
-		want   string
-	}{
-		"the home repository is gone":            {[]string{githubSection("owner/alpha")}, "the home repository of owner/app, owner/home, is not a project"},
-		"the home repository has one of its own": {[]string{githubSection("owner/alpha", "owner/home", "owner/base"), "projects:\n  owner/home:\n    home: owner/base\n"}, "has a home repository itself, owner/base"},
+	for name, broken := range map[string]struct{ config, want string }{
+		"the home repository is gone":            {onDisk([]string{"owner/alpha"}, ""), "the home repository of owner/app, owner/home, is not a project"},
+		"the home repository has one of its own": {onDisk(repositories, "projects:\n  owner/home:\n    home: owner/base\n"), "has a home repository itself, owner/base"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			rf.writeConfig(t, broken.config...)
-			if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(errMsg, broken.want) {
-				t.Fatalf("status = %d, err = %q, want %q", status, errMsg, broken.want)
+			files.configure(t, broken.config)
+			if _, err := planetest.Call(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), broken.want) {
+				t.Fatalf("err = %v, want %q", err, broken.want)
 			}
-			if home := rf.server.state().config.Projects["owner/alpha"].Home; home != "owner/home" {
-				t.Fatalf("after a refused reload owner/alpha's home repository is %q, want it unchanged", home)
-			}
-			next, err := config.LoadConfig(rf.configPath)
+			sameHomes(t, planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup, want)
+
+			next, err := config.LoadConfig(filepath.Join(string(files), "config.yaml"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := New(next, Stores{Factory: rf.server.factoryStore}, &factory.Factory{Pipelines: rf.server.factory.Pipelines}, "test", io.Discard); err == nil || !strings.Contains(err.Error(), broken.want) {
+			loaded, err := factory.LoadFor(next.Server.Factory, next)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := controlplane.New(next, planetest.StoresOn(p.Stores.Database, p.Stores.Workflows), loaded, planetest.Version, p.Log); err == nil || !strings.Contains(err.Error(), broken.want) {
 				t.Fatalf("starting with it: err = %v, want %q", err, broken.want)
 			}
 		})
@@ -170,34 +158,37 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 }
 
 func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
-	f := newFixture(t)
-	f.listing([]string{"owner/open", "owner/closed", "owner/private-home", "owner/lost"}, map[string]config.Project{
-		"owner/open": {Home: "owner/private-home"}, "owner/closed": {Home: "owner/private-home"},
-	})
-	access := func(repository string, private bool) {
-		key := repoLookup(accessLookup, repository)
-		_, _, gen := f.server.githubCache.get(key, f.server.now())
-		f.server.githubCache.set(key, forge.Access{DefaultBranch: "main", Private: private}, f.server.now().Add(time.Hour), gen)
-	}
-	access("owner/open", false)
-	access("owner/closed", true)
-	access("owner/private-home", true)
-	warnings := f.server.homeWarnings(t.Context())
-	if len(warnings) != 2 || !strings.Contains(warnings[0], "owner/open is public") || !strings.Contains(warnings[0], "owner/private-home is private") || !strings.Contains(warnings[1], "owner/closed, another project") {
-		t.Fatalf("warnings = %q, want two about owner/open", warnings)
-	}
-	access("owner/private-home", false)
-	warnings = f.server.homeWarnings(t.Context())
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "owner/open is public and owner/closed") {
-		t.Fatalf("warnings = %q, want one about owner/closed", warnings)
-	}
-	access("owner/closed", false)
-	if warnings := f.server.homeWarnings(t.Context()); len(warnings) != 0 {
-		t.Fatalf("warnings about public repositories = %q", warnings)
-	}
-	for repository, want := range map[string]string{"Owner/Open": "owner/private-home", "owner/lost": ""} {
-		if home, err := f.server.projectHome(t.Context(), repository); err != nil || home != want {
-			t.Errorf("the home of %s = %q, %v; want %q", repository, home, err, want)
-		}
+	repositories := []string{"owner/open", "owner/closed", "owner/private-home", "owner/lost"}
+	homes := "projects:\n  owner/open:\n    home: owner/private-home\n  owner/closed:\n    home: owner/private-home\n"
+	for _, test := range []struct {
+		name    string
+		private []string
+		want    [][]string
+	}{
+		{"with a private project beside it", []string{"owner/closed", "owner/private-home"},
+			[][]string{{"owner/open is public", "owner/private-home is private"}, {"owner/closed, another project"}}},
+		{"with a public home", []string{"owner/closed"}, [][]string{{"owner/open is public and owner/closed"}}},
+		{"and nothing is private", nil, nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			github := homeOnForge("owner/private-home")
+			for _, repository := range repositories {
+				github.SetAccess(repository, forge.Access{DefaultBranch: "main", Private: slices.Contains(test.private, repository)})
+			}
+			files := newFactoryFiles(t)
+			files.configure(t, onDisk(repositories, homes))
+			p := files.start(t, planetest.Options{Forges: github.Forges()})
+			warnings := planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}).Warnings
+			if len(warnings) != len(test.want) {
+				t.Fatalf("warnings = %q, want %d", warnings, len(test.want))
+			}
+			for i, words := range test.want {
+				for _, word := range words {
+					if !strings.Contains(warnings[i], word) {
+						t.Errorf("warning %d = %q, want %q in it", i, warnings[i], word)
+					}
+				}
+			}
+		})
 	}
 }
