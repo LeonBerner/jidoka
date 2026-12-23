@@ -7,13 +7,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
+func leads(t *testing.T, leases *database.Leases, config leaderConfig, work func(context.Context)) (stop func(), done <-chan struct{}) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		leadership{leases: leases, config: config, now: time.Now, log: io.Discard, work: work}.run(ctx, nil)
+	}()
+	return cancel, ended
+}
+
 func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
+	leases := database.NewLeases(databasetest.Open(t))
 
 	var activeCount atomic.Int32
 	var maxActive atomic.Int32
@@ -34,22 +45,7 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 			activeCount.Add(-1)
 		}
 	}
-
-	cfg := testConfig()
-	s1, err := New(cfg, stores, testFactory(), "v1", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s2, err := New(cfg, stores, testFactory(), "v1", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	s1Started := make(chan struct{}, 1)
-	s2Started := make(chan struct{}, 1)
-	s1.bgWorkers = trackActive(s1Started)
-	s2.bgWorkers = trackActive(s2Started)
-	s1.leaderCfg = leaderConfig{
+	config := leaderConfig{
 		holderID:        "cp_rev1",
 		ttl:             10 * time.Second,
 		renewInterval:   100 * time.Millisecond,
@@ -59,24 +55,17 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 		releaseTimeout:  2 * time.Second,
 		drainTimeout:    2 * time.Second,
 	}
-	s2.leaderCfg = s1.leaderCfg
-	s2.leaderCfg.holderID = "cp_rev2"
 
-	ctx1, cancel1 := context.WithCancel(t.Context())
-	done1 := make(chan struct{})
-	go func() { defer close(done1); s1.runLeaderSupervisorWithDrain(ctx1, nil) }()
-
+	s1Started, s2Started := make(chan struct{}, 1), make(chan struct{}, 1)
+	stop1, done1 := leads(t, leases, config, trackActive(s1Started))
 	select {
 	case <-s1Started:
 	case <-time.After(3 * time.Second):
 		t.Fatal("s1 did not acquire leadership")
 	}
 
-	ctx2, cancel2 := context.WithCancel(t.Context())
-	defer cancel2()
-	done2 := make(chan struct{})
-	go func() { defer close(done2); s2.runLeaderSupervisorWithDrain(ctx2, nil) }()
-
+	config.holderID = "cp_rev2"
+	stop2, done2 := leads(t, leases, config, trackActive(s2Started))
 	select {
 	case <-s2Started:
 		t.Fatal("s2 acquired leadership while s1 still held lease")
@@ -87,9 +76,8 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 	}
 
 	handoffStart := time.Now()
-	cancel1()
+	stop1()
 	<-done1
-
 	select {
 	case <-s2Started:
 	case <-time.After(2 * time.Second):
@@ -102,40 +90,13 @@ func TestLeaderSupervisorMutualExclusionAndCleanHandoff(t *testing.T) {
 		t.Fatalf("maxActive during handoff = %d, want 1 (mutual exclusion violated)", maxActive.Load())
 	}
 
-	cancel2()
+	stop2()
 	<-done2
 }
 
 func TestLeaderSupervisorTTLFailoverAndStuckWorkerSkipsRelease(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-
-	// Simulate s1 stuck on shutdown: s1 must NOT release lease, so s2 waits until TTL expires.
-	cfg := testConfig()
-	s1, err := New(cfg, stores, testFactory(), "v1", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s2, err := New(cfg, stores, testFactory(), "v1", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	s1Started := make(chan struct{}, 1)
-	unblockS1 := make(chan struct{})
-	defer close(unblockS1)
-	s1.bgWorkers = func(_ context.Context) {
-		s1Started <- struct{}{}
-		<-unblockS1 // intentionally ignores ctx cancellation to simulate stuck worker
-	}
-
-	s2Started := make(chan struct{}, 1)
-	s2.bgWorkers = func(ctx context.Context) {
-		s2Started <- struct{}{}
-		<-ctx.Done()
-	}
-
-	s1.leaderCfg = leaderConfig{
+	leases := database.NewLeases(databasetest.Open(t))
+	config := leaderConfig{
 		holderID:        "cp_stuck",
 		ttl:             600 * time.Millisecond,
 		renewInterval:   200 * time.Millisecond,
@@ -145,59 +106,45 @@ func TestLeaderSupervisorTTLFailoverAndStuckWorkerSkipsRelease(t *testing.T) {
 		releaseTimeout:  2 * time.Second,
 		drainTimeout:    100 * time.Millisecond,
 	}
-	s2.leaderCfg = s1.leaderCfg
-	s2.leaderCfg.holderID = "cp_standby"
 
-	ctx1, cancel1 := context.WithCancel(t.Context())
-	done1 := make(chan struct{})
-	go func() { defer close(done1); s1.runLeaderSupervisorWithDrain(ctx1, nil) }()
-
+	s1Started, unblockS1 := make(chan struct{}, 1), make(chan struct{})
+	defer close(unblockS1)
+	stop1, done1 := leads(t, leases, config, func(context.Context) {
+		s1Started <- struct{}{}
+		<-unblockS1
+	})
 	select {
 	case <-s1Started:
 	case <-time.After(3 * time.Second):
 		t.Fatal("s1 did not acquire leadership")
 	}
-
-	cancel1()
+	stop1()
 	<-done1
 
-	ctx2, cancel2 := context.WithCancel(t.Context())
-	defer cancel2()
-	done2 := make(chan struct{})
-	go func() { defer close(done2); s2.runLeaderSupervisorWithDrain(ctx2, nil) }()
-
+	config.holderID = "cp_standby"
+	s2Started := make(chan struct{}, 1)
+	stop2, done2 := leads(t, leases, config, func(ctx context.Context) {
+		s2Started <- struct{}{}
+		<-ctx.Done()
+	})
 	select {
 	case <-s2Started:
 		t.Fatal("s2 acquired immediately; stuck s1 should not have released lease")
 	case <-time.After(150 * time.Millisecond):
 	}
-
 	select {
 	case <-s2Started:
 	case <-time.After(2 * time.Second):
 		t.Fatal("s2 did not fail over after TTL expiry")
 	}
 
-	cancel2()
+	stop2()
 	<-done2
 }
 
 func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
 	db := databasetest.Open(t)
-
-	s, err := New(testConfig(), storesOn(t, db), testFactory(), "v1", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	started := make(chan struct{}, 1)
-	stopped := make(chan struct{}, 1)
-	s.bgWorkers = func(ctx context.Context) {
-		started <- struct{}{}
-		<-ctx.Done()
-		stopped <- struct{}{}
-	}
-	s.leaderCfg = leaderConfig{
+	config := leaderConfig{
 		holderID:        "cp_err",
 		ttl:             400 * time.Millisecond,
 		renewInterval:   80 * time.Millisecond,
@@ -207,12 +154,12 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 		releaseTimeout:  time.Second,
 		drainTimeout:    time.Second,
 	}
-
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	done := make(chan struct{})
-	go func() { defer close(done); s.runLeaderSupervisorWithDrain(ctx, nil) }()
-
+	started, stopped := make(chan struct{}, 1), make(chan struct{}, 1)
+	stop, done := leads(t, database.NewLeases(db), config, func(ctx context.Context) {
+		started <- struct{}{}
+		<-ctx.Done()
+		stopped <- struct{}{}
+	})
 	select {
 	case <-started:
 	case <-time.After(2 * time.Second):
@@ -229,6 +176,6 @@ func TestLeaderSupervisorStepsDownAtSafetyMarginOnDBError(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("leader did not proactively step down after DB became unavailable")
 	}
-	cancel()
+	stop()
 	<-done
 }
