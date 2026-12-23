@@ -398,17 +398,7 @@ func linearPollerChanged(prevCfg config.Config, prevActive bool, nextCfg config.
 	if !nextActive {
 		return false
 	}
-	prev, next := prevCfg.Linear, nextCfg.Linear
-	return prev.AppUserID != next.AppUserID ||
-		!slices.Equal(prev.AllowedUsers, next.AllowedUsers) ||
-		effectiveLinearPipeline(prevCfg) != effectiveLinearPipeline(nextCfg) ||
-		!maps.Equal(prev.Projects, next.Projects) ||
-		!maps.Equal(prev.Teams, next.Teams) ||
-		prev.MaxJobsPerHour != next.MaxJobsPerHour ||
-		prev.Poll != next.Poll ||
-		prev.ClientID != next.ClientID ||
-		prev.ClientSecret != next.ClientSecret ||
-		prev.Token != next.Token
+	return effectiveLinearPipeline(prevCfg) != effectiveLinearPipeline(nextCfg) || diffLinear(prevCfg, nextCfg) != ""
 }
 
 func diffLinear(prevCfg, nextCfg config.Config) string {
@@ -443,6 +433,9 @@ func diffLinear(prevCfg, nextCfg config.Config) string {
 	}
 	if prev.Poll != next.Poll {
 		fields = append(fields, "poll_interval")
+	}
+	if prev.ClientID != next.ClientID || prev.ClientSecret != next.ClientSecret || prev.Token != next.Token {
+		fields = append(fields, "credentials")
 	}
 	if len(fields) == 0 {
 		return ""
@@ -491,16 +484,10 @@ func githubIssuesPollerChanged(prevCfg config.Config, prevAppHash [32]byte, prev
 	if diffGitHubApp(prevCfg.GitHub.App, prevAppHash, nextCfg.GitHub.App, nextAppHash) != "" {
 		return true
 	}
-	prev, next := prevCfg.GitHubIssues, nextCfg.GitHubIssues
-	return prev.EffectiveLabel() != next.EffectiveLabel() ||
-		prev.InProgressLabel != next.InProgressLabel ||
-		!slices.Equal(prev.AllowedApps, next.AllowedApps) ||
-		effectiveGitHubIssuesPipeline(prevCfg) != effectiveGitHubIssuesPipeline(nextCfg) ||
+	return effectiveGitHubIssuesPipeline(prevCfg) != effectiveGitHubIssuesPipeline(nextCfg) ||
 		!slices.Equal(effectiveGitHubIssuesRepositories(prevCfg), effectiveGitHubIssuesRepositories(nextCfg)) ||
-		prev.PollInterval() != next.PollInterval() ||
-		prev.EffectiveMaxJobsPerHour() != next.EffectiveMaxJobsPerHour() ||
-		prev.Token != next.Token ||
-		prevCfg.GitHub.Handle != nextCfg.GitHub.Handle
+		prevCfg.GitHub.Handle != nextCfg.GitHub.Handle ||
+		diffGitHubIssues(prevCfg, nextCfg) != ""
 }
 
 func diffGitHubIssues(prevCfg, nextCfg config.Config) string {
@@ -535,6 +522,9 @@ func diffGitHubIssues(prevCfg, nextCfg config.Config) string {
 	}
 	if prev.EffectiveMaxJobsPerHour() != next.EffectiveMaxJobsPerHour() {
 		fields = append(fields, "max_jobs_per_hour")
+	}
+	if prev.Token != next.Token {
+		fields = append(fields, "token")
 	}
 	if len(fields) == 0 {
 		return ""
