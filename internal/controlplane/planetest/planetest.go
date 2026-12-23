@@ -32,8 +32,9 @@ const (
 type Options struct {
 	Config  func(*config.Config)
 	Factory *factory.Factory
-	// Forge answers for github.com in place of the fake gh.
-	Forge     forge.Forge
+	// Forges answer for their hosts in place of the fake gh and of what the
+	// config names.
+	Forges    forge.Forges
 	Clock     *Clock
 	Intervals controlplane.Intervals
 }
@@ -65,8 +66,8 @@ func Start(t testing.TB, options Options) *Plane {
 		loaded = Steps(runnerv1.Step{Name: "work", Run: "true"})
 	}
 	seams := []controlplane.Option{controlplane.WithIntervals(options.Intervals)}
-	if options.Forge != nil {
-		seams = append(seams, controlplane.WithForge(forge.GitHubHost, options.Forge))
+	for host, answers := range options.Forges {
+		seams = append(seams, controlplane.WithForge(host, answers))
 	}
 	if options.Clock != nil {
 		seams = append(seams, controlplane.WithClock(options.Clock.Now))
@@ -142,7 +143,7 @@ func (p *Plane) Stop() error { return p.stop() }
 
 func eventually(t testing.TB, what string, done func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(patience); !done(); time.Sleep(2 * time.Millisecond) {
+	for deadline := time.Now().Add(patience); !done(); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("waited %s for %s", patience, what)
 		}

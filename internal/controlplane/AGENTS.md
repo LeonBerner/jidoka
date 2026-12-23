@@ -35,13 +35,14 @@ agents and runners all reach Jidoka through it.
   whom the forge does not let write to the repository. The forge decides, so Jidoka never gives
   more than the repository does
   ([ADR 0024](../../docs/adr/0024-the-forge-decides-who-may-have-jidoka-write.md),
-  `TestAWriteNeedsWriteAccessOnTheForge`).
+  `checkWrites` in `access_test.go`).
 - A refused write answers `PERMISSION_DENIED`, or `UNAVAILABLE` when the forge gives no answer.
   The audit log gets `forge.write.refused`.
 - A method that acts on an existing job or automation goes through `writableJob` or
   `checkExisting` in `access_read.go` first. It does this before it looks at any state, so a
   caller who cannot read the job or automation gets `NOT_FOUND`.
-- A new method needs a call in `writeCalls` (`TestAWriteNeedsWriteAccessOnTheForge`).
+- A new method needs a call in `writeCalls`
+  (`TestEveryWriteIsTestedWithoutWriteAccessOnTheForge`).
 - `access.go` builds the one `access.Checker` from the team and the live config.
 - `MergePullRequest` also asks the forge whether the pull request meets the rules of the base
   branch (`rulesMet`).
@@ -58,8 +59,9 @@ agents and runners all reach Jidoka through it.
 - `FindJobsByCommit` answers in the same way for a repository with no job and for one that the
   caller cannot read. When the forge does not answer, the call fails, because an empty answer says
   that no job brought the commit in (`TestFindJobsByCommitRefusesWhatItCannotAnswer`).
-- A new method needs a call in `readCalls` (`TestAReadNeedsReadAccessOnTheForge`). A new stream
-  needs a case in `TestStreamsShowOnlyTheJobsAPersonMayRead`.
+- A new method needs a call in `readCalls`
+  (`TestEveryReadIsTestedWithoutReadAccessOnTheForge`). A new stream needs a case in
+  `TestStreamsShowOnlyTheJobsAPersonMayRead`.
 - Every method sets `(jidoka.v1.access)`, which `requireAccess` applies. `requireAccess` refuses a
   call to a method without it, so no method is open by mistake
   (`TestEveryMethodInTheContractStatesItsAccess`).

@@ -92,6 +92,19 @@ func TestFindJobsByCommitNamesTheJobAndWhyItRan(t *testing.T) {
 	}
 }
 
+func (f *fixture) mergedJob(t *testing.T) string {
+	t.Helper()
+	job, merged := f.assign(t, "merged"), time.Now()
+	f.finishWithChange(t, job.ID, strings.Repeat("f", 40))
+	if _, _, err := f.store.Apply(t.Context(), job.ID, jobs.RunAgain{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.store.Apply(t.Context(), job.ID, jobstest.RunEnd{State: jobs.Done, PRNumber: 7, MergedAt: &merged}.Ended()); err != nil {
+		t.Fatal(err)
+	}
+	return job.ID
+}
+
 func TestFindJobsByCommitRefusesWhatItCannotAnswer(t *testing.T) {
 	f := newFixture(t)
 	commit := strings.Repeat("a", 40)
