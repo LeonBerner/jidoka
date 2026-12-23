@@ -167,9 +167,19 @@ jobs:
       - name: Build Jidoka
         run: |
           mkdir -p bin
-          go build -trimpath -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
+          go build -tags webapp -trimpath -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
           test -x bin/jidoka
           test "$(bin/jidoka version)" = "ci"
+          python3 scripts/check_web_app.py bin/jidoka
+      - name: Install just
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq just
+      - name: Check that just build makes a binary with the web app
+        run: |
+          rm -rf bin internal/controlplane/web/dist
+          just build
+          python3 scripts/check_web_app.py bin/jidoka
 
   # The Go tests run beside the Linux checks, so neither waits for the other.
   linux-tests:
@@ -320,6 +330,27 @@ jobs:
             internal/controlplane/web/e2e/report
           if-no-files-found: ignore
 
+  # Only a release builds whole images. This job builds the stage that makes their binary.
+  images:
+    name: Image builds
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the binary of each image has the web app
+        run: |
+          for file in deploy/docker/Dockerfile deploy/kubernetes/control-plane.Dockerfile; do
+            docker build --target build --file "$file" --tag image-build .
+            container=$(docker create image-build)
+            docker cp "$container:/jidoka" "$RUNNER_TEMP/jidoka"
+            docker rm "$container"
+            python3 scripts/check_web_app.py "$RUNNER_TEMP/jidoka"
+          done
+
   formal:
     name: Formal checks
     needs: changes
@@ -363,6 +394,7 @@ jobs:
       - macos
       - postgres
       - web-e2e
+      - images
       - formal
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -382,6 +414,7 @@ jobs:
           MACOS_RESULT: ${{ needs.macos.result }}
           POSTGRES_RESULT: ${{ needs.postgres.result }}
           WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
+          IMAGES_RESULT: ${{ needs.images.result }}
           FORMAL_RESULT: ${{ needs.formal.result }}
         run: |
           test "$CHANGES_RESULT" = success
@@ -399,6 +432,6 @@ jobs:
             site=skipped
           fi
           test "$SITE_RESULT" = "$site"
-          for result in "$LINUX_RESULT" "$LINUX_TESTS_RESULT" "$MACOS_RESULT" "$POSTGRES_RESULT" "$WEB_E2E_RESULT" "$FORMAL_RESULT"; do
+          for result in "$LINUX_RESULT" "$LINUX_TESTS_RESULT" "$MACOS_RESULT" "$POSTGRES_RESULT" "$WEB_E2E_RESULT" "$IMAGES_RESULT" "$FORMAL_RESULT"; do
             test "$result" = "$platform"
           done

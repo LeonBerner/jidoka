@@ -41,12 +41,13 @@ The [dev container](#use-the-dev-container) has all of the tools of step 1.
 
    `just build` writes the binary to `bin/jidoka`.
 
-If a backend change does not touch the frontend, build Go directly. The repository tracks the
-production assets, so this works:
+If you do not need the web app, build Go directly. This needs no Node.js:
 
 ```sh
-go build ./...
+go build ./cmd/jidoka
 ```
+
+Such a binary serves a page that says how to build the web app. Everything else works.
 
 ## Run Jidoka locally
 
@@ -134,8 +135,8 @@ python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
 go test ./internal/runner
 ```
 
-If you run frontend builds and Go checks yourself, run the frontend build first, not at the same
-time. Go embeds `web/dist`, so a build that replaces that directory can race file discovery.
+Only a build with `-tags webapp` embeds the web app, from `web/dist`. If you build Go with that tag
+yourself, run the frontend build first, not at the same time.
 
 - Never put runtime archives or authentication files in build contexts.
 - For infrastructure changes, keep the tests with fake clients apart from proof on a live cluster.
@@ -273,7 +274,8 @@ It runs these parts in order:
 ### CI checks
 
 CI requires these checks on the current revision of the pull request: `check`, `Linux checks`,
-`Linux tests`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks` and `Formal checks`.
+`Linux tests`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks`, `Image builds` and
+`Formal checks`.
 
 Some pull requests change only docs or the public site. The favicon of the site is an exception,
 because a test of the web app reads it. Docs are the root Markdown files, `docs/` except
@@ -461,4 +463,7 @@ Write timestamps before `2026-06-01T12:00:00Z`. The gate holds the browser clock
 See [Architecture](../ARCHITECTURE.md#packages).
 
 The frontend source lives in `internal/controlplane/web/src`. Its production bundle lives in
-`internal/controlplane/web/dist`, because Go embeds those files at compile time.
+`internal/controlplane/web/dist`. With the build tag `webapp`, Go embeds those files at compile time,
+and the build fails when they are missing. Without the tag, Go embeds
+`internal/controlplane/web/placeholder`. `just build`, the release and the images use the tag, and CI
+starts their binaries to check that they serve the web app.
