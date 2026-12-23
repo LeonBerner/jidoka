@@ -17,10 +17,6 @@ func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
 	return jidokav1connect.NewIdentityServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
-func (f *fixture) teamClient() jidokav1connect.TeamServiceClient {
-	return jidokav1connect.NewTeamServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
 func (f *fixture) tokenClient() jidokav1connect.TokenServiceClient {
 	return jidokav1connect.NewTokenServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }

@@ -34,7 +34,10 @@ type Options struct {
 	Factory *factory.Factory
 	// Forges answer for their hosts in place of the fake gh and of what the
 	// config names.
-	Forges    forge.Forges
+	Forges forge.Forges
+	// GitHubAPI answers in place of github.com and api.github.com, which the
+	// fake gh does not.
+	GitHubAPI *GitHubAPI
 	Clock     *Clock
 	Intervals controlplane.Intervals
 	// SQLite is for a test of what SQLite does, also when the tests run on
@@ -76,6 +79,9 @@ func Start(t testing.TB, options Options) *Plane {
 	seams := []controlplane.Option{controlplane.WithIntervals(options.Intervals)}
 	for host, answers := range options.Forges {
 		seams = append(seams, controlplane.WithForge(host, answers))
+	}
+	if options.GitHubAPI != nil {
+		seams = append(seams, controlplane.WithGitHubAddress(options.GitHubAPI.URL, options.GitHubAPI.URL))
 	}
 	if options.Clock != nil {
 		seams = append(seams, controlplane.WithClock(options.Clock.Now))
