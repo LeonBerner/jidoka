@@ -36,8 +36,9 @@ const (
 	// TOKEN_ROLE_ANY is a token from before roles, which acts as both an operator
 	// and a runner. A new token never has it.
 	TokenRole_TOKEN_ROLE_ANY TokenRole = 3
-	// TOKEN_ROLE_FORGE is for a coding agent outside Jidoka. It can only get forge
-	// tokens for its repositories. Only jidoka token create makes one.
+	// TOKEN_ROLE_FORGE is for a coding agent outside Jidoka. It can only read its
+	// repositories on their forge, while its owner may read them there. Only jidoka
+	// token create makes one, and nobody can regenerate it.
 	TokenRole_TOKEN_ROLE_FORGE TokenRole = 4
 )
 
@@ -245,9 +246,12 @@ type Token struct {
 	RevokedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
 	// current is true for the active token that made this call.
 	Current bool `protobuf:"varint,8,opt,name=current,proto3" json:"current,omitempty"`
-	// forge_read lists the repositories that a token with the role forge can get
-	// forge tokens for. It is empty for any other token.
-	ForgeRead     []string `protobuf:"bytes,9,rep,name=forge_read,json=forgeRead,proto3" json:"forge_read,omitempty"`
+	// forge_read lists the repositories that a token with the role forge can read.
+	// It is empty for any other token.
+	ForgeRead []string `protobuf:"bytes,9,rep,name=forge_read,json=forgeRead,proto3" json:"forge_read,omitempty"`
+	// owner is the GitHub login of the team member that the token belongs to. It
+	// is empty for a token that belongs to nobody.
+	Owner         string `protobuf:"bytes,10,opt,name=owner,proto3" json:"owner,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -343,6 +347,13 @@ func (x *Token) GetForgeRead() []string {
 		return x.ForgeRead
 	}
 	return nil
+}
+
+func (x *Token) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
 }
 
 // CreateTokenRequest says what token to make.
@@ -683,7 +694,7 @@ const file_jidoka_v1_tokens_proto_rawDesc = "" +
 	"\x16jidoka/v1/tokens.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\"\x13\n" +
 	"\x11ListTokensRequest\">\n" +
 	"\x12ListTokensResponse\x12(\n" +
-	"\x06tokens\x18\x01 \x03(\v2\x10.jidoka.v1.TokenR\x06tokens\"\xf7\x02\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x10.jidoka.v1.TokenR\x06tokens\"\x8d\x03\n" +
 	"\x05Token\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12(\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x14.jidoka.v1.TokenRoleR\x04role\x12+\n" +
@@ -697,7 +708,9 @@ const file_jidoka_v1_tokens_proto_rawDesc = "" +
 	"revoked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12\x18\n" +
 	"\acurrent\x18\b \x01(\bR\acurrent\x12\x1d\n" +
 	"\n" +
-	"forge_read\x18\t \x03(\tR\tforgeRead\"\x7f\n" +
+	"forge_read\x18\t \x03(\tR\tforgeRead\x12\x14\n" +
+	"\x05owner\x18\n" +
+	" \x01(\tR\x05owner\"\x7f\n" +
 	"\x12CreateTokenRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12(\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x14.jidoka.v1.TokenRoleR\x04role\x12+\n" +

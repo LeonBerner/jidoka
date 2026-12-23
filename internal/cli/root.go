@@ -60,7 +60,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newBlameCommand(options))
 	root.AddCommand(newRunnerCommand(options))
 	root.AddCommand(newTokenCommand(options))
-	root.AddCommand(newGitHubCommand(options))
+	root.AddCommand(newForgeCommand(options))
 	root.AddCommand(newInviteCommand(options))
 	root.AddCommand(newUserCommand(options))
 	root.AddCommand(newAdminCommand(options))

@@ -98,7 +98,7 @@ func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 	}
 
 	code, stdout, stderr := runToken(t, path, "list")
-	if code != 0 || !regexp.MustCompile(`old-token\s+any\s+No prefix`).MatchString(stdout) {
+	if code != 0 || !regexp.MustCompile(`old-token\s+any\s+-\s+No prefix`).MatchString(stdout) {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 }
@@ -154,7 +154,7 @@ func TestTokenCreateWithScopeAndRevokeIndividually(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("list: code = %d, stderr = %q", code, stderr)
 	}
-	if !strings.Contains(stdout, "SCOPE") || !regexp.MustCompile(`grokbot\s+operator\s+mch_\S+\s+run`).MatchString(stdout) || !regexp.MustCompile(`watcher\s+operator\s+mch_\S+\s+read`).MatchString(stdout) {
+	if !strings.Contains(stdout, "SCOPE") || !regexp.MustCompile(`grokbot\s+operator\s+-\s+mch_\S+\s+run`).MatchString(stdout) || !regexp.MustCompile(`watcher\s+operator\s+-\s+mch_\S+\s+read`).MatchString(stdout) {
 		t.Fatalf("list output = %q", stdout)
 	}
 

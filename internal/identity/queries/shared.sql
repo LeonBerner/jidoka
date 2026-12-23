@@ -222,7 +222,7 @@ SELECT COUNT(*) FROM tokens WHERE name = sqlc.arg(name);
 UPDATE tokens SET revoked_at = sqlc.arg(revoked_at) WHERE id = sqlc.arg(id) AND revoked_at IS NULL;
 
 -- name: ListTokens :many
-SELECT name, role, scope, forge_read, prefix, created_at, last_used_at, revoked_at FROM tokens ORDER BY created_at, id;
+SELECT name, role, scope, forge_read, created_by, prefix, created_at, last_used_at, revoked_at FROM tokens ORDER BY created_at, id;
 
 -- name: DeleteTokensNamed :exec
 DELETE FROM tokens WHERE name = sqlc.arg(name);

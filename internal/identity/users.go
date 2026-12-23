@@ -37,7 +37,7 @@ func mayHold(role, tokenRole, scope string) bool {
 	if role == UserRoleAdmin {
 		return true
 	}
-	return tokenRole == RoleOperator && AllowsScope(RoleOperator, RoleToScope(role), scope)
+	return tokenRole == RoleForge || tokenRole == RoleOperator && AllowsScope(RoleOperator, RoleToScope(role), scope)
 }
 
 func ScopeToUserRole(scope string) string {

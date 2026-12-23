@@ -20,7 +20,8 @@ their own linked account may read
 - **Forge down.** While the forge is down, Jidoka keeps the last answer for up to two hours. After
   that, or when there is no answer, Jidoka hides the repository.
 - **Exceptions.** An admin of Jidoka, and a token made on the host with `jidoka token`, read every
-  repository.
+  repository. The one token with no exception is a [forge access token](other-agents.md). Jidoka asks
+  the forge about its owner, even when that owner is an admin.
 - **Pipelines.** A pipeline's definition and the factory's changes are not of a repository, so
   everyone who is signed in reads them.
 

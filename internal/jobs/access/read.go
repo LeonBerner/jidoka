@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -98,6 +99,46 @@ func (c *Checker) MayRead(ctx context.Context, reader jobs.ActsFor, repo string)
 		return false, err
 	}
 	return may, nil
+}
+
+// CheckReadsAll refuses with a *Refusal. It asks the forge about an admin of
+// Jidoka too, because what it guards leaves Jidoka.
+func (c *Checker) CheckReadsAll(ctx context.Context, owner jobs.ActsFor, request Request) error {
+	if refusal := c.judgeReadsAll(ctx, owner, request.Repo); refusal != nil {
+		refusal.Request = request
+		return refusal
+	}
+	return nil
+}
+
+func (c *Checker) judgeReadsAll(ctx context.Context, owner jobs.ActsFor, repo string) *Refusal {
+	id, ok := owner.User()
+	if !ok {
+		return &Refusal{Who: "unknown", Reason: "it belongs to no member of Jidoka's team"}
+	}
+	person, err := c.People.Person(ctx, id)
+	if errors.Is(err, ErrNoPerson) {
+		return &Refusal{Who: id, Reason: "its owner is no longer a member of Jidoka's team"}
+	}
+	if err != nil {
+		return unanswered(id, "Jidoka could not look up its owner", err)
+	}
+	host, ref, err := c.Forges().Resolve(repo)
+	if err != nil {
+		return unanswered(person.Name, "Jidoka cannot ask the forge", err)
+	}
+	account := person.Accounts[ref.Host]
+	if account.ID == "" {
+		return &Refusal{Who: person.Name, Reason: fmt.Sprintf("%s has no linked account on %s. An admin can link one in Settings → Team", person.Name, ref.Host)}
+	}
+	may, err := host.ReadsAll(ctx, ref, account)
+	if err != nil {
+		return unanswered(person.Name, fmt.Sprintf("%s did not say what %s may read there", ref.ForgeName(), account.Login), err)
+	}
+	if !may {
+		return &Refusal{Who: person.Name, Reason: fmt.Sprintf("%s may not read all of its code, issues and pull requests on %s", account.Login, ref.ForgeName())}
+	}
+	return nil
 }
 
 func (c *Checker) reader(ctx context.Context, reader jobs.ActsFor) (Person, bool, error) {

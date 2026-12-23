@@ -60,7 +60,8 @@ type TokenServiceClient interface {
 	// RegenerateToken replaces a token's secret and returns the new plaintext
 	// once. The old secret stops working at once. When the caller is signed in as
 	// that token in a browser, the browser's session moves to the new secret. It
-	// fails with NOT_FOUND when no active token has the name.
+	// fails with NOT_FOUND when no active token has the name, and with
+	// FAILED_PRECONDITION for a token with the role forge.
 	RegenerateToken(context.Context, *connect.Request[v1.RegenerateTokenRequest]) (*connect.Response[v1.RegenerateTokenResponse], error)
 	// RevokeToken ends a token for good. When the caller is signed in as that
 	// token in a browser, the session ends and its cookie clears. It fails with
@@ -149,7 +150,8 @@ type TokenServiceHandler interface {
 	// RegenerateToken replaces a token's secret and returns the new plaintext
 	// once. The old secret stops working at once. When the caller is signed in as
 	// that token in a browser, the browser's session moves to the new secret. It
-	// fails with NOT_FOUND when no active token has the name.
+	// fails with NOT_FOUND when no active token has the name, and with
+	// FAILED_PRECONDITION for a token with the role forge.
 	RegenerateToken(context.Context, *connect.Request[v1.RegenerateTokenRequest]) (*connect.Response[v1.RegenerateTokenResponse], error)
 	// RevokeToken ends a token for good. When the caller is signed in as that
 	// token in a browser, the session ends and its cookie clears. It fails with

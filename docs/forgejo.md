@@ -233,6 +233,8 @@ Jidoka asks Forgejo what a person's linked account may do
 
 ## Caveats
 
+- **Agents outside Jidoka** get no token for Forgejo. They read
+  [through the control plane](other-agents.md#3-set-up-git-for-forgejo).
 - **The token does not expire, and is not limited to one repository.** Every run gets the bot's own
   token, so a step can reach every repository that the bot can, for as long as the token lives. Use
   a dedicated bot account that can reach only the listed repositories, and rotate the token

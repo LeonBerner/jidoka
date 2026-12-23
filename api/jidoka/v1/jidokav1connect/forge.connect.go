@@ -42,10 +42,12 @@ const (
 type ForgeServiceClient interface {
 	// CreateReadToken makes a forge token that only reads one repository. It fails
 	// with INVALID_ARGUMENT for text that is not a repository. It fails with
-	// PERMISSION_DENIED for a repository that the caller's token does not name. It
-	// fails with FAILED_PRECONDITION for a repository that is not a project, and
-	// for a forge that cannot make such a token. It fails with UNAVAILABLE when the
-	// forge gives no token.
+	// PERMISSION_DENIED for a repository that the caller's token does not name. The
+	// same goes for one that the owner of the token may not read on the forge. It
+	// fails with
+	// FAILED_PRECONDITION for a repository that is not a project, and for a forge
+	// that cannot make such a token. It fails with UNAVAILABLE when the forge gives
+	// no answer.
 	CreateReadToken(context.Context, *connect.Request[v1.CreateReadTokenRequest]) (*connect.Response[v1.CreateReadTokenResponse], error)
 }
 
@@ -83,10 +85,12 @@ func (c *forgeServiceClient) CreateReadToken(ctx context.Context, req *connect.R
 type ForgeServiceHandler interface {
 	// CreateReadToken makes a forge token that only reads one repository. It fails
 	// with INVALID_ARGUMENT for text that is not a repository. It fails with
-	// PERMISSION_DENIED for a repository that the caller's token does not name. It
-	// fails with FAILED_PRECONDITION for a repository that is not a project, and
-	// for a forge that cannot make such a token. It fails with UNAVAILABLE when the
-	// forge gives no token.
+	// PERMISSION_DENIED for a repository that the caller's token does not name. The
+	// same goes for one that the owner of the token may not read on the forge. It
+	// fails with
+	// FAILED_PRECONDITION for a repository that is not a project, and for a forge
+	// that cannot make such a token. It fails with UNAVAILABLE when the forge gives
+	// no answer.
 	CreateReadToken(context.Context, *connect.Request[v1.CreateReadTokenRequest]) (*connect.Response[v1.CreateReadTokenResponse], error)
 }
 

@@ -131,6 +131,12 @@ adapters.
 - `Permission` is the permission of the account, by its ID. Jidoka never uses an answer about
   another account that has the login now (contract case
   `PermissionIsTheAccountsAndNotTheLogins`).
+- `ReadsAll` decides what leaves Jidoka, and `Reads` only what Jidoka shows. A Forgejo team can give
+  the issues without the code, so `ReadsAll` reads the units of each team. It fails when a team that
+  matters is hidden (`TestReadsAllNeedsTheCodeAndNotOnlyTheIssues`).
+- `ReadThrough` sends only what `readable` lists. Forgejo shows its bot more than a reader sees, so an
+  addition must show nothing of another repository and nothing that needs write access
+  (`TestReadThroughPassesOnOnlyReadsOfTheRepository`).
 - Jidoka remembers a `Permission` answer for at most five minutes, an answer of none for seconds,
   and a failure never. A forge that fails therefore leaves an error and not the last answer
   (`TestAFailingForgeGivesNoPermission`). Each replica remembers its own answers.

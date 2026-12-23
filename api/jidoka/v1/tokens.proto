@@ -32,7 +32,8 @@ service TokenService {
   // RegenerateToken replaces a token's secret and returns the new plaintext
   // once. The old secret stops working at once. When the caller is signed in as
   // that token in a browser, the browser's session moves to the new secret. It
-  // fails with NOT_FOUND when no active token has the name.
+  // fails with NOT_FOUND when no active token has the name, and with
+  // FAILED_PRECONDITION for a token with the role forge.
   rpc RegenerateToken(RegenerateTokenRequest) returns (RegenerateTokenResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
@@ -59,8 +60,9 @@ enum TokenRole {
   // TOKEN_ROLE_ANY is a token from before roles, which acts as both an operator
   // and a runner. A new token never has it.
   TOKEN_ROLE_ANY = 3;
-  // TOKEN_ROLE_FORGE is for a coding agent outside Jidoka. It can only get forge
-  // tokens for its repositories. Only jidoka token create makes one.
+  // TOKEN_ROLE_FORGE is for a coding agent outside Jidoka. It can only read its
+  // repositories on their forge, while its owner may read them there. Only jidoka
+  // token create makes one, and nobody can regenerate it.
   TOKEN_ROLE_FORGE = 4;
 }
 
@@ -103,9 +105,12 @@ message Token {
   google.protobuf.Timestamp revoked_at = 7;
   // current is true for the active token that made this call.
   bool current = 8;
-  // forge_read lists the repositories that a token with the role forge can get
-  // forge tokens for. It is empty for any other token.
+  // forge_read lists the repositories that a token with the role forge can read.
+  // It is empty for any other token.
   repeated string forge_read = 9;
+  // owner is the GitHub login of the team member that the token belongs to. It
+  // is empty for a token that belongs to nobody.
+  string owner = 10;
 }
 
 // CreateTokenRequest says what token to make.

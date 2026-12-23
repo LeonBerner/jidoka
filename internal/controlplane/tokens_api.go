@@ -15,7 +15,7 @@ import (
 
 type tokenAPI struct{ server *Server }
 
-func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
+func tokenMessage(token identity.TokenInfo, current, owner string) *jidokav1.Token {
 	message := &jidokav1.Token{
 		Name:       token.Name,
 		Role:       tokenRoles.value(token.Role, jidokav1.TokenRole_TOKEN_ROLE_UNSPECIFIED),
@@ -25,6 +25,7 @@ func tokenMessage(token identity.TokenInfo, current string) *jidokav1.Token {
 		RevokedAt:  timestampPointer(token.RevokedAt),
 		Current:    token.RevokedAt == nil && token.Name == current,
 		ForgeRead:  token.ForgeRead,
+		Owner:      owner,
 	}
 	if identity.Allows(token.Role, identity.RoleOperator) {
 		message.Scope = tokenScopes.value(token.Scope, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
@@ -37,12 +38,20 @@ func (s *Server) tokenMessages(ctx context.Context, name string) (all []*jidokav
 	if err != nil {
 		return nil, nil, err
 	}
+	users, err := s.identity.ListUsers(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	logins := map[string]string{}
+	for _, user := range users {
+		logins[user.ID] = user.GitHubLogin()
+	}
 	current := ""
 	if caller, ok := principalFromContext(ctx); ok && caller.Kind == "token" {
 		current = caller.Name
 	}
 	for _, token := range tokens {
-		message := tokenMessage(token, current)
+		message := tokenMessage(token, current, logins[token.OwnerID])
 		all = append(all, message)
 		if token.Name == name && token.RevokedAt == nil {
 			named = message
@@ -109,6 +118,9 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	secret, newTokenID, err := s.identity.RegenerateTokenWithID(ctx, name, caller.maker())
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
+	}
+	if errors.Is(err, identity.ErrForgeTokenKept) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	if err != nil {
 		return nil, apiError(err)

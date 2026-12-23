@@ -64,6 +64,50 @@ func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 	}
 }
 
+func TestReadsAllNeedsTheCodeAndNotOnlyTheIssues(t *testing.T) {
+	server, app := newServer(t)
+	people := map[string]int64{}
+	for _, login := range []string{"jidoka", "owner", "reader", "triager", "both", "given", "hidden", "outsider"} {
+		people[login] = server.AddAccount(login)
+	}
+	in := func(logins ...string) (ids []int64) {
+		for _, login := range logins {
+			ids = append(ids, people[login])
+		}
+		return ids
+	}
+	server.Update(func() {
+		app.Private = true
+		app.Collaborators = map[int64]string{people["given"]: "read"}
+		app.Teams = []fakeforgejo.Team{
+			{ID: 1, Name: "Owners", Units: units("owner", "owner", "owner"), Members: in("owner")},
+			{ID: 2, Name: "triage", Units: units("none", "write", "read"), Members: in("jidoka", "triager", "both")},
+			{ID: 3, Name: "readers", Units: units("read", "read", "read"), Members: in("jidoka", "reader", "both")},
+			{ID: 4, Name: "nothing", Units: units("none", "none", "none"), Members: in("outsider")},
+		}
+	})
+	asks := func(login string) (bool, error) {
+		return newForge(server).ReadsAll(t.Context(), repo, forge.Account{ID: strconv.FormatInt(people[login], 10), Login: login})
+	}
+	for login, want := range map[string]bool{"owner": true, "reader": true, "both": true, "given": true, "triager": false, "outsider": false} {
+		if may, err := asks(login); err != nil || may != want {
+			t.Errorf("ReadsAll of %s = %v, %v; want %v", login, may, err, want)
+		}
+	}
+	if may, err := newForge(server).Reads(t.Context(), repo, forge.Account{ID: strconv.FormatInt(people["triager"], 10)}); err != nil || !may {
+		t.Fatalf("Reads of the triager = %v, %v; want yes, or this test shows nothing", may, err)
+	}
+	server.Update(func() {
+		app.Teams = append(app.Teams, fakeforgejo.Team{ID: 5, Name: "planners", Units: units("none", "read", "none"), Members: in("hidden")})
+	})
+	for login, want := range map[string]bool{"hidden": false, "given": false, "reader": true} {
+		may, err := asks(login)
+		if may != want || want == forge.IsPermanent(err) || !want && !strings.Contains(err.Error(), "team planners: add jidoka to that team") {
+			t.Errorf("ReadsAll of %s with a hidden team = %v, %v; want %v", login, may, err, want)
+		}
+	}
+}
+
 func TestPermissionFailsWhileATeamThatMattersIsHidden(t *testing.T) {
 	server, app := newServer(t)
 	dev, outsider := server.AddAccount("dev"), server.AddAccount("outsider")

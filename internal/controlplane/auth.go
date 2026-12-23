@@ -210,7 +210,7 @@ func authorizeForge(p Principal) (int, error) {
 	if p.Kind == "token" {
 		return requireTokenRole(p.Name, p.TokenRole, identity.RoleForge)
 	}
-	return http.StatusForbidden, errors.New("only a token from jidoka token create --forge-read can do this")
+	return http.StatusForbidden, errors.New("only a token from jidoka token create --forge-read --for can do this")
 }
 
 func authorize(p Principal, wantScope string) (int, error) {

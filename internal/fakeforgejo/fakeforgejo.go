@@ -269,6 +269,10 @@ func (s *Server) routes() http.Handler {
 			call += "?" + r.URL.RawQuery
 		}
 		s.calls = append(s.calls, call)
+		if !strings.HasPrefix(r.URL.Path, "/api/v1/") {
+			s.serveGit(w, r)
+			return
+		}
 		profile := r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/users/") && r.Header.Get("Authorization") == "" && !s.SignInRequired
 		if !profile && r.Header.Get("Authorization") != "token "+s.Token {
 			writeError(w, http.StatusUnauthorized, "token is required")

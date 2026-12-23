@@ -460,7 +460,7 @@ func TestDemotingAUserRevokesTheTokensTheirRoleCannotHold(t *testing.T) {
 		}
 		secrets[token.name] = secret
 	}
-	if secrets["helper"], err = store.CreateForgeToken(ctx, "helper", []string{"owner/repo"}, Maker{UserID: dev.User.ID}); err != nil {
+	if secrets["helper"], err = store.CreateForgeToken(ctx, "helper", []string{"owner/repo"}, dev.User.ID); err != nil {
 		t.Fatal(err)
 	}
 	valid := func() []string {
@@ -483,12 +483,19 @@ func TestDemotingAUserRevokesTheTokensTheirRoleCannotHold(t *testing.T) {
 	}
 
 	demote(UserRoleMember)
-	if got := valid(); !slices.Equal(got, []string{"read", "run"}) {
-		t.Errorf("tokens a member keeps = %v, want [read run]", got)
+	if got := valid(); !slices.Equal(got, []string{"helper", "read", "run"}) {
+		t.Errorf("tokens a member keeps = %v, want [helper read run]", got)
 	}
 	demote(UserRoleViewer)
-	if got := valid(); !slices.Equal(got, []string{"read"}) {
-		t.Errorf("tokens a viewer keeps = %v, want [read]", got)
+	if got := valid(); !slices.Equal(got, []string{"helper", "read"}) {
+		t.Errorf("tokens a viewer keeps = %v, want [helper read]", got)
+	}
+	disabled := true
+	if _, err := store.UpdateUser(ctx, dev.User.ID, nil, &disabled); err != nil {
+		t.Fatal(err)
+	}
+	if got := valid(); len(got) != 0 {
+		t.Errorf("tokens a disabled member keeps = %v, want none", got)
 	}
 }
 
@@ -523,23 +530,27 @@ func TestRegeneratingATokenGivesItToWhoeverRegeneratedIt(t *testing.T) {
 	}
 }
 
-func TestAForgeTokenKeepsItsRepositoriesAndDoesNothingElse(t *testing.T) {
+func TestAForgeTokenHasAnOwnerAndDoesNothingElse(t *testing.T) {
 	store, _ := openStoreWithRunners(t)
 	ctx := t.Context()
-	first, err := store.CreateForgeToken(ctx, "helper", []string{"owner/repo", "owner/other"}, Maker{})
+	boss, err := store.ResolveGitHubLogin(ctx, GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := store.RegenerateToken(ctx, "helper", Maker{})
+	owner := boss.User.ID
+	secret, err := store.CreateForgeToken(ctx, "helper", []string{"owner/repo", "git.example.com/owner/other"}, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Authenticate(ctx, first); !errors.Is(err, ErrNotFound) {
-		t.Errorf("the old secret: err = %v", err)
+	if _, err := store.RegenerateToken(ctx, "helper", Maker{UserID: owner}); !errors.Is(err, ErrForgeTokenKept) {
+		t.Errorf("regenerate: err = %v", err)
 	}
-	auth, err := store.Authenticate(ctx, second)
-	if err != nil || auth.Role != RoleForge || !slices.Equal(auth.ForgeRead, []string{"owner/repo", "owner/other"}) {
+	auth, err := store.Authenticate(ctx, secret)
+	if err != nil || auth.Role != RoleForge || !slices.Equal(auth.ForgeRead, []string{"owner/repo", "git.example.com/owner/other"}) {
 		t.Fatalf("auth = %+v, err = %v", auth, err)
+	}
+	if got, err := store.ActsFor(ctx, Maker{TokenID: auth.ID}); err != nil || got != owner {
+		t.Errorf("acts for %q, err = %v; want %q", got, err, owner)
 	}
 	for _, scope := range []string{ScopeRead, ScopeRun, ScopeAll} {
 		if AllowsScope(auth.Role, auth.Scope, scope) {
@@ -549,13 +560,21 @@ func TestAForgeTokenKeepsItsRepositoriesAndDoesNothingElse(t *testing.T) {
 	if Allows(auth.Role, RoleRunner) || Allows(RoleAll, RoleForge) || Allows(RoleOperator, RoleForge) {
 		t.Error("the role forge mixes with another role")
 	}
-	if _, err := store.CreateForgeToken(ctx, "none", nil, Maker{}); err == nil {
-		t.Error("made a forge token with no repository")
-	}
-	if _, err := store.CreateForgeToken(ctx, "space", []string{"owner/a owner/b"}, Maker{}); err == nil {
-		t.Error("made a forge token for a name with a space")
-	}
-	if _, err := store.CreateToken(ctx, "bare", RoleForge); err == nil {
-		t.Error("CreateToken made a forge token with no repository")
+	for name, make := range map[string]func() error{
+		"no repository": func() error { _, err := store.CreateForgeToken(ctx, "bad", nil, owner); return err },
+		"a space": func() error {
+			_, err := store.CreateForgeToken(ctx, "bad", []string{"owner/a owner/b"}, owner)
+			return err
+		},
+		"no owner": func() error { _, err := store.CreateForgeToken(ctx, "bad", []string{"owner/repo"}, ""); return err },
+		"a stranger": func() error {
+			_, err := store.CreateForgeToken(ctx, "bad", []string{"owner/repo"}, "u_none")
+			return err
+		},
+		"a plain token": func() error { _, err := store.CreateToken(ctx, "bad", RoleForge); return err },
+	} {
+		if err := make(); err == nil {
+			t.Errorf("%s: made a forge token", name)
+		}
 	}
 }

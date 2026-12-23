@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -30,18 +31,31 @@ func identityOn(db *database.DB) *identity.Store {
 	return identity.New(db, fleet.New(db, runstore.New(db)))
 }
 
+func createForgeToken(ctx context.Context, store *identity.Store, name string, read []string, owner string) (string, error) {
+	user, err := store.FindUserByIDOrLogin(ctx, owner)
+	if errors.Is(err, identity.ErrNotFound) || err == nil && user.DisabledAt != nil {
+		return "", fmt.Errorf("no active team member matches %q; jidoka user list shows them", owner)
+	}
+	if err != nil {
+		return "", err
+	}
+	return store.CreateForgeToken(ctx, name, read, user.ID)
+}
+
 func newTokenCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{Use: "token", Short: "Manage tokens for developers and runners"}
 	var runner bool
 	var scope string
 	var forgeRead []string
+	var owner string
 	create := &cobra.Command{
 		Use:   "create <name>",
 		Short: "Create a token and print it once",
 		Long: "Create a token and print it once. By default a token has full operator access, to sign in and use the API " +
 			"and MCP. Use --scope read or --scope run to limit it to reading or running jobs. Use --runner for a runner's " +
-			"token, which can only take runs and report on them. Use --forge-read for a coding agent outside Jidoka. Its " +
-			"token can only get short-lived GitHub tokens that read the repositories that you name.",
+			"token, which can only take runs and report on them. Use --forge-read and --for for a coding agent outside Jidoka. " +
+			"Its token can only read the repositories that you name, and only while the team member in --for may read them " +
+			"on their forge.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			scope = strings.TrimSpace(scope)
@@ -51,10 +65,15 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			if len(forgeRead) > 0 && (runner || scope != "") {
 				return errors.New("--forge-read cannot be used with --runner or --scope")
 			}
-			for _, repository := range forgeRead {
-				if _, err := forge.ParseGitHubRepo(repository); err != nil {
+			if owner = strings.TrimSpace(owner); (len(forgeRead) > 0) != (owner != "") {
+				return errors.New("--forge-read and --for go together: name the team member whose access the token has")
+			}
+			for i, repository := range forgeRead {
+				repo, err := forge.ParseRepo(repository)
+				if err != nil {
 					return fmt.Errorf("--forge-read: %w", err)
 				}
+				forgeRead[i] = repo.String()
 			}
 			db, err := openDatabase(options)
 			if err != nil {
@@ -65,7 +84,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			var token string
 			switch {
 			case len(forgeRead) > 0:
-				token, err = store.CreateForgeToken(command.Context(), args[0], forgeRead, identity.Maker{})
+				token, err = createForgeToken(command.Context(), store, args[0], forgeRead, owner)
 			case runner:
 				token, err = store.CreateToken(command.Context(), args[0], identity.RoleRunner)
 			default:
@@ -80,7 +99,8 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 	}
 	create.Flags().BoolVar(&runner, "runner", false, "make a runner's token, which can only take runs and report on them")
 	create.Flags().StringVar(&scope, "scope", "", "limit an operator token's access: read or run")
-	create.Flags().StringArrayVar(&forgeRead, "forge-read", nil, "make a token that can only get GitHub tokens that read this repository, as owner/name. Can be repeated")
+	create.Flags().StringArrayVar(&forgeRead, "forge-read", nil, "make a token that can only read this repository, as owner/name or host/owner/name. Can be repeated")
+	create.Flags().StringVar(&owner, "for", "", "the team member whose access a --forge-read token has, by GitHub login or ID")
 	root.AddCommand(create)
 	root.AddCommand(&cobra.Command{
 		Use:   "list",
@@ -97,10 +117,18 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			users, err := store.ListUsers(command.Context())
+			if err != nil {
+				return err
+			}
+			logins := map[string]string{}
+			for _, user := range users {
+				logins[user.ID] = user.GitHubLogin()
+			}
 			table := tabwriter.NewWriter(options.stdout, 0, 4, 2, ' ', 0)
-			fmt.Fprintln(table, "NAME\tROLE\tPREFIX\tSCOPE\tCREATED\tLAST USED\tREVOKED")
+			fmt.Fprintln(table, "NAME\tROLE\tOWNER\tPREFIX\tSCOPE\tCREATED\tLAST USED\tREVOKED")
 			for _, token := range tokens {
-				fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", token.Name, displayRole(token.Role), displayPrefix(token.Prefix), displayScope(token), token.CreatedAt.Format(time.RFC3339), displayTime(token.LastUsedAt), displayTime(token.RevokedAt))
+				fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", token.Name, displayRole(token.Role), dashIfEmpty(logins[token.OwnerID]), displayPrefix(token.Prefix), displayScope(token), token.CreatedAt.Format(time.RFC3339), displayTime(token.LastUsedAt), displayTime(token.RevokedAt))
 			}
 			return table.Flush()
 		},

@@ -45,6 +45,89 @@ func (f *Forge) Reads(ctx context.Context, repo forge.RepoRef, account forge.Acc
 	return f.permissions.Reads(ctx, repo, account)
 }
 
+// ReadsAll is stricter than Reads, which also counts somebody who may read only
+// the issues.
+func (f *Forge) ReadsAll(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	permission, err := f.whole.Of(ctx, repo, account)
+	return permission == forge.PermissionRead, err
+}
+
+func (t team) reads(part string) bool {
+	mode := t.Units[part]
+	return mode == "read" || writes(mode)
+}
+
+func (t team) readsAll() bool {
+	return t.reads("repo.code") && t.reads("repo.issues") && t.reads("repo.pulls")
+}
+
+func (t team) readsNothing() bool {
+	for part := range t.Units {
+		if t.reads(part) {
+			return false
+		}
+	}
+	return true
+}
+
+func (f *Forge) askReadsAll(ctx context.Context, repo forge.RepoRef, account forge.Account, _ string) (forge.PermissionAnswer, error) {
+	answer := func(may bool, err error) (forge.PermissionAnswer, error) {
+		if err != nil {
+			return forge.PermissionAnswer{}, err
+		}
+		if may {
+			return forge.PermissionAnswer{Permission: forge.PermissionRead}, nil
+		}
+		return forge.PermissionAnswer{Permission: forge.PermissionNone}, nil
+	}
+	settings, err := f.client.repository(ctx, repo)
+	if err != nil {
+		return answer(false, err)
+	}
+	if settings.public() {
+		return answer(f.exists(ctx, repo, account.ID))
+	}
+	if may, err := f.readsPrivate(ctx, repo, account); err != nil || !may {
+		return answer(false, err)
+	}
+	return answer(f.readsAllByTeam(ctx, repo, account))
+}
+
+// readsAllByTeam is about somebody who may read some part of repo. They read
+// all of it unless a team that gives only a part explains why they are a reader.
+func (f *Forge) readsAllByTeam(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	var teams []team
+	err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/teams", nil, nil, &teams)
+	// Only an organization's repository has teams.
+	if status(err) == http.StatusMethodNotAllowed {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, each := range teams {
+		if !each.readsAll() {
+			continue
+		}
+		if in, err := f.inTeam(ctx, each, account); in || err != nil && !hidden(err) {
+			return in, err
+		}
+	}
+	for _, each := range teams {
+		if each.readsAll() || each.readsNothing() {
+			continue
+		}
+		in, err := f.inTeam(ctx, each, account)
+		if hidden(err) {
+			return false, forge.Classify(forge.Permanent, fmt.Errorf("cannot tell who may read the code of %s without seeing who is in the team %s: add %s to that team on %s, and give its token the organization (read) scope", repo.Path(), each.Name, f.options.Handle, f.options.Host))
+		}
+		if in || err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 func (r repository) public() bool { return !r.Private && !r.Internal }
 
 func (f *Forge) public(ctx context.Context, repo forge.RepoRef) (bool, error) {

@@ -91,8 +91,9 @@ export enum ForgePermission {
   /**
    * FORGE_PERMISSION_NOT_NEEDED is for a method that only an admin may call. It
    * is also for a method that makes Jidoka do nothing on a forge and tells
-   * nothing of a repository. The last case is a method with ACCESS_FORGE. An
-   * admin named the repositories when they made the token.
+   * nothing of a repository. The last case is a method with ACCESS_FORGE. It
+   * asks the forge about the owner of the token itself, even when that owner is an
+   * admin.
    *
    * @generated from enum value: FORGE_PERMISSION_NOT_NEEDED = 1;
    */

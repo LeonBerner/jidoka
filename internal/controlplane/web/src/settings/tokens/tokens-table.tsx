@@ -8,7 +8,7 @@ import { dayLabel, regenerateConsequence, revokeConsequence, roleLabel, scopeLab
 import type { ReactNode } from "react";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { timestampISO } from "@/lib/timestamp";
-import type { Token } from "../../gen/jidoka/v1/tokens_pb";
+import { type Token, TokenRole } from "../../gen/jidoka/v1/tokens_pb";
 import { ConfirmRow } from "../confirm-row";
 import { Stamp } from "../stamp";
 import type { Confirm } from "../use-confirm";
@@ -41,7 +41,7 @@ function TokenName({ token, revoked = false }: { token: Token; revoked?: boolean
         <Badge title={about}>{role}</Badge>
         {scope && <Badge title={scope[1]}>{scope[0]}</Badge>}
       </span>
-      {token.forgeRead.length > 0 && <span className="text-xs break-words text-text-secondary">Reads {token.forgeRead.join(", ")}</span>}
+      {token.forgeRead.length > 0 && <span className="text-xs wrap-anywhere text-text-secondary">Reads {token.forgeRead.join(", ")} as {token.owner}</span>}
       <span className="text-xs text-text-secondary md:hidden">
         {revoked ? <>Revoked <Day value={token.revokedAt} /></> : token.lastUsedAt ? <>Last used <LastUsed value={token.lastUsedAt} /></> : "Never used"}
       </span>
@@ -68,9 +68,9 @@ function TokenRow({ token, busy, confirm, onRegenerate, onRevoke }: { token: Tok
       <TableCell className="whitespace-nowrap text-text-secondary max-md:hidden"><LastUsed value={token.lastUsedAt} /></TableCell>
       <TableCell className="py-2 text-right">
         <span className="inline-flex items-center justify-end gap-1">
-          <Button ref={confirm.trigger(regenerateKey)} variant="ghost" size="sm" disabled={locked} aria-label={`Regenerate ${token.name}`} onClick={() => confirm.ask(regenerateKey)}>
+          {token.role !== TokenRole.FORGE && <Button ref={confirm.trigger(regenerateKey)} variant="ghost" size="sm" disabled={locked} aria-label={`Regenerate ${token.name}`} onClick={() => confirm.ask(regenerateKey)}>
             <RefreshCw aria-hidden="true" /><span className="max-sm:sr-only">Regenerate</span>
-          </Button>
+          </Button>}
           <Button ref={confirm.trigger(revokeKey)} variant="ghost" size="sm" disabled={locked} aria-label={`Revoke ${token.name}`} onClick={() => confirm.ask(revokeKey)}>
             <Trash2 aria-hidden="true" /><span className="max-sm:sr-only">Revoke</span>
           </Button>

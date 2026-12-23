@@ -25,7 +25,7 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | Page | Use it to |
 | --- | --- |
 | [GitHub App](github-app.md) | Give each run a short-lived token for its own repository |
-| [GitHub access for other agents](other-agents.md) | Let a coding agent outside Jidoka read your repositories with the GitHub App |
+| [Repository access for other agents](other-agents.md) | Let a coding agent outside Jidoka read what its owner may read on GitHub and Forgejo |
 | [Forgejo](forgejo.md) | Work on repositories on a Forgejo server, such as Codeberg |
 | [GitHub Issues](github-issues.md) | Start a job when someone labels a GitHub issue |
 | [Linear](linear.md) | Start a job when someone hands a Linear issue to Jidoka |

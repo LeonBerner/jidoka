@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,11 @@ import (
 
 func (f *fixture) newForgeToken(t *testing.T, name string, read ...string) string {
 	t.Helper()
-	token, err := f.identity.CreateForgeToken(t.Context(), name, read, identity.Maker{})
+	boss, err := f.identity.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := f.identity.CreateForgeToken(t.Context(), name, read, boss.User.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +56,7 @@ func TestAForgeTokenGetsATokenThatOnlyReadsItsRepositories(t *testing.T) {
 	f.server.auditLog = newAuditLogger(&audit)
 	host := forgetest.New()
 	host.Steps.TokenLifetime = time.Hour
+	host.SetPermission("owner/repo", "1", forge.PermissionRead)
 	var scopes []forge.TokenScope
 	host.StepTokenFunc = func(_ context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error) {
 		scopes = append(scopes, scope)
@@ -94,6 +100,7 @@ func TestAForgeTokenGetsNothingWithoutAnAppOrAnAnswer(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
 	host := forgetest.New()
+	host.SetPermission("owner/repo", "1", forge.PermissionRead)
 	f.useForge(host)
 	token := f.newForgeToken(t, "helper", "owner/repo")
 	if _, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "GitHub App") {
@@ -110,6 +117,36 @@ func TestAForgeTokenGetsNothingWithoutAnAppOrAnAnswer(t *testing.T) {
 	}
 	if _, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("after the revoke: err = %v", err)
+	}
+}
+
+func TestAForgeTokenReadsOnlyWhatItsOwnerMayReadEvenForAnAdmin(t *testing.T) {
+	f := newFixture(t)
+	f.connect(t)
+	host := forgetest.New()
+	host.StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) { return "ghs_read", nil }
+	f.useForge(host)
+	token := f.newForgeToken(t, "helper", "owner/repo")
+	if minted, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "boss may not read") {
+		t.Errorf("an admin with no access on GitHub got %v, err = %v", minted, err)
+	}
+	host.SetPermission("owner/repo", "1", forge.PermissionRead)
+	if _, err := f.createReadToken(t, token, "owner/repo"); err != nil {
+		t.Errorf("with access: err = %v", err)
+	}
+	host.PermissionFunc = func(context.Context, forge.RepoRef, forge.Account) (forge.Permission, error) {
+		return "", forge.Classify(forge.Transient, errors.New("bad gateway"))
+	}
+	if _, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("no answer: err = %v", err)
+	}
+	_, err := f.tokenClient().RegenerateToken(t.Context(), withToken(connect.NewRequest(&jidokav1.RegenerateTokenRequest{Name: "helper"}), f.token))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("an admin regenerated the token: err = %v", err)
+	}
+	listed, err := f.tokenClient().ListTokens(t.Context(), withToken(connect.NewRequest(&jidokav1.ListTokensRequest{}), f.token))
+	if err != nil || !slices.ContainsFunc(listed.Msg.Tokens, func(each *jidokav1.Token) bool { return each.Name == "helper" && each.Owner == "boss" }) {
+		t.Errorf("tokens = %v, err = %v; want the owner of helper", listed, err)
 	}
 }
 
