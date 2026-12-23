@@ -9,15 +9,10 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
 	return jidokav1connect.NewIdentityServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
-func (f *fixture) tokenClient() jidokav1connect.TokenServiceClient {
-	return jidokav1connect.NewTokenServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
 func (f *fixture) setupClient() jidokav1connect.SetupServiceClient {
@@ -39,33 +34,6 @@ func (f *fixture) signIn(t *testing.T, token string) (*connect.Response[jidokav1
 		return nil, nil, err
 	}
 	return response, sessionCookieIn(response.Header()), nil
-}
-
-func (f *fixture) getSetup(t *testing.T, refresh bool) *jidokav1.Setup {
-	t.Helper()
-	response, err := f.setupClient().GetSetup(t.Context(), withToken(connect.NewRequest(&jidokav1.GetSetupRequest{Refresh: refresh}), f.token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return response.Msg.Setup
-}
-
-func (f *fixture) addProject(t *testing.T, repository string) (*jidokav1.Setup, error) {
-	t.Helper()
-	response, err := f.setupClient().AddProject(t.Context(), withToken(connect.NewRequest(&jidokav1.AddProjectRequest{Repository: repository}), f.token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Setup, nil
-}
-
-func (f *fixture) removeProject(t *testing.T, repository string) (*jidokav1.Setup, error) {
-	t.Helper()
-	response, err := f.setupClient().RemoveProject(t.Context(), withToken(connect.NewRequest(&jidokav1.RemoveProjectRequest{Repository: repository}), f.token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Setup, nil
 }
 
 func (f *fixture) githubSettings(t *testing.T, refresh bool) *jidokav1.GetGitHubSettingsResponse {
@@ -110,14 +78,6 @@ func (f *fixture) getLedger(t *testing.T, token string, request *jidokav1.GetLed
 		t.Fatal(err)
 	}
 	return response.Msg
-}
-
-func (f *fixture) listing(repositories []string, projects map[string]config.Project) {
-	f.server.mu.Lock()
-	defer f.server.mu.Unlock()
-	f.server.config.GitHub.Repositories = repositories
-	f.server.config.Projects = projects
-	f.server.intake.Update(f.server.config.Server.EffectiveDefaultPipeline(), repositories, f.server.factory.Pipeline)
 }
 
 const (
