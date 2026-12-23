@@ -166,7 +166,7 @@ func (g Guard) secrets(ctx context.Context) ([]string, error) {
 	var findings []string
 	seen := map[string]bool{}
 	for _, hunk := range addedHunks(patch.String()) {
-		for _, secret := range g.find(hunk.text) {
+		for _, secret := range findSecrets(hunk.text, g.Secrets) {
 			seen[secret.what+"\x00"+hunk.path] = true
 			findings = addFinding(findings, fmt.Sprintf("adds what looks like %s at %s", secret.what, hunk.at(secret.offset)))
 		}
@@ -179,7 +179,7 @@ func (g Guard) secrets(ctx context.Context) ([]string, error) {
 	}
 	for entry := range strings.SplitSeq(messages.String(), "\x00") {
 		commit, message, _ := strings.Cut(entry, "\n")
-		for _, secret := range g.find(message) {
+		for _, secret := range findSecrets(message, g.Secrets) {
 			findings = addFinding(findings, fmt.Sprintf("has what looks like %s in the message of commit %s", secret.what, shortSHA(commit)))
 		}
 	}
@@ -190,7 +190,7 @@ func (g Guard) secrets(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("look for secrets in the commits: %w", err)
 	}
 	for _, hunk := range addedHunks(commits.String()) {
-		for _, secret := range g.find(hunk.text) {
+		for _, secret := range findSecrets(hunk.text, g.Secrets) {
 			if !seen[secret.what+"\x00"+hunk.path] {
 				findings = addFinding(findings, fmt.Sprintf("adds what looks like %s at %s in commit %s", secret.what, hunk.at(secret.offset), shortSHA(hunk.commit)))
 			}
@@ -204,16 +204,16 @@ type foundSecret struct {
 	offset int
 }
 
-func (g Guard) find(text string) []foundSecret {
-	values := make([]string, len(g.Secrets))
-	for index, secret := range g.Secrets {
+func findSecrets(text string, secrets []Secret) []foundSecret {
+	values := make([]string, len(secrets))
+	for index, secret := range secrets {
 		values[index] = secret.Value
 	}
 	var found []foundSecret
 	for _, finding := range runnerv1.FindSecrets(text, values...) {
 		what := finding.Name
 		if what == "" {
-			what = "the value of " + g.Secrets[finding.Value].Name
+			what = "the value of " + secrets[finding.Value].Name
 		}
 		found = append(found, foundSecret{what, finding.Offset})
 	}

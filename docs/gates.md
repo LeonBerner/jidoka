@@ -98,6 +98,9 @@ any number of times. Each time starts its [budget](budgets.md) from zero, as a r
 
 - If the checkpoint is over `4 MiB`, or its git snapshot fails, the run fails at once. Jidoka does
   not pause a job that it cannot resume.
+- If a commit or a change not committed adds what looks like a secret, the run fails at the gate.
+  Its error says where the secret is. Jidoka does not look inside binary files. In the control
+  files, it replaces each secret with `***`.
 - Of the files in `$JIDOKA_DIR`, a checkpoint keeps only the
   [control files](step-reference.md#control-files), the `details` file and the files that triggers
   read. If the step in `send_back_to` reads another file, name that file in `details`.

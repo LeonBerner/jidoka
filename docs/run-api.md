@@ -516,6 +516,7 @@ job that ended.
 - **From a step.** With `fromStep`, the run carries on from that step of the latest run. It
   starts in the workspace that the run saved when it failed, and the failed run has
   `hasCheckpoint`. The step must come after `checkout`, and not after the step that failed.
+  A run saves no checkpoint when its change is over 4 MiB or adds what looks like a secret.
 - **With a held push.** A job whose push the [push guard](push-guard.md) held has a
   `heldPush`, with the `step` and its `findings`. Send that step as `fromStep` and set
   `allowHeldPush`. The run then pushes the change, and the job records who allowed it.
