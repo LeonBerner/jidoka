@@ -3,7 +3,6 @@ package controlplane
 import (
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -14,26 +13,6 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
-
-func (of *oauthFixture) createUserWithSession(t *testing.T, ghID int64, login, email, role string) (identity.User, *http.Cookie) {
-	t.Helper()
-	_, secret, err := of.identity.CreateInvite(t.Context(), role, identity.GitHubAccount{ID: strconv.FormatInt(ghID, 10), Login: login}, "", "cli")
-	if err != nil {
-		t.Fatal(err)
-	}
-	of.gh.setIdentity(ghID, login, strings.ToUpper(login[:1])+login[1:], "https://avatars.githubusercontent.com/u/1", []map[string]any{
-		{"email": email, "primary": true, "verified": true},
-	})
-	resp, cookie := of.doOAuthLogin(t, "/", of.prepareInvite(t, secret))
-	if resp.StatusCode != http.StatusFound || cookie == nil {
-		t.Fatalf("login for %s failed: status=%d loc=%q", login, resp.StatusCode, resp.Header.Get("Location"))
-	}
-	user, err := of.identity.FindUserByIDOrLogin(t.Context(), login)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return user, cookie
-}
 
 func (of *oauthFixture) call(t *testing.T, method, path, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()

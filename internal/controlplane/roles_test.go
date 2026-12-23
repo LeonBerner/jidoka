@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"context"
@@ -8,101 +8,90 @@ import (
 
 	"connectrpc.com/connect"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func (f *fixture) newToken(t *testing.T, name, role string) string {
-	t.Helper()
-	token, err := f.identity.CreateToken(t.Context(), name, role)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return token
-}
-
-func (f *fixture) newScopedToken(t *testing.T, name, scope string) string {
-	t.Helper()
-	token, err := f.identity.CreateScopedToken(t.Context(), name, identity.RoleOperator, scope, identity.Maker{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return token
-}
-
 func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
-	f := newFixture(t)
-	operator := f.newToken(t, "alice", identity.RoleOperator)
-	runner := f.newToken(t, "runner-2", identity.RoleRunner)
+	const signIn = "/api/jidoka.v1.IdentityService/SignIn"
+	p := planetest.Start(t, planetest.Options{})
+	runner := p.NewRunner(t, "runner-2").Token
+	old, err := p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range []struct {
-		name, method, path, token string
-		body                      any
-		want                      int
+		name, path string
+		by         *planetest.Client
+		body       any
+		want       int
 	}{
-		{"operator asks for a run", http.MethodPost, exchangePath, operator, runnerv1.ExchangeRequest{}, http.StatusForbidden},
-		{"runner asks for a run", http.MethodPost, exchangePath, runner, runnerv1.ExchangeRequest{}, http.StatusOK},
-		{"runner signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": runner}, http.StatusForbidden},
-		{"read token signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": f.newScopedToken(t, "watcher", identity.ScopeRead)}, http.StatusForbidden},
-		{"run token signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": f.newScopedToken(t, "grokbot", identity.ScopeRun)}, http.StatusForbidden},
-		{"operator signs in", http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", "", map[string]string{"token": operator}, http.StatusOK},
-		{"old token asks for a run", http.MethodPost, exchangePath, f.token, runnerv1.ExchangeRequest{}, http.StatusOK},
+		{"operator asks for a run", planetest.ExchangePath, p.Operator, runnerv1.ExchangeRequest{}, http.StatusForbidden},
+		{"runner asks for a run", planetest.ExchangePath, p.WithToken(runner), runnerv1.ExchangeRequest{}, http.StatusOK},
+		{"runner signs in", signIn, p.Anyone(), map[string]string{"token": runner}, http.StatusForbidden},
+		{"read token signs in", signIn, p.Anyone(), map[string]string{"token": p.HostToken(t, "watcher", identity.ScopeRead).Token}, http.StatusForbidden},
+		{"run token signs in", signIn, p.Anyone(), map[string]string{"token": p.HostToken(t, "grokbot", identity.ScopeRun).Token}, http.StatusForbidden},
+		{"operator signs in", signIn, p.Anyone(), map[string]string{"token": p.Operator.Token}, http.StatusOK},
+		{"old token asks for a run", planetest.ExchangePath, p.WithToken(old), runnerv1.ExchangeRequest{}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			response := f.call(t, test.method, test.path, test.token, test.body)
-			if response.Code != test.want {
-				t.Fatalf("status = %d, want %d: %s", response.Code, test.want, response.Body)
+			if answer := test.by.Post(t, test.path, test.body); answer.Status != test.want {
+				t.Fatalf("status = %d, want %d: %s", answer.Status, test.want, answer.Body)
 			}
 		})
 	}
 }
 
 func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	other := f.newToken(t, "runner-2", identity.RoleRunner)
-	if !f.heartbeat(t, other, run.RunID) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	other := p.NewRunner(t, "runner-2")
+	if !other.Heartbeat(t, run) {
 		t.Fatal("a heartbeat by another runner was not answered with a cancel")
 	}
 	for name, ack := range map[string]runnerv1.Ack{
-		"events":     f.sendEvents(t, other, run.RunID),
-		"completion": f.complete(t, other, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "forged"}),
+		"events":     other.SendEvents(t, run),
+		"completion": other.Report(t, run, runnerv1.Completion{State: string(runs.Failed), Error: "forged"}),
 	} {
 		if ack.Error == "" || ack.Retry || !strings.Contains(ack.Error, "another runner") {
 			t.Fatalf("%s by another runner = %+v", name, ack)
 		}
 	}
-	got, err := f.runs.Get(t.Context(), run.RunID)
-	if err != nil || got.Status != runs.Running {
-		t.Fatalf("run = %+v, err = %v", got, err)
+	output, err := outputOf(t, p, &jidokav1.GetRunOutputRequest{RunId: run})
+	if err != nil || output.RunState != jidokav1.RunState_RUN_STATE_RUNNING {
+		t.Fatalf("run = %v, err = %v", output, err)
 	}
-	if f.heartbeat(t, f.token, run.RunID) {
+	if runner.Heartbeat(t, run) {
 		t.Fatal("the heartbeat of its own runner was answered with a cancel")
 	}
 }
 
-func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	if _, err := f.refreshToken(t, f.token, run.RunID); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("without an app: err = %v", err)
+func TestARunnerGetsNoFreshGitHubTokenWithoutAnApp(t *testing.T) {
+	runner, run := startsARun(t, planetest.Start(t, planetest.Options{}))
+	if _, err := runner.RefreshToken(t, run); planetest.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("err = %v, want NOT_FOUND", err)
 	}
-	app := forgetest.New()
-	app.StepTokenFunc = func(_ context.Context, repository forge.RepoRef, _ forge.TokenScope) (string, error) {
+}
+
+func TestARunnerGetsAFreshGitHubTokenForItsOwnRun(t *testing.T) {
+	github := homeOnForge(planetest.Repository)
+	github.StepTokenFunc = func(_ context.Context, repository forge.RepoRef, _ forge.TokenScope) (string, error) {
 		return "fresh-for-" + repository.String(), nil
 	}
-	f.server.engine.Forges = app.Forges()
-	if token, err := f.refreshToken(t, f.token, run.RunID); err != nil || token != "fresh-for-owner/repo" {
+	p := planetest.Start(t, planetest.Options{Forges: github.Forges()})
+	runner, run := startsARun(t, p)
+	if token, err := runner.RefreshToken(t, run); err != nil || token != "fresh-for-owner/repo" {
 		t.Fatalf("token = %q, err = %v", token, err)
 	}
-	other := f.newToken(t, "runner-2", identity.RoleRunner)
-	if _, err := f.refreshToken(t, other, run.RunID); codeOf(err) != connect.CodePermissionDenied {
+	if _, err := p.NewRunner(t, "runner-2").RefreshToken(t, run); planetest.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("another runner: err = %v", err)
 	}
-	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "done"})
-	if _, err := f.refreshToken(t, f.token, run.RunID); codeOf(err) != connect.CodeFailedPrecondition {
+	runner.Complete(t, run, broken)
+	if _, err := runner.RefreshToken(t, run); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("after the run ended: err = %v", err)
 	}
 }
