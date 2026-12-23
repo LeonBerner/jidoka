@@ -64,6 +64,62 @@ func TestCheckDocsTests(t *testing.T) {
 	}
 }
 
+var notOnPostgresInCI = map[string]string{
+	"internal/archtest":      "only the sample files of a test open PostgreSQL",
+	"internal/lessons/store": "#679 removes the package",
+	"internal/scores/store":  "#678 removes the package",
+}
+
+func TestCIRunsEveryPostgresTestOnPostgres(t *testing.T) {
+	workflow, err := os.ReadFile("../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	problems, err := checkPostgresTests(trackedFiles(t), workflow, notOnPostgresInCI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range problems {
+		t.Error(problem)
+	}
+}
+
+func TestCheckPostgresTests(t *testing.T) {
+	opens := []byte("db := databasetest.Open(t)")
+	files := map[string][]byte{
+		"internal/a/a_test.go":       opens,
+		"internal/a/store/s_test.go": opens,
+		"internal/b/b_test.go":       opens,
+		"internal/b/store/s_test.go": []byte("databasetest.PostgresDSN(t, url)"),
+		"internal/c/c_test.go":       []byte("databasetest.OpenSQLite(t)"),
+		"internal/d/d_test.go":       []byte("databasetest.RequirePostgres(t)"),
+		"internal/e/e_test.go":       opens,
+		"internal/ab/ab_test.go":     opens,
+	}
+	workflow := []byte(`jobs:
+  linux:
+    steps:
+      - run: go test ./internal/d
+  postgres:
+    steps:
+      - env:
+          TEST_POSTGRES_URL: postgres://localhost/test
+        run: go test -race ./internal/a/... ./internal/b
+`)
+	problems, err := checkPostgresTests(files, workflow, map[string]string{"internal/e": "goes away"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packages []string
+	for _, problem := range problems {
+		name, _, _ := strings.Cut(problem, " ")
+		packages = append(packages, name)
+	}
+	if want := []string{"internal/ab", "internal/b/store", "internal/d"}; !slices.Equal(packages, want) {
+		t.Errorf("packages = %q, want %q", packages, want)
+	}
+}
+
 func lines(n int) []byte { return []byte(strings.Repeat("x\n", n)) }
 
 func TestCheckFileSizes(t *testing.T) {

@@ -13,6 +13,9 @@ The repository's guardrails, as tests.
 - The docs tests rule in `guardrails.go`. Every package whose tests read a doc is in
   [scripts/docs-tests.txt](../../scripts/docs-tests.txt). CI runs only that list for a pull
   request that changes only docs.
+- The PostgreSQL tests rule in `guardrails.go`. The PostgreSQL job in
+  [ci.yml](../../.github/workflows/ci.yml) runs every package whose tests open PostgreSQL through
+  `databasetest`, except those in `notOnPostgresInCI`.
 - The skills rule in `skills.go`: nothing under `skills/` mentions `JIDOKA_` or `factory/`. The
   rest of what a skill needs, `factory.CheckSkills` checks, as every factory does when it loads.
 - The formal checks rule in `verify.go`. Every folder under `.jidoka/verify/` is a check, and

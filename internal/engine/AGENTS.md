@@ -357,8 +357,7 @@ events.
 
 ## Tests
 
-- `go test ./internal/engine` is a contract test. It runs on SQLite, or on PostgreSQL with
-  `TEST_POSTGRES_URL` set.
+- `go test ./internal/engine` is a contract test on SQLite.
 - Most tests take a job's steps by calling `Advance`.
 - `durable_test.go` and `durable_trigger_test.go` test the workflows themselves, with DBOS, a
-  leader and its handover.
+  leader and its handover. With `TEST_POSTGRES_URL` set, these tests run on PostgreSQL.
