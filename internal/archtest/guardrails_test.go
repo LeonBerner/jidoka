@@ -70,10 +70,66 @@ func TestNoDocHasTheNameOfAnInstructionFile(t *testing.T) {
 	}
 }
 
+var notOnPostgresInCI = map[string]string{
+	"internal/archtest":      "only the sample files of a test open PostgreSQL",
+	"internal/lessons/store": "#735 removes the package",
+	"internal/scores/store":  "#734 removes the package",
+}
+
+func TestCIRunsEveryPostgresTestOnPostgres(t *testing.T) {
+	workflow, err := os.ReadFile("../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	problems, err := checkPostgresTests(trackedFiles(t), workflow, notOnPostgresInCI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range problems {
+		t.Error(problem)
+	}
+}
+
 func TestCheckDocNames(t *testing.T) {
 	problems := checkDocNames(map[string][]byte{"docs/agents.md": nil, "docs/Claude.md": nil, "AGENTS.md": nil, "site/AGENTS.md": nil, "docs/agents-and-skills.md": nil})
 	if len(problems) != 2 || !strings.HasPrefix(problems[0], "docs/Claude.md is named") || !strings.HasPrefix(problems[1], "docs/agents.md is named") {
 		t.Errorf("problems = %q, want one for docs/Claude.md and one for docs/agents.md", problems)
+	}
+}
+
+func TestCheckPostgresTests(t *testing.T) {
+	opens := []byte("db := databasetest.Open(t)")
+	files := map[string][]byte{
+		"internal/a/a_test.go":       opens,
+		"internal/a/store/s_test.go": opens,
+		"internal/b/b_test.go":       opens,
+		"internal/b/store/s_test.go": []byte("databasetest.PostgresDSN(t, url)"),
+		"internal/c/c_test.go":       []byte("databasetest.OpenSQLite(t)"),
+		"internal/d/d_test.go":       []byte("databasetest.RequirePostgres(t)"),
+		"internal/e/e_test.go":       opens,
+		"internal/ab/ab_test.go":     opens,
+	}
+	workflow := []byte(`jobs:
+  linux:
+    steps:
+      - run: go test ./internal/d
+  postgres:
+    steps:
+      - env:
+          TEST_POSTGRES_URL: postgres://localhost/test
+        run: go test -race ./internal/a/... ./internal/b
+`)
+	problems, err := checkPostgresTests(files, workflow, map[string]string{"internal/e": "goes away"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packages []string
+	for _, problem := range problems {
+		name, _, _ := strings.Cut(problem, " ")
+		packages = append(packages, name)
+	}
+	if want := []string{"internal/ab", "internal/b/store", "internal/d"}; !slices.Equal(packages, want) {
+		t.Errorf("packages = %q, want %q", packages, want)
 	}
 }
 

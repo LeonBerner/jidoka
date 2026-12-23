@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // maxLines is the most lines a Go file someone writes by hand may have. A larger
@@ -202,6 +204,56 @@ func skipped(file string) bool {
 		}
 	}
 	return false
+}
+
+var opensPostgres = regexp.MustCompile(`\bdatabasetest\.(Open|RequirePostgres|PostgresDSN)\(`)
+
+// checkPostgresTests reports each package whose tests can run on PostgreSQL, but which no
+// step of the workflow with TEST_POSTGRES_URL runs. skip gives the reason for a package that
+// stays out.
+func checkPostgresTests(files map[string][]byte, workflow []byte, skip map[string]string) ([]string, error) {
+	var ci struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				Env map[string]string `yaml:"env"`
+				Run string            `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(workflow, &ci); err != nil {
+		return nil, err
+	}
+	var patterns []string
+	for _, job := range ci.Jobs {
+		for _, step := range job.Steps {
+			if step.Env["TEST_POSTGRES_URL"] == "" {
+				continue
+			}
+			for _, word := range strings.Fields(step.Run) {
+				if pattern, ok := strings.CutPrefix(word, "./"); ok {
+					patterns = append(patterns, pattern)
+				}
+			}
+		}
+	}
+	runs := func(pkg string) bool {
+		return slices.ContainsFunc(patterns, func(pattern string) bool {
+			folder, below := strings.CutSuffix(pattern, "/...")
+			return pkg == folder || below && strings.HasPrefix(pkg, folder+"/")
+		})
+	}
+	missing := map[string]bool{}
+	for name, content := range files {
+		pkg := path.Dir(name)
+		if strings.HasSuffix(name, "_test.go") && !skipped(name) && opensPostgres.Match(content) && skip[pkg] == "" && !runs(pkg) {
+			missing[pkg] = true
+		}
+	}
+	var problems []string
+	for _, pkg := range sortedKeys(missing) {
+		problems = append(problems, fmt.Sprintf("%s has tests for PostgreSQL that CI never runs there; add it to the PostgreSQL job in .github/workflows/ci.yml", pkg))
+	}
+	return problems, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {
