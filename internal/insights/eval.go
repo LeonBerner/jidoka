@@ -9,7 +9,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const listedEvals = 20
@@ -147,7 +146,7 @@ func (in *Insights) evalJobs(ctx context.Context, ids []string) (map[string]Eval
 	did := make(map[string]EvalJob, len(ids))
 	for _, id := range ids {
 		turn := turns[id]
-		job := EvalJob{JobID: id, State: states[id], MergeGateAllows: ship.Gate{Decision: turn.MergeGate.Decision, Risk: turn.MergeGate.Risk}.Allows()}
+		job := EvalJob{JobID: id, State: states[id], MergeGateAllows: runnerv1.MergeGateAllows(turn.MergeGate.Decision, turn.MergeGate.Risk)}
 		var runTime time.Duration
 		var cost float64
 		started, costed := false, false

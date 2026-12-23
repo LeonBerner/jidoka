@@ -113,6 +113,21 @@ func TestAJobCountsEveryVerdictAPersonAnswered(t *testing.T) {
 	}
 }
 
+func TestAVerdictThatHoldsTheMergeCountsAsHeld(t *testing.T) {
+	for _, verdict := range []MergeGate{
+		{Decision: "approve", Risk: "medium"},
+		{Decision: "Approve", Risk: "low"},
+		{Decision: "approve", Risk: "LOW"},
+		{Decision: "approve", Risk: " low"},
+	} {
+		job := judged(t, Job{State: Working, UpdatedAt: t0}, verdict)
+		job, _ = decide(t, job, merged(new(0))(job), now)
+		if want := (Agreement{TooStrict: 1}); job.Agreement != want {
+			t.Errorf("verdict %+v: agreement = %+v, want %+v", verdict, job.Agreement, want)
+		}
+	}
+}
+
 func TestAVerdictOutlivesACancel(t *testing.T) {
 	job := judged(t, Job{State: Working, UpdatedAt: t0}, holds)
 	job, _ = decide(t, job, Cancel{By: "ana"}, now)

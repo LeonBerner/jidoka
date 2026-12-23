@@ -1,6 +1,7 @@
 package insights
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -66,5 +67,30 @@ func TestStatsCountHowOftenPeopleAgreedWithTheMergeGate(t *testing.T) {
 		if stats.MergeGate.Agreement != all {
 			t.Errorf("over %d days all of it = %+v, want %+v", test.days, stats.MergeGate.Agreement, all)
 		}
+	}
+}
+
+func TestStatsCountAVerdictThatHoldsTheMergeAsHeld(t *testing.T) {
+	store := openStore(t)
+	opened := time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
+	store.SetClock(func() time.Time { return opened })
+	for i, verdict := range []jobs.MergeGate{
+		{Decision: "approve", Risk: "low"},
+		{Decision: "Approve", Risk: "low"},
+		{Decision: "approve", Risk: "LOW"},
+	} {
+		key := fmt.Sprintf("verdict-%d", i)
+		job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", SourceKey: key, Repo: "owner/api", Title: key, Body: key, Agent: "default", CreatedBy: "ana"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		runTo(t, store, job, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7 + i, PROpenedAt: &opened, MergeGate: &verdict})
+	}
+	stats, err := store.insights.Stats(t.Context(), 7, "", jobs.EveryRepo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (StatsMergeGate{Evaluated: 3, Approved: 1, HeldPolicy: 2, LowRisk: 2}); stats.MergeGate != want {
+		t.Fatalf("merge gate = %+v, want %+v", stats.MergeGate, want)
 	}
 }

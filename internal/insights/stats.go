@@ -8,10 +8,12 @@ import (
 	"strings"
 	"time"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type JobCounts struct {
@@ -592,24 +594,22 @@ func (b *builder) countMergeGate() {
 			b.stats.MergeGate.add(job.Agreement)
 			b.group(b.repos, job.Repo).add(job.Agreement)
 		}
-		decision := strings.ToLower(strings.TrimSpace(job.MergeGate.Decision))
-		if decision == "" {
+		if job.MergeGate.Decision == "" {
 			continue
 		}
-		risk := strings.ToLower(strings.TrimSpace(job.MergeGate.Risk))
 		reason := strings.TrimSpace(job.MergeGate.Reason)
 
 		mg := &b.stats.MergeGate
 		mg.Evaluated++
-		switch risk {
-		case "low":
+		switch job.MergeGate.Risk {
+		case ship.RiskLow:
 			mg.LowRisk++
-		case "medium":
+		case ship.RiskMedium:
 			mg.MediumRisk++
-		case "high":
+		case ship.RiskHigh:
 			mg.HighRisk++
 		}
-		if decision == "approve" && risk == "low" {
+		if runnerv1.MergeGateAllows(job.MergeGate.Decision, job.MergeGate.Risk) {
 			mg.Approved++
 			if job.MergedBy == jobs.MergedByJidoka && job.HumanReviews == 0 && job.FirstReviewAt == nil {
 				mg.AutoMerged++

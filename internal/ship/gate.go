@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
@@ -22,12 +23,12 @@ const (
 )
 
 const (
-	GateApprove     = "approve"
+	GateApprove     = runnerv1.MergeGateApprove
 	GateHumanReview = "human_review"
 )
 
 const (
-	RiskLow    = "low"
+	RiskLow    = runnerv1.MergeGateLowRisk
 	RiskMedium = "medium"
 	RiskHigh   = "high"
 )
@@ -87,9 +88,7 @@ func ReadGate(control string) (Gate, error) {
 	return gate, nil
 }
 
-// Allows reports whether the gate lets Jidoka merge on its own. Only an
-// explicit "approve" with "low" risk does.
-func (g Gate) Allows() bool { return g.Decision == GateApprove && g.Risk == RiskLow }
+func (g Gate) Allows() bool { return runnerv1.MergeGateAllows(g.Decision, g.Risk) }
 
 // gateBlocker says why the merge gate stops an automatic merge, or "" when it
 // allows one.
@@ -124,7 +123,7 @@ func FormatGateComment(gate Gate, head string, willAutoMerge bool, hold string) 
 	} else if willAutoMerge {
 		heading = gateHeadingAutoMerge
 		nextStep = "Will auto-merge automatically once CI checks pass."
-	} else if gate.Decision == GateApprove && gate.Risk == RiskLow {
+	} else if gate.Allows() {
 		heading = gateHeadingApprovedOpen
 		if hold != "" {
 			nextStep = "Left open: " + strings.TrimRight(hold, ". ") + "."
@@ -205,7 +204,7 @@ func GateLabel(gate Gate, willAutoMerge bool, autoMergeEnabled bool) (name, colo
 		return "merge-gate:tripwire", "b60205", "Held by deterministic merge-gate tripwire"
 	case willAutoMerge:
 		return "merge-gate:auto-merge", "0e8a16", "Approved by merge gate for auto-merge"
-	case !autoMergeEnabled && gate.Decision == GateApprove && gate.Risk == RiskLow:
+	case !autoMergeEnabled && gate.Allows():
 		return "merge-gate:observe", "1d76db", "Approved by merge gate in observe mode"
 	default:
 		return "merge-gate:human-review", "d93f0b", "Held by merge gate for human review"

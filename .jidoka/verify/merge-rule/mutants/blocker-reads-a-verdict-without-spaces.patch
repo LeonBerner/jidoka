@@ -1,0 +1,15 @@
+Breaks: MergeGateAllows ignores the spaces around a word, so Blocker and NewWatch leave a hand-off unheld whose verdict no merge gate step can write.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/api/runner/v1/merge.go b/api/runner/v1/merge.go
+--- a/api/runner/v1/merge.go
++++ b/api/runner/v1/merge.go
+@@ -32,7 +32,7 @@
+ // MergeGateAllows reports whether a merge gate's verdict lets Jidoka merge without a person. Only
+ // these exact words do, so a verdict in any other spelling holds the pull request.
+ func MergeGateAllows(decision, risk string) bool {
+-	return decision == MergeGateApprove && risk == MergeGateLowRisk
++	return strings.TrimSpace(decision) == MergeGateApprove && strings.TrimSpace(risk) == MergeGateLowRisk
+ }
+ 
+ var envAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
