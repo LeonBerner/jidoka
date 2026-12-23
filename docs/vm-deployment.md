@@ -27,13 +27,15 @@ run the script. `jidoka init` keeps files that exist.
 To run code from `main` that is not in a release yet, build Jidoka on the VM. These commands do
 not turn on the [sandbox](#the-sandbox-on-a-vm), which the script turns on.
 
-1. As root, with Go installed, run:
+1. As root, with Go and Node.js installed at the versions in
+   [`.tool-versions`](../.tool-versions), run:
 
    ```sh
    apt-get install -y ca-certificates curl git gh
    git clone https://github.com/LeonBerner/jidoka.git /usr/local/src/jidoka
    cd /usr/local/src/jidoka
-   go build -o /usr/local/bin/jidoka ./cmd/jidoka
+   (cd internal/controlplane/web && npm ci && npm run build)
+   go build -tags webapp -o /usr/local/bin/jidoka ./cmd/jidoka
    useradd --create-home --shell /bin/bash jidoka
    useradd --create-home --shell /bin/bash jidoka-runner
    chmod 0700 /home/jidoka /home/jidoka-runner
@@ -224,7 +226,9 @@ sign in to the web app and use the API.
 1. Pull, build and restart both services:
 
    ```sh
-   cd /usr/local/src/jidoka && git pull --ff-only && go build -o /usr/local/bin/jidoka ./cmd/jidoka
+   cd /usr/local/src/jidoka && git pull --ff-only
+   (cd internal/controlplane/web && npm ci && npm run build)
+   go build -tags webapp -o /usr/local/bin/jidoka ./cmd/jidoka
    systemctl restart jidoka-control-plane jidoka-runner
    ```
 

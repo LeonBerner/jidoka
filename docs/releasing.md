@@ -83,6 +83,12 @@ When the owner merges the release PR, the `Release` workflow tags the merge comm
 draft GitHub release. It uploads the binaries and pushes the container images. Only then does it
 publish the release.
 
+### The web app
+
+`scripts/release.sh` builds the web app and embeds it with the build tag `webapp`. The build fails when
+the web app is missing. `scripts/verify-release.sh` checks the tag in each archive. It also starts the
+binary for its own platform, and checks that the binary serves the web app.
+
 ### Signatures
 
 The `Release` workflow signs each release's `checksums.txt` into `checksums.txt.sig`. It uses the

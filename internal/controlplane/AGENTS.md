@@ -14,7 +14,7 @@ agents and runners all reach Jidoka through it.
   - GitHub OAuth, live reload and audit logs
   - the leader that runs the background loops.
 - `internal/controlplane/web` is the React app in TypeScript. It owns its generated client in
-  `src/gen`, and the built `dist/`, which Go embeds.
+  `src/gen`, and the built `dist/`.
 
 ## Invariants
 
@@ -285,8 +285,13 @@ agents and runners all reach Jidoka through it.
   state is an icon and a word.
 - `src/design-tokens.test.ts` holds the colours to WCAG AA. It also holds every source file to the
   tokens: no colour literal, raw length or inline style.
-- The repository holds the built `web/dist`, because Go embeds it. After a web change, run
-  `npm run build` and commit the output. CI fails when `web/dist` is stale.
+- Only a build with `-tags webapp` embeds `web/dist` (`webapp.go`), and it fails when `web/dist` has
+  no `index.html`. Any other build embeds `web/placeholder`, so Go code builds and passes its tests
+  without Node.js.
+- Each command that builds a binary for people has the tag (`scripts/test_check_web_app.py`).
+  `scripts/verify-release.sh` refuses a release archive without it.
+- The repository holds the built `web/dist` too. After a web change, run `npm run build` and commit
+  the output. CI fails when `web/dist` is stale.
 
 ## Tests
 

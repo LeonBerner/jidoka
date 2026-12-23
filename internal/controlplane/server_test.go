@@ -167,7 +167,11 @@ func TestNewRejectsMissingHandleAndUnknownDefaultPipeline(t *testing.T) {
 func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 	f := newFixture(t)
 	response := f.call(t, http.MethodGet, "/", "", nil)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `<div id="root">`) {
+	page, err := webAssets.ReadFile(webRoot + "/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusOK || response.Body.String() != string(page) {
 		t.Fatalf("status = %d: %s", response.Code, response.Body)
 	}
 	if !strings.Contains(response.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") || response.Header().Get("X-Content-Type-Options") != "nosniff" {

@@ -16,6 +16,9 @@ if find "$output_dir" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
   exit 1
 fi
 
+# The webapp tag embeds the web app, and the build fails without it.
+(cd internal/controlplane/web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+
 build_dir=$(mktemp -d)
 trap 'rm -rf "$build_dir"' EXIT
 
@@ -36,7 +39,7 @@ for target in "${targets[@]}"; do
 
   mkdir -p "$target_dir"
   CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
-    go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$version" \
+    go build -tags webapp -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$version" \
     -o "$target_dir/jidoka" ./cmd/jidoka
   cp LICENSE README.md "$target_dir/"
   chmod 0644 "$target_dir/LICENSE" "$target_dir/README.md"

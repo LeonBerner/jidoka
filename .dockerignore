@@ -1,5 +1,5 @@
 # Exclude VCS, local secrets, runtime state, build outputs, and JS dependencies
-# from Docker build contexts. Tracked internal/controlplane/web/dist stays included.
+# from Docker build contexts.
 .git
 .github
 .env
@@ -7,6 +7,7 @@
 .jidoka
 bin
 dist
+internal/controlplane/web/dist
 dist-repeat
 target
 *.db
