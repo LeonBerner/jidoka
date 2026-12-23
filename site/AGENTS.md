@@ -23,10 +23,10 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `policy.js`: an Astro integration that puts the Content Security Policy first in each page.
 - `src/assets/screenshots/`: the pictures of the web app. `npm run e2e:update` in
   `internal/controlplane/web` writes them from sample data, so do not edit them by hand
-  ([how](../docs/development.md#update-the-pictures-of-the-site)).
+  ([how](../docs/public-site.md#update-the-pictures-of-the-site)).
 - `src/assets/video/`: the video of one job, its poster pictures and its captions. `npm run e2e:video`
   in `internal/controlplane/web` records it from sample data
-  ([how](../docs/development.md#record-the-video-of-the-site)).
+  ([how](../docs/public-site.md#record-the-video-of-the-site)).
 - `checks/`: the rules of a static site and the link check, as an Astro integration. `rules.js`
   checks the built files and knows nothing of Astro. `integration.js` runs it at the end of each
   build, and a broken rule fails the build. `sloplint.js` runs sloplint over the built pages.

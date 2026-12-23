@@ -68,43 +68,6 @@ Never point experiments at live state.
 
    The dev container forwards port 7331 for `just local`.
 
-## Change the public site
-
-[`site/`](../site) holds the public site, which is static files
-([ADR 0030](adr/0030-the-public-site-is-static-files.md)). Its [guide](../site/AGENTS.md) lists what
-a page must keep.
-
-1. Serve the site, and open the address that Astro prints:
-
-   ```sh
-   just site
-   ```
-
-2. Change a page in `site/src/`, or a guide in `docs/`. The browser shows the change.
-3. Build the site and check it:
-
-   ```sh
-   just site-build
-   ```
-
-   The build fails on a broken link and on a broken rule for a static site. For a broken link in a
-   guide, it names the file and the line.
-4. Run sloplint over the built pages. It needs Chrome. Set `CHROME_PATH` if Chrome is not in its
-   usual place:
-
-   ```sh
-   just site-sloplint
-   ```
-
-   [Public site](design-system.md#sloplint-on-the-site) in the design system says what fails.
-5. Check the Lighthouse scores of the landing page. This also needs Chrome:
-
-   ```sh
-   just site-lighthouse
-   ```
-
-   Each score must be at least 95, and the first load must be under 500 KB.
-
 ## Change the API
 
 `api/jidoka/v1/*.proto` defines the public API ([ADR 0003](adr/0003-api-contract.md)).
@@ -222,34 +185,6 @@ fixtures on port 4173. `E2E_SCENARIO=empty` picks another scenario.
 Do not edit `docs/screenshots/readonly-ui/` or `site/src/assets/screenshots/` by hand.
 `npm run e2e:update` writes both.
 
-### Update the pictures of the site
-
-The public site shows parts of the web app at a device scale of 2, in light and dark. The pictures
-are in `site/src/assets/screenshots/`.
-
-1. To add a picture or change a crop, edit `sitePictures` in `e2e/screens.spec.js`.
-2. Run `npm run e2e:update` (or `just e2e-update`). It writes the pictures with the baselines.
-3. Look at each picture at 640 pixels wide. If you cannot read its text, crop it to a smaller part.
-
-CI takes the pictures too, but it does not compare them with the committed files. The baselines
-already find a changed screen.
-
-### Record the video of the site
-
-The landing page has a video of one job, in light and dark. It shows the real web app with sample
-data, and its clock runs fast so that the waits are short. The files are in `site/src/assets/video/`.
-
-1. Install `ffmpeg` with `libx264`. If it is not on your `PATH`, set `FFMPEG` to its path.
-2. In `internal/controlplane/web`, run `npm ci`, then `npx playwright install chromium`.
-3. To change what happens to the job, edit `e2e/video/story.js`. To change the order or the length of
-   the scenes, edit `play` in `e2e/video/record.js`.
-4. To change a caption, edit `site/src/assets/video/captions.json`. The page shows the same text.
-5. Run `npm run e2e:video`. It writes both videos and their poster pictures.
-6. Watch both videos to the end. Each must be 30 seconds or less, and under 5 MB.
-
-CI does not record the video. Record it again after a change to the Jobs page or the job page that a
-visitor would see.
-
 ### Read a failed diff in CI
 
 1. Download the `web-e2e-results` artifact of the failed run.
@@ -346,7 +281,7 @@ because a test of the web app reads it. Docs are the root Markdown files, `docs/
 `Docs checks`. `Docs checks` runs the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt),
 whose tests read the docs.
 
-`Site checks` builds the [public site](#change-the-public-site) and checks it. It then runs sloplint
+`Site checks` builds the [public site](public-site.md) and checks it. It then runs sloplint
 over the pages, and Lighthouse over the landing page. It runs when a pull request changes `site/`, a
 guide or another file that the site reads, such as `docs/design-system/tokens.css`.
 
@@ -470,8 +405,8 @@ checks three things:
 The sloplint baseline holds the failures that the UI had when the gate arrived, so the baseline can
 only shrink. If you fix a failure, the gate asks you to drop it. `npm run e2e:update` rewrites every
 screenshot baseline and copies the README screenshots into `docs/screenshots/readonly-ui/`. It writes
-the [pictures of the site](#update-the-pictures-of-the-site), and drops fixed entries from the
-sloplint baseline.
+the [pictures of the site](public-site.md#update-the-pictures-of-the-site), and drops fixed entries
+from the sloplint baseline.
 
 The baselines are Linux Chromium renders, because fonts render differently on each platform. On
 macOS and Windows the gate runs itself in the pinned Playwright Docker image
