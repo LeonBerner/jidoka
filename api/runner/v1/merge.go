@@ -24,6 +24,17 @@ type MergePolicy struct {
 	Observe bool
 }
 
+const (
+	MergeGateApprove = "approve"
+	MergeGateLowRisk = "low"
+)
+
+// MergeGateAllows reports whether a merge gate's verdict lets Jidoka merge without a person. Only
+// these exact words do, so a verdict in any other spelling holds the pull request.
+func MergeGateAllows(decision, risk string) bool {
+	return decision == MergeGateApprove && risk == MergeGateLowRisk
+}
+
 var envAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
 // ParseMergeStep reads the policy of a step whose whole command is

@@ -6,6 +6,7 @@ command: just verify-jobs-decide
 covers:
   - internal/jobs/decide.go
   - internal/jobs/agreement.go
+  - api/runner/v1/merge.go#MergeGateAllows
   - internal/jobs/job.go
   - internal/jobs/events.go
   - internal/jobs/effects.go

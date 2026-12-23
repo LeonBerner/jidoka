@@ -408,7 +408,7 @@ func (h handOff) allowed() bool {
 }
 
 func handOffs() []handOff {
-	gates := [][2]string{{"", ""}}
+	gates := [][2]string{{"", ""}, {"Approve", "LOW"}, {" approve", "low "}}
 	for _, decision := range []string{GateApprove, GateHumanReview} {
 		for _, risk := range []string{RiskLow, RiskMedium, RiskHigh} {
 			gates = append(gates, [2]string{decision, risk})

@@ -1,15 +1,15 @@
-Breaks: Gate.Allows lets a merge gate that approves at medium risk through, so Blocker and NewWatch leave such a hand-off unheld.
+Breaks: MergeGateAllows lets a merge gate that approves at medium risk through, so Blocker and NewWatch leave such a hand-off unheld.
 Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
 
-diff --git a/internal/ship/gate.go b/internal/ship/gate.go
---- a/internal/ship/gate.go
-+++ b/internal/ship/gate.go
-@@ -96,7 +96,7 @@ func ReadGate(control string) (Gate, error) {
-
- // Allows reports whether the gate lets Jidoka merge on its own. Only an
- // explicit "approve" with "low" risk does.
--func (g Gate) Allows() bool { return g.Decision == GateApprove && g.Risk == RiskLow }
-+func (g Gate) Allows() bool { return g.Decision == GateApprove && (g.Risk == RiskLow || g.Risk == RiskMedium) }
-
- // gateBlocker says why the merge gate stops an automatic merge, or "" when it
- // allows one.
+diff --git a/api/runner/v1/merge.go b/api/runner/v1/merge.go
+--- a/api/runner/v1/merge.go
++++ b/api/runner/v1/merge.go
+@@ -32,7 +32,7 @@
+ // MergeGateAllows reports whether a merge gate's verdict lets Jidoka merge without a person. Only
+ // these exact words do, so a verdict in any other spelling holds the pull request.
+ func MergeGateAllows(decision, risk string) bool {
+-	return decision == MergeGateApprove && risk == MergeGateLowRisk
++	return decision == MergeGateApprove && (risk == MergeGateLowRisk || risk == "medium")
+ }
+ 
+ var envAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)

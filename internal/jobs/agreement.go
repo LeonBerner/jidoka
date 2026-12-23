@@ -1,8 +1,9 @@
 package jobs
 
 import (
-	"strings"
 	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // Agreement leaves out a verdict that no person answered, such as one on a pull
@@ -36,7 +37,7 @@ func agreement(job, next Job, event Event, now time.Time) Job {
 		if given != noAnswer {
 			next.MergeGateAt = nil
 		}
-		switch allowed := job.allowedByMergeGate(); {
+		switch allowed := runnerv1.MergeGateAllows(job.MergeGateDecision, job.MergeGateRisk); {
 		case given == mergedAsJudged && allowed, given == changedOrClosed && !allowed:
 			next.Agreement.Agreed++
 		case given == changedOrClosed:
@@ -83,11 +84,4 @@ func answerTo(job, next Job, event Event) answer {
 		return neverAnswered
 	}
 	return noAnswer
-}
-
-// allowedByMergeGate reports a verdict that merges the pull request when the
-// project's auto-merge is on, as ship.Gate.Allows does.
-func (j Job) allowedByMergeGate() bool {
-	is := func(value, want string) bool { return strings.EqualFold(strings.TrimSpace(value), want) }
-	return is(j.MergeGateDecision, "approve") && is(j.MergeGateRisk, "low")
 }
