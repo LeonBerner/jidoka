@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"net"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -15,19 +16,25 @@ import (
 type Option func(*outside)
 
 type outside struct {
-	now       func() time.Time
-	forges    forge.Forges
-	intervals Intervals
-	githubWeb string
-	githubAPI string
+	now              func() time.Time
+	forges           forge.Forges
+	intervals        Intervals
+	githubWeb        string
+	githubAPI        string
+	metricsListening func(net.Addr)
 }
 
-// Intervals are how often the leader looks for work, and how often an open
-// connection of a runner does. A zero keeps the default.
+// Intervals are how often the leader does its work, and how often an open
+// connection of a runner looks for work. A zero keeps the default.
 type Intervals struct {
 	PullRequests time.Duration
 	Sources      time.Duration
 	Runners      time.Duration
+	Retention    time.Duration
+	// Gauges is how often the leader counts the queue and the fleet for metrics.
+	Gauges time.Duration
+	// Lease is how often a process asks to lead, or to lead on.
+	Lease time.Duration
 }
 
 func WithClock(now func() time.Time) Option {
@@ -44,6 +51,12 @@ func WithForge(host string, answers forge.Forge) Option {
 // the sign-in, the lookup of accounts and the GitHub App.
 func WithGitHubAddress(web, api string) Option {
 	return func(o *outside) { o.githubWeb, o.githubAPI = web, api }
+}
+
+// WithMetricsListening calls listening with the address of the metrics listener
+// before Serve reports its own.
+func WithMetricsListening(listening func(net.Addr)) Option {
+	return func(o *outside) { o.metricsListening = listening }
 }
 
 func WithIntervals(intervals Intervals) Option {

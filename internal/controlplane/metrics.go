@@ -64,7 +64,7 @@ func (s *Server) runQueueGauges(ctx context.Context) {
 	if s.runs == nil || s.fleet == nil || s.store == nil {
 		return
 	}
-	interval := s.gaugeInterval
+	interval := s.outside.intervals.Gauges
 	if interval <= 0 {
 		interval = defaultGaugeInterval
 	}
@@ -149,6 +149,15 @@ func (s *Server) readQueueGauges(ctx context.Context) error {
 	s.gauges.undelivered.Set(undeliveredValues...)
 	s.gauges.oldestDue.Set(oldestDueValues...)
 	return nil
+}
+
+// MetricNames lists each metric that this process can export, also the ones that
+// a scrape leaves out because they have no value yet.
+func (s *Server) MetricNames() []string {
+	if s.metrics == nil {
+		return nil
+	}
+	return s.metrics.Names()
 }
 
 func (s *Server) serveMetrics(ctx context.Context, telemetry config.Telemetry, onListening func(net.Addr)) (func() error, error) {

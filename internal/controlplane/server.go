@@ -105,15 +105,12 @@ type Server struct {
 	githubSem            chan struct{}
 	leaderCfg            leaderConfig
 	bgWorkers            func(context.Context)
-	retentionInterval    time.Duration
 	runnerBackstop       time.Duration
 	sendTimeout          time.Duration
 	metrics              *prometheus.Registry
 	gauges               queueGauges
 	served               *served
 	calls                calls
-	gaugeInterval        time.Duration
-	metricsListening     func(net.Addr)
 	ignoredForward       ignoredSenders
 }
 
@@ -375,6 +372,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		forgejoIssuesChanged: make(chan struct{}, 1),
 		now:                  outside.now,
 		runnerBackstop:       outside.intervals.Runners,
+		leaderCfg:            leaderConfig{renewInterval: outside.intervals.Lease, acquireInterval: outside.intervals.Lease},
 		sendTimeout:          defaultSendTimeout,
 		config:               jidokaConfig,
 		store:                store,
@@ -750,7 +748,7 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 		return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
 	}
 	defer listener.Close()
-	stopMetrics, err := s.serveMetrics(ctx, cfg.Telemetry, s.metricsListening)
+	stopMetrics, err := s.serveMetrics(ctx, cfg.Telemetry, s.outside.metricsListening)
 	if err != nil {
 		return err
 	}
@@ -887,7 +885,7 @@ func (s *Server) runRetention(ctx context.Context) {
 	if s.store == nil {
 		return
 	}
-	interval := s.retentionInterval
+	interval := s.outside.intervals.Retention
 	if interval <= 0 {
 		interval = defaultRetentionInterval
 	}

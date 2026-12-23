@@ -48,6 +48,8 @@ type Options struct {
 
 type Plane struct {
 	URL string
+	// MetricsURL is empty unless the config sets an address for the metrics.
+	MetricsURL string
 	// Operator calls with an operator token of the host, which may do everything.
 	Operator *Client
 	GitHub   *fakegh.GitHub
@@ -56,7 +58,9 @@ type Plane struct {
 	// Stores are for what no caller can set up. Prefer a client.
 	Stores controlplane.Stores
 
-	stop func() error
+	metrics chan net.Addr
+	clock   *Clock
+	stop    func() error
 }
 
 // Start serves until the test ends.
@@ -72,6 +76,7 @@ func Start(t testing.TB, options Options) *Plane {
 	if options.Clock != nil {
 		setClock(p.Stores, options.Clock.Now)
 	}
+	p.clock = options.Clock
 	p.Server = p.newServer(t, options)
 	p.serve(t)
 	secret, err := p.Stores.Identity.CreateToken(t.Context(), OperatorName, identity.RoleOperator)
@@ -86,13 +91,27 @@ func Start(t testing.TB, options Options) *Plane {
 // of its own.
 func (p *Plane) Beside(t testing.TB, options Options) *Plane {
 	t.Helper()
-	other := *p
-	other.Stores = StoresOn(p.Stores.Database, p.Stores.Workflows)
+	return p.another(t, options).As(t, controlplane.RoleAll)
+}
+
+// Standby starts a second control plane on the same database, which does the
+// work of the leader once the first one stops.
+func (p *Plane) Standby(t testing.TB, options Options) *Plane {
+	t.Helper()
+	other := p.another(t, options)
+	other.serve(t)
+	other.Operator = other.WithToken(p.Operator.Token)
+	return other
+}
+
+func (p *Plane) another(t testing.TB, options Options) *Plane {
+	t.Helper()
+	other := &Plane{GitHub: p.GitHub, Log: p.Log, Stores: StoresOn(p.Stores.Database, p.Stores.Workflows), Operator: p.Operator, clock: options.Clock, stop: p.stop}
 	if options.Clock != nil {
 		setClock(other.Stores, options.Clock.Now)
 	}
 	other.Server = other.newServer(t, options)
-	return other.As(t, controlplane.RoleAll)
+	return other
 }
 
 // As answers calls as a process of one role does.
@@ -116,7 +135,11 @@ func (p *Plane) newServer(t testing.TB, options Options) *controlplane.Server {
 	if loaded == nil {
 		loaded = Steps(runnerv1.Step{Name: "work", Run: "true"})
 	}
-	seams := []controlplane.Option{controlplane.WithIntervals(options.Intervals)}
+	p.metrics = make(chan net.Addr, 1)
+	seams := []controlplane.Option{
+		controlplane.WithIntervals(options.Intervals),
+		controlplane.WithMetricsListening(func(address net.Addr) { p.metrics <- address }),
+	}
 	for host, answers := range options.Forges {
 		seams = append(seams, controlplane.WithForge(host, answers))
 	}
@@ -178,9 +201,35 @@ func (p *Plane) serve(t testing.TB) {
 	select {
 	case address := <-listening:
 		p.URL = "http://" + address.String()
+		select {
+		case address := <-p.metrics:
+			p.MetricsURL = "http://" + address.String()
+		default:
+		}
 	case err := <-served:
 		served <- nil
 		t.Fatalf("the control plane did not start: %v", err)
+	}
+}
+
+// TakeLease makes this control plane lose the lead, as when another process
+// takes it. Its clock moves on past the lease. The metric jidoka_leader says when
+// its work ended.
+func (p *Plane) TakeLease(t testing.TB) (release func()) {
+	t.Helper()
+	const lease, holder = "control-plane", "elsewhere"
+	eventually(t, "the lease of the leader", func() bool {
+		p.clock.Advance(time.Minute)
+		taken, err := p.Stores.Leases.AcquireOrRenew(t.Context(), lease, holder, 365*24*time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return taken
+	})
+	return func() {
+		if err := p.Stores.Leases.Release(t.Context(), lease, holder); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

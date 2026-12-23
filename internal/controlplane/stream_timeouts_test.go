@@ -11,6 +11,12 @@ import (
 
 type lineStream struct{ io.Writer }
 
+var h2c = func() *http.Client {
+	var protocols http.Protocols
+	protocols.SetUnencryptedHTTP2(true)
+	return &http.Client{Transport: &http.Transport{Protocols: &protocols}}
+}()
+
 func (s lineStream) Send(line *string) error {
 	if _, err := io.WriteString(s.Writer, *line+"\n"); err != nil {
 		return err
