@@ -290,8 +290,7 @@ agents and runners all reach Jidoka through it.
   without Node.js.
 - Each command that builds a binary for people has the tag (`scripts/test_check_web_app.py`).
   `scripts/verify-release.sh` refuses a release archive without it.
-- The repository holds the built `web/dist` too. After a web change, run `npm run build` and commit
-  the output. CI fails when `web/dist` is stale.
+- Git ignores `web/dist`. A change to the web app holds sources only.
 
 ## Tests
 
