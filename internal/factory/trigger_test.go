@@ -221,22 +221,22 @@ func TestASampleStartsItsShareOfJobsAndAlwaysTheSameOnes(t *testing.T) {
 	started := map[string]int{}
 	for i := range jobs {
 		id := fmt.Sprintf("j_%d", i)
-		if !(TriggerSpec{Pipeline: "score"}).Samples(id) || !(TriggerSpec{Pipeline: "score", Sample: rate(1)}).Samples(id) {
+		if !(TriggerSpec{Pipeline: "docs"}).Samples(id) || !(TriggerSpec{Pipeline: "docs", Sample: rate(1)}).Samples(id) {
 			t.Fatalf("job %s does not start an entry with no sample, or with sample 1", id)
 		}
-		if (TriggerSpec{Pipeline: "score", Sample: rate(0)}).Samples(id) {
+		if (TriggerSpec{Pipeline: "docs", Sample: rate(0)}).Samples(id) {
 			t.Fatalf("job %s starts an entry with sample 0", id)
 		}
-		fifth := TriggerSpec{Pipeline: "score", Sample: rate(0.2)}.Samples(id)
-		if fifth != (TriggerSpec{Pipeline: "score", Sample: rate(0.2), Vars: map[string]string{"a": "b"}}).Samples(id) {
+		fifth := TriggerSpec{Pipeline: "docs", Sample: rate(0.2)}.Samples(id)
+		if fifth != (TriggerSpec{Pipeline: "docs", Sample: rate(0.2), Vars: map[string]string{"a": "b"}}).Samples(id) {
 			t.Fatalf("job %s got two answers from one pipeline and rate", id)
 		}
-		if fifth && !(TriggerSpec{Pipeline: "score", Sample: rate(0.5)}).Samples(id) {
+		if fifth && !(TriggerSpec{Pipeline: "docs", Sample: rate(0.5)}).Samples(id) {
 			t.Fatalf("job %s starts at 0.2 and not at 0.5", id)
 		}
 		other := TriggerSpec{Pipeline: "audit", Sample: rate(0.2)}.Samples(id)
 		if fifth {
-			started["score"]++
+			started["docs"]++
 		}
 		if other {
 			started["audit"]++
@@ -245,7 +245,7 @@ func TestASampleStartsItsShareOfJobsAndAlwaysTheSameOnes(t *testing.T) {
 			started["both"]++
 		}
 	}
-	for name, want := range map[string]int{"score": jobs / 5, "audit": jobs / 5, "both": jobs / 25} {
+	for name, want := range map[string]int{"docs": jobs / 5, "audit": jobs / 5, "both": jobs / 25} {
 		if got := started[name]; got < want*8/10 || got > want*12/10 {
 			t.Errorf("%s started %d of %d jobs, want about %d", name, got, jobs, want)
 		}

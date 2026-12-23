@@ -30,7 +30,6 @@ type RunResult struct {
 	CheckCause   *runnerv1.CheckCause      `json:"check_cause,omitempty"`
 	Reviews      []runnerv1.Review         `json:"reviews,omitempty"`
 	Holdout      *runnerv1.Holdout         `json:"holdout,omitempty"`
-	Score        *runnerv1.Score           `json:"score,omitempty"`
 	PushHeld     *runnerv1.PushHeld        `json:"push_held,omitempty"`
 	UsageLimit   *runnerv1.UsageLimit      `json:"usage_limit,omitempty"`
 	Warm         runnerv1.WarmOutcome      `json:"warm,omitempty"`

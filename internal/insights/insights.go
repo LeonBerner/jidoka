@@ -7,18 +7,16 @@ import (
 
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 )
 
 type Insights struct {
-	jobs   *jobstore.Store
-	runs   *runstore.Store
-	scores *scorestore.Store
-	now    func() time.Time
+	jobs *jobstore.Store
+	runs *runstore.Store
+	now  func() time.Time
 }
 
-func New(jobs *jobstore.Store, runs *runstore.Store, scores *scorestore.Store) *Insights {
-	return &Insights{jobs: jobs, runs: runs, scores: scores, now: time.Now}
+func New(jobs *jobstore.Store, runs *runstore.Store) *Insights {
+	return &Insights{jobs: jobs, runs: runs, now: time.Now}
 }
 
 func (in *Insights) SetClock(now func() time.Time) { in.now = now }

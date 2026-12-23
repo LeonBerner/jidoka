@@ -220,7 +220,6 @@ var completion = Completion{
 		Passed:      true,
 		Output:      "--- FAIL: TestAdd",
 	},
-	Score:      &Score{Step: "score", Score: 4, Summary: "Small and tested."},
 	PushHeld:   &PushHeld{Findings: []string{"changes protected path .github/workflows/ci.yml"}},
 	UsageLimit: &UsageLimit{Harness: "claude", Kind: "five_hour", ResetsAt: time.Date(2026, 12, 19, 15, 45, 0, 0, time.UTC), Source: LimitFromEvent},
 	OverBudget: &OverBudget{Scope: ScopeStep, Unit: UnitTokens, Limit: 500_000, Spent: 600_000, Step: "review"},

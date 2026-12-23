@@ -112,7 +112,6 @@ field.
 | `check_cause` | See [Check cause](#check-cause) |
 | `reviews` | See [Reviews](#reviews) |
 | `holdout` | See [Held-out tests](#held-out-tests) |
-| `score` | See [Score](#score) |
 | `push_held` | See [Held push](#held-push) |
 | `usage_limit` | See [Usage limit](#usage-limit) |
 | `triggers` | See [Triggers](#triggers) |
@@ -170,25 +169,6 @@ command's output, at most 16 KiB.
 A run that left no valid file sends no `holdout`. The control plane refuses a completion whose
 holdout is not one that `jidoka holdout` could write. It keeps the holdout only from an eval job's
 merge gate run.
-
-#### Score
-
-`score` is how good a merged change is, as a step of the run left it in `$JIDOKA_DIR/score.json`.
-The file is one JSON object with a `score`, a whole number from 1 to 5, and a `summary`. Any other
-field makes it invalid:
-
-```json
-{"score": 4, "summary": "The change is small and tested. It leaves one error without context."}
-```
-
-The runner looks after each step, and reports the last score whatever way the run ended. It adds the
-`step` that wrote the file. It masks secrets in the summary, and then cuts it to 2 KiB. A run that
-left no file, or a file that is not valid, sends no `score`. The run's log says why a file is not
-valid, and the run goes on.
-
-The control plane refuses a completion whose score names no step or is out of range. It also refuses
-one whose summary is empty or larger than 2 KiB. It keeps the score only from a job that a merge
-started, for a parent job in the same repository. It never changes the parent job.
 
 #### Held push
 

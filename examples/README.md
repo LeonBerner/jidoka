@@ -17,7 +17,6 @@ hand.
 | `factory/pipelines/default.yaml` | The default pipeline: `checkout`, `implement`, `check`, `publish`, `merge-gate`, and `merge`. |
 | `factory/pipelines/formal-verify.yaml` | The default pipeline with a `verify` step before `merge`. |
 | `factory/pipelines/lessons.yaml` | The lessons pass, with its agents `lessons-group` and `lessons-write` and `scripts/lessons-write.sh`. |
-| `factory/pipelines/score.yaml` | The pipeline that scores a merged change, with its agent `score`. |
 
 `review`, `revise`, and their scripts also ship in `factory/`. Review pipelines that you opt in
 to use them, such as `pipelines/cross-model-review.yaml`.
@@ -58,6 +57,3 @@ model: gemini-4-neon-high
   lessons. It proposes the lessons that qualify in one pull request on the factory, and a person
   merges or closes that pull request. It runs only when an automation starts it. See
   [Lessons from corrections](../docs/lessons.md).
-- **`score`**: One agent scores a merged change from 1 to 5 against its request. It changes nothing.
-  It runs only when a pipeline names it under `on_merge`. See
-  [Score merged changes](../docs/factory.md#score-merged-changes).

@@ -149,12 +149,6 @@ jobs. Then Jidoka proposes it in a pull request that a person merges or closes. 
 lesson when all of its evidence comes from that project, and shared otherwise.
 _Avoid_: memory, observation, learned rule, insight
 
-**Score**:
-How good a merged change is, from 1 to 5, with a short summary. A scorer job gives it to the job
-whose merge started it, the scored job. A score never changes the scored job. It is apart from the
-merge gate's verdict, which decides whether a change can merge.
-_Avoid_: grade, rating, verdict
-
 **Lessons pass**:
 A job that reads the corrections on jobs merged since the last pass, and groups them into
 lessons. It opens one factory pull request with the lessons that qualify, and with the rules that

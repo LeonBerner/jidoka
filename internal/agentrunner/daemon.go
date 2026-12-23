@@ -158,7 +158,6 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		CheckCause:   result.CheckCause,
 		Reviews:      result.Reviews,
 		Holdout:      result.Holdout,
-		Score:        result.Score,
 		PushHeld:     result.PushHeld,
 		UsageLimit:   result.UsageLimit,
 		Warm:         result.Warm,

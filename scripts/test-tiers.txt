@@ -44,7 +44,6 @@ contract internal/lessons/store
 contract internal/runner
 contract internal/runs/store
 contract internal/sandbox
-contract internal/scores/store
 contract internal/ship
 contract internal/sources
 contract internal/splittest
