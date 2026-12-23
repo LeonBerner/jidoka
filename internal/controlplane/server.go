@@ -350,7 +350,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	}
 	intake.Orchestrator = durable
 	schedule := sources.NewSchedule(store, stores.Factory, stores.Identity.MayStartJobs, loaded.Automations, log)
-	schedule.Intake = intake
+	schedule.Intake, schedule.Now = intake, outside.now
 	if interval := outside.intervals.Sources; interval > 0 {
 		schedule.Interval = interval
 		for _, poller := range pollers {

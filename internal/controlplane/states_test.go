@@ -9,13 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func noChange(summary string) jobs.RunEnded {
-	return jobs.RunEnded{
-		Status: runs.Succeeded,
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary},
-	}
-}
-
 func prOpened(number int, watch string, gate *jobs.MergeGate) jobs.RunEnded {
 	ended := jobs.RunEnded{
 		Status: runs.Succeeded,

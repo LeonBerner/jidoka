@@ -35,19 +35,6 @@ func (f *fixture) createJob(t *testing.T, token string, request *jidokav1.Create
 	return response.Msg, nil
 }
 
-func (f *fixture) run(t *testing.T, key string) *jidokav1.Job {
-	t.Helper()
-	f.connect(t)
-	created, err := f.createJob(t, f.token, promptJob(key))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !created.Created {
-		t.Fatalf("job for key %q existed already", key)
-	}
-	return created.Job
-}
-
 func (f *fixture) runWith(t *testing.T, key, pipeline, repository, prompt string, inputs map[string]string) (*jidokav1.Job, error) {
 	t.Helper()
 	request := promptJob(key)
@@ -67,24 +54,6 @@ func (f *fixture) mustRunWith(t *testing.T, key, pipeline, repository, prompt st
 		t.Fatalf("start job %s: %v", key, err)
 	}
 	return job
-}
-
-func (f *fixture) listJobs(t *testing.T, token string, request *jidokav1.ListJobsRequest) (*jidokav1.ListJobsResponse, error) {
-	t.Helper()
-	response, err := f.jobClient().ListJobs(t.Context(), withToken(connect.NewRequest(request), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
-}
-
-func (f *fixture) jobList(t *testing.T, request *jidokav1.ListJobsRequest) *jidokav1.ListJobsResponse {
-	t.Helper()
-	list, err := f.listJobs(t, f.token, request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return list
 }
 
 func (f *fixture) getJobAs(t *testing.T, id, token string) (*jidokav1.GetJobResponse, error) {
@@ -112,11 +81,6 @@ func lacking(detail *jidokav1.GetJobResponse) *jidokav1.RunnerLacks {
 		}
 	}
 	return nil
-}
-
-func (f *fixture) getJob(t *testing.T, id string) *jidokav1.Job {
-	t.Helper()
-	return f.jobDetail(t, id).Job
 }
 
 func (f *fixture) cancelJob(t *testing.T, id, token string) (*jidokav1.Job, error) {
