@@ -153,9 +153,8 @@ Every other process serves the API, and wakes workflows through a DBOS client.
 
 ## Packages
 
-The move of the packages into domain modules is not finished
-([ADR 0001](docs/adr/0001-modular-monolith.md)). Their imports must follow its dependency rule,
-which `internal/archtest` checks.
+The packages move to the layout of [ADR 0032](docs/adr/0032-modules-around-one-job-core.md) step by
+step. This list shows the packages on disk. `internal/archtest` checks their imports.
 
 ```text
 api/jidoka/v1          the public API as protobuf, with its generated Go messages, Connect handlers and MCP tool list (ADR 0003)

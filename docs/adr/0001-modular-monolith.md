@@ -1,6 +1,6 @@
 # 0001: A modular monolith, hexagonal at the edges
 
-*   **Status:** Accepted
+*   **Status:** Superseded by [0032](0032-modules-around-one-job-core.md)
 *   **Date:** 2026-12-05
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67)
 

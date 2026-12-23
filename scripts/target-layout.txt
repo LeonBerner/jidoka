@@ -1,0 +1,106 @@
+# Where the code of today goes in the layout of ADR 0032. scripts/measure_spread.py reads it.
+# Each line is "<module> <pattern>", and the first pattern that matches a path wins.
+# "-" marks code that #678 and #679 remove. An older range of commits needs a line for each folder that is gone.
+
+- internal/lessons/*
+- internal/scores/*
+- internal/engine/lessons.go
+- internal/engine/scores.go
+- internal/insights/scores.go
+- internal/cli/lessons.go
+
+web internal/controlplane/web/*
+web web/*
+
+job internal/database/migrations/*
+job internal/jobs/*
+job internal/runs/*
+job internal/orchestrator/*
+job internal/engine/linked.go
+job internal/engine/approved.go
+job internal/engine/merge_order.go
+job internal/engine/access.go
+job internal/engine/work.go
+
+shipping internal/engine/pulls.go
+shipping internal/engine/comments.go
+shipping internal/engine/merge_gate.go
+shipping internal/engine/diagnosis.go
+shipping internal/ship/watch.go
+shipping internal/ship/rerun.go
+shipping internal/ship/comments.go
+shipping internal/ship/check_output.go
+
+dispatch internal/engine/assign.go
+dispatch internal/engine/queue.go
+dispatch internal/engine/leases.go
+dispatch internal/engine/credentials.go
+dispatch internal/engine/home.go
+dispatch internal/engine/projects.go
+dispatch internal/engine/warm.go
+dispatch internal/engine/reviews.go
+dispatch internal/engine/budget.go
+
+factory internal/engine/snapshot.go
+factory internal/engine/retry.go
+
+workflow internal/engine/*
+
+automations internal/triggers/*
+automations internal/sources/schedule.go
+automations internal/factory/automation*
+automations internal/controlplane/automations_api.go
+
+evals internal/insights/eval.go
+evals internal/sources/eval.go
+evals internal/cli/eval*.go
+evals internal/controlplane/evals_api.go
+
+insights internal/insights/*
+insights internal/traces/*
+insights internal/controlplane/insights_api.go
+
+intake internal/sources/*
+intake internal/tracker/*
+
+runner internal/runner/*
+runner internal/agentrunner/*
+runner internal/dockerrunner/*
+runner internal/kuberunner/*
+runner internal/e2brunner/*
+runner internal/harness/*
+runner internal/sandbox/*
+runner internal/egress/*
+runner internal/forgeauth/*
+runner internal/config/runner.go
+runner internal/config/docker.go
+runner internal/config/kubernetes.go
+
+factory internal/factory/*
+factory internal/config/*
+
+step internal/ship/*
+step internal/cli/agent.go
+step internal/cli/agentlog.go
+step internal/cli/checkout_read.go
+step internal/cli/forge.go
+step internal/cli/holdout.go
+step internal/cli/home.go
+step internal/cli/ship.go
+step internal/cli/environment.go
+
+server internal/controlplane/*
+server internal/identity/*
+server internal/fleet/*
+
+cli internal/cli/*
+cli cmd/jidoka/*
+
+forge internal/forge/*
+forge internal/githubapp/*
+
+platform internal/database/*
+platform internal/metrics/*
+platform internal/updater/*
+
+api api/*

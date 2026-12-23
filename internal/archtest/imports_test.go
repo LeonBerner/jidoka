@@ -63,8 +63,8 @@ var adapters = []string{
 	"internal/forge/forgejo/...",
 }
 
-// rules is the dependency rule from docs/adr/0001-modular-monolith.md, in the
-// packages that exist today. Later issues in #67 add rules as modules appear.
+// rules is the dependency rule from docs/adr/0032-modules-around-one-job-core.md,
+// in the packages that exist today.
 // A package two rules cover is reported under the first.
 var rules = []rule{
 	{
