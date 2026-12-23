@@ -5,7 +5,14 @@ import (
 	"testing"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
+
+// Succeeded is how a run ends that did its work and names no pull request.
+func Succeeded(summary string) runnerv1.Completion {
+	return runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary}}
+}
 
 // NewJob asks for a job of the pipeline "default" on Repository.
 func NewJob(key string) *jidokav1.CreateJobRequest {
@@ -50,4 +57,15 @@ func (p *Plane) Queued(t testing.TB, ids ...string) {
 			return slices.ContainsFunc(p.Job(t, id).Runs, func(run *jidokav1.Run) bool { return run.State == jidokav1.RunState_RUN_STATE_QUEUED })
 		})
 	}
+}
+
+// WaitForChildren waits until a job lists this many jobs under it.
+func (p *Plane) WaitForChildren(t testing.TB, id string, count int) []*jidokav1.ChildJob {
+	t.Helper()
+	var children []*jidokav1.ChildJob
+	eventually(t, "job "+id+" to start its linked jobs", func() bool {
+		children = p.Job(t, id).Children
+		return len(children) == count
+	})
+	return children
 }

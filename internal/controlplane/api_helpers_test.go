@@ -1,14 +1,12 @@
 package controlplane
 
 import (
-	"net/http"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 func (f *fixture) runnerClient() jidokav1connect.RunnerServiceClient {
@@ -45,34 +43,4 @@ func (f *fixture) removeRunner(t *testing.T, name, token string) (*jidokav1.Remo
 		return nil, err
 	}
 	return response.Msg, nil
-}
-
-func (f *fixture) teamSessions(t *testing.T) (admin, member, viewer *http.Cookie) {
-	t.Helper()
-	ctx := t.Context()
-	session := func(user identity.User) *http.Cookie {
-		t.Helper()
-		secret, _, err := f.identity.CreateUserSession(ctx, user.ID, "test", "127.0.0.1")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return &http.Cookie{Name: sessionCookie, Value: secret}
-	}
-	boss, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	invited := func(id, login, role string) *http.Cookie {
-		t.Helper()
-		invite, _, err := f.identity.CreateInvite(ctx, role, identity.GitHubAccount{ID: id, Login: login}, "", boss.User.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		joined, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: id, Login: login}, "", invite.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return session(joined.User)
-	}
-	return session(boss.User), invited("2", "dev", identity.UserRoleMember), invited("3", "obs", identity.UserRoleViewer)
 }
