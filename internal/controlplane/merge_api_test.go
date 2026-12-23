@@ -215,11 +215,7 @@ func TestOnlyAPullRequestTheMergeGateHeldMergesFromJidoka(t *testing.T) {
 	}
 	t.Run("an eval job's", func(t *testing.T) {
 		at := newPlace(t, planetest.Repository)
-		started := planetest.Must(t, at.Operator.Evals.StartEval, &jidokav1.StartEvalRequest{
-			FactoryFiles: map[string]string{"pipelines/default.yaml": "description: The candidate.\nsteps:\n  - name: work\n    run: candidate.sh\n"},
-			JobIds:       []string{at.changed(t, false).Id},
-		})
-		refused(t, at.Plane, started.Jobs[0].EvalJobId, "an eval job's pull request is never merged")
+		refused(t, at.Plane, replayed(t, at), "an eval job's pull request is never merged")
 	})
 	t.Run("no job", func(t *testing.T) {
 		p := planetest.Start(t, planetest.Options{})

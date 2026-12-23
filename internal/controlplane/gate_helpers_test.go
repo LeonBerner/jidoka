@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -105,4 +106,33 @@ func hasAudit(records []auditRecord, action, target, actorName string) bool {
 		}
 	}
 	return false
+}
+
+func outputEvent(seq int64, stream, text string) json.RawMessage {
+	raw, _ := json.Marshal(runnerv1.RunEvent{
+		Sequence: seq,
+		Time:     "2026-11-25T10:00:00Z",
+		Type:     "process.output",
+		Stream:   stream,
+		Encoding: "base64",
+		Data:     base64.StdEncoding.EncodeToString([]byte(text)),
+	})
+	return raw
+}
+
+func stepEvent(seq int64, name string) json.RawMessage {
+	raw, _ := json.Marshal(runnerv1.RunEvent{
+		Sequence: seq,
+		Time:     "2026-11-25T10:00:00Z",
+		Type:     "step.started",
+		Message:  "name=" + name,
+	})
+	return raw
+}
+
+func (f *fixture) ingest(t *testing.T, runID string, events ...json.RawMessage) {
+	t.Helper()
+	if ack := f.sendEvents(t, f.token, runID, events...); ack.Error != "" {
+		t.Fatalf("ingest: %s", ack.Error)
+	}
 }
