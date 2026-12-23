@@ -1,12 +1,8 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,55 +12,32 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func gatedFactory() *factory.Factory {
-	return &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{
-			"default": {
-				Name:       "default",
-				SendBackTo: map[string]string{"approve-spec": "spec"},
-				Steps: []runnerv1.Step{
-					{Name: "checkout", Run: "true"},
-					{Name: "spec", Run: "true"},
-					{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Build this spec?", Details: "spec.md", TimeoutMillis: int64((24 * time.Hour).Milliseconds())}},
-					{Name: "implement", Run: "true"},
-					{Name: "publish", Run: "true"},
-				},
-			},
+func gated() factory.Pipeline {
+	return factory.Pipeline{
+		Name:       "default",
+		SendBackTo: map[string]string{"approve-spec": "spec"},
+		Steps: []runnerv1.Step{
+			{Name: "checkout", Run: "true"},
+			{Name: "spec", Run: "true"},
+			{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Build this spec?", Details: "spec.md", TimeoutMillis: (24 * time.Hour).Milliseconds()}},
+			{Name: "implement", Run: "true"},
+			{Name: "publish", Run: "true"},
 		},
-		Files: map[string]string{},
 	}
 }
 
-func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job {
-	t.Helper()
-	created := f.run(t, key)
-	if _, err := f.store.QueueRun(t.Context(), created.Id, runnerv1.StepsHarness, nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	runReq, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || runReq == nil || runReq.JobID != created.Id {
-		t.Fatalf("assign = %+v (want job %s), err = %v", runReq, created.Id, err)
-	}
-	completion := runnerv1.Completion{
-		State:       string(runs.Waiting),
-		GateStep:    "approve-spec",
-		GateDetails: details,
+func pausedAtTheSpec(details string) runnerv1.Completion {
+	return runnerv1.Completion{
+		State: string(runs.Waiting), GateStep: "approve-spec", GateDetails: details,
 		Checkpoint: &runnerv1.Checkpoint{
-			FailedStep:   "approve-spec",
-			HeadSHA:      "1111111",
-			BaseRef:      "origin/main",
-			BaseSHA:      "0000000",
-			Patch:        []byte("spec-patch"),
-			ControlFiles: map[string]string{"spec.md": details},
+			FailedStep: "approve-spec", HeadSHA: "1111111", BaseRef: "origin/main", BaseSHA: "0000000",
+			Patch: []byte("spec-patch"), ControlFiles: map[string]string{"spec.md": details},
 		},
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded"},
@@ -74,89 +47,64 @@ func pauseJobAtGate(t *testing.T, f *fixture, key, details string) jobstore.Job 
 			{Name: "publish", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	}
-	f.mustComplete(t, f.token, runReq.RunID, completion)
-	tk, err := f.store.Job(t.Context(), created.Id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if tk.State != jobs.Waiting {
-		t.Fatalf("job state = %q, want waiting", tk.State)
-	}
-	return tk
 }
 
-type auditRecord struct {
-	Audit     bool   `json:"audit"`
-	Action    string `json:"action"`
-	ActorID   string `json:"actor_id"`
-	ActorName string `json:"actor_name"`
-	Target    string `json:"target"`
-	Outcome   string `json:"outcome"`
-}
-
-func parseAuditRecords(t *testing.T, raw string) []auditRecord {
+func waitsAtTheSpec(t *testing.T, p *planetest.Plane, runner *planetest.Runner, request *jidokav1.CreateJobRequest, details string) string {
 	t.Helper()
-	var out []auditRecord
-	for _, line := range strings.Split(strings.TrimSpace(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || line[0] != '{' {
-			continue
-		}
-		var rec auditRecord
-		if err := json.Unmarshal([]byte(line), &rec); err == nil && rec.Audit {
-			out = append(out, rec)
-		}
+	job := p.StartJob(t, request)
+	run := runner.Next(t)
+	if run.JobID != job.Id {
+		t.Fatalf("run = %+v, want one of job %s", run, job.Id)
 	}
-	return out
+	runner.Complete(t, run.RunID, pausedAtTheSpec(details))
+	return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_WAITING).Job.Id
 }
 
-func hasAudit(records []auditRecord, action, target, actorName string) bool {
-	for _, rec := range records {
-		if rec.Action == action && rec.Target == target && rec.Outcome == "succeeded" && (actorName == "" || rec.ActorName == actorName) {
-			return true
-		}
-	}
-	return false
+func audited(p *planetest.Plane, action, target, actor string) bool {
+	return slices.ContainsFunc(p.Log.Audit(action), func(record planetest.AuditRecord) bool {
+		return record.Target == target && record.Outcome == "succeeded" && record.ActorName == actor
+	})
 }
 
 func TestGateApproveAndDeny(t *testing.T) {
-	f := newFixture(t)
-	var auditBuf bytes.Buffer
-	f.server.auditLog = newAuditLogger(&auditBuf)
-	loaded := gatedFactory()
-	f.server.factory = loaded
-	f.server.engine.Factory = loaded
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	runner, jobs := p.NewRunner(t, "runner-1"), p.Operator.Jobs
+	approve := func(id, reason string) (*jidokav1.ApproveGateResponse, error) {
+		return planetest.Call(t, jobs.ApproveGate, &jidokav1.ApproveGateRequest{JobId: id, Reason: reason})
+	}
+	deny := func(id, reason string) (*jidokav1.DenyGateResponse, error) {
+		return planetest.Call(t, jobs.DenyGate, &jidokav1.DenyGateRequest{JobId: id, Reason: reason})
+	}
 
-	plain := f.run(t, "plain-job")
-	if got := f.getJob(t, plain.Id); got.Gate != nil {
+	plain := p.StartJob(t, planetest.NewJob("plain-job"))
+	if got := p.Job(t, plain.Id).Job; got.Gate != nil {
 		t.Fatalf("expected non-gated job to have no gate, got %v", got.Gate)
 	}
-	if _, err := f.approveGate(t, plain.Id, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := approve(plain.Id, ""); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("approve of a working job: err = %v, want FAILED_PRECONDITION", err)
 	}
-	if _, err := f.denyGate(t, plain.Id, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := deny(plain.Id, ""); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("deny of a working job: err = %v, want FAILED_PRECONDITION", err)
 	}
-	if _, err := f.approveGate(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := approve("j_missing", ""); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("approve of a missing job: err = %v, want NOT_FOUND", err)
 	}
-	if _, err := f.denyGate(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := deny("j_missing", ""); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("deny of a missing job: err = %v, want NOT_FOUND", err)
 	}
-
-	waiting1 := pauseJobAtGate(t, f, "gate-job-1", "# Spec\nBuild feature X")
-
-	gotJob := f.getJob(t, waiting1.ID)
-	if gotJob.State != jidokav1.JobState_JOB_STATE_WAITING || gotJob.Gate == nil {
-		t.Fatalf("waiting job = %v", gotJob)
+	if run := runner.Next(t); run.JobID != plain.Id {
+		t.Fatalf("run = %+v, want one of job %s", run, plain.Id)
 	}
-	if gotJob.Gate.Step != "approve-spec" || gotJob.Gate.Message != "Build this spec?" || gotJob.Gate.Details != "# Spec\nBuild feature X" || gotJob.Gate.WaitingSince == nil || gotJob.Gate.TimeoutAt == nil {
-		t.Fatalf("waiting job gate = %v", gotJob.Gate)
+
+	waiting1 := waitsAtTheSpec(t, p, runner, planetest.NewJob("gate-job-1"), "# Spec\nBuild feature X")
+	gate := p.Job(t, waiting1).Job.GetGate()
+	if gate.GetStep() != "approve-spec" || gate.Message != "Build this spec?" || gate.Details != "# Spec\nBuild feature X" || gate.WaitingSince == nil || gate.TimeoutAt == nil {
+		t.Fatalf("waiting job gate = %v", gate)
 	}
 
 	foundWaiting := false
-	for _, item := range f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs {
-		if item.Id == waiting1.ID {
+	for _, item := range planetest.Must(t, jobs.ListJobs, &jidokav1.ListJobsRequest{}).Jobs {
+		if item.Id == waiting1 {
 			foundWaiting = true
 			if item.State != jidokav1.JobState_JOB_STATE_WAITING || item.Gate.GetStep() != "approve-spec" || item.Gate.GetMessage() != "Build this spec?" {
 				t.Fatalf("list job waiting item = %v", item)
@@ -167,337 +115,143 @@ func TestGateApproveAndDeny(t *testing.T) {
 		}
 	}
 	if !foundWaiting {
-		t.Fatalf("waiting job %s not found in ListJobs", waiting1.ID)
+		t.Fatalf("waiting job %s not found in ListJobs", waiting1)
 	}
-	if list := f.jobList(t, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING}}); len(list.Jobs) != 1 || list.Jobs[0].Id != waiting1.ID || list.Counts.Waiting != 1 || list.Counts.NeedsPerson != 1 {
+	if list := planetest.Must(t, jobs.ListJobs, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING}}); len(list.Jobs) != 1 || list.Jobs[0].Id != waiting1 || list.Counts.Waiting != 1 || list.Counts.NeedsPerson != 1 {
 		t.Fatalf("waiting list = %v", list)
 	}
 
-	resp := f.call(t, http.MethodPost, "/api/jidoka.v1.JobService/ApproveGate", f.token, []byte("{bad"))
-	if resp.Code != http.StatusBadRequest {
-		t.Fatalf("malformed json = %d: %s, want 400", resp.Code, resp.Body)
+	if answer := p.Operator.Post(t, "/api/jidoka.v1.JobService/ApproveGate", []byte("{bad")); answer.Status != http.StatusBadRequest {
+		t.Fatalf("malformed json = %d: %s, want 400", answer.Status, answer.Body)
 	}
 
-	longReason := "  " + strings.Repeat("a", 1023) + "é overflow  "
-	approved, err := f.approveGate(t, waiting1.ID, longReason, f.token)
+	approved, err := approve(waiting1, "  "+strings.Repeat("a", 1023)+"é overflow  ")
 	if err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if approved.State != jidokav1.JobState_JOB_STATE_QUEUED || approved.Gate == nil || approved.Gate.Decision != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved.Gate.DecidedBy != "runner-1" || approved.Gate.DecidedAt == nil {
-		t.Fatalf("approved job = %v", approved)
+	decided := approved.Job.GetGate()
+	if approved.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || decided.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || decided.DecidedBy != planetest.OperatorName || decided.DecidedAt == nil {
+		t.Fatalf("approved job = %v", approved.Job)
 	}
-	if !utf8.ValidString(approved.Gate.Reason) || len(approved.Gate.Reason) > maxGateReasonBytes || approved.Gate.Reason != strings.Repeat("a", 1023) {
-		t.Fatalf("capped reason = %q (len=%d, valid=%v)", approved.Gate.Reason, len(approved.Gate.Reason), utf8.ValidString(approved.Gate.Reason))
+	if !utf8.ValidString(decided.Reason) || decided.Reason != strings.Repeat("a", 1023) {
+		t.Fatalf("capped reason = %q (len=%d, valid=%v)", decided.Reason, len(decided.Reason), utf8.ValidString(decided.Reason))
 	}
-	if approved.Gate.Step != "" || approved.Gate.Message != "" || approved.Gate.Details != "" || approved.Gate.WaitingSince != nil {
-		t.Fatalf("expected active wait fields cleared after approve: %v", approved.Gate)
+	if decided.Step != "" || decided.Message != "" || decided.Details != "" || decided.WaitingSince != nil {
+		t.Fatalf("expected active wait fields cleared after approve: %v", decided)
+	}
+	if page := p.Job(t, waiting1).Job; page.State != jidokav1.JobState_JOB_STATE_QUEUED || page.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || page.Gate.GetDecidedBy() != planetest.OperatorName || page.Gate.GetDecidedAt() == nil {
+		t.Fatalf("approved job view = %v", page)
 	}
 
-	approvedJob := f.getJob(t, waiting1.ID)
-	if approvedJob.State != jidokav1.JobState_JOB_STATE_QUEUED || approvedJob.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || approvedJob.Gate.GetDecidedBy() != "runner-1" || approvedJob.Gate.GetDecidedAt() == nil {
-		t.Fatalf("approved job view = %v", approvedJob)
-	}
-
-	if _, err := f.store.QueueRun(t.Context(), waiting1.ID, runnerv1.StepsHarness, nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	resumed, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || resumed == nil {
-		t.Fatalf("resumed assign = %+v, err = %v", resumed, err)
-	}
-	if resumed.JobID != waiting1.ID || resumed.ResumeFromStep != "implement" || resumed.Checkpoint == nil || string(resumed.Checkpoint.Patch) != "spec-patch" {
+	if resumed := runner.Next(t); resumed.JobID != waiting1 || resumed.ResumeFromStep != "implement" || resumed.Checkpoint == nil || string(resumed.Checkpoint.Patch) != "spec-patch" {
 		t.Fatalf("resumed run = %+v", resumed)
 	}
-
-	if _, err := f.approveGate(t, waiting1.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := approve(waiting1, ""); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("double approve: err = %v, want FAILED_PRECONDITION", err)
 	}
 
-	waiting2 := pauseJobAtGate(t, f, "gate-job-2", "spec 2")
-	approved2, err := f.approveGate(t, waiting2.ID, "", f.token)
-	if err != nil {
-		t.Fatalf("approve with no reason: %v", err)
+	waiting2 := waitsAtTheSpec(t, p, runner, planetest.NewJob("gate-job-2"), "spec 2")
+	if approved, err := approve(waiting2, ""); err != nil || approved.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || approved.Job.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved.Job.Gate.GetReason() != "" {
+		t.Fatalf("approve with no reason = %v, %v", approved, err)
 	}
-	if approved2.State != jidokav1.JobState_JOB_STATE_QUEUED || approved2.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved2.Gate.GetReason() != "" {
-		t.Fatalf("approved job2 = %v", approved2)
-	}
-
-	waiting3 := pauseJobAtGate(t, f, "gate-job-3", "spec 3")
-	denied, err := f.denyGate(t, waiting3.ID, "  needs rework  ", f.token)
-	if err != nil {
-		t.Fatalf("deny: %v", err)
-	}
-	if denied.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Gate.GetDecidedBy() != "runner-1" || denied.Gate.GetReason() != "needs rework" {
-		t.Fatalf("denied job = %v", denied)
+	if resumed := runner.Next(t); resumed.JobID != waiting2 {
+		t.Fatalf("run = %+v, want one of job %s", resumed, waiting2)
 	}
 
-	waiting4 := pauseJobAtGate(t, f, "gate-job-4", "spec 4")
-	denied4, err := f.denyGate(t, waiting4.ID, "", f.token)
-	if err != nil {
-		t.Fatalf("deny with no reason: %v", err)
+	waiting3 := waitsAtTheSpec(t, p, runner, planetest.NewJob("gate-job-3"), "spec 3")
+	if denied, err := deny(waiting3, "  needs rework  "); err != nil || denied.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.GetDecidedBy() != planetest.OperatorName || denied.Job.Gate.GetReason() != "needs rework" {
+		t.Fatalf("denied = %v, %v", denied, err)
 	}
-	if denied4.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied4.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied4.Gate.GetReason() != "" {
-		t.Fatalf("denied job4 = %v", denied4)
+	waiting4 := waitsAtTheSpec(t, p, runner, planetest.NewJob("gate-job-4"), "spec 4")
+	if denied, err := deny(waiting4, ""); err != nil || denied.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.GetReason() != "" {
+		t.Fatalf("deny with no reason = %v, %v", denied, err)
+	}
+	if page := p.Job(t, waiting3).Job; page.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || page.Gate.GetReason() != "needs rework" {
+		t.Fatalf("denied detail = %v", page)
 	}
 
-	if got := f.getJob(t, waiting3.ID); got.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || got.Gate.GetReason() != "needs rework" {
-		t.Fatalf("denied detail = %v", got)
-	}
-
-	records := parseAuditRecords(t, auditBuf.String())
-	for _, want := range []struct {
-		action string
-		target string
-	}{
-		{"gate.approved", waiting1.ID},
-		{"gate.approved", waiting2.ID},
-		{"gate.denied", waiting3.ID},
-		{"gate.denied", waiting4.ID},
-	} {
-		if !hasAudit(records, want.action, want.target, "runner-1") {
-			t.Fatalf("missing audit record %+v in %+v", want, records)
+	for id, action := range map[string]string{waiting1: "gate.approved", waiting2: "gate.approved", waiting3: "gate.denied", waiting4: "gate.denied"} {
+		if !audited(p, action, id, planetest.OperatorName) {
+			t.Fatalf("no audit record %s of %s in %+v", action, id, p.Log.Audit(action))
 		}
 	}
 }
 
 func TestAGateDecisionIsAuditedAsWhoeverMadeIt(t *testing.T) {
-	of := newOAuthFixture(t, "github-id:1")
-	loaded := gatedFactory()
-	of.server.factory = loaded
-	of.server.engine.Factory = loaded
-	if err := of.server.factoryStore.AddProject(t.Context(), "owner/repo", "boss"); err != nil {
-		t.Fatal(err)
-	}
-
-	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
-	_, adminCookie := of.doOAuthLogin(t, "/", nil)
-	_, memberCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleMember)
-
-	runTok, err := of.identity.CreateScopedToken(t.Context(), "ci-run", identity.RoleOperator, identity.ScopeRun, identity.Maker{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	makeWaiting := func(key string) string {
-		t.Helper()
-		rec := of.call(t, http.MethodPost, "/api/jidoka.v1.JobService/CreateJob", runTok, map[string]any{
-			"key":        key,
-			"pipeline":   "default",
-			"repository": "owner/repo",
-			"prompt":     "Gate RBAC test",
-		})
-		if rec.Code != http.StatusOK {
-			t.Fatalf("run %s = %d: %s", key, rec.Code, rec.Body.String())
-		}
-		var created struct {
-			Job struct {
-				ID string `json:"id"`
-			} `json:"job"`
-		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := of.store.QueueRun(t.Context(), created.Job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
-			t.Fatal(err)
-		}
-		runReq, err := of.server.engine.Assign(t.Context(), "vm-runner", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-		if err != nil || runReq == nil || runReq.JobID != created.Job.ID {
-			t.Fatalf("assign = %+v (want job %s), err = %v", runReq, created.Job.ID, err)
-		}
-		if err := of.server.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
-			State:       string(runs.Waiting),
-			GateStep:    "approve-spec",
-			GateDetails: "spec",
-			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "111", Patch: []byte("p")},
-		}); err != nil {
-			t.Fatal(err)
-		}
-		return created.Job.ID
-	}
-
-	of.github.SetAccount(2, "dev")
-	of.github.SetPermission(2, "write")
-	cases := []struct {
-		name       string
-		procedure  string
-		cookie     *http.Cookie
-		bearer     string
-		wantAction string
-		wantActor  string
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	team, runner := p.NewTeam(t), p.NewRunner(t, "runner-1")
+	host := p.HostToken(t, "ci-run", identity.ScopeRun)
+	p.GitHub.SetPermission(2, "write")
+	for _, test := range []struct {
+		name, procedure string
+		by              *planetest.Client
+		action, actor   string
 	}{
-		{"member approves", "ApproveGate", memberCookie, "", "gate.approved", "dev"},
-		{"admin denies", "DenyGate", adminCookie, "", "gate.denied", "boss"},
-		{"run token approves", "ApproveGate", nil, runTok, "gate.approved", "ci-run"},
-		{"member denies", "DenyGate", memberCookie, "", "gate.denied", "dev"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			jobID := makeWaiting("rbac-" + tc.name)
-			rec := of.call(t, http.MethodPost, "/api/jidoka.v1.JobService/"+tc.procedure, tc.bearer, map[string]string{"jobId": jobID, "reason": "ok"}, tc.cookie)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("%s = %d: %s, want 200", tc.name, rec.Code, rec.Body.String())
+		{"member approves", "ApproveGate", team.Member.Client, "gate.approved", "dev"},
+		{"admin denies", "DenyGate", team.Admin.Client, "gate.denied", "boss"},
+		{"run token approves", "ApproveGate", host, "gate.approved", "ci-run"},
+		{"member denies", "DenyGate", team.Member.Client, "gate.denied", "dev"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			job := waitsAtTheSpec(t, p, runner, planetest.NewJob(test.name), "spec")
+			answer := test.by.Post(t, "/api/jidoka.v1.JobService/"+test.procedure, map[string]string{"jobId": job, "reason": "ok"})
+			if answer.Status != http.StatusOK {
+				t.Fatalf("answer = %d: %s, want 200", answer.Status, answer.Body)
 			}
-			records := parseAuditRecords(t, of.logs.String())
-			if !hasAudit(records, tc.wantAction, jobID, tc.wantActor) {
-				t.Fatalf("missing audit %s for %s by %s in %+v", tc.wantAction, jobID, tc.wantActor, records)
+			if !audited(p, test.action, job, test.actor) {
+				t.Fatalf("no audit record %s of %s by %s in %+v", test.action, job, test.actor, p.Log.Audit(test.action))
+			}
+			if test.procedure == "ApproveGate" {
+				runner.Next(t)
 			}
 		})
 	}
 }
 
 func TestGateApproveAfterReloadChanges(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
-	dir := t.TempDir()
-	factoryDir := filepath.Join(dir, "factory")
-	pipelinesDir := filepath.Join(factoryDir, "pipelines")
-	if err := os.MkdirAll(pipelinesDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writePipeline := func(name, content string) {
+	const checkoutAndSpec = "steps:\n  - name: checkout\n    run: true\n  - name: spec\n    run: true\n"
+	const gate = "  - name: approve-spec\n    gate:\n      message: Build this spec?\n      timeout: 24h\n"
+	files := newFactoryFiles(t)
+	files.write(t, "pipelines/feature.yaml", "description: Feature with gate\n"+checkoutAndSpec+gate+"  - name: implement\n    run: true\n")
+	p := files.start(t, planetest.Options{})
+	runner, jobs := p.NewRunner(t, "runner-1"), p.Operator.Jobs
+	pause := func(key string) string {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(pipelinesDir, name+".yaml"), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	writePipeline("default", "description: Default\nsteps:\n  - name: work\n    run: true\n")
-	writePipeline("feature", `description: Feature with gate
-steps:
-  - name: checkout
-    run: true
-  - name: spec
-    run: true
-  - name: approve-spec
-    gate:
-      message: Build this spec?
-      timeout: 24h
-  - name: implement
-    run: true
-`)
-	cfgPath := filepath.Join(dir, "config.yaml")
-	cfgYAML := "server:\n  listen: 127.0.0.1:0\n  factory: " + factoryDir + "\n  default_pipeline: default\ngithub:\n  handle: jidoka-bot\n  repositories:\n    - owner/repo\n"
-	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := config.LoadConfig(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := factory.Load(factoryDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stores := openTestStores(t)
-	store := stores.Jobs
-	var auditBuf bytes.Buffer
-	srv, err := New(cfg, stores, loaded, "v1.2.3", &auditBuf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := stores.Identity.CreateToken(t.Context(), "admin", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
-	web := httptest.NewServer(srv.Handler())
-	t.Cleanup(web.Close)
-	f := &fixture{server: srv, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
-
-	pauseFeature := func(key string) jobstore.Job {
-		t.Helper()
-		request := promptJob(key)
+		request := planetest.NewJob(key)
 		request.Pipeline = "feature"
-		request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Build it"}
-		response, err := f.createJob(t, f.token, request)
-		if err != nil {
-			t.Fatalf("run %s: %v", key, err)
+		return waitsAtTheSpec(t, p, runner, request, "spec text")
+	}
+	reload := func() {
+		t.Helper()
+		planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{})
+	}
+	refusesToApprove := func(id, says string) {
+		t.Helper()
+		if _, err := planetest.Call(t, jobs.ApproveGate, &jidokav1.ApproveGateRequest{JobId: id}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), says) {
+			t.Fatalf("approve = %v, want FAILED_PRECONDITION with %q", err, says)
 		}
-		created := response.Job
-		advance(t, srv.engine, created.Id)
-		runReq, err := srv.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-		if err != nil || runReq == nil {
-			t.Fatalf("assign = %+v, err = %v", runReq, err)
+		if state := p.Job(t, id).Job.State; state != jidokav1.JobState_JOB_STATE_WAITING {
+			t.Fatalf("job = %s after a refused approval, want it to wait still", state)
 		}
-		if err := srv.engine.Complete(t.Context(), runReq.RunID, runnerv1.Completion{
-			State:       string(runs.Waiting),
-			GateStep:    "approve-spec",
-			GateDetails: "spec text",
-			Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc", Patch: []byte("p")},
-		}); err != nil {
-			t.Fatal(err)
+		if audited(p, "gate.approved", id, planetest.OperatorName) {
+			t.Fatal("a refused approval is audited as an approval")
 		}
-		tk, err := store.Job(t.Context(), created.Id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return tk
+	}
+	updated, noStep, noPipeline := pause("reload-updated"), pause("reload-deleted-step"), pause("reload-deleted-pipeline")
+
+	files.write(t, "pipelines/feature.yaml", "description: Feature with updated next step\n"+checkoutAndSpec+gate+"  - name: build\n    run: true\n")
+	reload()
+	planetest.Must(t, jobs.ApproveGate, &jidokav1.ApproveGateRequest{JobId: updated, Reason: "go"})
+	if resumed := runner.Next(t); resumed.JobID != updated || resumed.ResumeFromStep != "build" {
+		t.Fatalf("run = %+v, want job %s to go on from build", resumed, updated)
 	}
 
-	tUpdated := pauseFeature("reload-updated")
-	tDeletedStep := pauseFeature("reload-deleted-step")
-	tDeletedPipeline := pauseFeature("reload-deleted-pipeline")
+	files.write(t, "pipelines/feature.yaml", "description: Feature without gate\nsteps:\n  - name: checkout\n    run: true\n  - name: build\n    run: true\n")
+	reload()
+	refusesToApprove(noStep, "approve-spec")
+	planetest.Must(t, jobs.DenyGate, &jidokav1.DenyGateRequest{JobId: noStep})
 
-	writePipeline("feature", `description: Feature with updated next step
-steps:
-  - name: checkout
-    run: true
-  - name: spec
-    run: true
-  - name: approve-spec
-    gate:
-      message: Build this spec?
-      timeout: 24h
-  - name: build
-    run: true
-`)
-	if _, err := srv.Reload(t.Context()); err != nil {
-		t.Fatalf("reload 1: %v", err)
-	}
-	if _, err := f.approveGate(t, tUpdated.ID, "go", f.token); err != nil {
-		t.Fatalf("approve after next-step update: %v", err)
-	}
-	advance(t, srv.engine, tUpdated.ID)
-	resumed, err := srv.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || resumed == nil {
-		t.Fatalf("assign resumed = %+v, err = %v", resumed, err)
-	}
-	if resumed.ResumeFromStep != "build" {
-		t.Fatalf("ResumeFromStep = %q, want build", resumed.ResumeFromStep)
-	}
-
-	writePipeline("feature", `description: Feature without gate
-steps:
-  - name: checkout
-    run: true
-  - name: build
-    run: true
-`)
-	if _, err := srv.Reload(t.Context()); err != nil {
-		t.Fatalf("reload 2: %v", err)
-	}
-	if _, err := f.approveGate(t, tDeletedStep.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "approve-spec") {
-		t.Fatalf("approve after gate step removed: err = %v", err)
-	}
-	stillWaiting, err := store.Job(t.Context(), tDeletedStep.ID)
-	if err != nil || stillWaiting.State != jobs.Waiting {
-		t.Fatalf("job should stay waiting after failed approve: %+v, err=%v", stillWaiting, err)
-	}
-	if hasAudit(parseAuditRecords(t, auditBuf.String()), "gate.approved", tDeletedStep.ID, "") {
-		t.Fatalf("failed approve should not emit gate.approved audit record")
-	}
-	if _, err := f.denyGate(t, tDeletedStep.ID, "", f.token); err != nil {
-		t.Fatalf("deny after gate step removed: %v", err)
-	}
-
-	if err := os.Remove(filepath.Join(pipelinesDir, "feature.yaml")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := srv.Reload(t.Context()); err != nil {
-		t.Fatalf("reload 3: %v", err)
-	}
-	if _, err := f.approveGate(t, tDeletedPipeline.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "feature") {
-		t.Fatalf("approve after pipeline removed: err = %v", err)
-	}
-	stillWaiting, err = store.Job(t.Context(), tDeletedPipeline.ID)
-	if err != nil || stillWaiting.State != jobs.Waiting {
-		t.Fatalf("job should stay waiting after missing-pipeline approve: %+v, err=%v", stillWaiting, err)
-	}
+	files.remove(t, "pipelines/feature.yaml")
+	reload()
+	refusesToApprove(noPipeline, "feature")
 }
