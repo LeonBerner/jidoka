@@ -3,6 +3,7 @@ import pipeline from "../../../examples/factory/pipelines/default.yaml?raw";
 import { lampStates, opensOn, outcomes, words } from "../line/outcomes.js";
 import { describeSteps, stepNames } from "../line/steps.js";
 import StateIcon from "./StateIcon.astro";
+import Video from "./Video.astro";
 
 const names = stepNames(pipeline);
 // The build works out every outcome, so it fails when one stops at a step that is gone.
@@ -38,6 +39,7 @@ const shown = outcomes[opensOn];
       <strong>{shown.result}</strong>
       <span>{shown.text}</span>
     </p>
+    <Video />
   </div>
 </section>
 

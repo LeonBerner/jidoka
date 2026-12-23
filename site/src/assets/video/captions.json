@@ -1,0 +1,8 @@
+{
+  "label": "A label on a GitHub issue starts a job",
+  "steps": "Its steps run in order on your machine",
+  "gate": "At the gate, the line stops for a person",
+  "approve": "A person reads the change and approves it",
+  "resume": "The line goes on and opens a pull request",
+  "merge": "Low risk, and its checks passed: it merges"
+}

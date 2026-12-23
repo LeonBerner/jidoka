@@ -278,6 +278,55 @@ figcaption {
   display: none;
 }
 
+.video {
+  width: 100%;
+  max-width: 1024px;
+  margin-inline: auto;
+}
+
+.video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-container);
+}
+
+.video [data-theme-only="dark"] {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .video [data-theme-only="light"] {
+    display: none;
+  }
+
+  .video [data-theme-only="dark"] {
+    display: block;
+  }
+}
+
+.video summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-hit-target);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* A browser still lays out the text of closed details, and sloplint counts it as words on the screen. */
+.video details:not([open]) ol {
+  display: none;
+}
+
+.video ol {
+  margin: 0;
+  padding-left: var(--spacing-6);
+  color: var(--color-text-secondary);
+}
+
 .statement {
   max-width: 26em;
   margin-top: var(--spacing-10);

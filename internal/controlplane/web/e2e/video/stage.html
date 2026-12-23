@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Stage</title>
+<link rel="stylesheet" href="/stage/tokens.css">
+<style>
+  @font-face {
+    font-family: "Geist Variable";
+    font-weight: 100 900;
+    src: url("/stage/geist.woff2") format("woff2");
+  }
+
+  body {
+    display: grid;
+    grid-template-rows: 88px 1fr;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    background: var(--color-background-body);
+    font-family: var(--font-sans);
+  }
+
+  #caption {
+    display: flex;
+    margin: 0;
+    align-items: center;
+    padding-inline: var(--spacing-8);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-size: 40px;
+    font-weight: var(--weight-medium);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  #view {
+    overflow: hidden;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    transform-origin: 0 0;
+  }
+
+  #pointer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 32px;
+    pointer-events: none;
+    visibility: hidden;
+    fill: var(--color-accent);
+    stroke: var(--color-on-accent);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+</style>
+<p id="caption"></p>
+<div id="view"><iframe title="Jidoka" src="/#/jobs"></iframe></div>
+<svg id="pointer" viewBox="0 0 24 24"><path d="M5 2v17l4.5-4 3 7 3-1.3-3-6.7H19z"/></svg>
+</html>
