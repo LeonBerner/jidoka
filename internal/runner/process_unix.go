@@ -200,27 +200,21 @@ func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, e
 	return result, nil
 }
 
-// The scan leads a group of its own, so a signal to the runner's group does not
-// reach it. A signal from elsewhere, such as systemd to the whole cgroup, can
-// still stop it, so it runs once more.
+// The scan is bounded so an unhealthy host cannot hang cancellation.
+const scanLimit = 2 * time.Second
+
 func scanEnvironments(user *syscall.Credential) ([]byte, error) {
-	var err error
-	for range 2 {
-		var raw []byte
-		raw, err = scanEnvironmentsOnce(user)
-		if err == nil {
-			return raw, nil
-		}
-		if !killedBySignal(err) {
-			return nil, err
+	// A signal to the runner's group can still reach ps before ps has a group of its own.
+	for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
+		raw, err := scanEnvironmentsOnce(user)
+		if err == nil || !killedBySignal(err) || time.Since(start) > scanLimit {
+			return raw, err
 		}
 	}
-	return nil, err
 }
 
-// The scan is bounded so an unhealthy host cannot hang cancellation.
 func scanEnvironmentsOnce(user *syscall.Credential) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), scanLimit)
 	defer cancel()
 	scan := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,command=")
 	// The scan runs as the step user, whose processes could read its environment.
@@ -228,7 +222,7 @@ func scanEnvironmentsOnce(user *syscall.Credential) ([]byte, error) {
 	scan.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: user}
 	raw, err := scan.Output()
 	if err != nil && ctx.Err() != nil {
-		return nil, fmt.Errorf("ps took longer than 2s: %w", ctx.Err())
+		return nil, fmt.Errorf("ps took longer than %s: %w", scanLimit, ctx.Err())
 	}
 	return raw, err
 }
