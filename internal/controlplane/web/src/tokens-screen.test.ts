@@ -30,6 +30,17 @@ test("tokens are a Table with neutral badges, a mono prefix and when each was ma
   expect(query<HTMLDetailsElement>("[data-slot=disclosure]").open, "revoked tokens are folded away").toBe(false);
 });
 
+test("a forge access token names its repositories and its owner, and can only be revoked", async () => {
+  mockApi().on(TokenService.method.listTokens, () => ({ tokens: [apiToken({ name: "helper", role: TokenRole.FORGE, owner: "octo", forgeRead: ["acme/api", "acme/web"] }), tokens[0]] }));
+  await mount();
+  await eventually(() => expect(rows().length).toBe(2));
+  const [helper, runner] = rows();
+  expect(queryAll("[data-slot=badge]", helper).map(badge => badge.textContent)).toStrictEqual(["Forge access"]);
+  expect(helper.textContent).toContain("Reads acme/api, acme/web as octo");
+  expect(runner.textContent).not.toContain("Reads");
+  expect(queryAll("button", helper).map(button => button.getAttribute("aria-label")), "nobody regenerates a token that acts as its owner").toStrictEqual(["Revoke helper"]);
+});
+
 test("with no active token the page says what belongs there and keeps New token and the revoked ones", async () => {
   mockApi().on(TokenService.method.listTokens, () => ({ tokens: [tokens[2]] }));
   await mount();

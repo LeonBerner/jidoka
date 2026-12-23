@@ -593,6 +593,12 @@ func reads(t *testing.T, h Host) {
 		if may, err := f.Reads(ctx, h.Repo(), forge.Account{ID: id, Login: login}); err != nil || may != (level != forge.PermissionNone) {
 			t.Errorf("Reads of %s with %s = %v, %v", login, level, may, err)
 		}
+		if may, err := f.ReadsAll(ctx, h.Repo(), forge.Account{ID: id, Login: login}); err != nil || may != (level != forge.PermissionNone) {
+			t.Errorf("ReadsAll of %s with %s = %v, %v", login, level, may, err)
+		}
+	}
+	if may, err := f.ReadsAll(ctx, h.Repo(), forge.Account{ID: "999999999", Login: "nobody"}); err != nil || may {
+		t.Errorf("ReadsAll of an account that is gone = %v, %v; want no", may, err)
 	}
 	if may, err := f.Reads(ctx, h.Repo(), forge.Account{ID: "999999999", Login: "nobody"}); err != nil || may {
 		t.Errorf("Reads of an account that is gone = %v, %v; want no", may, err)
@@ -601,6 +607,9 @@ func reads(t *testing.T, h Host) {
 	h.FailLookups()
 	if may, err := f.Reads(ctx, h.Repo(), forge.Account{ID: late, Login: "hal"}); !forge.IsTransient(err) || may {
 		t.Errorf("Reads while the forge fails = %v, %v; want a transient failure", may, err)
+	}
+	if may, err := f.ReadsAll(ctx, h.Repo(), forge.Account{ID: late, Login: "hal"}); !forge.IsTransient(err) || may {
+		t.Errorf("ReadsAll while the forge fails = %v, %v; want a transient failure", may, err)
 	}
 }
 

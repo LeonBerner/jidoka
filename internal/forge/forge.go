@@ -6,6 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -97,6 +100,16 @@ type Forge interface {
 	// two while the forge does not answer, so never decide a write by it. An
 	// error means there is no answer, never that the account may not.
 	Reads(ctx context.Context, repo RepoRef, account Account) (bool, error)
+	// ReadsAll reports whether the account with account.ID may read the code, the
+	// issues and the pull requests of repo. It decides who gets what Jidoka
+	// itself can read there. An answer may be a few minutes old. An error means there is no
+	// answer, never that the account may not.
+	ReadsAll(ctx context.Context, repo RepoRef, account Account) (bool, error)
+	// ReadThrough sends one read of repo to the forge as Jidoka's own account.
+	// The caller must close the body of the answer. It returns ErrNotARead for
+	// what is not a plain read of repo, and ErrNoReadThrough when the forge has a
+	// token for ScopeRead instead.
+	ReadThrough(ctx context.Context, repo RepoRef, read Read) (*http.Response, error)
 	// Blobs reads the commit ref names, a branch or a commit, and the blob ID
 	// of each of paths that is a file there. A path with no file, such as a
 	// missing one or a directory, is left out of blobs.
@@ -142,10 +155,12 @@ type Forge interface {
 }
 
 var (
-	ErrNoStepToken = errors.New("the forge mints no step tokens")
-	ErrNoIdentity  = errors.New("the forge has no bot identity")
-	ErrNoForge     = errors.New("no forge is configured for this host")
-	ErrNoFile      = errors.New("the commit has no such file")
+	ErrNotARead      = errors.New("only a git fetch and reads of code, issues and pull requests go through Jidoka")
+	ErrNoReadThrough = errors.New("the forge has tokens that only read, so Jidoka passes on no reads")
+	ErrNoStepToken   = errors.New("the forge mints no step tokens")
+	ErrNoIdentity    = errors.New("the forge has no bot identity")
+	ErrNoForge       = errors.New("no forge is configured for this host")
+	ErrNoFile        = errors.New("the commit has no such file")
 )
 
 type Forges map[string]Forge
@@ -275,6 +290,20 @@ type Issue struct {
 	Title string
 	Body  string
 	IsPR  bool
+}
+
+// Read is one read that somebody sends through Jidoka.
+type Read struct {
+	// Git means a request of git's HTTP protocol. Any other read is one of the
+	// forge's API.
+	Git    bool
+	Method string
+	// Path is what comes after the repository, not escaped, such as info/refs
+	// or pulls/3.
+	Path   string
+	Query  url.Values
+	Header http.Header
+	Body   io.Reader
 }
 
 type TokenScope string

@@ -54,6 +54,7 @@ jidoka token revoke grokbot
 | `run` scope | Call every tool |
 | Operator token with no scope | Call every tool. It has full access |
 | Runner token | Nothing. A runner token cannot use MCP |
+| Forge access token | Nothing. A forge access token cannot use MCP |
 
 A token with a `read` or `run` scope cannot sign in to the web app, and it cannot manage tokens or
 projects.

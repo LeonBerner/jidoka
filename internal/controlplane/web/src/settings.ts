@@ -103,6 +103,7 @@ export function tokenKind(value: string): TokenKind {
 const roles: Partial<Record<TokenRole, [string, string]>> = {
   [TokenRole.OPERATOR]: ["Person", "Signs in to the web app and uses the API, MCP and CLI."],
   [TokenRole.RUNNER]: ["Runner", "Polls for runs and reports on them."],
+  [TokenRole.FORGE]: ["Forge access", "Reads repositories on their forge as its owner, for a coding agent outside Jidoka."],
   [TokenRole.ANY]: ["Person and runner", "Made before roles, so it can do both. Replace it with one of each."],
 };
 
@@ -138,6 +139,7 @@ export function regenerateConsequence(token: Pick<Token, "current" | "role">): s
 export function revokeConsequence(token: Pick<Token, "current" | "role" | "scope">): string {
   if (token.current) return "This signs you out, and the token can’t be brought back";
   if (token.role === TokenRole.RUNNER) return "Its runner stops taking jobs, and the token can’t be brought back";
+  if (token.role === TokenRole.FORGE) return "Its agent can’t read repositories any more, and the token can’t be brought back";
   if (token.scope !== TokenScope.UNSPECIFIED) return "Its API and MCP access ends, and the token can’t be brought back";
   return "Its sign-ins end, and the token can’t be brought back";
 }

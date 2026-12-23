@@ -58,6 +58,7 @@ test("regenerating and revoking a token each say what stops working", () => {
   expect(revokeConsequence(apiToken({ name: "alice", role: OPERATOR, current: true }))).toBe("This signs you out, and the token can’t be brought back");
   expect(revokeConsequence(apiToken({ name: "mac-mini", role: RUNNER }))).toBe("Its runner stops taking jobs, and the token can’t be brought back");
   expect(revokeConsequence(apiToken({ name: "deploy-bot", role: OPERATOR, scope: TokenScope.RUN }))).toBe("Its API and MCP access ends, and the token can’t be brought back");
+  expect(revokeConsequence(apiToken({ name: "helper", role: TokenRole.FORGE }))).toBe("Its agent can’t read repositories any more, and the token can’t be brought back");
   expect(revokeConsequence(apiToken({ name: "octo", role: OPERATOR }))).toBe("Its sign-ins end, and the token can’t be brought back");
 });
 
@@ -66,6 +67,7 @@ test("roles, scopes and token counts read as words", () => {
   expect(roleLabel(TokenRole.OPERATOR, TokenScope.RUN)[0]).toBe("Bot");
   expect(roleLabel(TokenRole.OPERATOR, TokenScope.READ)[0]).toBe("Bot");
   expect(roleLabel(TokenRole.RUNNER)[0]).toBe("Runner");
+  expect(roleLabel(TokenRole.FORGE)[0]).toBe("Forge access");
   expect(roleLabel(TokenRole.ANY, TokenScope.FULL)[0]).toBe("Person and runner");
   expect(scopeLabel(TokenScope.FULL)).toBe(null);
   expect(scopeLabel(TokenScope.UNSPECIFIED)).toBe(null);

@@ -202,8 +202,8 @@ RETURNING provider, state, pkce_verifier, return_to, invite_id, expires_at, crea
 DELETE FROM oauth_transactions WHERE expires_at < sqlc.arg(now);
 
 -- name: InsertToken :exec
-INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, expires_at, created_by)
-VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at), sqlc.arg(role), sqlc.arg(prefix), sqlc.arg(scope), sqlc.narg(expires_at), sqlc.arg(created_by));
+INSERT INTO tokens(id, name, token_hash, created_at, role, prefix, scope, forge_read, expires_at, created_by)
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(created_at), sqlc.arg(role), sqlc.arg(prefix), sqlc.arg(scope), sqlc.arg(forge_read), sqlc.narg(expires_at), sqlc.arg(created_by));
 
 -- name: GetActiveTokenOwner :one
 SELECT created_by FROM tokens WHERE id = sqlc.arg(id) AND revoked_at IS NULL;
@@ -222,7 +222,7 @@ SELECT COUNT(*) FROM tokens WHERE name = sqlc.arg(name);
 UPDATE tokens SET revoked_at = sqlc.arg(revoked_at) WHERE id = sqlc.arg(id) AND revoked_at IS NULL;
 
 -- name: ListTokens :many
-SELECT name, role, scope, prefix, created_at, last_used_at, revoked_at FROM tokens ORDER BY created_at, id;
+SELECT name, role, scope, forge_read, created_by, prefix, created_at, last_used_at, revoked_at FROM tokens ORDER BY created_at, id;
 
 -- name: DeleteTokensNamed :exec
 DELETE FROM tokens WHERE name = sqlc.arg(name);
@@ -232,7 +232,7 @@ SELECT EXISTS(SELECT 1 FROM tokens WHERE role = sqlc.arg(role) AND revoked_at IS
 
 -- name: GetTokenBySecretHash :one
 -- stale says the token has not been used since cutoff, so the caller should record this use.
-SELECT id, name, role, scope, CAST((last_used_at IS NULL OR last_used_at < sqlc.arg(cutoff)) AS BOOLEAN) AS stale
+SELECT id, name, role, scope, forge_read, CAST((last_used_at IS NULL OR last_used_at < sqlc.arg(cutoff)) AS BOOLEAN) AS stale
 FROM tokens WHERE token_hash = sqlc.arg(token_hash) AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > sqlc.arg(now));
 
 -- name: DeleteSessionsOfExpiredTokens :exec

@@ -17,6 +17,7 @@ starts.
    jidoka token create <name> --scope run    # scoped bot token: list, inspect, run, approve, deny and cancel jobs
    jidoka token create <name> --scope read   # read-only bot token: list and inspect jobs
    jidoka token create <name> --runner       # runner token: take runs and report on them
+   jidoka token create <name> --forge-read owner/name --for <login>   # forge access token: read as that person
    ```
 
    The command prints the token's secret.
@@ -77,6 +78,7 @@ jidoka user enable <id-or-login>
 | Scoped, `run` | `--scope run` | List, inspect, run, approve, deny and cancel jobs. It cannot sign in to the web app, or manage tokens and projects |
 | Scoped, `read` | `--scope read` | List and inspect jobs. It cannot sign in to the web app, or manage tokens and projects |
 | Runner | `--runner` | Poll for runs and report on its own runs. It gets 403 anywhere else. `init` makes the token of the `local` runner a runner token |
+| Forge access | `--forge-read owner/name --for <login>` | Read the named repositories on their forge, while its owner may read them there. It is for [an agent outside Jidoka](other-agents.md), and gets 403 anywhere else |
 | `any` | made before tokens had roles | Both operator and runner work. `jidoka token list` shows it as `any`. Replace it with one token of each kind |
 
 ## Roles
@@ -91,11 +93,13 @@ automations of the repositories that their forge account can read. This holds wh
 
 A token belongs to the person who was shown its secret. That is whoever made it or last regenerated
 it in the web app, or the owner of the token that they used to do it. A token made with
-`jidoka token create` belongs to no one.
+`jidoka token create` belongs to no one, except a forge access token, which belongs to the person in
+`--for`. Nobody can regenerate a forge access token.
 
 - Disabling the owner revokes the token.
 - Changing the owner's role to one that could not hold the token also revokes it. A member or
-  viewer keeps only operator tokens that can do no more than their role.
+  viewer keeps their forge access tokens, and the operator tokens that can do no more than their
+  role.
 
 ### Who an automation acts for
 

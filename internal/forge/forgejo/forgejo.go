@@ -29,6 +29,8 @@ type Forge struct {
 	options     Options
 	client      *client
 	permissions *forge.Permissions
+	whole       *forge.Permissions
+	reads       *http.Client
 }
 
 var _ forge.Forge = (*Forge)(nil)
@@ -36,6 +38,8 @@ var _ forge.Forge = (*Forge)(nil)
 func New(options Options) *Forge {
 	f := &Forge{options: options, client: newClient(options.APIURL, options.Token)}
 	f.permissions = &forge.Permissions{Ask: f.askPermission, Public: f.public, Exists: f.exists, ReadsPrivate: f.readsPrivate, Fresh: permissionFresh}
+	f.whole = &forge.Permissions{Ask: f.askReadsAll, Fresh: permissionFresh}
+	f.reads = newReadClient()
 	return f
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -108,5 +109,32 @@ func TestReadForIsWhatAJobMayReadForWhoeverItActsFor(t *testing.T) {
 	f := newFixture()
 	if _, err := f.ReadFor(t.Context(), jobs.ActsForUser("broken"), repos); err == nil {
 		t.Fatal("a team that cannot be read gave an answer")
+	}
+}
+
+func TestCheckReadsAllAsksTheForgeAboutAnAdminToo(t *testing.T) {
+	for owner, want := range map[jobs.ActsFor]string{
+		jobs.ActsForUser("reader"):   "",
+		jobs.ActsForUser("writer"):   "",
+		jobs.ActsForUser("boss"):     "has no linked account on github.com",
+		jobs.ActsForUser("stranger"): "may not read all of its code",
+		jobs.ActsForUser("unlinked"): "has no linked account",
+		jobs.ActsForUser("nobody"):   "no longer a member",
+		jobs.ActsForUser(""):         "belongs to no member",
+		jobs.ActsForOperator:         "belongs to no member",
+		"":                           "belongs to no member",
+	} {
+		f := newFixture()
+		err := f.CheckReadsAll(t.Context(), owner, Request{Repo: "owner/repo", Reads: true, Action: "give out access"})
+		if want == "" && err != nil || want != "" && (!Permanent(err) || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%q: err = %v, want %q", owner, err, want)
+		}
+	}
+	f := newFixture()
+	f.forge.PermissionFunc = func(context.Context, forge.RepoRef, forge.Account) (forge.Permission, error) {
+		return "", forge.Classify(forge.Transient, errors.New("bad gateway"))
+	}
+	if err := f.CheckReadsAll(t.Context(), jobs.ActsForUser("reader"), Request{Repo: "owner/repo"}); Refused(err) == nil || !Refused(err).Transient {
+		t.Errorf("no answer: err = %v, want a refusal that can pass", err)
 	}
 }

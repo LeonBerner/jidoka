@@ -78,7 +78,7 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 		return nil, apiError(err)
 	}
 	if !identity.Allows(auth.Role, identity.RoleOperator) {
-		return nil, deny("runner_token", errors.New("this is a runner's token; sign in with your own, from jidoka token create <your-name>"))
+		return nil, deny(auth.Role+"_token", fmt.Errorf("this is a %s token; sign in with your own, from jidoka token create <your-name>", auth.Role))
 	}
 	if !identity.AllowsScope(auth.Role, auth.Scope, identity.ScopeAll) {
 		return nil, deny("insufficient_scope", fmt.Errorf("this token has scope %q and cannot sign in to the web app; sign in with your own, from jidoka token create <your-name>", auth.Scope))

@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/tokens.proto.
  */
 export const file_jidoka_v1_tokens: GenFile = /*@__PURE__*/
-  fileDesc("ChZqaWRva2EvdjEvdG9rZW5zLnByb3RvEglqaWRva2EudjEiEwoRTGlzdFRva2Vuc1JlcXVlc3QiNgoSTGlzdFRva2Vuc1Jlc3BvbnNlEiAKBnRva2VucxgBIAMoCzIQLmppZG9rYS52MS5Ub2tlbiKSAgoFVG9rZW4SDAoEbmFtZRgBIAEoCRIiCgRyb2xlGAIgASgOMhQuamlkb2thLnYxLlRva2VuUm9sZRIkCgVzY29wZRgDIAEoDjIVLmppZG9rYS52MS5Ub2tlblNjb3BlEg4KBnByZWZpeBgEIAEoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldm9rZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYCCABKAgibAoSQ3JlYXRlVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSIgoEcm9sZRgCIAEoDjIULmppZG9rYS52MS5Ub2tlblJvbGUSJAoFc2NvcGUYAyABKA4yFS5qaWRva2EudjEuVG9rZW5TY29wZSJoChNDcmVhdGVUb2tlblJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRIfCgV0b2tlbhgCIAEoCzIQLmppZG9rYS52MS5Ub2tlbhIgCgZ0b2tlbnMYAyADKAsyEC5qaWRva2EudjEuVG9rZW4iJgoWUmVnZW5lcmF0ZVRva2VuUmVxdWVzdBIMCgRuYW1lGAEgASgJImwKF1JlZ2VuZXJhdGVUb2tlblJlc3BvbnNlEg4KBnNlY3JldBgBIAEoCRIfCgV0b2tlbhgCIAEoCzIQLmppZG9rYS52MS5Ub2tlbhIgCgZ0b2tlbnMYAyADKAsyEC5qaWRva2EudjEuVG9rZW4iIgoSUmV2b2tlVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkiNwoTUmV2b2tlVG9rZW5SZXNwb25zZRIgCgZ0b2tlbnMYASADKAsyEC5qaWRva2EudjEuVG9rZW4qawoJVG9rZW5Sb2xlEhoKFlRPS0VOX1JPTEVfVU5TUEVDSUZJRUQQABIXChNUT0tFTl9ST0xFX09QRVJBVE9SEAESFQoRVE9LRU5fUk9MRV9SVU5ORVIQAhISCg5UT0tFTl9ST0xFX0FOWRADKmoKClRva2VuU2NvcGUSGwoXVE9LRU5fU0NPUEVfVU5TUEVDSUZJRUQQABIUChBUT0tFTl9TQ09QRV9SRUFEEAESEwoPVE9LRU5fU0NPUEVfUlVOEAISFAoQVE9LRU5fU0NPUEVfRlVMTBADMvoCCgxUb2tlblNlcnZpY2USVgoKTGlzdFRva2VucxIcLmppZG9rYS52MS5MaXN0VG9rZW5zUmVxdWVzdBodLmppZG9rYS52MS5MaXN0VG9rZW5zUmVzcG9uc2UiC5ACAYi1GASYtRgBElYKC0NyZWF0ZVRva2VuEh0uamlkb2thLnYxLkNyZWF0ZVRva2VuUmVxdWVzdBoeLmppZG9rYS52MS5DcmVhdGVUb2tlblJlc3BvbnNlIgiItRgEmLUYARJiCg9SZWdlbmVyYXRlVG9rZW4SIS5qaWRva2EudjEuUmVnZW5lcmF0ZVRva2VuUmVxdWVzdBoiLmppZG9rYS52MS5SZWdlbmVyYXRlVG9rZW5SZXNwb25zZSIIiLUYBJi1GAESVgoLUmV2b2tlVG9rZW4SHS5qaWRva2EudjEuUmV2b2tlVG9rZW5SZXF1ZXN0Gh4uamlkb2thLnYxLlJldm9rZVRva2VuUmVzcG9uc2UiCIi1GASYtRgBQjVaM2dpdGh1Yi5jb20vTGVvbkJlcm5lci9qaWRva2EvYXBpL2ppZG9rYS92MTtqaWRva2F2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
+  fileDesc("ChZqaWRva2EvdjEvdG9rZW5zLnByb3RvEglqaWRva2EudjEiEwoRTGlzdFRva2Vuc1JlcXVlc3QiNgoSTGlzdFRva2Vuc1Jlc3BvbnNlEiAKBnRva2VucxgBIAMoCzIQLmppZG9rYS52MS5Ub2tlbiK1AgoFVG9rZW4SDAoEbmFtZRgBIAEoCRIiCgRyb2xlGAIgASgOMhQuamlkb2thLnYxLlRva2VuUm9sZRIkCgVzY29wZRgDIAEoDjIVLmppZG9rYS52MS5Ub2tlblNjb3BlEg4KBnByZWZpeBgEIAEoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldm9rZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2N1cnJlbnQYCCABKAgSEgoKZm9yZ2VfcmVhZBgJIAMoCRINCgVvd25lchgKIAEoCSJsChJDcmVhdGVUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIiCgRyb2xlGAIgASgOMhQuamlkb2thLnYxLlRva2VuUm9sZRIkCgVzY29wZRgDIAEoDjIVLmppZG9rYS52MS5Ub2tlblNjb3BlImgKE0NyZWF0ZVRva2VuUmVzcG9uc2USDgoGc2VjcmV0GAEgASgJEh8KBXRva2VuGAIgASgLMhAuamlkb2thLnYxLlRva2VuEiAKBnRva2VucxgDIAMoCzIQLmppZG9rYS52MS5Ub2tlbiImChZSZWdlbmVyYXRlVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkibAoXUmVnZW5lcmF0ZVRva2VuUmVzcG9uc2USDgoGc2VjcmV0GAEgASgJEh8KBXRva2VuGAIgASgLMhAuamlkb2thLnYxLlRva2VuEiAKBnRva2VucxgDIAMoCzIQLmppZG9rYS52MS5Ub2tlbiIiChJSZXZva2VUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCSI3ChNSZXZva2VUb2tlblJlc3BvbnNlEiAKBnRva2VucxgBIAMoCzIQLmppZG9rYS52MS5Ub2tlbiqBAQoJVG9rZW5Sb2xlEhoKFlRPS0VOX1JPTEVfVU5TUEVDSUZJRUQQABIXChNUT0tFTl9ST0xFX09QRVJBVE9SEAESFQoRVE9LRU5fUk9MRV9SVU5ORVIQAhISCg5UT0tFTl9ST0xFX0FOWRADEhQKEFRPS0VOX1JPTEVfRk9SR0UQBCpqCgpUb2tlblNjb3BlEhsKF1RPS0VOX1NDT1BFX1VOU1BFQ0lGSUVEEAASFAoQVE9LRU5fU0NPUEVfUkVBRBABEhMKD1RPS0VOX1NDT1BFX1JVThACEhQKEFRPS0VOX1NDT1BFX0ZVTEwQAzL6AgoMVG9rZW5TZXJ2aWNlElYKCkxpc3RUb2tlbnMSHC5qaWRva2EudjEuTGlzdFRva2Vuc1JlcXVlc3QaHS5qaWRva2EudjEuTGlzdFRva2Vuc1Jlc3BvbnNlIguQAgGItRgEmLUYARJWCgtDcmVhdGVUb2tlbhIdLmppZG9rYS52MS5DcmVhdGVUb2tlblJlcXVlc3QaHi5qaWRva2EudjEuQ3JlYXRlVG9rZW5SZXNwb25zZSIIiLUYBJi1GAESYgoPUmVnZW5lcmF0ZVRva2VuEiEuamlkb2thLnYxLlJlZ2VuZXJhdGVUb2tlblJlcXVlc3QaIi5qaWRva2EudjEuUmVnZW5lcmF0ZVRva2VuUmVzcG9uc2UiCIi1GASYtRgBElYKC1Jldm9rZVRva2VuEh0uamlkb2thLnYxLlJldm9rZVRva2VuUmVxdWVzdBoeLmppZG9rYS52MS5SZXZva2VUb2tlblJlc3BvbnNlIgiItRgEmLUYAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
  * @generated from message jidoka.v1.ListTokensRequest
@@ -70,7 +70,7 @@ export type Token = Message<"jidoka.v1.Token"> & {
   role: TokenRole;
 
   /**
-   * scope is how much an operator token may do. A runner token has no scope.
+   * scope is how much an operator token may do. Any other token has no scope.
    *
    * @generated from field: jidoka.v1.TokenScope scope = 3;
    */
@@ -108,6 +108,22 @@ export type Token = Message<"jidoka.v1.Token"> & {
    * @generated from field: bool current = 8;
    */
   current: boolean;
+
+  /**
+   * forge_read lists the repositories that a token with the role forge can read.
+   * It is empty for any other token.
+   *
+   * @generated from field: repeated string forge_read = 9;
+   */
+  forgeRead: string[];
+
+  /**
+   * owner is the GitHub login of the team member that the token belongs to. It
+   * is empty for a token that belongs to nobody.
+   *
+   * @generated from field: string owner = 10;
+   */
+  owner: string;
 };
 
 /**
@@ -321,6 +337,15 @@ export enum TokenRole {
    * @generated from enum value: TOKEN_ROLE_ANY = 3;
    */
   ANY = 3,
+
+  /**
+   * TOKEN_ROLE_FORGE is for a coding agent outside Jidoka. It can only read its
+   * repositories on their forge, while its owner may read them there. Only jidoka
+   * token create makes one, and nobody can regenerate it.
+   *
+   * @generated from enum value: TOKEN_ROLE_FORGE = 4;
+   */
+  FORGE = 4,
 }
 
 /**
@@ -409,7 +434,8 @@ export const TokenService: GenService<{
    * RegenerateToken replaces a token's secret and returns the new plaintext
    * once. The old secret stops working at once. When the caller is signed in as
    * that token in a browser, the browser's session moves to the new secret. It
-   * fails with NOT_FOUND when no active token has the name.
+   * fails with NOT_FOUND when no active token has the name, and with
+   * FAILED_PRECONDITION for a token with the role forge.
    *
    * @generated from rpc jidoka.v1.TokenService.RegenerateToken
    */

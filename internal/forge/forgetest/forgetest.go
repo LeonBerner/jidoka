@@ -5,6 +5,7 @@ package forgetest
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -554,6 +555,14 @@ func (f *Forge) Credit(ctx context.Context, _ forge.RepoRef, account forge.Accou
 		return forge.Identity{}, err
 	}
 	return forge.Identity{Name: found.Login, Email: found.ID + "+" + found.Login + "@users.noreply.github.com"}, nil
+}
+
+func (f *Forge) ReadsAll(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	return f.Reads(ctx, repo, account)
+}
+
+func (f *Forge) ReadThrough(context.Context, forge.RepoRef, forge.Read) (*http.Response, error) {
+	return nil, forge.ErrNoReadThrough
 }
 
 func (f *Forge) SetPermission(repo, accountID string, permission forge.Permission) {

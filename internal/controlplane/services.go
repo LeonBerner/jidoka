@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/engine"
@@ -224,6 +225,14 @@ func (m measuredForge) Permission(ctx context.Context, repo forge.RepoRef, accou
 
 func (m measuredForge) Reads(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
 	return timed(ctx, m.calls, m.service, "reads", func() (bool, error) { return m.next.Reads(ctx, repo, account) })
+}
+
+func (m measuredForge) ReadsAll(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	return timed(ctx, m.calls, m.service, "reads_all", func() (bool, error) { return m.next.ReadsAll(ctx, repo, account) })
+}
+
+func (m measuredForge) ReadThrough(ctx context.Context, repo forge.RepoRef, read forge.Read) (*http.Response, error) {
+	return timed(ctx, m.calls, m.service, "read_through", func() (*http.Response, error) { return m.next.ReadThrough(ctx, repo, read) })
 }
 
 func (m measuredForge) BranchExists(ctx context.Context, repo forge.RepoRef, name string) (bool, error) {

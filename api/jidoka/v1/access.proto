@@ -21,6 +21,9 @@ enum Access {
   ACCESS_RUN = 3;
   // ACCESS_ADMIN needs a full-scope operator token or an admin user.
   ACCESS_ADMIN = 4;
+  // ACCESS_FORGE needs a token with the role forge. No user and no other token
+  // can call the method, not even an admin.
+  ACCESS_FORGE = 5;
 }
 
 // ForgePermission is what a method needs its caller to have on the forge, beside
@@ -32,7 +35,9 @@ enum ForgePermission {
   FORGE_PERMISSION_UNSPECIFIED = 0;
   // FORGE_PERMISSION_NOT_NEEDED is for a method that only an admin may call. It
   // is also for a method that makes Jidoka do nothing on a forge and tells
-  // nothing of a repository.
+  // nothing of a repository. The last case is a method with ACCESS_FORGE. It
+  // asks the forge about the owner of the token itself, even when that owner is an
+  // admin.
   FORGE_PERMISSION_NOT_NEEDED = 1;
   // FORGE_PERMISSION_WRITE needs an account with write access to the repository,
   // linked to the caller. It fails with PERMISSION_DENIED without one, and with

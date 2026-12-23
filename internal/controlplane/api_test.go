@@ -140,6 +140,7 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 		{name: "no token", refused: connect.CodeUnauthenticated},
 		{name: "a wrong token", token: "wrong", refused: connect.CodeUnauthenticated},
 		{name: "a runner token", token: f.newToken(t, "vm", identity.RoleRunner), refused: connect.CodePermissionDenied},
+		{name: "a forge token", token: f.newForgeToken(t, "helper", "owner/repo"), refused: connect.CodePermissionDenied},
 		{name: "a read token", token: f.newScopedToken(t, "ci-read", identity.ScopeRead), holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
 		{name: "a run token", token: f.newScopedToken(t, "ci-run", identity.ScopeRun), holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
 		{name: "a full operator token", token: f.newScopedToken(t, "ci-full", identity.ScopeAll), holds: jidokav1.Access_ACCESS_ADMIN},
@@ -180,12 +181,23 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 				if allowed != letIn || (!allowed && got != c.refused) {
 					t.Errorf("%s (%v) as %s = %v %q, want let in = %v, refusal %v", method.FullName(), access, c.name, got, reply.Message, allowed, c.refused)
 				}
+			case jidokav1.Access_ACCESS_FORGE:
+				refused := c.refused
+				if refused == 0 {
+					refused = connect.CodePermissionDenied
+				}
+				if c.name == "a forge token" {
+					refused = connect.CodeInvalidArgument
+				}
+				if got != refused {
+					t.Errorf("%s as %s = %v %q, want %v", method.FullName(), c.name, got, reply.Message, refused)
+				}
 			default:
 				t.Errorf("%s has access %v, which this table does not know", method.FullName(), access)
 			}
 		}
 	}
-	for _, access := range []jidokav1.Access{jidokav1.Access_ACCESS_PUBLIC, jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_RUN, jidokav1.Access_ACCESS_ADMIN} {
+	for _, access := range []jidokav1.Access{jidokav1.Access_ACCESS_PUBLIC, jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_RUN, jidokav1.Access_ACCESS_ADMIN, jidokav1.Access_ACCESS_FORGE} {
 		if levels[access] == 0 {
 			t.Errorf("no method has %v, so the table did not test it", access)
 		}

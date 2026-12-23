@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -285,6 +286,17 @@ func (f *Forge) Permission(ctx context.Context, repo forge.RepoRef, account forg
 
 func (f *Forge) Reads(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
 	return f.permissions.Reads(ctx, repo, account)
+}
+
+// ReadsAll goes by the permission, because GitHub lets whoever may read a
+// repository read every part of it.
+func (f *Forge) ReadsAll(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
+	permission, err := f.Permission(ctx, repo, account)
+	return err == nil && permission != forge.PermissionNone, err
+}
+
+func (f *Forge) ReadThrough(context.Context, forge.RepoRef, forge.Read) (*http.Response, error) {
+	return nil, forge.ErrNoReadThrough
 }
 
 func (f *Forge) public(ctx context.Context, repo forge.RepoRef) (bool, error) {
