@@ -122,3 +122,89 @@ or what qualifies.
 - The pass learns only from merged jobs, and only from people who may start jobs.
 - It reads at most 50 jobs a pass, so a large backlog takes several passes.
 - It changes only files under `factory/`. `jidoka lessons pr` refuses any other change.
+
+## Try the pipeline that reads review comments
+
+The recipe [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) is an alternative
+that we try out. It is an ordinary pipeline, with no code of its own in Jidoka. It reads review
+comments on merged pull requests from GitHub, and proposes the lessons in the same kind of pull
+request. The built-in lessons pass stays until this pipeline proves useful.
+
+1. Copy the pipeline, its agent and its script into the factory:
+
+   ```sh
+   cp examples/pipelines/review-lessons.yaml factory/pipelines/
+   cp examples/pipelines/agents/review-lessons.md factory/agents/
+   cp examples/pipelines/scripts/review-lessons.py factory/scripts/
+   ```
+
+2. Make sure that the runner has `python3` and `gh`.
+3. Give the job a [token that reads the pull requests](#the-token-that-reads-the-pull-requests).
+4. Copy [`examples/automations/review-lessons.md`](../examples/automations/review-lessons.md) to
+   `factory/automations/`. Set `repo` to the repository that holds `factory/`, and `repositories`
+   to the ones to learn from.
+5. Run `jidoka reload`, then run the automation from the Automations page.
+
+The output of the `collect` step says how many comments count and why it left out the others. If no
+lesson comes up, the job ends with no pull request.
+
+| Input | What it sets | Default |
+| --- | --- | --- |
+| `repositories` | The GitHub repositories to read, with a space between them | The job's own |
+| `days` | How many days back the job reads merged pull requests | `31` |
+| `threshold` | How many pull requests the comments of a lesson must come from, `2` or more | `2` |
+| `branch_prefix` | Which pull requests count, by the start of their branch. Empty reads them all | `jidoka/` |
+
+### The token that reads the pull requests
+
+The job reads with the [token that only reads](credentials.md#which-token-an-agent-gets). What that
+token reaches depends on your setup:
+
+| Setup | What the job can read |
+| --- | --- |
+| A [GitHub App](github-app.md) | Its own repository. That is enough when one repository holds both the code and `factory/` |
+| No app | Each repository that the runner's `JIDOKA_READ_TOKEN` reads. Without that token, each one that `GH_TOKEN` reads |
+
+With an app, reading any other repository needs a token of your own:
+
+1. On GitHub, make a fine-grained token for only those repositories. Give it read access to pull
+   requests and issues, and nothing else.
+2. In `runner.yaml`, add it as a [credential](credentials.md#keep-keys-out-of-steps):
+
+   ```yaml
+   credentials:
+     - name: REVIEW_COMMENTS_TOKEN
+       hosts: [api.github.com]
+   ```
+
+3. Restart the runner.
+
+**Caution:** Every step of every job on that runner can read those repositories with this token. A
+label on the runner does not keep other jobs away. Leave out each repository that other jobs must not
+read, or start this runner only for this pipeline.
+
+### How the two compare
+
+| | The lessons pass | The `review-lessons` pipeline |
+| --- | --- | --- |
+| What it learns from | Comments, replies on the job page, notes at a gate, commits by people and failed runs | Review comments and other comments on the pull request |
+| Whose comments count | People who may start jobs | People who can write to the repository |
+| What it remembers | Every correction and lesson, also the ones that you rejected | Nothing. It works from a date |
+| Evidence for a lesson | 3 jobs or more | 2 pull requests or more |
+| What it can change | Anything under `factory/` | `prompts/rules.md` and `skills/`, shared or for one project |
+| Its pull request | Quotes each piece of evidence | Links each comment and quotes none |
+| Forges | GitHub and Forgejo | GitHub |
+
+- **The same lesson can come twice.** The pipeline does not know what it proposed before. It can
+  propose a lesson again after you closed its pull request, or while that one is still open.
+- **A lesson can be missed.** Two comments that are further apart than `days` never meet.
+- **Comments from the account that opened the pull request do not count.** If Jidoka opens pull
+  requests with your own account, your comments there do not count either.
+
+A comment counts only when a commit followed it before the merge. Bots never count, and the pipeline
+has no merge step. The `propose` step reads the comments from GitHub again, and refuses a lesson that
+cites a comment which is not there. The agent can still group comments that do not belong together,
+so open the links before you merge.
+
+**Caution:** The pull request names the repositories and links the comments, and an agent wrote its
+rules after it read them. If `factory/` is in a public repository, do not read private ones.

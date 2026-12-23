@@ -454,6 +454,7 @@ case "$method $endpoint" in
   if [ -z "$answer" ]; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
   printf '%%s\n' "$answer";;
 "GET repos/"*"/issues?"*) page issues;;
+"GET repos/"*"/pulls?"*) page pulls;;
 "GET repos/"*"/issues/"*"/timeline?"*) page "timeline-$(printf %%s "$endpoint" | sed -n 's/.*issues\/\([0-9]*\)\/timeline.*/\1/p')";;
 "GET repos/"*"/issues/"*)
   number=${endpoint##*/}
