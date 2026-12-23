@@ -108,6 +108,43 @@ If the job fails before any step runs, its page says why:
 You can add more projects on Settings → Projects, with no restart. Install the app on each one
 first.
 
+## Read the key from a password manager
+
+The control plane can run a command that prints the key, so no key file sits on the disk. This
+example uses the 1Password CLI, `op`. Any program that prints the key works.
+
+**Warning:** Give the 1Password service account read access to one vault that holds only this key.
+Anyone who gets the token of the account can read every vault that the account can read.
+
+1. Save the `.pem` file from GitHub in 1Password as a file attachment. Do not import it as an SSH
+   key, because Jidoka does not read the OpenSSH format.
+2. Set `OP_SERVICE_ACCOUNT_TOKEN` in the environment of the control plane. On a VM, put it in
+   `/etc/jidoka/control-plane.env`.
+3. In `config.yaml`, replace `private_key_file` with the command:
+
+   ```yaml
+   github:
+     app:
+       id: 123456
+       private_key_command: [op, read, "op://vault/item/github-app.pem"]
+   ```
+
+4. Restart the control plane.
+5. When the app works, delete the key file.
+
+The command follows these rules:
+
+- **When it runs.** The control plane runs it one time at startup, and one time at each
+  `jidoka reload`. It keeps the key in memory only. If the command fails at startup, the control
+  plane stops. If it fails at a reload, the control plane keeps the old key.
+- **No shell.** The list is the program and its arguments. Jidoka expands no `~`, `$VARIABLE` or
+  pipe. For these, name a script.
+- **Where it runs.** It runs in the folder of `config.yaml`, with the environment of the control
+  plane. It gets no standard input, so do not use a command that asks for a password.
+- **Limits.** It must finish in 20 seconds, and print only the key.
+- **Errors.** Jidoka reports the exit status, and never what the command printed. To see its
+  output, run it by hand.
+
 ## Keep the app off every bypass list
 
 Jidoka merges with the app's token. If the app can bypass a rule, it can merge a pull request
@@ -215,3 +252,7 @@ that state counts a rule that the app can bypass, so keep the app off every bypa
 - **The key is the one long-lived secret.** Anyone who has it can make tokens for every repository
   that the app is installed on. Keep it readable only by the control plane's user. If it leaks,
   generate a new key in the app's settings, and delete the old one.
+- **A key command moves the secret.** With `private_key_command`, the long-lived secret on the host
+  is the login of the password manager. Another process of the same user can run the same command.
+  On macOS, it can also read the environment of the command while it runs. Run the control plane
+  as a user of its own, as on a [VM](vm-deployment.md).

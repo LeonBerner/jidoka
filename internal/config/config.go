@@ -170,8 +170,9 @@ func (g GitHub) StewardRetryLimit() int {
 }
 
 type GitHubApp struct {
-	ID             int64  `yaml:"id"`
-	PrivateKeyFile string `yaml:"private_key_file"`
+	ID                int64    `yaml:"id"`
+	PrivateKeyFile    string   `yaml:"private_key_file"`
+	PrivateKeyCommand []string `yaml:"private_key_command"`
 }
 
 type Linear struct {
@@ -718,8 +719,17 @@ func applyAppDefaults(app *GitHubApp, base string) error {
 	if app.ID <= 0 {
 		return errors.New("github.app.id is required: the App ID from the app's settings page")
 	}
+	if len(app.PrivateKeyCommand) > 0 {
+		if app.PrivateKeyFile != "" {
+			return errors.New("github.app.private_key_file and github.app.private_key_command cannot both be set")
+		}
+		if strings.TrimSpace(app.PrivateKeyCommand[0]) == "" {
+			return errors.New("github.app.private_key_command must start with the name of a program")
+		}
+		return nil
+	}
 	if app.PrivateKeyFile == "" {
-		return errors.New("github.app.private_key_file is required: the path to the app's private key")
+		return errors.New("github.app.private_key_file or github.app.private_key_command is required: the path to the app's private key, or a command that prints it")
 	}
 	path, err := resolveConfigPath(app.PrivateKeyFile, base)
 	if err != nil {

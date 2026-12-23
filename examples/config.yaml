@@ -28,6 +28,8 @@ github:
   # app:
   #   id: 123456
   #   private_key_file: .jidoka/github-app.pem
+  #   # Or read the key from a password manager:
+  #   # private_key_command: [op, read, "op://vault/item/github-app.pem"]
 
 # Start jobs from GitHub Issues by applying a label. Off until this
 # section is there. The label counts from a team member whose GitHub account may

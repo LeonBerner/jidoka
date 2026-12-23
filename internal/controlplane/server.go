@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -254,7 +255,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err := checkAddedHomes(context.Background(), jidokaConfig, stores.Factory); err != nil {
 		return nil, err
 	}
-	app, appKeyHash, err := loadAppWithHash(jidokaConfig, loaded)
+	app, appKeyHash, err := loadApp(context.Background(), jidokaConfig, loaded)
 	if err != nil {
 		return nil, err
 	}
@@ -626,20 +627,23 @@ func forgeIssuesPipeline(jidokaConfig config.Config, issues config.ForgeIssues) 
 // The GitHub App's tokens last an hour. A local runner gets a new token before
 // each step, so a step must not be longer than an hour, but a run can be. A
 // Kubernetes run keeps its first token, and its connector refuses a longer run.
-func loadApp(jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, error) {
+func loadApp(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
 	settings := jidokaConfig.GitHub.App
 	if settings == nil {
-		return nil, nil
+		return nil, [32]byte{}, nil
 	}
-	if len(jidokaConfig.Forges) > 0 {
-		return githubapp.Load(settings.ID, settings.PrivateKeyFile)
-	}
-	for _, name := range slices.Sorted(maps.Keys(loaded.Pipelines)) {
-		if err := stepsFitInAToken(name, loaded.Pipelines[name], jidokaConfig.Server.RunDeadline()); err != nil {
-			return nil, err
+	if len(jidokaConfig.Forges) == 0 {
+		for _, name := range slices.Sorted(maps.Keys(loaded.Pipelines)) {
+			if err := stepsFitInAToken(name, loaded.Pipelines[name], jidokaConfig.Server.RunDeadline()); err != nil {
+				return nil, [32]byte{}, err
+			}
 		}
 	}
-	return githubapp.Load(settings.ID, settings.PrivateKeyFile)
+	return githubapp.Load(ctx, settings.ID, githubapp.KeySource{
+		File:      settings.PrivateKeyFile,
+		Command:   settings.PrivateKeyCommand,
+		Directory: filepath.Dir(jidokaConfig.Path()),
+	})
 }
 
 func stepsFitInAToken(name string, pipeline factory.Pipeline, runDeadline time.Duration) error {

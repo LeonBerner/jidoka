@@ -19,7 +19,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -88,26 +87,6 @@ var ReadCode = map[string]string{"contents": "read"}
 
 const cacheMargin = 10 * time.Minute
 
-func Load(id int64, keyFile string) (*App, error) {
-	file, err := os.Open(keyFile)
-	if err != nil {
-		return nil, fmt.Errorf("read the GitHub App private key: %w", err)
-	}
-	defer file.Close()
-	body, err := io.ReadAll(io.LimitReader(file, maxKeyBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read the GitHub App private key: %w", err)
-	}
-	if len(body) > maxKeyBytes {
-		return nil, fmt.Errorf("the GitHub App private key %s is larger than %d bytes", keyFile, maxKeyBytes)
-	}
-	key, err := parseKey(body)
-	if err != nil {
-		return nil, fmt.Errorf("the GitHub App private key %s: %w", keyFile, err)
-	}
-	return New(id, key), nil
-}
-
 func New(id int64, key *rsa.PrivateKey) *App {
 	return &App{id: id, key: key, baseURL: defaultBaseURL, client: &http.Client{Timeout: requestTimeout}, now: time.Now, installations: map[string]int64{}, cached: map[string]token{}}
 }
@@ -121,7 +100,7 @@ func (a *App) WithBaseURL(url string, client *http.Client) *App {
 func parseKey(body []byte) (*rsa.PrivateKey, error) {
 	block, _ := pem.Decode(body)
 	if block == nil {
-		return nil, errors.New("is not a PEM file")
+		return nil, errors.New("is not in PEM format")
 	}
 	if key, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
 		return key, nil

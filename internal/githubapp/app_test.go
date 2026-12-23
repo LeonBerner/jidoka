@@ -5,14 +5,10 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -172,39 +168,6 @@ func TestTokenRejectsARepositoryThatIsNotOwnerSlashName(t *testing.T) {
 		if _, err := app.Token(t.Context(), repository, Permissions); err == nil || !strings.Contains(err.Error(), "invalid repository") {
 			t.Fatalf("%q: error = %v", repository, err)
 		}
-	}
-}
-
-func TestLoadReadsPKCS1AndPKCS8Keys(t *testing.T) {
-	key := testKey(t)
-	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, block := range map[string]*pem.Block{
-		"pkcs1": {Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)},
-		"pkcs8": {Type: "PRIVATE KEY", Bytes: pkcs8},
-	} {
-		path := filepath.Join(t.TempDir(), name+".pem")
-		if err := os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := Load(1, path); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-	}
-}
-
-func TestLoadRejectsAFileThatIsNotAKey(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "key.pem")
-	if err := os.WriteFile(path, []byte("not a key"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Load(1, path); err == nil || !strings.Contains(err.Error(), "not a PEM file") {
-		t.Fatalf("error = %v", err)
-	}
-	if _, err := Load(1, filepath.Join(t.TempDir(), "missing.pem")); err == nil {
-		t.Fatal("a missing key file loaded")
 	}
 }
 
