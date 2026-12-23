@@ -9,6 +9,7 @@
     "test": "ASTRO_TELEMETRY_DISABLED=1 node --test --test-reporter=spec",
     "sloplint": "ASTRO_TELEMETRY_DISABLED=1 node checks/sloplint.js",
     "lighthouse": "ASTRO_TELEMETRY_DISABLED=1 node checks/lighthouse.js",
+    "live": "node checks/live.js",
     "draw": "node src/brand/draw.js"
   },
   "dependencies": {

@@ -35,7 +35,9 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   checks the built files and knows nothing of Astro. `integration.js` runs it at the end of each
   build, and a broken rule fails the build. `sloplint.js` runs sloplint over the built pages.
   `lighthouse.js` runs Lighthouse over the landing page and one long guide, and holds the budget of each score and of
-  the first load.
+  the first load. `live.js` checks the live site after a deploy.
+- [`.github/workflows/site.yml`](../.github/workflows/site.yml): the deploy to GitHub Pages
+  ([how](../docs/public-site.md#publish-the-site)).
 
 ## Invariants
 
@@ -92,7 +94,10 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   problems, because SVGO 4.1.0 asks for older ones. Remove both when Astro brings an SVGO that asks
   for `css-what` 8.1.0 or later.
 - If the site reads another file outside `site/` that is not a guide, add the file to `SITE_INPUTS` in
-  `scripts/ci_changes.py`. CI then checks the site when that file changes.
+  `scripts/ci_changes.py`, and to `paths` in `site.yml`. CI then checks the site when that file changes,
+  and a merge deploys it. `scripts/test_ci_changes.py` fails when the two lists differ.
+- `site.yml` gives `pages: write` and `id-token: write` to its deploy job only, and no job gets a secret.
+  The deploy job runs no code from the repository. Never give the workflow a `pull_request` trigger.
 
 ## Tests
 
@@ -101,6 +106,7 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `just site-build` builds the site into `site/dist`, and runs the checks on it.
 - `npm test` in `site/` tests the checks. `rules.test.js` breaks each rule in turn on a small site.
   `integration.test.js` runs real Astro builds. A new rule needs a row in `broken`.
+- `live.test.js` runs the check of the live site against a small server, and breaks each part in turn.
 - `theme.test.js` and `policy.test.js` test the two build steps.
 - `src/docs/guides.test.js` tests the guides on a small repository: the split, each kind of link and
   the HTML that a guide must not add.

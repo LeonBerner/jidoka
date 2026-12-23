@@ -1,7 +1,7 @@
 # Public site
 
-This page is for a person who changes the public site: its pages, its pictures, its video and its
-look.
+This page is for a person who changes or publishes the public site: its pages, its pictures, its video
+and its look.
 
 ## Change a page
 
@@ -40,6 +40,59 @@ a page must keep.
 
    Each score must be at least 95, and the first load must be under 500 KB.
 
+## Publish the site
+
+[`site.yml`](../.github/workflows/site.yml) builds the site and publishes it on GitHub Pages, at
+<https://leonberner.github.io/jidoka/>. It runs after each merge to `main` that changes the site, a
+guide or another file that the site reads. A pull request never deploys.
+
+### Deploy by hand
+
+1. Start the workflow on `main`:
+
+   ```sh
+   gh workflow run site.yml --ref main
+   ```
+
+2. Follow the run until **Check the live site** passes:
+
+   ```sh
+   gh run watch "$(gh run list --workflow site.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   ```
+
+### Undo a bad deploy
+
+**Caution:** Revert the change too, as step 3 says. The next deploy publishes `main`, so it brings a bad
+change back.
+
+1. List the deploys, and find the last good one:
+
+   ```sh
+   gh run list --workflow site.yml --branch main
+   ```
+
+2. Run it again. It builds its own commit and publishes the result. GitHub refuses a run that is more than
+   30 days old.
+
+   ```sh
+   gh run rerun <run id>
+   ```
+
+3. Revert the bad change in a pull request, and merge it.
+
+### Check the live site
+
+After each deploy, the workflow requests the landing page, its stylesheet, one guide and a page that does
+not exist. It fails when a status is wrong. It also fails when the live install command is not the one in
+`README.md`. GitHub Pages can serve the old site for some minutes, so the check tries for 10 minutes.
+
+If the check fails, open the site and compare the install command first. If the command is wrong, undo the
+deploy. To run the check yourself, run this command in `site/` after `npm ci --ignore-scripts`:
+
+```sh
+npm run live -- https://leonberner.github.io/jidoka/
+```
+
 ## Update the pictures of the site
 
 The public site shows parts of the web app at a device scale of 2, in light and dark. The pictures
@@ -50,6 +103,8 @@ are in `site/src/assets/screenshots/`.
 2. Run `just e2e-update`. It writes the pictures with the
    [baselines](development.md#update-the-baselines).
 3. Look at each picture at 640 pixels wide. If you cannot read its text, crop it to a smaller part.
+
+`README.md` shows the picture of the Jobs page, so it changes too.
 
 CI takes the pictures too, but it does not compare them with the committed files. The baselines
 already find a changed screen.
