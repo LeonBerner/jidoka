@@ -80,6 +80,6 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | [Releasing](releasing.md) | Title commits, release a version, and replace the signing key |
 | [Writing](writing.md) | Write docs, comments and pull requests in short, plain sentences |
 | [Design system](design-system.md) | Build web app screens with the tokens, the components and the mark |
-| [Public site](public-site.md) | Change the public site, its pictures and its video, and keep its look |
+| [Public site](public-site.md) | Change and publish the public site, its pictures and its video, and keep its look |
 | [Architecture decisions](adr/README.md) | Read why Jidoka is built the way it is |
 | [Examples](../examples/README.md) | See the files that `jidoka init` installs |

@@ -1,8 +1,12 @@
 """Tests which checks CI runs for the files that a pull request changes."""
 
+import pathlib
+import re
 import unittest
 
-from ci_changes import changes_code, changes_site
+from ci_changes import ROOT_GUIDES, SITE_INPUTS, changes_code, changes_site
+
+SITE_WORKFLOW = pathlib.Path(__file__).resolve().parent.parent / ".github" / "workflows" / "site.yml"
 
 
 class ChangesCodeTest(unittest.TestCase):
@@ -84,6 +88,21 @@ class ChangesSiteTest(unittest.TestCase):
         ):
             with self.subTest(paths=paths):
                 self.assertFalse(changes_site(paths))
+
+
+class SiteWorkflowTest(unittest.TestCase):
+    def setUp(self):
+        self.triggers = SITE_WORKFLOW.read_text(encoding="utf-8").split("\non:\n")[1].split("\npermissions:")[0]
+
+    def test_it_deploys_when_a_file_that_the_site_reads_changes(self):
+        listed = re.findall(r'^      - "?([^"\n]+)"?$', self.triggers.split("    paths:\n")[1], re.M)
+        ci_only = {".github/workflows/ci.yml", "scripts/ci_changes.py"}
+        folders = {"site/**", "docs/**/*.md", "!docs/adr/**"}
+        self.assertEqual(set(listed), folders | ROOT_GUIDES | (SITE_INPUTS - ci_only) | {".github/workflows/site.yml"})
+
+    def test_only_main_and_a_person_start_it(self):
+        self.assertEqual(re.findall(r"^  (\w+):", self.triggers, re.M), ["push", "workflow_dispatch"])
+        self.assertIn("    branches:\n      - main\n    ", self.triggers)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,107 @@
+name: Site
+
+# docs/public-site.md#publish-the-site says how to undo a bad deploy.
+on:
+  push:
+    branches:
+      - main
+    # scripts/test_ci_changes.py holds this list equal to the files that the site reads.
+    paths:
+      - site/**
+      - docs/**/*.md
+      - "!docs/adr/**"
+      - ARCHITECTURE.md
+      - GLOSSARY.md
+      - README.md
+      - SECURITY.md
+      - VISION.md
+      - .github/assets/harness-claude-light.svg
+      - .github/assets/harness-google-light.svg
+      - .github/assets/harness-openai-light.svg
+      - .github/workflows/site.yml
+      - .tool-versions
+      - docs/design-system/tokens.css
+      - examples/factory/pipelines/default.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The ref keeps a run by hand on another branch, which deploys nothing, from replacing a queued deploy.
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.artifact.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install the site's dependencies
+        working-directory: site
+        run: npm ci --ignore-scripts
+      - name: Build the site and check its links and its rules
+        working-directory: site
+        run: npm run build
+      # deploy-pages fails when a run has two artifacts of one name, as a run that someone runs again would.
+      - name: Name the artifact after the attempt
+        id: artifact
+        run: echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: site/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      address: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}
+
+  live:
+    name: Check the live site
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install the site's dependencies
+        working-directory: site
+        run: npm ci --ignore-scripts
+      - name: Request the live pages and compare the install command
+        working-directory: site
+        env:
+          ADDRESS: ${{ needs.deploy.outputs.address }}
+        run: npm run live -- "$ADDRESS"
