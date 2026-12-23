@@ -1,7 +1,7 @@
 // Baselines are Linux Chromium renders. Anywhere else the gate runs itself in
 // the Playwright image pinned below, so a Mac renders what CI renders.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { lint } from "./sloplint.js";
 
@@ -24,20 +24,5 @@ if (process.platform !== "linux" && !process.env.E2E_NATIVE) {
 }
 
 const playwright = run("npx", ["playwright", "test", ...(update ? ["--update-snapshots=all"] : []), ...(screenshots ? [] : ["--ignore-snapshots"])]);
-if (update && playwright === 0) copyDocsScreenshots();
 const sloplint = await lint({ update });
 process.exit(playwright || sloplint);
-
-function copyDocsScreenshots() {
-  const docs = new URL("../../../../docs/screenshots/readonly-ui/", import.meta.url);
-  mkdirSync(docs, { recursive: true });
-  const shots = {
-    "jobs.png": "jobs-desktop-dark.png",
-    "jobs-phone.png": "jobs-phone-dark.png",
-    "job.png": "job-gate-desktop-dark.png",
-    "job-phone.png": "job-gate-phone-dark.png",
-    "failed-attempt.png": "job-retried-desktop-dark.png",
-    "step-output.png": "job-long-output-desktop-dark.png",
-  };
-  for (const [doc, baseline] of Object.entries(shots)) copyFileSync(new URL(`screenshots/${baseline}`, import.meta.url), new URL(doc, docs));
-}
