@@ -1,6 +1,6 @@
 # 0012: Retention keeps each kind of data for its own time, and compacts what is large
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0034](0034-the-jobs-row-is-the-truth.md)
 *   **Date:** 2026-12-07
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#84](https://github.com/LeonBerner/jidoka/issues/84)
 

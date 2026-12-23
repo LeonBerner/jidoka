@@ -21,10 +21,10 @@ of Jidoka.
 | [0006](0006-server-state-in-query-cache.md) | The web app holds server state in a TanStack Query cache, through Connect-Query |
 | [0007](0007-job-event-log.md) | Every change to a job appends a versioned event to a gapless per-job log, apart from a run's activity stream |
 | [0008](0008-live-updates-over-connect-streams.md) | The web app gets live updates over two Connect server streams, `WatchJob` with a `since_seq` cursor and `WatchJobs` |
-| [0009](0009-projections-from-the-event-log.md) | The `jobs` table and `human_touches` are projections of the job event log, rebuilt from a snapshot in each event |
+| [0009](0009-projections-from-the-event-log.md) | Superseded by 0034. The `jobs` table and `human_touches` are projections of the job event log, rebuilt from a snapshot in each event |
 | [0010](0010-transactional-outbox.md) | What Jidoka sends outside itself is an outbox row written with its event, delivered by one worker with an idempotency key |
 | [0011](0011-job-traces-from-the-outbox.md) | Each job is one OpenTelemetry trace, built from stored jobs, runs and steps and sent through the outbox |
-| [0012](0012-retention-by-kind-of-data.md) | Retention keeps each kind of data for its own time: it compacts old step output to its end, empties old snapshots and keeps event facts |
+| [0012](0012-retention-by-kind-of-data.md) | Retention keeps each kind of data for its own time: it compacts old step output to its end and keeps event facts |
 | [0013](0013-durable-execution-with-dbos.md) | DBOS Transact runs orchestration behind the `Orchestrator` port, on SQLite and PostgreSQL, with one executor on the leader and a fixed application version |
 | [0014](0014-pipelines-stay-a-straight-list.md) | Pipelines stay a straight list of steps: conditions live in a step's script, and fan-out is a linked job started by a trigger |
 | [0015](0015-runner-protocol-over-one-stream.md) | A runner talks to the control plane over one Connect stream with JSON messages, and falls back to a long poll when the network cannot hold a stream |
@@ -46,3 +46,4 @@ of Jidoka.
 | [0031](0031-other-agents-read-as-their-owner-through-the-control-plane.md) | A coding agent outside Jidoka reads a repository only while the owner of its token may read it on the forge, with a short GitHub token or through the control plane for Forgejo |
 | [0032](0032-modules-around-one-job-core.md) | 15 modules around one job core that calls downward only, with features beside it, and a script that measures how far a change spreads |
 | [0033](0033-kubernetes-runners-keep-no-warm-workspaces.md) | A Kubernetes runner keeps no warm workspaces and refuses the setting, so it registers only runs with the egress proxy |
+| [0034](0034-the-jobs-row-is-the-truth.md) | The `jobs` row and `human_touches` are the truth, and the event log is their history: no event holds a copy of its job |

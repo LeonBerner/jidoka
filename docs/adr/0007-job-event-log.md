@@ -1,6 +1,7 @@
 # 0007: Every change to a job appends a versioned event to a per-job log
 
-*   **Status:** Accepted, amended by [0012](0012-retention-by-kind-of-data.md)
+*   **Status:** Accepted, amended by [0012](0012-retention-by-kind-of-data.md) and
+    [0034](0034-the-jobs-row-is-the-truth.md)
 *   **Date:** 2026-12-06
 *   **Issue:** [#79](https://github.com/LeonBerner/jidoka/issues/79)
 
