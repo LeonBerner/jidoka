@@ -99,12 +99,3 @@ func (f *fixture) agents(t *testing.T) []*jidokav1.Agent {
 	}
 	return response.Msg.Agents
 }
-
-func (f *fixture) reloadAs(t *testing.T, token string) (*jidokav1.ReloadResponse, error) {
-	t.Helper()
-	response, err := f.pipelineClient().Reload(t.Context(), withToken(connect.NewRequest(&jidokav1.ReloadRequest{}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
-}

@@ -1,80 +1,67 @@
-package controlplane
+package controlplane_test
 
 import (
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 )
 
 func TestReloadAppliesForgejoIssueSettingsLive(t *testing.T) {
 	t.Setenv("FORGEJO_TOKEN", "forgejo-token")
-	rf := newReloadFixture(t)
+	forgejo := newForgejo(t)
+	r := startReloadable(t, planetest.Options{})
 	write := func(issues string) {
-		rf.writeConfig(t, `forges:
-  - host: forgejo.test
-    kind: forgejo
-    handle: jidoka
-    repositories: [owner/app, owner/site]
-    api_url: https://forgejo.test/api/v1
-    token_env: FORGEJO_TOKEN
-`+issues)
+		r.configure(t, "forges:\n  - host: "+forgejoHost+"\n    kind: forgejo\n    handle: jidoka\n    repositories: [owner/app, owner/other]\n    api_url: "+forgejo.APIURL()+"\n    token_env: FORGEJO_TOKEN\n"+issues)
 	}
-	reload := func() ReloadResult {
+	asked := func(repository string) (polls []string) {
+		return slices.DeleteFunc(forgejo.Calls(), func(call string) bool { return !strings.Contains(call, "/repos/"+repository+"/issues?") })
+	}
+	pollsAfter := func(before int) []string {
 		t.Helper()
-		status, result, message := rf.postReload(t, rf.token)
-		if status != http.StatusOK {
-			t.Fatalf("reload = %d %q", status, message)
+		for deadline := time.Now().Add(soon); len(asked("owner/other")) <= before; time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("no new poll of owner/other: %q", forgejo.Calls())
+			}
 		}
-		return result
+		return asked("owner/other")[before:]
+	}
+	quiet := func(what string, reload func()) {
+		t.Helper()
+		before := -1
+		for count := len(asked("owner/other")); count != before; count = len(asked("owner/other")) {
+			before = count
+			time.Sleep(100 * time.Millisecond)
+		}
+		reload()
+		time.Sleep(100 * time.Millisecond)
+		if after := asked("owner/other"); len(after) != before {
+			t.Fatalf("%s started a poller: %q", what, after[before:])
+		}
 	}
 
-	write("")
-	reload()
-	if pollers := rf.server.state().forgejoIssues; len(pollers) != 0 {
-		t.Fatalf("pollers with no issues block = %+v", pollers)
+	quiet("a forge with no issues block", func() { write(""); r.reload(t) })
+
+	write("    issues:\n      repositories: [owner/other]\n      poll_seconds: 15\n")
+	r.reload(t)
+	pollsAfter(0)
+	if polled := asked("owner/app"); len(polled) != 0 {
+		t.Fatalf("a repository that is not in the list was polled: %q", polled)
+	}
+	quiet("a reload with no change", func() { r.reload(t) })
+
+	before := len(asked("owner/other"))
+	write("    issues:\n      label: agent\n      repositories: [owner/other]\n      poll_seconds: 15\n")
+	r.changes(t, "forges: changed "+forgejoHost+" (issues)")
+	if polled := pollsAfter(before); !strings.Contains(polled[0], "labels=agent") {
+		t.Fatalf("the new poller asked %q, want the label agent", polled)
 	}
 
-	write("    issues:\n      repositories: [owner/site]\n      poll_seconds: 15\n")
-	reload()
-	pollers := rf.server.state().forgejoIssues
-	if len(pollers) != 1 {
-		t.Fatalf("pollers = %+v", pollers)
-	}
-	on := pollers[0]
-	if on.Tracker.Name() != "forgejo" || on.Tracker.Scope() != "forgejo.test" || on.Interval != 15*time.Second || on.MaxJobsPerHour != 10 ||
-		on.Rules.DefaultPipeline != "default" || !slices.Equal(on.Rules.Repositories, []string{"forgejo.test/owner/site"}) || on.Senders != (sources.ForgeSenders{Access: rf.server.access, Host: "forgejo.test"}) {
-		t.Fatalf("poller = %+v, rules = %+v", on, on.Rules)
-	}
-
-	if reload(); rf.server.state().forgejoIssues[0] != on {
-		t.Fatal("a reload with no change replaced the poller")
-	}
-
-	write("    issues:\n      label: agent\n      repositories: [owner/site]\n      poll_seconds: 15\n")
-	result := reload()
-	if !slices.Contains(result.Changed, "forges: changed forgejo.test (issues)") {
-		t.Fatalf("changed = %q", result.Changed)
-	}
-	changed := rf.server.state().forgejoIssues
-	if len(changed) != 1 || changed[0] == on {
-		t.Fatalf("pollers after a change = %+v", changed)
-	}
-
-	write("    issues:\n      pipeline: missing\n")
-	if status, _, message := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(message, `forges[0].issues.pipeline "missing" is not in the factory`) {
-		t.Fatalf("reload with an unknown pipeline = %d %q", status, message)
-	}
-	if rf.server.state().forgejoIssues[0] != changed[0] {
-		t.Fatal("a failed reload replaced the poller")
-	}
-
-	write("")
-	reload()
-	if pollers := rf.server.state().forgejoIssues; len(pollers) != 0 {
-		t.Fatalf("pollers after removing the issues block = %+v", pollers)
-	}
+	quiet("a refused reload", func() {
+		write("    issues:\n      pipeline: missing\n")
+		r.refuses(t, `forges[0].issues.pipeline "missing" is not in the factory`)
+	})
+	quiet("a forge that lost its issues block", func() { write(""); r.reload(t) })
 }
