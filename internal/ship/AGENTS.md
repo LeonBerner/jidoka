@@ -56,8 +56,12 @@ request can merge.
 - `jidoka merge` hands over only as the whole command of a step (`ErrNoHandoff`).
 - The tripwire is code, not judgment. It forces `human_review` at high risk, whatever the gate
   said, for any of these changes:
-  - a change to CI workflows
+  - a change to CI workflows, or to local CI actions (`.github/actions/` and its Forgejo and Gitea
+    twins)
   - a change to agent settings (`.claude/`, `.mcp.json`, `.codex/`)
+  - a change to agent instructions (`AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`,
+    `CLAUDE.local.md`) in any folder
+  - a change to `CODEOWNERS` in any place that a forge reads it
   - a change to the merge policy, or to the warm workspace setup (`.jidoka/setup.yaml`)
   - a change to the repository checks (`.jidoka/checks.yaml`) or formal checks
     (`.jidoka/verify/`)
