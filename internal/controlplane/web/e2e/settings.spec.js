@@ -73,7 +73,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       const guide = page.getByRole("link", { name: /Map projects and teams/ });
       await guide.focus();
       expect(await ring(guide)).toBe("solid");
-      await expect(guide).toHaveAttribute("href", /linear\.md#which-repository-a-job-runs-in/);
+      await expect(guide).toHaveAttribute("href", /linear\/reference\/#which-repository-a-job-runs-in/);
     });
 
     test("a failed Linear load says what broke and offers Retry from the keyboard", async ({ page }) => {

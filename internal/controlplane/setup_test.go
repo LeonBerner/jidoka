@@ -294,7 +294,7 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 		t.Fatalf("linear check = %+v", linearCheck)
 	}
 	ghIssues := check(setup, "GitHub Issues")
-	if ghIssues.Ok || ghIssues.Required || !strings.Contains(ghIssues.Detail, "Off") || !strings.Contains(ghIssues.Fix, "github_issues") || !strings.HasSuffix(ghIssues.Link, "github-issues.md#set-it-up") {
+	if ghIssues.Ok || ghIssues.Required || !strings.Contains(ghIssues.Detail, "Off") || !strings.Contains(ghIssues.Fix, "github_issues") || !strings.HasSuffix(ghIssues.Link, "/docs/github-issues/#set-it-up") {
 		t.Fatalf("github issues off check = %+v", ghIssues)
 	}
 

@@ -188,7 +188,7 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 	f := newFixture(t)
 	f.connect(t)
 	off := f.githubSettings(t, false).Issues
-	if off.Enabled || !strings.HasSuffix(off.Docs, "github-issues.md#set-it-up") {
+	if off.Enabled || !strings.HasSuffix(off.Docs, "/docs/github-issues/#set-it-up") {
 		t.Fatalf("issues off = %v", off)
 	}
 
@@ -230,7 +230,7 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 	f := newFixture(t)
 	off := f.linearSettings(t)
-	if off.Enabled || !slices.Equal(off.CredentialEnv, []string{"LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"}) || !strings.HasSuffix(off.Docs, "linear.md#set-it-up") {
+	if off.Enabled || !slices.Equal(off.CredentialEnv, []string{"LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"}) || !strings.HasSuffix(off.Docs, "/docs/linear/#set-it-up") {
 		t.Fatalf("settings = %v", off)
 	}
 

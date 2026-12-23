@@ -45,8 +45,10 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   [rules for a static site](../docs/adr/0030-the-public-site-is-static-files.md#rules-for-a-static-site),
   and the build checks each of them. Do not weaken a check to make a page pass. Change the page, or
   write a new record first.
-- Only `astro.config.js` names the address and the base path. A page takes the base path from
-  `import.meta.env.BASE_URL`, and `/` is at its end. An internal link ends with `/` too.
+- In `site/`, only `astro.config.js` names the address and the base path. If the address changes, search
+  the repository for the old one, because the web app, the runner and `README.md` name it too. A page
+  takes the base path from `import.meta.env.BASE_URL`, and `/` is at its end. An internal link ends
+  with `/` too.
 - The site takes its values from `docs/design-system/tokens.css`. It shares nothing else with the
   web app. A value that only the site uses goes in `src/styles/scale.css`, by the
   [rules for the public site](../docs/public-site.md#look-of-the-site).
@@ -58,6 +60,8 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 - `docs/README.md` decides which guides are on the site, and the groups and the order of the
   sidebar. Only the group **Work on Jidoka** stays off the site. A new guide needs no change here,
   and the build fails when `docs/README.md` does not list it.
+- The web app and the runner link to pages of the site. If you split a guide or move a heading,
+  `TestDocLinksFromCodeResolve` in `examples` names each link that breaks.
 - `src/docs/main-guides.js` names one to three guides of each group. If you add a group to
   `docs/README.md`, name its main guides there. The build fails when a group has none.
 - The search shows text as text. `search-box.js` makes elements, and never writes HTML.
