@@ -253,8 +253,7 @@ and the store writes what `Decide` returned.
   a job at a gate. It
   also touches nothing of a job that has a queued or running run
   (`TestRetentionPrunesBlobsAndKeepsActiveJobs`).
-- `ApplyRetention` never deletes an event, and never empties the newest snapshot of a job
-  (`TestRetentionEmptiesOldSnapshotsButEachJobsNewest`).
+- `ApplyRetention` never deletes or changes an event (`TestRetentionChangesNoEvent`).
 - Every step of `ApplyRetention` converges, so the next pass finishes a pass that was cut off
   halfway (`TestRetentionKeepsTheDatabaseBounded`).
 - No other module writes these tables. A transaction that changes a job and its run takes the

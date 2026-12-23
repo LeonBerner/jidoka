@@ -29,9 +29,7 @@ func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.
 	return loadJob(ctx, tx, job.ID)
 }
 
-// record appends the event last, whatever the order of the effects, so its snapshot holds
-// what they wrote. The outbox rows come after the event, so that its seq is part of their
-// keys.
+// The outbox rows come after the event, so that its seq is part of their keys.
 func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
 	var logged *jobs.Append
 	var owed []outbound

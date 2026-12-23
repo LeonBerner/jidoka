@@ -856,8 +856,8 @@ func (s *Server) applyRetentionOnce(ctx context.Context) {
 		return
 	}
 	if expired.Total() > 0 && s.log != nil {
-		fmt.Fprintf(s.log, "jidoka: applied retention (compacted runs=%d events=%d patches=%d progress=%d checkpoints=%d snapshots=%d)\n",
-			expired.CompactedRuns, expired.ActivityEvents, expired.Patches, expired.Progress, expired.Checkpoints, expired.Snapshots)
+		fmt.Fprintf(s.log, "jidoka: applied retention (compacted runs=%d events=%d patches=%d progress=%d checkpoints=%d)\n",
+			expired.CompactedRuns, expired.ActivityEvents, expired.Patches, expired.Progress, expired.Checkpoints)
 	}
 }
 

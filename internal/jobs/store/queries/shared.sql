@@ -94,9 +94,9 @@ DELETE FROM job_entries WHERE job_id = sqlc.arg(job_id);
 -- name: AppendJobEvent :exec
 -- Numbers the event after the job's last one. The caller holds the job, so no other
 -- append to it runs at the same time, and the primary key fails any that does.
-INSERT INTO job_events(job_id, seq, type, version, body, actor, at, job)
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at)
 SELECT CAST(sqlc.arg(job_id) AS TEXT), COALESCE(MAX(seq), 0) + 1, CAST(sqlc.arg(type) AS TEXT), CAST(sqlc.arg(version) AS INTEGER),
-  CAST(sqlc.arg(body) AS TEXT), CAST(sqlc.arg(actor) AS TEXT), CAST(sqlc.arg(at) AS TEXT), CAST(sqlc.arg(snapshot) AS TEXT)
+  CAST(sqlc.arg(body) AS TEXT), CAST(sqlc.arg(actor) AS TEXT), CAST(sqlc.arg(at) AS TEXT)
 FROM job_events WHERE job_id = sqlc.arg(job_id);
 
 -- name: ListJobEvents :many
@@ -144,10 +144,6 @@ ON CONFLICT(scope, label_id) DO UPDATE SET name = excluded.name, named_at = excl
 
 -- name: ListRepos :many
 SELECT DISTINCT repo FROM jobs WHERE repo <> '' ORDER BY repo;
-
--- name: ListJobTouches :many
--- A job's human touches, in a fixed order so two readings of the same touches compare equal.
-SELECT * FROM human_touches WHERE job_id = sqlc.arg(job_id) ORDER BY at, kind, author;
 
 -- name: InsertOutbox :exec
 -- A row whose key is there already is the same effect written again, so it adds none.

@@ -16,8 +16,8 @@ func newAdminCommand(options *commandOptions) *cobra.Command {
 		Use:   "export-events <job-id>...",
 		Short: "Write the event logs of jobs as JSON lines, for an audit",
 		Long: "Write each job's whole event log to standard output, oldest event first, one JSON object a line: the " +
-			"event's job, seq, type, version, actor, time and body, and the job as the event left it. A job with no events " +
-			"is an error, and then the command writes nothing.",
+			"event's job, seq, type, version, actor, time and body. A job with no events is an error, and then the " +
+			"command writes nothing.",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(command *cobra.Command, ids []string) error {
 			db, err := openDatabase(options)
