@@ -179,7 +179,7 @@ agents and runners all reach Jidoka through it.
 - `config.yaml` sets the cap, the home repository, the auto-merge and the daily budget of the
   projects that it lists. Settings sets them for the other projects.
 - `dailyBudgets` gives the engine the daily budgets of a job's project and automation
-  (`daily_budget_test.go`).
+  (`project_settings_test.go`).
 - The engine asks `projectAutoMerge` before each merge. A project that is no longer connected
   therefore merges nothing
   (`TestAProjectsAutoMergeComesFromTheFileThatListsItOrFromSettings`).
