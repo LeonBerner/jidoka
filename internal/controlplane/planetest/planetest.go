@@ -37,6 +37,9 @@ type Options struct {
 	Forges    forge.Forges
 	Clock     *Clock
 	Intervals controlplane.Intervals
+	// SQLite is for a test of what SQLite does, also when the tests run on
+	// PostgreSQL.
+	SQLite bool
 }
 
 type Plane struct {
@@ -56,7 +59,7 @@ type Plane struct {
 func Start(t testing.TB, options Options) *Plane {
 	t.Helper()
 	hurryWorkflows()
-	p := &Plane{GitHub: fakegh.Install(t, Handle), Log: &Log{}, Stores: openStores(t)}
+	p := &Plane{GitHub: fakegh.Install(t, Handle), Log: &Log{}, Stores: openStores(t, options.SQLite)}
 	settings := Config()
 	if options.Config != nil {
 		options.Config(&settings)
