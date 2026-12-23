@@ -64,6 +64,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 				RequireGate:   requireGate,
 				Head:          workspaceHead(command.Context()),
 				Handoff:       pipe,
+				Secrets:       secretValues(stepSecrets()),
 				Forge:         host,
 				Repo:          repo,
 				Log:           options.stdout,

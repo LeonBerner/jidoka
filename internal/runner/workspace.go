@@ -594,6 +594,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 					output.Error = fmt.Sprintf("step %s: %s", step.Name, entry.Error)
 					break
 				}
+				maskLinkedJobs(asked.Jobs, slices.Concat(secrets, workspace.secretValues()))
 				intent := linkedIntent(step.Trigger.From, asked.Jobs)
 				_ = log.appendOutput("stdout", []byte(intent+"\n"))
 				_ = log.append("step.trigger", "", intent)
@@ -766,6 +767,13 @@ func maskResult(result *RunResult, secrets []string) {
 			holdout.Command[index] = runnerv1.MaskSecrets(holdout.Command[index], secrets...)
 		}
 	}
+	if ship := result.Ship; ship != nil {
+		ship.MergeGateReason = runnerv1.MaskSecrets(ship.MergeGateReason, secrets...)
+		ship.Hold = runnerv1.MaskSecrets(ship.Hold, secrets...)
+	}
+	for _, trigger := range result.Triggers {
+		maskLinkedJobs(trigger.Jobs, secrets)
+	}
 	if held := result.PushHeld; held != nil {
 		for index := range held.Findings {
 			held.Findings[index] = runnerv1.MaskSecrets(held.Findings[index], secrets...)
@@ -786,6 +794,24 @@ func maskResult(result *RunResult, secrets []string) {
 	}
 	for index := range result.Stages {
 		result.Stages[index].Error = runnerv1.MaskSecrets(result.Stages[index].Error, secrets...)
+	}
+}
+
+func maskLinkedJobs(jobs []runnerv1.LinkedJob, secrets []string) {
+	for index := range jobs {
+		job := &jobs[index]
+		for _, text := range []*string{&job.Repo, &job.Title, &job.Prompt, &job.Pipeline} {
+			*text = runnerv1.MaskSecrets(*text, secrets...)
+		}
+		if len(job.Vars) > 0 {
+			vars := make(map[string]string, len(job.Vars))
+			for name, value := range job.Vars {
+				vars[runnerv1.MaskSecrets(name, secrets...)] = runnerv1.MaskSecrets(value, secrets...)
+			}
+			job.Vars = vars
+		}
+		maskLinkedJobs(job.OnPR, secrets)
+		maskLinkedJobs(job.OnMerge, secrets)
 	}
 }
 

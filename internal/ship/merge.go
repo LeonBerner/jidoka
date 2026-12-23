@@ -42,10 +42,12 @@ type MergeOptions struct {
 	// Head is the commit that the workspace checked out, which the review
 	// and merge gate judged. A pull request whose head is another commit
 	// stays open. Empty skips the check.
-	Head  string
-	Forge forge.Step
-	Repo  forge.RepoRef
-	Log   io.Writer
+	Head string
+	// Secrets are the values to mask in what Jidoka posts and hands over.
+	Secrets []string
+	Forge   forge.Step
+	Repo    forge.RepoRef
+	Log     io.Writer
 }
 
 // The step ends at once, so the runner's slot is free while CI runs. A pull
@@ -73,6 +75,9 @@ func Merge(ctx context.Context, options MergeOptions) error {
 		return writeResult(options.Control, "Closed without merging: "+pr.URL)
 	}
 	request, gate, hasGate := shipRequest(options)
+	for _, text := range []*string{&gate.Reason, &request.MergeGateReason, &request.Hold} {
+		*text = runnerv1.MaskSecrets(*text, options.Secrets...)
+	}
 	request.Head = pr.HeadSHA
 	if options.Head != "" && pr.HeadSHA != options.Head && request.Hold == "" {
 		request.Hold = ErrHeadMoved.Error()
