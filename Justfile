@@ -100,7 +100,7 @@ verify-mutants *checks:
 e2e:
     cd internal/controlplane/web && npm ci && npm run e2e
 
-# Rewrite the web screenshot baselines, docs/screenshots/readonly-ui/ and the site's pictures.
+# Rewrite the web screenshot baselines and the site's pictures.
 e2e-update:
     cd internal/controlplane/web && npm ci && npm run e2e:update
 

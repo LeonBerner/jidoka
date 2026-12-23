@@ -182,8 +182,7 @@ fixtures on port 4173. `E2E_SCENARIO=empty` picks another scenario.
    reviewer sees it. `npm run e2e:update` never adds a sloplint entry.
 3. Look at every changed PNG in the diff before you commit.
 
-Do not edit `docs/screenshots/readonly-ui/` or `site/src/assets/screenshots/` by hand.
-`npm run e2e:update` writes both.
+Do not edit `site/src/assets/screenshots/` by hand. `npm run e2e:update` writes it.
 
 ### Read a failed diff in CI
 
@@ -408,9 +407,8 @@ checks three things:
 
 The sloplint baseline holds the failures that the UI had when the gate arrived, so the baseline can
 only shrink. If you fix a failure, the gate asks you to drop it. `npm run e2e:update` rewrites every
-screenshot baseline and copies the README screenshots into `docs/screenshots/readonly-ui/`. It writes
-the [pictures of the site](public-site.md#update-the-pictures-of-the-site), and drops fixed entries
-from the sloplint baseline.
+screenshot baseline and the [pictures of the site](public-site.md#update-the-pictures-of-the-site),
+and drops fixed entries from the sloplint baseline.
 
 The baselines are Linux Chromium renders, because fonts render differently on each platform. On
 macOS and Windows the gate runs itself in the pinned Playwright Docker image
