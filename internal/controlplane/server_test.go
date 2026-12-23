@@ -1,282 +1,128 @@
-package controlplane
+package controlplane_test
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-type fixture struct {
-	server   *Server
-	store    *jobstore.Store
-	runs     *runstore.Store
-	identity *identity.Store
-	fleet    *fleet.Store
-	http     *httptest.Server
-	token    string
-	github   *fakegh.GitHub
-}
-
-func newFixture(t *testing.T) *fixture {
-	t.Helper()
-	return newFixtureOn(t, openTestStores(t))
-}
-
-func newFixtureOn(t *testing.T, stores Stores) *fixture {
-	t.Helper()
-	return newFixtureWith(t, stores, testConfig())
-}
-
-func newFixtureWith(t *testing.T, stores Stores, cfg config.Config) *fixture {
-	github := fakegh.Install(t, cfg.GitHub.Handle)
-	t.Helper()
-	store := stores.Jobs
-	server, err := New(cfg, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
-	handler := server.Handler(RoleAll)
-	var handling sync.WaitGroup
-	web := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		handling.Add(1)
-		defer handling.Done()
-		handler.ServeHTTP(w, r)
-	}))
-	web.Config.Protocols = serverProtocols()
-	web.Start()
-	t.Cleanup(func() {
-		web.Close()
-		handling.Wait() // Close does not wait for HTTP/2 handlers, and they still use the database.
-	})
-	return &fixture{server: server, store: store, runs: stores.Runs, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
-}
-
-func testConfig() config.Config {
-	var loaded config.Config
-	loaded.Server.Listen = "127.0.0.1:0"
-	loaded.Server.DefaultPipeline = "default"
-	loaded.GitHub.Handle = "jidoka-bot"
-	return loaded
-}
-
-func testFactory() *factory.Factory {
-	return &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
-}
-
-func curl(t *testing.T, h http.Handler, method, url, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
-	t.Helper()
-	var reader io.Reader
-	switch body := body.(type) {
-	case nil:
-	case []byte:
-		reader = bytes.NewReader(body)
-	default:
-		encoded, err := json.Marshal(body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		reader = bytes.NewReader(encoded)
-	}
-	request := httptest.NewRequest(method, url, reader)
-	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		request.Header.Set("Authorization", "Bearer "+token)
-	}
-	for _, cookie := range cookies {
-		if cookie != nil {
-			request.AddCookie(cookie)
-		}
-	}
-	response := httptest.NewRecorder()
-	h.ServeHTTP(response, request)
-	return response
-}
-
-func (f *fixture) call(t *testing.T, method, path, token string, body any, cookies ...*http.Cookie) *httptest.ResponseRecorder {
-	t.Helper()
-	response := curl(t, f.http.Config.Handler, method, f.http.URL+path, token, body, cookies...)
-	// Serve's delivery loop wakes when a request commits. These tests do not run it, so
-	// run its pass here, after the answer is read.
-	if err := f.server.engine.Deliver(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	return response
-}
-
-func advance(t *testing.T, e *engine.Engine, jobIDs ...string) {
-	t.Helper()
-	for _, id := range jobIDs {
-		if _, err := e.Advance(t.Context(), id); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-func (f *fixture) queueRun(t *testing.T) runnerv1.RunRequest {
-	t.Helper()
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: "k"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	advance(t, f.server.engine, job.ID)
-	return f.mustNextRun(t, f.token, stepsHello)
-}
-
 func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
-	f := newFixture(t)
-	response := f.call(t, http.MethodGet, "/healthz", "", nil)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "v1.2.3") {
-		t.Fatalf("%d: %s", response.Code, response.Body)
+	p := planetest.Start(t, planetest.Options{})
+	if answer := p.Anyone().Get(t, "/healthz"); answer.Status != http.StatusOK || !strings.Contains(answer.Body, planetest.Version) {
+		t.Fatalf("%d: %s", answer.Status, answer.Body)
 	}
 }
 
 func TestNewRejectsMissingHandleAndUnknownDefaultPipeline(t *testing.T) {
-	loaded := testConfig()
-	loaded.GitHub.Handle = ""
-	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "handle") {
-		t.Fatalf("error = %v", err)
-	}
-	loaded = testConfig()
-	loaded.Server.DefaultPipeline = "ghost"
-	if _, err := New(loaded, Stores{}, testFactory(), "v", io.Discard); err == nil || !strings.Contains(err.Error(), "default_pipeline") {
-		t.Fatalf("error = %v", err)
-	}
+	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
+	refusesToStart(t, controlplane.Stores{}, loaded, "handle", func(settings *config.Config) { settings.GitHub.Handle = "" })
+	refusesToStart(t, controlplane.Stores{}, loaded, "default_pipeline", startsWith("ghost"))
 }
 
 func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
-	f := newFixture(t)
-	response := f.call(t, http.MethodGet, "/", "", nil)
-	page, err := webAssets.ReadFile(webRoot + "/index.html")
-	if err != nil {
-		t.Fatal(err)
+	answer := planetest.Start(t, planetest.Options{}).Anyone().Get(t, "/")
+	if answer.Status != http.StatusOK || !strings.Contains(answer.Body, "<title>Jidoka") {
+		t.Fatalf("status = %d: %s", answer.Status, answer.Body)
 	}
-	if response.Code != http.StatusOK || response.Body.String() != string(page) {
-		t.Fatalf("status = %d: %s", response.Code, response.Body)
-	}
-	if !strings.Contains(response.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") || response.Header().Get("X-Content-Type-Options") != "nosniff" {
-		t.Fatalf("headers = %v", response.Header())
+	if !strings.Contains(answer.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") || answer.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("headers = %v", answer.Header)
 	}
 }
 
 func TestAPIAnswersAreNeverStored(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	operator := f.newToken(t, "alice", identity.RoleOperator)
-	for _, test := range []struct{ name, path, token string }{
-		{"an answer", jobProcedure("ListJobs"), operator},
-		{"a refusal", jobProcedure("ListJobs"), ""},
-		{"the runner protocol", "/api" + runnerv1.ExchangeProcedure, ""},
-		{"MCP", "/mcp", ""},
+	p := planetest.Start(t, planetest.Options{})
+	const list = "/api/jidoka.v1.JobService/ListJobs"
+	for _, test := range []struct {
+		name, path string
+		by         *planetest.Client
+	}{
+		{"an answer", list, p.Operator},
+		{"a refusal", list, p.Anyone()},
+		{"the runner protocol", planetest.ExchangePath, p.Anyone()},
+		{"MCP", "/mcp", p.Anyone()},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			response := f.call(t, http.MethodPost, test.path, test.token, map[string]any{})
-			if got := response.Header().Get("Cache-Control"); got != "no-store" {
-				t.Fatalf("Cache-Control = %q (status %d: %s)", got, response.Code, response.Body)
+			answer := test.by.Post(t, test.path, map[string]any{})
+			if got := answer.Header.Get("Cache-Control"); got != "no-store" {
+				t.Fatalf("Cache-Control = %q (status %d: %s)", got, answer.Status, answer.Body)
 			}
 		})
 	}
-	if response := f.call(t, http.MethodGet, "/", "", nil); response.Header().Get("Cache-Control") == "no-store" {
+	if answer := p.Anyone().Get(t, "/"); answer.Header.Get("Cache-Control") == "no-store" {
 		t.Fatal("the web app's page is never stored")
 	}
 }
 
 func TestListRepositoriesNamesTheConnectedRepositories(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	if repositories, err := f.repositories(f.token); err != nil || !slices.Equal(repositories, []string{"owner/repo"}) {
-		t.Fatalf("repositories = %v, err = %v", repositories, err)
+	if repositories := repositoriesOf(t, planetest.Start(t, planetest.Options{})); !slices.Equal(repositories, []string{planetest.Repository}) {
+		t.Fatalf("repositories = %v", repositories)
 	}
 }
 
 func TestHeartbeatKeepsABusyRunnerInTheList(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	contact := func() fleet.Runner {
-		runners, err := f.fleet.Runners(t.Context())
-		if err != nil || len(runners) != 1 {
-			t.Fatalf("runners = %+v, err = %v", runners, err)
+	clock := planetest.NewClock(time.Now())
+	p := planetest.Start(t, planetest.Options{Clock: clock})
+	p.StartJob(t, planetest.NewJob("k"))
+	runner := p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	contact := func() *jidokav1.Runner {
+		t.Helper()
+		runners := theFleet(t, p).Runners
+		if len(runners) != 1 {
+			t.Fatalf("runners = %v", runners)
 		}
 		return runners[0]
 	}
-	before := contact().LastContact
-	time.Sleep(2 * time.Millisecond)
-	if f.heartbeat(t, f.token, run.RunID) {
+	before := contact().LastContact.AsTime()
+	clock.Advance(10 * time.Second)
+	if runner.Heartbeat(t, run.RunID) {
 		t.Fatal("the heartbeat of a running run was answered with a cancel")
 	}
-	status := contact()
-	if !status.LastContact.After(before) || len(status.Harnesses) != 1 {
-		t.Fatalf("status = %+v", status)
+	if status := contact(); !status.LastContact.AsTime().After(before) || len(status.Harnesses) != 1 {
+		t.Fatalf("status = %v", status)
 	}
 }
 
 func TestServeStopsOnCancellation(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-	server, err := New(testConfig(), stores, testFactory(), "v", io.Discard)
-	if err != nil {
+	p := planetest.Start(t, planetest.Options{})
+	if answer := p.Anyone().Get(t, "/healthz"); answer.Status != http.StatusOK {
+		t.Fatalf("status = %d", answer.Status)
+	}
+	if err := p.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(t.Context())
-	listening := make(chan net.Addr, 1)
-	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, RoleAll, func(address net.Addr) { listening <- address }) }()
-	address := <-listening
-	response, err := http.Get("http://" + address.String() + "/healthz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close()
-	cancel()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(15 * time.Second):
-		t.Fatal("server did not stop")
+	if response, err := http.Get(p.URL + "/healthz"); err == nil {
+		response.Body.Close()
+		t.Fatalf("the stopped server answered %d", response.StatusCode)
 	}
 }
 
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent review"}}}},
-		Agents:    map[string]harness.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}},
-	}
-	run := f.queueRun(t)
-	event := json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:04:05Z","type":"step.started","message":"name=work"}`)
-	if ack := f.sendEvents(t, f.token, run.RunID, event); ack.Error != "" {
-		t.Fatalf("events: %s", ack.Error)
-	}
-	fleet := f.listRunners(t, f.token)
+	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "jidoka agent review"})
+	loaded.Agents = map[string]harness.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
+	p := planetest.Start(t, planetest.Options{Factory: loaded})
+	p.StartJob(t, planetest.NewJob("k"))
+	runner := p.NewRunner(t, "runner-1")
+	runner.Hello = laptop("agy")
+	sendEvents(t, runner, runner.Next(t).RunID, stepEvent(1, "work"))
+	fleet := theFleet(t, p)
 	if len(fleet.Runners) != 1 || len(fleet.Runners[0].Jobs) != 1 {
 		t.Fatalf("runners = %v", fleet.Runners)
 	}
@@ -287,15 +133,13 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 }
 
 func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
-	stores := openTestStores(t)
-
-	loaded := testFactory()
+	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
 	loaded.Updates = []factory.FileUpdate{
 		{Path: "pipelines/default.yaml", Status: factory.FileOutdated},
 		{Path: "scripts/publish.sh", Status: factory.FileEdited},
 	}
 	var log bytes.Buffer
-	if _, err := New(testConfig(), stores, loaded, "v1.2.3", &log); err != nil {
+	if _, err := controlplane.New(planetest.Config(), planetest.OpenStores(t), loaded, planetest.Version, &log); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"jidoka: warning:", "pipelines/default.yaml", "scripts/publish.sh (edited)", "jidoka factory upgrade"} {
@@ -306,121 +150,63 @@ func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
 }
 
 func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
 	received := make(chan map[string]any, 1)
 	webhook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		received <- body
-		w.WriteHeader(http.StatusOK)
 	}))
-	defer webhook.Close()
-
-	stores := openTestStores(t)
-	store := stores.Jobs
-
-	loaded := testConfig()
-	loaded.Server.PublicURL = "https://jidoka.example.com"
-	loaded.Auth.AllowTokenOnlyPublic = true
-	loaded.Notify.Webhook = webhook.URL
-	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleRunner)
-	if err != nil {
-		t.Fatal(err)
-	}
-	web := httptest.NewServer(server.Handler(RoleAll))
-	defer web.Close()
-	f := &fixture{server: server, store: store, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token}
-
-	run := f.queueRun(t)
-	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{
-		State: string(runs.Failed),
-		Error: "private failure details",
-	})
-
+	t.Cleanup(webhook.Close)
+	p := planetest.Start(t, planetest.Options{Config: func(settings *config.Config) {
+		settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "https://jidoka.example.com", true
+		settings.Notify.Webhook = webhook.URL
+	}})
+	job := p.StartJob(t, planetest.NewJob("k"))
+	runner := p.NewRunner(t, "runner-1")
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "private failure details"})
 	select {
 	case payload := <-received:
-		wantURL := "https://jidoka.example.com/#/jobs/" + run.JobID
-		if payload["job_id"] != run.JobID || payload["title"] != "T" || payload["repo"] != "owner/repo" || payload["state"] != string(jobs.Failed) || payload["created_by"] != "alice" || payload["url"] != wantURL {
-			t.Fatalf("payload = %+v", payload)
+		wantURL := "https://jidoka.example.com/#/jobs/" + job.Id
+		if payload["job_id"] != job.Id || payload["title"] != job.Title || payload["repo"] != planetest.Repository || payload["state"] != "failed" || payload["created_by"] != job.CreatedBy || payload["url"] != wantURL {
+			t.Fatalf("payload = %+v, want job %v", payload, job)
 		}
 		text, _ := payload["text"].(string)
-		if !strings.Contains(text, run.JobID) || !strings.Contains(text, wantURL) || strings.Contains(text, "private failure details") {
+		if !strings.Contains(text, job.Id) || !strings.Contains(text, wantURL) || strings.Contains(text, "private failure details") {
 			t.Fatalf("text = %q", text)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(soon):
 		t.Fatal("webhook did not receive notification")
 	}
 }
 
 func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	started := make(chan struct{}, 1)
-	release := make(chan struct{})
-	webhook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	started, release := make(chan struct{}, 1), make(chan struct{})
+	webhook := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		_, _ = io.ReadAll(r.Body)
 		select {
 		case started <- struct{}{}:
 		default:
 		}
 		<-release
-		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(func() {
 		close(release)
 		webhook.Close()
 	})
-
-	stores := openTestStores(t)
-	store := stores.Jobs
-	loaded := testConfig()
-	loaded.Notify.Webhook = webhook.URL
-	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := stores.Identity.CreateToken(t.Context(), "runner-1", identity.RoleRunner)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx, cancel := context.WithCancel(t.Context())
-	listening := make(chan net.Addr, 1)
-	serveDone := make(chan error, 1)
-	go func() { serveDone <- server.Serve(ctx, RoleAll, func(addr net.Addr) { listening <- addr }) }()
-	addr := <-listening
-
-	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{
-		ActsFor: jobs.ActsForOperator,
-		Source:  "api", Repo: "owner/repo", Title: "Hung webhook test", Body: "Body", Agent: "default", CreatedBy: "alice", SourceKey: "hung-webhook",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	advance(t, server.engine, job.ID)
-	base := "http://" + addr.String()
-	taken, err := exchangeAt(t.Context(), base, token, runnerv1.ExchangeRequest{Hello: stepsHello, Messages: []runnerv1.RunnerMessage{{Ready: &runnerv1.Ready{}}}})
-	if err != nil || len(taken.Messages) != 1 || taken.Messages[0].Run == nil {
-		t.Fatalf("exchange = %+v, err = %v", taken, err)
-	}
-	completion := runnerv1.Completion{RunID: taken.Messages[0].Run.RunID, State: string(runs.Failed), Error: "boom"}
-	completed, err := exchangeAt(t.Context(), base, token, runnerv1.ExchangeRequest{Hello: stepsHello, Messages: []runnerv1.RunnerMessage{{Completion: &completion}}})
-	if err != nil || len(completed.Messages) != 1 || completed.Messages[0].Ack == nil || completed.Messages[0].Ack.Error != "" {
-		t.Fatalf("exchange = %+v, err = %v", completed, err)
-	}
-
+	p := planetest.Start(t, planetest.Options{Config: func(settings *config.Config) { settings.Notify.Webhook = webhook.URL }})
+	job := p.StartJob(t, planetest.NewJob("hung-webhook"))
+	runner := p.NewRunner(t, "runner-1")
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
 	select {
 	case <-started:
-	case <-time.After(5 * time.Second):
+	case <-time.After(soon):
 		t.Fatal("webhook request did not start")
 	}
 
-	cancel()
+	stopped := make(chan error, 1)
+	go func() { stopped <- p.Stop() }()
 	select {
-	case err := <-serveDone:
+	case err := <-stopped:
 		if err != nil {
 			t.Fatalf("Serve error = %v", err)
 		}
@@ -428,17 +214,11 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 		t.Fatal("Serve hung on the webhook instead of stopping its delivery")
 	}
 
-	rows, err := store.Deliveries(t.Context(), job.ID)
+	rows, err := p.Stores.Jobs.Deliveries(context.WithoutCancel(t.Context()), job.Id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range rows {
-		if row.Kind == jobstore.DeliverWebhook {
-			if row.DeliveredAt != nil {
-				t.Fatalf("row = %+v, want it still owed", row)
-			}
-			return
-		}
+	if !slices.ContainsFunc(rows, func(row jobstore.Delivery) bool { return row.Kind == jobstore.DeliverWebhook && row.DeliveredAt == nil }) {
+		t.Fatalf("rows = %+v, want the webhook still owed", rows)
 	}
-	t.Fatalf("no webhook row in %+v", rows)
 }

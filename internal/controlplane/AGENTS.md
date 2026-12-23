@@ -310,5 +310,5 @@ agents and runners all reach Jidoka through it.
   gets no run, `Plane.Queued` must wait until the run is in the queue.
 - What a test must control from outside goes in an `Option` of `New` (`options.go`), such as the
   clock. A test does not change a field of the server.
-- Older tests in the package `controlplane` use `newFixture` and private fields. Move a test to
-  `planetest` when you change it.
+- A test stays in the package `controlplane` only when it tests one private function or type by
+  itself, such as the lease of the leader. It uses no private field of the server.

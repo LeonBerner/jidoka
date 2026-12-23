@@ -38,8 +38,10 @@ type githubApp struct {
 	meeting   *meeting
 }
 
-// meeting holds each look at an installation until enough of them are there.
+// meeting holds each look at an installation until enough of them are there, or
+// until the limit.
 type meeting struct {
+	limit   time.Duration
 	missing int
 	all     chan struct{}
 }
@@ -87,7 +89,7 @@ func (g *GitHubAPI) Looks(repository string) int {
 // Meet holds each look at an installation until count of them wait at the same
 // time. The result says whether they did.
 func (g *GitHubAPI) Meet(count int) (met func() bool) {
-	held := &meeting{missing: count, all: make(chan struct{})}
+	held := &meeting{limit: 2 * time.Second, missing: count, all: make(chan struct{})}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.app.meeting = held
@@ -99,6 +101,15 @@ func (g *GitHubAPI) Meet(count int) (met func() bool) {
 			return false
 		}
 	}
+}
+
+// Hold holds each look at an installation until the test calls release.
+func (g *GitHubAPI) Hold() (release func()) {
+	held := &meeting{limit: time.Minute, all: make(chan struct{})}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.app.meeting = held
+	return sync.OnceFunc(func() { close(held.all) })
 }
 
 func (g *GitHubAPI) mountApp(mux *http.ServeMux) {
@@ -142,7 +153,7 @@ func (g *GitHubAPI) installation(w http.ResponseWriter, r *http.Request) {
 	if held != nil {
 		select {
 		case <-held.all:
-		case <-time.After(2 * time.Second):
+		case <-time.After(held.limit):
 		case <-r.Context().Done():
 		}
 	}
