@@ -28,8 +28,8 @@ Read only what your change needs:
   [site/AGENTS.md](site/AGENTS.md) before you change it.
 
 `go test ./internal/archtest` holds the rules that keep this layout cheap to read. They cover the
-dependency rule, the vocabulary and the writing rules. They also cover a 1,000-line limit on
-hand-written Go files, a guide in every module and a tier for every tested package.
+dependency rule, a 1,000-line limit on hand-written Go files, a guide in every module and a tier for
+every tested package. `just prose` warns about text that breaks the writing rules, and never fails.
 
 ## Pull requests
 

@@ -1,7 +1,6 @@
-package archtest
+package main
 
 import (
-	"fmt"
 	"go/scanner"
 	"go/token"
 	"path"
@@ -11,29 +10,15 @@ import (
 
 var directive = regexp.MustCompile(`^(go:|nolint|lint:|export |line |\+build|eslint|prettier|@ts-|istanbul|shellcheck|noqa|type:|pragma|#region|#endregion|biome-)`)
 
-func checkComments(files map[string][]byte) []string {
-	var problems []string
-	add := func(file string, line int, format string, args ...any) {
-		problems = append(problems, fmt.Sprintf("%s:%d %s", file, line, fmt.Sprintf(format, args...)))
-	}
-	for _, file := range sortedKeys(files) {
-		if doc, ok := commentText(file, files[file]); ok {
-			checkText(file, doc, add)
-		}
-	}
-	return problems
-}
+var generated = regexp.MustCompile(`(?m)^// (Code generated .* DO NOT EDIT\.$|@generated )`)
 
 func commentText(file string, src []byte) (string, bool) {
-	if skipped(file) || isBinary(src) || strings.Contains("/"+file, "/testdata/") {
+	if generated.Match(src) || strings.Contains("/"+file, "/testdata/") {
 		return "", false
 	}
 	lines := make([]string, strings.Count(string(src), "\n")+1)
 	switch path.Ext(file) {
 	case ".go":
-		if generated.Match(src) {
-			return "", false
-		}
 		goComments(src, lines)
 	case ".proto", ".ts", ".tsx":
 		slashComments(string(src), lines)
