@@ -116,14 +116,6 @@ func (f *fixture) refreshToken(t *testing.T, token, runID string) (string, error
 	return response.Msg.Token, nil
 }
 
-func assertJobState(t *testing.T, f *fixture, run runnerv1.RunRequest, want string) {
-	t.Helper()
-	job, err := f.store.Job(t.Context(), run.JobID)
-	if err != nil || job.State != jobs.State(want) {
-		t.Fatalf("job = %+v, err = %v", job, err)
-	}
-}
-
 func (f *fixture) newRunnerToken(t *testing.T, name string) string {
 	t.Helper()
 	token, err := f.identity.CreateToken(t.Context(), name, identity.RoleRunner)

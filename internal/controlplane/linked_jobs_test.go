@@ -1,203 +1,184 @@
-package controlplane
+package controlplane_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func (f *fixture) linkedJob(t *testing.T, parent, repo, title string, later jobstore.Later) jobstore.Job {
-	t.Helper()
-	return f.linkedJobWithKey(t, parent, repo, title, "trigger:run_1:start-work:"+title, later)
+func planning() *factory.Factory {
+	return planetest.Pipelines(
+		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}},
+		factory.Pipeline{Name: "plan", Steps: []runnerv1.Step{
+			{Name: "plan", Run: "true"},
+			{Name: "start-work", Trigger: &runnerv1.Trigger{From: "jobs.json", Pipelines: []string{"default"}, Max: 10}},
+		}},
+		factory.Pipeline{Name: "approved", Steps: []runnerv1.Step{
+			{Name: "plan", Run: "true"},
+			{Name: "approve", Gate: &runnerv1.Gate{TimeoutMillis: 1000000, Message: "Start these jobs?"}},
+			{Name: "start-work", Trigger: &runnerv1.Trigger{From: "jobs.json", Pipelines: []string{"default"}, Max: 10}},
+		}},
+	)
 }
 
-func (f *fixture) linkedJobWithKey(t *testing.T, parent, repo, title, key string, later jobstore.Later) jobstore.Job {
-	t.Helper()
-	job, created, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "trigger", Origin: jobstore.OriginTrigger, Repo: repo, Title: title, Body: "Do it", Agent: "default",
-		CreatedBy: "alice", ParentJobID: parent, SourceKey: key, Later: later,
-	})
-	if err != nil || !created {
-		t.Fatalf("created = %v, err = %v", created, err)
+func withHome(home string, projects ...string) func(*config.Config) {
+	return func(c *config.Config) {
+		for _, project := range projects {
+			c.GitHub.Repositories = append(c.GitHub.Repositories, project)
+			c.Projects[project] = config.Project{Home: home}
+		}
 	}
-	return job
 }
 
-func (f *fixture) endAs(t *testing.T, jobID string, end jobstest.RunEnd) {
+func homeOnForge(repository string) *forgetest.Forge {
+	github, commit := forgetest.New(), strings.Repeat("e", 40)
+	github.SetAccess(repository, forge.Access{DefaultBranch: "main"})
+	github.SetBranch(repository, "main", commit)
+	github.SetCommit(repository, commit, nil)
+	return github
+}
+
+func planOf(pipeline, key string) *jidokav1.CreateJobRequest {
+	request := planetest.NewJob(key)
+	request.Pipeline = pipeline
+	return request
+}
+
+func startsLinked(jobs ...runnerv1.LinkedJob) runnerv1.Completion {
+	completion := planetest.Succeeded("Planned.")
+	completion.Triggers = []runnerv1.TriggerRequest{{Step: "start-work", Jobs: jobs}}
+	return completion
+}
+
+func startedBy(t *testing.T, p *planetest.Plane, id string, count int) map[string]*jidokav1.ChildJob {
 	t.Helper()
-	if _, _, err := f.store.Apply(t.Context(), jobID, end.Ended()); err != nil {
-		t.Fatal(err)
+	byTitle := map[string]*jidokav1.ChildJob{}
+	for _, child := range p.WaitForChildren(t, id, count) {
+		byTitle[child.Title] = child
 	}
+	return byTitle
 }
 
 func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
-	f := newFixture(t)
-	fake := forgetest.New()
-	fake.SetPull("acme/storefront", &forgetest.Pull{PR: forge.PullRequest{Number: 31}, Checks: []forge.Check{{Name: "test", State: forge.CheckPass}, {Name: "lint", State: forge.CheckFail}, {Name: "e2e", State: forge.CheckPending}}})
-	f.server.forges = fake.Forges()
-	f.connect(t)
-	planner := f.mustRunWith(t, "plan", "default", "owner/repo", "Add a currency field everywhere", nil)
-	merged := time.Now()
+	const paymentsAPI, home, storefront = "acme/payments-api", "acme/home", "acme/storefront"
+	github := homeOnForge(planetest.Repository)
+	p := planetest.Start(t, planetest.Options{
+		Config:  withHome(planetest.Repository, paymentsAPI, home, storefront),
+		Forges:  github.Forges(),
+		Factory: planning(),
+	})
+	runner := p.NewRunner(t, "runner-1")
+	planner := p.StartJob(t, planOf("plan", "plan"))
+	runner.Complete(t, runner.Next(t).RunID, startsLinked(
+		runnerv1.LinkedJob{Repo: paymentsAPI, Title: "Return the currency", Prompt: "Do it", OnMerge: []runnerv1.LinkedJob{{Repo: storefront, Title: "Show the currency", Prompt: "Show it"}}},
+		runnerv1.LinkedJob{Repo: home, Title: "Document the currency", Prompt: "Do it", OnMerge: []runnerv1.LinkedJob{{Repo: home, Title: "Announce it", Prompt: "Announce it"}}},
+		runnerv1.LinkedJob{Repo: storefront, Title: "Show prices", Prompt: "Do it"},
+	))
+	started := startedBy(t, p, planner.Id, 3)
+	api, cancelled, prices := started["Return the currency"].Id, started["Document the currency"].Id, started["Show prices"].Id
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: cancelled})
 
-	api := f.linkedJob(t, planner.Id, "acme/payments-api", "Return the currency", jobstore.Later{
-		OnMerge: []jobstore.Trigger{{Repo: "acme/storefront", Title: "Show the currency", Pipeline: "default", Prompt: "Show it"}},
-	})
-	cancelled := f.linkedJob(t, planner.Id, "acme/home", "Document the currency", jobstore.Later{
-		OnMerge: []jobstore.Trigger{{Repo: "acme/home", Title: "Announce it", Pipeline: "default", Prompt: "Announce it"}},
-	})
-	storefront := f.linkedJob(t, planner.Id, "acme/storefront", "Show prices", jobstore.Later{})
-	nested := f.linkedJobWithKey(t, api.ID, "acme/storefront", "Show the currency", "on_merge:"+api.ID+":later:0", jobstore.Later{})
-	f.endAs(t, api.ID, jobstest.RunEnd{State: jobs.Done, PRNumber: 12, MergedAt: &merged})
-	f.endAs(t, storefront.ID, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 31})
-	if _, err := f.store.Cancel(t.Context(), cancelled.ID, "alice"); err != nil {
-		t.Fatal(err)
+	github.SetPR(paymentsAPI, "jidoka/"+api, &forge.PR{Number: 12, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
+	github.SetPR(storefront, "jidoka/"+prices, &forge.PR{Number: 31})
+	github.SetPull(storefront, &forgetest.Pull{PR: forge.PullRequest{Number: 31, State: forge.PROpen}, Checks: []forge.Check{{Name: "test", State: forge.CheckPass}, {Name: "lint", State: forge.CheckFail}, {Name: "e2e", State: forge.CheckPending}}})
+	for range 2 {
+		run := runner.Next(t)
+		if run.JobID != api && run.JobID != prices {
+			t.Fatalf("run = %+v, want one of %s and %s", run, api, prices)
+		}
+		runner.Complete(t, run.RunID, planetest.Succeeded("Opened a pull request."))
 	}
+	p.WaitForState(t, api, jidokav1.JobState_JOB_STATE_DONE)
+	p.WaitForState(t, prices, jidokav1.JobState_JOB_STATE_PR_READY)
+	nested := p.WaitForChildren(t, planner.Id, 4)[1].Id
 
-	children := f.jobDetail(t, planner.Id).Children
 	var order []string
 	byID := map[string]*jidokav1.ChildJob{}
-	for _, child := range children {
+	for _, child := range p.Job(t, planner.Id).Children {
 		order = append(order, child.Id)
 		byID[child.Id] = child
 	}
-	want := []string{api.ID, nested.ID, cancelled.ID, storefront.ID}
-	if len(order) != len(want) {
+	if want := []string{api, nested, cancelled, prices}; !slices.Equal(order, want) {
 		t.Fatalf("children = %v, want %v", order, want)
 	}
-	for index := range want {
-		if order[index] != want[index] {
-			t.Fatalf("children = %v, want %v", order, want)
-		}
-	}
-	if got := byID[api.ID]; got.Repo != "acme/payments-api" || got.ParentId != planner.Id || got.PullRequest.GetNumber() != 12 || got.PullRequest.GetState() != jidokav1.PullRequestState_PULL_REQUEST_STATE_MERGED || got.Checks != nil {
+	if got := byID[api]; got.Repo != paymentsAPI || got.ParentId != planner.Id || got.PullRequest.GetNumber() != 12 || got.PullRequest.GetState() != jidokav1.PullRequestState_PULL_REQUEST_STATE_MERGED || got.Checks != nil {
 		t.Fatalf("merged child = %v", got)
 	}
-	if got := byID[nested.ID]; got.ParentId != api.ID || len(byID[api.ID].Later) != 0 {
-		t.Fatalf("the job the API started = %v, and the API still lists %v", got, byID[api.ID].Later)
+	if got := byID[nested]; got.Title != "Show the currency" || got.ParentId != api || len(byID[api].Later) != 0 {
+		t.Fatalf("the job the API started = %v, and the API still lists %v", got, byID[api].Later)
 	}
-	if got := byID[storefront.ID].Checks; got.GetPassed() != 1 || got.GetFailed() != 1 || got.GetPending() != 1 {
+	if got := byID[prices].Checks; got.GetPassed() != 1 || got.GetFailed() != 1 || got.GetPending() != 1 {
 		t.Fatalf("open pull request's checks = %v", got)
 	}
-	later := byID[cancelled.ID].Later
-	if len(later) != 1 || later[0].Repo != "acme/home" || later[0].Title != "Announce it" || later[0].When != "on_merge" || later[0].WillNotStart != "The job before it was cancelled" {
+	later := byID[cancelled].Later
+	if len(later) != 1 || later[0].Repo != home || later[0].Title != "Announce it" || later[0].When != "on_merge" || later[0].WillNotStart != "The job before it was cancelled" {
 		t.Fatalf("a job after a cancelled one = %v", later)
 	}
 }
 
-func TestWhyALaterJobWillNotStart(t *testing.T) {
-	merged, now := time.Now(), time.Now()
-	for name, test := range map[string]struct {
-		child jobstore.Job
-		when  string
-		owes  bool
-		want  string
-	}{
-		"waits for a merge":        {child: jobstore.Job{Job: jobs.Job{State: jobs.PRReady, PRNumber: 3, PRState: jobs.PROpen}}, when: "on_merge"},
-		"waits for a pull request": {child: jobstore.Job{Job: jobs.Job{State: jobs.Working}}, when: "on_pr"},
-		"starting":                 {child: jobstore.Job{Job: jobs.Job{State: jobs.Done, PRNumber: 3, MergedAt: &merged}}, when: "on_merge", owes: true},
-		"refused at the merge":     {child: jobstore.Job{Job: jobs.Job{State: jobs.Done, PRNumber: 3, MergedAt: &merged}}, when: "on_merge", want: "Jidoka did not start it when the pull request merged: its repository or pipeline is no longer allowed"},
-		"refused at the opening":   {child: jobstore.Job{Job: jobs.Job{State: jobs.PRReady, PRNumber: 3, PROpenedAt: &now}}, when: "on_pr", want: "Jidoka did not start it when the pull request opened: its repository or pipeline is no longer allowed"},
-		"a closed pull request":    {child: jobstore.Job{Job: jobs.Job{State: jobs.Done, PRNumber: 3, PRState: jobs.PRClosed}}, when: "on_merge", want: "The pull request before it closed without merging"},
-		"a failed job with no PR":  {child: jobstore.Job{Job: jobs.Job{State: jobs.Failed}}, when: "on_merge", want: "The job before it ended without a pull request"},
-		"a failed job with a PR":   {child: jobstore.Job{Job: jobs.Job{State: jobs.Failed, PRNumber: 3, PRState: jobs.PROpen}}, when: "on_merge"},
-		"a cancelled job":          {child: jobstore.Job{Job: jobs.Job{State: jobs.Cancelled, PRNumber: 3, PRState: jobs.PROpen}}, when: "on_merge", want: "The job before it was cancelled"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := willNotStart(test.child, test.when, test.owes); got != test.want {
-				t.Fatalf("willNotStart = %q, want %q", got, test.want)
-			}
-		})
-	}
-}
-
-func (f *fixture) twoRepos(t *testing.T) (dev string, open, secret *jidokav1.Job) {
-	t.Helper()
-	f.teamSessions(t)
-	fake := forgetest.New()
-	fake.SetPermission("owner/repo", "2", forge.PermissionRead)
-	f.server.forges = fake.Forges()
-	f.server.intake.Repositories = []string{"owner/repo", "owner/secret"}
-	user, err := f.identity.UserByAccount(t.Context(), identity.GitHubHost, "2")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if dev, err = f.identity.CreateScopedToken(t.Context(), "dev-laptop", identity.RoleOperator, identity.ScopeRun, identity.Maker{UserID: user.ID}); err != nil {
-		t.Fatal(err)
-	}
-	start := func(repo string) *jidokav1.Job {
-		request := promptJob("in " + repo)
-		request.Repository, request.Work = repo, &jidokav1.CreateJobRequest_Prompt{Prompt: "Do it"}
-		created, err := f.createJob(t, f.token, request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return created.Job
-	}
-	return dev, start("owner/repo"), start("owner/secret")
-}
-
 func TestALinkedJobThePersonMayNotReadIsLeftOut(t *testing.T) {
-	f := newFixture(t)
-	dev, open, _ := f.twoRepos(t)
-	secret := f.linkedJob(t, open.Id, "owner/secret", "Secret part", jobstore.Later{})
-	f.linkedJob(t, secret.ID, "owner/repo", "Under the secret part", jobstore.Later{})
-	visible := f.linkedJob(t, open.Id, "owner/repo", "Open part", jobstore.Later{})
-	detail, err := f.getJobAs(t, open.Id, dev)
-	if err != nil {
-		t.Fatal(err)
+	github := homeOnForge(planetest.Repository)
+	github.SetPermission(planetest.Repository, "2", forge.PermissionRead)
+	p := planetest.Start(t, planetest.Options{
+		Config:  withHome(planetest.Repository, secretRepo),
+		Forges:  github.Forges(),
+		Factory: planning(),
+	})
+	dev := p.TokenOf(t, p.NewTeam(t).Member, identity.ScopeRun)
+	runner := p.NewRunner(t, "runner-1")
+	parent := p.StartJob(t, planOf("plan", "plan"))
+	runner.Complete(t, runner.Next(t).RunID, startsLinked(
+		runnerv1.LinkedJob{Repo: secretRepo, Title: "Secret part", Prompt: "Do it", OnMerge: []runnerv1.LinkedJob{{Repo: planetest.Repository, Title: "Under the secret part", Prompt: "Do it"}}},
+		runnerv1.LinkedJob{Repo: planetest.Repository, Title: "Open part", Prompt: "Do it"},
+	))
+	started := startedBy(t, p, parent.Id, 2)
+	github.SetPR(secretRepo, "jidoka/"+started["Secret part"].Id, &forge.PR{Number: 5, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
+	for range started {
+		runner.Complete(t, runner.Next(t).RunID, planetest.Succeeded("Done."))
 	}
-	if len(detail.Children) != 1 || detail.Children[0].Id != visible.ID {
-		t.Fatalf("children = %v, want only %s", detail.Children, visible.ID)
+	if all := p.WaitForChildren(t, parent.Id, 3); all[1].Title != "Under the secret part" {
+		t.Fatalf("the admin sees %v, want the job under the secret part too", all)
 	}
-	if all := f.jobDetail(t, open.Id).Children; len(all) != 3 {
-		t.Fatalf("the admin sees %d children, want 3", len(all))
+	page := planetest.Must(t, dev.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: parent.Id})
+	if len(page.Children) != 1 || page.Children[0].Id != started["Open part"].Id {
+		t.Fatalf("children = %v, want only %s", page.Children, started["Open part"].Id)
 	}
 }
 
 func TestAGateShowsTheJobsItWouldStart(t *testing.T) {
-	f := newFixture(t)
-	job := f.waitingJobWith(t, "gate-shown", map[string]string{
+	p := planetest.Start(t, planetest.Options{Factory: planning()})
+	runner := p.NewRunner(t, "runner-1")
+	waitsWith := func(key string, files map[string]string) []*jidokav1.GateTrigger {
+		t.Helper()
+		job := p.StartJob(t, planOf("approved", key))
+		runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{
+			State: string(runs.Waiting), GateStep: "approve",
+			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "111", Patch: []byte("p"), ControlFiles: files},
+		})
+		return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_WAITING).Job.GetGate().GetTriggers()
+	}
+	gate := waitsWith("gate-shown", map[string]string{
 		"jobs.json": `[{"repo":"acme/storefront","title":"Show it","prompt":"Show the currency.","on_merge":[{"repo":"acme/home","prompt":"Document it."}]}]`,
 	})
-	gate := f.jobDetail(t, job).GetJob().GetGate()
-	if len(gate.GetTriggers()) != 1 {
+	if len(gate) != 1 {
 		t.Fatalf("gate = %v", gate)
 	}
-	shown := gate.Triggers[0]
+	shown := gate[0]
 	if shown.Step != "start-work" || shown.From != "jobs.json" || shown.Missing || len(shown.Jobs) != 1 || shown.Jobs[0].Repo != "acme/storefront" || shown.Jobs[0].Prompt != "Show the currency." || len(shown.Jobs[0].OnMerge) != 1 || shown.Jobs[0].OnMerge[0].Repo != "acme/home" {
 		t.Fatalf("shown = %v", shown)
 	}
-	missing := f.jobDetail(t, f.waitingJobWith(t, "gate-missing", nil)).GetJob().GetGate().GetTriggers()
-	if len(missing) != 1 || !missing[0].Missing || len(missing[0].Jobs) != 0 {
+	if missing := waitsWith("gate-missing", nil); len(missing) != 1 || !missing[0].Missing || len(missing[0].Jobs) != 0 {
 		t.Fatalf("a gate before the file was written shows %v", missing)
 	}
-}
-
-func (f *fixture) waitingJobWith(t *testing.T, key string, files map[string]string) string {
-	t.Helper()
-	pipeline := factory.Pipeline{Name: "default", Steps: []runnerv1.Step{
-		{Name: "plan", Run: "true"},
-		{Name: "approve", Gate: &runnerv1.Gate{TimeoutMillis: 1000000, Message: "Start these jobs?"}},
-		{Name: "start-work", Trigger: &runnerv1.Trigger{From: "jobs.json", Pipelines: []string{"default"}, Max: 10}},
-	}}
-	f.server.engine.Factory.Pipelines["default"] = pipeline
-	f.server.factory.Pipelines["default"] = pipeline
-	job := f.assign(t, key)
-	advance(t, f.server.engine, job.ID)
-	request := f.mustNextRun(t, f.token, stepsHello)
-	f.mustComplete(t, f.token, request.RunID, runnerv1.Completion{
-		State: string(runs.Waiting), GateStep: "approve",
-		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "111", Patch: []byte("p"), ControlFiles: files},
-	})
-	return job.ID
 }

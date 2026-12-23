@@ -70,3 +70,17 @@ func TestListPipelinesIncludesGateOnStep(t *testing.T) {
 		t.Fatalf("gateStep.Gate = %v", gateStep.Gate)
 	}
 }
+
+func TestStepsFitInATokenSkipsTriggers(t *testing.T) {
+	pipeline := factory.Pipeline{
+		Name:    "release",
+		Timeout: 2 * time.Hour,
+		Steps: []runnerv1.Step{
+			{Name: "build", Run: "build.sh", TimeoutMillis: (30 * time.Minute).Milliseconds()},
+			{Name: "trigger-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
+		},
+	}
+	if err := stepsFitInAToken("release", pipeline, 2*time.Hour); err != nil {
+		t.Fatalf("stepsFitInAToken rejected pipeline with trigger step: %v", err)
+	}
+}
