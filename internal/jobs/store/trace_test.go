@@ -199,25 +199,8 @@ func TestATracedJobRunAgainSendsItsSpanAgainWithTheSameTrace(t *testing.T) {
 	}
 }
 
-func TestATracedJobProjectsFromItsEventsAlone(t *testing.T) {
+func TestEveryChangeToATracedJobAppendsAnEvent(t *testing.T) {
 	store := openStore(t)
 	store.SetTracing(true)
 	everyEvent(t, store)
-}
-
-func TestRebuildProjectionsRestoresATraceID(t *testing.T) {
-	store := openStore(t)
-	store.SetTracing(true)
-	job := createJob(t, store, "trace:rebuild")
-	if _, err := store.q().ExecContext(t.Context(), `UPDATE jobs SET trace_id='' WHERE id=?`, job.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	rebuilt, err := store.RebuildProjections(t.Context())
-	if err != nil || rebuilt.Changed != 1 {
-		t.Fatalf("rebuilt = %+v, err = %v", rebuilt, err)
-	}
-	if got := reload(t, store, job.ID).TraceID; got != job.TraceID {
-		t.Errorf("trace ID after a rebuild = %q, want %q", got, job.TraceID)
-	}
 }

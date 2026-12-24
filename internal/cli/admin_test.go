@@ -2,15 +2,15 @@ package cli
 
 import (
 	"bytes"
-	"io"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -35,89 +35,55 @@ func openJobs(t *testing.T, path string) (*database.DB, *jobstore.Store) {
 	return db, jobstore.New(db, runstore.New(db))
 }
 
-func runAdmin(t *testing.T, cfgPath string, stdin io.Reader, args ...string) string {
+func runAdmin(t *testing.T, cfgPath string, args ...string) string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Execute(t.Context(), append([]string{"--config", cfgPath, "admin"}, args...), stdin, &stdout, &stderr, "v1")
+	code := Execute(t.Context(), append([]string{"--config", cfgPath, "admin"}, args...), strings.NewReader(""), &stdout, &stderr, "v1")
 	if code != 0 {
 		t.Fatalf("admin %v code=%d out=%q err=%q", args, code, stdout.String(), stderr.String())
 	}
 	return stdout.String()
 }
 
-func TestAdminRebuildProjectionsRestoresAScrambledJob(t *testing.T) {
+func TestAdminExportEventsWritesEachEventAsOneLine(t *testing.T) {
 	cfgPath, dbPath := adminConfig(t)
 	db, store := openJobs(t, dbPath)
-	job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "api", Repo: "owner/repo", Title: "Fix it", Body: "Fix it", Agent: "default", CreatedBy: "alice", SourceKey: "cli:rebuild",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := databasetest.SQL(db).ExecContext(t.Context(), `UPDATE jobs SET title='scrambled', state='failed' WHERE id=?`, job.ID); err != nil {
-		t.Fatal(err)
+	var ids []string
+	for _, key := range []string{"cli:first", "cli:second"} {
+		job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{
+			Source: "api", Repo: "owner/repo", Title: "Fix it", Body: "Fix it", Agent: "default", CreatedBy: "alice", SourceKey: key,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Cancel(t.Context(), job.ID, "bob"); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, job.ID)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	rebuild := func() string { return runAdmin(t, cfgPath, strings.NewReader(""), "rebuild-projections") }
-	if got, want := rebuild(), "rebuilt 1 jobs from their event logs: 1 changed, 0 skipped\n"; got != want {
-		t.Fatalf("first run printed %q, want %q", got, want)
+	var got []string
+	decoder := json.NewDecoder(strings.NewReader(runAdmin(t, cfgPath, append([]string{"export-events"}, ids...)...)))
+	for decoder.More() {
+		var event struct {
+			JobID string `json:"job_id"`
+			Seq   int    `json:"seq"`
+			Type  string `json:"type"`
+			Actor string `json:"actor"`
+		}
+		if err := decoder.Decode(&event); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%s %d %s %s", event.JobID, event.Seq, event.Type, event.Actor))
 	}
-	if got, want := rebuild(), "rebuilt 1 jobs from their event logs: 0 changed, 0 skipped\n"; got != want {
-		t.Fatalf("second run printed %q, want %q", got, want)
+	want := []string{
+		ids[0] + " 1 job.created alice", ids[0] + " 2 job.cancelled bob",
+		ids[1] + " 1 job.created alice", ids[1] + " 2 job.cancelled bob",
 	}
-
-	_, store = openJobs(t, dbPath)
-	restored, err := store.Job(t.Context(), job.ID)
-	if err != nil || restored.Title != "Fix it" || restored.State != "working" {
-		t.Fatalf("job = %+v, err = %v, want its title and state back", restored, err)
-	}
-}
-
-func TestAdminExportEventsImportsIntoAnotherDatabaseAsTheSameJob(t *testing.T) {
-	sourceConfig, sourcePath := adminConfig(t)
-	sourceDB, source := openJobs(t, sourcePath)
-	job, _, err := source.CreateJob(t.Context(), jobstore.NewJob{
-		Source: "api", Repo: "owner/repo", Title: "Fix it", Body: "Fix it", Agent: "default", CreatedBy: "alice", SourceKey: "cli:export",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := source.Cancel(t.Context(), job.ID, "alice"); err != nil {
-		t.Fatal(err)
-	}
-	want, err := source.Job(t.Context(), job.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := sourceDB.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	exported := runAdmin(t, sourceConfig, strings.NewReader(""), "export-events", job.ID)
-	if lines := strings.Count(exported, "\n"); lines != 2 {
-		t.Fatalf("export of a created and cancelled job wrote %d lines, want 2:\n%s", lines, exported)
-	}
-
-	targetConfig, targetPath := adminConfig(t)
-	if got, want := runAdmin(t, targetConfig, strings.NewReader(exported), "import-events"), "imported 1 jobs: 1 new, 0 unchanged\n"; got != want {
-		t.Fatalf("import printed %q, want %q", got, want)
-	}
-	file := filepath.Join(t.TempDir(), "events.jsonl")
-	if err := os.WriteFile(file, []byte(exported), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := runAdmin(t, targetConfig, nil, "import-events", file), "imported 1 jobs: 0 new, 1 unchanged\n"; got != want {
-		t.Fatalf("a second import printed %q, want %q", got, want)
-	}
-
-	_, target := openJobs(t, targetPath)
-	if got, err := target.Job(t.Context(), job.ID); err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("imported job = %+v, %v, want %+v", got, err, want)
-	}
-	if again := runAdmin(t, targetConfig, strings.NewReader(""), "export-events", job.ID); again != exported {
-		t.Fatalf("the imported job exports as\n%s\nwant\n%s", again, exported)
+	if !slices.Equal(got, want) {
+		t.Fatalf("export-events wrote %q, want %q", got, want)
 	}
 }

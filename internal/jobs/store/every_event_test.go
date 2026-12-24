@@ -1,8 +1,6 @@
 package jobstore
 
 import (
-	"database/sql"
-	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,46 +15,50 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func checkProjection(t *testing.T, store *Store, jobID string) string {
-	t.Helper()
-	rows, err := store.pool.ListJobEvents(t.Context(), jobID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	projected, err := project(rows)
-	if err != nil {
-		t.Fatal(err)
-	}
-	live, err := readSnapshot(t.Context(), store.pool, jobID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := projected.encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := live.encode(); got != want {
-		t.Fatalf("job %s after %d events: the live tables differ from the projection of its log\n  live:      %s\n  projected: %s", jobID, len(rows), got, want)
-	}
-	return want
+type loggedJob struct {
+	row     sqlitedb.Job
+	touches []HumanTouch
+	events  int
 }
 
-func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
+func readLogged(t *testing.T, store *Store, jobID string) loggedJob {
+	t.Helper()
+	row, err := store.pool.GetJob(t.Context(), jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	touches, err := store.TouchesOf(t.Context(), []string{jobID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := store.Events(t.Context(), jobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loggedJob{row: row, touches: touches, events: len(records)}
+}
+
+func everyEvent(t *testing.T, store *Store) (ids []string) {
 	t.Helper()
 	ctx := t.Context()
 	t0 := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	clock := t0
 	store.SetClock(func() time.Time { clock = clock.Add(time.Minute); return clock })
 	seen := map[eventsv1.Type]bool{}
+	tracked := map[string]loggedJob{}
 	track := func(job Job) Job {
 		t.Helper()
-		checkProjection(t, store, job.ID)
-		rows, err := store.pool.ListJobEvents(ctx, job.ID)
+		before, now := tracked[job.ID], readLogged(t, store, job.ID)
+		if now.events == before.events && !reflect.DeepEqual(now, before) {
+			t.Fatalf("job %s changed with no event in its log\n  from: %+v\n  to:   %+v", job.ID, before, now)
+		}
+		tracked[job.ID] = now
+		records, err := store.Events(ctx, job.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, row := range rows {
-			seen[eventsv1.Type(row.Type)] = true
+		for _, record := range records {
+			seen[record.Type] = true
 		}
 		return job
 	}
@@ -88,7 +90,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		return Job{}
 	}
 
-	gated := start("project:gates")
+	gated := start("walk:gates")
 	pauseAtGate(t, store, gated, jobs.Gate{Step: "approve-spec", Message: "Build this?"}, nil, true)
 	track(gated)
 	if _, err := store.ApproveGate(ctx, gated.ID, "alice", "looks right", "implement", ""); err != nil {
@@ -108,7 +110,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(gated)
 
-	timed := start("project:timeout")
+	timed := start("walk:timeout")
 	timeoutAt := clock.Add(time.Hour)
 	pauseAtGate(t, store, timed, jobs.Gate{Step: "approve", Message: "Go?", TimeoutAt: &timeoutAt}, nil, true)
 	if _, applied, err := store.ExpireGate(ctx, timed.ID, timeoutAt.Add(time.Minute)); err != nil || !applied {
@@ -116,7 +118,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(timed)
 
-	cancelled := start("project:cancel")
+	cancelled := start("walk:cancel")
 	claimRun(t, store, cancelled)
 	track(cancelled)
 	if _, err := store.Cancel(ctx, cancelled.ID, "alice"); err != nil {
@@ -124,10 +126,10 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(cancelled)
 
-	stuck := start("project:cannot-run")
+	stuck := start("walk:cannot-run")
 	apply(stuck, jobs.CannotRun{Reason: `Pipeline "fix" is not in the factory.`})
 
-	unclaimed := start("project:queue-timeout")
+	unclaimed := start("walk:queue-timeout")
 	waited, err := store.QueueRun(ctx, unclaimed.ID, "claude", nil, time.Minute)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +139,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(unclaimed)
 
-	replied := start("project:reply")
+	replied := start("walk:reply")
 	running := claimRun(t, store, replied).Run
 	if _, err := store.Reply(ctx, replied.ID, "bob", "", []jobs.Comment{{Body: "Rename it."}}); err != nil {
 		t.Fatalf("Reply: %v", err)
@@ -148,7 +150,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(replied)
 
-	shipped := start("project:ship")
+	shipped := start("walk:ship")
 	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetPRState(ctx, listed(shipped), PRUpdate{Number: 7, State: jobs.PROpen, At: clock, OpenedAt: t0}); err != nil || !ok {
 		t.Fatalf("SetPRState = %v, %v", ok, err)
@@ -162,7 +164,6 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatal(err)
 	}
 	track(shipped)
-	touched = shipped.ID
 	checkTouches(t, store, shipped.ID, 1)
 	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetShipping(ctx, listed(shipped), Shipped{Merged: true, At: clock, Message: "Merged.", Reviews: &jobs.Reviews{Count: 1, First: &t0}}); err != nil || !ok {
@@ -178,13 +179,13 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	checkTouches(t, store, shipped.ID, 1)
 
-	failing := start("project:checks-failed")
+	failing := start("walk:checks-failed")
 	apply(failing, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{}`}.Ended())
 	if _, ok, err := store.SetShipping(ctx, listed(failing), Shipped{Failed: true, Message: "Check test failed."}); err != nil || !ok {
 		t.Fatalf("SetShipping failed = %v, %v", ok, err)
 	}
 	track(failing)
-	merged := start("project:merged")
+	merged := start("walk:merged")
 	apply(merged, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 9}.Ended())
 	if _, err := store.RecordMerge(ctx, merged.ID, "alice", "u-alice", "alice", 9, "sha9"); err != nil {
 		t.Fatal(err)
@@ -195,14 +196,14 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(merged)
 
-	steward := start("project:steward")
+	steward := start("walk:steward")
 	apply(steward, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`}.Ended())
 	if _, ok, err := store.StewardRequeue(ctx, listed(steward), StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2, Backoff: time.Minute}, Prompt: "Fix the failing check."}); err != nil || !ok {
 		t.Fatalf("StewardRequeue = %v, %v", ok, err)
 	}
 	track(steward)
 
-	reviewed := start("project:reviewed")
+	reviewed := start("walk:reviewed")
 	apply(reviewed, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 43, Shipping: `{}`}.Ended())
 	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.PRComments{Through: clock, Act: jobs.PRFix, By: "lint[bot]", Bot: true, Findings: "Unused.", Retry: jobs.RetryPolicy{Retries: 1, Backoff: time.Minute}}); err != nil || !ok {
 		t.Fatalf("ActOnPRComments of a bot = %v, %v", ok, err)
@@ -217,7 +218,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 	}
 	track(reviewed)
 
-	retried := start("project:retried")
+	retried := start("walk:retried")
 	failed := claimRun(t, store, retried).Run
 	retry := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 1}, jobs.RunFailed: {Retries: 1, Backoff: time.Minute}}}
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: failed.ID, Status: runs.Failed}, retry, nil, nil); err != nil {
@@ -239,7 +240,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("retries = %v, want one after a failed run and one after a lost runner", got.Retried)
 	}
 
-	limited := start("project:usage-limit")
+	limited := start("walk:usage-limit")
 	stopped := claimRun(t, store, limited).Run
 	limit := &jobs.Limit{Harness: "Claude Code", ResetsAt: clock.Add(3 * time.Hour)}
 	waits := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.UsageLimit: {Retries: 1, MaxWait: 24 * time.Hour}}, UsageLimit: limit, FailedStep: "review", Checkpoint: true}
@@ -250,7 +251,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("job = %+v, want it to wait for the limit and resume at review", got.Job)
 	}
 
-	held := start("project:held-push")
+	held := start("walk:held-push")
 	pushed := claimRun(t, store, held).Run
 	push := &jobs.PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.RunEnded{PushHeld: push}, nil, nil); err != nil {
@@ -268,7 +269,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 		t.Fatalf("allowed push = %+v", got.Job)
 	}
 
-	ended := start("project:ended")
+	ended := start("walk:ended")
 	run := claimRun(t, store, ended).Run
 	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 		t.Fatal(err)
@@ -284,24 +285,24 @@ func everyEvent(t *testing.T, store *Store) (ids []string, touched string) {
 			t.Errorf("no job in the walk logged a %s event", kind)
 		}
 	}
-	return ids, touched
+	return ids
 }
 
 func checkTouches(t *testing.T, store *Store, jobID string, want int) {
 	t.Helper()
-	touches, err := store.pool.ListJobTouches(t.Context(), jobID)
+	touches, err := store.TouchesOf(t.Context(), []string{jobID})
 	if err != nil || len(touches) != want {
 		t.Fatalf("touches of %s = %v, %v, want %d", jobID, touches, err, want)
 	}
 }
 
-func TestEveryJobProjectsFromItsEventsAlone(t *testing.T) {
+func TestEveryChangeToAJobAppendsAnEvent(t *testing.T) {
 	everyEvent(t, openStore(t))
 }
 
 func TestARunStartsAsAnEventOnItsJob(t *testing.T) {
 	store := openStore(t)
-	job := createJob(t, store, "project:started")
+	job := createJob(t, store, "walk:started")
 	before := reload(t, store, job.ID)
 	claim := claimRun(t, store, job)
 
@@ -315,128 +316,5 @@ func TestARunStartsAsAnEventOnItsJob(t *testing.T) {
 	}
 	if !claim.Job.UpdatedAt.After(before.UpdatedAt) || claim.Job.UpdatedAt != reload(t, store, job.ID).UpdatedAt {
 		t.Fatalf("claim's updated_at = %v, job's was %v", claim.Job.UpdatedAt, before.UpdatedAt)
-	}
-}
-
-func TestRebuildProjectionsRestoresRowsAndTouchesFromTheLog(t *testing.T) {
-	store := openStore(t)
-	ctx := t.Context()
-	ids, touched := everyEvent(t, store)
-
-	original := map[string]string{}
-	for _, id := range ids {
-		original[id] = checkProjection(t, store, id)
-	}
-	exec := func(query string, args ...any) {
-		t.Helper()
-		if _, err := store.q().ExecContext(ctx, query, args...); err != nil {
-			t.Fatalf("%s: %v", query, err)
-		}
-	}
-	scrambled := []string{ids[0], ids[1], ids[2], ids[3]}
-	for _, id := range scrambled[:3] {
-		exec(`UPDATE jobs SET state='failed', title='scrambled', pr_number=99, gate_step='nowhere', steward_retries=5 WHERE id=?`, id)
-	}
-	exec(`DELETE FROM jobs WHERE id=?`, scrambled[3])
-	exec(`DELETE FROM human_touches WHERE job_id=?`, touched)
-	exec(`INSERT INTO human_touches(job_id, kind, author, at) VALUES(?, 'reply', 'mallory', '2026-01-01T00:00:00Z')`, ids[4])
-	changed := len(scrambled) + 2
-	old := ids[len(ids)-1]
-	exec(`UPDATE job_events SET job='' WHERE job_id=?`, old)
-	exec(`UPDATE jobs SET title='left alone' WHERE id=?`, old)
-
-	got, err := store.RebuildProjections(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rebuilt{Jobs: len(ids), Changed: changed, Skipped: 1}); got != want {
-		t.Fatalf("RebuildProjections = %+v, want %+v", got, want)
-	}
-	for _, id := range ids {
-		live, err := readSnapshot(ctx, store.pool, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		encoded, _ := live.encode()
-		if id == old {
-			if live.Job.Title != "left alone" {
-				t.Errorf("job %s, whose log predates snapshots, was rebuilt: title = %q", id, live.Job.Title)
-			}
-			continue
-		}
-		if encoded != original[id] {
-			t.Errorf("job %s was not restored\n  got:  %s\n  want: %s", id, encoded, original[id])
-		}
-	}
-
-	again, err := store.RebuildProjections(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := (Rebuilt{Jobs: len(ids), Skipped: 1}); again != want {
-		t.Fatalf("a second RebuildProjections = %+v, want %+v", again, want)
-	}
-}
-
-func TestRestoreWritesEveryColumnOfARow(t *testing.T) {
-	store := openStore(t)
-	var row sqlitedb.Job
-	value := reflect.ValueOf(&row).Elem()
-	for i := range value.NumField() {
-		name, field := value.Type().Field(i).Name, value.Field(i)
-		switch field.Interface().(type) {
-		case string:
-			field.SetString(strings.ToLower(name))
-		case int64:
-			field.SetInt(int64(i + 1))
-		case float64:
-			field.SetFloat(float64(i) + 0.5)
-		case sql.NullString:
-			field.Set(reflect.ValueOf(sql.NullString{String: strings.ToLower(name), Valid: true}))
-		case sql.NullInt64:
-			field.Set(reflect.ValueOf(sql.NullInt64{Int64: int64(i + 1), Valid: true}))
-		default:
-			t.Fatalf("jobs.%s has type %s, which this test does not fill", name, field.Type())
-		}
-	}
-	row.Seq = 0
-	want := snapshot{Job: row, Touches: []sqlitedb.HumanTouch{{JobID: row.ID, Kind: "rerun", Author: "bob", At: "2026-01-01T00:00:00Z"}}}
-
-	if err := store.inTx(t.Context(), func(tx transaction) error { return restore(t.Context(), tx, want) }); err != nil {
-		t.Fatal(err)
-	}
-	got, err := readSnapshot(t.Context(), store.pool, row.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("restored %+v, want %+v", got, want)
-	}
-}
-
-func TestProjectIsTheLastSnapshotOfTheLog(t *testing.T) {
-	snap := func(title string) string {
-		encoded, err := snapshot{Job: sqlitedb.Job{ID: "j_1", Title: title}}.encode()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return encoded
-	}
-	log := []sqlitedb.JobEvent{{JobID: "j_1", Seq: 1, Job: snap("first")}, {JobID: "j_1", Seq: 2, Job: snap("second")}}
-	got, err := project(log)
-	if err != nil || got.Job.Title != "second" {
-		t.Fatalf("project = %+v, %v, want the second snapshot", got, err)
-	}
-
-	old := []sqlitedb.JobEvent{{JobID: "j_old", Seq: 1, Job: snap("first")}, {JobID: "j_old", Seq: 2}}
-	if _, err := project(old); err == nil || !strings.Contains(err.Error(), "j_old") {
-		t.Fatalf("project of a log that predates snapshots = %v, want an error naming the job", err)
-	}
-	if _, err := project(nil); err == nil {
-		t.Fatal("project of no events returned no error")
-	}
-	renamed := []sqlitedb.JobEvent{{JobID: "j_1", Seq: 1, Job: `{"job":{"OldColumn":"x"},"touches":[]}`}}
-	if _, err := project(renamed); err == nil || !strings.Contains(fmt.Sprint(err), "OldColumn") {
-		t.Fatalf("project of a snapshot with a column the row no longer has = %v, want an error naming it", err)
 	}
 }

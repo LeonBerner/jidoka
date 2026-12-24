@@ -177,7 +177,7 @@ and the store writes what `Decide` returned.
   (`TestAClaimTakesThePlacesOfOneProjectAtMost`). `ClaimRun` is `ClaimRuns` for one run.
 - `WaitsForPlace` makes the same test for the job page (`places_test.go`).
 
-### The event log and the projections
+### The event log
 
 - Every accepted `Decide` returns exactly one `Append`, first. The store writes it after the other
   effects, in the transaction that saves the job ([ADR 0007](../../docs/adr/0007-job-event-log.md),
@@ -186,19 +186,12 @@ and the store writes what `Decide` returned.
   holds the job's row, so two writers cannot take the same `seq`
   (`TestEventsAppendedAtTheSameTimeNeverLeaveAGapOrADuplicate`).
 - The bodies of the events and their versioning rules are in `api/events/v1`.
-- Every write to `jobs` or `human_touches` happens in a transaction that appends an event. The
-  event's snapshot (`job_events.job`) holds the result.
-- A job's projection is the snapshot of its last event. `jidoka admin rebuild-projections` can
-  therefore rebuild both tables from the log alone
-  (`TestRebuildProjectionsRestoresRowsAndTouchesFromTheLog`).
-- A migration that adds, renames or drops a column of `jobs` or `human_touches` must also rewrite
-  the snapshots. Otherwise a rebuild loses the change.
-- `job_entries`, `outbox`, `source_cursors`, `tracker_label_names` and the runs are not
-  projections.
-- A job's log leaves and enters the database as it is stored (`export.go`). `ImportEvents` checks
-  every log before it writes one (`TestImportEventsRefusesALogItCannotProjectAndWritesNoJob`).
-- `ImportEvents` builds each job's row by the path that a rebuild takes. It writes no `outbox` row,
-  so a second import changes nothing (`export_test.go`).
+- The `jobs` row and `human_touches` are the truth, and the log is their history
+  ([ADR 0034](../../docs/adr/0034-the-jobs-row-is-the-truth.md)). Nothing builds a job from its log.
+- Every write to `jobs` or `human_touches` happens in a transaction that appends an event
+  (`TestEveryChangeToAJobAppendsAnEvent`).
+- `ExportEvents` gives a job's whole log, as the store holds it
+  (`TestExportEventsWritesTheWholeLogOfAJob`).
 
 ### Change notices and the observer
 
@@ -260,8 +253,8 @@ and the store writes what `Decide` returned.
   a job at a gate. It
   also touches nothing of a job that has a queued or running run
   (`TestRetentionPrunesBlobsAndKeepsActiveJobs`).
-- `ApplyRetention` never deletes an event, and never empties the newest snapshot of a job. A
-  projection therefore still rebuilds (`TestRetentionEmptiesOldSnapshotsButEachJobsNewest`).
+- `ApplyRetention` never deletes an event, and never empties the newest snapshot of a job
+  (`TestRetentionEmptiesOldSnapshotsButEachJobsNewest`).
 - Every step of `ApplyRetention` converges, so the next pass finishes a pass that was cut off
   halfway (`TestRetentionKeepsTheDatabaseBounded`).
 - No other module writes these tables. A transaction that changes a job and its run takes the
@@ -278,5 +271,5 @@ and the store writes what `Decide` returned.
 - `go test ./internal/jobs/access` is a unit test.
 - `go test ./internal/jobs/store` is a contract test on SQLite. Set `TEST_POSTGRES_URL` to run it
   on PostgreSQL.
-- `TestEveryJobProjectsFromItsEventsAlone` drives jobs through every event type. It compares the
-  projection of each log with the live tables. A new event type belongs in its walk.
+- `TestEveryChangeToAJobAppendsAnEvent` drives jobs through every event type, and fails on a change
+  that adds no event. A new event type belongs in its walk.

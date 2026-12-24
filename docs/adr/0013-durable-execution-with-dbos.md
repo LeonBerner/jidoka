@@ -1,6 +1,6 @@
 # 0013: DBOS Transact runs orchestration, on SQLite and on PostgreSQL
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0034](0034-the-jobs-row-is-the-truth.md)
 *   **Date:** 2026-12-07
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#88](https://github.com/LeonBerner/jidoka/issues/88)
 

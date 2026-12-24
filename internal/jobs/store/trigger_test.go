@@ -326,15 +326,6 @@ func TestALinkedJobKeepsTheJobsItStartsLater(t *testing.T) {
 	if got := reload(t, store, job.ID).Later; !reflect.DeepEqual(got, later) {
 		t.Fatalf("later = %+v, want %+v", got, later)
 	}
-	if _, err := store.q().ExecContext(ctx, `UPDATE jobs SET later_jobs='' WHERE id=?`, job.ID); err != nil {
-		t.Fatal(err)
-	}
-	if rebuilt, err := store.RebuildProjections(ctx); err != nil || rebuilt.Changed != 1 {
-		t.Fatalf("rebuilt = %+v, err = %v", rebuilt, err)
-	}
-	if got := reload(t, store, job.ID).Later; !reflect.DeepEqual(got, later) {
-		t.Fatalf("later after a rebuild = %+v, want %+v", got, later)
-	}
 	if plain := createJob(t, store, "run:plain"); !plain.Later.IsZero() {
 		t.Fatalf("a job no plan listed anything under has %+v", plain.Later)
 	}

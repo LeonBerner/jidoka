@@ -533,9 +533,6 @@ func TestRetentionEmptiesOldSnapshotsButEachJobsNewest(t *testing.T) {
 			t.Fatalf("log of %s changed: %v", job.ID, err)
 		}
 	}
-	if rebuilt, err := store.RebuildProjections(ctx); err != nil || rebuilt != (Rebuilt{Jobs: 3}) {
-		t.Fatalf("RebuildProjections = (%+v, %v), want every job to project as it stands", rebuilt, err)
-	}
 	if again, err := store.ApplyRetention(ctx, Retention{}); err != nil || again.Snapshots != 0 {
 		t.Fatalf("second ApplyRetention = (%+v, %v), want no snapshot left to empty", again, err)
 	}

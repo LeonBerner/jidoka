@@ -3,7 +3,7 @@
 Jidoka tells you what its jobs and its control plane do in two ways. Each job can be one
 OpenTelemetry trace in your trace collector. Each control plane process can serve metrics in the
 Prometheus text format. Jidoka also keeps an event log for each job, which you can export for an
-audit and use to rebuild the job tables.
+audit.
 
 ## Turn on job traces
 
@@ -67,35 +67,15 @@ Grafana or Prometheus. A test fails when either example names a metric that Jido
   oldest queued run that is too old, and lost runs. They also fire for an outbox that does not
   drain, and claim latency over its objective.
 
-## Rebuild the job tables
+## Export a job's events
 
-The jobs table, and the human touches that the Jobs list, the job page and the stats read, come
-from each job's event log.
-
-1. Run:
-
-   ```sh
-   jidoka admin rebuild-projections
-   ```
-
-   It writes each job whose row or touches differ from its log to match the log. It prints how
-   many jobs it checked, changed and skipped.
-
-The command is safe to run while the server runs. A second run changes nothing.
-
-## Export and import a job's events
-
-An export holds each job in the format of the database that it came from. Import it with the same
-version of Jidoka.
-
-1. Export the event logs of one or more jobs, and import them into another database:
+1. Write the event logs of one or more jobs to a file:
 
    ```sh
    jidoka admin export-events <job-id>... > events.jsonl
-   jidoka admin import-events events.jsonl   # or - for standard input, which is the default
    ```
 
-   `import-events` prints how many jobs were new, and how many already had the same log.
+   The command opens the database directly, as the [token and user commands](people.md) do.
 
 ## Spans
 
@@ -303,30 +283,13 @@ objective in [docs/slo.md](slo.md) ends when the runner's executor receives the 
 harness always has a free slot, so in a busy deployment the metric is higher than the objective
 measures.
 
-### Rebuilding and importing
-
-`rebuild-projections` and `import-events` open the database directly, as the
-[token and user commands](people.md) do.
-
-`import-events` writes each job's log into a database that does not have the job. It builds the
-job's row and touches from the log, as `rebuild-projections` does. Before it writes any log, it
-checks every log:
-
-- The log's `seq` runs from 1 with no gap.
-- The log's last event carries the job.
-
-A second import of the same logs changes nothing. An import sends nothing.
-
 ## Limits
 
 - Traces are off by default. A job created while they are off is never traced. A job created while
   they are on keeps its trace if you turn them off.
-- `rebuild-projections` skips a job whose log was written before events carried the job.
 - `export-events` fails on a job with no events, and then writes nothing.
-- `import-events` fails on a job that the database has with a different log, and leaves that job
-  as it is.
-- A job's entries and runs are not in its log. After an import, the job page shows the job without
-  them.
+- A job's entries and runs are not in its log, so they are not in an export. The log is a history,
+  and Jidoka cannot build a job from it. To keep the jobs safe, back up the database.
 - Loopback is no boundary for metrics. Agent steps on a local runner, and in the Docker image,
   share the network with the control plane.
 - Jidoka does not report how much of a rate limit is left. `gh` prints no response headers unless

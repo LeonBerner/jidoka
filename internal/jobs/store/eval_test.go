@@ -52,14 +52,12 @@ func TestAnEvalJobKeepsItsSnapshotAndBaseCommit(t *testing.T) {
 	if listed[0].Trial != 1 {
 		t.Fatalf("the eval job read back as trial %d, want 1", listed[0].Trial)
 	}
-	checkProjection(t, store, job.ID)
 
 	claim := claimRun(t, store, job)
 	completeRun(t, store, claim.Run.ID, jobs.Failed)
 	if rows := deliveries(t, store, job.ID); len(rows) != 0 {
 		t.Fatalf("a failed eval job owes %+v, want nothing", rows)
 	}
-	checkProjection(t, store, job.ID)
 	claim = claimRun(t, store, original)
 	completeRun(t, store, claim.Run.ID, jobs.Failed)
 	if rows := deliveries(t, store, original.ID); len(rows) == 0 {
@@ -154,7 +152,6 @@ func TestAForkedJobKeepsTheJobItWasForkedFrom(t *testing.T) {
 	if fork.ForkOf != "j_first" || fork.BaseSHA != evalBase {
 		t.Fatalf("fork = %+v", fork)
 	}
-	checkProjection(t, store, fork.ID)
 	if forks, err := store.Forks(t.Context(), "j_first"); err != nil || len(forks) != 2 || forks[0].ID != fork.ID || forks[1].ID != second.ID {
 		t.Fatalf("forks = %+v, err = %v, want both, oldest first", forks, err)
 	}
