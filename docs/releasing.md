@@ -80,8 +80,9 @@ Release-please reads those subjects. It keeps one release PR open and updates it
 the docs.
 
 When the owner merges the release PR, the `Release` workflow tags the merge commit and creates a
-draft GitHub release. It uploads the binaries and pushes the container images. Only then does it
-publish the release.
+draft GitHub release. It runs every CI check on the tag, then uploads the binaries and pushes the
+container images. Only then does it publish the release. If a check fails by chance, run the failed
+jobs again. If the code is wrong, delete the draft and its tag, and release the fix.
 
 ### The web app
 

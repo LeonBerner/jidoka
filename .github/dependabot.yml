@@ -3,8 +3,7 @@ updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       go-minor-and-patch:
@@ -14,8 +13,7 @@ updates:
   - package-ecosystem: npm
     directory: /internal/controlplane/web
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       npm-production:
@@ -32,8 +30,7 @@ updates:
   - package-ecosystem: npm
     directory: /site
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 2
     groups:
       site:
@@ -44,8 +41,7 @@ updates:
   - package-ecosystem: npm
     directory: /deploy/kubernetes/agent-clis
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 2
     groups:
       agent-clis:
@@ -60,8 +56,7 @@ updates:
       - /deploy/kubernetes
       - /.devcontainer
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     ignore:
       # The runner stays on a Node LTS line until someone moves it on purpose.

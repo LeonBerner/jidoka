@@ -1,12 +1,16 @@
 """Tests which checks CI runs for the files that a pull request changes."""
 
-import pathlib
 import re
 import unittest
 
-from ci_changes import ROOT_GUIDES, SITE_INPUTS, changes_code, changes_site
+from ci_changes import (
+    EVERYTHING, MACOS, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
+    changes_code, changes_site, formal_checks, full_run, output, pull_request, quiet_day,
+)
+from ci_result import STARTED_BY, problems
 
-SITE_WORKFLOW = pathlib.Path(__file__).resolve().parent.parent / ".github" / "workflows" / "site.yml"
+WORKFLOWS = ROOT / ".github" / "workflows"
+SITE_WORKFLOW = WORKFLOWS / "site.yml"
 
 
 class ChangesCodeTest(unittest.TestCase):
@@ -16,6 +20,7 @@ class ChangesCodeTest(unittest.TestCase):
             ["VISION.md", "docs/configuration.md"],
             ["docs/screenshots/home.png"],
             ["internal/engine/AGENTS.md", "GLOSSARY.md"],
+            [".release-please-manifest.json", "CHANGELOG.md", "README.md", "docs/vm-deployment.md"],
         ):
             with self.subTest(paths=paths):
                 self.assertFalse(changes_code(paths))
@@ -88,6 +93,114 @@ class ChangesSiteTest(unittest.TestCase):
         ):
             with self.subTest(paths=paths):
                 self.assertFalse(changes_site(paths))
+
+
+class PullRequestTest(unittest.TestCase):
+    def started(self, *paths, deleted=()):
+        needs = pull_request(list(paths), deleted)
+        return {name for name, value in needs.items() if value and name != "formal"}, needs["formal"]
+
+    def test_only_the_checks_that_the_files_need(self):
+        code = {"code"}
+        for paths, started, formal in (
+            (["internal/config/config.go"], code, []),
+            (["internal/controlplane/api.go"], code | {"postgres"}, []),
+            (["internal/controlplane/web/src/app.tsx"], code | {"web"}, []),
+            (["internal/runner/warm.go"], code | {"macos"}, []),
+            (["cmd/jidoka/main.go"], code | {"macos"}, []),
+            (["internal/config/paths_darwin.go"], code | {"macos"}, []),
+            (["internal/fleet/store/fleet.go"], code | {"postgres"}, []),
+            (["internal/fleet/lease.go"], code | {"postgres"}, []),
+            (["internal/identity/migrations/00001_people.sql"], code | {"postgres"}, []),
+            (["internal/jobs/decide.go"], code | {"postgres"}, ["jobs-decide", "merge-rule", "run-leases"]),
+            (["internal/engine/outbox.go"], code | {"postgres"}, ["outbox-delivery"]),
+            ([".jidoka/verify/merge-rule/mutants/x.patch"], code, ["merge-rule"]),
+            (["docs/adr/0001-modular-monolith.md"], set(), []),
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(self.started(*paths), (started, formal))
+
+    def test_postgres_follows_the_packages_of_its_job(self):
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        job = ci.split("\n  postgres:\n")[1].split("\n  web-e2e:\n")[0]
+        for folder in POSTGRES:
+            with self.subTest(folder=folder):
+                self.assertIn(f"./{folder.rstrip('/')}", job)
+        self.assertIn("internal/controlplane/", POSTGRES)
+
+    def test_a_change_of_the_tools_runs_everything(self):
+        for path in EVERYTHING:
+            with self.subTest(path=path):
+                self.assertEqual(pull_request([path]), full_run())
+        self.assertEqual(pull_request([]), full_run())
+
+    def test_a_move_in_internal_or_api_runs_everything(self):
+        for deleted in (["internal/engine/outbox.go"], ["api/runner/v1/score.go"]):
+            with self.subTest(deleted=deleted):
+                self.assertEqual(pull_request(["internal/job/outbox.go", *deleted], deleted), full_run())
+        self.assertEqual(self.started("docs/adr/0001-modular-monolith.md", deleted=["docs/adr/0001-modular-monolith.md"]), (set(), []))
+        self.assertEqual(self.started("scripts/old.py", deleted=["scripts/old.py"]), ({"code"}, []))
+
+    def test_a_full_run_leaves_nothing_out(self):
+        needs = full_run()
+        self.assertEqual({name for name, value in needs.items() if not value}, set())
+        self.assertEqual(needs["formal"], sorted(path.parent.name for path in ROOT.glob(".jidoka/verify/*/SKILL.md")))
+        self.assertEqual(output(needs["formal"]), "jobs-decide merge-rule outbox-delivery run-leases")
+        self.assertEqual(output([]), "")
+
+    def test_the_rules_name_files_that_exist(self):
+        for path in EVERYTHING | set(MACOS) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
+            with self.subTest(path=path):
+                self.assertTrue((ROOT / path).exists())
+
+
+class ResultTest(unittest.TestCase):
+    def needs(self, changes):
+        outputs = {name: output(value) for name, value in changes.items()}
+        ran = {job: outputs[name] not in ("", "false") for job, name in STARTED_BY.items()}
+        ran["docs"] = outputs["code"] == "false"
+        needs = {job: {"result": "success" if run else "skipped", "outputs": {}} for job, run in ran.items()}
+        return needs | {"changes": {"result": "success", "outputs": outputs}}
+
+    def test_it_passes_when_each_check_that_the_change_needs_passed(self):
+        for changes in (full_run(), quiet_day(), pull_request(["internal/engine/outbox.go"])):
+            self.assertEqual(problems(self.needs(changes)), [])
+
+    def test_it_fails_when_any_job_did_not_do_what_the_change_needs(self):
+        for changes in (full_run(), quiet_day()):
+            for job in self.needs(changes):
+                for result in ("failure", "cancelled", "skipped", "success"):
+                    needs = self.needs(changes)
+                    if needs[job]["result"] == result:
+                        continue
+                    needs[job]["result"] = result
+                    with self.subTest(job=job, result=result):
+                        self.assertEqual(len(problems(needs)), 1)
+
+    def test_the_workflow_agrees(self):
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        listed = ci.split("\n  check:\n")[1].split("    needs:\n")[1].split("    runs-on:")[0]
+        self.assertEqual(set(re.findall(r"- (\S+)", listed)), {"changes", "docs"} | set(STARTED_BY))
+        jobs = ci.split("\njobs:\n")[1]
+        self.assertEqual(set(re.findall(r"^  ([a-z0-9-]+):$", jobs, re.M)), {"changes", "docs", "prose", "check"} | set(STARTED_BY))
+        for job, name in STARTED_BY.items():
+            with self.subTest(job=job):
+                condition = re.search(rf"\n  {job}:\n.*?\n    if: ([^\n]+)", ci, re.S)[1]
+                self.assertRegex(condition, rf"^needs\.changes\.outputs\.{name} (== 'true'|!= '')$")
+        for name in full_run():
+            self.assertIn(f"      {name}: ${{{{ steps.classify.outputs.{name} }}}}\n", ci)
+
+
+class ReleaseWorkflowTest(unittest.TestCase):
+    def test_the_release_gives_ci_each_permission_that_a_job_of_ci_asks_for(self):
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        asked = set(re.findall(r"^    permissions:\n((?:      [a-z-]+: \w+.*\n)+)", ci, re.M))
+        asked = {line.split("#")[0].strip() for block in asked for line in block.splitlines()}
+        release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        checks = release.split("\n  checks:\n")[1].split("\n    uses:")[0]
+        given = {line.split("#")[0].strip() for line in checks.split("    permissions:\n")[1].splitlines()}
+        self.assertTrue(asked)
+        self.assertLessEqual(asked, given)
 
 
 class SiteWorkflowTest(unittest.TestCase):

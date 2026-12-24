@@ -63,12 +63,25 @@ jobs:
           fi
           echo "tag_name=$drafts" >> "$GITHUB_OUTPUT"
 
+  # A pull request runs only the checks that its files need, so a release runs all of them.
+  checks:
+    name: Checks
+    needs: pending-release
+    if: ${{ !cancelled() && needs.pending-release.result == 'success' && needs.pending-release.outputs.tag_name != '' }}
+    # A nested job cannot get more than this job gives, and GitHub refuses the whole run if one asks.
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.pending-release.outputs.tag_name }}
+
   build:
     name: Build release assets
-    needs: pending-release
-    if: >-
-      !cancelled() && (github.event_name == 'workflow_dispatch'
-      || (needs.pending-release.result == 'success' && needs.pending-release.outputs.tag_name != ''))
+    needs:
+      - pending-release
+      - checks
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.checks.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

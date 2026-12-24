@@ -218,7 +218,7 @@ Changes reach `main` only through a pull request.
 
 ## Update a dependency
 
-Dependabot checks Go and npm dependencies each week and GitHub Actions each month.
+Dependabot looks for new versions each month, and for security fixes at once.
 
 1. Read the upstream release notes.
 2. Keep each manifest and its lockfile in sync.
@@ -283,25 +283,32 @@ It runs these parts in order:
 
 ### CI checks
 
-CI requires these checks on the current revision of the pull request: `check`, `Linux checks`,
-`Linux tests`, `macOS checks`, `PostgreSQL 16 tests`, `Web UI checks`, `Image builds` and
-`Formal checks`.
+A pull request runs only the checks that its files need, and a new push cancels the run before it.
+[scripts/ci_changes.py](../scripts/ci_changes.py) decides:
 
-Some pull requests change only docs or the public site. The favicon of the site is an exception,
-because a test of the web app reads it. Docs are the root Markdown files, `docs/` except
-`docs/design-system/`, and module guides. Such a pull request skips those checks and runs
-`Docs checks`. `Docs checks` runs the packages in [scripts/docs-tests.txt](../scripts/docs-tests.txt),
-whose tests read the docs.
+| Check | Runs for a change of |
+| --- | --- |
+| `Linux checks`, `Linux tests`, `Image builds` | Any code |
+| `macOS checks` | `cmd/jidoka`, the runner, the sandbox, the updater or a file for macOS |
+| `PostgreSQL 16 tests` | A package that the job tests, a store or SQL |
+| `Web UI checks` | The web app or `docs/design-system/` |
+| `Formal checks` | A file that a formal check covers |
+| `Site checks` | `site/`, or a file that the [site](public-site.md) reads, such as a guide |
+| `Docs checks` | Only docs or the site. It runs [scripts/docs-tests.txt](../scripts/docs-tests.txt). |
 
-`Site checks` builds and checks the [public site](public-site.md). It then runs sloplint over the
-pages, and Lighthouse over two of them. It runs when a pull request changes `site/` or a file that
-the site reads, such as a guide or `docs/design-system/tokens.css`.
+A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. So does a pull request that
+deletes or moves a file in `internal/` or `api/`, because a path rule can miss the new place. The
+required check `check` fails unless each check that the change needs passed.
 
 `Writing` warns about text that breaks the [writing rules](writing.md#the-check), in the files that
 a pull request changes. It never blocks a merge.
 
-[scripts/ci_changes.py](../scripts/ci_changes.py) decides which checks a pull request needs. `check`
-fails unless those checks passed.
+All checks also run each day on `main` and before a release, but not after a merge. So a fault on
+macOS or PostgreSQL can reach `main`, but not a release. Start the `CI` workflow by hand to run them
+all on a branch.
+
+In a stack, each pull request runs the checks for its own files, on top of the pull requests below
+it. So you can merge the whole stack at once.
 
 ## Formal checks
 
@@ -396,7 +403,7 @@ compare when its `sync_commit` moves. `scripts/tlc.sh` fails a spec whose covera
 that never ran.
 
 Each check must fail on a broken version of what it checks. Every patch in its `mutants/` folder
-breaks one property. The `Formal checks` CI job runs `just verify-mutants` for every check.
+breaks one property. The `Formal checks` CI job runs `just verify-mutants`.
 `go test ./internal/archtest` checks that `jidoka verify` can read every check, and that every check
 covers files that exist.
 
@@ -423,9 +430,9 @@ only shrink. If you fix a failure, the gate asks you to drop it. `npm run e2e:up
 fixed entries from it. It also writes the
 [pictures of the site](public-site.md#update-the-pictures-of-the-site).
 
-The screenshot baselines are not in Git. Each CI run on `main` takes them, and keeps them for 30 days
-as the `web-screenshots` artifact. A pull request compares with the run of its base commit, or with
-the newest run on `main`. `npm run e2e:baselines` downloads the newest ones.
+The screenshot baselines are not in Git. The daily CI run on `main` takes them, and keeps them for
+30 days as the `web-screenshots` artifact. A pull request compares with the run of its base commit,
+or with the newest run on `main`, so the baselines can be a day old. `npm run e2e:baselines` downloads the newest ones.
 
 The baselines are Linux Chromium renders, because fonts render differently on each platform. On
 macOS and Windows the gate runs itself in the pinned Playwright Docker image
