@@ -252,6 +252,7 @@ package. Each module's `AGENTS.md` lists the commands for its own packages.
 | `GIT_CONFIG_GLOBAL=/dev/null` | Set it on a machine that signs commits, when you run the tests that create git commits. |
 | `GOFLAGS` | `just` and CI set it for the race detector. See [the race detector and SQLite](#the-race-detector-and-sqlite). |
 | `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL as well as SQLite. |
+| `JIDOKA_TEST_ONLY_POSTGRES=1` | Skips each test that opens only a SQLite database. The PostgreSQL job of CI sets it, because the Linux tests run those tests. |
 | `JIDOKA_LOAD=1` | Runs `TestLoad`, with PostgreSQL. See [service level objectives](slo.md). |
 
 ### The race detector and SQLite
@@ -305,7 +306,8 @@ A pull request runs only the checks that its files need, and a new push cancels 
 
 | Check | Runs for a change of |
 | --- | --- |
-| `Linux checks`, `Linux tests`, `Image builds` | Any code |
+| `Linux checks`, `Linux tests` | Any code |
+| `Image builds` | A Dockerfile of a deployment, or how the web app is built and embedded |
 | `macOS checks` | `cmd/jidoka`, the runner, the sandbox, the updater or a file for macOS |
 | `PostgreSQL 16 tests` | A package that the job tests, a store or SQL |
 | `Web UI checks` | The web app or `docs/design-system/` |
@@ -466,9 +468,9 @@ A failed screenshot leaves three images for each test in `e2e/results/<test>/`:
 | `-actual.png` | This run |
 | `-diff.png` | The changed pixels, in red |
 
-In CI, `Web UI checks` requires the layout checks and sloplint (`npm run e2e -- --no-screenshots`).
+In CI, `Web UI checks` requires the layout checks and sloplint (`npm run e2e -- --warn`).
 It only warns about screenshots. A changed screen adds a "Screenshots changed" warning to the run,
-and does not fail it. If no run on `main` kept its baselines, CI compares nothing and says so. When
+and does not fail it. The log of the gate names each changed screen. If no run on `main` kept its baselines, CI compares nothing and says so. When
 either check fails, CI uploads both folders as the `web-e2e-results` artifact.
 
 ### Fixture scenarios

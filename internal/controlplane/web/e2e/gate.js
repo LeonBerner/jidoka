@@ -9,7 +9,10 @@ import { lint } from "./sloplint.js";
 const web = fileURLToPath(new URL("..", import.meta.url));
 const repo = fileURLToPath(new URL("../../../..", import.meta.url));
 const update = process.argv.includes("--update");
-const screenshots = !process.argv.includes("--no-screenshots") && (update || existsSync(folder));
+// CI takes the baselines on main with --take, and warns about a changed screen with --warn.
+const take = update || process.argv.includes("--take");
+const warn = process.argv.includes("--warn");
+const screenshots = take || existsSync(folder);
 const { version } = JSON.parse(readFileSync(new URL("../node_modules/@playwright/test/package.json", import.meta.url), "utf8"));
 export const image = `mcr.microsoft.com/playwright:v${version}-noble`;
 
@@ -24,9 +27,10 @@ if (process.platform !== "linux" && !process.env.E2E_NATIVE) {
   process.exit(run("docker", ["run", "--rm", "--ipc=host", "-e", "CI", "-v", `${repo}:/repo`, "-w", "/repo/internal/controlplane/web", image, "node", "e2e/gate.js", ...process.argv.slice(2)]));
 }
 
-if (!screenshots && !process.argv.includes("--no-screenshots")) {
+if (!screenshots) {
   console.log("No baselines in e2e/screenshots, so the gate compares no screenshots. Get those of main with: npm run e2e:baselines");
 }
-const playwright = run("npx", ["playwright", "test", ...(update ? ["--update-snapshots=all"] : []), ...(screenshots ? [] : ["--ignore-snapshots"])]);
+const mode = !screenshots ? ["--ignore-snapshots"] : take ? ["--update-snapshots=all"] : warn ? ["--update-snapshots=none"] : [];
+const playwright = run("npx", ["playwright", "test", ...mode], { env: { ...process.env, E2E_WARN_ON_CHANGE: warn ? "1" : "" } });
 const sloplint = await lint({ update });
 process.exit(playwright || sloplint);

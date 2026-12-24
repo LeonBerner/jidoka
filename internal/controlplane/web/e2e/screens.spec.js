@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { open, settled, themes, viewports } from "./app.js";
+import { changedScreen } from "./changed-screens.js";
 
 export const screens = [
   { name: "home", hash: "#/home", themes },
@@ -123,7 +124,7 @@ for (const theme of themes) {
       test.use({ viewport: size, colorScheme: theme });
 
       for (const screen of screens.filter(screen => (screen.themes || ["dark"]).includes(theme))) {
-        test(screen.name, async ({ page }) => {
+        test(screen.name, async ({ page }, testInfo) => {
           await open(page, screen.hash, screen);
           for (const name of [screen.click || []].flat()) await page.getByRole("button", { name }).click();
           if (screen.tab) await page.getByRole("tab", { name: screen.tab }).click();
@@ -162,7 +163,13 @@ for (const theme of themes) {
             return document.documentElement.scrollHeight + (panel ? panel.scrollHeight - panel.clientHeight : 0);
           });
           await page.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
-          await expect(page).toHaveScreenshot(`${screen.name}-${viewport}-${theme}.png`, { fullPage: true });
+          const name = `${screen.name}-${viewport}-${theme}.png`;
+          try {
+            await expect(page).toHaveScreenshot(name, { fullPage: true });
+          } catch (difference) {
+            if (!process.env.E2E_WARN_ON_CHANGE) throw difference;
+            testInfo.annotations.push({ type: changedScreen, description: name });
+          }
         });
       }
     });

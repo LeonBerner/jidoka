@@ -15,7 +15,7 @@ STARTED_BY = {
     "macos": "macos",
     "postgres": "postgres",
     "web-e2e": "web",
-    "images": "code",
+    "images": "images",
     "formal": "formal",
 }
 

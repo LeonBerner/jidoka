@@ -8,7 +8,7 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/screenshots/{arg}{ext}",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  reporter: [["list"], ["html", { outputFolder: "e2e/report", open: "never" }]],
+  reporter: [["list"], ["html", { outputFolder: "e2e/report", open: "never" }], ["./e2e/changed-screens.js"]],
   // threshold is pixelmatch's per-pixel colour distance. 0.01 lets through a
   // shift of a level or two, the anti-aliasing noise between Arm and x86
   // Chromium, and fails on a token moved by a few, as in #292b33 to #2e3039.

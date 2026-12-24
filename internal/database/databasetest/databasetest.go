@@ -19,6 +19,8 @@ import (
 
 const Env = "TEST_POSTGRES_URL"
 
+const onlyPostgresEnv = "JIDOKA_TEST_ONLY_POSTGRES"
+
 func Open(t testing.TB) *database.DB {
 	t.Helper()
 	if pgURL := strings.TrimSpace(os.Getenv(Env)); pgURL != "" {
@@ -80,6 +82,9 @@ func PostgresDSN(t testing.TB, pgURL string) string {
 
 func OpenSQLite(t testing.TB) *database.DB {
 	t.Helper()
+	if os.Getenv(onlyPostgresEnv) != "" {
+		t.Skip("the test runs on SQLite, and " + onlyPostgresEnv + " is set")
+	}
 	path := SQLitePath(t)
 	migrated.Copy(t, path)
 	return open(t, path)

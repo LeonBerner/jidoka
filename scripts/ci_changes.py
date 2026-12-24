@@ -5,14 +5,14 @@ that no test of the web app reads. Such a pull request runs the docs checks inst
 scripts/docs-tests.txt, whose tests read the docs. The site checks run beside either of them, when
 a file that the site or its CI job reads changed.
 
-The macOS, PostgreSQL, web and formal checks run for a pull request only when it changes what they
+The macOS, PostgreSQL, web, image and formal checks run for a pull request only when it changes what they
 test. A pull request on top of another one gets the same checks, for its own files. A pull request
 that deletes or moves a file in internal/ or api/ runs every check, because a path rule can miss
 the new place. The run of each day on main and the run before a release leave nothing out. A day
 without a new commit runs only the docs checks.
 
-Writes code, site, macos, postgres and web as true or false to $GITHUB_OUTPUT, and formal as the
-names of the formal checks to run.
+Writes code, site, macos, postgres, web and images as true or false to $GITHUB_OUTPUT, and formal as
+the names of the formal checks to run.
 """
 
 import os
@@ -102,6 +102,21 @@ POSTGRES = postgres_packages()
 
 WEB = ("docs/design-system/", "internal/controlplane/web/")
 
+# What decides whether the binary in an image has the web app. The Linux checks build the same code
+# outside an image.
+IMAGES = (
+    "deploy/docker/",
+    "deploy/kubernetes/control-plane.Dockerfile",
+    "internal/controlplane/web/index.html",
+    "internal/controlplane/web/package-lock.json",
+    "internal/controlplane/web/package.json",
+    "internal/controlplane/web/tsconfig.app.json",
+    "internal/controlplane/web/tsconfig.test.json",
+    "internal/controlplane/web/vite.config.ts",
+    "internal/controlplane/webapp.go",
+    "scripts/check_web_app.py",
+)
+
 
 def changes_macos(paths):
     return any(path.startswith(MACOS) or "darwin" in path for path in paths)
@@ -116,6 +131,10 @@ def changes_postgres(paths):
 
 def changes_web(paths):
     return any(path.startswith(WEB) for path in paths)
+
+
+def changes_images(paths):
+    return any(path.startswith(IMAGES) for path in paths)
 
 
 FORMAL_TOOLS = {"Justfile", "scripts/tlc.sh", "scripts/verify-mutants.sh"}
@@ -143,7 +162,7 @@ def changes_formal(paths):
 
 def full_run():
     return {
-        "code": True, "site": True, "macos": True, "postgres": True, "web": True,
+        "code": True, "site": True, "macos": True, "postgres": True, "web": True, "images": True,
         "formal": list(formal_checks()),
     }
 
@@ -164,6 +183,7 @@ def pull_request(paths, deleted=()):
         "macos": changes_macos(paths),
         "postgres": changes_postgres(paths),
         "web": changes_web(paths),
+        "images": changes_images(paths),
         "formal": changes_formal(paths),
     }
 
