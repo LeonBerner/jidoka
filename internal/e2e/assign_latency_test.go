@@ -23,14 +23,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // latencyIdle is the longest random pause before the test creates each job. The pause puts each job
@@ -210,11 +208,8 @@ func startLatencySystem(b *testing.B, executor agentrunner.Executor) (string, st
 	if err != nil {
 		b.Fatal(err)
 	}
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
-	runners := fleet.New(db, runStore)
-	people := identity.New(db, runners)
-	server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "bench", io.Discard)
+	stores := planetest.StoresOn(db, jidokaConfig.Server.Database)
+	server, err := controlplane.New(jidokaConfig, stores, loaded, "bench", io.Discard)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -226,7 +221,7 @@ func startLatencySystem(b *testing.B, executor agentrunner.Executor) (string, st
 	}()
 	address := (<-listening).String()
 
-	token, err := people.CreateToken(b.Context(), "runner-1", identity.RoleAll)
+	token, err := stores.Identity.CreateToken(b.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		b.Fatal(err)
 	}

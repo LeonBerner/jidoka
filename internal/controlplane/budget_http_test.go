@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"testing"
@@ -7,57 +7,39 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestAPersonRunsAJobOverBudgetAgainWithAHigherBudget(t *testing.T) {
-	f := newFixture(t)
-	tokens := int64(1000)
-	loaded := &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Budget: &runnerv1.Budget{Tokens: &tokens}, Steps: []runnerv1.Step{
-			{Name: "checkout", Run: "true"}, {Name: "implement", Run: "true"},
-		}}},
-		Files: map[string]string{},
-	}
-	f.server.factory = loaded
-	f.server.engine.Factory = loaded
-	assign := func(id string) *runnerv1.RunRequest {
-		t.Helper()
-		advance(t, f.server.engine, id)
-		request, err := f.server.engine.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-		if err != nil || request == nil {
-			t.Fatalf("Assign = %+v, %v", request, err)
-		}
-		return request
-	}
-	rerun := func(id string, budget *jidokav1.Budget) (*jidokav1.Job, error) {
-		response, err := f.jobClient().RerunJob(t.Context(), withToken(connect.NewRequest(&jidokav1.RerunJobRequest{JobId: id, Budget: budget}), f.token))
-		if err != nil {
-			return nil, err
-		}
-		return response.Msg.Job, nil
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(factory.Pipeline{
+		Name: "default", Budget: &runnerv1.Budget{Tokens: new(int64(1000))},
+		Steps: []runnerv1.Step{{Name: "checkout", Run: "true"}, {Name: "implement", Run: "true"}},
+	})})
+	runner := p.NewRunner(t, "runner-1")
+	rerun := func(id string, budget *jidokav1.Budget) (*jidokav1.RerunJobResponse, error) {
+		return planetest.Call(t, p.Operator.Jobs.RerunJob, &jidokav1.RerunJobRequest{JobId: id, Budget: budget})
 	}
 
-	job := f.assign(t, "over-budget")
-	first := assign(job.ID)
-	f.mustComplete(t, f.token, first.RunID, runnerv1.Completion{
+	job := p.StartJob(t, planetest.NewJob("over-budget"))
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{
 		State: string(runs.Failed), Error: "step implement: over budget", FailedStep: "implement", Tokens: new(int64(1200)),
 		OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 1000, Spent: 1200, Step: "implement"},
 	})
-	over := f.jobDetail(t, job.ID).Job
+	over := p.Job(t, job.Id).Job
 	if over.State != jidokav1.JobState_JOB_STATE_FAILED || over.GetOverBudget().GetSpent() != 1200 || over.GetOverBudget().GetLimit() != 1000 || over.GetOverBudget().GetStep() != "implement" {
 		t.Fatalf("job = %v, want it failed over its budget", over)
 	}
 
-	if _, err := rerun(job.ID, &jidokav1.Budget{Tokens: new(int64(-1))}); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := rerun(job.Id, &jidokav1.Budget{Tokens: new(int64(-1))}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a negative budget: err = %v, want INVALID_ARGUMENT", err)
 	}
-	again, err := rerun(job.ID, &jidokav1.Budget{Tokens: new(int64(2000))})
-	if err != nil || again.OverBudget != nil || again.GetBudget().GetTokens() != 2000 {
+	again, err := rerun(job.Id, &jidokav1.Budget{Tokens: new(int64(2000))})
+	if err != nil || again.Job.OverBudget != nil || again.Job.GetBudget().GetTokens() != 2000 {
 		t.Fatalf("job = %v, %v; want it running again with a budget of 2000 tokens", again, err)
 	}
-	if second := assign(job.ID); second.Budget == nil || *second.Budget.Tokens != 2000 {
+	if second := runner.Next(t); second.Budget == nil || *second.Budget.Tokens != 2000 {
 		t.Fatalf("the next run's budget = %v, want 2000 tokens", second.Budget)
 	}
 }

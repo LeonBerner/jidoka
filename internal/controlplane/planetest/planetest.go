@@ -1,0 +1,150 @@
+// Package planetest starts a control plane for a test, and reaches it only as
+// people, agents and runners do.
+package planetest
+
+import (
+	"context"
+	"net"
+	"testing"
+	"time"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/identity"
+)
+
+const (
+	Version    = "v1.2.3"
+	Handle     = "jidoka-bot"
+	Repository = "owner/repo"
+	// OperatorName names the token of Plane.Operator.
+	OperatorName = "operator"
+
+	patience = 20 * time.Second
+)
+
+// Options change what Start starts. The zero value is a control plane with
+// Repository connected and the pipeline "default", which has one step.
+type Options struct {
+	Config  func(*config.Config)
+	Factory *factory.Factory
+	// Forge answers for github.com in place of the fake gh.
+	Forge     forge.Forge
+	Clock     *Clock
+	Intervals controlplane.Intervals
+}
+
+type Plane struct {
+	URL string
+	// Operator calls with an operator token of the host, which may do everything.
+	Operator *Client
+	GitHub   *fakegh.GitHub
+	Log      *Log
+	Server   *controlplane.Server
+	// Stores are for what no caller can set up. Prefer a client.
+	Stores controlplane.Stores
+
+	stop func() error
+}
+
+// Start serves until the test ends.
+func Start(t testing.TB, options Options) *Plane {
+	t.Helper()
+	hurryWorkflows()
+	p := &Plane{GitHub: fakegh.Install(t, Handle), Log: &Log{}, Stores: openStores(t)}
+	settings := Config()
+	if options.Config != nil {
+		options.Config(&settings)
+	}
+	loaded := options.Factory
+	if loaded == nil {
+		loaded = Steps(runnerv1.Step{Name: "work", Run: "true"})
+	}
+	seams := []controlplane.Option{controlplane.WithIntervals(options.Intervals)}
+	if options.Forge != nil {
+		seams = append(seams, controlplane.WithForge(forge.GitHubHost, options.Forge))
+	}
+	if options.Clock != nil {
+		seams = append(seams, controlplane.WithClock(options.Clock.Now))
+		setClock(p.Stores, options.Clock.Now)
+	}
+	server, err := controlplane.New(settings, p.Stores, loaded, Version, p.Log, seams...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Server = server
+	p.serve(t)
+	secret, err := p.Stores.Identity.CreateToken(t.Context(), OperatorName, identity.RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Operator = p.WithToken(secret)
+	return p
+}
+
+// Config is what Start serves when Options.Config changes nothing.
+func Config() config.Config {
+	var settings config.Config
+	settings.Server.Listen = "127.0.0.1:0"
+	settings.Server.DefaultPipeline = "default"
+	settings.GitHub.Handle = Handle
+	settings.GitHub.Repositories = []string{Repository}
+	settings.Projects = map[string]config.Project{Repository: {AutoMerge: true}}
+	return settings
+}
+
+// Steps is a factory whose one pipeline, "default", has these steps.
+func Steps(steps ...runnerv1.Step) *factory.Factory {
+	return Pipelines(factory.Pipeline{Name: "default", Steps: steps})
+}
+
+func Pipelines(pipelines ...factory.Pipeline) *factory.Factory {
+	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{}, Files: map[string]string{}}
+	for _, pipeline := range pipelines {
+		loaded.Pipelines[pipeline.Name] = pipeline
+	}
+	return loaded
+}
+
+func (p *Plane) serve(t testing.TB) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	listening, served := make(chan net.Addr, 1), make(chan error, 1)
+	go func() {
+		served <- p.Server.Serve(ctx, controlplane.RoleAll, func(address net.Addr) { listening <- address })
+	}()
+	p.stop = func() error {
+		cancel()
+		err := <-served
+		served <- nil
+		return err
+	}
+	t.Cleanup(func() {
+		if err := p.Stop(); err != nil {
+			t.Errorf("the control plane stopped with %v", err)
+		}
+	})
+	select {
+	case address := <-listening:
+		p.URL = "http://" + address.String()
+	case err := <-served:
+		served <- nil
+		t.Fatalf("the control plane did not start: %v", err)
+	}
+}
+
+// Stop ends the control plane as a shutdown does, and waits for it.
+func (p *Plane) Stop() error { return p.stop() }
+
+func eventually(t testing.TB, what string, done func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(patience); !done(); time.Sleep(2 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("waited %s for %s", patience, what)
+		}
+	}
+}

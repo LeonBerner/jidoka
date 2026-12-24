@@ -18,11 +18,10 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -79,22 +78,17 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	if err != nil {
 		t.Fatal(err)
 	}
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
-	runners := fleet.New(db, runStore)
-	people := identity.New(db, runners)
+	stores := planetest.StoresOn(db, jidokaConfig.Server.Database)
+	stores.Changes = changes
 	jidokaConfig.Server.Listen = p.address
 	// A restart listens at the address it had. The system chose the port for it, so another
 	// process's connection can hold the port for a moment while the process is down. The
 	// start tries again for a while before it gives up.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Runs: runStore, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: factory.NewStore(db, store)}, loaded, "test", log)
+		server, err := controlplane.New(jidokaConfig, stores, loaded, "test", log,
+			controlplane.WithIntervals(controlplane.Intervals{PullRequests: p.interval, Sources: p.interval}))
 		if err != nil {
 			t.Fatal(err)
-		}
-		if p.interval > 0 {
-			server.SetPollInterval(p.interval)
-			server.SetPRInterval(p.interval)
 		}
 		serving, stop := context.WithCancel(ctx)
 		listening := make(chan net.Addr, 1)
@@ -103,7 +97,7 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 		select {
 		case address := <-listening:
 			p.address = address.String()
-			p.db, p.jobs, p.runs, p.people, p.stop, p.done = db, store, runStore, people, stop, done
+			p.db, p.jobs, p.runs, p.people, p.stop, p.done = db, stores.Jobs, stores.Runs, stores.Identity, stop, done
 			return
 		case err := <-done:
 			stop()
@@ -171,18 +165,6 @@ func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, in
 	return processes, loadBalance(t, apiAddresses(processes))
 }
 
-var installed = databasetest.NewTemplate(func(path string) error {
-	db, err := database.Open(path)
-	if err != nil {
-		return err
-	}
-	durable, err := engine.NewDurable(engine.New(engine.Options{}), path)
-	if err != nil {
-		return errors.Join(err, db.Close())
-	}
-	return errors.Join(durable.Close(), db.Close())
-})
-
 func seedDatabase(t *testing.T, database string) {
 	t.Helper()
 	if config.IsPostgresURL(database) {
@@ -191,7 +173,7 @@ func seedDatabase(t *testing.T, database string) {
 	if _, err := os.Stat(database); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("the system's database %s exists already: %v", database, err)
 	}
-	installed.Copy(t, database)
+	planetest.InstallSQLite(t, database)
 }
 
 func apiAddresses(processes []*process) []string {

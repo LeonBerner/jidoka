@@ -56,6 +56,7 @@ const (
 type Server struct {
 	mu           sync.RWMutex
 	reloadMu     sync.Mutex
+	outside      outside
 	config       config.Config
 	store        *jobstore.Store
 	runs         *runstore.Store
@@ -233,7 +234,8 @@ func mayStartJobs(people *identity.Store) func(context.Context, string) (bool, e
 	}
 }
 
-func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer) (*Server, error) {
+func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer, options ...Option) (*Server, error) {
+	outside := newOutside(options)
 	store := stores.Jobs
 	if jidokaConfig.GitHub.Handle == "" {
 		return nil, errors.New("github.handle is required")
@@ -253,7 +255,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	}
 	registry, meter := newMeter(jidokaConfig.Telemetry)
 	measured := newCalls(meter)
-	forges := measured.measureForges(newForges(app, jidokaConfig.Forges))
+	forges := measured.measureForges(outside.forgesFor(app, jidokaConfig.Forges))
 	intake := &sources.Intake{
 		Forges:          forges,
 		Store:           store,
@@ -275,6 +277,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	// which a reload changes.
 	var server *Server
 	checker := newAccess(stores.Identity, func() *Server { return server })
+	checker.Now = outside.now
 	jobEngine := engine.New(engine.Options{
 		Access:         checker,
 		Store:          store,
@@ -321,9 +324,11 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
 			return server.commentWriter(ctx, repo, account, jobID, commands)
 		},
-		PublicURL: jidokaConfig.Server.PublicURL,
-		Metrics:   meter,
-		Log:       log,
+		PublicURL:  jidokaConfig.Server.PublicURL,
+		PRInterval: outside.intervals.PullRequests,
+		Clock:      outside.now,
+		Metrics:    meter,
+		Log:        log,
 	})
 	linear, err := linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
 	if err != nil {
@@ -337,7 +342,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err != nil {
 		return nil, err
 	}
-	measured.measurePollers(append([]*sources.Poller{linear, ghIssues}, forgejoIssues...))
+	pollers := slices.Concat(pollerList(linear), pollerList(ghIssues), forgejoIssues)
+	measured.measurePollers(pollers)
 	durable, err := engine.NewDurable(jobEngine, stores.Workflows)
 	if err != nil {
 		return nil, err
@@ -345,7 +351,14 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	intake.Orchestrator = durable
 	schedule := sources.NewSchedule(store, stores.Factory, stores.Identity.MayStartJobs, loaded.Automations, log)
 	schedule.Intake = intake
+	if interval := outside.intervals.Sources; interval > 0 {
+		schedule.Interval = interval
+		for _, poller := range pollers {
+			poller.Interval = interval
+		}
+	}
 	server = &Server{
+		outside:              outside,
 		access:               checker,
 		linear:               linear,
 		linearChanged:        make(chan struct{}, 1),
@@ -353,7 +366,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssues:        forgejoIssues,
 		forgejoIssuesChanged: make(chan struct{}, 1),
-		now:                  time.Now,
+		now:                  outside.now,
 		runnerBackstop:       defaultRunnerBackstop,
 		sendTimeout:          defaultSendTimeout,
 		config:               jidokaConfig,
@@ -646,19 +659,6 @@ func newForges(app *githubapp.App, configured []config.Forge) forge.Forges {
 		forges[entry.Host] = forgejo.New(forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle})
 	}
 	return forges
-}
-
-func (s *Server) SetPRInterval(interval time.Duration) {
-	s.engine.PRInterval = interval
-}
-
-func (s *Server) SetPollInterval(interval time.Duration) {
-	s.schedule.Interval = interval
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, poller := range append(append(pollerList(s.linear), pollerList(s.githubIssues)...), s.forgejoIssues...) {
-		poller.Interval = interval
-	}
 }
 
 func (s *Server) Handler() http.Handler { return s.handler(RoleAll) }

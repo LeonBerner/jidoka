@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"slices"
@@ -7,102 +7,80 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 )
 
 func TestCreateJobBaseBranchValidationAndPersistence(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
+	p := planetest.Start(t, planetest.Options{})
 
-	defaultJob := f.run(t, "default-base")
+	defaultJob := p.StartJob(t, planetest.NewJob("default-base"))
 	if defaultJob.BaseBranch != "" {
 		t.Fatalf("defaultJob.BaseBranch = %q, want empty", defaultJob.BaseBranch)
 	}
 
-	customReq := promptJob("custom-base")
-	customReq.BaseBranch = "release/1.2"
-	created, err := f.createJob(t, f.token, customReq)
-	if err != nil {
-		t.Fatal(err)
-	}
-	customJob := created.Job
+	request := planetest.NewJob("custom-base")
+	request.BaseBranch = "release/1.2"
+	customJob := p.StartJob(t, request)
 	if customJob.BaseBranch != "release/1.2" {
 		t.Fatalf("customJob.BaseBranch = %q, want release/1.2", customJob.BaseBranch)
 	}
-	if got := f.getJob(t, customJob.Id); got.BaseBranch != "release/1.2" {
+	if got := p.Job(t, customJob.Id).Job; got.BaseBranch != "release/1.2" {
 		t.Fatalf("GetJob base_branch = %q", got.BaseBranch)
 	}
-	if listed := f.jobList(t, &jidokav1.ListJobsRequest{}); !slices.ContainsFunc(listed.Jobs, func(job *jidokav1.Job) bool { return job.Id == customJob.Id && job.BaseBranch == "release/1.2" }) {
+	listed := planetest.Must(t, p.Operator.Jobs.ListJobs, &jidokav1.ListJobsRequest{})
+	if !slices.ContainsFunc(listed.Jobs, func(job *jidokav1.Job) bool { return job.Id == customJob.Id && job.BaseBranch == "release/1.2" }) {
 		t.Fatalf("list = %v", listed)
 	}
-	stored, err := f.store.Job(t.Context(), customJob.Id)
-	if err != nil || stored.BaseBranch != "release/1.2" {
-		t.Fatalf("stored job = %+v, err = %v", stored, err)
-	}
 
-	advance(t, f.server.engine, defaultJob.Id, customJob.Id)
 	// Cancel defaultJob so customJob is claimed first.
-	if _, err := f.cancelJob(t, defaultJob.Id, f.token); err != nil {
-		t.Fatalf("cancel default job: %v", err)
-	}
-	assigned := f.mustNextRun(t, f.token, stepsHello)
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: defaultJob.Id})
+	assigned := p.NewRunner(t, "runner-1").Next(t)
 	if assigned.JobID != customJob.Id || assigned.BaseBranch != "release/1.2" {
 		t.Fatalf("assigned = {JobID:%q BaseBranch:%q}, want {%q %q}", assigned.JobID, assigned.BaseBranch, customJob.Id, "release/1.2")
 	}
 
 	for _, bad := range []string{"-bad", "a..b", "has space", " leading", "ctrl\nchar", "foo.lock", "HEAD", "@"} {
-		req := promptJob("bad-" + bad)
-		req.BaseBranch = bad
-		if _, err := f.createJob(t, f.token, req); codeOf(err) != connect.CodeInvalidArgument {
+		request := planetest.NewJob("bad-" + bad)
+		request.BaseBranch = bad
+		if _, err := planetest.Call(t, p.Operator.Jobs.CreateJob, request); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("base_branch %q: err = %v, want INVALID_ARGUMENT", bad, err)
 		}
 	}
 }
 
 func TestAutomationsAPIBaseBranch(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
+	p := planetest.Start(t, planetest.Options{})
+	spec := func(prompt, base string) *jidokav1.AutomationSpec {
+		return &jidokav1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: prompt, BaseBranch: base}
+	}
+	automations := p.Operator.Automations
 
-	invalid := automationSpec("Run check")
-	invalid.BaseBranch = "-invalid"
-	if _, err := f.createAutomation(t, "bad-auto", invalid); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := planetest.Call(t, automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "bad-auto", Spec: spec("Run check", "-invalid")}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("create invalid base_branch: err = %v, want INVALID_ARGUMENT", err)
 	}
-
-	staging := automationSpec("Audit staging")
-	staging.BaseBranch = "staging"
-	created, err := f.createAutomation(t, "staging-audit", staging)
-	if err != nil || created.Spec.BaseBranch != "staging" {
-		t.Fatalf("create automation = %v, err = %v", created, err)
+	created := planetest.Must(t, automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "staging-audit", Spec: spec("Audit staging", "staging")})
+	if created.Automation.Spec.BaseBranch != "staging" {
+		t.Fatalf("create automation = %v", created)
 	}
-
-	release := automationSpec("Audit release")
-	release.BaseBranch = "release/2.0"
-	updated, err := f.updateAutomation(t, "staging-audit", release)
-	if err != nil || updated.Spec.BaseBranch != "release/2.0" {
-		t.Fatalf("update automation = %v, err = %v", updated, err)
+	updated := planetest.Must(t, automations.UpdateAutomation, &jidokav1.UpdateAutomationRequest{Name: "staging-audit", Spec: spec("Audit release", "release/2.0")})
+	if updated.Automation.Spec.BaseBranch != "release/2.0" {
+		t.Fatalf("update automation = %v", updated)
 	}
-
-	if listed := f.automations(t); len(listed) != 1 || listed[0].Spec.BaseBranch != "release/2.0" {
+	if listed := planetest.Must(t, automations.ListAutomations, &jidokav1.ListAutomationsRequest{}).Automations; len(listed) != 1 || listed[0].Spec.BaseBranch != "release/2.0" {
 		t.Fatalf("list automations = %v", listed)
 	}
 
-	first, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit"})
-	if err != nil || !first.Created || first.Job.BaseBranch != "release/2.0" {
-		t.Fatalf("run automation = %v, err = %v", first, err)
+	first := planetest.Must(t, automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "staging-audit"})
+	if !first.Created || first.Job.BaseBranch != "release/2.0" {
+		t.Fatalf("run automation = %v", first)
 	}
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: first.Job.Id})
 
-	if _, err := f.cancelJob(t, first.Job.Id, f.token); err != nil {
-		t.Fatalf("cancel: %v", err)
-	}
-
-	bad := "a..b"
-	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: &bad}); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := planetest.Call(t, automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: new("a..b")}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("invalid override: err = %v, want INVALID_ARGUMENT", err)
 	}
-
-	develop := "develop"
-	override, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: &develop})
-	if err != nil || !override.Created || override.Job.BaseBranch != "develop" {
-		t.Fatalf("override run = %v, err = %v", override, err)
+	override := planetest.Must(t, automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "staging-audit", BaseBranch: new("develop")})
+	if !override.Created || override.Job.BaseBranch != "develop" {
+		t.Fatalf("override run = %v", override)
 	}
 }
