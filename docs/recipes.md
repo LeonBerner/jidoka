@@ -64,6 +64,7 @@ Every recipe is in [`examples/pipelines/`](../examples/pipelines/).
 | [`pr-only-observe.yaml`](../examples/pipelines/pr-only-observe.yaml) | Sensitive repositories, or trial runs that never merge by themselves | `extends: default`, step `run:` override (`JIDOKA_AUTO_MERGE=false`) | None |
 | [`frontend.yaml`](../examples/pipelines/frontend.yaml) | Changes to a web app's screens, where the agent takes screenshots with Playwright | `extends: default`, `runs_on: [browser]` | A [runner with a browser](runners.md#runners-with-a-browser) |
 | [`plan-across-repos.yaml`](../examples/pipelines/plan-across-repos.yaml) | One request in a [home repository](home-repository.md) that changes several of its projects | `jidoka checkout --read --all`, `gate:`, `trigger:` with `from` | Copy [`agents/plan-across-repos.md`](../examples/pipelines/agents/plan-across-repos.md) to `factory/agents/plan-across-repos.md`, and set `home:` for each project |
+| [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) | Rules that people asked for more than once in review, proposed to the factory | `inputs:`, a script before and after an agent, an automation | Its agent and its script. [Lessons](lessons.md#try-the-pipeline-that-reads-review-comments) has the steps |
 
 [Merging](merging.md) says how to tune `.jidoka/merge-policy.md`.
 
@@ -200,10 +201,18 @@ Each linked job runs `default` and opens its own pull request. The job of the pl
 When the request is unclear, the plan starts nothing and writes its questions to `result.md`.
 [Home repositories](home-repository.md) says how to set up the home and start work there.
 
+### Lessons from review comments
+
+The recipe [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) is an alternative to the
+built-in lessons pass that we try out.
+[Lessons](lessons.md#try-the-pipeline-that-reads-review-comments) says how to install it, and how the
+two compare.
+
 ### Reaching the forge
 
 Recipes reach the forge of the job only through `jidoka`, so they work on every forge that Jidoka
-supports. Use the same commands in your own scripts and agent prompts: `jidoka checkout`,
+supports. The exception is `review-lessons.yaml`, which reads pull requests with `gh` and works only
+on GitHub. Use the same commands in your own scripts and agent prompts: `jidoka checkout`,
 `jidoka push`, `jidoka pr open --title T --body-file F` and `jidoka merge`.
 [Reaching the forge from a step](step-reference.md#commands-for-steps) describes each
 command. [What a step gets](step-reference.md#variables) lists the tokens and the variables,
