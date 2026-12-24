@@ -6,13 +6,13 @@ scripts/docs-tests.txt, whose tests read the docs. The site checks run beside ei
 a file that the site or its CI job reads changed.
 
 The macOS, PostgreSQL, web, image and formal checks run for a pull request only when it changes what they
-test. A pull request on top of another one gets the same checks, for its own files. A pull request
+test. The macOS job of a pull request tests only the runner side. A pull request on top of another one gets the same checks, for its own files. A pull request
 that deletes or moves a file in internal/ or api/ runs every check, because a path rule can miss
 the new place. The run of each day on main and the run before a release leave nothing out. A day
 without a new commit runs only the docs checks.
 
-Writes code, site, macos, postgres, web and images as true or false to $GITHUB_OUTPUT, and formal as
-the names of the formal checks to run.
+Writes code, site, postgres, web and images as true or false to $GITHUB_OUTPUT, macos as the Go
+packages to test there, and formal as the names of the formal checks to run.
 """
 
 import os
@@ -90,6 +90,9 @@ EVERYTHING = {".github/workflows/ci.yml", ".tool-versions", "go.mod", "go.sum", 
 # The code that behaves differently on macOS: processes, sandboxes and the update of the binary.
 MACOS = ("cmd/jidoka/", "internal/agentrunner/", "internal/runner/", "internal/sandbox/", "internal/updater/")
 
+# What the macOS job of a pull request tests besides MACOS: the rest of the runner side.
+MACOS_ALSO_TESTED = ("internal/cli/", "internal/config/", "internal/dockerrunner/", "internal/metrics/prometheus/")
+
 
 def postgres_packages():
     """The folders whose tests the PostgreSQL job of CI runs, so that the rule and the job agree."""
@@ -118,8 +121,14 @@ IMAGES = (
 )
 
 
-def changes_macos(paths):
-    return any(path.startswith(MACOS) or "darwin" in path for path in paths)
+def macos_packages(paths):
+    """The packages to test on macOS. A file for macOS outside the runner side asks for all of them."""
+    tested = MACOS + MACOS_ALSO_TESTED
+    if any("darwin" in path and not path.startswith(tested) for path in paths):
+        return ["./..."]
+    if any(path.startswith(MACOS) or "darwin" in path for path in paths):
+        return [f"./{folder}..." for folder in sorted(tested)]
+    return []
 
 
 def changes_postgres(paths):
@@ -162,13 +171,13 @@ def changes_formal(paths):
 
 def full_run():
     return {
-        "code": True, "site": True, "macos": True, "postgres": True, "web": True, "images": True,
+        "code": True, "site": True, "macos": ["./..."], "postgres": True, "web": True, "images": True,
         "formal": list(formal_checks()),
     }
 
 
 def quiet_day():
-    return dict.fromkeys(full_run(), False) | {"formal": []}
+    return dict.fromkeys(full_run(), False) | {"macos": [], "formal": []}
 
 
 MOVES = ("internal/", "api/")
@@ -180,7 +189,7 @@ def pull_request(paths, deleted=()):
     return {
         "code": changes_code(paths),
         "site": changes_site(paths),
-        "macos": changes_macos(paths),
+        "macos": macos_packages(paths),
         "postgres": changes_postgres(paths),
         "web": changes_web(paths),
         "images": changes_images(paths),

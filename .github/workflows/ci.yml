@@ -240,7 +240,7 @@ jobs:
   macos:
     name: macOS checks
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
+    if: needs.changes.outputs.macos != ''
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -256,12 +256,15 @@ jobs:
         run: test "$(go env GOVERSION)" = "$(awk '$1 == "go" { print "go" $2 }' go.mod)"
       # The Linux tests run every test with the race detector. Hardly any of Jidoka's code is
       # macOS's own, so here the tests run without it, at a fraction of the time.
+      # A pull request tests only the runner side here.
       - name: Run Go tests
-        run: go test ./...
+        env:
+          PACKAGES: ${{ needs.changes.outputs.macos }}
+        run: go test $PACKAGES
       - name: Build Jidoka
         run: |
           mkdir -p bin
-          go build -trimpath -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
+          go build -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
           test -x bin/jidoka
           test "$(bin/jidoka version)" = "ci"
 
@@ -269,6 +272,10 @@ jobs:
     name: PostgreSQL 16 tests
     needs: changes
     if: needs.changes.outputs.postgres == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [packages, e2e]
     env:
       GOFLAGS: "'-gcflags=modernc.org/...=-d=checkptr=0' '-gcflags=modernc.org/sqlite/lib=-race=false -d=checkptr=0'"
     runs-on: ubuntu-24.04
@@ -298,12 +305,14 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Run Go tests against PostgreSQL 16 with race detector
+        if: matrix.part == 'packages'
         env:
           TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
           # The Linux tests run what opens only SQLite.
           JIDOKA_TEST_ONLY_POSTGRES: "1"
         run: go test -race ./internal/database/... ./internal/engine/... ./internal/factory/... ./internal/fleet/... ./internal/identity/... ./internal/insights/... ./internal/jobs/... ./internal/runs/... ./internal/controlplane/...
       - name: Run the e2e suite on three API replicas behind a load balancer on PostgreSQL 16
+        if: matrix.part == 'e2e'
         env:
           TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
           JIDOKA_E2E_API_REPLICAS: "3"

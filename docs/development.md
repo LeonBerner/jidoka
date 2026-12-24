@@ -322,6 +322,10 @@ required check `check` fails unless each check that the change needs passed.
 `Writing` warns about text that breaks the [writing rules](writing.md#the-check), in the files that
 a pull request changes. It never blocks a merge.
 
+For a pull request, `macOS checks` tests only the runner side: the packages that `ci_changes.py` lists.
+A run with all the checks tests every package there. `PostgreSQL 16 tests` runs as two jobs side by
+side: the packages, and the end-to-end suite.
+
 All checks also run each day on `main` and before a release, but not after a merge. So a fault on
 macOS or PostgreSQL can reach `main`, but not a release. Start the `CI` workflow by hand to run them
 all on a branch.
