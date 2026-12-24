@@ -513,8 +513,9 @@ It is `hit`, `built` or `cold` for a run whose request had `warm`, and empty for
 [`api/runner/conformance`](../api/runner/conformance) checks a runner against this page. For each
 case, `conformance.Run` serves a fresh control plane. It calls a function that you give it to
 start your runner against that control plane. It fails the case where what your runner sends
-breaks a rule here, and each check quotes the sentence that it holds the runner to. The local,
-Docker and Kubernetes runners pass it, and so does the example runner.
+breaks a rule here, and each check quotes the sentence that it holds the runner to. The cases run
+side by side, so several of your runners run at once. The local, Docker and Kubernetes runners pass
+it, and so does the example runner.
 
 A runner in another language runs the suite from a Go test that starts it as a process:
 
@@ -535,7 +536,7 @@ func TestMyRunner(t *testing.T) {
 ```
 
 Give your runner a short heartbeat interval for the test, and give the suite the same one. With
-the spec's 30 seconds the suite takes minutes, and with 300 ms it takes about half a minute.
+the spec's 30 seconds the suite takes minutes, and with 300 ms it takes about ten seconds.
 
 | Option | What it does |
 | --- | --- |

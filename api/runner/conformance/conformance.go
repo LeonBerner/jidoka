@@ -38,9 +38,9 @@ type Options struct {
 	TriggerSteps bool
 }
 
-// Run runs every case as a subtest of t. For each, it serves a fresh control
-// plane and calls start to launch a fresh runner against it. start must stop
-// the runner in a t.Cleanup it registers.
+// Run runs every case as a parallel subtest of t. For each, it serves a fresh
+// control plane and calls start to launch a fresh runner against it. So several
+// runners run at once. start must stop the runner in a t.Cleanup it registers.
 func Run(t *testing.T, options Options, start func(t *testing.T, target Target)) {
 	t.Helper()
 	heartbeat := options.HeartbeatInterval
@@ -49,6 +49,7 @@ func Run(t *testing.T, options Options, start func(t *testing.T, target Target))
 	}
 	for _, each := range cases {
 		t.Run(each.name, func(t *testing.T) {
+			t.Parallel()
 			p := newPlane(t, each.streams)
 			each.check(&check{T: t, plane: p, heartbeat: heartbeat, secret: options.SecretVariable, triggers: options.TriggerSteps, start: func() { start(t, p.target()) }})
 		})

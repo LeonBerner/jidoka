@@ -16,20 +16,26 @@ import (
 // also makes the clone of a person who works on the same branch.
 func movedBranch(t *testing.T) (repo, person string) {
 	t.Helper()
-	root := t.TempDir()
+	root := movedTemplate.copy(t, func(root string) { buildMovedBranch(t, root) })
+	return filepath.Join(root, "work"), filepath.Join(root, "person")
+}
+
+var movedTemplate repoTemplate
+
+func buildMovedBranch(t *testing.T, root string) {
+	t.Helper()
 	origin := filepath.Join(root, "origin.git")
 	run(t, root, "init", "--quiet", "--bare", origin)
 	seed := filepath.Join(root, "seed")
 	run(t, root, "clone", "--quiet", origin, seed)
 	commitFiles(t, seed, map[string]string{"notes.txt": "one\n"})
 	run(t, seed, "push", "--quiet", "origin", "HEAD:main", "HEAD:jidoka/j_1")
-	repo, person = filepath.Join(root, "work"), filepath.Join(root, "person")
+	repo, person := filepath.Join(root, "work"), filepath.Join(root, "person")
 	for _, clone := range []string{repo, person} {
 		run(t, root, "clone", "--quiet", origin, clone)
 		run(t, clone, "switch", "--quiet", "jidoka/j_1")
 	}
 	commitFiles(t, repo, map[string]string{"job.txt": "the job\n"})
-	return repo, person
 }
 
 func personPushes(t *testing.T, person string, files map[string]string) string {
