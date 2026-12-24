@@ -67,6 +67,7 @@ local: build
     done
     exit "$status"
 
+# Run the Go tests with the race detector, as the Linux tests of CI do.
 test:
     GOFLAGS="{{race_flags}}" go test -race ./...
 
@@ -145,5 +146,5 @@ check:
     python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
     go vet ./...
     just staticcheck
-    just test
+    go test ./...
     go build ./...
