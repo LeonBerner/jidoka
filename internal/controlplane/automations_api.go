@@ -12,7 +12,6 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
@@ -233,7 +232,7 @@ func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jido
 	if err := definition.CheckOverride(override); err != nil {
 		return factory.SavedAutomation{}, invalidArgument("%w", err)
 	}
-	runsOn, err := config.NormalizeLabels(spec.GetRunsOn())
+	runsOn, err := runnerv1.NormalizeLabels(spec.GetRunsOn())
 	if err != nil {
 		return factory.SavedAutomation{}, invalidArgument("runs_on: %w", err)
 	}
@@ -327,7 +326,7 @@ func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRe
 	overrides.OverrideEffort = msg.Effort != nil
 	overrides.OverrideAdvisor = msg.Advisor != nil
 	if msg.RunsOn != nil {
-		runsOn, err := config.NormalizeLabels(msg.RunsOn.Labels)
+		runsOn, err := runnerv1.NormalizeLabels(msg.RunsOn.Labels)
 		if err != nil {
 			return overrides, invalidArgument("runs_on: %w", err)
 		}

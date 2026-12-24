@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 )
 
 // Prices in pricesFile are in US dollars per million tokens.
@@ -20,7 +20,7 @@ func parsePrices(body string) ([]runnerv1.Price, error) {
 			Output      *float64 `yaml:"output"`
 		} `yaml:"prices"`
 	}
-	if err := config.DecodeStrict(pricesFile, []byte(body), &table); err != nil {
+	if err := strictyaml.Decode(pricesFile, []byte(body), &table); err != nil {
 		return nil, err
 	}
 	prices := make([]runnerv1.Price, 0, len(table.Prices))

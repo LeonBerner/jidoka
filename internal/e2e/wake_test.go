@@ -6,13 +6,13 @@ import (
 
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 )
 
 func (s *system) wake(t *testing.T, jobID string) {
 	t.Helper()
 	address := s.database
-	if !config.IsPostgresURL(address) {
+	if !dsn.IsPostgres(address) {
 		address = (&url.URL{Scheme: "sqlite", Path: address}).String()
 	}
 	client, err := dbos.NewContext(t.Context(), dbos.Config{AppName: "jidoka", ApplicationVersion: "1", DatabaseURL: address})

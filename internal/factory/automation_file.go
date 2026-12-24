@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
@@ -51,7 +51,7 @@ func parseAutomation(name, body string) (Automation, error) {
 
 		overrideYAML `yaml:",inline"`
 	}
-	if err := config.DecodeStrict(name, []byte(front), &settings); err != nil {
+	if err := strictyaml.Decode(name, []byte(front), &settings); err != nil {
 		return Automation{}, err
 	}
 	pipeline := strings.TrimSpace(settings.Pipeline)
@@ -65,7 +65,7 @@ func parseAutomation(name, body string) (Automation, error) {
 	if err != nil {
 		return Automation{}, err
 	}
-	runsOn, err := config.NormalizeLabels(settings.RunsOn)
+	runsOn, err := runnerv1.NormalizeLabels(settings.RunsOn)
 	if err != nil {
 		return Automation{}, fmt.Errorf("runs_on: %w", err)
 	}

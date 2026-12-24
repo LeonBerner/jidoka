@@ -15,7 +15,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	jidokaexamples "github.com/LeonBerner/jidoka/examples"
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	jidokaskills "github.com/LeonBerner/jidoka/skills"
 	"go.yaml.in/yaml/v3"
 )
@@ -115,7 +115,7 @@ func LoadManifest(directory string) (Manifest, bool, error) {
 		return Manifest{}, false, fmt.Errorf("read %s: %w", ManifestName, err)
 	}
 	var manifest Manifest
-	if err := config.DecodeStrict(path, body, &manifest); err != nil {
+	if err := strictyaml.Decode(path, body, &manifest); err != nil {
 		return Manifest{}, false, err
 	}
 	if manifest.Files == nil {

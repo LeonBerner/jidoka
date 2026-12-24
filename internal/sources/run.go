@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -48,7 +47,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 	if err := harness.ValidateOverride(override); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
-	runsOn, err := config.NormalizeLabels(request.RunsOn)
+	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
 	if err != nil {
 		return jobstore.Job{}, false, invalid("runs_on: %v", err)
 	}

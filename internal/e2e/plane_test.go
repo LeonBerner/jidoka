@@ -21,6 +21,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -167,7 +168,7 @@ func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, in
 
 func seedDatabase(t *testing.T, database string) {
 	t.Helper()
-	if config.IsPostgresURL(database) {
+	if dsn.IsPostgres(database) {
 		return
 	}
 	if _, err := os.Stat(database); !errors.Is(err, fs.ErrNotExist) {

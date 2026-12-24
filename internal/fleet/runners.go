@@ -10,7 +10,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fleet/internal/sqlitedb"
 )
@@ -18,7 +17,7 @@ import (
 // A runner names its own labels and isolation, so its first hello is the most it
 // may claim. This holds until the runner is removed or its token changes.
 func (s *Store) RecordRunner(ctx context.Context, name string, hello runnerv1.Hello) error {
-	normalizedLabels, err := config.NormalizeLabels(hello.Labels)
+	normalizedLabels, err := runnerv1.NormalizeLabels(hello.Labels)
 	if err != nil {
 		return err
 	}

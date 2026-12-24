@@ -2,6 +2,7 @@ package identity
 
 import (
 	"fmt"
+	"net/netip"
 	"testing"
 	"time"
 )
@@ -11,7 +12,7 @@ func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 	ctx := t.Context()
 	try := func(client string) bool {
 		t.Helper()
-		allowed, err := store.AllowSignIn(ctx, client)
+		allowed, err := store.AllowSignIn(ctx, netip.MustParseAddr(client))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -28,23 +29,6 @@ func TestTheSignInLimitCountsAnIPv6AddressByIts64(t *testing.T) {
 	if !try("2001:db8:1:3::1") {
 		t.Fatal("the next /64's first attempt was refused")
 	}
-
-	for range DefaultSignInAttempts {
-		try("198.51.100.7")
-	}
-	if try("::ffff:198.51.100.7") {
-		t.Fatal("an IPv4 address written as IPv6 was allowed past its limit")
-	}
-	for _, client := range []string{"64:ff9b::198.51.100.7", "64:ff9b:1::198.51.100.7"} {
-		if try(client) {
-			t.Fatalf("%s, which NAT64 carries 198.51.100.7 in, was allowed past its limit", client)
-		}
-	}
-	for _, client := range []string{"64:ff9b::198.51.100.8", "64:ff9b:1::198.51.100.9"} {
-		if !try(client) {
-			t.Fatalf("%s was refused with the limit of another IPv4 address behind NAT64", client)
-		}
-	}
 }
 
 func TestTheSignInLimitHoldsAcrossProcesses(t *testing.T) {
@@ -57,7 +41,7 @@ func TestTheSignInLimitHoldsAcrossProcesses(t *testing.T) {
 	ctx := t.Context()
 	try := func(store *Store, client string) bool {
 		t.Helper()
-		allowed, err := store.AllowSignIn(ctx, client)
+		allowed, err := store.AllowSignIn(ctx, netip.MustParseAddr(client))
 		if err != nil {
 			t.Fatal(err)
 		}

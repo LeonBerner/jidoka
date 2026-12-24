@@ -9,7 +9,6 @@ import (
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -112,7 +111,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 	if fork && (request.IssueNumber != 0 || request.ParentJobID != "" || !request.Later.IsZero()) {
 		return Job{}, false, errors.New("a forked job has no issue, no parent and no linked jobs to start later")
 	}
-	runsOn, err := config.NormalizeLabels(request.RunsOn)
+	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
 	if err != nil {
 		return Job{}, false, fmt.Errorf("runs_on: %w", err)
 	}

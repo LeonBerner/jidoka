@@ -14,7 +14,7 @@ import (
 	// DBOS reaches Jidoka's SQLite file through this driver.
 	_ "github.com/dbos-inc/dbos-transact-golang/dbos/driver/sqlite"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
@@ -72,7 +72,7 @@ func newDurable(e *Engine, database, schema string) (*Durable, error) {
 }
 
 func systemDatabase(database string) (string, error) {
-	if config.IsPostgresURL(database) {
+	if dsn.IsPostgres(database) {
 		return database, nil
 	}
 	path, err := filepath.Abs(database)

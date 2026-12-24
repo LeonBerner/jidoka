@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "modernc.org/sqlite"
@@ -37,7 +37,7 @@ type DB struct {
 }
 
 func Open(path string) (*DB, error) {
-	if config.IsPostgresURL(path) {
+	if dsn.IsPostgres(path) {
 		return openPostgres(path)
 	}
 	return openSQLite(path)

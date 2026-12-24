@@ -15,6 +15,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 	"github.com/spf13/cobra"
 )
 
@@ -51,7 +52,7 @@ func controlPlaneURL(listen string, tls bool) string {
 // an edit to server.listen or server.database.
 func writeControlPlaneState(jidokaConfig config.Config, addr net.Addr) func() {
 	dbPath := jidokaConfig.Server.Database
-	if config.IsPostgresURL(dbPath) {
+	if dsn.IsPostgres(dbPath) {
 		dbPath = ""
 	}
 	state := controlPlaneState{
@@ -116,7 +117,7 @@ func findControlPlaneState(configPath string) (controlPlaneState, bool) {
 			return state, true
 		}
 	}
-	if cfg, err := config.LoadConfig(configPath); err == nil && cfg.Server.Database != "" && !config.IsPostgresURL(cfg.Server.Database) {
+	if cfg, err := config.LoadConfig(configPath); err == nil && cfg.Server.Database != "" && !dsn.IsPostgres(cfg.Server.Database) {
 		if state, ok := readControlPlaneStateFile(filepath.Join(filepath.Dir(cfg.Server.Database), controlPlaneStateFile)); ok {
 			return state, true
 		}

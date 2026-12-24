@@ -25,30 +25,8 @@ var goos = runtime.GOOS
 var sandboxes = map[string]string{"darwin": "seatbelt", "linux": "bubblewrap"}
 
 var (
-	environmentName    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	runnerLabelPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+	environmentName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
-
-func NormalizeLabels(labels []string) ([]string, error) {
-	if len(labels) == 0 {
-		return nil, nil
-	}
-	seen := make(map[string]struct{}, len(labels))
-	normalized := make([]string, 0, len(labels))
-	for _, raw := range labels {
-		label := strings.ToLower(strings.TrimSpace(raw))
-		if !runnerLabelPattern.MatchString(label) {
-			return nil, fmt.Errorf("invalid label %q: must start with a letter or digit and contain only letters, digits, dots, hyphens and underscores", raw)
-		}
-		if _, ok := seen[label]; ok {
-			continue
-		}
-		seen[label] = struct{}{}
-		normalized = append(normalized, label)
-	}
-	slices.Sort(normalized)
-	return normalized, nil
-}
 
 type Runner struct {
 	Kubernetes     *Kubernetes  `yaml:"kubernetes"`
@@ -207,7 +185,7 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if err := runner.checkCredentials(); err != nil {
 		return Runner{}, err
 	}
-	runner.Labels, err = NormalizeLabels(runner.Labels)
+	runner.Labels, err = runnerv1.NormalizeLabels(runner.Labels)
 	if err != nil {
 		return Runner{}, fmt.Errorf("labels: %w", err)
 	}

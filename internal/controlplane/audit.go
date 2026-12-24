@@ -4,6 +4,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 )
 
 type auditLogger struct {
@@ -23,7 +24,7 @@ func (s *Server) audit(r *http.Request, action, actorID, actorName, target, outc
 	if s == nil || s.auditLog == nil {
 		return
 	}
-	var ip, peer string
+	var ip, peer netip.Addr
 	if r != nil {
 		ip, peer = s.origin(r)
 	}
@@ -35,8 +36,8 @@ func (s *Server) audit(r *http.Request, action, actorID, actorName, target, outc
 		slog.String("actor_name", actorName),
 		slog.String("target", target),
 		slog.String("outcome", outcome),
-		slog.String("ip", ip),
-		slog.String("peer", peer),
+		slog.String("ip", addrText(ip)),
+		slog.String("peer", addrText(peer)),
 	)
 	for _, attr := range extra {
 		attrs = append(attrs, attr)

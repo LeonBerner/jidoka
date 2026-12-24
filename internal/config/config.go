@@ -1,21 +1,19 @@
 package config
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"go.yaml.in/yaml/v3"
 	"io"
 	"io/fs"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 )
 
 const (
@@ -39,52 +37,6 @@ const (
 	DatabaseURLEnv   = "DATABASE_URL"
 	NotifyWebhookEnv = "NOTIFY_WEBHOOK_URL"
 )
-
-func IsPostgresURL(dsn string) bool {
-	lower := strings.ToLower(strings.TrimSpace(dsn))
-	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
-}
-
-// RedactDatabaseURL strips the credentials from a malformed PostgreSQL URL too.
-func RedactDatabaseURL(dsn string) string {
-	trimmed := strings.TrimSpace(dsn)
-	if !IsPostgresURL(trimmed) {
-		return dsn
-	}
-	if parsed, err := url.Parse(trimmed); err == nil {
-		if parsed.User != nil {
-			if _, hasPass := parsed.User.Password(); hasPass {
-				parsed.User = url.UserPassword(parsed.User.Username(), "REDACTED")
-			} else if parsed.User.Username() != "" {
-				parsed.User = url.User(parsed.User.Username())
-			}
-		}
-		if parsed.RawQuery != "" {
-			q, qErr := url.ParseQuery(parsed.RawQuery)
-			if qErr != nil {
-				parsed.RawQuery = "redacted=true"
-			} else if q.Has("password") {
-				q.Set("password", "REDACTED")
-				parsed.RawQuery = q.Encode()
-			}
-		}
-		return parsed.String()
-	}
-	// String-level fallback when url.Parse fails, such as on unescaped password characters.
-	schemeIdx := strings.Index(trimmed, "://")
-	if schemeIdx < 0 {
-		return "postgres://<redacted>"
-	}
-	prefix := trimmed[:schemeIdx+3]
-	rest := trimmed[schemeIdx+3:]
-	if qIdx := strings.IndexByte(rest, '?'); qIdx >= 0 {
-		rest = rest[:qIdx] + "?<redacted>"
-	}
-	if atIdx := strings.LastIndexByte(rest, '@'); atIdx >= 0 {
-		return prefix + "REDACTED@" + rest[atIdx+1:]
-	}
-	return prefix + "<redacted>"
-}
 
 type Server struct {
 	Listen                  string  `yaml:"listen"`
@@ -398,37 +350,7 @@ func decodeFile(path string, target any) error {
 	if err != nil {
 		return fmt.Errorf("read config %q: %w", path, err)
 	}
-	return DecodeStrict(path, body, target)
-}
-
-var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type`)
-
-func DecodeStrict(path string, body []byte, target any) error {
-	decoder := yaml.NewDecoder(bytes.NewReader(body))
-	decoder.KnownFields(true)
-	err := decoder.Decode(target)
-	if errors.Is(err, io.EOF) {
-		return nil
-	}
-	var typeError *yaml.TypeError
-	if errors.As(err, &typeError) {
-		problems := make([]string, 0, len(typeError.Errors))
-		for _, problem := range typeError.Errors {
-			if match := unknownField.FindStringSubmatch(problem); match != nil {
-				problem = fmt.Sprintf("unknown key %s on line %s", match[2], match[1])
-			}
-			problems = append(problems, problem)
-		}
-		return fmt.Errorf("parse config %q: %s", path, strings.Join(problems, "; "))
-	}
-	if err != nil {
-		return fmt.Errorf("parse config %q: %w", path, err)
-	}
-	var extra any
-	if decoder.Decode(&extra) != io.EOF {
-		return fmt.Errorf("parse config %q: only one YAML document is allowed", path)
-	}
-	return nil
+	return strictyaml.Decode(path, body, target)
 }
 
 // ParseTimeout refuses less than a second, because a run request carries whole
@@ -502,7 +424,7 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 		if *path == "" {
 			continue
 		}
-		if path == &server.Database && IsPostgresURL(*path) {
+		if path == &server.Database && dsn.IsPostgres(*path) {
 			continue
 		}
 		*path, err = resolveConfigPath(*path, server.configDir)

@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -56,7 +57,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			overrideYAML `yaml:",inline"`
 		} `yaml:"steps"`
 	}
-	if err := config.DecodeStrict(name, []byte(body), &settings); err != nil {
+	if err := strictyaml.Decode(name, []byte(body), &settings); err != nil {
 		return rawPipeline{}, err
 	}
 	timeout, err := parseTimeout("timeout", settings.Timeout)
@@ -74,7 +75,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	var runsOn []string
 	hasRunsOn := settings.RunsOn != nil
 	if hasRunsOn {
-		runsOn, err = config.NormalizeLabels(*settings.RunsOn)
+		runsOn, err = runnerv1.NormalizeLabels(*settings.RunsOn)
 		if err != nil {
 			return rawPipeline{}, fmt.Errorf("runs_on: %w", err)
 		}
