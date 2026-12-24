@@ -116,7 +116,7 @@ Keep a page short. If a page grows past about 2,500 words of prose, ask who need
 | A person who does the task | Keep it with the task |
 | A person who looks up a value | Put it in a table under the reference |
 | A person who must predict what Jidoka does | Keep it in "How it works", in fewer words |
-| Only a person who changes the code | Move it to the module's `AGENTS.md`. If that file, an ADR or a test already says it, delete it |
+| Only a person who changes the code | If a test, the code or an ADR already says it, delete it. If it explains one function, write one sentence beside that function. Move only a rule across modules to a page in `docs/dev/` |
 | A reader of another guide | Keep it in one guide, and link to it |
 
 If the page is still too long, split it by topic, and list the new page in
@@ -125,7 +125,6 @@ Jidoka does not protect. If you move a heading, change every link to it.
 
 Some files have a fixed shape. Keep it, and write its prose by these rules:
 
-- A module guide (`AGENTS.md`) has `## Owns`, `## Invariants` and `## Tests`.
 - An ADR has its context, the decision and its consequences.
 - A skill or an agent prompt is a set of instructions to an agent. Write it in the imperative.
 

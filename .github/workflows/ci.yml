@@ -204,7 +204,7 @@ jobs:
     name: Linux tests
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    # docs/development.md says why the race detector leaves out the core of SQLite.
+    # docs/dev/setup.md says why the race detector leaves out the core of SQLite.
     env:
       GOFLAGS: "'-gcflags=modernc.org/...=-d=checkptr=0' '-gcflags=modernc.org/sqlite/lib=-race=false -d=checkptr=0'"
     runs-on: ubuntu-24.04

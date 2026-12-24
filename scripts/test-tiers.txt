@@ -1,4 +1,4 @@
-# The test tier of every Go package that has tests. docs/development.md says what
+# The test tier of every Go package that has tests. docs/dev/setup.md says what
 # each tier may do, and `just test-unit`, `just test-contract` and `just test-e2e`
 # run them. `go test ./internal/archtest` fails when a package with tests is not
 # here, or is here twice.

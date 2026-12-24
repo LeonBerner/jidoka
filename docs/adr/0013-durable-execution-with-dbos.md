@@ -106,6 +106,6 @@ DBOS Transact Go is Jidoka's durable execution engine. It becomes the adapter be
 - On SQLite, a signal can wait up to 1 s, DBOS's poll interval. It took 5 ms in two of the
   three approvals the spike measured.
 - Workflow code must follow DBOS's rules: it must be deterministic, and side effects go in steps.
-  The engine's `AGENTS.md` must state those rules once workflows land.
+  [Jobs and runs](../dev/jobs-and-runs.md#the-workflow) states those rules.
 - Leader-only execution keeps today's model. To run workflows on every replica (phase D),
   Jidoka needs another way to recover a dead replica's workflows, and a new record.

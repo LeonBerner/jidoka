@@ -3,7 +3,7 @@
 Run the control plane and one local runner on your machine, and give Jidoka its first job. The
 result is a pull request in your repository.
 
-To build from source instead, see [Development](development.md). To keep agents away from your home
+To build from source instead, see [Set up and contribute](dev/setup.md). To keep agents away from your home
 folder and logins, run both in one container instead, as [Docker](docker.md) says.
 
 You need these:

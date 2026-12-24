@@ -4,7 +4,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # binary as a fake kubectl, docker and sandbox, once per call.
 export GORACE := env("GORACE", "atexit_sleep_ms=0")
 
-# docs/development.md says why the race detector leaves out the core of SQLite.
+# docs/dev/setup.md says why the race detector leaves out the core of SQLite.
 race_flags := "'-gcflags=modernc.org/...=-d=checkptr=0' '-gcflags=modernc.org/sqlite/lib=-race=false -d=checkptr=0'"
 
 # Regenerate the typed queries from internal/*/queries and the Go and TypeScript code from the protobuf contract in api/.
@@ -75,7 +75,7 @@ test:
 prose:
     go run ./internal/tools/prose
 
-# Run the tests of one tier of scripts/test-tiers.txt. docs/development.md says what each tier may do.
+# Run the tests of one tier of scripts/test-tiers.txt. docs/dev/setup.md says what each tier may do.
 test-unit:
     go test -short $(awk '$1 == "unit" { print "./" $2 }' scripts/test-tiers.txt)
 

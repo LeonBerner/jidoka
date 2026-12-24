@@ -36,5 +36,7 @@ reverse. Use `decision: "human_review"` and `risk: "medium"` or `"high"` for the
 - **Releases:** release-please pull requests, with the branch `release-please--*` or the label
   `autorelease: pending`. A merge of one publishes a release, so only the owner merges it. Never
   approve these.
+- **Instructions to agents:** any change to an `AGENTS.md` file or to a page in `docs/dev/`, because
+  every later agent follows them.
 - **Integrity:** tests that a change disables, weakens or deletes to make CI pass. Also sweeping
   changes that the requested task does not need.
