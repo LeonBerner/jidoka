@@ -60,6 +60,11 @@ func Start(t testing.TB, options Options) *Plane {
 	t.Helper()
 	hurryWorkflows()
 	p := &Plane{GitHub: fakegh.Install(t, Handle), Log: &Log{}, Stores: openStores(t, options.SQLite)}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the log of the control plane:\n%s", p.Log)
+		}
+	})
 	settings := Config()
 	if options.Config != nil {
 		options.Config(&settings)
