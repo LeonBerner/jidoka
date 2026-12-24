@@ -160,7 +160,9 @@ class ResultTest(unittest.TestCase):
         ran = {job: outputs[name] not in ("", "false") for job, name in STARTED_BY.items()}
         ran["docs"] = outputs["code"] == "false"
         needs = {job: {"result": "success" if run else "skipped", "outputs": {}} for job, run in ran.items()}
-        return needs | {"changes": {"result": "success", "outputs": outputs}}
+        # GitHub leaves an empty output out of `needs`.
+        sent = {name: value for name, value in outputs.items() if value}
+        return needs | {"changes": {"result": "success", "outputs": sent}}
 
     def test_it_passes_when_each_check_that_the_change_needs_passed(self):
         for changes in (full_run(), quiet_day(), pull_request(["internal/engine/outbox.go"])):
