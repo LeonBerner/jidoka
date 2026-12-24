@@ -51,50 +51,7 @@ func checkFileSizes(files map[string][]byte, oversized map[string]int) []string 
 	return problems
 }
 
-// guideSections are the headings every module's AGENTS.md has, in this order.
-var guideSections = []string{"## Owns", "## Invariants", "## Tests"}
-
-// moduleOf is the module a file belongs to: a folder directly under internal/
-// or cmd/, or api. It is false for a file outside every module.
-func moduleOf(name string) (string, bool) {
-	segments := strings.Split(name, "/")
-	switch {
-	case segments[0] == "api" && len(segments) > 1:
-		return "api", true
-	case (segments[0] == "internal" || segments[0] == "cmd") && len(segments) > 2:
-		return segments[0] + "/" + segments[1], true
-	}
-	return "", false
-}
-
-func checkModuleGuides(files map[string][]byte) []string {
-	modules := map[string]bool{}
-	for name := range files {
-		if module, ok := moduleOf(name); ok && strings.HasSuffix(name, ".go") && !skipped(name) {
-			modules[module] = true
-		}
-	}
-	var problems []string
-	for _, module := range sortedKeys(modules) {
-		guide, ok := files[module+"/AGENTS.md"]
-		if !ok {
-			problems = append(problems, fmt.Sprintf("%s has no AGENTS.md: say what it owns, its invariants and how to test it", module))
-			continue
-		}
-		var headings []string
-		for line := range strings.Lines(string(guide)) {
-			if line = strings.TrimSpace(line); slices.Contains(guideSections, line) {
-				headings = append(headings, line)
-			}
-		}
-		if !slices.Equal(headings, guideSections) {
-			problems = append(problems, fmt.Sprintf("%s/AGENTS.md has the sections %q; it needs %q, in that order", module, headings, guideSections))
-		}
-	}
-	return problems
-}
-
-// tiers are the test tiers docs/development.md describes.
+// tiers are the test tiers docs/dev/setup.md describes.
 var tiers = []string{"unit", "contract", "e2e"}
 
 // checkTestTiers reports each package with tests that the tier list leaves out

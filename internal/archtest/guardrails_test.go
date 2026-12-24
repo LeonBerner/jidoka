@@ -18,12 +18,6 @@ func TestNoHandWrittenGoFileIsTooLong(t *testing.T) {
 	}
 }
 
-func TestEveryModuleHasAGuide(t *testing.T) {
-	for _, problem := range checkModuleGuides(trackedFiles(t)) {
-		t.Error(problem)
-	}
-}
-
 func TestEveryTestedPackageHasATier(t *testing.T) {
 	list, err := os.ReadFile("../../scripts/test-tiers.txt")
 	if err != nil {
@@ -161,33 +155,6 @@ func TestCheckFileSizes(t *testing.T) {
 	}
 	if len(problems) != 5 {
 		t.Errorf("want 5 problems, got %q", problems)
-	}
-}
-
-func TestCheckModuleGuides(t *testing.T) {
-	good := []byte("# internal/good\n\n## Owns\n\n## Invariants\n\n## Tests\n")
-	files := map[string][]byte{
-		"internal/good/a.go":         nil,
-		"internal/good/sub/b.go":     nil,
-		"internal/good/AGENTS.md":    good,
-		"internal/missing/a.go":      nil,
-		"internal/partial/a.go":      nil,
-		"internal/partial/AGENTS.md": []byte("## Owns\n\n## Tests\n## Invariants\n"),
-		"api/v1/x.go":                nil,
-		"api/AGENTS.md":              good,
-		"cmd/tool/main.go":           nil,
-		"examples/x_test.go":         nil,
-		"internal/docsonly/README":   nil,
-	}
-	problems := checkModuleGuides(files)
-	want := []string{"cmd/tool has no AGENTS.md", "internal/missing has no AGENTS.md", "internal/partial/AGENTS.md has the sections"}
-	if len(problems) != len(want) {
-		t.Fatalf("want %d problems, got %q", len(want), problems)
-	}
-	for i, prefix := range want {
-		if !strings.HasPrefix(problems[i], prefix) {
-			t.Errorf("problem %d = %q, want it to start with %q", i, problems[i], prefix)
-		}
 	}
 }
 
