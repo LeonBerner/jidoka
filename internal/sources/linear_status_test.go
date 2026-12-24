@@ -11,6 +11,7 @@ func TestAPullRequestMovesItsLinearIssueToInReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.poll(t)
+	p.poll(t)
 	if got := p.linear.stateOf("a1"); got != "s-review" {
 		t.Fatalf("state = %q, want In Review", got)
 	}

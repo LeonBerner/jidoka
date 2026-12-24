@@ -191,18 +191,6 @@ func TestCachedTokenIsReusedUntilItNearlyExpires(t *testing.T) {
 	}
 }
 
-func TestTokenIsAlwaysNew(t *testing.T) {
-	app, fake := newApp(t)
-	for range 2 {
-		if _, err := app.Token(t.Context(), "owner/repo", Permissions); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if len(fake.tokenRequests) != 2 {
-		t.Fatalf("token requests = %d", len(fake.tokenRequests))
-	}
-}
-
 func TestIdentityIsTheAppsBotAccount(t *testing.T) {
 	app, fake := newApp(t)
 	for range 2 {

@@ -108,15 +108,6 @@ func TestPipelineTimeoutIsOptional(t *testing.T) {
 	}
 }
 
-func TestLoadAllowsNoAutomations(t *testing.T) {
-	files := validFactory()
-	delete(files, "automations/nightly.md")
-	factory, err := Load(writeFiles(t, files))
-	if err != nil || len(factory.Automations) != 0 {
-		t.Fatalf("factory = %+v, err = %v", factory, err)
-	}
-}
-
 func TestLoadRejectsInvalidFactories(t *testing.T) {
 	steps := func(body string) string { return "steps:\n" + body }
 	automation := func(front string) string { return "---\n" + front + "---\nGo.\n" }

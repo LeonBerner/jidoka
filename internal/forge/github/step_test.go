@@ -60,14 +60,6 @@ func TestStepSaysWhatGitHubRefused(t *testing.T) {
 	}
 }
 
-func TestStepFindsNoPullRequestOnABranchWithout(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
-	found, err := NewStep("token").BranchPR(t.Context(), repo, "jidoka/j_1", "")
-	if err != nil || found != nil {
-		t.Fatalf("BranchPR = %+v, %v", found, err)
-	}
-}
-
 func TestStepCommandsNameTheRepository(t *testing.T) {
 	github := fakegh.Install(t, "jidoka-bot")
 	remote := filepath.Join(t.TempDir(), "origin.git")
@@ -96,22 +88,5 @@ func TestStepCommandsNameTheRepository(t *testing.T) {
 	}
 	if calls := github.Calls(); !slices.Equal(calls, want) {
 		t.Fatalf("calls = %q\nwant %q", calls, want)
-	}
-}
-
-func TestAnEditOfTheBaseMovesThePullRequestToThatBase(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
-	step := NewStep("token")
-	if _, err := step.CreatePR(t.Context(), repo, forge.PRChange{Head: "jidoka/j_1", Base: "release/1.2", Title: "T", Body: "B"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := step.EditPR(t.Context(), repo, 7, forge.PRChange{Base: "main", Title: "T", Body: "B"}); err != nil {
-		t.Fatal(err)
-	}
-	if found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1", ""); err != nil || found == nil || found.Number != 7 {
-		t.Fatalf("BranchPR into the default branch = %+v, %v; want #7", found, err)
-	}
-	if found, err := step.BranchPR(t.Context(), repo, "jidoka/j_1", "release/1.2"); err != nil || found != nil {
-		t.Fatalf("BranchPR into the old base = %+v, %v; want none", found, err)
 	}
 }

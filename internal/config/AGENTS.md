@@ -24,7 +24,7 @@ runners.
   meaning. Held by `TestLoadConfigRejectsInvalidValues` and, in `internal/factory`, by
   `TestATimeoutUnderOneSecondIsRefused`.
 - **The example loads.** `examples/config.yaml` must load, so change it with the types. Held by
-  `TestExampleConfigurationLoads`.
+  `TestExampleConfigsAndFactoryLoad` in `examples`.
 
 ### Secrets
 
