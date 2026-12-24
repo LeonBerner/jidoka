@@ -109,7 +109,7 @@ func newReloadFixture(t *testing.T) *reloadFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	web := httptest.NewServer(server.Handler())
+	web := httptest.NewServer(server.Handler(RoleAll))
 	t.Cleanup(web.Close)
 
 	return &reloadFixture{

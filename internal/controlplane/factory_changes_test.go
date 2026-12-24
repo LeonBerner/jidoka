@@ -122,7 +122,7 @@ func TestGetFactoryChangesLeavesOutDiffsPastItsCap(t *testing.T) {
 func TestASplitControlPlaneSaysToRestartInsteadOfReloading(t *testing.T) {
 	rf := newReloadFixture(t)
 	writeFile(t, filepath.Join(rf.factoryDir, "prompts", "rules.md"), "New rules v2.\n")
-	api := httptest.NewServer(rf.server.handler(RoleAPI))
+	api := httptest.NewServer(rf.server.Handler(RoleAPI))
 	t.Cleanup(api.Close)
 	client := jidokav1connect.NewPipelineServiceClient(api.Client(), api.URL+"/api")
 

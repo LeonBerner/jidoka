@@ -34,7 +34,7 @@ func newBehindProxy(t *testing.T, header string, match config.ProxyMatch) behind
 	if err != nil {
 		t.Fatal(err)
 	}
-	return behindProxy{handler: server.Handler(), people: stores.Identity, alice: alice.User, log: log}
+	return behindProxy{handler: server.Handler(controlplane.RoleAll), people: stores.Identity, alice: alice.User, log: log}
 }
 
 func (b behindProxy) call(t *testing.T, remote, method string, header http.Header) (int, map[string]any) {
@@ -296,7 +296,7 @@ func TestTheSecretAloneProvesTheProxyWhenNoAddressIsTrusted(t *testing.T) {
 		}, log)
 		header := named("X-Forwarded-Email", "mallory@example.com", tc.secrets...)
 		header.Set("X-Forwarded-For", "203.0.113.50")
-		behindProxy{handler: server.Handler()}.call(t, tc.from, "GetMe", header)
+		behindProxy{handler: server.Handler(controlplane.RoleAll)}.call(t, tc.from, "GetMe", header)
 		records := log.AuditRecords()
 		if len(records) != 1 || records[0].Reason != tc.reason {
 			t.Errorf("%s: audit = %+v, want one denial for %s", tc.name, records, tc.reason)
