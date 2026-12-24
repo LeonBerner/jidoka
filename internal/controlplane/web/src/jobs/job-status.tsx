@@ -3,7 +3,6 @@ import type { AndonState } from "@/components/ui/status";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { stateLabels, type JobStateName } from "../jobs";
 
-// The mapping is in docs/design-system.md, the jobStates table.
 const andonOf: Record<JobStateName, AndonState> = {
   failed: "stopped",
   needs_you: "attention",
