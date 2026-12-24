@@ -20,13 +20,6 @@ func withToken[T any](request *connect.Request[T], token string) *connect.Reques
 	return request
 }
 
-func codeOf(err error) connect.Code {
-	if err == nil {
-		return 0
-	}
-	return connect.CodeOf(err)
-}
-
 func (f *fixture) listRunners(t *testing.T, token string) *jidokav1.ListRunnersResponse {
 	t.Helper()
 	response, err := f.runnerClient().ListRunners(t.Context(), withToken(connect.NewRequest(&jidokav1.ListRunnersRequest{}), token))

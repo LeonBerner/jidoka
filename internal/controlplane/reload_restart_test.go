@@ -1,107 +1,91 @@
-package controlplane
+package controlplane_test
 
 import (
 	"io"
-	"os"
-	"path/filepath"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	dir := t.TempDir()
-	factoryDir := filepath.Join(dir, "factory")
-	if err := os.MkdirAll(filepath.Join(factoryDir, "pipelines"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pipelineYAML := "description: test pipeline\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "pipelines", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfgPath := filepath.Join(dir, "config.yaml")
-	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: http://127.0.0.1:7331\ngithub:\n  handle: jidoka-bot\n"
-	if err := os.WriteFile(cfgPath, []byte(initial), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loadedCfg, err := config.LoadConfig(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := database.Open(filepath.Join(dir, "jobs.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stores := storesOn(t, db)
-	stores.Workflows = filepath.Join(dir, "jobs.db")
-	t.Cleanup(func() { _ = db.Close() })
-	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\n  public_url: https://jidoka.example.com\n  trusted_proxies: [10.0.0.2]\nauth:\n  disable_token_signin: true\n  github:\n    enabled: true\ngithub:\n  handle: jidoka-bot\n"
-	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	res, err := srv.Reload(t.Context())
-	if err != nil {
-		t.Fatalf("Reload failed: %v", err)
-	}
-	joined := strings.Join(res.RestartNeeded, ",")
-	for _, want := range []string{"server.public_url", "server.trusted_proxies", "auth"} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("RestartNeeded = %v, missing %q", res.RestartNeeded, want)
+func (r *reloadable) needsARestart(t *testing.T, settings ...string) {
+	t.Helper()
+	for _, reload := range []string{"the first", "a second"} {
+		if needed := r.reload(t).RestartNeeded; !slices.Equal(needed, settings) {
+			t.Fatalf("%s reload says restart_needed = %v, want %v", reload, needed, settings)
 		}
 	}
-	effective := srv.state().config
-	if effective.Server.PublicURL != "http://127.0.0.1:7331" || len(effective.Server.TrustedProxies) != 0 || effective.Auth.GitHub.Enabled || !effective.Auth.TokenSigninEnabled() {
-		t.Fatalf("restart-only auth/proxy settings leaked into effective config: %+v", effective)
+}
+
+func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
+	const server = "server:\n  listen: 127.0.0.1:0\n  factory: factory\n  default_pipeline: default\n"
+	r := startReloadable(t, planetest.Options{}, server+"  public_url: http://127.0.0.1:7331\n")
+	r.configure(t, server+"  public_url: https://jidoka.example.com\n  trusted_proxies: [127.0.0.1]\n", "auth:\n  disable_token_signin: true\n  github:\n    enabled: true\n")
+	r.needsARestart(t, "server.public_url", "server.trusted_proxies", "auth")
+
+	if status := planetest.Must(t, r.Anyone().Identity.GetAuthStatus, &jidokav1.GetAuthStatusRequest{}); !slices.Equal(status.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_TOKEN}) {
+		t.Fatalf("sign-in after the reload = %v, want tokens and no GitHub", status)
+	}
+	r.SignIn(t, r.Operator.Token)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, r.URL+"/api/jidoka.v1.IdentityService/SignIn", strings.NewReader(`{"token":"wrong"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Forwarded-For", "203.0.113.9")
+	r.Log.Forget()
+	if answer := r.Anyone().Do(t, request); answer.Status != http.StatusUnauthorized {
+		t.Fatalf("a wrong token answered %d", answer.Status)
+	}
+	if strings.Contains(r.Log.String(), `"ip":"203.0.113.9"`) || !strings.Contains(r.Log.String(), `"ip":"127.0.0.1"`) {
+		t.Fatalf("log = %s, want the address of the sender and not the one it forwards", r.Log)
+	}
+	job := r.start(t, "job", "default")
+	if run := r.NewRunner(t, "runner-1").Next(t); run.JobURL != "http://127.0.0.1:7331/#/jobs/"+job.Id {
+		t.Fatalf("the job's URL = %q, want the old public URL", run.JobURL)
 	}
 }
 
 func TestReloadTreatsNotifyWebhookAsRestartOnly(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	dir := t.TempDir()
-	factoryDir := filepath.Join(dir, "factory")
-	if err := os.MkdirAll(filepath.Join(factoryDir, "pipelines"), 0o755); err != nil {
-		t.Fatal(err)
+	received := make(chan string, 4)
+	hook := func(name string) string {
+		web := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+			_, _ = io.Copy(io.Discard, request.Body)
+			received <- name
+		}))
+		t.Cleanup(web.Close)
+		return "notify:\n  webhook: " + web.URL + "/" + name + "-secret\n"
 	}
-	pipelineYAML := "description: test pipeline\nsteps:\n  - name: work\n    run: \"true\"\n"
-	if err := os.WriteFile(filepath.Join(factoryDir, "pipelines", "default.yaml"), []byte(pipelineYAML), 0o600); err != nil {
-		t.Fatal(err)
+	r := startReloadable(t, planetest.Options{}, hook("old"))
+	r.configure(t, hook("new"))
+	r.needsARestart(t, "notify.webhook")
+
+	r.start(t, "fails", "default")
+	runner := r.NewRunner(t, "runner-1")
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
+	select {
+	case name := <-received:
+		if name != "old" {
+			t.Fatalf("the %s webhook was called, want the old one", name)
+		}
+	case <-time.After(soon):
+		t.Fatal("no webhook was called")
 	}
-	cfgPath := filepath.Join(dir, "config.yaml")
-	initial := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: jidoka-bot\nnotify:\n  webhook: https://hooks.example.com/old-secret\n"
-	if err := os.WriteFile(cfgPath, []byte(initial), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loadedCfg, err := config.LoadConfig(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stores := openTestStores(t)
-	srv, err := New(loadedCfg, stores, testFactory(), "v1.2.3", io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	updated := "server:\n  listen: 127.0.0.1:7331\n  factory: factory\ngithub:\n  handle: jidoka-bot\nnotify:\n  webhook: https://hooks.example.com/new-secret\n"
-	if err := os.WriteFile(cfgPath, []byte(updated), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	res, err := srv.Reload(t.Context())
-	if err != nil {
-		t.Fatalf("Reload failed: %v", err)
-	}
-	joined := strings.Join(res.RestartNeeded, ",")
-	if !strings.Contains(joined, "notify.webhook") || strings.Contains(joined, "new-secret") {
-		t.Fatalf("RestartNeeded = %v, want notify.webhook without URL", res.RestartNeeded)
-	}
-	if srv.state().config.Notify.Webhook != "https://hooks.example.com/old-secret" {
-		t.Fatalf("effective Notify.Webhook changed on reload: %q", srv.state().config.Notify.Webhook)
+}
+
+func TestReloadTreatsTheOTLPEndpointAsRestartOnly(t *testing.T) {
+	r := startReloadable(t, planetest.Options{})
+	r.configure(t, "telemetry:\n  otlp_endpoint: http://127.0.0.1:4318\n")
+	r.needsARestart(t, "telemetry.otlp_endpoint")
+	job := r.start(t, "job", "default")
+	if stored, err := r.Stores.Jobs.Job(t.Context(), job.Id); err != nil || stored.TraceID != "" {
+		t.Fatalf("a reload turned traces on: trace ID %q, err = %v", stored.TraceID, err)
 	}
 }
