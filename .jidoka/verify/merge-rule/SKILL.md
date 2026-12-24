@@ -4,6 +4,7 @@ description: Use when changing what lets Jidoka merge a pull request or offer PR
 tool: go
 command: just verify-merge-rule
 covers:
+  - api/runner/v1/merge.go#MergeGateAllows
   - internal/ship/watch.go
   - internal/ship/merge.go#Blocker
   - internal/ship/gate.go#Gate.Allows
@@ -49,8 +50,8 @@ Each property names the harm that a change does if it breaks the property.
 - The job is not a forked job. Its pull request does the same work as another one, so only a person
   merges it.
 - There is no hold.
-- A merge gate approved the change at low risk. A hand-off with no merge gate verdict merges only
-  when its merge step has no `--require-gate`.
+- A merge gate approved the change at low risk, in the exact words of `MergeGateAllows`. A hand-off
+  with no merge gate verdict merges only when its merge step has no `--require-gate`.
 - A review accepted the change, or the pipeline merges without a review.
 - Every check on the head passed, and every check seen before a branch update came back on it.
 - The tripwire found nothing in the forge's diff.
@@ -110,15 +111,16 @@ Harm if broken: an agent rewrites or builds on a person's work, and the result m
 
 ### The ship search
 
-The ship search tries 448 hand-offs. They vary these inputs:
+The ship search tries 576 hand-offs. They vary these inputs:
 
 - auto-merge on and off
 - a hold or none
 - no merge gate verdict, or each decision at each risk
+- an approval at low risk in other letter case, or with spaces, which holds the pull request
 - each review verdict or none, with and without `--without-review`
 - a head or none
 
-The hand-offs start 18 distinct watches, and the search runs each watch to a fixed point.
+The hand-offs start 22 distinct watches, and the search runs each watch to a fixed point.
 
 Between two looks, the search tries each change that a forge can show:
 
@@ -142,7 +144,7 @@ The search compares states with each wait reduced to the time since it started. 
 `StartGrace`, the longest that such a wait lasts. For a pending check it compares only whether the
 check has a clock, because one event passes all of `PendingLimit`. Branch updates stop at three, as `LookOnce` stops
 them. A person pushes twice at most, because a watch that names a head leaves the pull request
-open after one push. The search takes about 35,400 looks in under a tenth of a second.
+open after one push. The search takes about 37,200 looks in under a tenth of a second.
 
 ### The engine tests
 
