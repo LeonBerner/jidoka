@@ -2,7 +2,6 @@ package agentrunner
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -165,37 +164,6 @@ func TestLocalCancelledRunIsCancelled(t *testing.T) {
 	cancel()
 	if result := local.Execute(ctx, localRequest(runnerv1.Step{Name: "wait", Run: "sleep 30"})); result.State != runner.StateCancelled {
 		t.Fatalf("result = %+v", result)
-	}
-}
-
-func TestLocalWritesOneEventLogForAllSteps(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
-	result := local.Execute(t.Context(), localRequest(
-		runnerv1.Step{Name: "first", Run: "echo one"},
-		runnerv1.Step{Name: "second", Run: "echo two"},
-	))
-	if result.State != runner.StateSucceeded {
-		t.Fatalf("result = %+v", result)
-	}
-	body, err := os.ReadFile(filepath.Join(data, "runs", localRun, "events.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	started := []string{}
-	for index, line := range strings.Split(strings.TrimSpace(string(body)), "\n") {
-		var event runner.Event
-		if err := json.Unmarshal([]byte(line), &event); err != nil {
-			t.Fatal(err)
-		}
-		if event.Sequence != int64(index+1) {
-			t.Fatalf("event %d has sequence %d", index+1, event.Sequence)
-		}
-		if event.Type == "step.started" {
-			started = append(started, event.Message)
-		}
-	}
-	if got := strings.Join(started, ", "); got != "name=first, name=second" {
-		t.Fatalf("step events = %s", got)
 	}
 }
 

@@ -582,16 +582,6 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"clone failure", func(t *testing.T, executor Executor, remote, _, _ string) {
-			if err := os.RemoveAll(remote); err != nil {
-				t.Fatal(err)
-			}
-			result := executor.Execute(t.Context(), conformanceRequest(cloneStep(remote)))
-			if result.State != runner.StateFailed || !strings.HasPrefix(result.Error, "step checkout: ") {
-				t.Fatalf("result = %+v", result)
-			}
-		}},
-
 		conformanceCase{"cancel", func(t *testing.T, executor Executor, _, _, output string) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()

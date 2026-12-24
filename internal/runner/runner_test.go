@@ -562,6 +562,9 @@ func TestExecuteDoesNotStartAgentWhenAlreadyCancelled(t *testing.T) {
 	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("agent marker exists or could not be checked: %v", err)
 	}
+	if !result.ProcessStopped {
+		t.Fatalf("a run that never started is not stopped: %+v", result)
+	}
 	assertPersistedState(t, result, StateCancelled, 130)
 }
 

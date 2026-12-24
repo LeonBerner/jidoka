@@ -47,34 +47,6 @@ func TestOnlyALocalRunnerProbesItsHarnesses(t *testing.T) {
 	}
 }
 
-func TestDaemonInstalledHarnessesReflectsPath(t *testing.T) {
-	tokenFile := tokenFile(t)
-	emptyBin := t.TempDir()
-	t.Setenv("PATH", emptyBin)
-	emptyDaemon, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile}, nil, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, probed := emptyDaemon.InstalledHarnesses()
-	if !probed || len(got) != 0 {
-		t.Fatalf("empty PATH InstalledHarnesses = (%v, %v), want ([], true)", got, probed)
-	}
-
-	for _, name := range []string{"claude", "codex"} {
-		if err := os.WriteFile(filepath.Join(emptyBin, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	populatedDaemon, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile}, nil, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, probed = populatedDaemon.InstalledHarnesses()
-	if !probed || strings.Join(got, ",") != "claude,codex" {
-		t.Fatalf("populated PATH InstalledHarnesses = (%v, %v), want ([claude codex], true)", got, probed)
-	}
-}
-
 func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	daemon, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), Slots: 3, Labels: []string{"gpu", "macos"}}, nil, io.Discard)

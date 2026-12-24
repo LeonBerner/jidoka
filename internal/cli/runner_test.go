@@ -62,18 +62,6 @@ func (w *cancelOnListen) Write(body []byte) (int, error) {
 	return len(body), nil
 }
 
-func TestStartReportsListeningAfterBindAndStopsOnCancellation(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	stderr := &cancelOnListen{cancel: cancel}
-	exitCode := Execute(ctx, []string{"start", "--config=" + writeStartConfig(t)}, strings.NewReader(""), &bytes.Buffer{}, stderr, "test")
-	listening := regexp.MustCompile(`(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z jidoka: control plane listening on http://127\.0\.0\.1:\d+$`)
-	if exitCode != 0 || !listening.MatchString(stderr.body.String()) {
-		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.body.String())
-	}
-}
-
 func writeTestRSAKey(t *testing.T, directory, name string) string {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -103,13 +91,16 @@ func TestStartStartupDiagnostics(t *testing.T) {
 		t.Setenv("GITHUB_TOKEN", "")
 		logs := runStartUntilListening(t, writeStartConfig(t))
 		for _, want := range []string{
-			"control plane listening on http://127.0.0.1:",
 			"jidoka token create <name>",
 			"neither github.app nor GH_TOKEN is configured",
 		} {
 			if !strings.Contains(logs, want) {
 				t.Fatalf("logs missing %q:\n%s", want, logs)
 			}
+		}
+		listening := regexp.MustCompile(`(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z jidoka: control plane listening on http://127\.0\.0\.1:\d+$`)
+		if !listening.MatchString(logs) {
+			t.Fatalf("logs do not say where the control plane listens:\n%s", logs)
 		}
 	})
 
@@ -514,17 +505,34 @@ func (w *cancelOnConnect) Write(body []byte) (int, error) {
 	return n, err
 }
 
+func TestATokensScopesDecideItsWarnings(t *testing.T) {
+	const noWorkflow = "jidoka: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow\n"
+	for _, test := range []struct {
+		name   string
+		scopes []string
+		want   string
+	}{
+		{"wide", []string{"repo", "workflow", "delete_repo", "admin:public_key"}, "jidoka: warning: the GitHub token has extra scopes: delete_repo, admin:public_key; use a token limited to the repositories the bot works on\n"},
+		{"narrow", []string{"repo", "workflow"}, ""},
+		{"public", []string{"public_repo", "workflow"}, ""},
+		{"no workflow", []string{"repo"}, noWorkflow},
+		{"fine-grained", nil, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var warnings bytes.Buffer
+			if warnAboutTokenScopes(&warnings, test.scopes); warnings.String() != test.want {
+				t.Fatalf("warnings = %q, want %q", warnings.String(), test.want)
+			}
+		})
+	}
+}
+
 func TestRunnerTokenScopeWarning(t *testing.T) {
 	const noWorkflowWarning = "jidoka: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow\n"
 	const noSandboxWarning = "steps run as this runner's own user without a sandbox"
 	for _, command := range []string{"check", "start"} {
 		for _, test := range []struct{ name, scopes, want string }{
-			{"wide", "repo, workflow, delete_repo, admin:public_key", "jidoka: warning: the GitHub token has extra scopes: delete_repo, admin:public_key; use a token limited to the repositories the bot works on\n"},
-			{"narrow", "repo, workflow", ""},
-			{"public", "public_repo, workflow", ""},
-			{"no-workflow", "repo", noWorkflowWarning},
 			{"wide-no-workflow", "repo, delete_repo", "jidoka: warning: the GitHub token has extra scopes: delete_repo; use a token limited to the repositories the bot works on\n" + noWorkflowWarning},
-			{"fine-grained", "", ""},
 			{"lookup-failure", "", ""},
 		} {
 			t.Run(command+"/"+test.name, func(t *testing.T) {

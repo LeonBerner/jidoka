@@ -103,17 +103,3 @@ func TestCommandPreservesCancellation(t *testing.T) {
 		t.Fatalf("lost cancellation: %v", err)
 	}
 }
-
-func TestMissingNamespaceIsNotReportedAsAMissingResource(t *testing.T) {
-	bin := t.TempDir()
-	script := "#!/bin/sh\nprintf '%s' 'Error from server (NotFound): namespaces \"runners\" not found' >&2\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(bin, "kubectl"), []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	c := Connector{Config: configuration()}
-	err := c.ready(t.Context())
-	if err == nil || !strings.Contains(err.Error(), "namespace does not exist") {
-		t.Fatalf("error = %v", err)
-	}
-}

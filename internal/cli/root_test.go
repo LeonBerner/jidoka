@@ -235,16 +235,20 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		}
 	})
 
-	t.Run("named directory includes cd step", func(t *testing.T) {
-		inTempDirectory(t)
+	t.Run("named directory", func(t *testing.T) {
+		working := inTempDirectory(t)
 		var stdout, stderr bytes.Buffer
 
-		exitCode := Execute(t.Context(), []string{"init", "my-jidoka", "--repo", "owner/name", "--handle", "bot", "--login"}, strings.NewReader(""), &stdout, &stderr, "test")
+		exitCode := Execute(t.Context(), []string{"init", "deploy/jidoka", "--repo", "owner/name", "--handle", "bot", "--login"}, strings.NewReader(""), &stdout, &stderr, "test")
 		if exitCode != 0 {
 			t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "1. Enter the configuration directory:\n       cd my-jidoka\n") {
+		if !strings.Contains(stdout.String(), "1. Enter the configuration directory:\n       cd deploy/jidoka\n") {
 			t.Fatalf("stdout missing cd step:\n%s", stdout.String())
+		}
+		assertStarterFactoryAndTokenWork(t, filepath.Join(working, "deploy", "jidoka"))
+		if _, err := os.Stat(filepath.Join(working, "config.yaml")); err == nil {
+			t.Fatal("init wrote to the current directory instead of the named one")
 		}
 	})
 
@@ -464,19 +468,6 @@ func TestInitRejectsSymlinkedSetupDirectories(t *testing.T) {
 	}
 }
 
-func TestInitWritesToTheNamedDirectory(t *testing.T) {
-	working := inTempDirectory(t)
-	var stdout bytes.Buffer
-	if exitCode := Execute(t.Context(), []string{"init", "deploy/jidoka"}, strings.NewReader(""), &stdout, &bytes.Buffer{}, "test"); exitCode != 0 {
-		t.Fatalf("exit code = %d, stdout = %q", exitCode, stdout.String())
-	}
-	directory := filepath.Join(working, "deploy", "jidoka")
-	assertStarterFactoryAndTokenWork(t, directory)
-	if _, err := os.Stat(filepath.Join(working, "config.yaml")); err == nil {
-		t.Fatal("init wrote to the current directory instead of the named one")
-	}
-}
-
 func TestInitAddsTheStateDirectoryToAnExistingGitignoreOnce(t *testing.T) {
 	directory := inTempDirectory(t)
 	path := filepath.Join(directory, ".gitignore")
@@ -515,17 +506,6 @@ func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "made .jidoka/ private") {
 		t.Fatalf("stdout = %q, want it to say the state directory was made private", stdout.String())
-	}
-}
-
-func TestCommandsReadConfigurationFromTheCurrentDirectory(t *testing.T) {
-	inTempDirectory(t)
-	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
-		t.Fatalf("init exit code = %d", exitCode)
-	}
-	var stdout, stderr bytes.Buffer
-	if exitCode := Execute(t.Context(), []string{"token", "create", "someone"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
-		t.Fatalf("token create exit code = %d, stderr = %q", exitCode, stderr.String())
 	}
 }
 
