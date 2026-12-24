@@ -208,9 +208,7 @@ func (e *Engine) queueTimeout(pipeline factory.Pipeline) time.Duration {
 	if pipeline.QueueTimeout > 0 {
 		return pipeline.QueueTimeout
 	}
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.QueueTimeout
+	return e.Live.Settings().QueueTimeout
 }
 
 // A runner that claims the run before expireQueue fails the job keeps it.

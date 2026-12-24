@@ -41,8 +41,8 @@ func TestALinkedJobReadsTheBranchOfASiblingWhosePullRequestIsOpen(t *testing.T) 
 	storefront := s.only(t, api.ID)
 
 	request := s.assignFor(t, storefront)
-	if names := repositories(request.Read); !slices.Equal(names, []string{"acme/payments-api"}) {
-		t.Fatalf("read = %v, want the home's other project", names)
+	if names := repositories(request.Read); !slices.Equal(names, []string{"acme/home", "acme/payments-api"}) {
+		t.Fatalf("read = %v, want the home and its other project", names)
 	}
 	want := []runnerv1.Sibling{{
 		JobID: api.ID, Repository: "acme/payments-api", Title: "Return the currency", State: request.Siblings[0].State,

@@ -62,7 +62,7 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 		for _, number := range merged[commit] {
 			for _, record := range records {
 				if record.PRNumber == number || record.PreviousPRNumber == number {
-					jobs.PullRequests = append(jobs.PullRequests, &jidokav1.JobPullRequest{JobId: record.ID, Number: int32(number), Url: s.state().forges.PRURL(record.Repo, number)})
+					jobs.PullRequests = append(jobs.PullRequests, &jidokav1.JobPullRequest{JobId: record.ID, Number: int32(number), Url: s.state().live.Forges.PRURL(record.Repo, number)})
 				}
 			}
 		}
@@ -100,7 +100,7 @@ func (s *Server) hasReadableJob(ctx context.Context, repo forge.RepoRef) error {
 }
 
 func (s *Server) mergedPRs(ctx context.Context, repo forge.RepoRef, commits []string) (map[string][]int, error) {
-	host, ref, err := s.state().forges.Resolve(repo.String())
+	host, ref, err := s.state().live.Forges.Resolve(repo.String())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -128,7 +128,7 @@ func (s *Server) foundJob(ctx context.Context, record jobstore.Job) (*jidokav1.F
 		return nil, err
 	}
 	found := &jidokav1.FoundJob{
-		Job:     s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.state().factory, record), members),
+		Job:     s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.state().live.Factory, record), members),
 		Request: truncateUTF8(s.store.Request(ctx, record), maxFoundRequestSize),
 		Agents:  agentRefs(agentsOf(history)),
 		CostUsd: figures.Cost,

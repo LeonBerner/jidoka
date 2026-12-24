@@ -11,64 +11,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-func projectsOf(cfg config.Config, added []factory.Project) factory.Projects {
-	return factory.ListedProjects(cfg.Repositories(), cfg.Projects).With(added)
-}
-
 func (s *Server) projects(ctx context.Context) (factory.Projects, error) {
-	added, err := s.factoryStore.Projects(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return projectsOf(s.state().config, added), nil
-}
-
-func checkAddedHomes(ctx context.Context, cfg config.Config, store *factory.Store) error {
-	if store == nil {
-		return nil
-	}
-	added, err := store.Projects(ctx)
-	if err != nil {
-		return err
-	}
-	if err := projectsOf(cfg, added).CheckHomes(); err != nil {
-		return fmt.Errorf("config.yaml does not fit the home repositories set in Settings: %w", err)
-	}
-	return nil
-}
-
-func (s *Server) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) {
-	projects, err := s.projects(ctx)
-	if err != nil {
-		return nil, err
-	}
-	caps := jobstore.ProjectCaps{}
-	for _, project := range projects {
-		if project.MaxRunningJobs != nil {
-			caps.Set(project.Repo, *project.MaxRunningJobs)
-		}
-	}
-	return caps, nil
-}
-
-func (s *Server) projectAutoMerge(ctx context.Context, repository string) (bool, error) {
-	projects, err := s.projects(ctx)
-	project, _ := projects.Of(repository)
-	return project.AutoMerge, err
-}
-
-func (s *Server) projectHome(ctx context.Context, repository string) (string, error) {
-	projects, err := s.projects(ctx)
-	project, _ := projects.Of(repository)
-	return project.Home, err
-}
-
-func (s *Server) homeProjects(ctx context.Context, repository string) ([]string, error) {
-	projects, err := s.projects(ctx)
-	return projects.UsersOf(repository), err
+	return s.state().live.AllProjects(ctx, s.factoryStore)
 }
 
 func (a setupAPI) UpdateProject(ctx context.Context, request *connect.Request[jidokav1.UpdateProjectRequest]) (*connect.Response[jidokav1.UpdateProjectResponse], error) {
@@ -108,7 +54,7 @@ func (s *Server) updateProject(ctx context.Context, given *jidokav1.Project, set
 		if next.Home == "" {
 			return nil
 		}
-		if err := projectsOf(s.state().config, changed).CheckHomes(); err != nil {
+		if err := s.state().live.Projects.With(changed).CheckHomes(); err != nil {
 			return connect.NewError(connect.CodeInvalidArgument, err)
 		}
 		return nil

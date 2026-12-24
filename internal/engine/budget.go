@@ -30,13 +30,21 @@ func spentBudget(scope string, budget *runnerv1.Budget, spent runnerv1.Spend) *r
 
 const automationPrefix = "schedule:"
 
+func (e *Engine) dailyBudgets(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error) {
+	of, err := e.project(ctx, job.Repo)
+	if err != nil {
+		return nil, nil, err
+	}
+	if name, scheduled := strings.CutPrefix(job.Source, automationPrefix); scheduled {
+		automation, err = e.Live.Settings().AutomationBudget(ctx, e.Saved, name)
+	}
+	return of.DailyBudget, automation, err
+}
+
 // dailyOverBudget counts a UTC day, as Insights does. A run counts once it
 // ends, so runs that go at once can pass a daily budget together.
 func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runnerv1.OverBudget, error) {
-	if e.DailyBudgets == nil {
-		return nil, nil
-	}
-	project, automation, err := e.DailyBudgets(ctx, job)
+	project, automation, err := e.dailyBudgets(ctx, job)
 	if err != nil || (project.IsZero() && automation.IsZero()) {
 		return nil, err
 	}

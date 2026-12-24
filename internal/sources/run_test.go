@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 )
@@ -25,9 +26,7 @@ func TestTitleIsTheFirstLineCutToFit(t *testing.T) {
 
 func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 	intake, _ := newIntake(t)
-	intake.Pipelines = func(name string) (factory.Pipeline, bool) {
-		return factory.Pipeline{Name: name}, name == "default"
-	}
+	intake.load(map[string]factory.Pipeline{"default": {Name: "default"}})
 
 	job, created, err := intake.Run(t.Context(), RunRequest{
 		Key:      "k-override",
@@ -162,7 +161,7 @@ steps:
 	}
 
 	intake, _ := newIntake(t)
-	intake.Update("trigger-parent", []string{"owner/repo"}, loaded.Pipeline)
+	intake.change(func(s *live.Settings) { s.DefaultPipeline, s.Factory = "trigger-parent", loaded })
 
 	for _, pipelineName := range []string{"trigger-parent", "onmerge-parent", "extended-parent", "chained-parent"} {
 		t.Run("Run rejects empty "+pipelineName, func(t *testing.T) {
@@ -203,13 +202,13 @@ steps:
 		t.Fatalf("Run(notes=\"\") = (%+v, %v, %v)", tk, created, err)
 	}
 
-	schedule := NewSchedule(intake.Store, intake.FactoryStore, everyoneMayStart, []factory.Automation{{
+	loaded.Automations = []factory.Automation{{
 		Name:     "nightly",
 		Repo:     "owner/repo",
 		Pipeline: "trigger-parent",
 		Prompt:   "Run nightly",
-	}}, nil)
-	schedule.Intake = intake
+	}}
+	schedule := NewSchedule(intake, everyoneMayStart, nil)
 	if _, _, err := schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{
 		Vars:         map[string]string{"environment": ""},
 		OverrideVars: true,

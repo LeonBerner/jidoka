@@ -88,7 +88,7 @@ func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.Li
 	if err != nil {
 		return nil, apiError(err)
 	}
-	response := &jidokav1.ListMembersResponse{LinkableHosts: linkableHosts(a.server.state().forges)}
+	response := &jidokav1.ListMembersResponse{LinkableHosts: linkableHosts(a.server.state().live.Forges)}
 	for _, user := range users {
 		response.Members = append(response.Members, memberMessage(user))
 	}
@@ -208,7 +208,7 @@ func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[jido
 
 func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.LinkForgeAccountRequest]) (*connect.Response[jidokav1.LinkForgeAccountResponse], error) {
 	s, msg := a.server, request.Msg
-	host, err := linkableForge(s.state().forges, msg.Host)
+	host, err := linkableForge(s.state().live.Forges, msg.Host)
 	if err != nil {
 		return nil, err
 	}

@@ -147,7 +147,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apiError(err)
 	}
-	loaded := s.state().factory
+	loaded := s.state().live.Factory
 	response := &jidokav1.ListJobsResponse{
 		Total:   int32(page.Total),
 		Limit:   int32(page.Limit),
@@ -417,7 +417,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 	if existing.State == jobs.Working || existing.State == jobs.Waiting {
 		return jobstore.Job{}, jobs.ErrStillWorking
 	}
-	if loaded := s.state().factory; loaded != nil {
+	if loaded := s.state().live.Factory; loaded != nil {
 		if pipeline, ok := loaded.Pipeline(existing.Agent); ok {
 			resumeIdx := pipelineStepIndex(pipeline, fromStep)
 			if resumeIdx < 0 {

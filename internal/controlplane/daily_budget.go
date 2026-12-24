@@ -1,38 +1,13 @@
 package controlplane
 
 import (
-	"context"
-	"errors"
 	"fmt"
-	"strings"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
-
-func (s *Server) dailyBudgets(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error) {
-	projects, err := s.projects(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	of, _ := projects.Of(job.Repo)
-	project = of.DailyBudget
-	name, scheduled := strings.CutPrefix(job.Source, "schedule:")
-	if !scheduled || s.schedule == nil {
-		return project, nil, nil
-	}
-	found, err := s.schedule.Automation(ctx, name)
-	if errors.Is(err, jobstore.ErrNotFound) {
-		return project, nil, nil
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	return project, found.DailyBudget, nil
-}
 
 func budgetFromAPI(where string, given *jidokav1.Budget) (*runnerv1.Budget, error) {
 	if given == nil {

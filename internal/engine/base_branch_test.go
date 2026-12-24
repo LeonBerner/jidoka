@@ -41,8 +41,8 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newMergingEngine(t)
-			e.AutoMerges = autoMerging(true)
-			e.StewardRetries = 2
+			setAutoMerge(e, "owner/repo", true)
+			setStewardRetries(e, 2)
 			pull := &forgetest.Pull{
 				PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: tc.mergeState, HeadSHA: "sha1"},
 				Checks: tc.checks,

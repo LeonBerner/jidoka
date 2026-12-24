@@ -12,6 +12,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
@@ -33,6 +34,10 @@ type fakeTracker struct {
 }
 
 var _ tracker.Tracker = (*fakeTracker)(nil)
+
+type readerFunc func() *live.Settings
+
+func (f readerFunc) Settings() *live.Settings { return f() }
 
 func newFakeTracker(scope string) *fakeTracker {
 	return &fakeTracker{scope: scope, states: map[string]tracker.IssueState{}, told: map[string][]string{}}
@@ -172,12 +177,8 @@ type polling struct {
 func pollingWith(t *testing.T, tr tracker.Tracker) *polling {
 	t.Helper()
 	intake, _ := newIntake(t)
-	intake.Pipelines = func(name string) (factory.Pipeline, bool) {
-		if name == "default" {
-			return factory.Pipeline{Name: "default"}, true
-		}
-		return factory.Pipeline{}, false
-	}
+	intake.load(map[string]factory.Pipeline{"default": {Name: "default"}})
+
 	p := &polling{store: intake.Store, now: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC), log: &bytes.Buffer{}}
 	p.poller = &Poller{
 		Tracker:        tr,
@@ -352,15 +353,13 @@ func TestATransientErrorDoesNotSkipSameTimestampAssignments(t *testing.T) {
 
 	pollCtx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	calls := 0
-	basePipelines := p.poller.Intake.Pipelines
-	p.poller.Intake.Pipelines = func(name string) (factory.Pipeline, bool) {
-		calls++
-		if calls == 2 {
+	settings := p.poller.Intake.Live
+	p.poller.Intake.Live = readerFunc(func() *live.Settings {
+		if len(p.jobs(t)) == 1 {
 			cancel()
 		}
-		return basePipelines(name)
-	}
+		return settings.Settings()
+	})
 	if err := p.poller.Poll(pollCtx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("poll 1 err = %v, want context.Canceled", err)
 	}
@@ -368,7 +367,7 @@ func TestATransientErrorDoesNotSkipSameTimestampAssignments(t *testing.T) {
 		t.Fatalf("poll 1 jobs = %+v, want 1", listed)
 	}
 
-	p.poller.Intake.Pipelines = basePipelines
+	p.poller.Intake.Live = settings
 	p.poll(t)
 	p.startedOnce(t, shared, "first", "second")
 }

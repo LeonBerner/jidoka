@@ -15,6 +15,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -60,18 +62,17 @@ steps:
 }
 
 type linkedSetup struct {
-	store    *jobstore.Store
-	intake   *sources.Intake
-	eng      *engine.Engine
-	clock    *time.Time
-	forge    *forgetest.Forge
-	projects []string
-	issue    int
-	atGate   string
-	restart  func()
-	mu       sync.Mutex
-	starts   map[string]int
-	fail     func(key string, attempt int) error
+	store   *jobstore.Store
+	intake  *sources.Intake
+	eng     *engine.Engine
+	clock   *time.Time
+	forge   *forgetest.Forge
+	issue   int
+	atGate  string
+	restart func()
+	mu      sync.Mutex
+	starts  map[string]int
+	fail    func(key string, attempt int) error
 }
 
 func newLinkedSetup(t *testing.T) *linkedSetup {
@@ -86,31 +87,20 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	// The outbox's rows are written at the wall clock's time, so the engine's
 	// runs a little ahead of it to find them due.
 	now := time.Now().Add(time.Minute)
-	setup := &linkedSetup{store: store, clock: &now, starts: map[string]int{}, forge: forgetest.New(), projects: []string{"acme/storefront", "acme/payments-api"}}
+	setup := &linkedSetup{store: store, clock: &now, starts: map[string]int{}, forge: forgetest.New()}
 	setup.intake = &sources.Intake{
-		Orchestrator:    engine.New(engine.Options{Store: store}),
-		Store:           store,
-		FactoryStore:    factory.NewStore(db, store),
-		DefaultPipeline: "plan",
-		Repositories:    []string{"acme/home", "acme/storefront", "acme/payments-api", "acme/other"},
-		Pipelines:       fac.Pipeline,
+		Orchestrator: engine.New(engine.Options{Store: store}),
+		Store:        store,
+		FactoryStore: factory.NewStore(db, store),
+		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "plan", RunTimeout: 30 * time.Minute, Forges: setup.forge.Forges(), Projects: factory.ListedProjects([]string{"acme/home", "acme/storefront", "acme/payments-api", "acme/other"}, nil)}),
 	}
 	setup.restart = func() {
 		setup.eng = engine.New(engine.Options{
-			Store:      store,
-			Runs:       runStore,
-			Snapshots:  setup.intake.FactoryStore,
-			Factory:    fac,
-			RunTimeout: 30 * time.Minute,
-			Log:        testLog{t},
-			Clock:      func() time.Time { return *setup.clock },
-			Forges:     setup.forge.Forges(),
-			Projects: func(_ context.Context, repo string) ([]string, error) {
-				if repo == "acme/home" {
-					return slices.Clone(setup.projects), nil
-				}
-				return nil, nil
-			},
+			Store:     store,
+			Runs:      runStore,
+			Snapshots: setup.intake.FactoryStore,
+			Log:       testLog{t},
+			Clock:     func() time.Time { return *setup.clock },
 			Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 				setup.mu.Lock()
 				setup.starts[req.Key]++
@@ -126,9 +116,12 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 				}
 				return job, created, err
 			},
+			Live: setup.intake.Live,
 		})
 	}
 	setup.restart()
+	onMain(setup.forge, "acme/home", homeCommit, nil)
+	setHome(setup.eng, "acme/home", "acme/storefront", "acme/payments-api")
 	return setup
 }
 
@@ -139,7 +132,6 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 	var err error
 	if s.issue > 0 {
 		s.forge.SetIssue("acme/home", s.issue, forge.Issue{Title: "Add a currency field everywhere", Body: "Prices need a currency."})
-		s.intake.SetForges(s.forge.Forges())
 		parent, _, err = s.intake.Assign(ctx, sources.AssignRequest{Key: "plan-1", Repo: "acme/home", Pipeline: "plan", IssueNumber: s.issue}, "alice")
 	} else {
 		parent, _, err = s.intake.Run(ctx, sources.RunRequest{Key: "plan-1", Pipeline: "plan", Vars: map[string]string{"repo": "acme/home"}, Prompt: "Add a currency field everywhere", Origin: jobstore.OriginAPI}, "alice")

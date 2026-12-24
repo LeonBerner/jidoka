@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -35,7 +36,7 @@ func newEvalIntake(t *testing.T) *Intake {
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, FactoryStore: factory.NewStore(db, store), Repositories: []string{"owner/repo"}, Pipelines: candidateFactory("default").Pipeline}
+	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{Factory: candidateFactory("default")}, "owner/repo")}
 }
 
 func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
@@ -189,7 +190,7 @@ func TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot(t *testing
 	intake := newEvalIntake(t)
 	original := finishedJob(t, intake, "api:original", evalBase)
 	current := factory.Pipeline{Name: "default", Isolation: runnerv1.IsolationContainer, RunsOn: []string{"trusted"}}
-	intake.Pipelines = (&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": current}}).Pipeline
+	intake.load(map[string]factory.Pipeline{"default": current})
 	start := func(hash string, tried factory.Pipeline) error {
 		candidate := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": tried}}
 		_, err := intake.StartEval(t.Context(), EvalRequest{Hash: hash, Snapshot: evalCandidate(hash), Factory: candidate, JobIDs: []string{original.ID}})
@@ -208,7 +209,7 @@ func TestStartEvalRefusesACandidateThatWouldRunWhereThePipelineMayNot(t *testing
 	if err := start("stricter", factory.Pipeline{Name: "default", Isolation: runnerv1.IsolationGVisor, RunsOn: []string{"gpu", "trusted"}}); err != nil {
 		t.Fatalf("a candidate that asks for more isolation and labels: %v", err)
 	}
-	intake.Pipelines = candidateFactory("other").Pipeline
+	intake.load(candidateFactory("other").Pipelines)
 	if err := start("gone", current); !errors.Is(err, ErrInvalidEval) {
 		t.Errorf("a pipeline the current factory does not have: err = %v, want ErrInvalidEval", err)
 	}

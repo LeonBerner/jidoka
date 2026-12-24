@@ -10,6 +10,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -22,14 +23,14 @@ import (
 func (d durableDatabase) linkingEngine(t *testing.T) *engine.Engine {
 	t.Helper()
 	e := d.engine(t)
-	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+	setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"triggering": {Name: "triggering", Steps: []runnerv1.Step{
 			{Name: "work", Run: "claude -p"},
 			{Name: "start-deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy"}},
 		}},
 		"merging": {Name: "merging", OnMerge: []factory.TriggerSpec{{Pipeline: "deploy"}}, MergeGateRun: mergingPipeline().MergeGateRun, Steps: mergingPipeline().Steps},
 		"deploy":  {Name: "deploy", Steps: []runnerv1.Step{{Name: "deploy", Run: "make deploy"}}},
-	}}
+	}})
 	e.PRInterval = time.Hour
 	return e
 }
@@ -37,7 +38,7 @@ func (d durableDatabase) linkingEngine(t *testing.T) *engine.Engine {
 func startLinkedJobs(t *testing.T, e *engine.Engine, d *engine.Durable) {
 	t.Helper()
 	intake := func(starts orchestrator.Orchestrator) *sources.Intake {
-		return &sources.Intake{Orchestrator: starts, Store: e.Store, FactoryStore: e.Snapshots, Repositories: []string{"owner/repo"}, Pipelines: e.Factory.Pipeline}
+		return &sources.Intake{Orchestrator: starts, Store: e.Store, FactoryStore: e.Snapshots, Live: &live.Settings{Factory: factoryOf(e), Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}}
 	}
 	durable, unwoken := intake(d), intake(e)
 	var failed atomic.Bool
@@ -97,7 +98,7 @@ func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
 func TestAMergeStartsOneLinkedJobUnderTheNextLeader(t *testing.T) {
 	db := newDurableDatabase(t)
 	first := db.linkingEngine(t)
-	first.AutoMerges = autoMerging(true)
+	setAutoMerge(first, "owner/repo", true)
 	withPR(first)
 	open := forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}
 	fakeForge(first).SetPull("owner/repo", &forgetest.Pull{PR: open, Checks: []forge.Check{{Name: "test", State: forge.CheckPass}}})

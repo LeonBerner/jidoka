@@ -131,6 +131,10 @@ _Avoid_: cron job, saved job, routine
 A named value that a pipeline declares and a job supplies, available to every step.
 _Avoid_: variable, parameter, argument
 
+**Live settings**:
+What `config.yaml` and the factory say now. A reload replaces them as one value. Jidoka adds what the
+web app saved when it reads them.
+
 **Factory snapshot**:
 The exact factory and run settings that Jidoka queued a run with. Jidoka keeps it so that a reload
 never changes a run already queued. An eval job keeps its candidate's snapshot for every run.

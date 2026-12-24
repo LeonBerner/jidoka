@@ -141,15 +141,12 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 	}
 	var pipeline factory.Pipeline
 	if !job.preResolved {
-		defaultPipeline, pipelines := i.pipelineConfig()
+		now := i.Live.Settings()
 		if job.pipeline == "" {
-			job.pipeline = defaultPipeline
-		}
-		if pipelines == nil {
-			return jobstore.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
+			job.pipeline = now.DefaultPipeline
 		}
 		var ok bool
-		pipeline, ok = pipelines(job.pipeline)
+		pipeline, ok = now.Pipeline(job.pipeline)
 		if !ok {
 			return jobstore.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
 		}

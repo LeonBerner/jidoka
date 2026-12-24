@@ -18,7 +18,6 @@ import (
 	"sync"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/dsn"
@@ -37,9 +36,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 const (
@@ -55,10 +52,10 @@ const (
 
 // Server never starts an agent.
 type Server struct {
-	mu           sync.RWMutex
 	reloadMu     sync.Mutex
 	outside      outside
-	config       config.Config
+	current      *current
+	states       stateMaker
 	store        *jobstore.Store
 	runs         *runstore.Store
 	insights     *insights.Insights
@@ -81,17 +78,10 @@ type Server struct {
 	process              string
 	version              string
 	log                  io.Writer
-	linear               *sources.Poller
 	linearChanged        chan struct{}
-	githubIssues         *sources.Poller
 	githubIssuesChanged  chan struct{}
-	forgejoIssues        []*sources.Poller
 	forgejoIssuesChanged chan struct{}
 	now                  func() time.Time
-	factory              *factory.Factory
-	app                  githubApp
-	appKeyHash           [32]byte
-	forges               forge.Forges
 	csrf                 *http.CrossOriginProtection
 	auditLog             *auditLogger
 	githubOAuthBase      string
@@ -105,34 +95,10 @@ type Server struct {
 	gauges               queueGauges
 	served               *served
 	calls                calls
-	ignoredForward       ignoredSenders
+	origins              *origins
 }
 
-type serverState struct {
-	config        config.Config
-	factory       *factory.Factory
-	app           githubApp
-	appKeyHash    [32]byte
-	forges        forge.Forges
-	linear        *sources.Poller
-	githubIssues  *sources.Poller
-	forgejoIssues []*sources.Poller
-}
-
-func (s *Server) state() serverState {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return serverState{
-		config:        s.config,
-		factory:       s.factory,
-		app:           s.app,
-		appKeyHash:    s.appKeyHash,
-		forges:        s.forges,
-		linear:        s.linear,
-		githubIssues:  s.githubIssues,
-		forgejoIssues: s.forgejoIssues,
-	}
-}
+func (s *Server) state() *serverState { return s.current.state.Load() }
 
 func notify(changed chan struct{}) {
 	if changed == nil {
@@ -170,17 +136,6 @@ func (s *Server) runPollers(ctx context.Context, current func() []*sources.Polle
 			running.Wait()
 		}
 	}
-}
-
-func (s *Server) trackers() []tracker.Tracker {
-	state := s.state()
-	var trackers []tracker.Tracker
-	for _, poller := range append([]*sources.Poller{state.linear, state.githubIssues}, state.forgejoIssues...) {
-		if poller != nil {
-			trackers = append(trackers, poller.Tracker)
-		}
-	}
-	return trackers
 }
 
 func pollerList(poller *sources.Poller) []*sources.Poller {
@@ -242,25 +197,20 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err := loaded.ValidateFor(jidokaConfig); err != nil {
 		return nil, err
 	}
-	if err := checkAddedHomes(context.Background(), jidokaConfig, stores.Factory); err != nil {
-		return nil, err
-	}
-	app, appKeyHash, err := outside.loadApp(context.Background(), jidokaConfig, loaded)
+	registry, meter := newMeter(jidokaConfig.Telemetry)
+	measured := newCalls(meter)
+	now := &current{}
+	from := &origins{current: now, log: log}
+	audit := &auditLogger{logger: newAuditLog(log), origins: from}
+	checker := newAccess(stores.Identity, now, audit, log)
+	checker.Now = outside.now
+	intake := &sources.Intake{Live: now, Store: store, Runs: stores.Runs, FactoryStore: stores.Factory}
+	states := stateMaker{outside: outside, calls: measured, access: checker, intake: intake, store: store, saved: stores.Factory, log: log}
+	first, err := states.make(context.Background(), jidokaConfig, loaded)
 	if err != nil {
 		return nil, err
 	}
-	registry, meter := newMeter(jidokaConfig.Telemetry)
-	measured := newCalls(meter)
-	forges := measured.measureForges(outside.forgesFor(app, jidokaConfig.Forges))
-	intake := &sources.Intake{
-		Forges:          forges,
-		Store:           store,
-		Runs:            stores.Runs,
-		FactoryStore:    stores.Factory,
-		DefaultPipeline: jidokaConfig.Server.EffectiveDefaultPipeline(),
-		Repositories:    jidokaConfig.Repositories(),
-		Pipelines:       loaded.Pipeline,
-	}
+	now.set(first)
 	spans, err := startTraces(jidokaConfig.Telemetry, store, version)
 	if err != nil {
 		return nil, err
@@ -269,25 +219,16 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if stores.Database != nil {
 		measurePool(meter, stores.Database.Pool())
 	}
-	// The engine reads the trackers, the caps and auto-merge through the server,
-	// which a reload changes.
-	var server *Server
-	checker := newAccess(stores.Identity, func() *Server { return server })
-	checker.Now = outside.now
 	jobEngine := engine.New(engine.Options{
-		Access:         checker,
-		Store:          store,
-		Runs:           stores.Runs,
-		Snapshots:      stores.Factory,
-		Fleet:          stores.Fleet,
-		Factory:        loaded,
-		RunTimeout:     jidokaConfig.Server.RunDeadline(),
-		QueueTimeout:   jidokaConfig.Server.QueueDeadline(),
-		Handle:         jidokaConfig.GitHub.Handle,
-		StewardRetries: jidokaConfig.GitHub.StewardRetryLimit(),
-		Forges:         forges,
-		NotifyWebhook:  jidokaConfig.Notify.Webhook,
-		Traces:         spans,
+		Access:        checker,
+		Store:         store,
+		Runs:          stores.Runs,
+		Snapshots:     stores.Factory,
+		Fleet:         stores.Fleet,
+		Live:          now,
+		Saved:         stores.Factory,
+		NotifyWebhook: jidokaConfig.Notify.Webhook,
+		Traces:        spans,
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:         req.Key,
@@ -308,64 +249,36 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 			}
 			return tk, created, err
 		},
-		Trackers:    func() []tracker.Tracker { return server.trackers() },
-		Home:        func(ctx context.Context, repo string) (string, error) { return server.projectHome(ctx, repo) },
-		Projects:    func(ctx context.Context, repo string) ([]string, error) { return server.homeProjects(ctx, repo) },
-		ProjectCaps: func(ctx context.Context) (jobstore.ProjectCaps, error) { return server.projectCaps(ctx) },
-		AutoMerges:  func(ctx context.Context, repo string) (bool, error) { return server.projectAutoMerge(ctx, repo) },
-		DailyBudgets: func(ctx context.Context, job jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
-			return server.dailyBudgets(ctx, job)
-		},
 		MayStartJobs: mayStartJobs(stores.Identity),
-		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
-			return server.commentWriter(ctx, repo, account, jobID, commands)
-		},
-		PublicURL:  jidokaConfig.Server.PublicURL,
-		PRInterval: outside.intervals.PullRequests,
-		Clock:      outside.now,
-		Metrics:    meter,
-		Log:        log,
+		Writer:       commentWriters{current: now, people: stores.Identity, access: checker}.writer,
+		PublicURL:    jidokaConfig.Server.PublicURL,
+		PRInterval:   outside.intervals.PullRequests,
+		Clock:        outside.now,
+		Metrics:      meter,
+		Log:          log,
 	})
-	linear, err := outside.linearPoller(context.Background(), jidokaConfig, loaded, intake, store, log)
-	if err != nil {
-		return nil, err
-	}
-	ghIssues, err := githubIssuesPoller(jidokaConfig, loaded, app, checker, intake, store, log)
-	if err != nil {
-		return nil, err
-	}
-	forgejoIssues, err := forgejoIssuesPollers(jidokaConfig, loaded, checker, intake, store, log)
-	if err != nil {
-		return nil, err
-	}
-	pollers := slices.Concat(pollerList(linear), pollerList(ghIssues), forgejoIssues)
-	measured.measurePollers(pollers)
 	durable, err := engine.NewDurable(jobEngine, stores.Workflows)
 	if err != nil {
 		return nil, err
 	}
 	intake.Orchestrator = durable
-	schedule := sources.NewSchedule(store, stores.Factory, stores.Identity.MayStartJobs, loaded.Automations, log)
-	schedule.Intake, schedule.Now = intake, outside.now
+	schedule := sources.NewSchedule(intake, stores.Identity.MayStartJobs, log)
+	schedule.Now = outside.now
 	if interval := outside.intervals.Sources; interval > 0 {
 		schedule.Interval = interval
-		for _, poller := range pollers {
-			poller.Interval = interval
-		}
 	}
-	server = &Server{
+	server := &Server{
 		outside:              outside,
 		access:               checker,
-		linear:               linear,
 		linearChanged:        make(chan struct{}, 1),
-		githubIssues:         ghIssues,
 		githubIssuesChanged:  make(chan struct{}, 1),
-		forgejoIssues:        forgejoIssues,
 		forgejoIssuesChanged: make(chan struct{}, 1),
 		now:                  outside.now,
 		runnerBackstop:       outside.intervals.Runners,
 		sendTimeout:          defaultSendTimeout,
-		config:               jidokaConfig,
+		current:              now,
+		origins:              from,
+		states:               states,
 		store:                store,
 		runs:                 stores.Runs,
 		insights:             insights.New(stores.Jobs, stores.Runs),
@@ -376,7 +289,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		engine:               jobEngine,
 		orchestrator:         durable,
 		durable:              durable,
-		forges:               forges,
 		intake:               intake,
 		schedule:             schedule,
 		feed:                 newFeed(),
@@ -384,11 +296,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		outgoing:             newWatcher(""),
 		process:              newHolderID(),
 		version:              version,
-		factory:              loaded,
-		appKeyHash:           appKeyHash,
 		log:                  log,
 		csrf:                 http.NewCrossOriginProtection(),
-		auditLog:             newAuditLogger(log),
+		auditLog:             audit,
 		githubOAuthBase:      outside.githubWeb,
 		githubAPIBase:        outside.githubAPI,
 		oauthHTTPClient:      newGitHubClient(),
@@ -397,9 +307,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		gauges:               newQueueGauges(meter),
 		served:               newServed(meter),
 		calls:                measured,
-	}
-	if app != nil {
-		server.app = app
 	}
 	if store != nil {
 		store.OnChange(func(job, run string) { server.announce(change{job: job, run: run}) })
@@ -449,7 +356,7 @@ func validateAuthStartup(cfg config.Config) error {
 	return cfg.Auth.Proxy.Check()
 }
 
-func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+func linearPoller(jidokaConfig config.Config, loaded *factory.Factory, projects factory.Projects, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
 	linear := jidokaConfig.Linear
 	if !linear.Enabled() {
 		return nil, nil
@@ -468,10 +375,6 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 	if required := loadedPipeline.RequiredInputs(); len(required) > 0 {
 		return nil, fmt.Errorf("linear.pipeline %q declares required inputs (%s) and cannot be used with Linear", pipeline, strings.Join(required, ", "))
 	}
-	connected, err := intake.Connected(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list connected repositories: %w", err)
-	}
 	for _, mapping := range []struct {
 		key   string
 		repos map[string]string
@@ -479,7 +382,7 @@ func linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *facto
 		names := slices.Sorted(maps.Keys(mapping.repos))
 		for _, name := range names {
 			repository := mapping.repos[name]
-			if !slices.ContainsFunc(connected, func(listed string) bool { return strings.EqualFold(listed, repository) }) {
+			if _, connected := projects.Of(repository); !connected {
 				return nil, fmt.Errorf("linear.%s.%s: %s is not a connected repository; add it to github.repositories or in Settings → Projects", mapping.key, name, repository)
 			}
 		}

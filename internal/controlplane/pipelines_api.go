@@ -22,9 +22,9 @@ type pipelineAPI struct {
 func (a pipelineAPI) ListPipelines(context.Context, *connect.Request[jidokav1.ListPipelinesRequest]) (*connect.Response[jidokav1.ListPipelinesResponse], error) {
 	st := a.server.state()
 	response := &jidokav1.ListPipelinesResponse{DefaultPipeline: st.config.Server.EffectiveDefaultPipeline()}
-	if st.factory != nil {
-		response.Pipelines = pipelineMessages(st.factory)
-		response.FactoryUpdates = factoryUpdateMessages(st.factory.Updates)
+	if st.live.Factory != nil {
+		response.Pipelines = pipelineMessages(st.live.Factory)
+		response.FactoryUpdates = factoryUpdateMessages(st.live.Factory.Updates)
 	}
 	return connect.NewResponse(response), nil
 }

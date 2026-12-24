@@ -707,7 +707,7 @@ func causeSteps(check, baseRef string) string {
 func (e *Engine) mayStartMemo(ctx context.Context) func(string) bool {
 	known := map[string]bool{}
 	return func(login string) bool {
-		if e.MayStartJobs == nil || login == e.Handle {
+		if e.MayStartJobs == nil || login == e.Live.Settings().Handle {
 			return false
 		}
 		may, ok := known[login]

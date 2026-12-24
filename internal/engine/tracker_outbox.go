@@ -52,7 +52,7 @@ func (e *Engine) sendTracker(ctx context.Context, row jobstore.Delivery) error {
 }
 
 func (e *Engine) trackerFor(message jobstore.TrackerMessage) (tracker.Tracker, error) {
-	for _, candidate := range e.Trackers() {
+	for _, candidate := range e.Live.Settings().Trackers {
 		scope := candidate.Scope()
 		if candidate.Name() == message.Source && (scope == "" || strings.HasPrefix(message.Issue, scope+"/")) {
 			return candidate, nil

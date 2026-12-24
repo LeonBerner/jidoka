@@ -9,6 +9,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -69,7 +71,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	pipelines := map[string]factory.Pipeline{"default": testPipeline()}
-	options := engine.Options{Store: store, Runs: runStore, Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"}
+	options := engine.Options{Store: store, Runs: runStore, Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"})}
 	first := engine.New(options)
 	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)

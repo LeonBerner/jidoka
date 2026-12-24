@@ -23,7 +23,7 @@ type runProjects struct {
 // projectsForRun gives an eval job none: the projects went on since the job it
 // replays, and may hold the very change that job planned.
 func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run runstore.Run) (runProjects, error) {
-	if run.Head != "" || job.Eval || e.Projects == nil {
+	if run.Head != "" || job.Eval {
 		return runProjects{}, nil
 	}
 	projects, planner, err := e.readableProjects(ctx, job)
@@ -50,7 +50,7 @@ func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run runst
 }
 
 func (e *Engine) readableProjects(ctx context.Context, job jobstore.Job) ([]string, *jobstore.Job, error) {
-	own, err := e.Projects(ctx, job.Repo)
+	own, err := e.homeProjectsOf(ctx, job.Repo)
 	if err != nil || job.ParentJobID == "" {
 		return own, nil, err
 	}
@@ -68,7 +68,7 @@ func (e *Engine) readableProjects(ctx context.Context, job jobstore.Job) ([]stri
 		}
 		return own, &planner, nil
 	}
-	home, err := e.Projects(ctx, planner.Repo)
+	home, err := e.homeProjectsOf(ctx, planner.Repo)
 	if err != nil || !slices.ContainsFunc(home, func(project string) bool { return strings.EqualFold(project, job.Repo) }) {
 		return own, nil, err
 	}

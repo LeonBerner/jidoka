@@ -14,6 +14,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -57,7 +59,7 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	job := newEvalJob(t, e, candidate.Snapshot)
 
 	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
-	other.AutoMerges = autoMerging(true)
+	setAutoMerge(other, "owner/repo", true)
 	request := assignRun(t, other)
 	if len(request.Steps) != 2 || request.Steps[1].Run != "candidate.sh" || request.Files["prompts/rules.md"] != "candidate rules" {
 		t.Fatalf("the eval run did not get its candidate: steps = %+v, files = %v", request.Steps, request.Files)
@@ -270,7 +272,7 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
-	e := engine.New(engine.Options{Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})
+	e := engine.New(engine.Options{Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Live: livetest.New(live.Settings{Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})})
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
 	if err != nil {
 		t.Fatal(err)

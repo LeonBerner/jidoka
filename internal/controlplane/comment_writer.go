@@ -13,13 +13,19 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
-	st := s.state()
+type commentWriters struct {
+	current *current
+	people  *identity.Store
+	access  *access.Checker
+}
+
+func (w commentWriters) writer(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
+	st := w.current.state.Load()
 	handle, bots := st.config.CommentAccounts(repo.Host)
 	if account.Login == "" || strings.EqualFold(account.Login, handle) {
 		return ship.Writer{}, nil
 	}
-	host, err := st.forges.For(repo)
+	host, err := st.live.Forges.For(repo)
 	if err != nil {
 		return ship.Writer{}, err
 	}
@@ -34,14 +40,14 @@ func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account 
 		}
 		return ship.Writer{By: account.Login, Bot: true}, nil
 	}
-	if account.Bot || account.ID == "" || s.identity == nil {
+	if account.Bot || account.ID == "" || w.people == nil {
 		return ship.Writer{}, nil
 	}
 	request := access.Request{Repo: repo.String(), Action: "take a comment on a pull request", Target: jobID, Repeats: true, Quiet: !commands}
-	actsFor, err := s.access.Sender(ctx, repo.Host, account.ID, false, request)
+	actsFor, err := w.access.Sender(ctx, repo.Host, account.ID, false, request)
 	if err == nil {
 		request.ActsFor = actsFor
-		err = s.access.Check(ctx, request)
+		err = w.access.Check(ctx, request)
 	}
 	if refusal := access.Refused(err); refusal != nil && !refusal.Unanswered() {
 		return ship.Writer{}, nil
@@ -50,7 +56,7 @@ func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account 
 		return ship.Writer{}, err
 	}
 	id, _ := actsFor.User()
-	user, err := s.identity.UserByID(ctx, id)
+	user, err := w.people.UserByID(ctx, id)
 	if err != nil {
 		return ship.Writer{}, err
 	}

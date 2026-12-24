@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -61,12 +62,7 @@ func TestThePollerRunsTheLabelledPipelineOrSaysOnceWhyNot(t *testing.T) {
 		"spec-and-build": {Name: "spec-and-build", Inputs: map[string]factory.Input{"region": {Default: &region}}},
 		"deploy":         {Name: "deploy", Inputs: map[string]factory.Input{"target": {}, "environment": {}}},
 	}
-	reload := func() {
-		p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {
-			pipeline, ok := known[name]
-			return pipeline, ok
-		})
-	}
+	reload := func() { p.poller.Intake.load(maps.Clone(known)) }
 	reload()
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
@@ -179,7 +175,7 @@ func TestThePollerStartsOnTheLabelledBaseBranchOrSaysOnceWhyNot(t *testing.T) {
 	host := forgetest.New()
 	host.SetBranch("owner/repo", "release/1.2", "c1")
 	host.SetBranch("owner/repo", "release/2.0", "c2")
-	p.poller.Intake.SetForges(host.Forges())
+	p.poller.Intake.change(func(s *live.Settings) { s.Forges = host.Forges() })
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	labelled := func(id, by string, names ...string) {
@@ -249,7 +245,7 @@ func TestAForgeErrorAboutTheBaseBranchStartsNothingAndSaysNothing(t *testing.T) 
 		}
 		return true, nil
 	}
-	p.poller.Intake.SetForges(host.Forges())
+	p.poller.Intake.change(func(s *live.Settings) { s.Forges = host.Forges() })
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.tracker.assign("release", "ENG", "octo", p.now)

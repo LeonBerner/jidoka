@@ -35,7 +35,7 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%q is not a repository name like owner/name", request.Msg.Repository))
 	}
-	if _, err := s.state().forges.For(ref); err != nil {
+	if _, err := s.state().live.Forges.For(ref); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	repository := ref.String()
@@ -75,7 +75,7 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProject)
 	}
 	removed, err := s.factoryStore.RemoveProject(ctx, repository, func(left []factory.Project) error {
-		if users := projectsOf(s.state().config, left).UsersOf(repository); len(users) > 0 {
+		if users := s.state().live.Projects.With(left).UsersOf(repository); len(users) > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is the home repository of %s; change that first", repository, strings.Join(users, ", ")))
 		}
 		return nil
@@ -175,7 +175,7 @@ func (s *Server) permissionsReadable(ctx context.Context, ref forge.RepoRef) err
 		return nil
 	}
 	st := s.state()
-	host, err := st.forges.For(ref)
+	host, err := st.live.Forges.For(ref)
 	if err != nil {
 		return err
 	}

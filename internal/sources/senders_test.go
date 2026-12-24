@@ -190,7 +190,6 @@ func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 		asked = append(asked, request)
 		return answer
 	})})
-	c.schedule.Intake.Pipelines = func(name string) (factory.Pipeline, bool) { return factory.Pipeline{Name: name}, true }
 	if err := c.saved.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
 		t.Fatal(err)
 	}

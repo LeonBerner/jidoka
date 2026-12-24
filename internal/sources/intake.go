@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
-	"sync"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -36,47 +35,11 @@ type AssignRequest struct {
 }
 
 type Intake struct {
-	Forges          forge.Forges
-	Orchestrator    orchestrator.Orchestrator
-	Store           *jobstore.Store
-	Runs            *runstore.Store
-	FactoryStore    *factory.Store
-	DefaultPipeline string
-	Repositories    []string
-	Pipelines       func(name string) (factory.Pipeline, bool)
-	mu              sync.RWMutex
-}
-
-func (i *Intake) Update(defaultPipeline string, repositories []string, pipelines func(name string) (factory.Pipeline, bool)) {
-	i.mu.Lock()
-	i.DefaultPipeline = defaultPipeline
-	i.Repositories = slices.Clone(repositories)
-	i.Pipelines = pipelines
-	i.mu.Unlock()
-}
-
-func (i *Intake) SetForges(forges forge.Forges) {
-	i.mu.Lock()
-	i.Forges = forges
-	i.mu.Unlock()
-}
-
-func (i *Intake) forges() forge.Forges {
-	i.mu.RLock()
-	defer i.mu.RUnlock()
-	return i.Forges
-}
-
-func (i *Intake) ConfigRepositories() []string {
-	i.mu.RLock()
-	defer i.mu.RUnlock()
-	return slices.Clone(i.Repositories)
-}
-
-func (i *Intake) pipelineConfig() (string, func(name string) (factory.Pipeline, bool)) {
-	i.mu.RLock()
-	defer i.mu.RUnlock()
-	return i.DefaultPipeline, i.Pipelines
+	Live         live.Reader
+	Orchestrator orchestrator.Orchestrator
+	Store        *jobstore.Store
+	Runs         *runstore.Store
+	FactoryStore *factory.Store
 }
 
 func invalid(format string, arguments ...any) error {
@@ -101,11 +64,8 @@ func (i *Intake) repository(ctx context.Context, name string) (string, bool, err
 }
 
 func (i *Intake) Connected(ctx context.Context) ([]string, error) {
-	added, err := i.FactoryStore.Projects(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return factory.ListedProjects(i.ConfigRepositories(), nil).With(added).Names(), nil
+	projects, err := i.Live.Settings().AllProjects(ctx, i.FactoryStore)
+	return projects.Names(), err
 }
 
 // A repeated key, or an issue that already has an active job, returns the
@@ -137,21 +97,17 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	}
 	key := "api:" + request.Key
 	selected := strings.TrimSpace(request.Pipeline)
-	defaultPipeline, pipelines := i.pipelineConfig()
+	now := i.Live.Settings()
 	if selected == "" {
-		selected = defaultPipeline
+		selected = now.DefaultPipeline
 	}
 	var resolvedVars map[string]string
-	if pipelines != nil {
-		if pipeline, ok := pipelines(selected); ok {
-			if resolvedVars, err = pipeline.ResolveVars(request.Inputs); err != nil {
-				return jobstore.Job{}, false, invalid("%v", err)
-			}
-			if err := pipeline.CheckOverride(override); err != nil {
-				return jobstore.Job{}, false, invalid("%v", err)
-			}
-		} else if request.Pipeline != "" {
-			return jobstore.Job{}, false, invalid("pipeline %q does not exist", selected)
+	if pipeline, ok := now.Pipeline(selected); ok {
+		if resolvedVars, err = pipeline.ResolveVars(request.Inputs); err != nil {
+			return jobstore.Job{}, false, invalid("%v", err)
+		}
+		if err := pipeline.CheckOverride(override); err != nil {
+			return jobstore.Job{}, false, invalid("%v", err)
 		}
 	} else if request.Pipeline != "" {
 		return jobstore.Job{}, false, invalid("pipeline %q does not exist", selected)
@@ -159,7 +115,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if existing, found, err := i.existing(ctx, key, repository, request.IssueNumber); err != nil || found {
 		return existing, false, err
 	}
-	host, repo, err := i.forges().Resolve(repository)
+	host, repo, err := now.Forges.Resolve(repository)
 	if err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}

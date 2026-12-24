@@ -155,9 +155,9 @@ func TestAReviewBotsRoundsEndWithThePullRequestLeftForAPerson(t *testing.T) {
 
 func TestAReviewBotWithNoRoundsHoldsNothingUp(t *testing.T) {
 	r := newReviewed(t)
-	pipeline, none := r.e.Factory.Pipelines["default"], 0
+	pipeline, none := factoryOf(r.e).Pipelines["default"], 0
 	pipeline.Retry.ReviewRequested.Retries = &none
-	r.e.Factory.Pipelines["default"] = pipeline
+	factoryOf(r.e).Pipelines["default"] = pipeline
 	r.says("lint[bot]", "a finding")
 	r.checksPass()
 	r.looks(jobs.Done)

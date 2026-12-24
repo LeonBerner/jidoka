@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -29,8 +30,8 @@ type runConfig struct {
 	body       []byte
 }
 
-func (c *runConfig) builtFrom(o Options) bool {
-	return c.factory == o.Factory && c.runTimeout == o.RunTimeout && c.handle == o.Handle
+func (c *runConfig) builtFrom(now *live.Settings) bool {
+	return c != nil && c.factory == now.Factory && c.runTimeout == now.RunTimeout && c.handle == now.Handle
 }
 
 type snapshot struct {
@@ -101,16 +102,16 @@ func (c *configCache) put(cfg *runConfig) {
 func (e *Engine) currentConfig() *runConfig {
 	e.mu.RLock()
 	cfg := e.current
-	fresh := cfg != nil && cfg.builtFrom(e.Options)
+	fresh := cfg.builtFrom(e.Live.Settings())
 	e.mu.RUnlock()
 	if fresh {
 		return cfg
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.current == nil || !e.current.builtFrom(e.Options) {
+	if now := e.Live.Settings(); !e.current.builtFrom(now) {
 		e.configs.put(e.current)
-		e.current = newRunConfig(e.Factory, e.RunTimeout, e.Handle)
+		e.current = newRunConfig(now.Factory, now.RunTimeout, now.Handle)
 	}
 	return e.current
 }
@@ -181,9 +182,8 @@ func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 		return Candidate{}, errors.New("the candidate factory has no files")
 	}
 	// The candidate is cached only once a run asks for it.
-	e.mu.RLock()
-	cfg := newRunConfig(loaded, e.RunTimeout, e.Handle)
-	e.mu.RUnlock()
+	now := e.Live.Settings()
+	cfg := newRunConfig(loaded, now.RunTimeout, now.Handle)
 	return Candidate{Hash: cfg.hash, Snapshot: e.Snapshots.ForRun(cfg.hash, cfg.body), Factory: loaded}, nil
 }
 

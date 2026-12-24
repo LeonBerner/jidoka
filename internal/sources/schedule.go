@@ -9,7 +9,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -51,34 +50,17 @@ type Schedule struct {
 	FactoryStore *factory.Store
 	MayStart     func(ctx context.Context, userID string) (bool, error)
 	Intake       *Intake
-	Automations  []factory.Automation
 	Log          io.Writer
 	Interval     time.Duration
 	Now          func() time.Time
-	mu           sync.RWMutex
-}
-
-func (s *Schedule) SetAutomations(automations []factory.Automation) {
-	s.mu.Lock()
-	s.Automations = slices.Clone(automations)
-	s.mu.Unlock()
 }
 
 func (s *Schedule) fileAutomations() []factory.Automation {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return slices.Clone(s.Automations)
+	return s.Intake.Live.Settings().Automations()
 }
 
 func (s *Schedule) HasFileAutomation(name string) bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	for _, a := range s.Automations {
-		if a.Name == name {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(s.fileAutomations(), func(a factory.Automation) bool { return a.Name == name })
 }
 
 type resolvedAutomation struct {
@@ -140,11 +122,11 @@ func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, er
 	return all, nil
 }
 
-func NewSchedule(store *jobstore.Store, factoryStore *factory.Store, mayStart func(context.Context, string) (bool, error), automations []factory.Automation, log io.Writer) *Schedule {
+func NewSchedule(intake *Intake, mayStart func(context.Context, string) (bool, error), log io.Writer) *Schedule {
 	if log == nil {
 		log = io.Discard
 	}
-	return &Schedule{Store: store, FactoryStore: factoryStore, MayStart: mayStart, Automations: automations, Log: log, Interval: scheduleInterval, Now: time.Now}
+	return &Schedule{Intake: intake, Store: intake.Store, FactoryStore: intake.FactoryStore, MayStart: mayStart, Log: log, Interval: scheduleInterval, Now: time.Now}
 }
 
 func (s *Schedule) Run(ctx context.Context) {
@@ -291,19 +273,15 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 	} else if overrides.Pipeline != "" && overrides.Pipeline != automation.Pipeline {
 		vars = nil
 	}
-	if _, pipelines := s.Intake.pipelineConfig(); pipelines != nil {
-		loadedPipeline, ok := pipelines(pipeline)
-		if !ok {
-			return jobstore.Job{}, false, invalid("pipeline %q does not exist", pipeline)
-		}
-		resolvedVars, err := loadedPipeline.ResolveVars(vars)
-		if err != nil {
-			return jobstore.Job{}, false, invalid("%v", err)
-		}
-		if err := loadedPipeline.CheckOverride(override); err != nil {
-			return jobstore.Job{}, false, invalid("%v", err)
-		}
-		vars = resolvedVars
+	loadedPipeline, ok := s.Intake.Live.Settings().Pipeline(pipeline)
+	if !ok {
+		return jobstore.Job{}, false, invalid("pipeline %q does not exist", pipeline)
+	}
+	if vars, err = loadedPipeline.ResolveVars(vars); err != nil {
+		return jobstore.Job{}, false, invalid("%v", err)
+	}
+	if err := loadedPipeline.CheckOverride(override); err != nil {
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	return s.Intake.Orchestrator.Start(ctx, jobstore.NewJob{
 		Source:     source(automation),

@@ -217,10 +217,8 @@ func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job jo
 }
 
 func (e *Engine) homeProjectsOf(ctx context.Context, repo string) ([]string, error) {
-	if e.Projects == nil {
-		return nil, nil
-	}
-	return e.Projects(ctx, repo)
+	projects, err := e.projects(ctx)
+	return projects.UsersOf(repo), err
 }
 
 func linkedRepo(parent string, projects []string, named string) (string, bool) {

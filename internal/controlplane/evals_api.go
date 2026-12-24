@@ -57,7 +57,7 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 		Count: int(request.Msg.Count), Trials: int(request.Msg.Trials), By: caller.Name, ActsFor: actsFor,
 	}
 	if len(ids) == 0 {
-		eval.Touched = factory.Touched(s.state().factory, candidate.Factory)
+		eval.Touched = factory.Touched(s.state().live.Factory, candidate.Factory)
 	}
 	pairs, err := s.intake.StartEval(ctx, eval)
 	switch {
@@ -91,7 +91,7 @@ func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the factory directory cannot be read: %w", err))
 	}
-	if maps.Equal(files, state.factory.Sources) {
+	if maps.Equal(files, state.live.Factory.Sources) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the factory directory has not changed since the control plane loaded it"))
 	}
 	return files, nil

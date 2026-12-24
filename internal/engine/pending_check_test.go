@@ -41,11 +41,12 @@ func TestACheckThatStaysPendingEndsTheWatchAndLeavesThePullRequestOpen(t *testin
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newMergingEngine(t)
-			e.AutoMerges, e.StewardRetries = autoMerging(true), 2
+			setAutoMerge(e, tc.repo, true)
+			setStewardRetries(e, 2)
 			now := time.Now()
 			e.Clock = func() time.Time { return now }
 			forges, open := tc.host(t)
-			e.Forges = forges
+			setForges(e, forges)
 			job := newJob(t, e, jobstore.NewJob{Repo: tc.repo})
 			open(job.Branch())
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))

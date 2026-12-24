@@ -82,8 +82,8 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
-			e.Factory.Pipelines["default"] = test.pipeline
-			e.Factory.Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "codex"}}
+			factoryOf(e).Pipelines["default"] = test.pipeline
+			factoryOf(e).Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "codex"}}
 			now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 			clockAt(e, &now)
 			if test.busy {
@@ -130,7 +130,7 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 
 func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	e := newEngine(t)
-	e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
+	factoryOf(e).Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
 	job := newJob(t, e, jobstore.NewJob{})
@@ -158,7 +158,7 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 
 func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 	e := newEngine(t)
-	e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), time.Minute)
+	factoryOf(e).Pipelines["default"] = withQueueTimeout(testPipeline(), time.Minute)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
 	outcomes := map[string]int{}
@@ -231,7 +231,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 			return job.ID
 		}},
 		{"a merge gate run", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
-			e.Factory.Pipelines["default"] = withQueueTimeout(mergingPipeline(), 30*time.Minute)
+			factoryOf(e).Pipelines["default"] = withQueueTimeout(mergingPipeline(), 30*time.Minute)
 			judgedPull(e)
 			job := newJob(t, e, jobstore.NewJob{})
 			opened(t, e, assignRun(t, e))
@@ -244,7 +244,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
-			e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
+			factoryOf(e).Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
 			now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 			clockAt(e, &now)
 			jobID := test.queue(t, e, &now)
@@ -263,8 +263,8 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 
 func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	e := newEngine(t)
-	e.QueueTimeout = time.Hour
-	e.Factory.Pipelines["quick"] = withQueueTimeout(testPipeline(), 10*time.Minute)
+	setQueueTimeout(e, time.Hour)
+	factoryOf(e).Pipelines["quick"] = withQueueTimeout(testPipeline(), 10*time.Minute)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
 	waitsFor := func(pipeline, key string) time.Duration {
@@ -285,7 +285,7 @@ func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	}
 	queued := newJob(t, e, jobstore.NewJob{Source: "before-reload"})
 	advance(t, e, queued.ID)
-	e.Reload(e.Factory, e.RunTimeout, 0, e.Handle, e.StewardRetries, e.Forges)
+	setQueueTimeout(e, 0)
 	if got := waitsFor("default", "unlimited"); got != 0 {
 		t.Errorf("with no queue timeout a run waits %s, want no limit", got)
 	}

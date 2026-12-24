@@ -50,7 +50,7 @@ func noRunQueued(t *testing.T, e *engine.Engine, why string) {
 
 func TestAFailedRunIsRetriedAfterItsBackoffThenTheJobFails(t *testing.T) {
 	e := newEngine(t)
-	e.Factory.Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
+	factoryOf(e).Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
 	job := newJob(t, e, jobstore.NewJob{})
 	failRun(t, e, assignRun(t, e))
 	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Retried[jobs.RunFailed] != 1 || got.RetryAt == nil {
@@ -103,7 +103,7 @@ func TestARunRetriesAsTheFactoryItWasQueuedWithSays(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(retrying, "rules")))
 	job := newJob(t, e, jobstore.NewJob{})
 	run := assignRun(t, e)
-	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules")), e.RunTimeout, 0, e.Handle, e.StewardRetries, e.Forges)
+	setFactory(e, loadSources(t, sourcesWith(quickPipeline, "rules")))
 	failRun(t, e, run)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Retried[jobs.RunFailed] != 1 {
 		t.Fatalf("job = %+v, want working, as the run's own factory retries a failed run", got)
@@ -114,9 +114,9 @@ func TestPRStewardRetriesAsThePipelineSays(t *testing.T) {
 	e := newEngine(t)
 	pipeline := mergingPipeline()
 	pipeline.Retry = factory.Retry{ChecksFailed: every(1, time.Minute)}
-	e.Factory.Pipelines["default"] = pipeline
+	factoryOf(e).Pipelines["default"] = pipeline
 	e, pull, job := handedOverOn(t, e, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-	e.StewardRetries = 0
+	setStewardRetries(e, 0)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)

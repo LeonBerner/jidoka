@@ -354,7 +354,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 
 			tc.setup(t, e, pull, job)
 
-			e.StewardRetries = 2
+			setStewardRetries(e, 2)
 			github.calls = 0
 			pull.Looks = 0
 			pull.Merged = nil

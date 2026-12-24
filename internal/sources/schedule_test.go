@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -39,8 +40,9 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 		t.Fatal(err)
 	}
 	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Cron: cron}
-	c := &clockedSchedule{schedule: NewSchedule(store, saved, everyoneMayStart, []factory.Automation{automation}, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
-	c.schedule.Intake = &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: saved, Repositories: []string{"owner/repo", "owner/other"}}
+	pipelines := map[string]factory.Pipeline{"maintainer": {Name: "maintainer"}, "default": {Name: "default"}, "neon": {Name: "neon"}}
+	intake := &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: saved, Live: connected(live.Settings{Factory: &factory.Factory{Pipelines: pipelines, Automations: []factory.Automation{automation}}}, "owner/repo", "owner/other")}
+	c := &clockedSchedule{schedule: NewSchedule(intake, everyoneMayStart, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
 	c.schedule.Now = func() time.Time { return c.now }
 	store.SetClock(c.schedule.Now)
 	saved.SetClock(c.schedule.Now)
@@ -265,8 +267,8 @@ func TestARunOverridesItsAutomationsEffortAndAdvisor(t *testing.T) {
 
 func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	c.schedule.Automations = nil
-	c.schedule.Intake.Repositories = nil
+	c.schedule.Intake.load(map[string]factory.Pipeline{"default": {Name: "default"}})
+	c.schedule.Intake.connect()
 
 	if err := c.saved.AddProject(t.Context(), "owner/dynamic", "alice"); err != nil {
 		t.Fatal(err)
@@ -307,7 +309,6 @@ func TestAnAutomationsJobsGetItsBudget(t *testing.T) {
 	budget, daily := &runnerv1.Budget{Tokens: new(int64(300_000))}, &runnerv1.Budget{USD: new(20.0)}
 	automations := c.schedule.fileAutomations()
 	automations[0].Budget, automations[0].DailyBudget = budget, daily
-	c.schedule.SetAutomations(automations)
 	job, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{})
 	if err != nil || !created || !runnerv1.BudgetsEqual(job.Budget, budget) {
 		t.Fatalf("job budget = %v, created = %v, err = %v, want %v", job.Budget, created, err, budget)

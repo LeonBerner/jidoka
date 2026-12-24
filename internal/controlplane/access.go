@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -16,25 +17,25 @@ import (
 
 type requestKey struct{}
 
-func newAccess(people *identity.Store, server func() *Server) *access.Checker {
+func newAccess(people *identity.Store, now *current, audit *auditLogger, log io.Writer) *access.Checker {
 	return &access.Checker{
 		People: team{people},
-		Forges: func() forge.Forges { return server().state().forges },
+		Forges: func() forge.Forges { return now.Settings().Forges },
 		Apps: func(host string) []string {
-			issues := server().state().config.GitHubIssues
+			issues := now.state.Load().config.GitHubIssues
 			if host != forge.GitHubHost || !issues.Enabled() {
 				return nil
 			}
 			return slices.Clone(issues.AllowedApps)
 		},
-		Refused: func(ctx context.Context, refusal *access.Refusal) { server().auditRefusal(ctx, refusal) },
+		Refused: audit.refusal,
 		Unread: func(repo string, err error) {
-			fmt.Fprintf(server().log, "jidoka: %s is hidden from people who are not admins, because its forge did not say who may read it: %v\n", repo, err)
+			fmt.Fprintf(log, "jidoka: %s is hidden from people who are not admins, because its forge did not say who may read it: %v\n", repo, err)
 		},
 	}
 }
 
-func (s *Server) auditRefusal(ctx context.Context, refusal *access.Refusal) {
+func (a *auditLogger) refusal(ctx context.Context, refusal *access.Refusal) {
 	id, name := string(refusal.ActsFor), refusal.Who
 	if caller, ok := principalFromContext(ctx); ok {
 		id, name = caller.TokenID, caller.Name
@@ -43,7 +44,7 @@ func (s *Server) auditRefusal(ctx context.Context, refusal *access.Refusal) {
 		}
 	}
 	r, _ := ctx.Value(requestKey{}).(*http.Request)
-	s.audit(r, "forge.write.refused", id, name, refusal.Target, "denied",
+	a.record(r, "forge.write.refused", id, name, refusal.Target, "denied",
 		slog.String("attempted", refusal.Action), slog.String("repository", refusal.Repo),
 		slog.String("reason", refusal.Reason), slog.Bool("transient", refusal.Transient))
 }

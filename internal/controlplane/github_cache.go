@@ -142,7 +142,7 @@ func (s *Server) appInstalled(ctx context.Context, app githubApp, repository str
 
 func (s *Server) repoAccess(ctx context.Context, repository string, refresh bool) (forge.Access, error) {
 	return cachedLookup(ctx, s, repoLookup(accessLookup, repository), refresh, func() (forge.Access, error) {
-		host, repo, err := s.state().forges.Resolve(repository)
+		host, repo, err := s.state().live.Forges.Resolve(repository)
 		if err != nil {
 			return forge.Access{}, err
 		}

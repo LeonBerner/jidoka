@@ -12,9 +12,8 @@ import (
 func newForkIntake(t *testing.T) *Intake {
 	t.Helper()
 	intake := newEvalIntake(t)
-	intake.Pipelines = func(name string) (factory.Pipeline, bool) {
-		return factory.Pipeline{Name: name, Inputs: map[string]factory.Input{"area": {}}}, true
-	}
+	intake.load(map[string]factory.Pipeline{"default": {Name: "default", Inputs: map[string]factory.Input{"area": {}}}})
+
 	return intake
 }
 

@@ -8,25 +8,25 @@ import (
 )
 
 type auditLogger struct {
-	logger *slog.Logger
+	logger  *slog.Logger
+	origins *origins
 }
 
-func newAuditLogger(w io.Writer) *auditLogger {
+func newAuditLog(w io.Writer) *slog.Logger {
 	if w == nil {
 		w = io.Discard
 	}
-	return &auditLogger{
-		logger: slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo})),
-	}
+	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo}))
 }
 
 func (s *Server) audit(r *http.Request, action, actorID, actorName, target, outcome string, extra ...slog.Attr) {
-	if s == nil || s.auditLog == nil {
-		return
-	}
+	s.auditLog.record(r, action, actorID, actorName, target, outcome, extra...)
+}
+
+func (a *auditLogger) record(r *http.Request, action, actorID, actorName, target, outcome string, extra ...slog.Attr) {
 	var ip, peer netip.Addr
 	if r != nil {
-		ip, peer = s.origin(r)
+		ip, peer = a.origins.of(r)
 	}
 	attrs := make([]any, 0, 8+len(extra))
 	attrs = append(attrs,
@@ -42,5 +42,5 @@ func (s *Server) audit(r *http.Request, action, actorID, actorName, target, outc
 	for _, attr := range extra {
 		attrs = append(attrs, attr)
 	}
-	s.auditLog.logger.Info("audit", attrs...)
+	a.logger.Info("audit", attrs...)
 }

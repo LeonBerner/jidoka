@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -861,7 +862,7 @@ func TestAProjectMappingChoosesTheRepository(t *testing.T) {
 	p := newPolling(t)
 	p.poller.Rules.Projects = map[string]string{"Jidoka": "LeonBerner/jidoka", "airtime": "acme/airtime", "p-slip": "octocat/slip"}
 	p.poller.Rules.Teams = map[string]string{"ENG": "octocat/fallback"}
-	p.poller.Intake.Repositories = []string{"LeonBerner/jidoka", "acme/airtime", "octocat/slip", "octocat/fallback"}
+	p.poller.Intake.connect("LeonBerner/jidoka", "acme/airtime", "octocat/slip", "octocat/fallback")
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.delegate("air", "ENG", "octo", p.now)
@@ -891,7 +892,7 @@ func TestAProjectMappingWorksWithNoTeams(t *testing.T) {
 	p := newPolling(t)
 	p.poller.Rules.Projects = map[string]string{"Airtime": "acme/airtime"}
 	p.poller.Rules.Teams = nil
-	p.poller.Intake.Repositories = []string{"acme/airtime"}
+	p.poller.Intake.connect("acme/airtime")
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.delegate("air", "OPS", "octo", p.now)
@@ -921,9 +922,7 @@ func (f *fakeLinear) label(id, by string, names ...string) {
 
 func TestLinearPipelineLabelCountsOnlyFromAnAllowedUser(t *testing.T) {
 	p := newPolling(t)
-	p.poller.Intake.Update("default", []string{"owner/repo"}, func(name string) (factory.Pipeline, bool) {
-		return factory.Pipeline{Name: name}, name == "default" || name == "deploy"
-	})
+	p.poller.Intake.load(map[string]factory.Pipeline{"default": {Name: "default"}, "deploy": {Name: "deploy"}})
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.delegate("chosen", "ENG", "octo", p.now)
@@ -943,7 +942,7 @@ func TestALinearBaseLabelSetsTheBaseBranch(t *testing.T) {
 	p := newPolling(t)
 	host := forgetest.New()
 	host.SetBranch("owner/repo", "release/1.2", "c1")
-	p.poller.Intake.SetForges(host.Forges())
+	p.poller.Intake.change(func(s *live.Settings) { s.Forges = host.Forges() })
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.delegate("release", "ENG", "octo", p.now)

@@ -28,12 +28,8 @@ func asHome(e *engine.Engine) (*forgetest.Forge, *[][]string) {
 		*asked = append(*asked, names)
 		return "reads " + strings.Join(names, " "), nil
 	}
-	e.Projects = func(_ context.Context, repo string) ([]string, error) {
-		if strings.EqualFold(repo, "owner/repo") {
-			return []string{"acme/payments", "acme/storefront", "tools/cli"}, nil
-		}
-		return nil, nil
-	}
+	onMain(fake, "owner/repo", homeCommit, nil)
+	setHome(e, "owner/repo", "acme/payments", "acme/storefront", "tools/cli")
 	return fake, asked
 }
 
@@ -71,7 +67,7 @@ func TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner(t *testing.T) {
 		t.Fatalf("read tokens were asked for %v, want one more for each owner", *asked)
 	}
 
-	e.Projects = func(context.Context, string) ([]string, error) { return []string{"tools/cli"}, nil }
+	setHome(e, "", "acme/payments", "acme/storefront")
 	if fresh, err = e.RunToken(t.Context(), run.RunID); err != nil || len(fresh.Read) != 1 || fresh.Read["tools/cli"] == "" {
 		t.Fatalf("fresh = %+v, err = %v; want a token for tools/cli alone", fresh, err)
 	}
@@ -142,8 +138,8 @@ func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 	e := newEngine(t)
 	asHome(e)
 	newJob(t, e, jobstore.NewJob{Repo: "acme/storefront"})
-	if run := assignRun(t, e); run.Read != nil || run.Unreadable != nil || run.Siblings != nil {
-		t.Fatalf("read = %+v, unreadable = %v, siblings = %+v", run.Read, run.Unreadable, run.Siblings)
+	if run := assignRun(t, e); !slices.Equal(readNames(run.Read), []string{"owner/repo"}) || run.Unreadable != nil || run.Siblings != nil {
+		t.Fatalf("read = %+v, unreadable = %v, siblings = %+v, want only the home", run.Read, run.Unreadable, run.Siblings)
 	}
 }
 
@@ -190,8 +186,8 @@ func TestOnlyALinkedJobOfWorkInAHomeReadsItsSiblings(t *testing.T) {
 	sent := runsOf(t, e)
 
 	run := sent[child.ID]
-	if names := readNames(run.Read); !slices.Equal(names, []string{"acme/payments", "tools/cli"}) {
-		t.Fatalf("read = %v, want the home's other projects", names)
+	if names := readNames(run.Read); !slices.Equal(names, []string{"owner/repo", "acme/payments", "tools/cli"}) {
+		t.Fatalf("read = %v, want the home and its other projects", names)
 	}
 	siblings := run.Siblings
 	if len(siblings) != 2 || siblings[0].JobID != sibling.ID || siblings[1].JobID != later.ID {
@@ -207,13 +203,17 @@ func TestOnlyALinkedJobOfWorkInAHomeReadsItsSiblings(t *testing.T) {
 	if gate.JobID != child.ID || gate.HeadSHA == "" {
 		t.Fatalf("run = %+v, want the merge gate run of %s", gate, child.ID)
 	}
-	for name, run := range map[string]*runnerv1.RunRequest{
-		"a merge gate run": gate,
-		"an ordinary job":  sent[ordinary.ID],
-		"a linked job of work planned outside a home": sent[elsewhere.ID],
+	for name, reads := range map[string]struct {
+		run  *runnerv1.RunRequest
+		want []string
+	}{
+		"a merge gate run": {gate, nil},
+		"an ordinary job":  {sent[ordinary.ID], []string{"owner/repo"}},
+		"a linked job of work planned outside a home": {sent[elsewhere.ID], []string{"owner/repo"}},
 	} {
-		if run.Read != nil || run.Unreadable != nil || run.Siblings != nil {
-			t.Errorf("%s reads %+v, not %v, with siblings %+v; want nothing", name, run.Read, run.Unreadable, run.Siblings)
+		run := reads.run
+		if !slices.Equal(readNames(run.Read), reads.want) || run.Unreadable != nil || run.Siblings != nil {
+			t.Errorf("%s reads %+v, not %v, with siblings %+v; want %v", name, run.Read, run.Unreadable, run.Siblings, reads.want)
 		}
 	}
 }

@@ -12,6 +12,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -85,22 +87,17 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 	}
 
 	intake := &sources.Intake{
-		Orchestrator:    engine.New(engine.Options{Store: store}),
-		Store:           store,
-		FactoryStore:    factory.NewStore(db, store),
-		DefaultPipeline: "parent",
-		Repositories:    []string{"owner/repo"},
-		Pipelines:       fac.Pipeline,
+		Orchestrator: engine.New(engine.Options{Store: store}),
+		Store:        store,
+		FactoryStore: factory.NewStore(db, store),
+		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "parent", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
 	}
 
 	eng := engine.New(engine.Options{
-		Store:      store,
-		Runs:       runStore,
-		Snapshots:  intake.FactoryStore,
-		Factory:    fac,
-		RunTimeout: 30 * time.Minute,
-		Handle:     "jidoka-bot",
-		PublicURL:  "https://jidoka.example.com",
+		Store:     store,
+		Runs:      runStore,
+		Snapshots: intake.FactoryStore,
+		PublicURL: "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
 				Key:         req.Key,
@@ -114,6 +111,7 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 				By:          req.By,
 			})
 		},
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 	})
 	return store, intake, eng
 }
@@ -384,22 +382,17 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	}
 
 	intake := &sources.Intake{
-		Orchestrator:    engine.New(engine.Options{Store: store}),
-		Store:           store,
-		FactoryStore:    factory.NewStore(db, store),
-		DefaultPipeline: "gated",
-		Repositories:    []string{"owner/repo"},
-		Pipelines:       fac.Pipeline,
+		Orchestrator: engine.New(engine.Options{Store: store}),
+		Store:        store,
+		FactoryStore: factory.NewStore(db, store),
+		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "gated", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
 	}
 
 	var triggerCalls int
 	eng := engine.New(engine.Options{
-		Store:      store,
-		Runs:       runStore,
-		Snapshots:  intake.FactoryStore,
-		Factory:    fac,
-		RunTimeout: 30 * time.Minute,
-		Handle:     "jidoka-bot",
+		Store:     store,
+		Runs:      runStore,
+		Snapshots: intake.FactoryStore,
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			triggerCalls++
 			return intake.Trigger(ctx, sources.TriggerRequest{
@@ -414,6 +407,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 				By:          req.By,
 			})
 		},
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 	})
 
 	startAndAssign := func(t *testing.T, key, pipeline string) (jobstore.Job, *runnerv1.RunRequest) {
@@ -807,14 +801,12 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	}
 
 	restarted := engine.New(engine.Options{
-		Store:      store,
-		Runs:       eng.Runs,
-		Snapshots:  eng.Snapshots,
-		Factory:    eng.Factory,
-		RunTimeout: 30 * time.Minute,
-		Handle:     "jidoka-bot",
-		PublicURL:  "https://jidoka.example.com",
-		Trigger:    eng.Trigger,
+		Store:     store,
+		Runs:      eng.Runs,
+		Snapshots: eng.Snapshots,
+		PublicURL: "https://jidoka.example.com",
+		Trigger:   eng.Trigger,
+		Live:      livetest.New(live.Settings{Factory: factoryOf(eng), RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 	})
 	restarted.Clock = func() time.Time { return later.Add(time.Hour) }
 	deliverOutbox(t, restarted)
@@ -866,12 +858,11 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 					{Name: "finish", Run: "true"},
 				},
 			},
-			"deploy": eng.Factory.Pipelines["deploy"],
+			"deploy": factoryOf(eng).Pipelines["deploy"],
 		},
 		Files: map[string]string{},
 	}
-	eng.Reload(reloadedFactory, 30*time.Minute, 0, "jidoka-bot", 0, nil)
-	intake.Update("parent", []string{"owner/repo"}, reloadedFactory.Pipeline)
+	reload(eng, reloadedFactory, 30*time.Minute, "jidoka-bot")
 
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
@@ -916,12 +907,11 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		advance(t, eng, parent.ID)
 		reloadedFactory := &factory.Factory{
 			Pipelines: map[string]factory.Pipeline{
-				"deploy": eng.Factory.Pipelines["deploy"],
+				"deploy": factoryOf(eng).Pipelines["deploy"],
 			},
 			Files: map[string]string{},
 		}
-		eng.Reload(reloadedFactory, 30*time.Minute, 0, "jidoka-bot", 0, nil)
-		intake.Update("deploy", []string{"owner/repo"}, reloadedFactory.Pipeline)
+		reload(eng, reloadedFactory, 30*time.Minute, "jidoka-bot")
 
 		req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		if err != nil || req == nil || req.JobID != parent.ID {
@@ -975,14 +965,12 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			t.Fatal(err)
 		}
 		restarted := engine.New(engine.Options{
-			Store:      store,
-			Runs:       eng.Runs,
-			Snapshots:  eng.Snapshots,
-			Factory:    changedFactory,
-			RunTimeout: 30 * time.Minute,
-			Handle:     "jidoka-bot",
-			PublicURL:  "https://jidoka.example.com",
-			Trigger:    eng.Trigger,
+			Store:     store,
+			Runs:      eng.Runs,
+			Snapshots: eng.Snapshots,
+			PublicURL: "https://jidoka.example.com",
+			Trigger:   eng.Trigger,
+			Live:      livetest.New(live.Settings{Factory: changedFactory, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 		})
 		if err := restarted.Complete(ctx, req.RunID, runnerv1.Completion{
 			State:    string(runs.Waiting),

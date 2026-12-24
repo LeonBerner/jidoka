@@ -30,7 +30,8 @@ func TestAFixRunStartsWithWhatItsCheckPrinted(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 			log := &bytes.Buffer{}
-			e.Log, e.StewardRetries = log, 2
+			e.Log = log
+			setStewardRetries(e, 2)
 			pull.Checks = []forge.Check{{Name: "lint", State: forge.CheckPass}, {Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
 			fakeForge(e).CheckOutputFunc = func(ctx context.Context, _ forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error) {
 				if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > 20*time.Second {
@@ -60,7 +61,7 @@ func TestAFixRunStartsWithWhatItsCheckPrinted(t *testing.T) {
 
 func TestAFixRunForAConflictReadsNoCheckOutput(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-	e.StewardRetries = 2
+	setStewardRetries(e, 2)
 	pull.PR.MergeState = forge.MergeConflicting
 	fakeForge(e).CheckOutputFunc = func(context.Context, forge.RepoRef, int, forge.Check) (forge.CheckOutput, error) {
 		t.Error("a conflict has no check")

@@ -72,7 +72,7 @@ func (s *Server) pullRequestMessage(record jobstore.Job, members map[string]stri
 		Number:         int32(record.PRNumber),
 		State:          pullRequestStates.value(record.PRState, jidokav1.PullRequestState_PULL_REQUEST_STATE_UNSPECIFIED),
 		StateChangedAt: timestampPointer(record.PRStateAt),
-		Url:            s.state().forges.PRURL(record.Repo, record.PRNumber),
+		Url:            s.state().live.Forges.PRURL(record.Repo, record.PRNumber),
 		WaitsForChecks: isWaitingForCI(record),
 		MergedBy:       mergedBy(record.Job, members),
 	}
@@ -123,7 +123,7 @@ func willNotStart(child jobstore.Job, when string, owes bool) string {
 }
 
 func (s *Server) readChecks(ctx context.Context, records []jobstore.Job, set func(index int, checks *jidokav1.ChecksSummary)) {
-	forges := s.state().forges
+	forges := s.state().live.Forges
 	if forges == nil {
 		return
 	}
@@ -168,7 +168,7 @@ func (s *Server) gateTriggers(ctx context.Context, record jobstore.Job) ([]*jido
 	if record.State != jobs.Waiting {
 		return nil, nil
 	}
-	loaded := s.state().factory
+	loaded := s.state().live.Factory
 	if loaded == nil {
 		return nil, nil
 	}
