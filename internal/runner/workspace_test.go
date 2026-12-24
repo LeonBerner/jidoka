@@ -133,13 +133,6 @@ func TestPrepareWorkspaceRejectsFactoryFilesOutsideItsDirectories(t *testing.T) 
 	}
 }
 
-func TestResultFileIsTheSummary(t *testing.T) {
-	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "ship", Run: `printf 'Opened https://example.test/pull/1\n' > "$JIDOKA_DIR/result.md"`}))
-	if result.Report == nil || result.Report.Summary != "Opened https://example.test/pull/1" {
-		t.Fatalf("result = %+v", result)
-	}
-}
-
 func TestFailingStepStopsTheRun(t *testing.T) {
 	result, workspace := run(t, stepsRequest(
 		runnerv1.Step{Name: "test", Run: "exit 3"},

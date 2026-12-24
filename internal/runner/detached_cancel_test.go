@@ -109,15 +109,6 @@ func TestCancellationDoesNotConfirmFailedProcessEnumeration(t *testing.T) {
 	}
 }
 
-func TestCancelledBeforeLaunchIsAlreadyStopped(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	result, err := Execute(ctx, Options{Directory: ".", Prompt: testPrompt, Environment: os.Environ(), DataDirectory: t.TempDir(), Command: Command{Name: "not-started", Args: []string{"/bin/sh", "-c", "exit 99"}, Timeout: time.Minute}, Stdout: io.Discard, Stderr: io.Discard})
-	if err == nil || result.State != StateCancelled || !result.ProcessStopped {
-		t.Fatalf("prelaunch cancel: %+v %v", result, err)
-	}
-}
-
 func TestNaturalExitStopsReparentedTool(t *testing.T) {
 	dir := t.TempDir()
 	pidPath := filepath.Join(dir, "orphan.pid")

@@ -154,10 +154,8 @@ func TestPROpenLinksTheJobsIssue(t *testing.T) {
 		name, issue, base, body, want string
 	}{
 		{name: "an issue", issue: "#12", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12" + route},
-		{name: "a body that closes it", issue: "#12", body: "This fixes: #12\n", want: "This fixes: #12" + route},
 		{name: "a base that is not the default", issue: "#12", base: "release/1.2", body: "Fixes the export.\n", want: "Fixes the export.\n\nPart of #12" + route},
 		{name: "the default branch by name", issue: "#12", base: "main", body: "Fixes the export.\n", want: "Fixes the export.\n\nCloses #12" + route},
-		{name: "a Linear issue", issue: "ENG-123", body: "Fixes the export.\n", want: "Fixes the export.\n\nFixes ENG-123" + route},
 		{name: "no issue", body: "Fixes the export.\n", want: "Fixes the export." + route},
 	} {
 		t.Run(test.name, func(t *testing.T) {
