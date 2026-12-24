@@ -1,242 +1,180 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"maps"
 	"net/http"
 	"strings"
 	"testing"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/types/descriptorpb"
 )
 
 func TestEveryMethodDeclaresItsForgePermission(t *testing.T) {
-	for _, method := range contractMethods() {
-		if methodForgePermission(method) == jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED {
+	for _, method := range planetest.Methods() {
+		if planetest.ForgePermissionOf(method) == jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED {
 			t.Errorf("%s has no (jidoka.v1.forge_permission) option", method.FullName())
 		}
 	}
 }
 
-type unlinkedPeople struct{ access.People }
-
-func (p unlinkedPeople) Person(ctx context.Context, id string) (access.Person, error) {
-	person, err := p.People.Person(ctx, id)
-	person.Accounts = nil
-	return person, err
-}
-
-var forgeSays = []struct {
+type writeAnswer struct {
 	name         string
-	set          func(*fixture)
+	repository   string
+	set          func(*place)
 	code, reason string
 	hidden       string
-}{
-	{"who may write", func(f *fixture) { f.github.SetPermission(2, "write") }, "", "", ""},
-	{"who may only read", func(f *fixture) { f.github.SetPermission(2, "read") }, "permission_denied", "dev may only read it on GitHub, and this needs write access", ""},
-	{"who may not read", func(f *fixture) { f.github.SetPermission(2, "none") }, "permission_denied", "dev has no access to it on GitHub", "not_found"},
-	{"who has no account there", func(f *fixture) {
-		f.github.SetPermission(2, "write")
-		f.server.access.People = unlinkedPeople{f.server.access.People}
-	}, "permission_denied", "dev has no linked account on github.com", "not_found"},
-	{"the forge does not answer about", func(f *fixture) {
-		f.github.SetPermission(2, "write")
-		f.github.FailOn("permission", "gh: Server Error (HTTP 502)")
+}
+
+var forgeSays = []writeAnswer{
+	{"who may write", planetest.Repository, func(at *place) { at.GitHub.SetPermission(2, "write") }, "", "", ""},
+	{"who may only read", planetest.Repository, func(at *place) { at.GitHub.SetPermission(2, "read") }, "permission_denied", "dev may only read it on GitHub, and this needs write access", ""},
+	{"who may not read", planetest.Repository, func(at *place) { at.GitHub.SetPermission(2, "none") }, "permission_denied", "dev has no access to it on GitHub", "not_found"},
+	{"who has no account there", elsewhereRepo, func(at *place) { at.GitHub.SetPermission(2, "write") }, "permission_denied", "dev has no linked account on forgejo.test", "not_found"},
+	{"the forge does not answer about", planetest.Repository, func(at *place) {
+		at.GitHub.SetPermission(2, "write")
+		at.GitHub.FailOn("permission", "gh: Server Error (HTTP 502)")
 	}, "unavailable", "GitHub did not say what dev may do there", "unavailable"},
 }
 
-var writeCalls = map[string]func(*testing.T, *fixture) map[string]any{
-	"jidoka.v1.JobService.CreateJob": func(t *testing.T, f *fixture) map[string]any {
-		f.connect(t)
-		return map[string]any{"key": "new", "pipeline": "default", "repository": "owner/repo", "prompt": "Do it"}
+const createJob = "jidoka.v1.JobService.CreateJob"
+
+var writeCalls = map[string]func(*testing.T, *place) map[string]any{
+	createJob: func(t *testing.T, at *place) map[string]any {
+		return map[string]any{"key": "new", "pipeline": "default", "repository": at.repository, "prompt": "Do it"}
 	},
-	"jidoka.v1.JobService.RerunJob": func(t *testing.T, f *fixture) map[string]any { return map[string]any{"jobId": f.failedJob(t)} },
-	"jidoka.v1.JobService.ForkJob": func(t *testing.T, f *fixture) map[string]any {
-		return map[string]any{"key": "fork", "jobId": f.forkableJob(t)}
+	"jidoka.v1.JobService.RerunJob": func(t *testing.T, at *place) map[string]any {
+		job, _ := at.failed(t)
+		return map[string]any{"jobId": job.Id}
 	},
-	"jidoka.v1.JobService.ReplyJob": func(t *testing.T, f *fixture) map[string]any {
-		return map[string]any{"jobId": f.failedJob(t), "message": "Try again"}
+	"jidoka.v1.JobService.ForkJob": func(t *testing.T, at *place) map[string]any {
+		return map[string]any{"key": "fork", "jobId": at.changed(t, false).Id}
 	},
-	"jidoka.v1.JobService.ApproveGate": func(t *testing.T, f *fixture) map[string]any { return map[string]any{"jobId": f.waitingJob(t)} },
-	"jidoka.v1.JobService.DenyGate":    func(t *testing.T, f *fixture) map[string]any { return map[string]any{"jobId": f.waitingJob(t)} },
-	"jidoka.v1.JobService.SendBackGate": func(t *testing.T, f *fixture) map[string]any {
-		return map[string]any{"jobId": f.waitingJob(t), "message": "Use the helper."}
+	"jidoka.v1.JobService.ReplyJob": func(t *testing.T, at *place) map[string]any {
+		job, _ := at.failed(t)
+		return map[string]any{"jobId": job.Id, "message": "Try again"}
 	},
-	"jidoka.v1.JobService.MergePullRequest": func(t *testing.T, f *fixture) map[string]any {
-		return map[string]any{"jobId": f.handOver(t, "merge:access", highRisk).Id}
+	"jidoka.v1.JobService.ApproveGate": func(t *testing.T, at *place) map[string]any { return map[string]any{"jobId": at.waiting(t).Id} },
+	"jidoka.v1.JobService.DenyGate":    func(t *testing.T, at *place) map[string]any { return map[string]any{"jobId": at.waiting(t).Id} },
+	"jidoka.v1.JobService.SendBackGate": func(t *testing.T, at *place) map[string]any {
+		return map[string]any{"jobId": at.waiting(t).Id, "message": "Use the helper."}
 	},
-	"jidoka.v1.AutomationService.CreateAutomation": func(t *testing.T, f *fixture) map[string]any {
-		f.connect(t)
-		return map[string]any{"name": "nightly", "spec": map[string]any{"repository": "owner/repo", "pipeline": "default", "prompt": "Look"}}
+	"jidoka.v1.JobService.MergePullRequest": func(t *testing.T, at *place) map[string]any {
+		return map[string]any{"jobId": at.heldByItsMergeGate(t).Id}
 	},
-	"jidoka.v1.AutomationService.UpdateAutomation": func(t *testing.T, f *fixture) map[string]any {
-		f.saveAutomation(t)
-		return map[string]any{"name": "nightly", "spec": map[string]any{"repository": "owner/repo", "pipeline": "default", "prompt": "Look again"}}
+	"jidoka.v1.AutomationService.CreateAutomation": func(t *testing.T, at *place) map[string]any {
+		return map[string]any{"name": "nightly", "spec": map[string]any{"repository": at.repository, "pipeline": "default", "prompt": "Look"}}
 	},
-	"jidoka.v1.AutomationService.RunAutomation": func(t *testing.T, f *fixture) map[string]any {
-		f.saveAutomation(t)
+	"jidoka.v1.AutomationService.UpdateAutomation": func(t *testing.T, at *place) map[string]any {
+		at.saveAutomation(t)
+		return map[string]any{"name": "nightly", "spec": map[string]any{"repository": at.repository, "pipeline": "default", "prompt": "Look again"}}
+	},
+	"jidoka.v1.AutomationService.RunAutomation": func(t *testing.T, at *place) map[string]any {
+		at.saveAutomation(t)
 		return map[string]any{"name": "nightly"}
 	},
 }
 
-func (f *fixture) saveAutomation(t *testing.T) {
-	t.Helper()
-	f.connect(t)
-	if _, err := f.createAutomation(t, "nightly", automationSpec("Look")); err != nil {
-		t.Fatal(err)
+func TestEveryWriteIsTestedWithoutWriteAccessOnTheForge(t *testing.T) {
+	for _, method := range planetest.Methods() {
+		name := string(method.FullName())
+		writes := planetest.ForgePermissionOf(method) == jidokav1.ForgePermission_FORGE_PERMISSION_WRITE
+		if !writes && writeCalls[name] != nil {
+			t.Errorf("%s writes, but does not declare it", name)
+		}
+		if writes && writeCalls[name] == nil && planetest.AccessOf(method) != jidokav1.Access_ACCESS_ADMIN {
+			t.Errorf("%s needs write access on the forge, and no test calls it without", name)
+		}
 	}
 }
 
-func (f *fixture) failedJob(t *testing.T) string {
-	t.Helper()
-	return f.endRun(t, runnerv1.Completion{State: string(runs.Failed), FailedStep: "work", Error: "it broke"})
-}
+func TestAMemberWhoMayWriteOnTheForgeWrites(t *testing.T)          { checkWrites(t, forgeSays[0]) }
+func TestAMemberWhoMayOnlyReadOnTheForgeDoesNotWrite(t *testing.T) { checkWrites(t, forgeSays[1]) }
+func TestAMemberWhoMayNotReadOnTheForgeDoesNotWrite(t *testing.T)  { checkWrites(t, forgeSays[2]) }
+func TestAMemberWithNoAccountOnTheForgeDoesNotWrite(t *testing.T)  { checkWrites(t, forgeSays[3]) }
+func TestNoMemberWritesWhileTheForgeDoesNotAnswer(t *testing.T)    { checkWrites(t, forgeSays[4]) }
 
-func (f *fixture) waitingJob(t *testing.T) string {
-	t.Helper()
-	return f.endRun(t, runnerv1.Completion{
-		State: string(runs.Waiting), GateStep: "approve-spec", GateDetails: "spec",
-		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "111", Patch: []byte("p")},
-	})
-}
-
-func (f *fixture) endRun(t *testing.T, completion runnerv1.Completion) string {
-	t.Helper()
-	f.server.engine.Factory.Pipelines["default"] = factory.Pipeline{Name: "default", SendBackTo: map[string]string{"approve-spec": "work"}, Steps: []runnerv1.Step{
-		{Name: "work", Run: "true"},
-		{Name: "approve-spec", Gate: &runnerv1.Gate{TimeoutMillis: 1000000, Message: "Review spec"}},
-		{Name: "build", Run: "true"},
-	}}
-	job := f.assign(t, "access")
-	advance(t, f.server.engine, job.ID)
-	request := f.mustNextRun(t, f.token, stepsHello)
-	f.mustComplete(t, f.token, request.RunID, completion)
-	return job.ID
-}
-
-func TestAWriteNeedsWriteAccessOnTheForge(t *testing.T) {
-	for _, method := range contractMethods() {
-		name := string(method.FullName())
-		if methodForgePermission(method) != jidokav1.ForgePermission_FORGE_PERMISSION_WRITE {
-			if writeCalls[name] != nil {
-				t.Errorf("%s writes, but does not declare it", name)
-			}
-			continue
-		}
-		setUp := writeCalls[name]
+func checkWrites(t *testing.T, says writeAnswer) {
+	for _, method := range planetest.Methods() {
+		setUp := writeCalls[string(method.FullName())]
 		if setUp == nil {
-			if methodAccess(method) != jidokav1.Access_ACCESS_ADMIN {
-				t.Errorf("%s needs write access on the forge, and no test calls it without", name)
-			}
 			continue
 		}
-		for _, says := range forgeSays {
-			t.Run(string(method.Name())+" by a member "+says.name, func(t *testing.T) {
-				f := newFixture(t)
-				_, member, _ := f.teamSessions(t)
-				f.github.SetAccount(2, "dev")
-				body := setUp(t, f)
-				var audit bytes.Buffer
-				f.server.auditLog = newAuditLogger(&audit)
-				says.set(f)
-				if says.hidden != "" && !strings.HasPrefix(string(method.Name()), "Create") {
-					f.checkHiddenWrite(t, procedureOf(method), member, body, says.hidden, says.reason, &audit)
-					return
-				}
-				f.checkWrite(t, procedureOf(method), "", member, body, says.code, says.reason, &audit)
-			})
-		}
+		t.Run(string(method.Name()), func(t *testing.T) {
+			at := newPlace(t, says.repository)
+			body := setUp(t, at)
+			says.set(at)
+			if says.hidden != "" && !strings.HasPrefix(string(method.Name()), "Create") {
+				at.checkHiddenWrite(t, planetest.PathOf(method), at.Member.Client, body, says.hidden, says.reason)
+				return
+			}
+			at.checkWrite(t, planetest.PathOf(method), at.Member.Client, body, says.code, says.reason)
+		})
 	}
 }
 
 func TestATokenWritesAsWhoeverMadeIt(t *testing.T) {
+	const path = "/api/jidoka.v1.JobService/CreateJob"
 	for _, says := range forgeSays {
 		t.Run("a token of a member "+says.name, func(t *testing.T) {
-			f := newFixture(t)
-			f.teamSessions(t)
-			f.github.SetAccount(2, "dev")
-			dev, err := f.identity.UserByAccount(t.Context(), identity.GitHubHost, "2")
-			if err != nil {
-				t.Fatal(err)
-			}
-			token, err := f.identity.CreateScopedToken(t.Context(), "dev-laptop", identity.RoleOperator, identity.ScopeRun, identity.Maker{UserID: dev.ID})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var audit bytes.Buffer
-			f.server.auditLog = newAuditLogger(&audit)
-			says.set(f)
-			f.checkWrite(t, "/api/jidoka.v1.JobService/CreateJob", token, nil, writeCalls["jidoka.v1.JobService.CreateJob"](t, f), says.code, says.reason, &audit)
+			at := newPlace(t, says.repository)
+			token := at.TokenOf(t, at.Member, identity.ScopeRun)
+			says.set(at)
+			at.checkWrite(t, path, token, writeCalls[createJob](t, at), says.code, says.reason)
 		})
 	}
 	t.Run("a token made on the host", func(t *testing.T) {
-		f := newFixture(t)
-		body := writeCalls["jidoka.v1.JobService.CreateJob"](t, f)
-		f.github.FailOn("permission", "gh: Server Error (HTTP 502)")
-		f.checkWrite(t, "/api/jidoka.v1.JobService/CreateJob", f.newScopedToken(t, "ci", identity.ScopeRun), nil, body, "", "", &bytes.Buffer{})
+		at := newPlace(t, planetest.Repository)
+		at.GitHub.FailOn("permission", "gh: Server Error (HTTP 502)")
+		at.checkWrite(t, path, at.HostToken(t, "ci", identity.ScopeRun), writeCalls[createJob](t, at), "", "")
 	})
 	t.Run("an admin", func(t *testing.T) {
-		f := newFixture(t)
-		admin, _, _ := f.teamSessions(t)
-		body := writeCalls["jidoka.v1.JobService.CreateJob"](t, f)
-		f.github.FailOn("permission", "gh: Server Error (HTTP 502)")
-		f.checkWrite(t, "/api/jidoka.v1.JobService/CreateJob", "", admin, body, "", "", &bytes.Buffer{})
+		at := newPlace(t, planetest.Repository)
+		at.GitHub.FailOn("permission", "gh: Server Error (HTTP 502)")
+		at.checkWrite(t, path, at.Admin.Client, writeCalls[createJob](t, at), "", "")
 	})
 }
 
-func (f *fixture) checkWrite(t *testing.T, procedure, token string, cookie *http.Cookie, body map[string]any, code, reason string, audit *bytes.Buffer) {
+const writeRefused = "forge.write.refused"
+
+func (at *place) checkWrite(t *testing.T, path string, caller *planetest.Client, body map[string]any, code, reason string) {
 	t.Helper()
-	merged, jobs := len(f.github.Merged()), len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs)
-	response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedure, token, body, cookie)
-	refused := strings.Contains(audit.String(), `"action":"forge.write.refused"`)
+	merged, jobs := at.merges(), at.countJobs(t)
+	at.Log.Forget()
+	answer := caller.Post(t, path, body)
+	refusals := at.Log.Audit(writeRefused)
 	if code == "" {
-		if response.Code != http.StatusOK || refused {
-			t.Fatalf("%s = %d: %s, want it let through; audit = %s", procedure, response.Code, response.Body, audit)
+		if answer.Status != http.StatusOK || len(refusals) != 0 {
+			t.Fatalf("%s = %d: %s, want it let through; audit = %+v", path, answer.Status, answer.Body, refusals)
 		}
 		return
 	}
-	if got := decodeField(t, response.Body.Bytes(), "code"); got != code {
-		t.Fatalf("%s = %d: %s, want %s", procedure, response.Code, response.Body, code)
+	if got := answer.Field("code"); got != code {
+		t.Fatalf("%s = %d: %s, want %s", path, answer.Status, answer.Body, code)
 	}
-	if message := decodeField(t, response.Body.Bytes(), "message"); !strings.Contains(message, reason) || !strings.Contains(message, "Jidoka will not ") {
+	if message := answer.Field("message"); !strings.Contains(message, reason) || !strings.Contains(message, "Jidoka will not ") {
 		t.Fatalf("message = %q, want it to say %q", message, reason)
 	}
-	if !refused || !strings.Contains(audit.String(), `"outcome":"denied"`) || !strings.Contains(audit.String(), reason) {
-		t.Fatalf("audit = %s, want the refusal and its reason", audit)
+	if len(refusals) == 0 || refusals[0].Outcome != "denied" || !strings.Contains(refusals[0].Reason, reason) {
+		t.Fatalf("audit = %+v, want the refusal and its reason", refusals)
 	}
-	if got := len(f.github.Merged()); got != merged {
-		t.Fatalf("a refused call merged a pull request")
-	}
-	if got := len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs); got != jobs {
-		t.Fatalf("a refused call started a job")
-	}
+	at.checkNothingHappened(t, merged, jobs)
 }
 
-func (f *fixture) checkHiddenWrite(t *testing.T, procedure string, cookie *http.Cookie, body map[string]any, code, reason string, audit *bytes.Buffer) {
+func (at *place) checkHiddenWrite(t *testing.T, path string, caller *planetest.Client, body map[string]any, code, reason string) {
 	t.Helper()
-	merged, jobs := len(f.github.Merged()), len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs)
-	response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedure, "", body, cookie)
-	answer := response.Body.String()
-	if got := decodeField(t, response.Body.Bytes(), "code"); got != code || strings.Contains(answer, "owner/repo") || strings.Contains(answer, "GitHub") {
-		t.Fatalf("%s = %d: %s, want %s and nothing of the repository", procedure, response.Code, answer, code)
+	merged, jobs := at.merges(), at.countJobs(t)
+	at.Log.Forget()
+	answer := caller.Post(t, path, body)
+	if got := answer.Field("code"); got != code || strings.Contains(answer.Body, at.repository) || strings.Contains(answer.Body, "GitHub") || strings.Contains(answer.Body, elsewhere) {
+		t.Fatalf("%s = %d: %s, want %s and nothing of the repository", path, answer.Status, answer.Body, code)
 	}
-	if got := strings.Count(audit.String(), `"action":"forge.write.refused"`); got != 1 || !strings.Contains(audit.String(), `"repository":"owner/repo"`) || !strings.Contains(audit.String(), reason) {
-		t.Fatalf("audit = %s, want one refusal with the repository and %q", audit, reason)
+	if refusals := at.Log.Audit(writeRefused); len(refusals) != 1 || refusals[0].Repo != at.repository || !strings.Contains(refusals[0].Reason, reason) {
+		t.Fatalf("audit = %+v, want one refusal with the repository and %q", refusals, reason)
 	}
-	if len(f.github.Merged()) != merged || len(f.jobList(t, &jidokav1.ListJobsRequest{}).Jobs) != jobs {
-		t.Fatal("a refused call merged a pull request or started a job")
-	}
+	at.checkNothingHappened(t, merged, jobs)
 	if code != "not_found" {
 		return
 	}
@@ -247,20 +185,20 @@ func (f *fixture) checkHiddenWrite(t *testing.T, procedure string, cookie *http.
 	id := body[key].(string)
 	missing := maps.Clone(body)
 	missing[key] = "missing"
-	nothing := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedure, "", missing, cookie)
-	if want := strings.ReplaceAll(nothing.Body.String(), "missing", id); response.Code != nothing.Code || answer != want {
-		t.Fatalf("%s = %d: %s, want what one that does not exist gets, %d: %s", procedure, response.Code, answer, nothing.Code, want)
+	nothing := caller.Post(t, path, missing)
+	if want := strings.ReplaceAll(nothing.Body, "missing", id); answer.Status != nothing.Status || answer.Body != want {
+		t.Fatalf("%s = %d: %s, want what one that does not exist gets, %d: %s", path, answer.Status, answer.Body, nothing.Status, want)
 	}
 }
 
-func decodeField(t *testing.T, body []byte, field string) string {
+func (at *place) checkNothingHappened(t *testing.T, merged, jobs int) {
 	t.Helper()
-	var fields map[string]any
-	if err := json.Unmarshal(body, &fields); err != nil {
-		t.Fatalf("%v: %s", err, body)
+	if at.merges() != merged {
+		t.Fatal("a refused call merged a pull request")
 	}
-	value, _ := fields[field].(string)
-	return value
+	if at.countJobs(t) != jobs {
+		t.Fatal("a refused call started a job")
+	}
 }
 
 func TestAMergeFromJidokaNeedsTheBaseBranchsRulesMet(t *testing.T) {
@@ -277,24 +215,16 @@ func TestAMergeFromJidokaNeedsTheBaseBranchsRulesMet(t *testing.T) {
 		{"GitHub does not say", func(g *fakegh.GitHub) { g.FailOn("pr checks", "gh: Server Error (HTTP 502)") }, "try again"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			f := newFixture(t)
-			job := f.handOver(t, "merge:rules", highRisk)
-			test.set(f.github)
-			_, err := f.mergePullRequest(t, job.Id)
+			at := newPlace(t, planetest.Repository)
+			job := at.heldByItsMergeGate(t)
+			test.set(at.GitHub)
+			_, err := planetest.Call(t, at.Operator.Jobs.MergePullRequest, &jidokav1.MergePullRequestRequest{JobId: job.Id})
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("err = %v, want it to say %q", err, test.want)
 			}
-			if merged := f.github.Merged(); len(merged) != 0 {
+			if merged := at.GitHub.Merged(); len(merged) != 0 {
 				t.Fatalf("merged = %v", merged)
 			}
 		})
 	}
-}
-
-func methodForgePermission(m protoreflect.MethodDescriptor) jidokav1.ForgePermission {
-	options, _ := m.Options().(*descriptorpb.MethodOptions)
-	if options == nil {
-		return jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED
-	}
-	return proto.GetExtension(options, jidokav1.E_ForgePermission).(jidokav1.ForgePermission)
 }

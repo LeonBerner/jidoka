@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"encoding/json"
@@ -9,113 +9,22 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/reflect/protoregistry"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-func (f *fixture) runnerClient() jidokav1connect.RunnerServiceClient {
-	return jidokav1connect.NewRunnerServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
-func withToken[T any](request *connect.Request[T], token string) *connect.Request[T] {
-	if token != "" {
-		request.Header().Set("Authorization", "Bearer "+token)
-	}
-	return request
-}
-
-func codeOf(err error) connect.Code {
-	if err == nil {
-		return 0
-	}
-	return connect.CodeOf(err)
-}
-
-func (f *fixture) listRunners(t *testing.T, token string) *jidokav1.ListRunnersResponse {
-	t.Helper()
-	response, err := f.runnerClient().ListRunners(t.Context(), withToken(connect.NewRequest(&jidokav1.ListRunnersRequest{}), token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return response.Msg
-}
-
-func (f *fixture) removeRunner(t *testing.T, name, token string) (*jidokav1.RemoveRunnerResponse, error) {
-	t.Helper()
-	response, err := f.runnerClient().RemoveRunner(t.Context(), withToken(connect.NewRequest(&jidokav1.RemoveRunnerRequest{Name: name}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
-}
-
 func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
-	methods := contractMethods()
+	methods := planetest.Methods()
 	if len(methods) == 0 {
 		t.Fatal("the contract has no methods")
 	}
 	for _, method := range methods {
-		if methodAccess(method) == jidokav1.Access_ACCESS_UNSPECIFIED {
+		if planetest.AccessOf(method) == jidokav1.Access_ACCESS_UNSPECIFIED {
 			t.Errorf("%s has no (jidoka.v1.access) option", method.FullName())
 		}
 	}
-}
-
-func (f *fixture) teamSessions(t *testing.T) (admin, member, viewer *http.Cookie) {
-	t.Helper()
-	ctx := t.Context()
-	session := func(user identity.User) *http.Cookie {
-		t.Helper()
-		secret, _, err := f.identity.CreateUserSession(ctx, user.ID, "test", "127.0.0.1")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return &http.Cookie{Name: sessionCookie, Value: secret}
-	}
-	boss, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	invited := func(id, login, role string) *http.Cookie {
-		t.Helper()
-		invite, _, err := f.identity.CreateInvite(ctx, role, identity.GitHubAccount{ID: id, Login: login}, "", boss.User.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		joined, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: id, Login: login}, "", invite.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return session(joined.User)
-	}
-	return session(boss.User), invited("2", "dev", identity.UserRoleMember), invited("3", "obs", identity.UserRoleViewer)
-}
-
-// SignOut comes last, since it ends the session that calls it.
-func contractMethods() []protoreflect.MethodDescriptor {
-	var methods []protoreflect.MethodDescriptor
-	protoregistry.GlobalFiles.RangeFilesByPackage("jidoka.v1", func(file protoreflect.FileDescriptor) bool {
-		for i := range file.Services().Len() {
-			service := file.Services().Get(i)
-			for j := range service.Methods().Len() {
-				methods = append(methods, service.Methods().Get(j))
-			}
-		}
-		return true
-	})
-	slices.SortFunc(methods, func(a, b protoreflect.MethodDescriptor) int {
-		return strings.Compare(string(a.FullName()), string(b.FullName()))
-	})
-	i := slices.IndexFunc(methods, func(m protoreflect.MethodDescriptor) bool { return m.FullName() == "jidoka.v1.IdentityService.SignOut" })
-	signOut := methods[i]
-	return append(slices.Delete(methods, i, i+1), signOut)
-}
-
-func procedureOf(method protoreflect.MethodDescriptor) string {
-	return "/api/" + string(method.Parent().FullName()) + "/" + string(method.Name())
 }
 
 var publicAnswers = map[string]connect.Code{
@@ -125,49 +34,56 @@ var publicAnswers = map[string]connect.Code{
 }
 
 func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
-	f := newFixture(t)
+	p := planetest.Start(t, planetest.Options{})
 	// The public methods are limited by address, which a table of callers passes.
-	f.server.identity.SetSignInAttempts(1000)
-	admin, member, viewer := f.teamSessions(t)
+	p.Stores.Identity.SetSignInAttempts(1000)
+	team := p.NewTeam(t)
+	secret := func(token string, err error) *planetest.Client {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.WithToken(token)
+	}
 
 	type caller struct {
-		name, token string
-		cookie      *http.Cookie
-		holds       jidokav1.Access
-		refused     connect.Code
+		name string
+		*planetest.Client
+		holds   jidokav1.Access
+		refused connect.Code
 	}
 	callers := []caller{
-		{name: "no token", refused: connect.CodeUnauthenticated},
-		{name: "a wrong token", token: "wrong", refused: connect.CodeUnauthenticated},
-		{name: "a runner token", token: f.newToken(t, "vm", identity.RoleRunner), refused: connect.CodePermissionDenied},
-		{name: "a forge token", token: f.newForgeToken(t, "helper", "owner/repo"), refused: connect.CodePermissionDenied},
-		{name: "a read token", token: f.newScopedToken(t, "ci-read", identity.ScopeRead), holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
-		{name: "a run token", token: f.newScopedToken(t, "ci-run", identity.ScopeRun), holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
-		{name: "a full operator token", token: f.newScopedToken(t, "ci-full", identity.ScopeAll), holds: jidokav1.Access_ACCESS_ADMIN},
-		{name: "a token from before roles", token: f.token, holds: jidokav1.Access_ACCESS_ADMIN},
-		{name: "a viewer's session", cookie: viewer, holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
-		{name: "a member's session", cookie: member, holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
-		{name: "an admin's session", cookie: admin, holds: jidokav1.Access_ACCESS_ADMIN},
+		{name: "no token", Client: p.Anyone(), refused: connect.CodeUnauthenticated},
+		{name: "a wrong token", Client: p.WithToken("wrong"), refused: connect.CodeUnauthenticated},
+		{name: "a runner token", Client: secret(p.Stores.Identity.CreateToken(t.Context(), "vm", identity.RoleRunner)), refused: connect.CodePermissionDenied},
+		{name: "a forge token", Client: secret(p.Stores.Identity.CreateForgeToken(t.Context(), "helper", []string{planetest.Repository}, team.Admin.User.ID)), refused: connect.CodePermissionDenied},
+		{name: "a read token", Client: p.HostToken(t, "ci-read", identity.ScopeRead), holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
+		{name: "a run token", Client: p.HostToken(t, "ci-run", identity.ScopeRun), holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
+		{name: "a full operator token", Client: p.HostToken(t, "ci-full", identity.ScopeAll), holds: jidokav1.Access_ACCESS_ADMIN},
+		{name: "a token from before roles", Client: secret(p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)), holds: jidokav1.Access_ACCESS_ADMIN},
+		{name: "a viewer's session", Client: team.Viewer.Client, holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
+		{name: "a member's session", Client: team.Member.Client, holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
+		{name: "an admin's session", Client: team.Admin.Client, holds: jidokav1.Access_ACCESS_ADMIN},
 	}
 
 	levels := map[jidokav1.Access]int{}
-	methods := contractMethods()
+	methods := planetest.Methods()
 	for _, method := range methods {
-		access := methodAccess(method)
+		access := planetest.AccessOf(method)
 		levels[access]++
 		for _, c := range callers {
-			response := curl(t, f.http.Config.Handler, http.MethodPost, f.http.URL+procedureOf(method), c.token, map[string]any{}, c.cookie)
+			answer := c.Post(t, planetest.PathOf(method), map[string]any{})
 			var reply struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
 			}
-			_ = json.Unmarshal(response.Body.Bytes(), &reply)
-			got := connectCode(response.Code)
+			_ = json.Unmarshal([]byte(answer.Body), &reply)
+			got := codeOfStatus(answer.Status)
 			if reply.Code != "" {
 				if err := got.UnmarshalText([]byte(reply.Code)); err != nil {
-					t.Fatalf("%s as %s: %v: %s", method.FullName(), c.name, err, response.Body)
+					t.Fatalf("%s as %s: %v: %s", method.FullName(), c.name, err, answer.Body)
 				}
-			} else if response.Code < http.StatusBadRequest {
+			} else if answer.Status < http.StatusBadRequest {
 				got = 0
 			}
 			switch access {
@@ -207,76 +123,80 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 			t.Errorf("%s is in publicAnswers and not in the contract", name)
 		}
 	}
-	if _, err := f.me("", viewer); codeOf(err) != connect.CodeUnauthenticated {
+	if _, err := planetest.Call(t, team.Viewer.Identity.GetMe, &jidokav1.GetMeRequest{}); planetest.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("GetMe after a viewer signed out: %v", err)
 	}
 }
 
+func codeOfStatus(status int) connect.Code {
+	switch status {
+	case http.StatusUnauthorized:
+		return connect.CodeUnauthenticated
+	case http.StatusForbidden:
+		return connect.CodePermissionDenied
+	}
+	return connect.CodeInternal
+}
+
 func TestProceduresAnswerPlainJSON(t *testing.T) {
-	f := newFixture(t)
-	f.queueRun(t)
-	response := f.call(t, http.MethodGet, "/api/jidoka.v1.RunnerService/ListRunners?encoding=json&message=%7B%7D", f.token, nil)
-	body := response.Body.String()
-	if response.Code != http.StatusOK || !strings.Contains(body, `"name":"runner-1"`) || !strings.Contains(body, `"lastContact"`) {
-		t.Fatalf("GET = %d: %s", response.Code, body)
-	}
-	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/ListRunners", f.token, struct{}{})
-	body = response.Body.String()
-	if response.Code != http.StatusOK || !strings.Contains(body, `"name":"runner-1"`) {
-		t.Fatalf("POST = %d: %s", response.Code, body)
-	}
-	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, map[string]string{"name": "runner-1"})
-	body = response.Body.String()
-	if response.Code != http.StatusBadRequest || !strings.Contains(body, `"failed_precondition"`) {
-		t.Fatalf("removing an online runner = %d: %s", response.Code, body)
-	}
-	response = f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", "", map[string]string{"name": "runner-1"})
-	body = response.Body.String()
-	if response.Code != http.StatusUnauthorized || !strings.Contains(body, `"unauthenticated"`) {
-		t.Fatalf("unauthenticated = %d: %s", response.Code, body)
+	p := planetest.Start(t, planetest.Options{})
+	p.NewRunner(t, "runner-1").Look(t)
+	const service = "/api/jidoka.v1.RunnerService/"
+	remove := map[string]string{"name": "runner-1"}
+	for _, test := range []struct {
+		name   string
+		answer planetest.Answer
+		status int
+		says   []string
+	}{
+		{"GET", p.Operator.Get(t, service+"ListRunners?encoding=json&message=%7B%7D"), http.StatusOK, []string{`"name":"runner-1"`, `"lastContact"`}},
+		{"POST", p.Operator.Post(t, service+"ListRunners", struct{}{}), http.StatusOK, []string{`"name":"runner-1"`}},
+		{"removing an online runner", p.Operator.Post(t, service+"RemoveRunner", remove), http.StatusBadRequest, []string{`"failed_precondition"`}},
+		{"unauthenticated", p.Anyone().Post(t, service+"RemoveRunner", remove), http.StatusUnauthorized, []string{`"unauthenticated"`}},
+	} {
+		for _, want := range test.says {
+			if test.answer.Status != test.status || !strings.Contains(test.answer.Body, want) {
+				t.Errorf("%s = %d: %s, want %d with %s", test.name, test.answer.Status, test.answer.Body, test.status, want)
+			}
+		}
 	}
 }
 
 func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
-	f := newFixture(t)
+	p := planetest.Start(t, planetest.Options{})
 	for _, test := range []struct {
-		name, method, path string
-		want               int
+		name   string
+		answer planetest.Answer
+		want   int
 	}{
-		{"an unknown procedure", http.MethodPost, "/api/jidoka.v1.RunnerService/Nope", http.StatusNotFound},
-		{"an unknown service", http.MethodPost, "/api/jidoka.v1.NoService/ListRunners", http.StatusNotFound},
-		{"a descriptor that is no method", http.MethodPost, "/api/jidoka.v1.Runner/ListRunners", http.StatusNotFound},
-		{"the route a job took an answer on", http.MethodPost, "/jidoka/jobs/j_1/input", http.StatusNotFound},
-		{"a GET of a method with side effects", http.MethodGet, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D", http.StatusMethodNotAllowed},
+		{"an unknown procedure", p.Operator.Post(t, "/api/jidoka.v1.RunnerService/Nope", nil), http.StatusNotFound},
+		{"an unknown service", p.Operator.Post(t, "/api/jidoka.v1.NoService/ListRunners", nil), http.StatusNotFound},
+		{"a descriptor that is no method", p.Operator.Post(t, "/api/jidoka.v1.Runner/ListRunners", nil), http.StatusNotFound},
+		{"the route a job took an answer on", p.Operator.Post(t, "/jidoka/jobs/j_1/input", nil), http.StatusNotFound},
+		{"a GET of a method with side effects", p.Operator.Get(t, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D"), http.StatusMethodNotAllowed},
 	} {
-		response := f.call(t, test.method, test.path, f.token, nil)
-		if response.Code != test.want {
-			t.Errorf("%s = %d: %s", test.name, response.Code, response.Body)
+		if test.answer.Status != test.want {
+			t.Errorf("%s = %d: %s", test.name, test.answer.Status, test.answer.Body)
 		}
 	}
 }
 
 func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
-	f := newFixture(t)
-	cookie := f.signInCookie(t, f.token)
+	p := planetest.Start(t, planetest.Options{})
+	p.NewRunner(t, "runner-1")
+	browser := p.SignIn(t, p.Operator.Token)
 	post := func(path, body, origin string) int {
 		t.Helper()
-		request, err := http.NewRequest(http.MethodPost, f.http.URL+path, strings.NewReader(body))
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, p.URL+path, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
 		request.Header.Set("Content-Type", "application/json")
-		request.AddCookie(cookie)
 		if origin != "" {
 			request.Header.Set("Origin", origin)
 			request.Header.Set("Sec-Fetch-Site", "cross-site")
 		}
-		response, err := f.http.Client().Do(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer response.Body.Close()
-		return response.StatusCode
+		return browser.Do(t, request).Status
 	}
 	for _, test := range []struct{ path, body string }{
 		{"/api/jidoka.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`},
@@ -293,15 +213,20 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 			t.Errorf("%s: a cross-origin POST = %d, want 403", test.path, got)
 		}
 	}
-	tokens, err := f.listTokens(f.token)
-	if err != nil || tokenByName(tokens, "evil") != nil || tokenByName(tokens, "runner-1").RevokedAt != nil {
-		t.Fatalf("a refused cross-origin call changed the tokens: %v, err = %v", tokens, err)
+	names := []string{}
+	for _, token := range planetest.Must(t, p.Operator.Tokens.ListTokens, &jidokav1.ListTokensRequest{}).Tokens {
+		if names = append(names, token.Name); token.RevokedAt != nil {
+			t.Errorf("a refused cross-origin call revoked %s", token.Name)
+		}
 	}
-	if projects, err := f.server.factoryStore.Projects(t.Context()); err != nil || len(projects) != 0 {
-		t.Fatalf("projects = %v, err = %v", projects, err)
+	if slices.Sort(names); !slices.Equal(names, []string{planetest.OperatorName, "runner-1"}) {
+		t.Fatalf("tokens = %v after the refused cross-origin calls", names)
 	}
-	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusOK {
-		t.Fatalf("the cookie no longer works: %d", got.Code)
+	if projects := planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup.Projects; len(projects) != 1 || projects[0].Repository != planetest.Repository {
+		t.Fatalf("projects = %v, want only the one in the config", projects)
+	}
+	if got := browser.Post(t, "/api/jidoka.v1.JobService/ListJobs", struct{}{}); got.Status != http.StatusOK {
+		t.Fatalf("the cookie no longer works: %d", got.Status)
 	}
 	if got := post("/api/jidoka.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`, ""); got != http.StatusNotFound {
 		t.Errorf("a same-origin POST with the cookie = %d, want 404 (no such runner)", got)
@@ -309,10 +234,9 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 }
 
 func TestAPIRefusesABodyOverTheLimit(t *testing.T) {
-	f := newFixture(t)
-	body := `{"name":"` + strings.Repeat("x", maxRequestBytes) + `"}`
-	response := f.call(t, http.MethodPost, "/api/jidoka.v1.RunnerService/RemoveRunner", f.token, []byte(body))
-	if response.Code != http.StatusTooManyRequests || !strings.Contains(response.Body.String(), "resource_exhausted") {
-		t.Fatalf("an oversized body = %d: %s", response.Code, response.Body)
+	p := planetest.Start(t, planetest.Options{})
+	answer := p.Operator.Post(t, "/api/jidoka.v1.RunnerService/RemoveRunner", map[string]string{"name": strings.Repeat("x", 1<<20)})
+	if answer.Status != http.StatusTooManyRequests || answer.Field("code") != "resource_exhausted" {
+		t.Fatalf("an oversized body = %d: %s", answer.Status, answer.Body)
 	}
 }
