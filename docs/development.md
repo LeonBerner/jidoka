@@ -289,8 +289,8 @@ A pull request runs only the checks that its files need, and a new push cancels 
 | Check | Runs for a change of |
 | --- | --- |
 | `Linux checks`, `Linux tests`, `Image builds` | Any code |
-| `macOS checks` | The runner, the sandbox, the updater or a file for macOS |
-| `PostgreSQL 16 tests` | A store, SQL, the database or the engine |
+| `macOS checks` | `cmd/jidoka`, the runner, the sandbox, the updater or a file for macOS |
+| `PostgreSQL 16 tests` | A package that the job tests, a store or SQL |
 | `Web UI checks` | The web app or `docs/design-system/` |
 | `Formal checks` | A file that a formal check covers |
 | `Site checks` | `site/`, or a file that the [site](public-site.md) reads, such as a guide |
@@ -430,9 +430,9 @@ only shrink. If you fix a failure, the gate asks you to drop it. `npm run e2e:up
 fixed entries from it. It also writes the
 [pictures of the site](public-site.md#update-the-pictures-of-the-site).
 
-The screenshot baselines are not in Git. Each CI run on `main` takes them, and keeps them for 30 days
-as the `web-screenshots` artifact. A pull request compares with the run of its base commit, or with
-the newest run on `main`. `npm run e2e:baselines` downloads the newest ones.
+The screenshot baselines are not in Git. The daily CI run on `main` takes them, and keeps them for
+30 days as the `web-screenshots` artifact. A pull request compares with the run of its base commit,
+or with the newest run on `main`, so the baselines can be a day old. `npm run e2e:baselines` downloads the newest ones.
 
 The baselines are Linux Chromium renders, because fonts render differently on each platform. On
 macOS and Windows the gate runs itself in the pinned Playwright Docker image

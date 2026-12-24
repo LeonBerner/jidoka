@@ -104,19 +104,29 @@ class PullRequestTest(unittest.TestCase):
         code = {"code", "tests"}
         for paths, started, formal in (
             (["internal/config/config.go"], code, []),
-            (["internal/controlplane/api.go"], code, []),
+            (["internal/controlplane/api.go"], code | {"postgres"}, []),
             (["internal/controlplane/web/src/app.tsx"], code | {"web"}, []),
             (["internal/runner/warm.go"], code | {"macos"}, []),
+            (["cmd/jidoka/main.go"], code | {"macos"}, []),
             (["internal/config/paths_darwin.go"], code | {"macos"}, []),
             (["internal/fleet/store/fleet.go"], code | {"postgres"}, []),
+            (["internal/fleet/lease.go"], code | {"postgres"}, []),
             (["internal/identity/migrations/00001_people.sql"], code | {"postgres"}, []),
-            (["internal/jobs/decide.go"], code, ["jobs-decide", "merge-rule", "run-leases"]),
-            (["internal/engine/outbox.go"], code | {"postgres"}, ["outbox-delivery"]),
+            (["internal/jobs/decide.go"], code | {"postgres"}, ["jobs-decide", "merge-rule", "run-leases"]),
+            (["internal/engine/outbox.go"], code, ["outbox-delivery"]),
             ([".jidoka/verify/merge-rule/mutants/x.patch"], code, ["merge-rule"]),
             (["docs/adr/0001-modular-monolith.md"], set(), []),
         ):
             with self.subTest(paths=paths):
                 self.assertEqual(self.started(*paths), (started, formal))
+
+    def test_postgres_follows_the_packages_of_its_job(self):
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        job = ci.split("\n  postgres:\n")[1].split("\n  web-e2e:\n")[0]
+        for folder in POSTGRES:
+            with self.subTest(folder=folder):
+                self.assertIn(f"./{folder.rstrip('/')}", job)
+        self.assertIn("internal/controlplane/", POSTGRES)
 
     def test_a_change_of_the_tools_runs_everything(self):
         for path in EVERYTHING:
@@ -180,6 +190,18 @@ class ResultTest(unittest.TestCase):
                 self.assertRegex(condition, rf"^needs\.changes\.outputs\.{name} (== 'true'|!= '')$")
         for name in full_run():
             self.assertIn(f"      {name}: ${{{{ steps.classify.outputs.{name} }}}}\n", ci)
+
+
+class ReleaseWorkflowTest(unittest.TestCase):
+    def test_the_release_gives_ci_each_permission_that_a_job_of_ci_asks_for(self):
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        asked = set(re.findall(r"^    permissions:\n((?:      [a-z-]+: \w+.*\n)+)", ci, re.M))
+        asked = {line.split("#")[0].strip() for block in asked for line in block.splitlines()}
+        release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        checks = release.split("\n  checks:\n")[1].split("\n    uses:")[0]
+        given = {line.split("#")[0].strip() for line in checks.split("    permissions:\n")[1].splitlines()}
+        self.assertTrue(asked)
+        self.assertLessEqual(asked, given)
 
 
 class SiteWorkflowTest(unittest.TestCase):

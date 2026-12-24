@@ -68,9 +68,11 @@ jobs:
     name: Checks
     needs: pending-release
     if: ${{ !cancelled() && needs.pending-release.result == 'success' && needs.pending-release.outputs.tag_name != '' }}
+    # A nested job cannot get more than this job gives, and GitHub refuses the whole run if one asks.
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ needs.pending-release.outputs.tag_name }}

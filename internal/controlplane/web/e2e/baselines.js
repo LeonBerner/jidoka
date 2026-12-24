@@ -1,4 +1,4 @@
-// The screenshot baselines are an artifact of the CI run of each commit on main, and not files in Git.
+// The screenshot baselines are an artifact of the daily CI run on main, and not files in Git.
 // In CI, this writes the run to compare with to $GITHUB_OUTPUT. On your machine, it downloads that
 // artifact into e2e/screenshots with the GitHub CLI.
 import { execFileSync } from "node:child_process";

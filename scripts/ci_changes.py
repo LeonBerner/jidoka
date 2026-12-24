@@ -87,9 +87,17 @@ def changes_site(paths):
 EVERYTHING = {".github/workflows/ci.yml", ".tool-versions", "go.mod", "go.sum", "scripts/ci_changes.py"}
 
 # The code that behaves differently on macOS: processes, sandboxes and the update of the binary.
-MACOS = ("internal/agentrunner/", "internal/runner/", "internal/sandbox/", "internal/updater/")
+MACOS = ("cmd/jidoka/", "internal/agentrunner/", "internal/runner/", "internal/sandbox/", "internal/updater/")
 
-POSTGRES = ("internal/database/", "internal/e2e/", "internal/engine/")
+
+def postgres_packages():
+    """The folders whose tests the PostgreSQL job of CI runs, so that the rule and the job agree."""
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    job = re.search(r"\n  postgres:\n(.*?)(?=\n  [a-z0-9-]+:\n)", ci, re.S)[1]
+    return tuple(sorted({f"{folder}/" for folder in re.findall(r"\./([\w./-]+?)(?:/\.\.\.)?(?=\s|$)", job, re.M)}))
+
+
+POSTGRES = postgres_packages()
 
 WEB = ("docs/design-system/", "internal/controlplane/web/")
 
@@ -99,7 +107,10 @@ def changes_macos(paths):
 
 
 def changes_postgres(paths):
-    return any(path.startswith(POSTGRES) or "/store/" in path or path.endswith(".sql") for path in paths)
+    return any(
+        path.startswith(POSTGRES) and not path.startswith(WEB) or "/store/" in path or path.endswith(".sql")
+        for path in paths
+    )
 
 
 def changes_web(paths):
