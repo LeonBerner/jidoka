@@ -103,18 +103,6 @@ func (f *fixture) ack(t *testing.T, token string, message runnerv1.RunnerMessage
 	return *response.Messages[0].Ack
 }
 
-func (f *fixture) refreshToken(t *testing.T, token, runID string) (string, error) {
-	t.Helper()
-	client := connect.NewClient[runnerv1.RefreshTokenRequest, runnerv1.RefreshedToken](http.DefaultClient, f.http.URL+"/api"+runnerv1.RefreshTokenProcedure, connect.WithCodec(runnerv1.Codec{}))
-	request := connect.NewRequest(&runnerv1.RefreshTokenRequest{RunID: runID})
-	request.Header().Set("Authorization", "Bearer "+token)
-	response, err := client.CallUnary(t.Context(), request)
-	if err != nil {
-		return "", err
-	}
-	return response.Msg.Token, nil
-}
-
 type testStream struct {
 	t        *testing.T
 	stream   *connect.BidiStreamForClient[runnerv1.RunnerMessage, runnerv1.ControlMessage]

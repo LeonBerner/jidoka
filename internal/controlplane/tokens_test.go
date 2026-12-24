@@ -1,7 +1,6 @@
-package controlplane
+package controlplane_test
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,128 +9,143 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
+func newOperator(t *testing.T, p *planetest.Plane, name string) *jidokav1.CreateTokenResponse {
+	t.Helper()
+	return planetest.Must(t, p.Operator.Tokens.CreateToken, &jidokav1.CreateTokenRequest{Name: name, Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL})
+}
+
+func revoke(t *testing.T, by *planetest.Client, name string) (*connect.Response[jidokav1.RevokeTokenResponse], error) {
+	t.Helper()
+	return by.Tokens.RevokeToken(t.Context(), connect.NewRequest(&jidokav1.RevokeTokenRequest{Name: name}))
+}
+
+func regenerate(t *testing.T, by *planetest.Client, name string) (*connect.Response[jidokav1.RegenerateTokenResponse], error) {
+	t.Helper()
+	return by.Tokens.RegenerateToken(t.Context(), connect.NewRequest(&jidokav1.RegenerateTokenRequest{Name: name}))
+}
+
+func reads(t *testing.T, by *planetest.Client) error {
+	t.Helper()
+	_, err := planetest.Call(t, by.Jobs.ListJobs, &jidokav1.ListJobsRequest{})
+	return err
+}
+
+func tokenNamed(tokens []*jidokav1.Token, name string) *jidokav1.Token {
+	for _, token := range tokens {
+		if token.Name == name {
+			return token
+		}
+	}
+	return nil
+}
+
 func TestDisablingAMemberStopsTheTokensTheyMade(t *testing.T) {
-	of := newOAuthFixture(t, "github-id:1")
-	of.gh.setIdentity(1, "boss", "Boss", "https://avatars.githubusercontent.com/u/1", []map[string]any{{"email": "boss@team.example", "primary": true, "verified": true}})
-	_, bossCookie := of.doOAuthLogin(t, "/", nil)
-	dev, devCookie := of.createUserWithSession(t, 2, "dev", "dev@team.example", identity.UserRoleAdmin)
-
-	made := of.call(t, http.MethodPost, "/api/jidoka.v1.TokenService/CreateToken", "", map[string]any{"name": "dev-laptop", "role": "TOKEN_ROLE_OPERATOR", "scope": "TOKEN_SCOPE_FULL"}, devCookie)
-	var created jidokav1.CreateTokenResponse
-	if made.Code != http.StatusOK || protojson.Unmarshal(made.Body.Bytes(), &created) != nil {
-		t.Fatalf("create token: %d %s", made.Code, made.Body)
+	p := planetest.Start(t, planetest.Options{})
+	team := p.NewTeam(t)
+	admin := jidokav1.UserRole_USER_ROLE_ADMIN
+	planetest.Must(t, team.Admin.Team.UpdateMember, &jidokav1.UpdateMemberRequest{Id: team.Member.User.ID, Role: &admin})
+	created := planetest.Must(t, team.Member.Tokens.CreateToken, &jidokav1.CreateTokenRequest{Name: "dev-laptop", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL})
+	laptop := p.WithToken(created.Secret)
+	if _, err := planetest.Call(t, laptop.Identity.GetMe, &jidokav1.GetMeRequest{}); err != nil {
+		t.Fatalf("the new token: %v", err)
 	}
-	const getMe = "/api/jidoka.v1.IdentityService/GetMe"
-	if got := of.call(t, http.MethodPost, getMe, created.Secret, map[string]any{}); got.Code != http.StatusOK {
-		t.Fatalf("the new token: %d %s", got.Code, got.Body)
+	planetest.Must(t, team.Admin.Team.UpdateMember, &jidokav1.UpdateMemberRequest{Id: team.Member.User.ID, Disabled: new(true)})
+	if _, err := planetest.Call(t, laptop.Identity.GetMe, &jidokav1.GetMeRequest{}); planetest.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("the token after its maker was disabled: %v", err)
 	}
-	if got := of.call(t, http.MethodPost, "/api/jidoka.v1.TeamService/UpdateMember", "", map[string]any{"id": dev.ID, "disabled": true}, bossCookie); got.Code != http.StatusOK {
-		t.Fatalf("disable dev: %d %s", got.Code, got.Body)
-	}
-	if got := of.call(t, http.MethodPost, getMe, created.Secret, map[string]any{}); got.Code != http.StatusUnauthorized {
-		t.Fatalf("the token after its maker was disabled: %d %s", got.Code, got.Body)
-	}
-}
-
-func (f *fixture) revokeToken(name, token string) (*connect.Response[jidokav1.RevokeTokenResponse], error) {
-	return f.tokenClient().RevokeToken(context.Background(), withToken(connect.NewRequest(&jidokav1.RevokeTokenRequest{Name: name}), token))
-}
-
-func (f *fixture) regenerateToken(name, token string) (*connect.Response[jidokav1.RegenerateTokenResponse], error) {
-	return f.tokenClient().RegenerateToken(context.Background(), withToken(connect.NewRequest(&jidokav1.RegenerateTokenRequest{Name: name}), token))
 }
 
 func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
-	f := newFixture(t)
-	runnerToken, err := f.identity.CreateToken(t.Context(), "vm-runner", identity.RoleRunner)
+	p := planetest.Start(t, planetest.Options{})
+	old, err := p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.identity.CreateToken(t.Context(), "alice", identity.RoleOperator); err != nil {
-		t.Fatal(err)
-	}
-	list, err := f.tokenClient().ListTokens(t.Context(), withToken(connect.NewRequest(&jidokav1.ListTokensRequest{}), f.token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := list.Msg.Tokens
+	caller, runnerToken := p.WithToken(old), p.NewRunner(t, "vm-runner").Token
+	list := planetest.Must(t, caller.Tokens.ListTokens, &jidokav1.ListTokensRequest{})
+	found := list.Tokens
 	if len(found) != 3 {
 		t.Fatalf("tokens = %v", found)
 	}
-	me, vm, alice := found[0], found[1], found[2]
+	operator, me, vm := found[0], found[1], found[2]
 	prefix := func(secret string) string { return secret[:len(identity.TokenPrefix)+4] }
-	if me.Name != "runner-1" || me.Role != jidokav1.TokenRole_TOKEN_ROLE_ANY || me.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || !me.Current || me.LastUsedAt == nil || me.Prefix != prefix(f.token) || me.CreatedAt == nil || me.RevokedAt != nil {
+	if me.Name != "old" || me.Role != jidokav1.TokenRole_TOKEN_ROLE_ANY || me.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || !me.Current || me.LastUsedAt == nil || me.Prefix != prefix(old) || me.CreatedAt == nil || me.RevokedAt != nil {
 		t.Fatalf("the caller's token = %v", me)
 	}
 	if vm.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || vm.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED || vm.Current || vm.LastUsedAt != nil || vm.Prefix != prefix(runnerToken) {
 		t.Fatalf("the runner's token = %v", vm)
 	}
-	if alice.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || alice.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || alice.Current {
-		t.Fatalf("alice's token = %v", alice)
+	if operator.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || operator.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || operator.Current {
+		t.Fatalf("the operator's token = %v", operator)
 	}
-	if body := protojson.Format(list.Msg); strings.Contains(body, f.token) || strings.Contains(body, runnerToken) || strings.Contains(body, "hash") {
+	if body := protojson.Format(list); strings.Contains(body, old) || strings.Contains(body, runnerToken) || strings.Contains(body, "hash") {
 		t.Fatalf("a token leaked: %s", body)
 	}
 
-	revoked, err := f.revokeToken("vm-runner", f.token)
+	revoked, err := revoke(t, caller, "vm-runner")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := tokenByName(revoked.Msg.Tokens, "vm-runner"); got == nil || got.RevokedAt == nil || len(revoked.Msg.Tokens) != 3 {
+	if got := tokenNamed(revoked.Msg.Tokens, "vm-runner"); got == nil || got.RevokedAt == nil || len(revoked.Msg.Tokens) != 3 {
 		t.Fatalf("tokens = %v", revoked.Msg.Tokens)
 	}
-	if sessionCookieIn(revoked.Header()) != nil {
+	if sessionIn(revoked.Header()) != nil {
 		t.Fatal("revoking another token touched this browser's cookie")
 	}
-	if _, err := f.runnerClient().ListRunners(t.Context(), withToken(connect.NewRequest(&jidokav1.ListRunnersRequest{}), runnerToken)); codeOf(err) != connect.CodeUnauthenticated {
+	if _, err := p.RunnerWith("vm-runner", runnerToken).Exchange(t); planetest.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a revoked token still works: %v", err)
 	}
-	if _, err := f.revokeToken("vm-runner", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := revoke(t, caller, "vm-runner"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("revoking twice: %v", err)
 	}
 
-	own, err := f.revokeToken("runner-1", f.token)
+	own, err := revoke(t, caller, "old")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cleared := sessionCookieIn(own.Header()); cleared == nil || cleared.Name != sessionCookie || cleared.Value != "" || cleared.MaxAge >= 0 {
+	if cleared := sessionIn(own.Header()); cleared == nil || cleared.Name != planetest.SessionCookie || cleared.Value != "" || cleared.MaxAge >= 0 {
 		t.Fatalf("cookie = %+v, want a cleared session cookie", cleared)
 	}
-	if _, err := f.listTokens(f.token); codeOf(err) != connect.CodeUnauthenticated {
+	if _, err := planetest.Call(t, caller.Tokens.ListTokens, &jidokav1.ListTokensRequest{}); planetest.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a revoked token still works: %v", err)
 	}
 }
 
 func TestRevokingTheSignedInTokenClearsTheBrowsersCookie(t *testing.T) {
-	f := newFixture(t)
-	bob := f.mustCreateToken(t, "bob", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_FULL)
-	cookie := f.signInCookie(t, bob.Secret)
-
-	revoked, err := f.tokenClient().RevokeToken(t.Context(), asSession(connect.NewRequest(&jidokav1.RevokeTokenRequest{Name: "bob"}), cookie))
+	p := planetest.Start(t, planetest.Options{})
+	bob := p.SignIn(t, newOperator(t, p, "bob").Secret)
+	revoked, err := revoke(t, bob, "bob")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cleared := sessionCookieIn(revoked.Header()); cleared == nil || cleared.Value != "" || cleared.MaxAge >= 0 || !cleared.HttpOnly || cleared.Path != "/" {
+	if cleared := sessionIn(revoked.Header()); cleared == nil || cleared.Value != "" || cleared.MaxAge >= 0 || !cleared.HttpOnly || cleared.Path != "/" {
 		t.Fatalf("cookie = %+v, want a cleared session cookie", cleared)
 	}
-	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusUnauthorized {
-		t.Fatalf("the revoked token's session still worked: %d", got.Code)
+	if err := reads(t, bob); planetest.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("the revoked token's session still worked: %v", err)
 	}
 
-	carolToken := f.mustCreateToken(t, "carol", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_FULL)
-	carol := f.signInCookie(t, carolToken.Secret)
-	f.mustCreateToken(t, "dave", jidokav1.TokenRole_TOKEN_ROLE_RUNNER, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
-	revoked, err = f.tokenClient().RevokeToken(t.Context(), asSession(connect.NewRequest(&jidokav1.RevokeTokenRequest{Name: "dave"}), carol))
-	if err != nil || sessionCookieIn(revoked.Header()) != nil {
-		t.Fatalf("revoking dave: err = %v, cookie = %+v", err, sessionCookieIn(revoked.Header()))
+	carol := p.SignIn(t, newOperator(t, p, "carol").Secret)
+	p.NewRunner(t, "dave")
+	revoked, err = revoke(t, carol, "dave")
+	if err != nil || sessionIn(revoked.Header()) != nil {
+		t.Fatalf("revoking dave: err = %v, response = %v", err, revoked)
 	}
 }
 
 func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
-	f := newFixture(t)
+	p := planetest.Start(t, planetest.Options{})
+	create := func(request *jidokav1.CreateTokenRequest) (*connect.Response[jidokav1.CreateTokenResponse], error) {
+		return p.Operator.Tokens.CreateToken(t.Context(), connect.NewRequest(request))
+	}
+	list := func(by *planetest.Client) ([]*jidokav1.Token, error) {
+		answer, err := planetest.Call(t, by.Tokens.ListTokens, &jidokav1.ListTokensRequest{})
+		return answer.GetTokens(), err
+	}
 
 	for name, request := range map[string]*jidokav1.CreateTokenRequest{
 		"a blank name":          {Name: "   ", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL},
@@ -142,12 +156,12 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 		"a runner, read scope":  {Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_RUNNER, Scope: jidokav1.TokenScope_TOKEN_SCOPE_READ},
 		"a runner, full scope":  {Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_RUNNER, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL},
 	} {
-		if _, err := f.createToken(t, request); codeOf(err) != connect.CodeInvalidArgument {
+		if _, err := create(request); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("create with %s: err = %v, want invalid_argument", name, err)
 		}
 	}
 
-	response, err := f.createToken(t, &jidokav1.CreateTokenRequest{Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL})
+	response, err := create(&jidokav1.CreateTokenRequest{Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: jidokav1.TokenScope_TOKEN_SCOPE_FULL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,18 +172,18 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	if !strings.HasPrefix(created.Secret, identity.TokenPrefix) || created.Token.Name != "bob" || created.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_OPERATOR || created.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_FULL || created.Token.Prefix != created.Secret[:len(identity.TokenPrefix)+4] {
 		t.Fatalf("created = %v", created)
 	}
-	if len(created.Tokens) != 2 || tokenByName(created.Tokens, "bob") == nil {
+	if len(created.Tokens) != 2 || tokenNamed(created.Tokens, "bob") == nil {
 		t.Fatalf("tokens = %v", created.Tokens)
 	}
-	if _, err := f.listTokens(created.Secret); err != nil {
+	if _, err := list(p.WithToken(created.Secret)); err != nil {
 		t.Fatalf("created token did not authenticate: %v", err)
 	}
-	if _, err := f.createToken(t, &jidokav1.CreateTokenRequest{Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_RUNNER}); codeOf(err) != connect.CodeAlreadyExists {
+	if _, err := create(&jidokav1.CreateTokenRequest{Name: "bob", Role: jidokav1.TokenRole_TOKEN_ROLE_RUNNER}); planetest.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate: err = %v", err)
 	}
 
-	listed, err := f.listTokens(f.token)
-	if err != nil || tokenByName(listed, "bob").Prefix != created.Token.Prefix {
+	listed, err := list(p.Operator)
+	if err != nil || tokenNamed(listed, "bob").Prefix != created.Token.Prefix {
 		t.Fatalf("list = %v, err = %v", listed, err)
 	}
 	for _, token := range listed {
@@ -178,12 +192,12 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 		}
 	}
 
-	runnerCreated := f.mustCreateToken(t, "mac-mini", jidokav1.TokenRole_TOKEN_ROLE_RUNNER, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
+	runnerCreated := planetest.Must(t, p.Operator.Tokens.CreateToken, &jidokav1.CreateTokenRequest{Name: "mac-mini", Role: jidokav1.TokenRole_TOKEN_ROLE_RUNNER})
 	if runnerCreated.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || runnerCreated.Token.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED || !strings.HasPrefix(runnerCreated.Secret, identity.TokenPrefix) {
 		t.Fatalf("runnerCreated = %v", runnerCreated)
 	}
 
-	regenerated, err := f.regenerateToken("mac-mini", f.token)
+	regenerated, err := regenerate(t, p.Operator, "mac-mini")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,43 +208,43 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 	if again.Secret == runnerCreated.Secret || !strings.HasPrefix(again.Secret, identity.TokenPrefix) || again.Token.Name != "mac-mini" || again.Token.Role != jidokav1.TokenRole_TOKEN_ROLE_RUNNER || again.Token.Prefix != again.Secret[:len(identity.TokenPrefix)+4] {
 		t.Fatalf("regenerated = %v", again)
 	}
-	if sessionCookieIn(regenerated.Header()) != nil {
+	if sessionIn(regenerated.Header()) != nil {
 		t.Fatal("regenerating another token touched the cookie")
 	}
-	if oldResp := f.call(t, http.MethodPost, exchangePath, runnerCreated.Secret, struct{}{}); oldResp.Code != http.StatusUnauthorized {
-		t.Fatalf("old runner token still works: %d", oldResp.Code)
+	if _, err := p.RunnerWith("mac-mini", runnerCreated.Secret).Exchange(t); planetest.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("the old runner token: %v", err)
 	}
-	if newResp := f.call(t, http.MethodPost, exchangePath, again.Secret, struct{}{}); newResp.Code != http.StatusOK {
-		t.Fatalf("new runner token failed: %d", newResp.Code)
+	if _, err := p.RunnerWith("mac-mini", again.Secret).Exchange(t); err != nil {
+		t.Fatalf("the new runner token: %v", err)
 	}
-	if _, err := f.regenerateToken("missing", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := regenerate(t, p.Operator, "missing"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing regenerate: %v", err)
 	}
 }
 
 func TestRegeneratingTheSignedInTokenMovesTheBrowserToANewSession(t *testing.T) {
-	f := newFixture(t)
-	created := f.mustCreateToken(t, "bob", jidokav1.TokenRole_TOKEN_ROLE_OPERATOR, jidokav1.TokenScope_TOKEN_SCOPE_FULL)
-	initialCookie := f.signInCookie(t, created.Secret)
-
-	response, err := f.tokenClient().RegenerateToken(t.Context(), asSession(connect.NewRequest(&jidokav1.RegenerateTokenRequest{Name: "bob"}), initialCookie))
+	p := planetest.Start(t, planetest.Options{})
+	created := newOperator(t, p, "bob")
+	initial := signIn(t, p, created.Secret)
+	browser := p.WithSession(initial)
+	response, err := regenerate(t, browser, "bob")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if response.Msg.Secret == created.Secret || response.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("self regen = %v, Cache-Control = %q", response.Msg, response.Header().Get("Cache-Control"))
+		t.Fatalf("Cache-Control = %q, want no-store and a new secret", response.Header().Get("Cache-Control"))
 	}
-	cookie := sessionCookieIn(response.Header())
-	if cookie == nil || !strings.HasPrefix(cookie.Value, identity.SessionPrefix) || cookie.Value == initialCookie.Value || cookie.Value == response.Msg.Secret {
-		t.Fatalf("rotated cookie = %+v, want fresh opaque session secret", cookie)
+	cookie := sessionIn(response.Header())
+	if cookie == nil || !strings.HasPrefix(cookie.Value, identity.SessionPrefix) || cookie.Value == initial.Value || cookie.Value == response.Msg.Secret {
+		t.Fatalf("rotated cookie = %+v, want a new opaque session secret", cookie)
 	}
-	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.MaxAge != int(sessionMaxAge.Seconds()) {
+	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" || cookie.MaxAge != int(identity.SessionAbsoluteTTL.Seconds()) {
 		t.Fatalf("rotated cookie attributes = %+v", cookie)
 	}
-	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, cookie); got.Code != http.StatusOK {
-		t.Fatalf("rotated cookie did not work: %d", got.Code)
+	if err := reads(t, p.WithSession(cookie)); err != nil {
+		t.Fatalf("the rotated cookie: %v", err)
 	}
-	if got := f.call(t, http.MethodGet, listJobsPath, "", nil, initialCookie); got.Code != http.StatusUnauthorized {
-		t.Fatalf("old session cookie still worked: %d", got.Code)
+	if err := reads(t, browser); planetest.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("the old session cookie: %v", err)
 	}
 }
