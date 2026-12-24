@@ -20,40 +20,52 @@ import (
 
 const jobStore = module + "internal/jobs/store"
 
-var commands = []string{"CreateJob", "ApproveGate", "DenyGate", "SendBackGate", "Rerun", "RerunFromStep", "Reply", "RecordMerge", "Cancel"}
+var commands = []string{
+	"CreateJob", "ApproveGate", "DenyGate", "SendBackGate", "RunAgain", "Rerun", "RerunFromStep", "AllowHeldPush",
+	"Reply", "RecordMerge", "RecordMergeSent", "Cancel",
+}
+
+const orchestratorFile = "internal/engine/orchestrator.go"
 
 var adapter = []string{module + "internal/engine", jobStore}
 
 func TestOnlyTheOrchestratorStartsSignalsAndCancelsJobs(t *testing.T) {
 	packages := listWithExports(t)
-	exports := map[string]string{}
-	for _, listed := range packages {
-		exports[listed.ImportPath] = listed.Export
-	}
-	fileSet := token.NewFileSet()
-	imports := importer.ForCompiler(fileSet, "gc", func(path string) (io.ReadCloser, error) {
-		if exports[path] == "" {
-			return nil, fmt.Errorf("no export data for %s", path)
-		}
-		return os.Open(exports[path])
-	})
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
 	checked := 0
 	for _, listed := range packages {
 		if listed.DepOnly || slices.Contains(adapter, listed.ImportPath) || !slices.Contains(listed.Imports, jobStore) {
 			continue
 		}
 		checked++
-		for _, call := range storeCommands(t, fileSet, imports, listed) {
-			name, _ := filepath.Rel(root, call.position.Filename)
-			t.Errorf("%s:%d calls jobstore.Store.%s; start, signal and cancel jobs through orchestrator.Orchestrator", name, call.position.Line, call.method)
+		for _, call := range storeCalls(t, packages, listed) {
+			if slices.Contains(commands, call.method) {
+				t.Errorf("%s:%d calls jobstore.Store.%s; start, signal and cancel jobs through orchestrator.Orchestrator", call.file, call.line, call.method)
+			}
 		}
 	}
 	if checked < 3 {
 		t.Fatalf("checked %d packages that import the jobs store, which means the listing is wrong", checked)
+	}
+}
+
+func TestEveryStoreCallOfTheOrchestratorIsACommand(t *testing.T) {
+	packages := listWithExports(t)
+	engine := slices.IndexFunc(packages, func(listed listedPackage) bool { return listed.ImportPath == module+"internal/engine" })
+	if engine < 0 {
+		t.Fatal("go list does not name internal/engine")
+	}
+	checked := 0
+	for _, call := range storeCalls(t, packages, packages[engine]) {
+		if call.file != orchestratorFile {
+			continue
+		}
+		checked++
+		if !slices.Contains(commands, call.method) {
+			t.Errorf("%s:%d calls jobstore.Store.%s, which commands does not list, so any module can call it", call.file, call.line, call.method)
+		}
+	}
+	if checked == 0 {
+		t.Fatalf("%s calls no method of the jobs store; name the file that does", orchestratorFile)
 	}
 }
 
@@ -93,12 +105,28 @@ func listWithExports(t *testing.T) []listedPackage {
 }
 
 type storeCall struct {
-	position token.Position
-	method   string
+	file   string
+	line   int
+	method string
 }
 
-func storeCommands(t *testing.T, fileSet *token.FileSet, imports types.Importer, listed listedPackage) []storeCall {
+func storeCalls(t *testing.T, packages []listedPackage, listed listedPackage) []storeCall {
 	t.Helper()
+	exports := map[string]string{}
+	for _, dependency := range packages {
+		exports[dependency.ImportPath] = dependency.Export
+	}
+	fileSet := token.NewFileSet()
+	imports := importer.ForCompiler(fileSet, "gc", func(path string) (io.ReadCloser, error) {
+		if exports[path] == "" {
+			return nil, fmt.Errorf("no export data for %s", path)
+		}
+		return os.Open(exports[path])
+	})
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var files []*ast.File
 	for _, name := range listed.GoFiles {
 		file, err := parser.ParseFile(fileSet, filepath.Join(listed.Dir, name), nil, parser.SkipObjectResolution)
@@ -115,11 +143,16 @@ func storeCommands(t *testing.T, fileSet *token.FileSet, imports types.Importer,
 	var calls []storeCall
 	for selector, selection := range info.Selections {
 		method := selection.Obj()
-		if selection.Kind() != types.MethodVal || method.Pkg() == nil || method.Pkg().Path() != jobStore || !slices.Contains(commands, method.Name()) {
+		if selection.Kind() != types.MethodVal || method.Pkg() == nil || method.Pkg().Path() != jobStore {
 			continue
 		}
 		if named, ok := types.Unalias(derefed(selection.Recv())).(*types.Named); ok && named.Obj().Name() == "Store" {
-			calls = append(calls, storeCall{position: fileSet.Position(selector.Pos()), method: method.Name()})
+			position := fileSet.Position(selector.Pos())
+			name, err := filepath.Rel(root, position.Filename)
+			if err != nil {
+				t.Fatal(err)
+			}
+			calls = append(calls, storeCall{file: filepath.ToSlash(name), line: position.Line, method: method.Name()})
 		}
 	}
 	return calls
