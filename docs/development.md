@@ -250,19 +250,19 @@ package. Each module's `AGENTS.md` lists the commands for its own packages.
 | `GORACE=atexit_sleep_ms=0` | `just` and CI set it. Without it, every race-built process sleeps a second before it exits, and the tests start their own binary as a fake `kubectl`, `docker` or sandbox many times. Set it when you run `go test -race` yourself. |
 | `JIDOKA_TEST_PROCESSES` | Caps how many test processes of one package run at once on the machine. `1` turns the split off. |
 | `GIT_CONFIG_GLOBAL=/dev/null` | Set it on a machine that signs commits, when you run the tests that create git commits. |
-| `GOFLAGS` | `just` sets it for the race detector. See [the race detector and SQLite](#the-race-detector-and-sqlite). |
+| `GOFLAGS` | `just` and CI set it for the race detector. See [the race detector and SQLite](#the-race-detector-and-sqlite). |
 | `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL as well as SQLite. |
 | `JIDOKA_LOAD=1` | Runs `TestLoad`, with PostgreSQL. See [service level objectives](slo.md). |
 
 ### The race detector and SQLite
 
 `modernc.org/sqlite/lib` is the C code of SQLite, translated to Go. In a test that uses a database,
-the race detector spends most of its time inside that package. So `just` builds the package without
-the race detector, and builds all `modernc.org` packages without the pointer checks that `-race`
-turns on. The race detector still checks Jidoka's own code and every other library.
+the race detector spends most of its time inside that package. So `just` and CI build the package
+without the race detector, and build all `modernc.org` packages without the pointer checks that
+`-race` turns on. The race detector still checks Jidoka's own code and every other library.
 
-With these flags, a race inside SQLite's own code does not fail a test. CI runs `go test -race`
-without them.
+A race inside SQLite's own code does not fail a test. To look for one, run `go test -race` without
+these flags.
 
 ### Fakes and shared suites
 
