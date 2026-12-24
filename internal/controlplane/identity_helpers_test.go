@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"net/http"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -11,29 +10,12 @@ import (
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 )
 
-func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
-	return jidokav1connect.NewIdentityServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
 func (f *fixture) setupClient() jidokav1connect.SetupServiceClient {
 	return jidokav1connect.NewSetupServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
 func (f *fixture) insightsClient() jidokav1connect.InsightsServiceClient {
 	return jidokav1connect.NewInsightsServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
-func sessionCookieIn(header http.Header) *http.Cookie {
-	return findCookie(&http.Response{Header: header})
-}
-
-func (f *fixture) signIn(t *testing.T, token string) (*connect.Response[jidokav1.SignInResponse], *http.Cookie, error) {
-	t.Helper()
-	response, err := f.identityClient().SignIn(t.Context(), connect.NewRequest(&jidokav1.SignInRequest{Token: token}))
-	if err != nil {
-		return nil, nil, err
-	}
-	return response, sessionCookieIn(response.Header()), nil
 }
 
 func (f *fixture) githubSettings(t *testing.T, refresh bool) *jidokav1.GetGitHubSettingsResponse {
@@ -78,32 +60,6 @@ func (f *fixture) getLedger(t *testing.T, token string, request *jidokav1.GetLed
 		t.Fatal(err)
 	}
 	return response.Msg
-}
-
-const (
-	secureSessionCookie = "__Host-jidoka_session"
-	secureOAuthCookie   = "__Host-jidoka_oauth"
-)
-
-func (f *fixture) signInCookie(t *testing.T, token string) *http.Cookie {
-	t.Helper()
-	_, cookie, err := f.signIn(t, token)
-	if err != nil {
-		t.Fatalf("sign in failed: %v", err)
-	}
-	if cookie == nil {
-		t.Fatal("sign in returned no session cookie")
-	}
-	return cookie
-}
-
-func findCookie(response *http.Response) *http.Cookie {
-	for _, cookie := range response.Cookies() {
-		if cookie.Name == sessionCookie || cookie.Name == secureSessionCookie {
-			return cookie
-		}
-	}
-	return nil
 }
 
 func (f *fixture) newToken(t *testing.T, name, role string) string {

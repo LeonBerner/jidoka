@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func writeAppKey(t *testing.T) string {
@@ -26,24 +24,6 @@ func writeAppKey(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return path
-}
-
-func appConfig(t *testing.T, timeout string) config.Config {
-	t.Helper()
-	directory := t.TempDir()
-	body := "github:\n  handle: jidoka-bot\n  app:\n    id: 7\n    private_key_file: " + writeAppKey(t) + "\n"
-	if timeout != "" {
-		body += "server:\n  run_timeout: " + timeout + "\n"
-	}
-	path := filepath.Join(directory, "config.yaml")
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := config.LoadConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return loaded
 }
 
 func TestReloadRunsTheKeyCommandAgainAndKeepsTheOldKeyWhenItFails(t *testing.T) {

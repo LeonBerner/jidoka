@@ -1,108 +1,134 @@
-package controlplane
+package controlplane_test
 
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestWhoseCommentsCount(t *testing.T) {
-	f := newFixture(t)
-	ctx := t.Context()
-	member := func(id, login, role string) {
-		t.Helper()
-		invite := ""
-		if id != "1" {
-			made, _, err := f.identity.CreateInvite(ctx, role, identity.GitHubAccount{ID: id, Login: login}, "", "boss")
-			if err != nil {
-				t.Fatal(err)
-			}
-			invite = made.ID
-		}
-		if _, err := f.identity.ResolveGitHubLogin(ctx, identity.GitHubProfile{ID: id, Login: login}, "github-id:1", invite); err != nil {
-			t.Fatal(err)
-		}
-	}
-	member("1", "boss", "admin")
-	member("2", "ana", "member")
-	member("3", "vic", "viewer")
-	member("4", "reader", "member")
-
-	userID := func(accountID string) string {
-		t.Helper()
-		user, err := f.identity.UserByAccount(ctx, forge.GitHubHost, accountID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return user.ID
-	}
-	var refused []string
-	f.server.access.Refused = func(_ context.Context, refusal *access.Refusal) {
-		refused = append(refused, refusal.Who+" "+refusal.Target)
-	}
-
-	fake := forgetest.New()
-	repo := forge.RepoRef{Host: forge.GitHubHost, Owner: "owner", Name: "repo"}
-	asked := 0
-	var down error
-	fake.PermissionFunc = func(_ context.Context, _ forge.RepoRef, account forge.Account) (forge.Permission, error) {
-		asked++
+	var mu sync.Mutex
+	asked, down := map[string]bool{}, errors.New("bad gateway")
+	host := forgetest.New()
+	host.PermissionFunc = func(_ context.Context, _ forge.RepoRef, account forge.Account) (forge.Permission, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[account.ID] = true
 		if account.ID == "4" {
 			return forge.PermissionRead, down
 		}
 		return forge.PermissionWrite, down
 	}
-	fake.IdentityFunc = func(context.Context) (forge.Identity, error) { return forge.Identity{Name: "jidoka-app[bot]"}, nil }
-	f.server.mu.Lock()
-	f.server.forges = fake.Forges()
-	f.server.config.GitHub.ReviewBots = []string{"Lint[bot]", "jidoka-app[bot]"}
-	handle := f.server.config.GitHub.Handle
-	f.server.mu.Unlock()
+	host.IdentityFunc = func(context.Context) (forge.Identity, error) { return forge.Identity{Name: "jidoka-app[bot]"}, nil }
+	p := planetest.Start(t, planetest.Options{
+		Forges:    host.Forges(),
+		Intervals: controlplane.Intervals{PullRequests: 10 * time.Millisecond},
+		Config:    func(settings *config.Config) { settings.GitHub.ReviewBots = []string{"Lint[bot]", "jidoka-app[bot]"} },
+	})
+	boss := p.NewTeam(t).Admin
+	invite, _, err := p.Stores.Identity.CreateInvite(t.Context(), identity.UserRoleMember, identity.GitHubAccount{ID: "4", Login: "reader"}, "", boss.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Stores.Identity.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "4", Login: "reader"}, "github-id:1", invite.ID); err != nil {
+		t.Fatal(err)
+	}
 
-	for _, test := range []struct {
-		name    string
+	job := p.StartJob(t, planetest.NewJob("reviewed"))
+	var comments []forge.ReviewComment
+	says := func(account forge.Account, body string, at time.Time) {
+		comments = append(comments, forge.ReviewComment{ID: forge.CommentID(forge.CommentDiff, int64(len(comments)+1)), Account: account, Kind: forge.CommentDiff, Review: forge.ReviewCommented, Path: "main.go", Line: 3, Body: body, At: at, PostedAt: at})
+	}
+	show := func() {
+		host.SetReviewComments(planetest.Repository, 7, comments...)
+		host.SetPR(planetest.Repository, "jidoka/"+job.Id, &forge.PR{Number: 7, UpdatedAt: time.Now()})
+	}
+	first := time.Now().Add(-time.Hour)
+	for _, each := range []struct {
+		body    string
 		account forge.Account
-		want    ship.Writer
-		asks    int
 	}{
-		{"a member who may write", forge.Account{ID: "2", Login: "ana"}, ship.Writer{By: "ana", User: userID("2")}, 1},
-		{"a member under a new login", forge.Account{ID: "2", Login: "ana-new"}, ship.Writer{By: "ana", User: userID("2")}, 1},
-		{"someone else under a member's login", forge.Account{ID: "99", Login: "ana"}, ship.Writer{}, 0},
-		{"an admin, whom no forge is asked about", forge.Account{ID: "1", Login: "boss"}, ship.Writer{By: "boss", User: userID("1")}, 0},
-		{"a viewer", forge.Account{ID: "3", Login: "vic"}, ship.Writer{}, 0},
-		{"a member who may only read the repository", forge.Account{ID: "4", Login: "reader"}, ship.Writer{}, 1},
-		{"an account that is gone", forge.Account{}, ship.Writer{}, 0},
-		{"an allowed bot", forge.Account{ID: "7", Login: "lint[bot]", Bot: true}, ship.Writer{By: "lint[bot]", Bot: true}, 0},
-		{"any other bot", forge.Account{ID: "2", Login: "other[bot]", Bot: true}, ship.Writer{}, 0},
-		{"Jidoka's own handle", forge.Account{ID: "2", Login: handle}, ship.Writer{}, 0},
-		{"Jidoka's own app, though listed", forge.Account{ID: "8", Login: "jidoka-app[bot]", Bot: true}, ship.Writer{}, 0},
+		{"counts: a member who may write", forge.Account{ID: "2", Login: "dev"}},
+		{"counts: a member under a new login", forge.Account{ID: "2", Login: "dev-new"}},
+		{"ignored: someone else under a member's login", forge.Account{ID: "99", Login: "dev"}},
+		{"counts: an admin, whom no forge is asked about", forge.Account{ID: "1", Login: "boss"}},
+		{"ignored: a viewer", forge.Account{ID: "3", Login: "obs"}},
+		{"ignored: a member who may only read the repository", forge.Account{ID: "4", Login: "reader"}},
+		{"ignored: an account that is gone", forge.Account{}},
+		{"counts: an allowed bot", forge.Account{ID: "7", Login: "lint[bot]", Bot: true}},
+		{"ignored: any other bot", forge.Account{ID: "2", Login: "other[bot]", Bot: true}},
+		{"ignored: Jidoka's own handle", forge.Account{ID: "2", Login: planetest.Handle}},
+		{"ignored: Jidoka's own app, though listed", forge.Account{ID: "8", Login: "jidoka-app[bot]", Bot: true}},
 	} {
-		asked = 0
-		got, err := f.server.commentWriter(ctx, repo, test.account, "job_1", false)
-		if err != nil || got != test.want || asked != test.asks {
-			t.Errorf("%s: %+v, %v after asking the forge %d times; want %+v after %d", test.name, got, err, asked, test.want, test.asks)
+		says(each.account, each.body, first)
+	}
+	host.SetPull(planetest.Repository, &forgetest.Pull{PR: forge.PullRequest{Number: 7, HeadSHA: "abc123", State: forge.PROpen, MergeState: forge.MergeReady}})
+	show()
+
+	runner := p.NewRunner(t, "runner-1")
+	opened := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #7"}}
+	runner.Complete(t, runner.Next(t).RunID, opened)
+	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY)
+	for deadline := time.Now().Add(soon); !strings.Contains(p.Log.String(), "bad gateway"); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("log = %s, want the failure of the forge", p.Log)
 		}
 	}
-	if len(refused) != 0 {
-		t.Errorf("the audit log has %q for comments that asked for nothing", refused)
+	if page := p.Job(t, job.Id); page.Job.State != jidokav1.JobState_JOB_STATE_PR_READY || len(page.Runs) != 1 {
+		t.Fatalf("while the forge is down: job = %v", page)
 	}
-	for _, account := range []forge.Account{{ID: "4", Login: "reader"}, {ID: "99", Login: "ana"}, {ID: "2", Login: "ana"}} {
-		if _, err := f.server.commentWriter(ctx, repo, account, "job_1", true); err != nil {
-			t.Error(err)
+
+	mu.Lock()
+	down = nil
+	clear(asked)
+	mu.Unlock()
+	fix := runner.Next(t)
+	for _, comment := range comments {
+		if told := strings.Contains(fix.Prompt, comment.Body); told != strings.HasPrefix(comment.Body, "counts") {
+			t.Errorf("%s: the run was told of it = %v", comment.Body, told)
 		}
 	}
-	if want := []string{"reader job_1", "account 99 on github.com job_1"}; !slices.Equal(refused, want) {
+	mu.Lock()
+	if ids := slices.Sorted(maps.Keys(asked)); !slices.Equal(ids, []string{"2", "4"}) {
+		t.Errorf("Jidoka asked the forge about %v, want only the members 2 and 4", ids)
+	}
+	mu.Unlock()
+	for _, record := range p.Log.AuditRecords() {
+		if record.Outcome == "denied" {
+			t.Errorf("the audit log has %+v for a comment that asked for nothing", record)
+		}
+	}
+
+	runner.Complete(t, fix.RunID, opened)
+	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY)
+	p.Log.Forget()
+	for _, account := range []forge.Account{{ID: "4", Login: "reader"}, {ID: "99", Login: "dev"}, {ID: "2", Login: "dev"}} {
+		says(account, "/jidoka stop", first.Add(time.Duration(len(comments))*time.Minute))
+	}
+	show()
+	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_CANCELLED)
+	var refused []string
+	for _, record := range p.Log.AuditRecords() {
+		if record.Outcome == "denied" {
+			refused = append(refused, record.ActorName+" "+record.Target)
+		}
+	}
+	if want := []string{"reader " + job.Id, "account 99 on github.com " + job.Id}; !slices.Equal(refused, want) {
 		t.Errorf("the audit log has %q for refused commands, want %q", refused, want)
-	}
-	down = errors.New("bad gateway")
-	if got, err := f.server.commentWriter(ctx, repo, forge.Account{ID: "2", Login: "ana"}, "job_1", false); err == nil || got != (ship.Writer{}) {
-		t.Errorf("while the forge is down: %+v, %v; want the failure", got, err)
 	}
 }

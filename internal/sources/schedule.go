@@ -54,7 +54,7 @@ type Schedule struct {
 	Automations  []factory.Automation
 	Log          io.Writer
 	Interval     time.Duration
-	now          func() time.Time
+	Now          func() time.Time
 	mu           sync.RWMutex
 }
 
@@ -144,7 +144,7 @@ func NewSchedule(store *jobstore.Store, factoryStore *factory.Store, mayStart fu
 	if log == nil {
 		log = io.Discard
 	}
-	return &Schedule{Store: store, FactoryStore: factoryStore, MayStart: mayStart, Automations: automations, Log: log, Interval: scheduleInterval, now: time.Now}
+	return &Schedule{Store: store, FactoryStore: factoryStore, MayStart: mayStart, Automations: automations, Log: log, Interval: scheduleInterval, Now: time.Now}
 }
 
 func (s *Schedule) Run(ctx context.Context) {
@@ -213,10 +213,10 @@ func (s *Schedule) poll(ctx context.Context, automation resolvedAutomation) erro
 		return err
 	}
 	if !found {
-		return s.Store.SetCursor(ctx, scheduleCursor, automation.Name, s.now())
+		return s.Store.SetCursor(ctx, scheduleCursor, automation.Name, s.Now())
 	}
 	occurrence := automation.Cron.Next(base)
-	if occurrence.After(s.now()) {
+	if occurrence.After(s.Now()) {
 		return nil
 	}
 	_, _, err = s.create(ctx, automation.Automation, schedulerName, automation.actsFor(), occurrence.UTC().Format(time.RFC3339), RunOverrides{})
@@ -329,7 +329,7 @@ func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.Act
 	if err != nil {
 		return jobstore.Job{}, false, err
 	}
-	return s.create(ctx, automation, by, actsFor, fmt.Sprintf("manual:%d", s.now().UnixNano()), overrides)
+	return s.create(ctx, automation, by, actsFor, fmt.Sprintf("manual:%d", s.Now().UnixNano()), overrides)
 }
 
 func (s *Schedule) Automation(ctx context.Context, name string) (factory.Automation, error) {
@@ -407,7 +407,7 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 				return nil, err
 			}
 			if !found {
-				base = s.now()
+				base = s.Now()
 			}
 			next := automation.Cron.Next(base)
 			status.NextDue = &next

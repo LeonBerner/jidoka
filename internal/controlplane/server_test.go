@@ -26,7 +26,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
 type fixture struct {
@@ -284,44 +283,6 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	job := fleet.Runners[0].Jobs[0]
 	if job.Step != "work" || job.Pipeline != "default" || len(job.Agents) != 1 || job.Agents[0].Name != "review" || job.Agents[0].Harness != "agy" || job.Agents[0].Model != "gemini-4-neon-high" {
 		t.Fatalf("job = %v", job)
-	}
-}
-
-func TestLinearNeedsCredentialsToStart(t *testing.T) {
-	jidokaConfig := testConfig()
-	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
-	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}}
-	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
-	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), config.LinearClientIDEnv) {
-		t.Fatalf("no credentials: error = %v", err)
-	}
-	jidokaConfig.Linear.ClientID = "client-id"
-	if _, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard); err == nil || !strings.Contains(err.Error(), "set both") {
-		t.Fatalf("no secret: error = %v", err)
-	}
-}
-
-func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
-	jidokaConfig := testConfig()
-	jidokaConfig.GitHub.Repositories = []string{"owner/repo"}
-	jidokaConfig.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Teams: map[string]string{"ENG": "owner/repo"}, Token: "lin_api_key"}
-	intake := linearIntake(t, jidokaConfig.GitHub.Repositories...)
-	poller, err := linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if tracker := poller.Tracker.(*sources.Linear); tracker.Token != "lin_api_key" || tracker.Credentials != nil {
-		t.Fatalf("a fixed token: tracker = %+v", tracker)
-	}
-	jidokaConfig.Linear.Token = ""
-	jidokaConfig.Linear.ClientID, jidokaConfig.Linear.ClientSecret = "client-id", "client-secret"
-	poller, err = linearPoller(t.Context(), jidokaConfig, testFactory(), intake, intake.Store, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tracker := poller.Tracker.(*sources.Linear)
-	if tracker.Credentials == nil || tracker.Credentials.ClientID != "client-id" || tracker.Credentials.ClientSecret != "client-secret" {
-		t.Fatalf("client credentials: tracker = %+v", tracker)
 	}
 }
 

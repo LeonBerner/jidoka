@@ -59,12 +59,6 @@ func (f *fixture) updateAutomation(t *testing.T, name string, spec *jidokav1.Aut
 	return response.Msg.Automation, nil
 }
 
-func (f *fixture) deleteAutomation(t *testing.T, name string) error {
-	t.Helper()
-	_, err := f.automationClient().DeleteAutomation(t.Context(), withToken(connect.NewRequest(&jidokav1.DeleteAutomationRequest{Name: name}), f.token))
-	return err
-}
-
 func (f *fixture) runAutomation(t *testing.T, request *jidokav1.RunAutomationRequest) (*jidokav1.RunAutomationResponse, error) {
 	t.Helper()
 	response, err := f.automationClient().RunAutomation(t.Context(), withToken(connect.NewRequest(request), f.token))
@@ -121,8 +115,4 @@ func requireProtos[M proto.Message](t *testing.T, want, got []M) {
 			t.Fatalf("message %d:\n got: %v\nwant: %v", i, prototext.Format(got[i]), prototext.Format(want[i]))
 		}
 	}
-}
-
-func automationSpec(prompt string) *jidokav1.AutomationSpec {
-	return &jidokav1.AutomationSpec{Repository: "owner/repo", Pipeline: "default", Prompt: prompt}
 }
