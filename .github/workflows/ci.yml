@@ -190,6 +190,7 @@ jobs:
           just build
           python3 scripts/check_web_app.py bin/jidoka
       - name: Keep the compiled code for later pull requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.go.outputs.path }}
@@ -236,6 +237,7 @@ jobs:
           # They skip without root, nobody or bwrap, so fail here instead.
           ! grep -- '--- SKIP' "$RUNNER_TEMP/step-user.log"
       - name: Keep the compiled code for later pull requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.go.outputs.path }}
@@ -270,6 +272,7 @@ jobs:
           test -x bin/jidoka
           test "$(bin/jidoka version)" = "ci"
       - name: Keep the compiled code for later pull requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.go.outputs.path }}
