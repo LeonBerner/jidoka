@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"sync"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/database"
 )
 
 const (
@@ -32,8 +35,17 @@ type leaderConfig struct {
 	drainTimeout    time.Duration
 }
 
-func (s *Server) effectiveLeaderConfig() leaderConfig {
-	cfg := s.leaderCfg
+// leadership runs work in this process for as long as it holds the lease, which
+// at most one process does.
+type leadership struct {
+	leases *database.Leases
+	config leaderConfig
+	now    func() time.Time
+	log    io.Writer
+	work   func(context.Context)
+}
+
+func (cfg leaderConfig) withDefaults() leaderConfig {
 	if cfg.leaseName == "" {
 		cfg.leaseName = defaultLeaderLeaseName
 	}
@@ -75,10 +87,6 @@ func newHolderID() string {
 func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	s.served.leading(true)
 	defer s.served.leading(false)
-	if s.bgWorkers != nil {
-		s.bgWorkers(ctx)
-		return
-	}
 	var wg sync.WaitGroup
 	wg.Add(8)
 	go func() {
@@ -116,12 +124,14 @@ func (s *Server) runBackgroundWorkers(ctx context.Context) {
 	wg.Wait()
 }
 
-func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx context.Context) {
-	if s.leases == nil {
-		s.runBackgroundWorkers(ctx)
+// run stops the work when ctx ends, and gives up the lease unless drainCtx ends
+// before the work does.
+func (l leadership) run(ctx context.Context, drainCtx context.Context) {
+	if l.leases == nil {
+		l.work(ctx)
 		return
 	}
-	cfg := s.effectiveLeaderConfig()
+	cfg := l.config.withDefaults()
 
 	var (
 		leading         bool
@@ -135,7 +145,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 		wDone := make(chan struct{})
 		go func() {
 			defer close(wDone)
-			s.runBackgroundWorkers(wCtx)
+			l.work(wCtx)
 		}()
 		leading = true
 		workerCancel = wCancel
@@ -176,14 +186,14 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 		if ctx.Err() != nil {
 			break
 		}
-		attemptStart := s.now().UTC()
+		attemptStart := l.now().UTC()
 		rpcTimeout := cfg.rpcTimeout
 		if leading {
 			stepDownAt := leaseValidUntil.Add(-cfg.safetyMargin)
 			remaining := stepDownAt.Sub(attemptStart)
 			if remaining <= 0 {
-				if s.log != nil {
-					fmt.Fprintf(s.log, "jidoka: leader lease %q reached safety margin without renewal, stepping down\n", cfg.leaseName)
+				if l.log != nil {
+					fmt.Fprintf(l.log, "jidoka: leader lease %q reached safety margin without renewal, stepping down\n", cfg.leaseName)
 				}
 				stopWorkers(0, nil)
 				continue
@@ -193,7 +203,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 			}
 		}
 		rpcCtx, rpcCancel := context.WithTimeout(ctx, rpcTimeout)
-		acquired, err := s.leases.AcquireOrRenew(rpcCtx, cfg.leaseName, cfg.holderID, cfg.ttl)
+		acquired, err := l.leases.AcquireOrRenew(rpcCtx, cfg.leaseName, cfg.holderID, cfg.ttl)
 		rpcCancel()
 
 		if ctx.Err() != nil {
@@ -205,31 +215,31 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 		case err == nil && acquired:
 			leaseValidUntil = attemptStart.Add(cfg.ttl)
 			if !leading {
-				if s.log != nil {
-					fmt.Fprintf(s.log, "jidoka: acquired leader lease %q (%s)\n", cfg.leaseName, cfg.holderID)
+				if l.log != nil {
+					fmt.Fprintf(l.log, "jidoka: acquired leader lease %q (%s)\n", cfg.leaseName, cfg.holderID)
 				}
 				startWorkers()
 			}
 			nextWait = cfg.renewInterval
 		case err == nil && !acquired:
 			if leading {
-				if s.log != nil {
-					fmt.Fprintf(s.log, "jidoka: lost leader lease %q (%s), stepping down\n", cfg.leaseName, cfg.holderID)
+				if l.log != nil {
+					fmt.Fprintf(l.log, "jidoka: lost leader lease %q (%s), stepping down\n", cfg.leaseName, cfg.holderID)
 				}
 				stopWorkers(0, nil)
 			}
 			nextWait = cfg.acquireInterval
 		default:
-			if s.log != nil {
-				fmt.Fprintf(s.log, "jidoka: leader lease %q check failed: %v\n", cfg.leaseName, err)
+			if l.log != nil {
+				fmt.Fprintf(l.log, "jidoka: leader lease %q check failed: %v\n", cfg.leaseName, err)
 			}
 			nextWait = cfg.acquireInterval
 			if leading {
 				stepDownAt := leaseValidUntil.Add(-cfg.safetyMargin)
-				now := s.now().UTC()
+				now := l.now().UTC()
 				if !now.Before(stepDownAt) {
-					if s.log != nil {
-						fmt.Fprintf(s.log, "jidoka: leader lease %q nearing expiry after DB errors, stepping down\n", cfg.leaseName)
+					if l.log != nil {
+						fmt.Fprintf(l.log, "jidoka: leader lease %q nearing expiry after DB errors, stepping down\n", cfg.leaseName)
 					}
 					stopWorkers(0, nil)
 				} else if remaining := stepDownAt.Sub(now); remaining < nextWait {
@@ -240,7 +250,7 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 
 		if leading {
 			stepDownAt := leaseValidUntil.Add(-cfg.safetyMargin)
-			if remaining := stepDownAt.Sub(s.now().UTC()); remaining < nextWait {
+			if remaining := stepDownAt.Sub(l.now().UTC()); remaining < nextWait {
 				nextWait = max(remaining, time.Millisecond)
 			}
 		}
@@ -256,12 +266,12 @@ func (s *Server) runLeaderSupervisorWithDrain(ctx context.Context, drainCtx cont
 	if leading {
 		if stopWorkers(cfg.drainTimeout, drainCtx) {
 			relCtx, relCancel := context.WithTimeout(context.Background(), cfg.releaseTimeout)
-			if err := s.leases.Release(relCtx, cfg.leaseName, cfg.holderID); err != nil && s.log != nil {
-				fmt.Fprintf(s.log, "jidoka: release leader lease %q failed: %v\n", cfg.leaseName, err)
+			if err := l.leases.Release(relCtx, cfg.leaseName, cfg.holderID); err != nil && l.log != nil {
+				fmt.Fprintf(l.log, "jidoka: release leader lease %q failed: %v\n", cfg.leaseName, err)
 			}
 			relCancel()
-		} else if s.log != nil {
-			fmt.Fprintf(s.log, "jidoka: background workers did not exit before shutdown deadline; skipping lease release\n")
+		} else if l.log != nil {
+			fmt.Fprintf(l.log, "jidoka: background workers did not exit before shutdown deadline; skipping lease release\n")
 		}
 	}
 }
