@@ -49,6 +49,8 @@ type acpAdapter struct {
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
 		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
+		// These settings also leave out the workspace's CLAUDE.md, so the rules of the factory tell each
+		// agent to follow it.
 		claudeOptions:    map[string]any{"settingSources": []string{"user"}, "disallowedTools": claudeDisallowed},
 		advisorSince:     "v0.97.0",
 		env:              claudeEnv,

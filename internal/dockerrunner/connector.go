@@ -443,6 +443,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	}
 	defer runner.RemoveAll(root)
 	warm := c.startWarm(ctx, request, credentials, root)
+	// The build took part of the hour that a GitHub App token lasts.
 	if warm.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
 		_ = credentials.Refresh(ctx, func(ctx context.Context) (runnerv1.RefreshedToken, error) { return c.RefreshToken(ctx, request.RunID) })
 	}

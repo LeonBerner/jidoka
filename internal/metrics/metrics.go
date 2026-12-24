@@ -30,6 +30,8 @@ type Histogram interface {
 	Observe(value float64, labels ...string)
 }
 
+// Set replaces every value, and Clear ends the report, so a process that lost the lease reports no
+// stale figure.
 type Gauge interface {
 	Set(values ...Value)
 	Clear()

@@ -12,6 +12,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/cli"
 )
 
+// The release, the Dockerfiles and CI set version with -ldflags "-X main.version=...", which does
+// nothing for a constant or for another name.
 var version = "dev"
 
 func main() {
@@ -44,6 +46,8 @@ func run() int {
 	return cli.Execute(ctx, os.Args[1:], os.Stdin, stdout, stderr, version)
 }
 
+// On a pipe or socket, a blocking write to a reader that stopped can never end, and an interrupt
+// cannot end it either.
 func interruptibleOutput(file *os.File) (*os.File, func(), error) {
 	info, err := file.Stat()
 	if err != nil {
