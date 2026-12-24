@@ -59,3 +59,11 @@ func TestMain(m *testing.M) {
 }
 
 const jidokaBinEnv = "JIDOKA_E2E_BIN"
+
+func TestGoSeesTheCodeOfTheBinary(t *testing.T) {
+	for _, folder := range []string{"../../cmd/jidoka", "../cli", "../updater"} {
+		if _, err := os.ReadDir(folder); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
