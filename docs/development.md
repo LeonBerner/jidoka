@@ -289,8 +289,14 @@ It runs these parts in order:
 - It tests the checks of the public site, then builds the site and checks it.
 - It checks the format of the Go code, and prints the [writing](writing.md#the-check) warnings.
 - It checks and vets the Go code, and runs staticcheck on it.
-- It runs the Go tests with the race detector.
+- It runs the Go tests, without the race detector.
 - It builds all Go packages.
+
+Go reuses the result of each package that did not change. So after a full run, a second `just check`
+runs only the tests that your change reaches. A package with a failed test runs again each time.
+
+The Linux tests of CI run the same tests with the race detector. If you change code that starts
+goroutines, run `just test` too.
 
 ### CI checks
 

@@ -4,11 +4,14 @@ The fakegh module is a fake `gh` command for tests.
 
 ## Owns
 
-- `internal/fakegh`: `Install`, which writes a shell script named `gh` first on `PATH`.
+- `internal/fakegh`: `Install`, which puts a link to the shell script `gh.sh` first on `PATH`, as `gh`.
 - The setters that shape what the script answers and the failures that it returns.
 
 ## Invariants
 
+- **One script.** Every test links to the same `gh.sh`. macOS checks each new program for about
+  150 ms before the program first starts, so a script for each test made the tests slow. The script
+  finds the state of its test beside the link, in `state`.
 - **State in files.** The fake keeps GitHub's state in files in a temporary folder, not in
   memory. The control plane and the agent processes of one test can then share one fake.
 - **Answers.** The fake answers in the shape of the real `gh`, for each command that

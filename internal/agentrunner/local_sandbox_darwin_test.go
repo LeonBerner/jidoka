@@ -7,8 +7,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -48,7 +50,24 @@ func (s sandboxedRunner) recordedStderr(t *testing.T, runID string) string {
 	return recorded.String()
 }
 
+func requireLogStream(t *testing.T) {
+	t.Helper()
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := current.GroupIds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const admin = "80"
+	if !slices.Contains(groups, admin) {
+		t.Skip("macOS streams its log only to an admin, and this account is not one")
+	}
+}
+
 func TestSandboxedStepThatFailsRecordsWhatTheSandboxDenied(t *testing.T) {
+	requireLogStream(t)
 	s := newSandboxedRunner(t, config.Sandbox{}, "")
 	secret := filepath.Join(s.home, ".ssh", "id_ed25519")
 	request := sandboxedRequest("cat " + quote(secret) + " || exit 1")
