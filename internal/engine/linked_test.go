@@ -147,7 +147,7 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 	if err != nil {
 		t.Fatal(err)
 	}
-	engine.AdvanceJobs(t, s.eng, parent.ID)
+	advance(t, s.eng, parent.ID)
 	request, err := s.eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || request == nil {
 		t.Fatalf("assign = %+v, %v", request, err)
@@ -167,7 +167,7 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 		if _, err := s.store.ApproveGate(ctx, parent.ID, "alice", "go", "start-work", ""); err != nil {
 			t.Fatal(err)
 		}
-		engine.AdvanceJobs(t, s.eng, parent.ID)
+		advance(t, s.eng, parent.ID)
 		if request, err = s.eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}}); err != nil || request == nil || request.ResumeFromStep != "start-work" {
 			t.Fatalf("resumed run = %+v, %v", request, err)
 		}

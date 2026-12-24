@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"bytes"
@@ -10,21 +10,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/insights"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Job) {
+func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, jobstore.Job) {
 	t.Helper()
 	if request != nil && request.Head == "" {
 		named := *request
@@ -34,7 +34,7 @@ func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*Engine, 
 	return handedOverOn(t, newMergingEngine(t), autoMerge, request)
 }
 
-func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Ship) (*Engine, *forgetest.Pull, jobstore.Job) {
+func handedOverOn(t *testing.T, e *engine.Engine, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, jobstore.Job) {
 	t.Helper()
 	e.AutoMerges = autoMerging(autoMerge)
 	withPR(e)
@@ -58,7 +58,7 @@ func handedOverOn(t *testing.T, e *Engine, autoMerge bool, request *runnerv1.Shi
 	return e, pull, job
 }
 
-func handOver(t *testing.T, e *Engine, run *runnerv1.RunRequest, completion runnerv1.Completion) *runnerv1.RunRequest {
+func handOver(t *testing.T, e *engine.Engine, run *runnerv1.RunRequest, completion runnerv1.Completion) *runnerv1.RunRequest {
 	t.Helper()
 	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 	gate := assignRun(t, e)
@@ -69,7 +69,7 @@ func handOver(t *testing.T, e *Engine, run *runnerv1.RunRequest, completion runn
 	return gate
 }
 
-func checkPRs(t *testing.T, e *Engine) {
+func checkPRs(t *testing.T, e *engine.Engine) {
 	t.Helper()
 	live, err := e.Store.LiveJobs(t.Context())
 	if err != nil {
@@ -173,7 +173,7 @@ func TestTurningAutoMergeOffStopsAnInFlightPullRequestFromMerging(t *testing.T) 
 	}
 }
 
-func enginePipelineSteps(t *testing.T, steps ...runnerv1.Step) *Engine {
+func enginePipelineSteps(t *testing.T, steps ...runnerv1.Step) *engine.Engine {
 	t.Helper()
 	e := newEngine(t)
 	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: steps}}}
@@ -247,12 +247,12 @@ func TestRunningAJobAgainEndsTheWaitForItsChecks(t *testing.T) {
 }
 
 func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
-	for name, stop := range map[string]func(*Engine, string) error{
-		"cancelled": func(e *Engine, id string) error {
+	for name, stop := range map[string]func(*engine.Engine, string) error{
+		"cancelled": func(e *engine.Engine, id string) error {
 			_, err := e.Store.Cancel(context.Background(), id, "alice")
 			return err
 		},
-		"run again": func(e *Engine, id string) error {
+		"run again": func(e *engine.Engine, id string) error {
 			_, err := e.Store.Rerun(context.Background(), id, "alice", "")
 			return err
 		},
@@ -293,13 +293,13 @@ func TestAJobStoppedWhileChecksAreFetchedIsNotMergedOrUpdated(t *testing.T) {
 	cases := []struct {
 		name      string
 		mergeStat forge.MergeState
-		stop      func(*Engine, string) error
+		stop      func(*engine.Engine, string) error
 		wantState jobs.State
 	}{
 		{
 			name:      "cancelled before merge",
 			mergeStat: forge.MergeReady,
-			stop: func(e *Engine, id string) error {
+			stop: func(e *engine.Engine, id string) error {
 				_, err := e.Store.Cancel(context.Background(), id, "alice")
 				return err
 			},
@@ -308,7 +308,7 @@ func TestAJobStoppedWhileChecksAreFetchedIsNotMergedOrUpdated(t *testing.T) {
 		{
 			name:      "rerun before merge",
 			mergeStat: forge.MergeReady,
-			stop: func(e *Engine, id string) error {
+			stop: func(e *engine.Engine, id string) error {
 				_, err := e.Store.Rerun(context.Background(), id, "alice", "")
 				return err
 			},
@@ -317,7 +317,7 @@ func TestAJobStoppedWhileChecksAreFetchedIsNotMergedOrUpdated(t *testing.T) {
 		{
 			name:      "cancelled before update branch",
 			mergeStat: forge.MergeBehind,
-			stop: func(e *Engine, id string) error {
+			stop: func(e *engine.Engine, id string) error {
 				_, err := e.Store.Cancel(context.Background(), id, "alice")
 				return err
 			},
@@ -700,8 +700,8 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 	github := forgetest.New()
 	github.SetPull("owner/repo", pull)
-	makeEngine := func(store *jobstore.Store, runs *runstore.Store) *Engine {
-		e := New(Options{
+	makeEngine := func(store *jobstore.Store, runs *runstore.Store) *engine.Engine {
+		e := engine.New(engine.Options{
 			Store:          store,
 			Runs:           runs,
 			Factory:        &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}},

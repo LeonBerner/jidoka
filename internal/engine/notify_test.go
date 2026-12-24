@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"bytes"
@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
@@ -29,7 +29,7 @@ type recordedPost struct {
 	ContentType string
 	Key         string
 	Raw         string
-	Payload     Notification
+	Payload     engine.Notification
 	Fields      map[string]any
 }
 
@@ -52,7 +52,7 @@ func newWebhookSpy(t *testing.T, status int) *webhookSpy {
 	spy := &webhookSpy{status: status}
 	spy.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		var payload Notification
+		var payload engine.Notification
 		var fields map[string]any
 		_ = json.Unmarshal(body, &payload)
 		_ = json.Unmarshal(body, &fields)
@@ -83,19 +83,19 @@ func (s *webhookSpy) snapshot() []recordedPost {
 	return out
 }
 
-func deliver(t *testing.T, e *Engine) {
+func deliver(t *testing.T, e *engine.Engine) {
 	t.Helper()
 	deliverOn(t, e, t.Context())
 }
 
-func deliverOn(t *testing.T, e *Engine, ctx context.Context) {
+func deliverOn(t *testing.T, e *engine.Engine, ctx context.Context) {
 	t.Helper()
 	if err := e.Deliver(ctx); err != nil && ctx.Err() == nil {
 		t.Fatal(err)
 	}
 }
 
-func notices(t *testing.T, e *Engine, jobID string) []jobstore.Notice {
+func notices(t *testing.T, e *engine.Engine, jobID string) []jobstore.Notice {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
@@ -115,7 +115,7 @@ func notices(t *testing.T, e *Engine, jobID string) []jobstore.Notice {
 	return notices
 }
 
-func newPrivateJob(t *testing.T, e *Engine, title string) jobstore.Job {
+func newPrivateJob(t *testing.T, e *engine.Engine, title string) jobstore.Job {
 	t.Helper()
 	return newJob(t, e, jobstore.NewJob{Title: title, Body: "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()"})
 }
@@ -486,7 +486,7 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 		if posts := spy.snapshot(); len(posts) != 1 {
 			t.Fatalf("posts = %d before the retry is due, want 1", len(posts))
 		}
-		clock = clock.Add(retryAfter(1))
+		clock = clock.Add(time.Second)
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 2 || posts[0].Key != posts[1].Key || posts[0].Key != row.Key {
 			t.Fatalf("posts = %+v, want the same Idempotency-Key %q twice", posts, row.Key)
@@ -569,7 +569,7 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 	})
 }
 
-func webhookRow(t *testing.T, e *Engine, jobID string) jobstore.Delivery {
+func webhookRow(t *testing.T, e *engine.Engine, jobID string) jobstore.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {

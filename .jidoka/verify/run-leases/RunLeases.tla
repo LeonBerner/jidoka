@@ -197,7 +197,7 @@ LeaseRunsOut(r) ==
     /\ UNCHANGED <<status, runner, cancelAsked, listed, job,
                    handedTo, turnStart, swept, strayHeard>>
 
-(* The leader's sweep (Engine.expireLeases) lists the running runs whose   *)
+(* The leader's sweep (Engine.ExpireLeases) lists the running runs whose   *)
 (* lease ran out (runstore.Expired) outside any transaction, then handles  *)
 (* each one in a transaction of its own before it lists again.             *)
 SweepLists ==

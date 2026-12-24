@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -49,7 +50,7 @@ func (r *recordingExporter) spans() []traces.Span {
 	return all
 }
 
-func tracingEngine(t *testing.T) (*Engine, *recordingExporter) {
+func tracingEngine(t *testing.T) (*engine.Engine, *recordingExporter) {
 	t.Helper()
 	e := newEngine(t)
 	e.Store.SetTracing(true)
@@ -58,7 +59,7 @@ func tracingEngine(t *testing.T) (*Engine, *recordingExporter) {
 	return e, exporter
 }
 
-func traceRows(t *testing.T, e *Engine, jobID string) []jobstore.Delivery {
+func traceRows(t *testing.T, e *engine.Engine, jobID string) []jobstore.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
@@ -297,7 +298,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	exporter := &recordingExporter{}
-	e := New(Options{
+	e := engine.New(engine.Options{
 		Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Traces: exporter,
 		Factory:    &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}},
 		RunTimeout: time.Hour, Handle: "jidoka-bot",

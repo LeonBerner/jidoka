@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -77,17 +78,16 @@ func (o observed) Observe(value float64, labels ...string) {
 	o.r.observed[key] = append(o.r.observed[key], value)
 }
 
-func measuredEngine(t *testing.T) (*Engine, *recorded) {
+func measuredEngine(t *testing.T) (*engine.Engine, *recorded) {
 	t.Helper()
 	return measuredAs(newEngine(t))
 }
 
-// measuredAs is e after a restart that measures its work.
-func measuredAs(e *Engine) (*Engine, *recorded) {
+func measuredAs(e *engine.Engine) (*engine.Engine, *recorded) {
 	meter := &recorded{counts: map[string]int{}, observed: map[string][]float64{}}
 	options := e.Options
 	options.Metrics = meter
-	return New(options), meter
+	return engine.New(options), meter
 }
 
 func (r *recorded) wantCounts(t *testing.T, want map[string]int) {
@@ -152,7 +152,7 @@ func TestARunThatFailsAStepAndIsRetriedIsCountedOnceForEachReport(t *testing.T) 
 func TestALostRunIsCountedAsARetryOfItsJob(t *testing.T) {
 	e, meter := measuredEngine(t)
 	now := time.Now()
-	e.Clock = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-engine.LeaseDuration - time.Minute) }
 	newJob(t, e, jobstore.NewJob{})
 	assignRun(t, e)
 	e.Clock = time.Now
@@ -229,7 +229,7 @@ func TestAClaimRecordsHowLongItsRunWaited(t *testing.T) {
 func TestALostRunIsCountedByTheProcessThatEndsIt(t *testing.T) {
 	e, meter := measuredEngine(t)
 	now := time.Now()
-	e.Clock = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-engine.LeaseDuration - time.Minute) }
 	newJob(t, e, jobstore.NewJob{})
 	assignRun(t, e)
 	e.Clock = time.Now
@@ -255,7 +255,7 @@ func TestEachOutboxAttemptIsCountedByItsKindAndHowItEnded(t *testing.T) {
 		return failure
 	}
 	deliver(t, e)
-	now = now.Add(retryAfter(1))
+	now = now.Add(time.Second)
 	deliver(t, e)
 	for key, want := range map[string]int{
 		"jidoka_outbox_attempts_total{message,failed}":    1,

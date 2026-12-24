@@ -1,9 +1,10 @@
-package engine
+package engine_test
 
 import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -17,7 +18,7 @@ func planningPipeline() factory.Pipeline {
 	}}
 }
 
-func runsOf(t *testing.T, e *Engine) map[string]*runnerv1.RunRequest {
+func runsOf(t *testing.T, e *engine.Engine) map[string]*runnerv1.RunRequest {
 	t.Helper()
 	queueRuns(t, e)
 	sent := map[string]*runnerv1.RunRequest{}

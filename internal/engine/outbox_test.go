@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"bytes"
@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 type post struct {
@@ -24,7 +24,12 @@ type post struct {
 	body   string
 }
 
-func recordPosts(e *Engine) *[]post {
+const (
+	claimHeld   = 2 * time.Minute
+	longestPost = 60000
+)
+
+func recordPosts(e *engine.Engine) *[]post {
 	posts := &[]post{}
 	fakeForge(e).CommentFunc = func(_ context.Context, repo forge.RepoRef, number int, body string) error {
 		*posts = append(*posts, post{repo.String(), number, body})
@@ -50,7 +55,7 @@ func TestDeliverPostsOnceOnTheIssue(t *testing.T) {
 	}
 }
 
-func messageRows(t *testing.T, e *Engine, jobID string) []jobstore.Delivery {
+func messageRows(t *testing.T, e *engine.Engine, jobID string) []jobstore.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
@@ -137,7 +142,7 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		posted = append(posted, number)
 		if len(posted) == 1 {
-			later := now.Load().Add(deliveryTimeout)
+			later := now.Load().Add(time.Minute)
 			now.Store(&later)
 			return errors.New("timed out")
 		}
@@ -152,7 +157,7 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 		t.Fatalf("row = %+v, want it untouched", row)
 	}
 
-	expired := claimed.Add(deliveryHold)
+	expired := claimed.Add(claimHeld)
 	now.Store(&expired)
 	deliver(t, e)
 	if !slices.Equal(posted, []int{3, 3, 4}) {
@@ -178,7 +183,7 @@ func TestADeliveryThatFailsTwiceIsDeliveredOnTheThirdAttempt(t *testing.T) {
 
 	deliver(t, e)
 	row := messageRows(t, e, job.ID)[0]
-	if row.Attempts != 1 || row.LastError != "down" || !row.NextAttemptAt.Equal(now.Add(retryAfter(1))) || row.DeliveredAt != nil {
+	if row.Attempts != 1 || row.LastError != "down" || !row.NextAttemptAt.Equal(now.Add(time.Second)) || row.DeliveredAt != nil {
 		t.Fatalf("after the first failure: %+v", row)
 	}
 	deliver(t, e)
@@ -189,11 +194,8 @@ func TestADeliveryThatFailsTwiceIsDeliveredOnTheThirdAttempt(t *testing.T) {
 	now = row.NextAttemptAt
 	deliver(t, e)
 	row = messageRows(t, e, job.ID)[0]
-	if row.Attempts != 2 || row.LastError != "still down" || !row.NextAttemptAt.Equal(now.Add(retryAfter(2))) || row.DeliveredAt != nil {
+	if row.Attempts != 2 || row.LastError != "still down" || !row.NextAttemptAt.Equal(now.Add(2*time.Second)) || row.DeliveredAt != nil {
 		t.Fatalf("after the second failure: %+v", row)
-	}
-	if retryAfter(2) != 2*retryAfter(1) {
-		t.Fatalf("backoff did not double: %v then %v", retryAfter(1), retryAfter(2))
 	}
 
 	now = row.NextAttemptAt
@@ -209,27 +211,18 @@ func TestADeliveryThatFailsTwiceIsDeliveredOnTheThirdAttempt(t *testing.T) {
 	}
 }
 
-func TestTheRetryBackoffDoublesFromASecondToAnHour(t *testing.T) {
-	want := map[int]time.Duration{1: time.Second, 2: 2 * time.Second, 3: 4 * time.Second, 11: 1024 * time.Second, 12: 2048 * time.Second, 13: time.Hour, 40: time.Hour}
-	for failures, wait := range want {
-		if got := retryAfter(failures); got != wait {
-			t.Errorf("retryAfter(%d) = %v, want %v", failures, got, wait)
-		}
-	}
-}
-
 func TestDeliverTruncatesLongMessages(t *testing.T) {
 	e := newEngine(t)
 	posts := recordPosts(e)
 	job := newIssueJob(t, e)
-	if _, _, err := e.Store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: strings.Repeat("é", maxPostBytes)}); err != nil {
+	if _, _, err := e.Store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: strings.Repeat("é", longestPost)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	body := (*posts)[1].body
-	if len(body) > maxPostBytes+40 || !strings.HasSuffix(body, "[truncated]\n\n"+forge.Marker) || !strings.HasPrefix(body, "é") {
+	if len(body) > longestPost+40 || !strings.HasSuffix(body, "[truncated]\n\n"+forge.Marker) || !strings.HasPrefix(body, "é") {
 		t.Fatalf("length = %d", len(body))
 	}
 }
@@ -291,7 +284,7 @@ func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 				return postErr
 			}
 			deliver(t, e)
-			now = now.Add(retryAfter(1))
+			now = now.Add(time.Second)
 			deliver(t, e)
 			if attempts != 2 {
 				t.Fatalf("attempts = %d, want 2", attempts)

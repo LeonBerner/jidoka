@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -17,14 +18,14 @@ func stepsRunner(labels ...string) runnerv1.Hello {
 	return runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: labels, Kind: "local", Slots: 1}
 }
 
-func sayHello(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
+func sayHello(t *testing.T, e *engine.Engine, runner string, hello runnerv1.Hello) {
 	t.Helper()
 	if err := e.Fleet.RecordRunner(t.Context(), runner, hello); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func occupy(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
+func occupy(t *testing.T, e *engine.Engine, runner string, hello runnerv1.Hello) {
 	t.Helper()
 	sayHello(t, e, runner, hello)
 	held := newJob(t, e, jobstore.NewJob{Source: "held by " + runner})
@@ -34,14 +35,14 @@ func occupy(t *testing.T, e *Engine, runner string, hello runnerv1.Hello) {
 	}
 }
 
-func waitingJob(t *testing.T, e *Engine) string {
+func waitingJob(t *testing.T, e *engine.Engine) string {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{Source: "waiting"})
 	advance(t, e, job.ID)
 	return job.ID
 }
 
-func askFree(t *testing.T, e *Engine, jobID string) bool {
+func askFree(t *testing.T, e *engine.Engine, jobID string) bool {
 	t.Helper()
 	_, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
 	if err != nil {
@@ -79,34 +80,34 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 	start := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 	for _, test := range []struct {
 		name  string
-		queue func(t *testing.T, e *Engine) string
-		want  []WaitReason
+		queue func(t *testing.T, e *engine.Engine) string
+		want  []engine.WaitReason
 	}{
-		{"nothing holds it back", func(t *testing.T, e *Engine) string {
+		{"nothing holds it back", func(t *testing.T, e *engine.Engine) string {
 			sayHello(t, e, "runner-1", stepsRunner())
 			return waitingJob(t, e)
 		}, nil},
-		{"no runner is online", func(t *testing.T, e *Engine) string {
+		{"no runner is online", func(t *testing.T, e *engine.Engine) string {
 			return waitingJob(t, e)
-		}, []WaitReason{NoRunnerOnline{}}},
-		{"no runner has its label", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.NoRunnerOnline{}}},
+		{"no runner has its label", func(t *testing.T, e *engine.Engine) string {
 			e.Factory.Pipelines["default"] = waitsForAGPU(0)
 			sayHello(t, e, "runner-1", stepsRunner("arm64"))
 			return waitingJob(t, e)
-		}, []WaitReason{RunnerLacks{fleet.Needs{Labels: []string{"gpu"}}}}},
-		{"no runner has its harness", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Labels: []string{"gpu"}}}}},
+		{"no runner has its harness", func(t *testing.T, e *engine.Engine) string {
 			e.Factory.Pipelines["default"].Steps[1].Run = "jidoka agent implement"
 			hello := stepsRunner()
 			hello.Harnesses, hello.Probed = append(hello.Harnesses, "claude"), true
 			sayHello(t, e, "runner-1", hello)
 			return waitingJob(t, e)
-		}, []WaitReason{RunnerLacks{fleet.Needs{Harnesses: []string{"codex"}}}}},
-		{"a runner that did not look up its harnesses may have it", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Harnesses: []string{"codex"}}}}},
+		{"a runner that did not look up its harnesses may have it", func(t *testing.T, e *engine.Engine) string {
 			e.Factory.Pipelines["default"].Steps[1].Run = "jidoka agent implement"
 			sayHello(t, e, "runner-1", stepsRunner())
 			return waitingJob(t, e)
 		}, nil},
-		{"no runner gives its isolation", func(t *testing.T, e *Engine) string {
+		{"no runner gives its isolation", func(t *testing.T, e *engine.Engine) string {
 			pipeline := e.Factory.Pipelines["default"]
 			pipeline.Isolation = runnerv1.IsolationGVisor
 			e.Factory.Pipelines["default"] = pipeline
@@ -114,8 +115,8 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			hello.Isolation = runnerv1.IsolationContainer
 			sayHello(t, e, "runner-1", hello)
 			return waitingJob(t, e)
-		}, []WaitReason{RunnerLacks{fleet.Needs{Isolation: runnerv1.IsolationGVisor}}}},
-		{"a merge gate run needs only the harnesses of its own steps", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Isolation: runnerv1.IsolationGVisor}}}},
+		{"a merge gate run needs only the harnesses of its own steps", func(t *testing.T, e *engine.Engine) string {
 			pipeline := mergingPipeline()
 			pipeline.Steps[1].Run = "jidoka agent implement"
 			e.Factory.Pipelines["default"] = pipeline
@@ -131,45 +132,45 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			sayHello(t, e, "runner-1", hello)
 			return job.ID
 		}, nil},
-		{"a run claimed only to fail needs nothing", func(t *testing.T, e *Engine) string {
+		{"a run claimed only to fail needs nothing", func(t *testing.T, e *engine.Engine) string {
 			e.Factory.Pipelines["default"] = waitsForAGPU(0)
 			sayHello(t, e, "runner-1", stepsRunner())
 			job := waitingJob(t, e)
 			delete(e.Factory.Pipelines, "default")
 			return job
 		}, nil},
-		{"every runner that could take it is busy", func(t *testing.T, e *Engine) string {
+		{"every runner that could take it is busy", func(t *testing.T, e *engine.Engine) string {
 			e.Factory.Pipelines["default"] = waitsForAGPU(0)
 			occupy(t, e, "runner-1", stepsRunner("gpu"))
 			sayHello(t, e, "runner-2", stepsRunner("arm64"))
 			return waitingJob(t, e)
-		}, []WaitReason{RunnersBusy{Runners: []string{"runner-1"}}}},
-		{"its project is at its cap", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.RunnersBusy{Runners: []string{"runner-1"}}}},
+		{"its project is at its cap", func(t *testing.T, e *engine.Engine) string {
 			capAt(e, 1)
 			hello := stepsRunner()
 			hello.Slots = 2
 			occupy(t, e, "runner-1", hello)
 			return waitingJob(t, e)
-		}, []WaitReason{ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}}},
-		{"its project is at its cap and every runner is busy", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}}},
+		{"its project is at its cap and every runner is busy", func(t *testing.T, e *engine.Engine) string {
 			capAt(e, 1)
 			occupy(t, e, "runner-1", stepsRunner())
 			return waitingJob(t, e)
-		}, []WaitReason{ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}, RunnersBusy{Runners: []string{"runner-1"}}}},
-		{"it waits out the backoff of its retry", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}, engine.RunnersBusy{Runners: []string{"runner-1"}}}},
+		{"it waits out the backoff of its retry", func(t *testing.T, e *engine.Engine) string {
 			e.Factory.Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
 			job := newJob(t, e, jobstore.NewJob{Source: "retried"})
 			failRun(t, e, assignRun(t, e))
 			sayHello(t, e, "runner-1", stepsRunner())
 			return job.ID
-		}, []WaitReason{RetryBackoff{At: start.Add(time.Minute)}}},
-		{"its eval candidate cannot be read for a moment", func(t *testing.T, e *Engine) string {
+		}, []engine.WaitReason{engine.RetryBackoff{At: start.Add(time.Minute)}}},
+		{"its eval candidate cannot be read for a moment", func(t *testing.T, e *engine.Engine) string {
 			candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			job := newEvalJob(t, e, candidate.Snapshot)
-			advance(t, New(e.Options), job.ID)
+			advance(t, engine.New(e.Options), job.ID)
 			unreachable := databasetest.OpenSQLite(t)
 			if err := unreachable.Close(); err != nil {
 				t.Fatal(err)
@@ -177,7 +178,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			e.Snapshots = factory.NewStore(unreachable, e.Store)
 			sayHello(t, e, "runner-1", stepsRunner())
 			return job.ID
-		}, []WaitReason{CandidateUnread{}}},
+		}, []engine.WaitReason{engine.CandidateUnread{}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)

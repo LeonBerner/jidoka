@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"errors"
@@ -10,6 +10,7 @@ import (
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -29,7 +30,7 @@ func withQueueTimeout(pipeline factory.Pipeline, timeout time.Duration) factory.
 	return pipeline
 }
 
-func clockAt(e *Engine, now *time.Time) {
+func clockAt(e *engine.Engine, now *time.Time) {
 	clock := func() time.Time { return *now }
 	e.Clock = clock
 	e.Store.SetClock(clock)
@@ -37,7 +38,7 @@ func clockAt(e *Engine, now *time.Time) {
 	e.Fleet.SetClock(clock)
 }
 
-func queuedRun(t *testing.T, e *Engine, jobID string) runstore.Run {
+func queuedRun(t *testing.T, e *engine.Engine, jobID string) runstore.Run {
 	t.Helper()
 	run, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
 	if err != nil || !queued {
@@ -46,7 +47,7 @@ func queuedRun(t *testing.T, e *Engine, jobID string) runstore.Run {
 	return run
 }
 
-func onlyRun(t *testing.T, e *Engine, jobID string) runstore.Run {
+func onlyRun(t *testing.T, e *engine.Engine, jobID string) runstore.Run {
 	t.Helper()
 	history, err := e.Runs.ForJob(t.Context(), jobID)
 	if err != nil || len(history) != 1 {
@@ -193,21 +194,21 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 	for _, test := range []struct {
 		name  string
-		queue func(t *testing.T, e *Engine, now *time.Time) string
+		queue func(t *testing.T, e *engine.Engine, now *time.Time) string
 	}{
-		{"a first run", func(t *testing.T, e *Engine, _ *time.Time) string {
+		{"a first run", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
 			job := newJob(t, e, jobstore.NewJob{})
 			advance(t, e, job.ID)
 			return job.ID
 		}},
-		{"a retry after a lost runner", func(t *testing.T, e *Engine, now *time.Time) string {
+		{"a retry after a lost runner", func(t *testing.T, e *engine.Engine, now *time.Time) string {
 			job := newJob(t, e, jobstore.NewJob{})
 			loseRunner(t, e, assignRun(t, e))
 			*now = jobOf(t, e, job.ID).RetryAt.Add(time.Second)
 			advance(t, e, job.ID)
 			return job.ID
 		}},
-		{"a rerun", func(t *testing.T, e *Engine, _ *time.Time) string {
+		{"a rerun", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
 			job := newJob(t, e, jobstore.NewJob{})
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 			if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
@@ -216,7 +217,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 			advance(t, e, job.ID)
 			return job.ID
 		}},
-		{"a resumed run", func(t *testing.T, e *Engine, _ *time.Time) string {
+		{"a resumed run", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
 			job := newJob(t, e, jobstore.NewJob{})
 			failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "abc123", BaseRef: "origin/main"}}
 			complete(t, e, assignRun(t, e).RunID, failed)
@@ -229,7 +230,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 			}
 			return job.ID
 		}},
-		{"a merge gate run", func(t *testing.T, e *Engine, _ *time.Time) string {
+		{"a merge gate run", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
 			e.Factory.Pipelines["default"] = withQueueTimeout(mergingPipeline(), 30*time.Minute)
 			judgedPull(e)
 			job := newJob(t, e, jobstore.NewJob{})

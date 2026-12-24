@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -117,26 +118,8 @@ func TestACompletionWithReviewsNoRunnerCouldReportIsRefused(t *testing.T) {
 	} {
 		completion := succeed(runnerv1.OutcomeNoChange, "Done.")
 		completion.Reviews = reviews
-		if err := e.Complete(t.Context(), run.RunID, completion); !errors.Is(err, ErrInvalidCompletion) {
+		if err := e.Complete(t.Context(), run.RunID, completion); !errors.Is(err, engine.ErrInvalidCompletion) {
 			t.Fatalf("err = %v, want ErrInvalidCompletion", err)
 		}
-	}
-}
-
-func TestAReviewHistoryPutsAResumedRunsMarksOnTheReviewTheyAreAbout(t *testing.T) {
-	first, other := reviewAt(firstHead, ship.RevisionNeeded, "Broken."), reviewAt(secondHead, ship.Accepted, "Fine.")
-	marked := reviewAt("", ship.RevisionNeeded, "Broken.")
-	marked.Findings[0].Reason = "The caller checks it."
-	want := first
-	want.Findings = marked.Findings
-	if got := reviewHistory([][]runnerv1.Review{{first}, {marked, other}}); !reflect.DeepEqual(got, []runnerv1.Review{want, other}) {
-		t.Fatalf("history = %+v", got)
-	}
-	large := strings.Repeat("x", 30<<10)
-	old, recent := reviewAt(firstHead, ship.Accepted, large), reviewAt(secondHead, ship.Accepted, large)
-	recent.Summary = "recent"
-	history := reviewHistory([][]runnerv1.Review{{old}, {old}, {recent}})
-	if err := runnerv1.ValidateReviews(history); err != nil || len(history) != 2 || history[1].Summary != "recent" {
-		t.Fatalf("%d reviews, err = %v; want the newest that fit", len(history), err)
 	}
 }

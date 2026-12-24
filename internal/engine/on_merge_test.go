@@ -8,17 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -177,7 +176,7 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars ma
 	if err != nil || !created {
 		t.Fatalf("intake.Run(%s): created=%v err=%v", key, created, err)
 	}
-	engine.AdvanceJobs(t, e.eng, parent.ID)
+	advance(t, e.eng, parent.ID)
 	req, err := e.eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil || req.JobID != parent.ID {
 		t.Fatalf("Assign = %+v, err = %v", req, err)
@@ -194,15 +193,15 @@ func (e *onMergeTestEnv) judge(t *testing.T, req *runnerv1.RunRequest, handed *r
 	t.Helper()
 	e.pr = &forge.PR{Number: 42}
 	opened := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Opened PR #42."}}
-	engine.CompleteRun(t, e.eng, req.RunID, opened)
-	engine.AdvanceJobs(t, e.eng, req.JobID)
+	complete(t, e.eng, req.RunID, opened)
+	advance(t, e.eng, req.JobID)
 	gate, err := e.eng.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || gate == nil || gate.HeadSHA != "headsha1" {
 		t.Fatalf("merge gate run = %+v, err = %v", gate, err)
 	}
 	judged := opened
 	judged.Ship = handed
-	engine.CompleteRun(t, e.eng, gate.RunID, judged)
+	complete(t, e.eng, gate.RunID, judged)
 }
 
 func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
@@ -223,7 +222,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("open PR fired on_merge early: %+v (err=%v)", children, err)
 	}
 
-	engine.AdvanceJobs(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
 	children, err = env.store.ChildJobs(ctx, parent.ID)
@@ -256,7 +255,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	}
 
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: env.pull.MergeSHA, ChangedAt: time.Now().UTC()}
-	engine.AdvanceJobs(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
 	dup, created, err := env.intake.Trigger(ctx, sources.TriggerRequest{
 		Key:         "on_merge:" + parent.ID + ":0:deploy",
 		Pipeline:    "deploy",
@@ -275,7 +274,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 		t.Fatalf("children after duplicate poll/retry = %d, want 1 (err=%v)", len(children), err)
 	}
 
-	engine.AdvanceJobs(t, env.eng, child.ID)
+	advance(t, env.eng, child.ID)
 	childReq, err := env.eng.Assign(ctx, "runner-deploy", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || childReq == nil || childReq.JobID != child.ID {
 		t.Fatalf("Assign child = %+v, err = %v", childReq, err)
@@ -321,7 +320,7 @@ func TestOnMergeAutoMergeReadsThePullRequestWhenLookMergeSHAEmpty(t *testing.T) 
 		}
 		return &forge.PR{Number: 42, Merged: true, MergeSHA: "fallbacksha2222222222222222222222222222"}, nil
 	}
-	engine.AdvanceJobs(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 || children[0].MergeSHA != "fallbacksha2222222222222222222222222222" {
@@ -336,15 +335,15 @@ func TestOnMergeHumanMergeFiresOnce(t *testing.T) {
 	parent, req := env.startParent(t, "human-merge-1", "feature", map[string]string{"region": "eu-central-1"}, "Fix checkout race")
 	env.judge(t, req, nil)
 
-	engine.AdvanceJobs(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
 	if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 		t.Fatalf("open PR children = %+v (err=%v)", children, err)
 	}
 
 	const humanSHA = "humanmerge333333333333333333333333333333"
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: humanSHA, ChangedAt: time.Now().UTC()}
-	engine.AdvanceJobs(t, env.eng, parent.ID)
-	engine.AdvanceJobs(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -390,7 +389,7 @@ func TestOnMergeMultiTargetCreatesOneChildPerEntry(t *testing.T) {
 
 	const multiSHA = "multisha55555555555555555555555555555555"
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: multiSHA, ChangedAt: time.Now().UTC()}
-	engine.AdvanceJobs(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -426,7 +425,7 @@ func TestOnMergeStartsOnlyTheEntriesWhoseSampleTakesTheJob(t *testing.T) {
 	parent, req := env.startParent(t, "sampled-1", "multi", nil, "Sampled change")
 	env.judge(t, req, nil)
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "sampledsha666666666666666666666666666666", ChangedAt: time.Now().UTC()}
-	engine.AdvanceJobs(t, env.eng, parent.ID)
+	advance(t, env.eng, parent.ID)
 
 	deliverOutbox(t, env.eng)
 	children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -467,7 +466,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 			t.Fatalf("Complete: %v", err)
 		}
 		env.pr = &forge.PR{Number: 42, Closed: true, ChangedAt: time.Now().UTC()}
-		engine.AdvanceJobs(t, env.eng, parent.ID)
+		advance(t, env.eng, parent.ID)
 		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("closed PR started children: %+v (err=%v)", children, err)
 		}
@@ -488,7 +487,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 			t.Fatalf("Cancel: %v", err)
 		}
 		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: "cancelledsha6666666666666666666666666666", ChangedAt: time.Now().UTC()}
-		engine.AdvanceJobs(t, env.eng, parent.ID)
+		advance(t, env.eng, parent.ID)
 		got, err := env.store.Job(ctx, parent.ID)
 		if err != nil || got.State != jobs.Cancelled || got.PRState != jobs.PRMerged {
 			t.Fatalf("cancelled parent after merge = %+v (err=%v)", got, err)
@@ -574,7 +573,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			return baseTrigger(ctx, req)
 		}
 
-		engine.AdvanceJobs(t, env.eng, parent.ID)
+		advance(t, env.eng, parent.ID)
 
 		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -617,7 +616,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		const sha = "humanretry111111111111111111111111111111"
 		env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}
-		engine.AdvanceJobs(t, env.eng, parent.ID)
+		advance(t, env.eng, parent.ID)
 		if children, err := env.store.ChildJobs(ctx, parent.ID); err != nil || len(children) != 0 {
 			t.Fatalf("children after cancelled Trigger = %+v (err=%v), want 0", children, err)
 		}

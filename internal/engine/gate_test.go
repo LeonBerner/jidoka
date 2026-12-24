@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -323,7 +323,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			t.Fatalf("req3 after runner shutdown = (timeout=%d, resume=%q, cp=%+v), want (%d, implement, abc123)", req3.TimeoutMillis, req3.ResumeFromStep, req3.Checkpoint, wantRemaining)
 		}
 
-		now = now.Add(LeaseDuration + time.Second)
+		now = now.Add(engine.LeaseDuration + time.Second)
 		expireLeases(t, e)
 		now = now.Add(time.Minute)
 		req4 := assignRun(t, e)
@@ -625,7 +625,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	store1 := jobstore.New(store1DB, runs1)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
-	e1 := New(Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
+	e1 := engine.New(engine.Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e1.Clock = func() time.Time { return now }
 
 	tk := newJob(t, e1, jobstore.NewJob{
@@ -676,7 +676,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
-	e2 := New(Options{Store: store2, Runs: runs2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
+	e2 := engine.New(engine.Options{Store: store2, Runs: runs2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
 	e2.Clock = func() time.Time { return now }
 
 	reloaded, err := store2.Job(t.Context(), tk.ID)
@@ -836,7 +836,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 	})
 }
 
-func waitAtGates(t *testing.T, e *Engine, gates map[string]jobs.Pause) {
+func waitAtGates(t *testing.T, e *engine.Engine, gates map[string]jobs.Pause) {
 	t.Helper()
 	queueRuns(t, e)
 	for range gates {

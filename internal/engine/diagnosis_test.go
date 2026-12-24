@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -16,7 +17,7 @@ import (
 
 var failedTestCheck = forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/1"}
 
-func fixing(t *testing.T) (*Engine, *forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
+func fixing(t *testing.T) (*engine.Engine, *forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	e.StewardRetries = 2

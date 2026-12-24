@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"bytes"
@@ -33,7 +33,7 @@ func TestAFixRunStartsWithWhatItsCheckPrinted(t *testing.T) {
 			e.Log, e.StewardRetries = log, 2
 			pull.Checks = []forge.Check{{Name: "lint", State: forge.CheckPass}, {Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
 			fakeForge(e).CheckOutputFunc = func(ctx context.Context, _ forge.RepoRef, number int, check forge.Check) (forge.CheckOutput, error) {
-				if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > checkOutputTimeout {
+				if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > 20*time.Second {
 					t.Error("the read may hold up the fix run")
 				}
 				if number != 42 || check.Name != "test" || check.Link != "https://ci.example.test/99" {

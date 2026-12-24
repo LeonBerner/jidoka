@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"cmp"
@@ -9,22 +9,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/insights"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func fakeForge(e *Engine) *forgetest.Forge {
+func fakeForge(e *engine.Engine) *forgetest.Forge {
 	if fake, ok := e.Forges[forge.GitHubHost].(*forgetest.Forge); ok {
 		return fake
 	}
@@ -41,12 +41,12 @@ func reviewsAt(times ...time.Time) []forge.Review {
 	return reviews
 }
 
-func newEngine(t *testing.T) *Engine {
+func newEngine(t *testing.T) *engine.Engine {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
-	return New(Options{
+	return engine.New(engine.Options{
 		Store:      store,
 		Runs:       runStore,
 		Snapshots:  factory.NewStore(db, store),
@@ -57,7 +57,7 @@ func newEngine(t *testing.T) *Engine {
 	})
 }
 
-func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
+func newJob(t *testing.T, e *engine.Engine, job jobstore.NewJob) jobstore.Job {
 	t.Helper()
 	job.Source = cmp.Or(job.Source, "api")
 	job.Repo = cmp.Or(job.Repo, "owner/repo")
@@ -73,7 +73,7 @@ func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
 	return created
 }
 
-func advance(t *testing.T, e *Engine, jobIDs ...string) {
+func advance(t *testing.T, e *engine.Engine, jobIDs ...string) {
 	t.Helper()
 	for _, id := range jobIDs {
 		for range 100 {
@@ -88,14 +88,14 @@ func advance(t *testing.T, e *Engine, jobIDs ...string) {
 	}
 }
 
-func expireLeases(t *testing.T, e *Engine) {
+func expireLeases(t *testing.T, e *engine.Engine) {
 	t.Helper()
 	if err := e.ExpireLeases(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func queueRuns(t *testing.T, e *Engine) {
+func queueRuns(t *testing.T, e *engine.Engine) {
 	t.Helper()
 	live, err := e.Store.LiveJobs(t.Context())
 	if err != nil {
@@ -108,7 +108,7 @@ func queueRuns(t *testing.T, e *Engine) {
 	}
 }
 
-func assign(t *testing.T, e *Engine) *runnerv1.RunRequest {
+func assign(t *testing.T, e *engine.Engine) *runnerv1.RunRequest {
 	t.Helper()
 	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil {
@@ -117,7 +117,7 @@ func assign(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
-func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
+func assignRun(t *testing.T, e *engine.Engine) *runnerv1.RunRequest {
 	t.Helper()
 	queueRuns(t, e)
 	request := assign(t, e)
@@ -127,7 +127,7 @@ func assignRun(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
-func complete(t *testing.T, e *Engine, runID string, completion runnerv1.Completion) {
+func complete(t *testing.T, e *engine.Engine, runID string, completion runnerv1.Completion) {
 	t.Helper()
 	if err := e.Complete(t.Context(), runID, completion); err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func mergingPipeline() factory.Pipeline {
 	return pipeline
 }
 
-func newMergingEngine(t *testing.T) *Engine {
+func newMergingEngine(t *testing.T) *engine.Engine {
 	t.Helper()
 	e := newEngine(t)
 	e.Factory.Pipelines["default"] = mergingPipeline()
@@ -157,7 +157,7 @@ func prompt(t *testing.T, request *runnerv1.RunRequest) string {
 	return request.Prompt
 }
 
-func state(t *testing.T, e *Engine, id string) jobs.State {
+func state(t *testing.T, e *engine.Engine, id string) jobs.State {
 	t.Helper()
 	job, err := e.Store.Job(t.Context(), id)
 	if err != nil {
@@ -166,7 +166,7 @@ func state(t *testing.T, e *Engine, id string) jobs.State {
 	return job.State
 }
 
-func lastMessage(t *testing.T, e *Engine, id string) string {
+func lastMessage(t *testing.T, e *engine.Engine, id string) string {
 	t.Helper()
 	entries, err := e.Store.Entries(t.Context(), id)
 	if err != nil {
@@ -524,7 +524,7 @@ func TestCompleteRejectsAPatchTooLarge(t *testing.T) {
 	newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
 	completion := runnerv1.Completion{State: string(runs.Failed), Patch: make([]byte, runnerv1.MaxPatchBytes+1)}
-	if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, ErrInvalidCompletion) {
+	if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, engine.ErrInvalidCompletion) {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -536,7 +536,7 @@ func TestCompleteRejectsARouteNoRunnerCouldHaveRead(t *testing.T) {
 	for _, route := range []runnerv1.Route{{}, {Playbook: "bug-fix", Invalid: "route.json has no reason"}, {Invalid: strings.Repeat("x", runnerv1.MaxControlFileBytes)}} {
 		completion := succeed("no_change", "Done")
 		completion.Route = &route
-		if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, ErrInvalidCompletion) {
+		if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, engine.ErrInvalidCompletion) {
 			t.Fatalf("route %.80v: error = %v", route, err)
 		}
 	}
@@ -546,7 +546,7 @@ func TestCompleteRejectsUnknownStateAndInactiveRuns(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
-	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: "exploded"}); !errors.Is(err, ErrInvalidCompletion) {
+	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: "exploded"}); !errors.Is(err, engine.ErrInvalidCompletion) {
 		t.Fatalf("error = %v", err)
 	}
 	complete(t, e, request.RunID, succeed("no_change", "Done"))
@@ -666,11 +666,10 @@ func TestRunnerIsToldToStopAfterCancel(t *testing.T) {
 }
 
 func TestServingStopsAtContextEnd(t *testing.T) {
-	e := newEngine(t)
-	ctx, cancel := context.WithCancel(t.Context())
+	db := newDurableDatabase(t)
+	stop := lead(t, db.durable(t, db.engine(t)))
 	done := make(chan struct{})
-	go func() { e.serve(ctx); close(done) }()
-	cancel()
+	go func() { stop(); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
@@ -810,13 +809,13 @@ func TestAJobGoesOnlyToARunnerThatIsolatesItEnough(t *testing.T) {
 func TestAssignFailureMessagesEndWithOneFullStop(t *testing.T) {
 	// Some errors, such as GitHub's, are whole sentences.
 	notInstalled, unauthorized := "the GitHub App is not installed on owner/repo.", "GitHub replied 401."
-	for name, setup := range map[string]func(*Engine){
-		"token": func(e *Engine) {
+	for name, setup := range map[string]func(*engine.Engine){
+		"token": func(e *engine.Engine) {
 			fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
 				return "", errors.New(notInstalled)
 			}
 		},
-		"identity": func(e *Engine) {
+		"identity": func(e *engine.Engine) {
 			fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
 				return forge.Identity{Name: "", Email: ""}, errors.New(unauthorized)
 			}

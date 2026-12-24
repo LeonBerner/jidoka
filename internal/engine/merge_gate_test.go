@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -17,7 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func judgedPull(e *Engine) *forgetest.Pull {
+func judgedPull(e *engine.Engine) *forgetest.Pull {
 	withPR(e)
 	pull := &forgetest.Pull{
 		PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},
@@ -27,7 +28,7 @@ func judgedPull(e *Engine) *forgetest.Pull {
 	return pull
 }
 
-func opened(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
+func opened(t *testing.T, e *engine.Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	complete(t, e, run.RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 }
@@ -110,7 +111,7 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 	e.Factory.Pipelines["default"] = pipeline
 	e.Factory.Pipelines["child"] = factory.Pipeline{Name: "child", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}
 	var started []string
-	e.Trigger = func(_ context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
+	e.Trigger = func(_ context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
 		started = append(started, request.Key)
 		return jobstore.Job{}, true, nil
 	}

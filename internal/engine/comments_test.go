@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -18,7 +19,7 @@ import (
 
 type reviewed struct {
 	*testing.T
-	e         *Engine
+	e         *engine.Engine
 	pull      *forgetest.Pull
 	job       jobstore.Job
 	now       time.Time
@@ -214,7 +215,7 @@ func TestCommentsAreReadAgainOnlyOnceThePullRequestChanged(t *testing.T) {
 	r := newReviewed(t)
 	r.says("eve", "Nice.")
 	r.looks(jobs.PRReady)
-	r.passes(changeSettle + time.Second)
+	r.passes(61 * time.Second)
 	r.looks(jobs.PRReady)
 	if r.reads != 2 {
 		t.Fatalf("read %d times, want again once the change settled", r.reads)

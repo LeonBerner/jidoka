@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -8,12 +8,15 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 var warmHello = runnerv1.Hello{Harnesses: []string{"steps"}, WarmWorkspaces: true}
+
+const setupPath = ".jidoka/setup.yaml"
 
 const warmSetup = "run: npm ci\nkey: [package-lock.json]\n"
 
@@ -23,7 +26,7 @@ func onMain(fake *forgetest.Forge, repo, commit string, files map[string]string)
 	fake.SetBranch(repo, "main", commit)
 }
 
-func assignOn(t *testing.T, e *Engine, repo, name string, hello runnerv1.Hello) *runnerv1.RunRequest {
+func assignOn(t *testing.T, e *engine.Engine, repo, name string, hello runnerv1.Hello) *runnerv1.RunRequest {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{Repo: repo, SourceKey: "warm:" + t.Name() + ":" + name})
 	queueRuns(t, e)

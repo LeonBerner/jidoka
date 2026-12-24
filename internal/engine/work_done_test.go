@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -32,7 +31,7 @@ func (s *linkedSetup) mergeAs(t *testing.T, job jobstore.Job, number int) {
 	t.Helper()
 	s.finish(t, job, runs.Succeeded, &forge.PR{Number: number, OpenedAt: s.clock.UTC()})
 	s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: number, Merged: true, MergeSHA: "merge", ChangedAt: s.clock.UTC()})
-	engine.AdvanceJobs(t, s.eng, job.ID)
+	advance(t, s.eng, job.ID)
 }
 
 func TestTheLastMergeOfTheWorkCommentsOnItsIssueOnce(t *testing.T) {
@@ -79,8 +78,8 @@ func TestTheLastMergeOfTheWorkCommentsOnItsIssueOnce(t *testing.T) {
 		}
 	}
 
-	engine.AdvanceJobs(t, s.eng, docs.ID)
-	engine.AdvanceJobs(t, s.eng, storefront.ID)
+	advance(t, s.eng, docs.ID)
+	advance(t, s.eng, storefront.ID)
 	if comments := s.issueComments(t); len(comments) != 1 {
 		t.Fatalf("the issue heard %d comments", len(comments))
 	}

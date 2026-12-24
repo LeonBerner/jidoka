@@ -6,7 +6,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -16,7 +15,7 @@ func (s *linkedSetup) finish(t *testing.T, job jobstore.Job, status runs.State, 
 	t.Helper()
 	ctx := t.Context()
 	s.forge.SetPR(job.Repo, job.Branch(), pr)
-	engine.AdvanceJobs(t, s.eng, job.ID)
+	advance(t, s.eng, job.ID)
 	request, err := s.eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || request == nil || request.JobID != job.ID {
 		t.Fatalf("assign for %s = %+v, %v", job.Repo, request, err)
@@ -33,7 +32,7 @@ func (s *linkedSetup) finish(t *testing.T, job jobstore.Job, status runs.State, 
 func (s *linkedSetup) merge(t *testing.T, job jobstore.Job, sha string) {
 	t.Helper()
 	s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: 7, Merged: true, MergeSHA: sha, ChangedAt: s.clock.UTC()})
-	engine.AdvanceJobs(t, s.eng, job.ID)
+	advance(t, s.eng, job.ID)
 }
 
 func (s *linkedSetup) only(t *testing.T, parentID string) jobstore.Job {
@@ -85,7 +84,7 @@ func TestAChainOfThreeStartsEachJobWhenTheOneBeforeMerges(t *testing.T) {
 		t.Fatalf("docs job = %+v", docs)
 	}
 
-	engine.AdvanceJobs(t, s.eng, api.ID)
+	advance(t, s.eng, api.ID)
 	if children := s.children(t, api.ID); len(children) != 1 {
 		t.Fatalf("children of the API job = %+v", children)
 	}
@@ -113,7 +112,7 @@ func TestTheJobsAfterOneThatFailsNeverStart(t *testing.T) {
 		"its pull request closes": func(s *linkedSetup, t *testing.T, job jobstore.Job) {
 			s.finish(t, job, runs.Succeeded, openPR())
 			s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: 7, Closed: true, ChangedAt: s.clock.UTC()})
-			engine.AdvanceJobs(t, s.eng, job.ID)
+			advance(t, s.eng, job.ID)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

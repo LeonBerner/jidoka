@@ -27,7 +27,7 @@ func TestACrashAfterStartingTheChildStillGivesOneChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	engine.AdvanceJobs(t, eng, parent.ID)
+	advance(t, eng, parent.ID)
 	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {
 		t.Fatalf("Assign = %+v, err = %v", req, err)

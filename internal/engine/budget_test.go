@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -14,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func budgetedEngine(t *testing.T, tokens int64) *Engine {
+func budgetedEngine(t *testing.T, tokens int64) *engine.Engine {
 	t.Helper()
 	e := newEngine(t)
 	pipeline := retryingPipeline("default", factory.Retry{RunFailed: every(2, time.Minute)})
@@ -111,7 +112,7 @@ func dailyBudgets(project, automation *runnerv1.Budget) func(context.Context, jo
 	}
 }
 
-func spend(t *testing.T, e *Engine, tokens int64, cost float64) {
+func spend(t *testing.T, e *engine.Engine, tokens int64, cost float64) {
 	t.Helper()
 	run := assignRun(t, e)
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}, Tokens: &tokens, Cost: &cost})
