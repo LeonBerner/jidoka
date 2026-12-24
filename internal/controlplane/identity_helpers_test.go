@@ -17,10 +17,6 @@ func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
 	return jidokav1connect.NewIdentityServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
 
-func (f *fixture) teamClient() jidokav1connect.TeamServiceClient {
-	return jidokav1connect.NewTeamServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
 func (f *fixture) tokenClient() jidokav1connect.TokenServiceClient {
 	return jidokav1connect.NewTokenServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
 }
@@ -31,11 +27,6 @@ func (f *fixture) setupClient() jidokav1connect.SetupServiceClient {
 
 func (f *fixture) insightsClient() jidokav1connect.InsightsServiceClient {
 	return jidokav1connect.NewInsightsServiceClient(f.http.Client(), f.http.URL+"/api", connect.WithHTTPGet())
-}
-
-func asSession[T any](request *connect.Request[T], cookie *http.Cookie) *connect.Request[T] {
-	request.Header().Set("Cookie", (&http.Cookie{Name: cookie.Name, Value: cookie.Value}).String())
-	return request
 }
 
 func sessionCookieIn(header http.Header) *http.Cookie {

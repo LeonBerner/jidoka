@@ -1,432 +1,284 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
-	"io"
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 )
 
-type fakeGitHubOAuth struct {
-	mu           sync.Mutex
-	server       *httptest.Server
-	expectedPKCE string
-	user         map[string]any
-	emails       []map[string]any
-	lastVerifier string
-	accounts     map[string]int64
-}
+const (
+	publicURL     = "https://jidoka.example.com"
+	secureOAuth   = "__Host-jidoka_oauth"
+	refusedInvite = "/#/sign-in?error=not_invited"
+)
 
-func (fg *fakeGitHubOAuth) account(id int64, login string) {
-	fg.mu.Lock()
-	defer fg.mu.Unlock()
-	if fg.accounts == nil {
-		fg.accounts = map[string]int64{}
-	}
-	fg.accounts[strings.ToLower(login)] = id
-}
-
-func newFakeGitHubOAuth(t *testing.T) *fakeGitHubOAuth {
+func startWithGitHubSignIn(t *testing.T, bootstrapAdmin string) (*planetest.Plane, *planetest.GitHubAPI) {
 	t.Helper()
-	fg := &fakeGitHubOAuth{}
-	fg.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/login/oauth/access_token":
-			_ = r.ParseForm()
-			fg.mu.Lock()
-			verifier := r.FormValue("code_verifier")
-			fg.lastVerifier = verifier
-			expected := fg.expectedPKCE
-			fg.mu.Unlock()
-			if expected != "" && pkceS256Challenge(verifier) != expected {
-				w.WriteHeader(http.StatusBadRequest)
-				_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "gho_super_secret_ephemeral_token"})
-		case "/user":
-			if r.Header.Get("Authorization") != "Bearer gho_super_secret_ephemeral_token" {
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-			fg.mu.Lock()
-			u := fg.user
-			fg.mu.Unlock()
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(u)
-		case "/user/emails":
-			if r.Header.Get("Authorization") != "Bearer gho_super_secret_ephemeral_token" {
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-			fg.mu.Lock()
-			em := fg.emails
-			fg.mu.Unlock()
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(em)
-		default:
-			login, ok := strings.CutPrefix(r.URL.Path, "/users/")
-			fg.mu.Lock()
-			id, known := fg.accounts[strings.ToLower(login)]
-			fg.mu.Unlock()
-			if !ok || !known {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "login": login})
-		}
-	}))
-	t.Cleanup(fg.server.Close)
-	return fg
+	github := planetest.NewGitHubAPI(t)
+	p := planetest.Start(t, planetest.Options{GitHubAPI: github, Config: func(settings *config.Config) {
+		settings.Server.PublicURL = publicURL
+		settings.Auth.BootstrapAdmin = bootstrapAdmin
+		settings.Auth.GitHub.Enabled = true
+		settings.Auth.GitHub.ClientID, settings.Auth.GitHub.ClientSecret = "gh-client-id", "gh-client-secret"
+	}})
+	p.Stores.Identity.SetSignInAttempts(1000)
+	return p, github
 }
 
-func (fg *fakeGitHubOAuth) setIdentity(id int64, login, name, avatar string, emails []map[string]any) {
-	fg.mu.Lock()
-	defer fg.mu.Unlock()
-	fg.user = map[string]any{
-		"id":         id,
-		"login":      login,
-		"name":       name,
-		"avatar_url": avatar,
-		"email":      "unverified-profile-email@evil.example",
-	}
-	fg.emails = emails
-	if fg.accounts == nil {
-		fg.accounts = map[string]int64{}
-	}
-	fg.accounts[strings.ToLower(login)] = id
-}
-
-func (of *oauthFixture) prepareInvite(t *testing.T, secret string) *http.Cookie {
+func oauthCookieIn(t *testing.T, header http.Header) *http.Cookie {
 	t.Helper()
-	recorder := of.call(t, http.MethodPost, identityProcedure("PrepareInvite"), "", map[string]string{"token": secret})
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("PrepareInvite = %d: %s", recorder.Code, recorder.Body)
-	}
-	for _, cookie := range recorder.Result().Cookies() {
-		if cookie.Name == secureOAuthCookie {
+	for _, cookie := range (&http.Response{Header: header}).Cookies() {
+		if cookie.Name == secureOAuth && cookie.Secure && cookie.HttpOnly {
 			return cookie
 		}
 	}
-	t.Fatal("PrepareInvite set no OAuth cookie")
+	t.Fatalf("no secure %s cookie in %v", secureOAuth, header.Values("Set-Cookie"))
 	return nil
 }
 
-func TestAnInviteNeedsItsLinkAndTheAccountItNamed(t *testing.T) {
-	of := newOAuthFixture(t, "")
-	token, err := of.identity.CreateToken(t.Context(), "admin", identity.RoleOperator)
+func startGitHubSignIn(t *testing.T, p *planetest.Plane, github *planetest.GitHubAPI, returnTo string, prepared *http.Cookie) (*planetest.Client, url.Values) {
+	t.Helper()
+	browser := p.Anyone()
+	if prepared != nil {
+		browser = p.WithSession(prepared)
+	}
+	answer := browser.Get(t, "/auth/github/start?return_to="+url.QueryEscape(returnTo))
+	page, sent, _ := strings.Cut(answer.Header.Get("Location"), "?")
+	query, err := url.ParseQuery(sent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	of.gh.account(42, "alice")
-	var created jidokav1.CreateInviteResponse
-	decodeCall(t, of.call(t, http.MethodPost, "/api/jidoka.v1.TeamService/CreateInvite", token, map[string]string{"role": "USER_ROLE_MEMBER", "githubLogin": "alice"}), &created)
-	_, secret, _ := strings.Cut(created.InviteUrl, "#/invite#")
-	signIn := func(id int64, login string, cookie *http.Cookie) string {
-		t.Helper()
-		of.gh.setIdentity(id, login, login, "", nil)
-		resp, _ := of.doOAuthLogin(t, "/", cookie)
-		return resp.Header.Get("Location")
+	if answer.Status != http.StatusFound || page != github.URL+"/login/oauth/authorize" || query.Get("state") == "" || query.Get("code_challenge") == "" ||
+		query.Get("code_challenge_method") != "S256" || query.Get("scope") != "read:user user:email" || query.Get("redirect_uri") != publicURL+"/auth/github/callback" {
+		t.Fatalf("start = %d: %s, Location = %q", answer.Status, answer.Body, answer.Header.Get("Location"))
+	}
+	return p.WithSession(oauthCookieIn(t, answer.Header)), query
+}
+
+func signInWithGitHub(t *testing.T, p *planetest.Plane, github *planetest.GitHubAPI, returnTo string, prepared *http.Cookie) (location string, session *http.Cookie) {
+	t.Helper()
+	browser, query := startGitHubSignIn(t, p, github, returnTo, prepared)
+	answer := browser.Get(t, "/auth/github/callback?code=code123&state="+url.QueryEscape(query.Get("state")))
+	if answer.Status != http.StatusFound {
+		t.Fatalf("callback = %d: %s", answer.Status, answer.Body)
+	}
+	if hashed := sha256.Sum256([]byte(github.Verifier())); base64.RawURLEncoding.EncodeToString(hashed[:]) != query.Get("code_challenge") {
+		t.Fatalf("the verifier %q does not answer the challenge %q", github.Verifier(), query.Get("code_challenge"))
+	}
+	return answer.Header.Get("Location"), sessionIn(answer.Header)
+}
+
+func signedInWithGitHub(t *testing.T, p *planetest.Plane, github *planetest.GitHubAPI, prepared *http.Cookie) *planetest.Client {
+	t.Helper()
+	location, session := signInWithGitHub(t, p, github, "/", prepared)
+	if location != "/" || session == nil {
+		t.Fatalf("sign-in went to %q with the cookie %v", location, session)
+	}
+	return p.WithSession(session)
+}
+
+func me(t *testing.T, by *planetest.Client) (*jidokav1.GetMeResponse, error) {
+	t.Helper()
+	return planetest.Call(t, by.Identity.GetMe, &jidokav1.GetMeRequest{})
+}
+
+func prepareInvite(t *testing.T, p *planetest.Plane, secret string) (*jidokav1.PrepareInviteResponse, *http.Cookie) {
+	t.Helper()
+	response, err := p.Anyone().Identity.PrepareInvite(t.Context(), connect.NewRequest(&jidokav1.PrepareInviteRequest{Token: secret}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response.Msg, oauthCookieIn(t, response.Header())
+}
+
+func secretOf(t *testing.T, inviteURL string) string {
+	t.Helper()
+	_, secret, found := strings.Cut(inviteURL, "/#/invite#")
+	if !found {
+		t.Fatalf("invite URL = %q", inviteURL)
+	}
+	return secret
+}
+
+func TestAnInviteNeedsItsLinkAndTheAccountItNamed(t *testing.T) {
+	p, github := startWithGitHubSignIn(t, "")
+	github.AddAccount(42, "alice")
+	created := planetest.Must(t, p.Operator.Team.CreateInvite, &jidokav1.CreateInviteRequest{Role: jidokav1.UserRole_USER_ROLE_MEMBER, GithubLogin: "alice"})
+	prepared := func() *http.Cookie {
+		_, cookie := prepareInvite(t, p, secretOf(t, created.InviteUrl))
+		return cookie
 	}
 
-	if location := signIn(42, "alice", nil); location != "/#/sign-in?error=not_invited" {
+	github.SignsIn(42, "alice")
+	if location, _ := signInWithGitHub(t, p, github, "/", nil); location != refusedInvite {
 		t.Fatalf("alice signed in without her invite's link: %q", location)
 	}
-	if location := signIn(99, "alice", of.prepareInvite(t, secret)); location != "/#/sign-in?error=not_invited" {
+	github.SignsIn(99, "alice")
+	if location, _ := signInWithGitHub(t, p, github, "/", prepared()); location != refusedInvite {
 		t.Fatalf("another account with the invited login redeemed the invite: %q", location)
 	}
-	if location := signIn(42, "alice-renamed", of.prepareInvite(t, secret)); location != "/" {
+	github.SignsIn(42, "alice-renamed")
+	if location, _ := signInWithGitHub(t, p, github, "/", prepared()); location != "/" {
 		t.Fatalf("the invited account could not redeem its invite: %q", location)
 	}
 }
 
-type oauthFixture struct {
-	server   *Server
-	store    *jobstore.Store
-	identity *identity.Store
-	h        http.Handler
-	gh       *fakeGitHubOAuth
-	logs     *bytes.Buffer
-	github   *fakegh.GitHub
-}
-
-func newOAuthFixture(t *testing.T, bootstrapAdmin string) *oauthFixture {
-	t.Helper()
-	github := fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-	store := stores.Jobs
-
-	gh := newFakeGitHubOAuth(t)
-	logs := &bytes.Buffer{}
-	cfg := testConfig()
-	cfg.Server.PublicURL = "https://jidoka.example.com"
-	cfg.Auth.BootstrapAdmin = bootstrapAdmin
-	cfg.Auth.GitHub.Enabled = true
-	cfg.Auth.GitHub.ClientID = "gh-client-id"
-	cfg.Auth.GitHub.ClientSecret = "gh-client-secret"
-
-	srv, err := New(cfg, stores, testFactory(), "v1.2.3", logs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv.githubOAuthBase = gh.server.URL
-	srv.githubAPIBase = gh.server.URL
-	srv.oauthHTTPClient = gh.server.Client()
-	stores.Identity.SetSignInAttempts(1000)
-
-	return &oauthFixture{server: srv, store: store, identity: stores.Identity, h: srv.Handler(), gh: gh, logs: logs, github: github}
-}
-
-func (of *oauthFixture) doOAuthLogin(t *testing.T, returnTo string, preCookie *http.Cookie) (*http.Response, *http.Cookie) {
-	t.Helper()
-	startPath := "/auth/github/start"
-	if returnTo != "" {
-		startPath += "?return_to=" + url.QueryEscape(returnTo)
-	}
-	startReq := httptest.NewRequest(http.MethodGet, startPath, nil)
-	startReq.Host = "jidoka.example.com"
-	if preCookie != nil {
-		startReq.AddCookie(preCookie)
-	}
-	startRec := httptest.NewRecorder()
-	of.h.ServeHTTP(startRec, startReq)
-	startResp := startRec.Result()
-	if startResp.StatusCode != http.StatusFound {
-		t.Fatalf("start status = %d: %s", startResp.StatusCode, startRec.Body.String())
-	}
-	loc, err := url.Parse(startResp.Header.Get("Location"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	state := loc.Query().Get("state")
-	challenge := loc.Query().Get("code_challenge")
-	if state == "" || challenge == "" || loc.Query().Get("code_challenge_method") != "S256" || loc.Query().Get("scope") != "read:user user:email" {
-		t.Fatalf("authorize URL = %s", loc)
-	}
-	of.gh.mu.Lock()
-	of.gh.expectedPKCE = challenge
-	of.gh.mu.Unlock()
-
-	var oauthC *http.Cookie
-	for _, c := range startResp.Cookies() {
-		if c.Name == secureOAuthCookie {
-			oauthC = c
-			break
-		}
-	}
-	if oauthC == nil || !oauthC.Secure || !oauthC.HttpOnly {
-		t.Fatalf("missing secure __Host- oauth cookie: %v", startResp.Cookies())
-	}
-
-	cbReq := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=code123&state="+url.QueryEscape(state), nil)
-	cbReq.Host = "jidoka.example.com"
-	cbReq.AddCookie(oauthC)
-	cbRec := httptest.NewRecorder()
-	of.h.ServeHTTP(cbRec, cbReq)
-	cbResp := cbRec.Result()
-	return cbResp, findCookie(cbResp)
-}
-
 func TestFailClosedPublicStartupValidation(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-
-	cfg := testConfig()
-	cfg.Server.PublicURL = "https://jidoka.example.com"
-	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "allow_token_only_public") {
-		t.Fatalf("expected fail-closed startup error, got %v", err)
-	}
-
-	cfg.Auth.AllowTokenOnlyPublic = true
-	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err != nil {
-		t.Fatalf("explicit allow_token_only_public failed: %v", err)
-	}
-
-	cfg.Server.PublicURL = "http://jidoka.example.com"
-	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "https://") {
-		t.Fatalf("a public http:// address started: %v", err)
-	}
-
-	cfg = testConfig()
-	cfg.Auth.GitHub.Enabled = true
-	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "public_url") {
-		t.Fatalf("expected public_url error, got %v", err)
-	}
-	cfg.Server.PublicURL = "https://jidoka.example.com"
-	if _, err := New(cfg, stores, testFactory(), "v1", io.Discard); err == nil || !strings.Contains(err.Error(), "GITHUB_OAUTH_CLIENT_ID") {
-		t.Fatalf("expected OAuth credentials error, got %v", err)
+	p := planetest.Start(t, planetest.Options{})
+	for _, test := range []struct {
+		name   string
+		change func(*config.Config)
+		want   string
+	}{
+		{"a public address with token sign-in only", func(settings *config.Config) { settings.Server.PublicURL = publicURL }, "allow_token_only_public"},
+		{"the same, allowed", func(settings *config.Config) {
+			settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = publicURL, true
+		}, ""},
+		{"a public http:// address", func(settings *config.Config) {
+			settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "http://jidoka.example.com", true
+		}, "https://"},
+		{"GitHub sign-in with no address", func(settings *config.Config) { settings.Auth.GitHub.Enabled = true }, "public_url"},
+		{"GitHub sign-in with no credentials", func(settings *config.Config) {
+			settings.Server.PublicURL, settings.Auth.GitHub.Enabled = publicURL, true
+		}, "GITHUB_OAUTH_CLIENT_ID"},
+	} {
+		settings := planetest.Config()
+		test.change(&settings)
+		_, err := controlplane.New(settings, planetest.StoresOn(p.Stores.Database, p.Stores.Workflows), planetest.Steps(), planetest.Version, p.Log)
+		if (err == nil) != (test.want == "") || err != nil && !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: err = %v, want %q", test.name, err, test.want)
+		}
 	}
 }
 
 func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
-	of := newOAuthFixture(t, "github-id:101")
-
-	var status jidokav1.GetAuthStatusResponse
-	statusRec := of.call(t, http.MethodPost, identityProcedure("GetAuthStatus"), "", map[string]any{})
-	decodeCall(t, statusRec, &status)
-	if status.Authenticated || !slices.Equal(status.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_GITHUB}) || statusRec.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("GetAuthStatus = %v, Cache-Control = %q", &status, statusRec.Header().Get("Cache-Control"))
+	p, github := startWithGitHubSignIn(t, "github-id:101")
+	status, err := p.Anyone().Identity.GetAuthStatus(t.Context(), connect.NewRequest(&jidokav1.GetAuthStatusRequest{}))
+	if err != nil || status.Msg.Authenticated || !slices.Equal(status.Msg.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_GITHUB}) || status.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("GetAuthStatus = %v, err = %v", status, err)
 	}
 
-	of.gh.setIdentity(101, "OctoCat", "Octo Cat", "https://avatars.githubusercontent.com/u/101", []map[string]any{
-		{"email": "octo@example.com", "primary": true, "verified": true},
-	})
-	resp, adminCookie := of.doOAuthLogin(t, "/#/jobs", nil)
-	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/#/jobs" || adminCookie == nil || adminCookie.Name != secureSessionCookie {
-		t.Fatalf("bootstrap login = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), adminCookie)
+	octo := planetest.Email{Address: "octo@example.com", Verified: true}
+	github.SignsIn(101, "OctoCat", octo)
+	location, first := signInWithGitHub(t, p, github, "/#/jobs", nil)
+	if location != "/#/jobs" || first == nil || first.Name != secureSession {
+		t.Fatalf("bootstrap login went to %q with the cookie %+v", location, first)
 	}
-	if strings.Contains(of.logs.String(), "gho_super_secret") {
-		t.Fatalf("ephemeral GitHub access token leaked to logs: %s", of.logs.String())
+	if strings.Contains(p.Log.String(), "gho_super_secret") {
+		t.Fatalf("ephemeral GitHub access token leaked to logs: %s", p.Log)
 	}
-	if !strings.Contains(of.logs.String(), `"action":"member.bootstrapped"`) || !strings.Contains(of.logs.String(), `"action":"auth.login.succeeded"`) {
-		t.Fatalf("missing bootstrap audit logs: %s", of.logs.String())
+	if len(p.Log.Audit("member.bootstrapped")) != 1 || len(p.Log.Audit("auth.login.succeeded")) != 1 {
+		t.Fatalf("missing bootstrap audit logs: %s", p.Log)
 	}
 
-	var me jidokav1.GetMeResponse
-	decodeCall(t, of.call(t, http.MethodPost, identityProcedure("GetMe"), "", map[string]any{}, adminCookie), &me)
-	if me.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || me.Role != jidokav1.UserRole_USER_ROLE_ADMIN || me.Version != "v1.2.3" ||
-		me.GetUser().GetGithubLogin() != "OctoCat" || me.GetUser().GetEmail() != "octo@example.com" || me.GetTokenName() != "" {
-		t.Fatalf("GetMe = %v", &me)
+	admin := p.WithSession(first)
+	her, err := me(t, admin)
+	if err != nil || her.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || her.Role != jidokav1.UserRole_USER_ROLE_ADMIN || her.Version != planetest.Version ||
+		her.GetUser().GetGithubLogin() != "OctoCat" || her.GetUser().GetEmail() != "octo@example.com" || her.GetTokenName() != "" {
+		t.Fatalf("GetMe = %v, err = %v", her, err)
 	}
-	if accounts := me.GetUser().GetAccounts(); len(accounts) != 1 || accounts[0].Host != "github.com" || accounts[0].AccountId != "101" || accounts[0].Login != "OctoCat" {
+	if accounts := her.GetUser().GetAccounts(); len(accounts) != 1 || accounts[0].Host != "github.com" || accounts[0].AccountId != "101" || accounts[0].Login != "OctoCat" {
 		t.Fatalf("GetMe accounts = %v, want the github.com account signed in with", accounts)
 	}
 
-	if _, err := of.identity.CreateToken(t.Context(), "OctoCat", identity.RoleOperator); err != nil {
-		t.Fatal(err)
+	newOperator(t, p, "OctoCat")
+	if response, err := regenerate(t, admin, "OctoCat"); err != nil || sessionIn(response.Header()) != nil {
+		t.Fatalf("RegenerateToken by a GitHub session: %v, err = %v, want no cookie", response, err)
 	}
-	regenRec := of.call(t, http.MethodPost, "/api/jidoka.v1.TokenService/RegenerateToken", "", map[string]string{"name": "OctoCat"}, adminCookie)
-	if regenRec.Code != http.StatusOK || findCookie(regenRec.Result()) != nil {
-		t.Fatalf("OAuth admin RegenerateToken touched cookie: status=%d cookies=%v", regenRec.Code, regenRec.Result().Cookies())
-	}
-	revRec := of.call(t, http.MethodPost, "/api/jidoka.v1.TokenService/RevokeToken", "", map[string]string{"name": "OctoCat"}, adminCookie)
-	if revRec.Code != http.StatusOK || findCookie(revRec.Result()) != nil {
-		t.Fatalf("OAuth admin RevokeToken touched cookie: status=%d cookies=%v", revRec.Code, revRec.Result().Cookies())
+	if response, err := revoke(t, admin, "OctoCat"); err != nil || sessionIn(response.Header()) != nil {
+		t.Fatalf("RevokeToken by a GitHub session: %v, err = %v, want no cookie", response, err)
 	}
 
-	of.gh.setIdentity(101, "octo-new", "Octo Cat", "https://avatars.githubusercontent.com/u/101", []map[string]any{
-		{"email": "octo@example.com", "primary": true, "verified": true},
-	})
-	resp, adminCookie2 := of.doOAuthLogin(t, "//evil.example/steal", nil)
-	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/" || adminCookie2 == nil {
-		t.Fatalf("renamed admin login / open redirect = %d loc=%q", resp.StatusCode, resp.Header.Get("Location"))
+	github.SignsIn(101, "octo-new", octo)
+	location, second := signInWithGitHub(t, p, github, "//evil.example/steal", nil)
+	if location != "/" || second == nil {
+		t.Fatalf("renamed admin login went to %q with the cookie %v", location, second)
+	}
+	github.SignsIn(999, "octocat", planetest.Email{Address: "imposter@example.com", Verified: true})
+	if location, session := signInWithGitHub(t, p, github, "/", nil); location != refusedInvite || session != nil {
+		t.Fatalf("imposter login went to %q with the cookie %v", location, session)
+	}
+	if len(p.Log.Audit("auth.login.denied")) != 1 {
+		t.Fatalf("missing denied audit log: %s", p.Log)
 	}
 
-	of.gh.setIdentity(999, "octocat", "Imposter", "https://avatars.githubusercontent.com/u/999", []map[string]any{
-		{"email": "imposter@example.com", "primary": true, "verified": true},
-	})
-	resp, imposterCookie := of.doOAuthLogin(t, "/", nil)
-	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/#/sign-in?error=not_invited" || imposterCookie != nil {
-		t.Fatalf("imposter login = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), imposterCookie)
-	}
-	if !strings.Contains(of.logs.String(), `"action":"auth.login.denied"`) {
-		t.Fatalf("missing denied audit log: %s", of.logs.String())
-	}
-
-	_, secret, err := of.identity.CreateInvite(t.Context(), identity.UserRoleMember, identity.GitHubAccount{}, "alice@team.example", "cli")
-	if err != nil {
-		t.Fatal(err)
-	}
-	prepRec := of.call(t, http.MethodPost, identityProcedure("PrepareInvite"), "", map[string]string{"token": secret})
-	var prepared jidokav1.PrepareInviteResponse
-	decodeCall(t, prepRec, &prepared)
+	invited := planetest.Must(t, p.Operator.Team.CreateInvite, &jidokav1.CreateInviteRequest{Role: jidokav1.UserRole_USER_ROLE_MEMBER, Email: "alice@team.example"})
+	secret := secretOf(t, invited.InviteUrl)
+	prepared, cookie := prepareInvite(t, p, secret)
 	if prepared.Role != jidokav1.UserRole_USER_ROLE_MEMBER || prepared.TargetHint != "alice@team.example" || prepared.StartUrl != "/auth/github/start" {
-		t.Fatalf("prepare invite = %v", &prepared)
+		t.Fatalf("prepare invite = %v", prepared)
 	}
-	var prepCookie *http.Cookie
-	for _, c := range prepRec.Result().Cookies() {
-		if c.Name == secureOAuthCookie {
-			prepCookie = c
+	github.SignsIn(202, "bob", planetest.Email{Address: "alice@team.example"})
+	if location, session := signInWithGitHub(t, p, github, "/", cookie); location != refusedInvite || session != nil {
+		t.Fatalf("an unverified email went to %q with the cookie %v", location, session)
+	}
+	github.SignsIn(203, "alice", planetest.Email{Address: "alice@team.example", Verified: true})
+	_, cookie = prepareInvite(t, p, secret)
+	alice := signedInWithGitHub(t, p, github, cookie)
+
+	renamed := p.WithSession(second)
+	listed := planetest.Must(t, renamed.Identity.ListMySessions, &jidokav1.ListMySessionsRequest{})
+	var current, other string
+	for _, session := range listed.Sessions {
+		if session.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || session.CreatedAt == nil {
+			t.Fatalf("session = %v", session)
 		}
-	}
-	if prepCookie == nil || !prepCookie.HttpOnly || !prepCookie.Secure {
-		t.Fatalf("prepare invite did not set the oauth cookie: %+v", prepCookie)
-	}
-
-	of.gh.setIdentity(202, "bob", "Bob", "https://avatars.githubusercontent.com/u/202", []map[string]any{
-		{"email": "alice@team.example", "primary": true, "verified": false},
-	})
-	resp, bobCookie := of.doOAuthLogin(t, "/", prepCookie)
-	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/#/sign-in?error=not_invited" || bobCookie != nil {
-		t.Fatalf("unverified email redeem = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), bobCookie)
-	}
-
-	of.gh.setIdentity(203, "alice", "Alice", "https://avatars.githubusercontent.com/u/203", []map[string]any{
-		{"email": "alice@team.example", "primary": true, "verified": true},
-	})
-	resp, aliceCookie := of.doOAuthLogin(t, "/", of.prepareInvite(t, secret))
-	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/" || aliceCookie == nil {
-		t.Fatalf("alice invite login = %d loc=%q cookie=%+v", resp.StatusCode, resp.Header.Get("Location"), aliceCookie)
-	}
-
-	var sessList jidokav1.ListMySessionsResponse
-	decodeCall(t, of.call(t, http.MethodPost, identityProcedure("ListMySessions"), "", map[string]any{}, adminCookie2), &sessList)
-	if len(sessList.Sessions) != 2 {
-		t.Fatalf("ListMySessions = %v", &sessList)
-	}
-	var currentID, otherID string
-	for _, s := range sessList.Sessions {
-		if s.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || s.CreatedAt == nil {
-			t.Fatalf("session = %v", s)
-		}
-		if s.Current {
-			currentID = s.Id
+		if session.Current {
+			current = session.Id
 		} else {
-			otherID = s.Id
+			other = session.Id
 		}
 	}
-	if currentID == "" || otherID == "" {
-		t.Fatalf("want one current and one other session: %v", &sessList)
+	if len(listed.Sessions) != 2 || current == "" || other == "" {
+		t.Fatalf("want one current and one other session: %v", listed)
 	}
-	if rec := of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": otherID}, aliceCookie); rec.Code != http.StatusNotFound {
-		t.Fatalf("cross-user session revoke = %d, want 404", rec.Code)
+	end := func(by *planetest.Client, id string) (*http.Cookie, error) {
+		response, err := by.Identity.RevokeMySession(t.Context(), connect.NewRequest(&jidokav1.RevokeMySessionRequest{Id: id}))
+		if err != nil {
+			return nil, err
+		}
+		return sessionIn(response.Header()), nil
 	}
-	revoked := of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": otherID}, adminCookie2)
-	if revoked.Code != http.StatusOK || findCookie(revoked.Result()) != nil {
-		t.Fatalf("own session revoke = %d, cookies = %v, want 200 and no cookie", revoked.Code, revoked.Result().Cookies())
+	if _, err := end(alice, other); planetest.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("cross-user session revoke: %v, want NOT_FOUND", err)
 	}
-	if rec := of.call(t, http.MethodPost, identityProcedure("GetMe"), "", map[string]any{}, adminCookie); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("revoked session still worked = %d, want 401", rec.Code)
+	if cookie, err := end(renamed, other); err != nil || cookie != nil {
+		t.Fatalf("own session revoke: %v, cookie = %v, want no cookie", err, cookie)
 	}
-	revoked = of.call(t, http.MethodPost, identityProcedure("RevokeMySession"), "", map[string]string{"id": currentID}, adminCookie2)
-	if cleared := findCookie(revoked.Result()); revoked.Code != http.StatusOK || cleared == nil || cleared.Name != secureSessionCookie || cleared.Value != "" || cleared.MaxAge >= 0 {
-		t.Fatalf("revoking the current session = %d, cookie = %+v, want 200 and a cleared cookie", revoked.Code, cleared)
+	if _, err := me(t, admin); planetest.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("the revoked session still worked: %v", err)
 	}
-	if rec := of.call(t, http.MethodPost, identityProcedure("GetMe"), "", map[string]any{}, adminCookie2); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("the revoked current session still worked = %d, want 401", rec.Code)
+	if cleared, err := end(renamed, current); err != nil || cleared == nil || cleared.Name != secureSession || cleared.Value != "" || cleared.MaxAge >= 0 {
+		t.Fatalf("revoking the current session: %v, cookie = %+v, want a cleared cookie", err, cleared)
+	}
+	if _, err := me(t, renamed); planetest.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("the revoked current session still worked: %v", err)
 	}
 }
 
 func TestMySessionsAreOnlyForBrowserSessions(t *testing.T) {
-	f := newFixture(t)
-	_, err := f.identityClient().ListMySessions(t.Context(), withToken(connect.NewRequest(&jidokav1.ListMySessionsRequest{}), f.token))
-	if codeOf(err) != connect.CodePermissionDenied {
+	p := planetest.Start(t, planetest.Options{})
+	if _, err := planetest.Call(t, p.Operator.Identity.ListMySessions, &jidokav1.ListMySessionsRequest{}); planetest.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("ListMySessions with a bearer token = %v", err)
 	}
-	_, err = f.identityClient().RevokeMySession(t.Context(), withToken(connect.NewRequest(&jidokav1.RevokeMySessionRequest{Id: "x"}), f.token))
-	if codeOf(err) != connect.CodePermissionDenied {
+	if _, err := planetest.Call(t, p.Operator.Identity.RevokeMySession, &jidokav1.RevokeMySessionRequest{Id: "x"}); planetest.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("RevokeMySession with a bearer token = %v", err)
 	}
 
-	first := f.signInCookie(t, f.token)
-	f.signInCookie(t, f.token)
-	list, err := f.identityClient().ListMySessions(t.Context(), asSession(connect.NewRequest(&jidokav1.ListMySessionsRequest{}), first))
+	first := p.SignIn(t, p.Operator.Token)
+	p.SignIn(t, p.Operator.Token)
+	list, err := first.Identity.ListMySessions(t.Context(), connect.NewRequest(&jidokav1.ListMySessionsRequest{}))
 	if err != nil || len(list.Msg.Sessions) != 2 || list.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("sessions = %v, err = %v", list, err)
 	}
@@ -444,56 +296,23 @@ func TestMySessionsAreOnlyForBrowserSessions(t *testing.T) {
 	}
 }
 
-func identityProcedure(method string) string { return "/api/jidoka.v1.IdentityService/" + method }
-
 func TestOAuthCallbackRejectsReplayAndStateMismatch(t *testing.T) {
-	of := newOAuthFixture(t, "github-id:101")
-	of.gh.setIdentity(101, "octocat", "Octo", "https://avatars.githubusercontent.com/u/101", nil)
-
-	startReq := httptest.NewRequest(http.MethodGet, "/auth/github/start", nil)
-	startReq.Host = "jidoka.example.com"
-	startRec := httptest.NewRecorder()
-	of.h.ServeHTTP(startRec, startReq)
-	loc, _ := url.Parse(startRec.Header().Get("Location"))
-	state := loc.Query().Get("state")
-	var oauthC *http.Cookie
-	for _, c := range startRec.Result().Cookies() {
-		if c.Name == secureOAuthCookie {
-			oauthC = c
+	p, github := startWithGitHubSignIn(t, "github-id:101")
+	github.SignsIn(101, "octocat")
+	browser, query := startGitHubSignIn(t, p, github, "", nil)
+	for _, test := range []struct{ name, state string }{{"a wrong state", "wrong-state"}, {"the right state after that", query.Get("state")}} {
+		answer := browser.Get(t, "/auth/github/callback?code=c1&state="+url.QueryEscape(test.state))
+		if answer.Status != http.StatusFound || answer.Header.Get("Location") != "/#/sign-in?error=oauth_failed" || sessionIn(answer.Header) != nil {
+			t.Fatalf("%s = %d, Location = %q", test.name, answer.Status, answer.Header.Get("Location"))
 		}
-	}
-
-	badReq := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=c1&state=wrong-state", nil)
-	badReq.Host = "jidoka.example.com"
-	badReq.AddCookie(oauthC)
-	badRec := httptest.NewRecorder()
-	of.h.ServeHTTP(badRec, badReq)
-	if badRec.Code != http.StatusFound || badRec.Header().Get("Location") != "/#/sign-in?error=oauth_failed" {
-		t.Fatalf("wrong state = %d loc=%q", badRec.Code, badRec.Header().Get("Location"))
-	}
-
-	replayReq := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=c1&state="+url.QueryEscape(state), nil)
-	replayReq.Host = "jidoka.example.com"
-	replayReq.AddCookie(oauthC)
-	replayRec := httptest.NewRecorder()
-	of.h.ServeHTTP(replayRec, replayReq)
-	if replayRec.Code != http.StatusFound || replayRec.Header().Get("Location") != "/#/sign-in?error=oauth_failed" {
-		t.Fatalf("replay = %d loc=%q", replayRec.Code, replayRec.Header().Get("Location"))
 	}
 }
 
 func TestGitHubSignInKeepsAnEmailsOtherLetters(t *testing.T) {
-	of := newOAuthFixture(t, "github-id:101")
-	of.gh.setIdentity(101, "OctoCat", "Octo Cat", "https://avatars.githubusercontent.com/u/101", []map[string]any{
-		{"email": "Kate@Example.com", "primary": true, "verified": true},
-	})
-	if resp, cookie := of.doOAuthLogin(t, "/#/jobs", nil); resp.StatusCode != http.StatusFound || cookie == nil {
-		t.Fatalf("sign-in = %d, cookie %v", resp.StatusCode, cookie)
-	}
-	if _, err := of.identity.UserByEmail(t.Context(), "kate@example.com"); !errors.Is(err, identity.ErrNotFound) {
-		t.Fatalf("UserByEmail(kate@example.com) = %v, want not found: the Kelvin sign was folded into k", err)
-	}
-	if user, err := of.identity.UserByEmail(t.Context(), "Kate@example.com"); err != nil || user.Accounts[0].ID != "101" {
-		t.Fatalf("UserByEmail of the stored address = %+v, %v", user, err)
+	p, github := startWithGitHubSignIn(t, "github-id:101")
+	github.SignsIn(101, "OctoCat", planetest.Email{Address: "\u212aate@Example.com", Verified: true})
+	her, err := me(t, signedInWithGitHub(t, p, github, nil))
+	if err != nil || her.GetUser().GetEmail() != "\u212aate@example.com" {
+		t.Fatalf("GetMe = %v, err = %v, want the Kelvin sign in the email", her, err)
 	}
 }

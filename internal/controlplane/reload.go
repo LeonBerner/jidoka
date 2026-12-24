@@ -67,7 +67,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
 	}
 
-	nextApp, nextAppKeyHash, err := loadApp(ctx, effectiveConfig, nextFactory)
+	nextApp, nextAppKeyHash, err := s.outside.loadApp(ctx, effectiveConfig, nextFactory)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
