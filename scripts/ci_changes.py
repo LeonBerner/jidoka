@@ -5,11 +5,12 @@ that no test of the web app reads. Such a pull request runs the docs checks inst
 scripts/docs-tests.txt, whose tests read the docs. The site checks run beside either of them, when
 a file that the site or its CI job reads changed.
 
-The macOS, PostgreSQL, web, image and formal checks run for a pull request only when it changes what they
-test. The macOS job of a pull request tests only the runner side. A pull request on top of another one gets the same checks, for its own files. A pull request
-that deletes or moves a file in internal/ or api/ runs every check, because a path rule can miss
-the new place. The run of each day on main and the run before a release leave nothing out. A day
-without a new commit runs only the docs checks.
+The macOS, PostgreSQL, web, image and formal checks run for a pull request only when it changes what
+they test. The macOS job of a pull request tests only the runner side. A pull request on top of
+another one gets the same checks, for its own files. A pull request that deletes or moves a file in
+internal/ or api/ runs every check, because a path rule can miss the new place. The run of each day
+on main and the run before a release leave nothing out. A day without a new commit runs only the
+docs checks.
 
 Writes code, site, postgres, web and images as true or false to $GITHUB_OUTPUT, macos as the Go
 packages to test there, and formal as the names of the formal checks to run.
