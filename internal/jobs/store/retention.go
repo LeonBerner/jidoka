@@ -5,7 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -45,11 +44,10 @@ type Expired struct {
 	Patches        int64
 	Progress       int64
 	Checkpoints    int64
-	Snapshots      int64
 }
 
 func (e Expired) Total() int64 {
-	return e.CompactedRuns + e.ActivityEvents + e.Patches + e.Progress + e.Checkpoints + e.Snapshots
+	return e.CompactedRuns + e.ActivityEvents + e.Patches + e.Progress + e.Checkpoints
 }
 
 // runsPerCompaction is how many runs one transaction compacts. A run holds up
@@ -115,11 +113,6 @@ func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, er
 			return err
 		}
 		expired.ActivityEvents, expired.Patches, expired.Progress = pruned.ActivityEvents, pruned.Patches, pruned.Progress
-		if expired.Snapshots, err = tx.ClearSnapshots(ctx, sqlitedb.ClearSnapshotsParams{
-			Before: database.Stamp(s.now().Add(-keep.Blobs)), ProtectedJobs: names(protected),
-		}); err != nil {
-			return err
-		}
 		checkpoints, err := s.runs.ExpiredCheckpoints(ctx, tx.Tx, keep.Checkpoints)
 		if err != nil {
 			return err

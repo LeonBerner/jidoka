@@ -11,20 +11,19 @@ import (
 )
 
 const appendJobEvent = `-- name: AppendJobEvent :exec
-INSERT INTO job_events(job_id, seq, type, version, body, actor, at, job)
+INSERT INTO job_events(job_id, seq, type, version, body, actor, at)
 SELECT CAST(?1 AS TEXT), COALESCE(MAX(seq), 0) + 1, CAST(?2 AS TEXT), CAST(?3 AS INTEGER),
-  CAST(?4 AS TEXT), CAST(?5 AS TEXT), CAST(?6 AS TEXT), CAST(?7 AS TEXT)
+  CAST(?4 AS TEXT), CAST(?5 AS TEXT), CAST(?6 AS TEXT)
 FROM job_events WHERE job_id = ?1
 `
 
 type AppendJobEventParams struct {
-	JobID    string
-	Type     string
-	Version  int64
-	Body     string
-	Actor    string
-	At       string
-	Snapshot string
+	JobID   string
+	Type    string
+	Version int64
+	Body    string
+	Actor   string
+	At      string
 }
 
 // Numbers the event after the job's last one. The caller holds the job, so no other
@@ -37,7 +36,6 @@ func (q *Queries) AppendJobEvent(ctx context.Context, arg AppendJobEventParams) 
 		arg.Body,
 		arg.Actor,
 		arg.At,
-		arg.Snapshot,
 	)
 	return err
 }
@@ -1246,7 +1244,7 @@ func (q *Queries) ListJobEntries(ctx context.Context, jobID string) ([]JobEntry,
 }
 
 const listJobEvents = `-- name: ListJobEvents :many
-SELECT job_id, seq, type, version, body, actor, at, job FROM job_events WHERE job_id = ?1 ORDER BY seq
+SELECT job_id, seq, type, version, body, actor, at FROM job_events WHERE job_id = ?1 ORDER BY seq
 `
 
 func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error) {
@@ -1266,7 +1264,6 @@ func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, 
 			&i.Body,
 			&i.Actor,
 			&i.At,
-			&i.Job,
 		); err != nil {
 			return nil, err
 		}
@@ -1282,7 +1279,7 @@ func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, 
 }
 
 const listJobEventsAfter = `-- name: ListJobEventsAfter :many
-SELECT job_id, seq, type, version, body, actor, at, job FROM job_events WHERE job_id = ?1 AND seq > ?2 ORDER BY seq LIMIT CAST(?3 AS BIGINT)
+SELECT job_id, seq, type, version, body, actor, at FROM job_events WHERE job_id = ?1 AND seq > ?2 ORDER BY seq LIMIT CAST(?3 AS BIGINT)
 `
 
 type ListJobEventsAfterParams struct {
@@ -1308,7 +1305,6 @@ func (q *Queries) ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfter
 			&i.Body,
 			&i.Actor,
 			&i.At,
-			&i.Job,
 		); err != nil {
 			return nil, err
 		}
@@ -1347,39 +1343,6 @@ func (q *Queries) ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, er
 			&i.Attempts,
 			&i.LastError,
 			&i.DeliveredAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listJobTouches = `-- name: ListJobTouches :many
-SELECT job_id, kind, author, at FROM human_touches WHERE job_id = ?1 ORDER BY at, kind, author
-`
-
-// A job's human touches, in a fixed order so two readings of the same touches compare equal.
-func (q *Queries) ListJobTouches(ctx context.Context, jobID string) ([]HumanTouch, error) {
-	rows, err := q.db.QueryContext(ctx, listJobTouches, jobID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []HumanTouch
-	for rows.Next() {
-		var i HumanTouch
-		if err := rows.Scan(
-			&i.JobID,
-			&i.Kind,
-			&i.Author,
-			&i.At,
 		); err != nil {
 			return nil, err
 		}

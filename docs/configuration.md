@@ -386,8 +386,7 @@ The control plane leader applies retention every hour. A job that is `working`, 
 [ADR 0012](adr/0012-retention-by-kind-of-data.md) has the reasons.
 
 - **Activity**: after `retention_days`, Jidoka deletes a finished run's activity events, saved
-  patch and progress. Every job event but the job's newest loses its snapshot of the job. Jidoka
-  keeps the jobs, runs and steps, and what each event records.
+  patch and progress. Jidoka keeps the jobs, their event logs, the runs and the steps.
 - **Output**: after `output_retention_days`, each step of a finished run keeps only the last
   16 KiB of its output. A line before it says how much Jidoka dropped, and the job page shows
   that line. The setting has no effect unless it is shorter than `retention_days`, which deletes

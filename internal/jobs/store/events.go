@@ -11,20 +11,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-// The transaction must already hold the job, so two appends to one job never run at
-// once. appendEvent stores the job as the transaction left it, so it comes after every
-// write to the job's row and touches.
+// The transaction must already hold the job, so two appends to one job never run at once.
 func appendEvent(ctx context.Context, tx transaction, jobID, actor string, body eventsv1.Body, now time.Time) error {
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("encode %s event: %w", body.Type(), err)
 	}
-	left, err := takeSnapshot(ctx, tx, jobID)
-	if err != nil {
-		return err
-	}
 	if err = tx.AppendJobEvent(ctx, sqlitedb.AppendJobEventParams{
-		JobID: jobID, Type: string(body.Type()), Version: int64(body.Version()), Body: string(encoded), Actor: actor, At: database.Stamp(now), Snapshot: left,
+		JobID: jobID, Type: string(body.Type()), Version: int64(body.Version()), Body: string(encoded), Actor: actor, At: database.Stamp(now),
 	}); err != nil {
 		return err
 	}

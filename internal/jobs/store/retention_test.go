@@ -9,7 +9,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -484,56 +483,24 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	}
 }
 
-func TestRetentionEmptiesOldSnapshotsButEachJobsNewest(t *testing.T) {
+func TestRetentionChangesNoEvent(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
-	base := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
-	now := base
+	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
-	ended := func(key string, end jobs.RunEnded) Job {
-		t.Helper()
-		job := createJob(t, store, key)
-		claim := claimRun(t, store, job)
-		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: end.Status}, end, nil, nil); err != nil {
-			t.Fatal(err)
-		}
-		return job
-	}
-	finished := ended("finished", jobstest.EndedAs(jobs.Done))
-	inReview := ended("in-review", jobstest.EndedAsPR(jobs.PRReady, 7))
-	now = base.Add(20 * 24 * time.Hour)
-	recent := ended("recent", jobstest.EndedAs(jobs.Done))
-	logs := map[string][]sqlitedb.JobEvent{}
-	for _, job := range []Job{finished, inReview, recent} {
-		events, err := store.pool.ListJobEvents(ctx, job.ID)
-		if err != nil || len(events) < 3 {
-			t.Fatalf("log of %s = (%d events, %v)", job.ID, len(events), err)
-		}
-		logs[job.ID] = events
+	job := createJob(t, store, "finished")
+	claim := claimRun(t, store, job)
+	completeRun(t, store, claim.Run.ID, jobs.Done)
+	want, err := store.pool.ListJobEvents(ctx, job.ID)
+	if err != nil || len(want) < 3 {
+		t.Fatalf("log = (%d events, %v)", len(want), err)
 	}
 
-	now = base.Add(31 * 24 * time.Hour)
-	expired, err := store.ApplyRetention(ctx, Retention{})
-	if want := int64(len(logs[finished.ID]) - 1); err != nil || expired.Snapshots != want {
-		t.Fatalf("ApplyRetention = (%+v, %v), want %d snapshots emptied", expired, err, want)
-	}
-	got, err := store.pool.ListJobEvents(ctx, finished.ID)
-	if err != nil {
+	now = now.Add(365 * 24 * time.Hour)
+	if _, err := store.ApplyRetention(ctx, Retention{}); err != nil {
 		t.Fatal(err)
 	}
-	want := slices.Clone(logs[finished.ID])
-	for i := range want[:len(want)-1] {
-		want[i].Job = ""
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("finished job's log = %+v\nwant %+v", got, want)
-	}
-	for _, job := range []Job{inReview, recent} {
-		if got, err := store.pool.ListJobEvents(ctx, job.ID); err != nil || !slices.Equal(got, logs[job.ID]) {
-			t.Fatalf("log of %s changed: %v", job.ID, err)
-		}
-	}
-	if again, err := store.ApplyRetention(ctx, Retention{}); err != nil || again.Snapshots != 0 {
-		t.Fatalf("second ApplyRetention = (%+v, %v), want no snapshot left to empty", again, err)
+	if got, err := store.pool.ListJobEvents(ctx, job.ID); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("log after a year = %+v, %v\nwant %+v", got, err, want)
 	}
 }

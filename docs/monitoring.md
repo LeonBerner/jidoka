@@ -110,7 +110,6 @@ its state.
 | `actor` | Who or what caused the event |
 | `at` | The event's time, as the store stamped it |
 | `body` | What the event records |
-| `job` | The job as that event left it. It is absent when the event has no snapshot |
 
 ## Metrics
 

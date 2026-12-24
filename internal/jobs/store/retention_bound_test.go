@@ -24,7 +24,7 @@ func heldBytes(t *testing.T, store *Store, jobID string) int64 {
 		`SELECT COALESCE(SUM(OCTET_LENGTH(p.body)), 0) FROM run_patches p JOIN runs r ON r.id = p.run WHERE r.job_id = ?`,
 		`SELECT COALESCE(SUM(OCTET_LENGTH(g.step) + OCTET_LENGTH(g.action) + OCTET_LENGTH(g.partial)), 0) FROM run_progress g JOIN runs r ON r.id = g.run WHERE r.job_id = ?`,
 		`SELECT COALESCE(SUM(COALESCE(OCTET_LENGTH(c.patch), 0) + COALESCE(OCTET_LENGTH(c.worktree), 0) + OCTET_LENGTH(c.control_files)), 0) FROM run_checkpoints c JOIN runs r ON r.id = c.run WHERE r.job_id = ?`,
-		`SELECT COALESCE(SUM(OCTET_LENGTH(body) + OCTET_LENGTH(job)), 0) FROM job_events WHERE job_id = ?`,
+		`SELECT COALESCE(SUM(OCTET_LENGTH(body)), 0) FROM job_events WHERE job_id = ?`,
 	} {
 		args := []any{jobID}
 		if jobID == "" {
