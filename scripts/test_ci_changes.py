@@ -113,7 +113,7 @@ class PullRequestTest(unittest.TestCase):
             (["internal/fleet/lease.go"], code | {"postgres"}, []),
             (["internal/identity/migrations/00001_people.sql"], code | {"postgres"}, []),
             (["internal/jobs/decide.go"], code | {"postgres"}, ["jobs-decide", "merge-rule", "run-leases"]),
-            (["internal/engine/outbox.go"], code, ["outbox-delivery"]),
+            (["internal/engine/outbox.go"], code | {"postgres"}, ["outbox-delivery"]),
             ([".jidoka/verify/merge-rule/mutants/x.patch"], code, ["merge-rule"]),
             (["docs/adr/0001-modular-monolith.md"], set(), []),
         ):
