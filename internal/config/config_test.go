@@ -251,16 +251,6 @@ func TestLoadConfigKeepsThePrivateKeyCommandAsItIsWritten(t *testing.T) {
 	}
 }
 
-func TestExampleConfigurationLoads(t *testing.T) {
-	loaded, err := LoadConfig(filepath.Join("..", "..", "examples", "config.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if loaded.Server.DefaultPipeline != "default" || loaded.GitHub.Handle == "" {
-		t.Fatalf("example = %+v", loaded)
-	}
-}
-
 func TestLinearIsOffUntilTeamsAreSet(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n")

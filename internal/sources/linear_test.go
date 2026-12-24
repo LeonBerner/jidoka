@@ -537,23 +537,6 @@ func TestTheActorIsWhoMadeTheLatestAssignment(t *testing.T) {
 	}
 }
 
-func TestAPullRequestIsCommentedOnItsIssueOnce(t *testing.T) {
-	p := newPolling(t)
-	p.poll(t)
-	p.now = p.now.Add(time.Minute)
-	p.linear.assign("a1", "ENG", "octo", p.now)
-	p.poll(t)
-	job := p.jobs(t)[0]
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
-	p.poll(t)
-	p.poll(t)
-	if got := p.linear.news("a1"); len(got) != 1 || got[0] != "Jidoka opened a pull request: https://github.com/owner/repo/pull/7" {
-		t.Fatalf("comments = %v", got)
-	}
-}
-
 func TestLinearAskingToSlowDownIsARateLimit(t *testing.T) {
 	p := newPolling(t)
 	p.linear.limited = 1

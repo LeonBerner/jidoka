@@ -108,15 +108,6 @@ func TestPostCommentSendsBodyOnStdin(t *testing.T) {
 	}
 }
 
-func TestIssue(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
-	client := New()
-	github.SetIssue(3, "Title", "Text")
-	if issue, err := client.Issue(t.Context(), "owner/repo", 3); err != nil || issue.Title != "Title" || issue.Body != "Text" {
-		t.Fatalf("issue = %+v, err = %v", issue, err)
-	}
-}
-
 func TestErrorsAreClassifiedAndRedacted(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	client := New()

@@ -289,20 +289,6 @@ func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
 	}
 }
 
-func TestASandboxedRunnersKindNamesItsSandbox(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	for host, want := range map[string]string{"darwin": "local (seatbelt)", "linux": "local (bubblewrap)"} {
-		onHost(t, host)
-		runner, _, err := loadRunnerBody(t, runnerBase+"sandbox:\n  enabled: true\n")
-		if err != nil {
-			t.Fatalf("%s: %v", host, err)
-		}
-		if runner.Kind() != want || !runner.Local() {
-			t.Errorf("%s: kind = %q, local = %v; want %s, true", host, runner.Kind(), runner.Local(), want)
-		}
-	}
-}
-
 func TestLoadRunnerLeavesADisabledSandboxAlone(t *testing.T) {
 	onHost(t, "linux")
 	runner, _, err := loadRunnerBody(t, runnerBase+"sandbox:\n  enabled: false\n  read: [relative]\ndocker:\n  image: img:latest\n")

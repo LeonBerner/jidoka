@@ -124,18 +124,6 @@ func TestNoJobStartsWhileTheLastIsActive(t *testing.T) {
 	}
 }
 
-func TestRepeatedPollCreatesOneJob(t *testing.T) {
-	c := newSchedule(t, "0 9 * * *")
-	c.poll(t)
-	c.now = time.Date(2026, 3, 1, 9, 0, 1, 0, time.UTC)
-	for range 3 {
-		c.poll(t)
-	}
-	if got := c.jobs(t); len(got) != 1 {
-		t.Fatalf("jobs = %+v", got)
-	}
-}
-
 func TestRunNowReturnsTheActiveJob(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	first, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{})

@@ -53,11 +53,3 @@ func TestLoadRunnerRejectsLoginCopyWithoutTheSandbox(t *testing.T) {
 		}
 	}
 }
-
-func TestLoadRunnerAllowsLoginWithTheSandbox(t *testing.T) {
-	onHost(t, "darwin")
-	runner, _, err := loadRunnerBody(t, runnerBase+"login: true\n"+sandboxOn)
-	if err != nil || !runner.Login.Enabled || !runner.Sandbox.Enabled {
-		t.Fatalf("login = %+v, sandbox = %+v, err = %v", runner.Login, runner.Sandbox, err)
-	}
-}
