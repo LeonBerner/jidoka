@@ -1,134 +1,15 @@
-# Lessons from corrections
+# Lessons from review comments
 
-The **lessons pass** turns what people teach the agents into changes to the factory. People
-sometimes correct the agents the same way on several merged jobs. The pass then proposes what they
-taught as one pull request on the factory's own repository. A person decides. The `lessons` pipeline
-has no merge step, so its pull request never merges by itself. Nothing in it reaches an agent until
-a person merges it.
+The recipe [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) turns what people
+ask for in review into changes to the factory. It reads the review comments on pull requests that
+merged in the last month. An agent finds what people asked for on more than one pull request. The
+pipeline then proposes those lessons in one pull request on the factory's own repository. A person
+decides. The pipeline has no merge step, so its pull request never merges by itself.
 
-## Run the lessons pass
+It is an ordinary pipeline. Jidoka has no code of its own for it. It reads pull requests with `gh`,
+so it works only on GitHub.
 
-Run the pass with an [automation](automations.md) on the repository that holds `config.yaml` and
-`factory/`.
-
-1. Add that repository as a project, if it is not one yet.
-2. Copy [`examples/automations/lessons.md`](../examples/automations/lessons.md) to
-   `factory/automations/lessons.md`. It runs the pass every Monday:
-
-   ```markdown
-   ---
-   schedule: "0 6 * * 1"
-   timezone: UTC
-   repo: acme/jidoka-config
-   pipeline: lessons
-   ---
-   Learn from the corrections people made on merged jobs since the last pass.
-   ```
-
-3. Set `repo` to the repository that holds `config.yaml` and `factory/`.
-4. Run `jidoka reload`.
-
-## Review a lessons pull request
-
-1. Read each lesson's one-line statement in the pull request's body.
-2. Read the evidence under it. Each piece links to its source and to its job's pull request.
-3. Merge the pull request to teach the lessons to the agents, or close it to reject them.
-4. To check a removal of rules, run an [eval](evals.md) of the merged pull request.
-
-## Pipeline inputs
-
-| Input | What it sets | Default |
-| --- | --- | --- |
-| `threshold` | How many jobs a lesson's evidence must come from before the pass proposes it | `3` |
-| `min_merged_jobs` | How many merged jobs from the last 90 days the passes must read before any lesson qualifies | `10` |
-
-## Steps of the pipeline
-
-| Step | What it does |
-| --- | --- |
-| `group` | `agents/lessons-group.md` groups the evidence into lessons in `lessons-groups.json`, and says which ones the factory, or the project's overlay, already states |
-| `plan` | `jidoka lessons plan` decides, in code, which lessons qualify and writes `lessons-plan.md` for the next agent, or says in `result.md` that none did |
-| `write` | `scripts/lessons-write.sh` runs `agents/lessons-write.md` when a lesson qualified, commits what it changed under `factory/` and pushes |
-| `propose` | `jidoka lessons pr` opens the pull request, with a title and body Jidoka writes from the plan, and refuses a branch that changes anything outside `factory/` |
-
-## Lesson states
-
-| State | When |
-| --- | --- |
-| Candidate | The lesson does not qualify yet, or the last pass ended without a pull request |
-| Merged | The pull request that proposed it merged |
-| Rejected | A person closed the pull request that proposed it. It comes back only once its jobs double |
-| Expired | A candidate had no new evidence for 90 days |
-
-## How it works
-
-### Reading corrections
-
-Before the pass's run is queued, the control plane settles the lessons that the last pass proposed.
-A lesson is merged when its pull request merged, and rejected when a person closed it. It is a
-candidate again when the pass ended without a pull request.
-
-Then the control plane reads each job merged in the last 90 days that no pass read yet. It reads at
-most 50 jobs a pass, oldest first. It keeps each job's **corrections**:
-
-- a review comment, a comment on the pull request, or a reply in the job's log. The message and the
-  comments of a person who sent the job back from a gate count as one reply. A commit or a run must
-  follow each of them before the merge.
-- each commit that a person pushed onto the job's branch
-
-Only team members who may start jobs make corrections, matched by their GitHub login. Bots and
-Jidoka's own account never do. Failed runs and PR Steward's fix runs are more supporting evidence,
-but they never make a lesson qualify alone. Each quote has its secrets masked and is cut at 2000
-bytes.
-
-The control plane marks a job as read, with its corrections, in one transaction. After a crash it
-reads the job again, and the second read adds nothing.
-
-The run gets every correction that no lesson holds yet in `prompts/lessons-input.json`. The file
-also holds the candidate and rejected lessons, with their corrections. No step can change it.
-
-### Qualifying lessons
-
-A lesson qualifies when all of these are true:
-
-- Its evidence comes from 3 jobs or more (the pipeline's `threshold` input).
-- At least one piece of its evidence is a person's correction.
-- The factory does not state it yet.
-
-People can keep correcting a lesson that the factory states already. The pass then proposes sharper
-words for it. No lesson qualifies until the passes read 10 merged jobs from the last 90 days
-(`min_merged_jobs`). A pass proposes at most 5 lessons, those with the most jobs first. The pass
-also proposes removing rules that no correction touched.
-
-### Where a lesson goes
-
-A lesson whose evidence all comes from one project belongs to that project. Its change goes in the
-project's overlay, `factory/projects/<repo>/`. A lesson with evidence from two or more projects is
-shared, and its change goes in `factory/`. Both land in the same pull request.
-
-### The pull request
-
-The pull request's body cites every piece of evidence. It says what the evidence is and who wrote
-it, and links to it and to its job's pull request. It quotes the evidence in a fenced block longer
-than any run of backticks in it. No comment can break out of its quote and read as the body. The
-only text that an agent wrote there is each lesson's one-line statement, with Markdown escaped.
-
-When the run ends, the control plane plans the pass again from what it keeps and the groups that the
-run reported. The run decides only how the evidence groups. It never decides which evidence there is
-or what qualifies.
-
-## Limits
-
-- The pass learns only from merged jobs, and only from people who may start jobs.
-- It reads at most 50 jobs a pass, so a large backlog takes several passes.
-- It changes only files under `factory/`. `jidoka lessons pr` refuses any other change.
-
-## Try the pipeline that reads review comments
-
-The recipe [`review-lessons.yaml`](../examples/pipelines/review-lessons.yaml) is an alternative
-that we try out. It is an ordinary pipeline, with no code of its own in Jidoka. It reads review
-comments on merged pull requests from GitHub, and proposes the lessons in the same kind of pull
-request. The built-in lessons pass stays until this pipeline proves useful.
+## Install the pipeline
 
 1. Copy the pipeline, its agent and its script into the factory:
 
@@ -183,17 +64,22 @@ With an app, reading any other repository needs a token of your own:
 label on the runner does not keep other jobs away. Leave out each repository that other jobs must not
 read, or start this runner only for this pipeline.
 
-### How the two compare
+## What the steps do
 
-| | The lessons pass | The `review-lessons` pipeline |
-| --- | --- | --- |
-| What it learns from | Comments, replies on the job page, notes at a gate, commits by people and failed runs | Review comments and other comments on the pull request |
-| Whose comments count | People who may start jobs | People who can write to the repository |
-| What it remembers | Every correction and lesson, also the ones that you rejected | Nothing. It works from a date |
-| Evidence for a lesson | 3 jobs or more | 2 pull requests or more |
-| What it can change | Anything under `factory/` | `prompts/rules.md` and `skills/`, shared or for one project |
-| Its pull request | Quotes each piece of evidence | Links each comment and quotes none |
-| Forges | GitHub and Forgejo | GitHub |
+| Step | What it does |
+| --- | --- |
+| `checkout` | Checks out the repository that holds `factory/` |
+| `collect` | Writes `corrections.json`: each comment by a person who can write to the repository, when a commit followed it before the merge |
+| `learn` | `agents/review-lessons.md` groups the comments, edits the rules and skills, and lists its lessons in `lessons.json`. Its token only reads |
+| `propose` | Reads the comments from GitHub again. It refuses a lesson from fewer pull requests than `threshold`, a comment that is not on GitHub, and a change to anything but `prompts/rules.md` and `skills/`. Then it opens the pull request |
+
+## Review a lessons pull request
+
+1. Read each lesson's one-line statement in the pull request's body.
+2. Open each link under it. The body links each comment and quotes none.
+3. Merge the pull request to teach the lessons to the agents, or close it to reject them.
+
+## Limits
 
 - **The same lesson can come twice.** The pipeline does not know what it proposed before. It can
   propose a lesson again after you closed its pull request, or while that one is still open.

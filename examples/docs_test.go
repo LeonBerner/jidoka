@@ -95,11 +95,11 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 			t.Fatalf("default merge step run = %q, want jidoka merge --without-review --require-gate", mergeStep.Run)
 		}
 		// jidoka init stays small. Its pipelines are the default pipeline,
-		// formal-verify, lessons and score. formal-verify does nothing in a
-		// repository without formal checks. lessons runs only when an
-		// automation starts it, and score only when an on_merge names it. Recipes stay in examples/pipelines.
-		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify", "lessons", "score"}) {
-			t.Fatalf("shipped pipelines = %v, want default, formal-verify, lessons and score", got)
+		// formal-verify and score. formal-verify does nothing in a
+		// repository without formal checks, and score runs only when an
+		// on_merge names it. Recipes stay in examples/pipelines.
+		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify", "score"}) {
+			t.Fatalf("shipped pipelines = %v, want default, formal-verify and score", got)
 		}
 		score, _ := loaded.Pipeline("score")
 		if len(score.OnMerge) != 0 || score.MergeGateRun != "" || score.Budget == nil {
@@ -111,10 +111,6 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 					t.Fatalf("score's step %s runs %s; a scorer job changes nothing", step.Name, writes)
 				}
 			}
-		}
-		lessons, _ := loaded.Pipeline("lessons")
-		if lessons.MergeGateRun != "" || slices.ContainsFunc(lessons.Steps, func(step runnerv1.Step) bool { _, merges := runnerv1.ParseMergeStep(step.Run); return merges }) {
-			t.Fatal("the lessons pass can merge its own pull request; a person must decide")
 		}
 		formal, _ := loaded.Pipeline("formal-verify")
 		judged, ok := formal.MergeGate()
@@ -129,7 +125,7 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "jidoka verify" || judged.Steps[3].Run != mergeStep.Run {
 			t.Fatalf("formal-verify's merge gate run = %v, want %v, with jidoka verify last before the default merge", judged.Steps, wantJudged)
 		}
-		for _, agent := range []string{"implement", "fix-checks", "review", "revise", "publish", "merge-gate", "lessons-group", "lessons-write", "score"} {
+		for _, agent := range []string{"implement", "fix-checks", "review", "revise", "publish", "merge-gate", "score"} {
 			if _, ok := loaded.Agents[agent]; !ok {
 				t.Fatalf("agent %q missing from examples/factory/agents", agent)
 			}
@@ -139,7 +135,7 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 				t.Fatalf("agents/review.md never tells the reviewer about %s", file)
 			}
 		}
-		for _, script := range []string{"checkout.sh", "check.sh", "review.sh", "revise.sh", "publish.sh", "merge-gate.sh", "lessons-write.sh"} {
+		for _, script := range []string{"checkout.sh", "check.sh", "review.sh", "revise.sh", "publish.sh", "merge-gate.sh"} {
 			if _, err := os.Stat(filepath.Join(root, "examples", "factory", "scripts", script)); err != nil {
 				t.Fatalf("script %q missing from examples/factory/scripts: %v", script, err)
 			}

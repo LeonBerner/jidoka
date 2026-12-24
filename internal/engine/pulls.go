@@ -702,3 +702,22 @@ func causeSteps(check, baseRef string) string {
 		"and leaves the pull request for a person otherwise. A check run again must still pass before the pull request merges.\n\n")
 	return b.String()
 }
+
+// A login that mayStartMemo cannot ask about counts for nothing.
+func (e *Engine) mayStartMemo(ctx context.Context) func(string) bool {
+	known := map[string]bool{}
+	return func(login string) bool {
+		if e.MayStartJobs == nil || login == e.Handle {
+			return false
+		}
+		may, ok := known[login]
+		if !ok {
+			var err error
+			if may, err = e.MayStartJobs(ctx, login); err != nil {
+				fmt.Fprintf(e.Log, "jidoka: may %s start jobs: %v\n", login, err)
+			}
+			known[login] = may
+		}
+		return may
+	}
+}

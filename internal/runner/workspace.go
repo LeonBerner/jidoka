@@ -726,7 +726,6 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	output.Holdout = runHoldout(workspace.Control)
 	if output.State == StateSucceeded {
 		output.Ship = handedOver
-		output.LessonGroups, _ = readControlFile(workspace.Control, runnerv1.LessonGroupsFile)
 	}
 	secrets = append(secrets, workspace.secretValues()...)
 	output.Reviews = reviews.report(secrets)
@@ -752,7 +751,6 @@ func (w Workspace) secretValues() []string {
 func maskResult(result *RunResult, secrets []string) {
 	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
-	result.LessonGroups = runnerv1.MaskSecrets(result.LessonGroups, secrets...)
 	if route := result.Route; route != nil {
 		route.Reason = runnerv1.MaskSecrets(route.Reason, secrets...)
 		route.Invalid = runnerv1.MaskSecrets(route.Invalid, secrets...)

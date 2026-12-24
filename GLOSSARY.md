@@ -137,16 +137,15 @@ never changes a run already queued. An eval job keeps its candidate's snapshot f
 _Avoid_: pin, version
 
 **Correction**:
-Something that a person did to change what an agent did on a job that merged. It is a review
-comment or a reply that a commit or a run followed before the merge. It can also be a commit of
-their own on the job's branch. Only people who can start jobs make corrections.
+A review comment that a person wrote on a pull request that merged, when a commit followed it
+before the merge. Only people who can write to the repository make corrections. The
+`review-lessons` pipeline reads them.
 _Avoid_: feedback, review, intervention
 
 **Lesson**:
-One thing that people keep correcting, kept with every piece of its evidence: the job, the pull
-request link and the exact quote. A lesson is a candidate until its evidence comes from enough
-jobs. Then Jidoka proposes it in a pull request that a person merges or closes. It is a project's
-lesson when all of its evidence comes from that project, and shared otherwise.
+One thing that people asked for in corrections on more than one pull request. The
+`review-lessons` pipeline proposes it as a change to the factory, in a pull request that links
+each correction. A person merges or closes that pull request.
 _Avoid_: memory, observation, learned rule, insight
 
 **Score**:
@@ -154,12 +153,6 @@ How good a merged change is, from 1 to 5, with a short summary. A scorer job giv
 whose merge started it, the scored job. A score never changes the scored job. It is apart from the
 merge gate's verdict, which decides whether a change can merge.
 _Avoid_: grade, rating, verdict
-
-**Lessons pass**:
-A job that reads the corrections on jobs merged since the last pass, and groups them into
-lessons. It opens one factory pull request with the lessons that qualify, and with the rules that
-no longer earn their place. It runs as an automation, weekly by default.
-_Avoid_: learning run, retro, reflection
 
 **Project overlay**:
 The prompts and skills in `factory/projects/<repo>/`, which apply only to that project's jobs.

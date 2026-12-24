@@ -16,7 +16,6 @@ hand.
 | `factory/scripts/` | Shell scripts that steps find on `PATH`. |
 | `factory/pipelines/default.yaml` | The default pipeline: `checkout`, `implement`, `check`, `publish`, `merge-gate`, and `merge`. |
 | `factory/pipelines/formal-verify.yaml` | The default pipeline with a `verify` step before `merge`. |
-| `factory/pipelines/lessons.yaml` | The lessons pass, with its agents `lessons-group` and `lessons-write` and `scripts/lessons-write.sh`. |
 | `factory/pipelines/score.yaml` | The pipeline that scores a merged change, with its agent `score`. |
 
 `review`, `revise`, and their scripts also ship in `factory/`. Review pipelines that you opt in
@@ -26,7 +25,6 @@ to use them, such as `pipelines/cross-model-review.yaml`.
 
 | Path | What it holds |
 | --- | --- |
-| `automations/lessons.md` | An automation that runs the lessons pass weekly, once you set its `repo`. |
 | `automations/review-lessons.md` | An automation that runs the `review-lessons` recipe monthly, once you set its `repo` and `repositories`. |
 | `merge-policies/` | Starter `.jidoka/merge-policy.md` templates: `conservative`, `balanced`, `fast-startup`, and `strict-fintech`. See [Merge policies](../docs/merging.md#choose-a-merge-policy). |
 | `pipelines/` | Pipeline recipes to copy: cross-model review, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, PR-only observe mode, and lessons from review comments. See [Pipeline recipes](../docs/recipes.md). |
@@ -55,10 +53,6 @@ model: gemini-4-neon-high
   [formal checks](../docs/checks.md#formal-checks) in `.jidoka/verify/` that the change touches.
   When one fails or drifted, the pipeline leaves the pull request open for a person. In a
   repository with no formal checks, the pipeline merges as `default` does.
-- **`lessons`**: The lessons pass groups the corrections that people made on merged jobs into
-  lessons. It proposes the lessons that qualify in one pull request on the factory, and a person
-  merges or closes that pull request. It runs only when an automation starts it. See
-  [Lessons from corrections](../docs/lessons.md).
 - **`score`**: One agent scores a merged change from 1 to 5 against its request. It changes nothing.
   It runs only when a pipeline names it under `on_merge`. See
   [Score merged changes](../docs/factory.md#score-merged-changes).

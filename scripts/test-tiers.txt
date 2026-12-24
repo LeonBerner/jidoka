@@ -10,7 +10,6 @@ unit internal/forge/labeltracker
 unit internal/harness
 unit internal/jobs
 unit internal/jobs/access
-unit internal/lessons
 unit internal/metrics
 unit internal/metrics/prometheus
 unit internal/runs
@@ -41,7 +40,6 @@ contract internal/identity
 contract internal/insights
 contract internal/jobs/store
 contract internal/kuberunner
-contract internal/lessons/store
 contract internal/runner
 contract internal/runs/store
 contract internal/sandbox

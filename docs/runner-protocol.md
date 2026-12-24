@@ -107,7 +107,6 @@ field.
 | `state` | `succeeded`, `failed`, `cancelled`, `timed_out` or `waiting` |
 | `stages` | `stages` holds one `StageResult` for each step of the run, in order and named after the step. A step that never ran is `skipped` |
 | `failed_step` | `failed_step` names the step that failed or timed out |
-| `lesson_groups` | See [Lesson groups](#lesson-groups) |
 | `route` | See [Route](#route) |
 | `check_cause` | See [Check cause](#check-cause) |
 | `reviews` | See [Reviews](#reviews) |
@@ -118,13 +117,6 @@ field.
 | `triggers` | See [Triggers](#triggers) |
 | `over_budget` | See [Over budget](#over-budget) |
 | `warm` | How a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces) says |
-
-#### Lesson groups
-
-`lesson_groups` is what a run that succeeded left in `$JIDOKA_DIR/lessons-groups.json`. A lessons
-pass's agent groups its evidence into lessons there. The control plane reads it only from a run
-of a pipeline with a step whose whole command is `jidoka lessons plan`. Such a run carries the
-pass's input among its files, as `prompts/lessons-input.json`.
 
 #### Route
 

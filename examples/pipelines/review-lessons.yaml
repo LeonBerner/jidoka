@@ -1,8 +1,7 @@
 # Lessons from review comments: read what people asked for in review on merged
 # pull requests, let an agent find what came up more than once, and propose it
 # in one pull request on this factory's repository. A person decides, because
-# the pipeline has no merge step. It is an alternative to the built-in lessons
-# pipeline that the project tries out. docs/lessons.md compares the two.
+# the pipeline has no merge step. docs/lessons.md is the guide.
 #
 # Copy this file to factory/pipelines/review-lessons.yaml, agents/review-lessons.md
 # to factory/agents/ and scripts/review-lessons.py to factory/scripts/. Then add

@@ -10,7 +10,7 @@ runners together.
 | Kind | Commands |
 | --- | --- |
 | Operator commands | `init`, `start`, `reload`, `eval`, `blame`, `runner`, `token`, `forge`, `invite`, `user`, `admin`, `factory`, `update` and `kubernetes` |
-| Commands that a step runs inside a run | `agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `check`, `verify`, `holdout` and `lessons` |
+| Commands that a step runs inside a run | `agent`, `agent-log`, `checkout`, `push`, `pr`, `merge`, `verdict`, `gate`, `check`, `verify` and `holdout` |
 | Hidden commands | the `inside` commands that a Docker or Kubernetes run uses inside its container |
 
 ## Invariants
@@ -127,14 +127,6 @@ runners together.
   `--timeout`.
 - `jidoka holdout` exits 0 whatever the tests do, so it never changes how a job ends
   (`holdout_test.go`).
-
-### Lessons
-
-- `jidoka lessons plan` and `jidoka lessons pr` each plan from the read-only input of the pass
-  and the groups of the agent. They never plan from a file that a later step can change.
-- `pr` writes the title and the body itself with `lessons.Body`. It opens nothing when the pass
-  proposes nothing, and it refuses a branch that changes a file outside `factory/`
-  (`lessons_test.go`).
 
 ## Tests
 
