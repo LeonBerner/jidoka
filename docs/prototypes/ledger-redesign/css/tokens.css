@@ -1,0 +1,60 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "every job is a thread, and the loom stops when a thread breaks" · vibe: "exact, calm, a loom that stops itself"
+ * paper: oklch(0.955 0.006 165) · accent: oklch(0.83 0.05 168) · display: Archivo · body: Archivo · mono: Spline Sans Mono, for names that people type and for logs
+ * nav: a sidebar that closes to a strip, and a beam that the cord hangs from · signature: the loom · states: loading, empty, error, full · modes: light+dark · data: sample
+ * axes: light/grotesk-sans/chromatic-green · posture: one enamel field, only where the line runs · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V5 · weakest: R, the enamel sat under every page at first; now it marks the live line and nothing else */
+:root {
+  color-scheme: light dark;
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, Menlo, monospace;
+
+  --color-paper: light-dark(oklch(0.955 0.006 165), oklch(0.17 0.009 170));
+  --color-sheet: light-dark(oklch(0.993 0.002 165), oklch(0.212 0.011 170));
+  --color-sink: light-dark(oklch(0.932 0.008 165), oklch(0.145 0.008 170));
+  --color-hover: light-dark(oklch(0.25 0.02 170 / 0.06), oklch(0.95 0.01 170 / 0.07));
+  --color-rule: light-dark(oklch(0.885 0.008 165), oklch(0.31 0.012 170));
+  --color-edge: light-dark(oklch(0.56 0.015 168), oklch(0.6 0.015 170));
+  --color-ink: light-dark(oklch(0.235 0.018 170), oklch(0.945 0.006 165));
+  --color-ink-2: light-dark(oklch(0.42 0.016 170), oklch(0.8 0.01 168));
+  --color-muted: light-dark(oklch(0.485 0.014 170), oklch(0.7 0.012 168));
+  --color-on-ink: light-dark(oklch(0.985 0.004 165), oklch(0.19 0.012 170));
+  --color-ink-hover: light-dark(oklch(0.34 0.022 170), oklch(0.86 0.01 165));
+  --color-focus: light-dark(oklch(0.235 0.018 170), oklch(0.945 0.006 165));
+
+  --color-rail: light-dark(oklch(0.262 0.022 170), oklch(0.13 0.009 170));
+  --color-on-rail: oklch(0.965 0.006 165);
+  --color-on-rail-2: oklch(0.82 0.012 168);
+  --color-rail-hover: oklch(0.95 0.01 170 / 0.12);
+
+  /* The enamel of the machine. It is only under a line that runs. */
+  --color-bed: light-dark(oklch(0.835 0.052 168), oklch(0.315 0.036 172));
+  --color-warp: light-dark(oklch(0.775 0.056 168), oklch(0.375 0.038 172));
+  --color-band: light-dark(oklch(0.69 0.06 168), oklch(0.47 0.045 172));
+  --color-bed-ink: light-dark(oklch(0.235 0.022 170), oklch(0.955 0.008 165));
+  --color-bed-ink-2: light-dark(oklch(0.35 0.03 170), oklch(0.85 0.018 168));
+  --color-thread: light-dark(oklch(0.235 0.022 170), oklch(0.94 0.01 165));
+  --color-thread-edge: light-dark(oklch(0.235 0.022 170), oklch(0.2 0.02 172));
+  --color-ply: light-dark(oklch(0.835 0.052 168 / 0.5), oklch(0.315 0.036 172 / 0.55));
+
+  /* Only two hues carry a meaning. */
+  --color-stop: light-dark(oklch(0.545 0.215 27), oklch(0.67 0.2 27));
+  --color-stop-ink: light-dark(oklch(0.47 0.185 27), oklch(0.82 0.105 27));
+  --color-stop-tint: light-dark(oklch(0.945 0.028 25), oklch(0.29 0.055 27));
+  --color-on-stop: light-dark(oklch(0.99 0.004 27), oklch(0.16 0.03 27));
+  --color-wait: light-dark(oklch(0.865 0.168 93), oklch(0.87 0.155 93));
+  --color-wait-ink: light-dark(oklch(0.41 0.08 82), oklch(0.89 0.11 93));
+  --color-wait-tint: light-dark(oklch(0.955 0.062 96), oklch(0.31 0.05 92));
+  --color-on-wait: oklch(0.235 0.03 85);
+  --color-scrim: oklch(0.16 0.012 170 / 0.5);
+
+  --text-xs: 13px; --text-sm: 14px; --text-md: 15px; --text-lg: 18px; --text-xl: 22px; --text-2xl: 28px; --text-3xl: 36px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px; --space-16: 64px;
+  --radius-s: 2px; --radius: 4px;
+  --size-rail: 56px; --size-control: 36px; --size-small: 32px; --size-page: 1360px;
+  --dur-micro: 100ms; --dur-short: 180ms; --dur-long: 280ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); --ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+  --shadow-pop: 0 16px 24px -8px oklch(0.16 0.02 170 / 0.28);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
