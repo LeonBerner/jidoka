@@ -26,7 +26,7 @@
     "hallmark": "github:Nutlope/hallmark#04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
     "lighthouse": "13.9.1",
     "parse5": "8.1.1",
-    "puppeteer-core": "26.0.0"
+    "puppeteer-core": "26.3.0"
   },
   "overrides": {
     "css-what": "8.1.0",
