@@ -90,15 +90,13 @@ run.
 
 ### Warm workspaces
 
-- With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore`, and a Kubernetes
-  runner holds `kuberunner.WarmImages`. The hello says so
-  (`TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces`).
+- With `warm_workspaces`, a local or Docker runner holds a `runner.WarmStore`. The hello says so
+  (`TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces`). A Kubernetes runner keeps none.
 - A setup runs in the run's own isolation, with none of its secrets.
   - A local setup runs in the seat of the run, with its sandbox and its user, and with only
     `environmentAllowlist`.
   - A Docker setup runs in a container of the image of the run, with no forge token and nothing
     of `env`.
-  - [internal/kuberunner](../kuberunner/AGENTS.md) holds the Kubernetes setup.
 - Two runs of a new key build its warm workspace once (`TestConformance`).
 - `jidoka runner check` reports the size of the store.
 

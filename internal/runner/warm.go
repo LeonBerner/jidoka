@@ -158,7 +158,7 @@ func (s *WarmStore) Start(ctx context.Context, request runnerv1.RunRequest, root
 	}
 	if outcome == runnerv1.WarmCold {
 		for _, target := range targets {
-			_ = EmptyDirectory(target)
+			_ = emptyDirectory(target)
 		}
 		return cold(reason)
 	}
@@ -248,7 +248,7 @@ func (s *WarmStore) build(ctx context.Context, request runnerv1.RunRequest, proj
 			return err.Error()
 		}
 	}
-	setup, err := WarmSetup(request)
+	setup, err := warmSetup(request)
 	if err != nil {
 		return err.Error()
 	}
@@ -396,10 +396,8 @@ func stillNamed(held *os.File, path string) bool {
 	return err == nil && os.SameFile(opened, named)
 }
 
-func copyTree(ctx context.Context, from, to string) error { return copyPath(ctx, from+"/.", to) }
-
-func copyPath(ctx context.Context, from, to string) error {
-	args := []string{"-pPR", from, to}
+func copyTree(ctx context.Context, from, to string) error {
+	args := []string{"-pPR", from + "/.", to}
 	switch runtime.GOOS {
 	case "darwin":
 		args = append([]string{"-c"}, args...)
@@ -419,22 +417,7 @@ func copyPath(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// CopyEntries changes nothing of to itself, which may be a volume another user
-// owns.
-func CopyEntries(ctx context.Context, from, to string) error {
-	entries, err := os.ReadDir(from)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if err := copyPath(ctx, filepath.Join(from, entry.Name()), to); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func EmptyDirectory(directory string) error {
+func emptyDirectory(directory string) error {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return err

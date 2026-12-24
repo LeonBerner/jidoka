@@ -11,13 +11,11 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -28,11 +26,9 @@ const (
 )
 
 type Connector struct {
-	Config       config.Kubernetes
-	Env          []string
-	Credentials  []config.Credential
-	Warm         *WarmImages
-	RefreshToken func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error)
+	Config      config.Kubernetes
+	Env         []string
+	Credentials []config.Credential
 
 	run func(context.Context, io.Reader, int, ...string) ([]byte, error)
 }
@@ -41,7 +37,11 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 	if c.run != nil {
 		return c.run(ctx, input, limit, args...)
 	}
-	cmd := c.kubectl(ctx, "30s", args...)
+	flags := []string{"--context", c.Config.Context, "--namespace", c.Config.Namespace, "--request-timeout=30s"}
+	if c.Config.Kubeconfig != "" {
+		flags = append(flags, "--kubeconfig", c.Config.Kubeconfig)
+	}
+	cmd := exec.CommandContext(ctx, "kubectl", append(flags, args...)...)
 	cmd.Stdin = input
 	var out bytes.Buffer
 	limited := &runner.LimitedWriter{Writer: &out, Remaining: limit}
@@ -58,16 +58,6 @@ func (c Connector) command(ctx context.Context, input io.Reader, limit int, args
 		return nil, diagnostics.failure(err)
 	}
 	return out.Bytes(), nil
-}
-
-// kubectl is a kubectl command on the runner's cluster and namespace. No
-// request to the cluster takes longer than timeout, or "0" for no limit.
-func (c Connector) kubectl(ctx context.Context, timeout string, args ...string) *exec.Cmd {
-	flags := []string{"--context", c.Config.Context, "--namespace", c.Config.Namespace, "--request-timeout=" + timeout}
-	if c.Config.Kubeconfig != "" {
-		flags = append(flags, "--kubeconfig", c.Config.Kubeconfig)
-	}
-	return exec.CommandContext(ctx, "kubectl", append(flags, args...)...)
 }
 
 func (c Connector) json(ctx context.Context, verb string, object any) error {
@@ -111,15 +101,6 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	if err := runner.CheckTokenLasts(request, timeout, "a Kubernetes run"); err != nil {
 		return failure(err)
 	}
-	start, image := c.startWarm(ctx, request, timeout)
-	if ctx.Err() != nil {
-		return failure(ctx.Err())
-	}
-	if start.Outcome == runnerv1.WarmBuilt && request.ForgeToken != "" && c.RefreshToken != nil {
-		if fresh, err := c.RefreshToken(ctx, request.RunID); err == nil {
-			request = request.WithTokens(fresh)
-		}
-	}
 	registered, err := c.newRun(request, true, timeout)
 	if err == nil {
 		err = c.register(ctx, &registered)
@@ -131,21 +112,10 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	defer cancel()
 	name := objectName("run-", request.RunID)
 	pod := registered.pod
-	pod.Opening = start.Line()
 	pod.ResultKey = runner.NewResultKey()
-	result, err := c.runJob(runContext, name, pod, timeout, dataDirectory, image)
-	if errors.Is(err, errWarmImage) {
-		start = start.Cold(err.Error())
-		pod.Opening = start.Line()
-		if err = c.deleteJob(name); err == nil {
-			result, err = c.runJob(runContext, name, pod, timeout, dataDirectory, warmImage{})
-		}
-	}
+	result, err := c.runJob(runContext, name, pod, timeout, dataDirectory)
 	if err != nil {
 		result = runner.RunResult{State: runner.EndedState(runContext), Error: err.Error()}
-	}
-	if result.Warm == "" {
-		result.Warm = start.Outcome
 	}
 	var ended []string
 	if err := c.deleteJob(name); err != nil {
@@ -182,19 +152,8 @@ func (c Connector) startJob(ctx context.Context, name string, manifest map[strin
 	return pod, err
 }
 
-func (c Connector) readExchange(ctx context.Context, pod, container, file string, value any) error {
-	body, err := c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", container, "--", "cat", "/exchange/"+file)
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(body, value); err != nil {
-		return fmt.Errorf("read sandbox result: %w", err)
-	}
-	return nil
-}
-
-func (c Connector) readResult(ctx context.Context, pod, container string, key runner.ResultKey) (runner.RunResult, error) {
-	body, err := c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", container, "--", "cat", "/exchange/result.json")
+func (c Connector) readResult(ctx context.Context, pod string, key runner.ResultKey) (runner.RunResult, error) {
+	body, err := c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", "agent", "--", "cat", "/exchange/result.json")
 	if err != nil {
 		return runner.RunResult{}, err
 	}
@@ -205,18 +164,18 @@ func (c Connector) readResult(ctx context.Context, pod, container string, key ru
 	return result, nil
 }
 
-func (c Connector) runJob(ctx context.Context, name string, request podRequest, timeout time.Duration, dataDirectory string, image warmImage) (runner.RunResult, error) {
+func (c Connector) runJob(ctx context.Context, name string, request podRequest, timeout time.Duration, dataDirectory string) (runner.RunResult, error) {
 	var result runner.RunResult
-	pod, err := c.startJob(ctx, name, c.manifest(name, deadline(timeout), image), request)
+	pod, err := c.startJob(ctx, name, c.manifest(name, deadline(timeout)), request)
 	if err != nil {
 		return result, err
 	}
 	events := c.newEventTailer(pod, request.RunID, dataDirectory)
 	defer events.close()
-	if err = c.awaitResult(ctx, pod, "agent", events); err != nil {
+	if err = c.awaitResult(ctx, pod, events); err != nil {
 		return result, fmt.Errorf("%w%s", err, c.prepareLog(ctx, pod))
 	}
-	if result, err = c.readResult(ctx, pod, "agent", request.ResultKey); err != nil {
+	if result, err = c.readResult(ctx, pod, request.ResultKey); err != nil {
 		return result, err
 	}
 	events.sync(ctx)
@@ -357,10 +316,6 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 							Name  string `json:"name"`
 							State struct {
 								Running *struct{} `json:"running"`
-								Waiting struct {
-									Reason  string `json:"reason"`
-									Message string `json:"message"`
-								} `json:"waiting"`
 							} `json:"state"`
 						} `json:"initContainerStatuses"`
 					} `json:"status"`
@@ -378,12 +333,8 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 					return "", fmt.Errorf("sandbox preparation failed")
 				}
 				for _, container := range pod.Status.Init {
-					waiting := container.State.Waiting
-					switch {
-					case container.Name == "prepare" && container.State.Running != nil:
+					if container.Name == "prepare" && container.State.Running != nil {
 						return pod.Metadata.Name, nil
-					case container.Name == "warm" && pullFailed(waiting.Reason):
-						return "", fmt.Errorf("%w: %s", errWarmImage, strings.TrimSpace(waiting.Reason+" "+waiting.Message))
 					}
 				}
 			}
@@ -394,31 +345,11 @@ func (c Connector) awaitPod(ctx context.Context, name string) (string, error) {
 	}
 }
 
-// The clone container starts after prepare, so sendAccess retries until it can reach it. Sending it
-// twice is harmless.
-func (c Connector) sendAccess(ctx context.Context, pod, container string, access egress.Access) error {
-	body, err := json.Marshal(access)
-	if err != nil {
-		return err
-	}
-	for {
-		if _, err := c.command(ctx, bytes.NewReader(body), 128, "exec", "-i", pod, "-c", container, "--", "jidoka", "inside", "access"); err == nil {
-			return nil
-		}
-		if err := c.podStopped(ctx, pod); err != nil {
-			return err
-		}
-		if err := wait(ctx); err != nil {
-			return err
-		}
-	}
-}
-
 // A failed Kubernetes call says nothing about the agent, so only a gone or stopped Pod ends the
 // wait.
-func (c Connector) awaitResult(ctx context.Context, pod, container string, events *eventTailer) error {
+func (c Connector) awaitResult(ctx context.Context, pod string, events *eventTailer) error {
 	for {
-		if _, err := c.command(ctx, nil, 128, "exec", pod, "-c", container, "--", "test", "-f", "/exchange/done"); err == nil {
+		if _, err := c.command(ctx, nil, 128, "exec", pod, "-c", "agent", "--", "test", "-f", "/exchange/done"); err == nil {
 			return nil
 		}
 		if err := c.podStopped(ctx, pod); err != nil {
@@ -456,8 +387,7 @@ func (c Connector) podStopped(ctx context.Context, pod string) error {
 
 // manifest keeps the run's tokens and the credentials in runner.yaml in the
 // egress proxy. The Pod gets only placeholders and a password.
-func (c Connector) manifest(name string, deadline int64, warm warmImage) map[string]any {
-	first := []any{c.container("prepare", "prepare")}
+func (c Connector) manifest(name string, deadline int64) map[string]any {
 	agent := c.container("agent", "run")
 	agent["workingDir"] = filepath.Dir(SourceDirectory)
 	environment := c.environment()
@@ -467,27 +397,7 @@ func (c Connector) manifest(name string, deadline int64, warm warmImage) map[str
 		}
 	}
 	agent["env"] = environment
-	var selector map[string]string
-	if warm.reference != "" {
-		// The copy needs no request, so it goes first: a node that cannot pull
-		// the image shows before the run begins.
-		unpack := c.container("warm", "warm")
-		unpack["image"] = warm.reference
-		first = slices.Insert(first, 0, any(unpack))
-		// What a setup built for one architecture runs on no other.
-		selector = map[string]string{"kubernetes.io/arch": warm.architecture}
-	}
-	return c.job(name, deadline, selector, first, agent)
-}
-
-// buildManifest gives no container anything of the Secret. Only clone gets
-// forge access, and setup gets none.
-func (c Connector) buildManifest(name string, deadline int64, clones bool) map[string]any {
-	first := []any{c.container("prepare", "prepare")}
-	if clones {
-		first = append(first, c.container("clone", "clone"))
-	}
-	return c.job(name, deadline, nil, first, c.container("setup", "setup"))
+	return c.job(name, deadline, c.container("prepare", "prepare"), agent)
 }
 
 func (c Connector) fromSecret(name string) map[string]any {
@@ -509,14 +419,11 @@ func (c Connector) container(name, subcommand string) map[string]any {
 	return map[string]any{"name": name, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": c.environment(), "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": filepath.Dir(SourceDirectory)}, map[string]any{"name": "home", "mountPath": HomeDirectory}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
 }
 
-func (c Connector) job(name string, deadline int64, selector map[string]string, init []any, container map[string]any) map[string]any {
+func (c Connector) job(name string, deadline int64, init, container map[string]any) map[string]any {
 	volumes := []any{}
 	for _, volume := range []string{"exchange", "source", "home", "tmp"} {
 		volumes = append(volumes, map[string]any{"name": volume, "emptyDir": map[string]string{"sizeLimit": fmt.Sprintf("%dMi", c.Config.VolumeMebibytes())}})
 	}
-	pod := map[string]any{"runtimeClassName": "gvisor", "automountServiceAccountToken": false, "restartPolicy": "Never", "securityContext": map[string]any{"fsGroup": 1000}, "initContainers": init, "containers": []any{container}, "volumes": volumes}
-	if selector != nil {
-		pod["nodeSelector"] = selector
-	}
+	pod := map[string]any{"runtimeClassName": "gvisor", "automountServiceAccountToken": false, "restartPolicy": "Never", "securityContext": map[string]any{"fsGroup": 1000}, "initContainers": []any{init}, "containers": []any{container}, "volumes": volumes}
 	return map[string]any{"apiVersion": "batch/v1", "kind": "Job", "metadata": map[string]any{"name": name, "labels": map[string]string{"app.kubernetes.io/managed-by": "jidoka"}}, "spec": map[string]any{"backoffLimit": 0, "podReplacementPolicy": "Failed", "activeDeadlineSeconds": deadline, "ttlSecondsAfterFinished": 86400, "template": map[string]any{"metadata": map[string]any{"labels": map[string]string{"app": "jidoka-agent"}}, "spec": pod}}}
 }
