@@ -21,9 +21,16 @@ changes. A **lifecycle** field, such as `awaits_merge`, changes when `jobs.Decid
 
 ### Set it at creation
 
-1. Add the field to `NewJob` in `internal/jobs/store/intake.go`. Check it there, and put it in the insert
-   and in the `Created` event.
-2. Set it where the job starts: `run.go`, `fork.go` or `eval.go` in `internal/sources`.
+1. Add the field to `NewJob` in `internal/jobs/store/intake.go`, and put it in the insert and in the
+   `Created` event.
+2. Set it at each place in `internal/sources` that makes a `NewJob`. These are `Run` in `run.go`,
+   `eval.go`, `schedule.go`, and `Assign` in `intake.go` for a job from an issue. No test fails for a
+   place that you miss.
+3. Check a value from a caller in `Run` and `Assign`, and return `invalid(...)`. A plain error from the
+   store reaches the caller as `internal`.
+4. Decide if a fork and an eval job copy the field. Set it in `fork.go` and `eval.go`, and add it to the
+   lists in [the run API](../run-api.md) and [Evals](../evals.md).
+5. Run the check `outbox-delivery`, because it covers `CreateJob` and `shared.sql`.
 
 ### Change it in the lifecycle
 
@@ -53,10 +60,13 @@ Do this only if a caller must see the field:
    from the request there.
 3. Show it in `internal/controlplane/web/src/job/`, such as in `facts.tsx`. Add it to a fixture in
    `internal/controlplane/web/e2e/fixtures/`.
-4. If a change of the field makes another read stale, add that read to `live.ts` in
+4. If a person can set it, add it to the New job form in `internal/controlplane/web/src`: `new-job.ts`
+   and `new-job/`. `draftFrom` in `new-job.ts` copies the fields for **Start one like this**, and drops a
+   field that it does not name.
+5. If a change of the field makes another read stale, add that read to `live.ts` in
    `internal/controlplane/web/src`.
-5. If the CLI shows it, change `internal/cli`.
-6. Document it in `docs/run-api.md`, and in `docs/mcp.md` if an agent uses it.
+6. If `jidoka blame` shows it, change `internal/cli/blame.go`.
+7. Document it in `docs/run-api.md`, and in `docs/mcp.md` if an agent uses it.
 
 ### Give it to a step
 
