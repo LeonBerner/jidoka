@@ -101,17 +101,17 @@ for (const [viewport, size] of Object.entries(viewports)) {
       const field = page.getByRole("textbox", { name: "Cap for acme/docs" });
       await expect(field).toHaveValue("1");
       await expect(page.getByRole("button", { name: "Save cap for acme/docs" })).toBeDisabled();
-      const capSet = () => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/SetProjectCap");
+      const capSet = () => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/UpdateProject");
       await field.fill("3");
       let saved = capSet();
       await field.press("Enter");
-      expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs", maxRunningJobs: 3 });
+      expect((await saved).postDataJSON()).toEqual({ project: { repository: "acme/docs", maxRunningJobs: 3 }, updateMask: "maxRunningJobs" });
       await (await saved).response();
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       await field.fill("");
       saved = capSet();
       await field.press("Enter");
-      expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs" });
+      expect((await saved).postDataJSON()).toEqual({ project: { repository: "acme/docs" }, updateMask: "maxRunningJobs" });
     });
 
     test("a project's auto-merge is switched on from the keyboard", async ({ page }) => {
@@ -120,9 +120,9 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(toggle).not.toBeChecked();
       await toggle.focus();
       expect(await ring(toggle)).toBe("solid");
-      const saved = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/SetProjectAutoMerge");
+      const saved = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/UpdateProject");
       await page.keyboard.press("Space");
-      expect((await saved).postDataJSON()).toEqual({ repository: "acme/docs", autoMerge: true });
+      expect((await saved).postDataJSON()).toEqual({ project: { repository: "acme/docs", autoMerge: true }, updateMask: "autoMerge" });
     });
 
     test("a role change asks in place, Escape puts the old role and the focus back, and Change role sends it", async ({ page }) => {

@@ -10,6 +10,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -567,32 +568,35 @@ func (x *AddProjectResponse) GetSetup() *Setup {
 	return nil
 }
 
-// SetProjectCapRequest names a project added in the web app and its cap.
-type SetProjectCapRequest struct {
+// UpdateProjectRequest names a project added in the web app and its new
+// settings.
+type UpdateProjectRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// repository is the repository's name, as GetSetup reports it.
-	Repository string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
-	// max_running_jobs is how many of the project's jobs may run at once, from
-	// 1. Unset lets any number.
-	MaxRunningJobs *int32 `protobuf:"varint,2,opt,name=max_running_jobs,json=maxRunningJobs,proto3,oneof" json:"max_running_jobs,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// project has the repository's name, as GetSetup reports it, and the new value
+	// of each setting that update_mask names. A setting that is named and not set
+	// is cleared.
+	Project *Project `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	// update_mask names the settings to change: max_running_jobs, home, auto_merge
+	// and daily_budget.
+	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SetProjectCapRequest) Reset() {
-	*x = SetProjectCapRequest{}
+func (x *UpdateProjectRequest) Reset() {
+	*x = UpdateProjectRequest{}
 	mi := &file_jidoka_v1_setup_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SetProjectCapRequest) String() string {
+func (x *UpdateProjectRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SetProjectCapRequest) ProtoMessage() {}
+func (*UpdateProjectRequest) ProtoMessage() {}
 
-func (x *SetProjectCapRequest) ProtoReflect() protoreflect.Message {
+func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_jidoka_v1_setup_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -604,27 +608,27 @@ func (x *SetProjectCapRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SetProjectCapRequest.ProtoReflect.Descriptor instead.
-func (*SetProjectCapRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateProjectRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProjectRequest) Descriptor() ([]byte, []int) {
 	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *SetProjectCapRequest) GetRepository() string {
+func (x *UpdateProjectRequest) GetProject() *Project {
 	if x != nil {
-		return x.Repository
+		return x.Project
 	}
-	return ""
+	return nil
 }
 
-func (x *SetProjectCapRequest) GetMaxRunningJobs() int32 {
-	if x != nil && x.MaxRunningJobs != nil {
-		return *x.MaxRunningJobs
+func (x *UpdateProjectRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
+	if x != nil {
+		return x.UpdateMask
 	}
-	return 0
+	return nil
 }
 
-// SetProjectCapResponse is the setup after the cap was set.
-type SetProjectCapResponse struct {
+// UpdateProjectResponse is the setup after the change.
+type UpdateProjectResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// setup is the checklist and the repositories as they are now.
 	Setup         *Setup `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
@@ -632,20 +636,20 @@ type SetProjectCapResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SetProjectCapResponse) Reset() {
-	*x = SetProjectCapResponse{}
+func (x *UpdateProjectResponse) Reset() {
+	*x = UpdateProjectResponse{}
 	mi := &file_jidoka_v1_setup_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SetProjectCapResponse) String() string {
+func (x *UpdateProjectResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SetProjectCapResponse) ProtoMessage() {}
+func (*UpdateProjectResponse) ProtoMessage() {}
 
-func (x *SetProjectCapResponse) ProtoReflect() protoreflect.Message {
+func (x *UpdateProjectResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_jidoka_v1_setup_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -657,319 +661,12 @@ func (x *SetProjectCapResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SetProjectCapResponse.ProtoReflect.Descriptor instead.
-func (*SetProjectCapResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateProjectResponse.ProtoReflect.Descriptor instead.
+func (*UpdateProjectResponse) Descriptor() ([]byte, []int) {
 	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *SetProjectCapResponse) GetSetup() *Setup {
-	if x != nil {
-		return x.Setup
-	}
-	return nil
-}
-
-// SetProjectHomeRequest names a project added in the web app and its home
-// repository.
-type SetProjectHomeRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// repository is the repository's name, as GetSetup reports it.
-	Repository string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
-	// home is the home repository's name, which is another project. Empty clears
-	// it.
-	Home          string `protobuf:"bytes,2,opt,name=home,proto3" json:"home,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetProjectHomeRequest) Reset() {
-	*x = SetProjectHomeRequest{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetProjectHomeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetProjectHomeRequest) ProtoMessage() {}
-
-func (x *SetProjectHomeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetProjectHomeRequest.ProtoReflect.Descriptor instead.
-func (*SetProjectHomeRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *SetProjectHomeRequest) GetRepository() string {
-	if x != nil {
-		return x.Repository
-	}
-	return ""
-}
-
-func (x *SetProjectHomeRequest) GetHome() string {
-	if x != nil {
-		return x.Home
-	}
-	return ""
-}
-
-// SetProjectHomeResponse is the setup after the home repository was set.
-type SetProjectHomeResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// setup is the checklist and the repositories as they are now.
-	Setup         *Setup `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetProjectHomeResponse) Reset() {
-	*x = SetProjectHomeResponse{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetProjectHomeResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetProjectHomeResponse) ProtoMessage() {}
-
-func (x *SetProjectHomeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetProjectHomeResponse.ProtoReflect.Descriptor instead.
-func (*SetProjectHomeResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *SetProjectHomeResponse) GetSetup() *Setup {
-	if x != nil {
-		return x.Setup
-	}
-	return nil
-}
-
-// SetProjectDailyBudgetRequest names a project added in the web app and what
-// its runs may spend in a UTC day.
-type SetProjectDailyBudgetRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// repository is the repository's name, as GetSetup reports it.
-	Repository string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
-	// daily_budget is the cap. It is unset for no cap.
-	DailyBudget   *Budget `protobuf:"bytes,2,opt,name=daily_budget,json=dailyBudget,proto3" json:"daily_budget,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetProjectDailyBudgetRequest) Reset() {
-	*x = SetProjectDailyBudgetRequest{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetProjectDailyBudgetRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetProjectDailyBudgetRequest) ProtoMessage() {}
-
-func (x *SetProjectDailyBudgetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetProjectDailyBudgetRequest.ProtoReflect.Descriptor instead.
-func (*SetProjectDailyBudgetRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *SetProjectDailyBudgetRequest) GetRepository() string {
-	if x != nil {
-		return x.Repository
-	}
-	return ""
-}
-
-func (x *SetProjectDailyBudgetRequest) GetDailyBudget() *Budget {
-	if x != nil {
-		return x.DailyBudget
-	}
-	return nil
-}
-
-// SetProjectDailyBudgetResponse is the setup after the daily budget was set.
-type SetProjectDailyBudgetResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// setup is the checklist and the repositories as they are now.
-	Setup         *Setup `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetProjectDailyBudgetResponse) Reset() {
-	*x = SetProjectDailyBudgetResponse{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetProjectDailyBudgetResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetProjectDailyBudgetResponse) ProtoMessage() {}
-
-func (x *SetProjectDailyBudgetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetProjectDailyBudgetResponse.ProtoReflect.Descriptor instead.
-func (*SetProjectDailyBudgetResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *SetProjectDailyBudgetResponse) GetSetup() *Setup {
-	if x != nil {
-		return x.Setup
-	}
-	return nil
-}
-
-// SetProjectAutoMergeRequest names a project added in the web app and whether
-// Jidoka may merge its pull requests.
-type SetProjectAutoMergeRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// repository is the repository's name, as GetSetup reports it.
-	Repository string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
-	// auto_merge turns auto-merge on. False puts the project in observe mode.
-	AutoMerge     bool `protobuf:"varint,2,opt,name=auto_merge,json=autoMerge,proto3" json:"auto_merge,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetProjectAutoMergeRequest) Reset() {
-	*x = SetProjectAutoMergeRequest{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetProjectAutoMergeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetProjectAutoMergeRequest) ProtoMessage() {}
-
-func (x *SetProjectAutoMergeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetProjectAutoMergeRequest.ProtoReflect.Descriptor instead.
-func (*SetProjectAutoMergeRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *SetProjectAutoMergeRequest) GetRepository() string {
-	if x != nil {
-		return x.Repository
-	}
-	return ""
-}
-
-func (x *SetProjectAutoMergeRequest) GetAutoMerge() bool {
-	if x != nil {
-		return x.AutoMerge
-	}
-	return false
-}
-
-// SetProjectAutoMergeResponse is the setup after auto-merge was set.
-type SetProjectAutoMergeResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// setup is the checklist and the repositories as they are now.
-	Setup         *Setup `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetProjectAutoMergeResponse) Reset() {
-	*x = SetProjectAutoMergeResponse{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetProjectAutoMergeResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetProjectAutoMergeResponse) ProtoMessage() {}
-
-func (x *SetProjectAutoMergeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetProjectAutoMergeResponse.ProtoReflect.Descriptor instead.
-func (*SetProjectAutoMergeResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *SetProjectAutoMergeResponse) GetSetup() *Setup {
+func (x *UpdateProjectResponse) GetSetup() *Setup {
 	if x != nil {
 		return x.Setup
 	}
@@ -987,7 +684,7 @@ type RemoveProjectRequest struct {
 
 func (x *RemoveProjectRequest) Reset() {
 	*x = RemoveProjectRequest{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[15]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +696,7 @@ func (x *RemoveProjectRequest) String() string {
 func (*RemoveProjectRequest) ProtoMessage() {}
 
 func (x *RemoveProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[15]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +709,7 @@ func (x *RemoveProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveProjectRequest.ProtoReflect.Descriptor instead.
 func (*RemoveProjectRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{15}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RemoveProjectRequest) GetRepository() string {
@@ -1033,7 +730,7 @@ type RemoveProjectResponse struct {
 
 func (x *RemoveProjectResponse) Reset() {
 	*x = RemoveProjectResponse{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[16]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1045,7 +742,7 @@ func (x *RemoveProjectResponse) String() string {
 func (*RemoveProjectResponse) ProtoMessage() {}
 
 func (x *RemoveProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[16]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1058,7 +755,7 @@ func (x *RemoveProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveProjectResponse.ProtoReflect.Descriptor instead.
 func (*RemoveProjectResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{16}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RemoveProjectResponse) GetSetup() *Setup {
@@ -1076,7 +773,7 @@ type ListRepositoriesRequest struct {
 
 func (x *ListRepositoriesRequest) Reset() {
 	*x = ListRepositoriesRequest{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[17]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +785,7 @@ func (x *ListRepositoriesRequest) String() string {
 func (*ListRepositoriesRequest) ProtoMessage() {}
 
 func (x *ListRepositoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[17]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +798,7 @@ func (x *ListRepositoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRepositoriesRequest.ProtoReflect.Descriptor instead.
 func (*ListRepositoriesRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{17}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{11}
 }
 
 // ListRepositoriesResponse is the repositories a job can work on.
@@ -1115,7 +812,7 @@ type ListRepositoriesResponse struct {
 
 func (x *ListRepositoriesResponse) Reset() {
 	*x = ListRepositoriesResponse{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[18]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1127,7 +824,7 @@ func (x *ListRepositoriesResponse) String() string {
 func (*ListRepositoriesResponse) ProtoMessage() {}
 
 func (x *ListRepositoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[18]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1140,7 +837,7 @@ func (x *ListRepositoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRepositoriesResponse.ProtoReflect.Descriptor instead.
 func (*ListRepositoriesResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{18}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListRepositoriesResponse) GetRepositories() []string {
@@ -1162,7 +859,7 @@ type GetGitHubSettingsRequest struct {
 
 func (x *GetGitHubSettingsRequest) Reset() {
 	*x = GetGitHubSettingsRequest{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[19]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1174,7 +871,7 @@ func (x *GetGitHubSettingsRequest) String() string {
 func (*GetGitHubSettingsRequest) ProtoMessage() {}
 
 func (x *GetGitHubSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[19]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1187,7 +884,7 @@ func (x *GetGitHubSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{19}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetGitHubSettingsRequest) GetRefresh() bool {
@@ -1214,7 +911,7 @@ type GetGitHubSettingsResponse struct {
 
 func (x *GetGitHubSettingsResponse) Reset() {
 	*x = GetGitHubSettingsResponse{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[20]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1226,7 +923,7 @@ func (x *GetGitHubSettingsResponse) String() string {
 func (*GetGitHubSettingsResponse) ProtoMessage() {}
 
 func (x *GetGitHubSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[20]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1239,7 +936,7 @@ func (x *GetGitHubSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{20}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetGitHubSettingsResponse) GetHandle() string {
@@ -1289,7 +986,7 @@ type GitHubApp struct {
 
 func (x *GitHubApp) Reset() {
 	*x = GitHubApp{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[21]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +998,7 @@ func (x *GitHubApp) String() string {
 func (*GitHubApp) ProtoMessage() {}
 
 func (x *GitHubApp) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[21]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1011,7 @@ func (x *GitHubApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubApp.ProtoReflect.Descriptor instead.
 func (*GitHubApp) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{21}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GitHubApp) GetId() int64 {
@@ -1378,7 +1075,7 @@ type GitHubIssuesSettings struct {
 
 func (x *GitHubIssuesSettings) Reset() {
 	*x = GitHubIssuesSettings{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[22]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1390,7 +1087,7 @@ func (x *GitHubIssuesSettings) String() string {
 func (*GitHubIssuesSettings) ProtoMessage() {}
 
 func (x *GitHubIssuesSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[22]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1403,7 +1100,7 @@ func (x *GitHubIssuesSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubIssuesSettings.ProtoReflect.Descriptor instead.
 func (*GitHubIssuesSettings) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{22}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GitHubIssuesSettings) GetEnabled() bool {
@@ -1493,7 +1190,7 @@ type RepositoryAccess struct {
 
 func (x *RepositoryAccess) Reset() {
 	*x = RepositoryAccess{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[23]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1505,7 +1202,7 @@ func (x *RepositoryAccess) String() string {
 func (*RepositoryAccess) ProtoMessage() {}
 
 func (x *RepositoryAccess) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[23]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1518,7 +1215,7 @@ func (x *RepositoryAccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepositoryAccess.ProtoReflect.Descriptor instead.
 func (*RepositoryAccess) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{23}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RepositoryAccess) GetRepository() string {
@@ -1571,7 +1268,7 @@ type GetLinearSettingsRequest struct {
 
 func (x *GetLinearSettingsRequest) Reset() {
 	*x = GetLinearSettingsRequest{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[24]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1583,7 +1280,7 @@ func (x *GetLinearSettingsRequest) String() string {
 func (*GetLinearSettingsRequest) ProtoMessage() {}
 
 func (x *GetLinearSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[24]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1596,7 +1293,7 @@ func (x *GetLinearSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinearSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetLinearSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{24}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{18}
 }
 
 // GetLinearSettingsResponse is the Linear page. The client secret and the access
@@ -1636,7 +1333,7 @@ type GetLinearSettingsResponse struct {
 
 func (x *GetLinearSettingsResponse) Reset() {
 	*x = GetLinearSettingsResponse{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[25]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +1345,7 @@ func (x *GetLinearSettingsResponse) String() string {
 func (*GetLinearSettingsResponse) ProtoMessage() {}
 
 func (x *GetLinearSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[25]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +1358,7 @@ func (x *GetLinearSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinearSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetLinearSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{25}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetLinearSettingsResponse) GetEnabled() bool {
@@ -1755,7 +1452,7 @@ type LinearProjectRoute struct {
 
 func (x *LinearProjectRoute) Reset() {
 	*x = LinearProjectRoute{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[26]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1767,7 +1464,7 @@ func (x *LinearProjectRoute) String() string {
 func (*LinearProjectRoute) ProtoMessage() {}
 
 func (x *LinearProjectRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[26]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1780,7 +1477,7 @@ func (x *LinearProjectRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinearProjectRoute.ProtoReflect.Descriptor instead.
 func (*LinearProjectRoute) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{26}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LinearProjectRoute) GetProject() string {
@@ -1810,7 +1507,7 @@ type LinearTeamRoute struct {
 
 func (x *LinearTeamRoute) Reset() {
 	*x = LinearTeamRoute{}
-	mi := &file_jidoka_v1_setup_proto_msgTypes[27]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1822,7 +1519,7 @@ func (x *LinearTeamRoute) String() string {
 func (*LinearTeamRoute) ProtoMessage() {}
 
 func (x *LinearTeamRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_setup_proto_msgTypes[27]
+	mi := &file_jidoka_v1_setup_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1835,7 +1532,7 @@ func (x *LinearTeamRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinearTeamRoute.ProtoReflect.Descriptor instead.
 func (*LinearTeamRoute) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{27}
+	return file_jidoka_v1_setup_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *LinearTeamRoute) GetTeam() string {
@@ -1856,7 +1553,7 @@ var File_jidoka_v1_setup_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_setup_proto_rawDesc = "" +
 	"\n" +
-	"\x15jidoka/v1/setup.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x19jidoka/v1/pipelines.proto\"+\n" +
+	"\x15jidoka/v1/setup.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x19jidoka/v1/pipelines.proto\"+\n" +
 	"\x0fGetSetupRequest\x12\x18\n" +
 	"\arefresh\x18\x01 \x01(\bR\arefresh\":\n" +
 	"\x10GetSetupResponse\x12&\n" +
@@ -1895,36 +1592,12 @@ const file_jidoka_v1_setup_proto_rawDesc = "" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\"<\n" +
 	"\x12AddProjectResponse\x12&\n" +
-	"\x05setup\x18\x01 \x01(\v2\x10.jidoka.v1.SetupR\x05setup\"z\n" +
-	"\x14SetProjectCapRequest\x12\x1e\n" +
-	"\n" +
-	"repository\x18\x01 \x01(\tR\n" +
-	"repository\x12-\n" +
-	"\x10max_running_jobs\x18\x02 \x01(\x05H\x00R\x0emaxRunningJobs\x88\x01\x01B\x13\n" +
-	"\x11_max_running_jobs\"?\n" +
-	"\x15SetProjectCapResponse\x12&\n" +
-	"\x05setup\x18\x01 \x01(\v2\x10.jidoka.v1.SetupR\x05setup\"K\n" +
-	"\x15SetProjectHomeRequest\x12\x1e\n" +
-	"\n" +
-	"repository\x18\x01 \x01(\tR\n" +
-	"repository\x12\x12\n" +
-	"\x04home\x18\x02 \x01(\tR\x04home\"@\n" +
-	"\x16SetProjectHomeResponse\x12&\n" +
-	"\x05setup\x18\x01 \x01(\v2\x10.jidoka.v1.SetupR\x05setup\"t\n" +
-	"\x1cSetProjectDailyBudgetRequest\x12\x1e\n" +
-	"\n" +
-	"repository\x18\x01 \x01(\tR\n" +
-	"repository\x124\n" +
-	"\fdaily_budget\x18\x02 \x01(\v2\x11.jidoka.v1.BudgetR\vdailyBudget\"G\n" +
-	"\x1dSetProjectDailyBudgetResponse\x12&\n" +
-	"\x05setup\x18\x01 \x01(\v2\x10.jidoka.v1.SetupR\x05setup\"[\n" +
-	"\x1aSetProjectAutoMergeRequest\x12\x1e\n" +
-	"\n" +
-	"repository\x18\x01 \x01(\tR\n" +
-	"repository\x12\x1d\n" +
-	"\n" +
-	"auto_merge\x18\x02 \x01(\bR\tautoMerge\"E\n" +
-	"\x1bSetProjectAutoMergeResponse\x12&\n" +
+	"\x05setup\x18\x01 \x01(\v2\x10.jidoka.v1.SetupR\x05setup\"\x81\x01\n" +
+	"\x14UpdateProjectRequest\x12,\n" +
+	"\aproject\x18\x01 \x01(\v2\x12.jidoka.v1.ProjectR\aproject\x12;\n" +
+	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
+	"updateMask\"?\n" +
+	"\x15UpdateProjectResponse\x12&\n" +
 	"\x05setup\x18\x01 \x01(\v2\x10.jidoka.v1.SetupR\x05setup\"6\n" +
 	"\x14RemoveProjectRequest\x12\x1e\n" +
 	"\n" +
@@ -1994,15 +1667,12 @@ const file_jidoka_v1_setup_proto_rawDesc = "" +
 	"\rProjectSource\x12\x1e\n" +
 	"\x1aPROJECT_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PROJECT_SOURCE_CONFIG\x10\x01\x12\x16\n" +
-	"\x12PROJECT_SOURCE_APP\x10\x022\xfc\a\n" +
+	"\x12PROJECT_SOURCE_APP\x10\x022\xb5\x05\n" +
 	"\fSetupService\x12P\n" +
 	"\bGetSetup\x12\x1a.jidoka.v1.GetSetupRequest\x1a\x1b.jidoka.v1.GetSetupResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12S\n" +
 	"\n" +
 	"AddProject\x12\x1c.jidoka.v1.AddProjectRequest\x1a\x1d.jidoka.v1.AddProjectResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12\\\n" +
-	"\rSetProjectCap\x12\x1f.jidoka.v1.SetProjectCapRequest\x1a .jidoka.v1.SetProjectCapResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12_\n" +
-	"\x0eSetProjectHome\x12 .jidoka.v1.SetProjectHomeRequest\x1a!.jidoka.v1.SetProjectHomeResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12t\n" +
-	"\x15SetProjectDailyBudget\x12'.jidoka.v1.SetProjectDailyBudgetRequest\x1a(.jidoka.v1.SetProjectDailyBudgetResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12n\n" +
-	"\x13SetProjectAutoMerge\x12%.jidoka.v1.SetProjectAutoMergeRequest\x1a&.jidoka.v1.SetProjectAutoMergeResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12\\\n" +
+	"\rUpdateProject\x12\x1f.jidoka.v1.UpdateProjectRequest\x1a .jidoka.v1.UpdateProjectResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12\\\n" +
 	"\rRemoveProject\x12\x1f.jidoka.v1.RemoveProjectRequest\x1a .jidoka.v1.RemoveProjectResponse\"\b\x88\xb5\x18\x04\x98\xb5\x18\x01\x12h\n" +
 	"\x10ListRepositories\x12\".jidoka.v1.ListRepositoriesRequest\x1a#.jidoka.v1.ListRepositoriesResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12k\n" +
 	"\x11GetGitHubSettings\x12#.jidoka.v1.GetGitHubSettingsRequest\x1a$.jidoka.v1.GetGitHubSettingsResponse\"\v\x88\xb5\x18\x04\x98\xb5\x18\x01\x90\x02\x01\x12k\n" +
@@ -2021,87 +1691,74 @@ func file_jidoka_v1_setup_proto_rawDescGZIP() []byte {
 }
 
 var file_jidoka_v1_setup_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_jidoka_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_jidoka_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_jidoka_v1_setup_proto_goTypes = []any{
-	(ProjectSource)(0),                    // 0: jidoka.v1.ProjectSource
-	(*GetSetupRequest)(nil),               // 1: jidoka.v1.GetSetupRequest
-	(*GetSetupResponse)(nil),              // 2: jidoka.v1.GetSetupResponse
-	(*Setup)(nil),                         // 3: jidoka.v1.Setup
-	(*SetupCheck)(nil),                    // 4: jidoka.v1.SetupCheck
-	(*Project)(nil),                       // 5: jidoka.v1.Project
-	(*AddProjectRequest)(nil),             // 6: jidoka.v1.AddProjectRequest
-	(*AddProjectResponse)(nil),            // 7: jidoka.v1.AddProjectResponse
-	(*SetProjectCapRequest)(nil),          // 8: jidoka.v1.SetProjectCapRequest
-	(*SetProjectCapResponse)(nil),         // 9: jidoka.v1.SetProjectCapResponse
-	(*SetProjectHomeRequest)(nil),         // 10: jidoka.v1.SetProjectHomeRequest
-	(*SetProjectHomeResponse)(nil),        // 11: jidoka.v1.SetProjectHomeResponse
-	(*SetProjectDailyBudgetRequest)(nil),  // 12: jidoka.v1.SetProjectDailyBudgetRequest
-	(*SetProjectDailyBudgetResponse)(nil), // 13: jidoka.v1.SetProjectDailyBudgetResponse
-	(*SetProjectAutoMergeRequest)(nil),    // 14: jidoka.v1.SetProjectAutoMergeRequest
-	(*SetProjectAutoMergeResponse)(nil),   // 15: jidoka.v1.SetProjectAutoMergeResponse
-	(*RemoveProjectRequest)(nil),          // 16: jidoka.v1.RemoveProjectRequest
-	(*RemoveProjectResponse)(nil),         // 17: jidoka.v1.RemoveProjectResponse
-	(*ListRepositoriesRequest)(nil),       // 18: jidoka.v1.ListRepositoriesRequest
-	(*ListRepositoriesResponse)(nil),      // 19: jidoka.v1.ListRepositoriesResponse
-	(*GetGitHubSettingsRequest)(nil),      // 20: jidoka.v1.GetGitHubSettingsRequest
-	(*GetGitHubSettingsResponse)(nil),     // 21: jidoka.v1.GetGitHubSettingsResponse
-	(*GitHubApp)(nil),                     // 22: jidoka.v1.GitHubApp
-	(*GitHubIssuesSettings)(nil),          // 23: jidoka.v1.GitHubIssuesSettings
-	(*RepositoryAccess)(nil),              // 24: jidoka.v1.RepositoryAccess
-	(*GetLinearSettingsRequest)(nil),      // 25: jidoka.v1.GetLinearSettingsRequest
-	(*GetLinearSettingsResponse)(nil),     // 26: jidoka.v1.GetLinearSettingsResponse
-	(*LinearProjectRoute)(nil),            // 27: jidoka.v1.LinearProjectRoute
-	(*LinearTeamRoute)(nil),               // 28: jidoka.v1.LinearTeamRoute
-	(*FactoryUpdate)(nil),                 // 29: jidoka.v1.FactoryUpdate
-	(*Budget)(nil),                        // 30: jidoka.v1.Budget
-	(*durationpb.Duration)(nil),           // 31: google.protobuf.Duration
+	(ProjectSource)(0),                // 0: jidoka.v1.ProjectSource
+	(*GetSetupRequest)(nil),           // 1: jidoka.v1.GetSetupRequest
+	(*GetSetupResponse)(nil),          // 2: jidoka.v1.GetSetupResponse
+	(*Setup)(nil),                     // 3: jidoka.v1.Setup
+	(*SetupCheck)(nil),                // 4: jidoka.v1.SetupCheck
+	(*Project)(nil),                   // 5: jidoka.v1.Project
+	(*AddProjectRequest)(nil),         // 6: jidoka.v1.AddProjectRequest
+	(*AddProjectResponse)(nil),        // 7: jidoka.v1.AddProjectResponse
+	(*UpdateProjectRequest)(nil),      // 8: jidoka.v1.UpdateProjectRequest
+	(*UpdateProjectResponse)(nil),     // 9: jidoka.v1.UpdateProjectResponse
+	(*RemoveProjectRequest)(nil),      // 10: jidoka.v1.RemoveProjectRequest
+	(*RemoveProjectResponse)(nil),     // 11: jidoka.v1.RemoveProjectResponse
+	(*ListRepositoriesRequest)(nil),   // 12: jidoka.v1.ListRepositoriesRequest
+	(*ListRepositoriesResponse)(nil),  // 13: jidoka.v1.ListRepositoriesResponse
+	(*GetGitHubSettingsRequest)(nil),  // 14: jidoka.v1.GetGitHubSettingsRequest
+	(*GetGitHubSettingsResponse)(nil), // 15: jidoka.v1.GetGitHubSettingsResponse
+	(*GitHubApp)(nil),                 // 16: jidoka.v1.GitHubApp
+	(*GitHubIssuesSettings)(nil),      // 17: jidoka.v1.GitHubIssuesSettings
+	(*RepositoryAccess)(nil),          // 18: jidoka.v1.RepositoryAccess
+	(*GetLinearSettingsRequest)(nil),  // 19: jidoka.v1.GetLinearSettingsRequest
+	(*GetLinearSettingsResponse)(nil), // 20: jidoka.v1.GetLinearSettingsResponse
+	(*LinearProjectRoute)(nil),        // 21: jidoka.v1.LinearProjectRoute
+	(*LinearTeamRoute)(nil),           // 22: jidoka.v1.LinearTeamRoute
+	(*FactoryUpdate)(nil),             // 23: jidoka.v1.FactoryUpdate
+	(*Budget)(nil),                    // 24: jidoka.v1.Budget
+	(*fieldmaskpb.FieldMask)(nil),     // 25: google.protobuf.FieldMask
+	(*durationpb.Duration)(nil),       // 26: google.protobuf.Duration
 }
 var file_jidoka_v1_setup_proto_depIdxs = []int32{
 	3,  // 0: jidoka.v1.GetSetupResponse.setup:type_name -> jidoka.v1.Setup
 	4,  // 1: jidoka.v1.Setup.checks:type_name -> jidoka.v1.SetupCheck
 	5,  // 2: jidoka.v1.Setup.projects:type_name -> jidoka.v1.Project
-	29, // 3: jidoka.v1.Setup.factory_updates:type_name -> jidoka.v1.FactoryUpdate
+	23, // 3: jidoka.v1.Setup.factory_updates:type_name -> jidoka.v1.FactoryUpdate
 	0,  // 4: jidoka.v1.Project.source:type_name -> jidoka.v1.ProjectSource
-	30, // 5: jidoka.v1.Project.daily_budget:type_name -> jidoka.v1.Budget
+	24, // 5: jidoka.v1.Project.daily_budget:type_name -> jidoka.v1.Budget
 	3,  // 6: jidoka.v1.AddProjectResponse.setup:type_name -> jidoka.v1.Setup
-	3,  // 7: jidoka.v1.SetProjectCapResponse.setup:type_name -> jidoka.v1.Setup
-	3,  // 8: jidoka.v1.SetProjectHomeResponse.setup:type_name -> jidoka.v1.Setup
-	30, // 9: jidoka.v1.SetProjectDailyBudgetRequest.daily_budget:type_name -> jidoka.v1.Budget
-	3,  // 10: jidoka.v1.SetProjectDailyBudgetResponse.setup:type_name -> jidoka.v1.Setup
-	3,  // 11: jidoka.v1.SetProjectAutoMergeResponse.setup:type_name -> jidoka.v1.Setup
-	3,  // 12: jidoka.v1.RemoveProjectResponse.setup:type_name -> jidoka.v1.Setup
-	22, // 13: jidoka.v1.GetGitHubSettingsResponse.app:type_name -> jidoka.v1.GitHubApp
-	23, // 14: jidoka.v1.GetGitHubSettingsResponse.issues:type_name -> jidoka.v1.GitHubIssuesSettings
-	24, // 15: jidoka.v1.GetGitHubSettingsResponse.repositories:type_name -> jidoka.v1.RepositoryAccess
-	31, // 16: jidoka.v1.GitHubIssuesSettings.poll_interval:type_name -> google.protobuf.Duration
-	27, // 17: jidoka.v1.GetLinearSettingsResponse.projects:type_name -> jidoka.v1.LinearProjectRoute
-	28, // 18: jidoka.v1.GetLinearSettingsResponse.teams:type_name -> jidoka.v1.LinearTeamRoute
-	31, // 19: jidoka.v1.GetLinearSettingsResponse.poll_interval:type_name -> google.protobuf.Duration
-	1,  // 20: jidoka.v1.SetupService.GetSetup:input_type -> jidoka.v1.GetSetupRequest
-	6,  // 21: jidoka.v1.SetupService.AddProject:input_type -> jidoka.v1.AddProjectRequest
-	8,  // 22: jidoka.v1.SetupService.SetProjectCap:input_type -> jidoka.v1.SetProjectCapRequest
-	10, // 23: jidoka.v1.SetupService.SetProjectHome:input_type -> jidoka.v1.SetProjectHomeRequest
-	12, // 24: jidoka.v1.SetupService.SetProjectDailyBudget:input_type -> jidoka.v1.SetProjectDailyBudgetRequest
-	14, // 25: jidoka.v1.SetupService.SetProjectAutoMerge:input_type -> jidoka.v1.SetProjectAutoMergeRequest
-	16, // 26: jidoka.v1.SetupService.RemoveProject:input_type -> jidoka.v1.RemoveProjectRequest
-	18, // 27: jidoka.v1.SetupService.ListRepositories:input_type -> jidoka.v1.ListRepositoriesRequest
-	20, // 28: jidoka.v1.SetupService.GetGitHubSettings:input_type -> jidoka.v1.GetGitHubSettingsRequest
-	25, // 29: jidoka.v1.SetupService.GetLinearSettings:input_type -> jidoka.v1.GetLinearSettingsRequest
-	2,  // 30: jidoka.v1.SetupService.GetSetup:output_type -> jidoka.v1.GetSetupResponse
-	7,  // 31: jidoka.v1.SetupService.AddProject:output_type -> jidoka.v1.AddProjectResponse
-	9,  // 32: jidoka.v1.SetupService.SetProjectCap:output_type -> jidoka.v1.SetProjectCapResponse
-	11, // 33: jidoka.v1.SetupService.SetProjectHome:output_type -> jidoka.v1.SetProjectHomeResponse
-	13, // 34: jidoka.v1.SetupService.SetProjectDailyBudget:output_type -> jidoka.v1.SetProjectDailyBudgetResponse
-	15, // 35: jidoka.v1.SetupService.SetProjectAutoMerge:output_type -> jidoka.v1.SetProjectAutoMergeResponse
-	17, // 36: jidoka.v1.SetupService.RemoveProject:output_type -> jidoka.v1.RemoveProjectResponse
-	19, // 37: jidoka.v1.SetupService.ListRepositories:output_type -> jidoka.v1.ListRepositoriesResponse
-	21, // 38: jidoka.v1.SetupService.GetGitHubSettings:output_type -> jidoka.v1.GetGitHubSettingsResponse
-	26, // 39: jidoka.v1.SetupService.GetLinearSettings:output_type -> jidoka.v1.GetLinearSettingsResponse
-	30, // [30:40] is the sub-list for method output_type
-	20, // [20:30] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	5,  // 7: jidoka.v1.UpdateProjectRequest.project:type_name -> jidoka.v1.Project
+	25, // 8: jidoka.v1.UpdateProjectRequest.update_mask:type_name -> google.protobuf.FieldMask
+	3,  // 9: jidoka.v1.UpdateProjectResponse.setup:type_name -> jidoka.v1.Setup
+	3,  // 10: jidoka.v1.RemoveProjectResponse.setup:type_name -> jidoka.v1.Setup
+	16, // 11: jidoka.v1.GetGitHubSettingsResponse.app:type_name -> jidoka.v1.GitHubApp
+	17, // 12: jidoka.v1.GetGitHubSettingsResponse.issues:type_name -> jidoka.v1.GitHubIssuesSettings
+	18, // 13: jidoka.v1.GetGitHubSettingsResponse.repositories:type_name -> jidoka.v1.RepositoryAccess
+	26, // 14: jidoka.v1.GitHubIssuesSettings.poll_interval:type_name -> google.protobuf.Duration
+	21, // 15: jidoka.v1.GetLinearSettingsResponse.projects:type_name -> jidoka.v1.LinearProjectRoute
+	22, // 16: jidoka.v1.GetLinearSettingsResponse.teams:type_name -> jidoka.v1.LinearTeamRoute
+	26, // 17: jidoka.v1.GetLinearSettingsResponse.poll_interval:type_name -> google.protobuf.Duration
+	1,  // 18: jidoka.v1.SetupService.GetSetup:input_type -> jidoka.v1.GetSetupRequest
+	6,  // 19: jidoka.v1.SetupService.AddProject:input_type -> jidoka.v1.AddProjectRequest
+	8,  // 20: jidoka.v1.SetupService.UpdateProject:input_type -> jidoka.v1.UpdateProjectRequest
+	10, // 21: jidoka.v1.SetupService.RemoveProject:input_type -> jidoka.v1.RemoveProjectRequest
+	12, // 22: jidoka.v1.SetupService.ListRepositories:input_type -> jidoka.v1.ListRepositoriesRequest
+	14, // 23: jidoka.v1.SetupService.GetGitHubSettings:input_type -> jidoka.v1.GetGitHubSettingsRequest
+	19, // 24: jidoka.v1.SetupService.GetLinearSettings:input_type -> jidoka.v1.GetLinearSettingsRequest
+	2,  // 25: jidoka.v1.SetupService.GetSetup:output_type -> jidoka.v1.GetSetupResponse
+	7,  // 26: jidoka.v1.SetupService.AddProject:output_type -> jidoka.v1.AddProjectResponse
+	9,  // 27: jidoka.v1.SetupService.UpdateProject:output_type -> jidoka.v1.UpdateProjectResponse
+	11, // 28: jidoka.v1.SetupService.RemoveProject:output_type -> jidoka.v1.RemoveProjectResponse
+	13, // 29: jidoka.v1.SetupService.ListRepositories:output_type -> jidoka.v1.ListRepositoriesResponse
+	15, // 30: jidoka.v1.SetupService.GetGitHubSettings:output_type -> jidoka.v1.GetGitHubSettingsResponse
+	20, // 31: jidoka.v1.SetupService.GetLinearSettings:output_type -> jidoka.v1.GetLinearSettingsResponse
+	25, // [25:32] is the sub-list for method output_type
+	18, // [18:25] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_setup_proto_init() }
@@ -2113,14 +1770,13 @@ func file_jidoka_v1_setup_proto_init() {
 	file_jidoka_v1_jobs_proto_init()
 	file_jidoka_v1_pipelines_proto_init()
 	file_jidoka_v1_setup_proto_msgTypes[4].OneofWrappers = []any{}
-	file_jidoka_v1_setup_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_setup_proto_rawDesc), len(file_jidoka_v1_setup_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   28,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

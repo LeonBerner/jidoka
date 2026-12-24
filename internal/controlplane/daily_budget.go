@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -14,12 +13,13 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-var errConfigProjectDailyBudget = errors.New("this repository is listed in config.yaml; set daily_budget under projects there")
-
 func (s *Server) dailyBudgets(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error) {
-	if project, err = s.projectDailyBudget(ctx, job.Repo); err != nil {
+	projects, err := s.projects(ctx)
+	if err != nil {
 		return nil, nil, err
 	}
+	of, _ := projects.Of(job.Repo)
+	project = of.DailyBudget
 	name, scheduled := strings.CutPrefix(job.Source, "schedule:")
 	if !scheduled || s.schedule == nil {
 		return project, nil, nil
@@ -32,49 +32,6 @@ func (s *Server) dailyBudgets(ctx context.Context, job jobstore.Job) (project, a
 		return nil, nil, err
 	}
 	return project, found.DailyBudget, nil
-}
-
-func (s *Server) projectDailyBudget(ctx context.Context, repository string) (*runnerv1.Budget, error) {
-	cfg := s.state().config
-	same := func(name string) bool { return strings.EqualFold(name, repository) }
-	listed := cfg.Repositories()
-	if index := slices.IndexFunc(listed, same); index >= 0 {
-		return cfg.Projects[listed[index]].DailyBudget, nil
-	}
-	added, err := s.factoryStore.Projects(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, project := range added {
-		if same(project.Repo) {
-			return project.DailyBudget, nil
-		}
-	}
-	return nil, nil
-}
-
-func (a setupAPI) SetProjectDailyBudget(ctx context.Context, request *connect.Request[jidokav1.SetProjectDailyBudgetRequest]) (*connect.Response[jidokav1.SetProjectDailyBudgetResponse], error) {
-	s := a.server
-	repository := request.Msg.Repository
-	budget, err := budgetFromAPI("daily_budget", request.Msg.DailyBudget)
-	if err != nil {
-		return nil, err
-	}
-	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProjectDailyBudget)
-	}
-	found, err := s.factoryStore.SetProjectDailyBudget(ctx, repository, budget)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	if !found {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
-	}
-	setup, err := s.setup(ctx, false)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	return connect.NewResponse(&jidokav1.SetProjectDailyBudgetResponse{Setup: setup}), nil
 }
 
 func budgetFromAPI(where string, given *jidokav1.Budget) (*runnerv1.Budget, error) {

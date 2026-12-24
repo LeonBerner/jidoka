@@ -3,6 +3,7 @@ syntax = "proto3";
 package jidoka.v1;
 
 import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
 import "jidoka/v1/access.proto";
 import "jidoka/v1/jobs.proto";
 import "jidoka/v1/pipelines.proto";
@@ -32,44 +33,15 @@ service SetupService {
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
-  // SetProjectCap sets how many of a project's jobs may run at once, or lets
-  // any number when max_running_jobs is unset. It fails with
-  // FAILED_PRECONDITION for a project that config.yaml lists, because only
-  // config.yaml sets its cap. It fails with NOT_FOUND for one that is not
-  // connected, and with INVALID_ARGUMENT for a cap under 1.
-  rpc SetProjectCap(SetProjectCapRequest) returns (SetProjectCapResponse) {
-    option (jidoka.v1.access) = ACCESS_ADMIN;
-    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
-  }
-
-  // SetProjectHome sets a project's home repository, or clears it when home is
-  // empty. It fails with FAILED_PRECONDITION for a project that config.yaml
-  // lists, because only config.yaml sets its home repository. It fails with
-  // NOT_FOUND for one that is not connected. It fails with INVALID_ARGUMENT
-  // when home is not a project, is the project itself, or has a home
-  // repository. It also fails with INVALID_ARGUMENT when the project is
-  // another's home repository.
-  rpc SetProjectHome(SetProjectHomeRequest) returns (SetProjectHomeResponse) {
-    option (jidoka.v1.access) = ACCESS_ADMIN;
-    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
-  }
-
-  // SetProjectDailyBudget sets what a project's runs may spend in a UTC day,
-  // or caps nothing. It fails with FAILED_PRECONDITION for a project that
-  // config.yaml lists, because only config.yaml sets its daily budget. It fails
-  // with NOT_FOUND for one that is not connected, and with INVALID_ARGUMENT for
-  // a budget that sets no unit or one below zero.
-  rpc SetProjectDailyBudget(SetProjectDailyBudgetRequest) returns (SetProjectDailyBudgetResponse) {
-    option (jidoka.v1.access) = ACCESS_ADMIN;
-    option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
-  }
-
-  // SetProjectAutoMerge lets Jidoka merge a project's pull requests, or puts the
-  // project in observe mode, where a person merges them. It fails with
-  // FAILED_PRECONDITION for a project that config.yaml lists, because only
-  // config.yaml sets its auto-merge. It fails with NOT_FOUND for one that is
-  // not connected.
-  rpc SetProjectAutoMerge(SetProjectAutoMergeRequest) returns (SetProjectAutoMergeResponse) {
+  // UpdateProject changes the settings of a project that update_mask names, and
+  // no other setting. It fails with FAILED_PRECONDITION for a project that
+  // config.yaml lists, because only config.yaml sets its settings. It fails with
+  // NOT_FOUND for one that is not connected. It fails with INVALID_ARGUMENT for
+  // a mask that names no setting or something else, a cap under 1, and a budget
+  // that sets no unit or one below zero. It also fails with INVALID_ARGUMENT
+  // when home is not a project, is the project itself, or has a home repository,
+  // and when the project is another's home repository.
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse) {
     option (jidoka.v1.access) = ACCESS_ADMIN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
@@ -213,63 +185,20 @@ message AddProjectResponse {
   Setup setup = 1;
 }
 
-// SetProjectCapRequest names a project added in the web app and its cap.
-message SetProjectCapRequest {
-  // repository is the repository's name, as GetSetup reports it.
-  string repository = 1;
-  // max_running_jobs is how many of the project's jobs may run at once, from
-  // 1. Unset lets any number.
-  optional int32 max_running_jobs = 2;
+// UpdateProjectRequest names a project added in the web app and its new
+// settings.
+message UpdateProjectRequest {
+  // project has the repository's name, as GetSetup reports it, and the new value
+  // of each setting that update_mask names. A setting that is named and not set
+  // is cleared.
+  Project project = 1;
+  // update_mask names the settings to change: max_running_jobs, home, auto_merge
+  // and daily_budget.
+  google.protobuf.FieldMask update_mask = 2;
 }
 
-// SetProjectCapResponse is the setup after the cap was set.
-message SetProjectCapResponse {
-  // setup is the checklist and the repositories as they are now.
-  Setup setup = 1;
-}
-
-// SetProjectHomeRequest names a project added in the web app and its home
-// repository.
-message SetProjectHomeRequest {
-  // repository is the repository's name, as GetSetup reports it.
-  string repository = 1;
-  // home is the home repository's name, which is another project. Empty clears
-  // it.
-  string home = 2;
-}
-
-// SetProjectHomeResponse is the setup after the home repository was set.
-message SetProjectHomeResponse {
-  // setup is the checklist and the repositories as they are now.
-  Setup setup = 1;
-}
-
-// SetProjectDailyBudgetRequest names a project added in the web app and what
-// its runs may spend in a UTC day.
-message SetProjectDailyBudgetRequest {
-  // repository is the repository's name, as GetSetup reports it.
-  string repository = 1;
-  // daily_budget is the cap. It is unset for no cap.
-  Budget daily_budget = 2;
-}
-
-// SetProjectDailyBudgetResponse is the setup after the daily budget was set.
-message SetProjectDailyBudgetResponse {
-  // setup is the checklist and the repositories as they are now.
-  Setup setup = 1;
-}
-
-// SetProjectAutoMergeRequest names a project added in the web app and whether
-// Jidoka may merge its pull requests.
-message SetProjectAutoMergeRequest {
-  // repository is the repository's name, as GetSetup reports it.
-  string repository = 1;
-  // auto_merge turns auto-merge on. False puts the project in observe mode.
-  bool auto_merge = 2;
-}
-
-// SetProjectAutoMergeResponse is the setup after auto-merge was set.
-message SetProjectAutoMergeResponse {
+// UpdateProjectResponse is the setup after the change.
+message UpdateProjectResponse {
   // setup is the checklist and the repositories as they are now.
   Setup setup = 1;
 }

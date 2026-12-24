@@ -24,16 +24,13 @@ type Querier interface {
 	LockProjects(ctx context.Context) error
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	LockStaleSnapshots(ctx context.Context, arg LockStaleSnapshotsParams) ([]string, error)
-	SetProjectAutoMerge(ctx context.Context, arg SetProjectAutoMergeParams) (int64, error)
-	SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error)
-	SetProjectDailyBudget(ctx context.Context, arg SetProjectDailyBudgetParams) (int64, error)
-	SetProjectHome(ctx context.Context, arg SetProjectHomeParams) (int64, error)
 	// SQLite locks the whole database for a writing transaction, so it has no row locks.
 	ShareSnapshot(ctx context.Context, hash string) (string, error)
 	// Moves used_at on only while it is older than stale, so of the queues that
 	// find it stale at once, one writes it and the others skip the row.
 	TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) error
 	UpdateAutomation(ctx context.Context, arg UpdateAutomationParams) (int64, error)
+	UpdateProject(ctx context.Context, arg UpdateProjectParams) error
 }
 
 var _ Querier = (*Queries)(nil)

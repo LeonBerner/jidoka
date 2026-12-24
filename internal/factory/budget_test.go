@@ -143,20 +143,20 @@ func TestSavedBudgetsAreKept(t *testing.T) {
 	if err := store.AddProject(ctx, "owner/web", "octo"); err != nil {
 		t.Fatal(err)
 	}
-	if found, err := store.SetProjectDailyBudget(ctx, "Owner/Web", budgetOf(0, 50)); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "Owner/Web", setDailyBudget(budgetOf(0, 50)), anyProjects); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	projects, err := store.Projects(ctx)
 	if err != nil || len(projects) != 1 || !runnerv1.BudgetsEqual(projects[0].DailyBudget, budgetOf(0, 50)) {
 		t.Fatalf("projects = %+v, err = %v", projects, err)
 	}
-	if found, err := store.SetProjectDailyBudget(ctx, "owner/web", nil); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "owner/web", setDailyBudget(nil), anyProjects); err != nil || !found {
 		t.Fatalf("clearing: found = %v, err = %v", found, err)
 	}
 	if projects, _ := store.Projects(ctx); projects[0].DailyBudget != nil {
 		t.Fatalf("daily budget after clearing = %v", projects[0].DailyBudget)
 	}
-	if found, err := store.SetProjectDailyBudget(ctx, "owner/other", budgetOf(0, 1)); err != nil || found {
+	if found, err := store.UpdateProject(ctx, "owner/other", setDailyBudget(budgetOf(0, 1)), anyProjects); err != nil || found {
 		t.Fatalf("a repository the app did not add: found = %v, err = %v", found, err)
 	}
 }

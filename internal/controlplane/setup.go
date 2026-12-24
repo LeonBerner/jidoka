@@ -81,7 +81,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		setup.Checks = append(setup.Checks, check)
 	}
 
-	setup.Projects, err = s.projects(ctx, refresh)
+	setup.Projects, err = s.projectViews(ctx, refresh)
 	if err != nil {
 		return setup, err
 	}
@@ -182,22 +182,19 @@ func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	return checks
 }
 
-func (s *Server) projects(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
+func (s *Server) projectViews(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
 	app := s.state().app
-	added, err := s.factoryStore.Projects(ctx)
+	projects, err := s.projects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	views := []*jidokav1.Project{}
-	listed := s.state().config.Projects
-	for _, repository := range s.intake.ConfigRepositories() {
-		views = append(views, &jidokav1.Project{Repository: repository, Source: jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG, MaxRunningJobs: projectCap(listed[repository].MaxRunningJobs), Home: listed[repository].Home, AutoMerge: listed[repository].AutoMerge, DailyBudget: budgetToAPI(listed[repository].DailyBudget)})
-	}
-	for _, project := range added {
-		if slices.ContainsFunc(views, func(view *jidokav1.Project) bool { return strings.EqualFold(view.Repository, project.Repo) }) {
-			continue
+	views := make([]*jidokav1.Project, len(projects))
+	for index, project := range projects {
+		source := jidokav1.ProjectSource_PROJECT_SOURCE_APP
+		if project.Listed {
+			source = jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG
 		}
-		views = append(views, &jidokav1.Project{Repository: project.Repo, Source: jidokav1.ProjectSource_PROJECT_SOURCE_APP, AddedBy: project.AddedBy, MaxRunningJobs: projectCap(project.MaxRunningJobs), Home: project.Home, AutoMerge: project.AutoMerge, DailyBudget: budgetToAPI(project.DailyBudget)})
+		views[index] = &jidokav1.Project{Repository: project.Repo, Source: source, AddedBy: project.AddedBy, MaxRunningJobs: capToAPI(project.MaxRunningJobs), Home: project.Home, AutoMerge: project.AutoMerge, DailyBudget: budgetToAPI(project.DailyBudget)}
 	}
 	var wait sync.WaitGroup
 	for index := range views {

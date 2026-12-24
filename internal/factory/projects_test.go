@@ -5,9 +5,28 @@ import (
 	"slices"
 	"sync"
 	"testing"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func anyProjects([]Project) error { return nil }
+
+func setHome(home string) func(*config.Project) error {
+	return func(project *config.Project) error { project.Home = home; return nil }
+}
+
+func setCap(limit *int) func(*config.Project) error {
+	return func(project *config.Project) error { project.MaxRunningJobs = limit; return nil }
+}
+
+func setAutoMerge(on bool) func(*config.Project) error {
+	return func(project *config.Project) error { project.AutoMerge = on; return nil }
+}
+
+func setDailyBudget(budget *runnerv1.Budget) func(*config.Project) error {
+	return func(project *config.Project) error { project.DailyBudget = budget; return nil }
+}
 
 func TestProjectsAddedInTheAppAreKeptOnceAndCanBeRemoved(t *testing.T) {
 	store, _ := openStore(t, nil)
@@ -50,19 +69,19 @@ func TestAProjectAddedInTheAppKeepsItsCap(t *testing.T) {
 		t.Fatalf("a new project's cap = %d, want none", *limit)
 	}
 	two := 2
-	if found, err := store.SetProjectCap(ctx, "Owner/Web", &two); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "Owner/Web", setCap(&two), anyProjects); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	if limit := capOf(); limit == nil || *limit != 2 {
 		t.Fatalf("cap = %v, want 2", limit)
 	}
-	if found, err := store.SetProjectCap(ctx, "owner/web", nil); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "owner/web", setCap(nil), anyProjects); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	if limit := capOf(); limit != nil {
 		t.Fatalf("cleared cap = %d, want none", *limit)
 	}
-	if found, err := store.SetProjectCap(ctx, "owner/other", &two); err != nil || found {
+	if found, err := store.UpdateProject(ctx, "owner/other", setCap(&two), anyProjects); err != nil || found {
 		t.Fatalf("a repository the app did not add: found = %v, err = %v", found, err)
 	}
 }
@@ -92,19 +111,19 @@ func TestAProjectAddedInTheAppStartsInObserveModeAndKeepsItsAutoMerge(t *testing
 	if on := merging(); len(on) != 0 {
 		t.Fatalf("new projects that auto-merge = %v, want none", on)
 	}
-	if found, err := store.SetProjectAutoMerge(ctx, "Owner/Web", true); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "Owner/Web", setAutoMerge(true), anyProjects); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	if on := merging(); !slices.Equal(on, []string{"owner/web"}) {
 		t.Fatalf("projects that auto-merge = %v, want owner/web alone", on)
 	}
-	if found, err := store.SetProjectAutoMerge(ctx, "owner/web", false); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "owner/web", setAutoMerge(false), anyProjects); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	if on := merging(); len(on) != 0 {
 		t.Fatalf("projects that auto-merge = %v, want none once it is off", on)
 	}
-	if found, err := store.SetProjectAutoMerge(ctx, "owner/other", true); err != nil || found {
+	if found, err := store.UpdateProject(ctx, "owner/other", setAutoMerge(true), anyProjects); err != nil || found {
 		t.Fatalf("a repository the app did not add: found = %v, err = %v", found, err)
 	}
 }
@@ -131,14 +150,14 @@ func TestAProjectAddedInTheAppKeepsItsHomeRepositoryOnlyWhenTheCheckAcceptsIt(t 
 		}
 		return nil
 	}
-	if found, err := store.SetProjectHome(ctx, "Owner/Web", "owner/home", checked); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "Owner/Web", setHome("owner/home"), checked); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	wantHome("owner/home")
 
 	refused := errors.New("refused")
 	refuse := func([]Project) error { return refused }
-	if found, err := store.SetProjectHome(ctx, "owner/web", "", refuse); !errors.Is(err, refused) || found {
+	if found, err := store.UpdateProject(ctx, "owner/web", setHome(""), refuse); !errors.Is(err, refused) || found {
 		t.Fatalf("found = %v, err = %v, want the check's error", found, err)
 	}
 	if removed, err := store.RemoveProject(ctx, "owner/home", refuse); !errors.Is(err, refused) || removed {
@@ -146,11 +165,11 @@ func TestAProjectAddedInTheAppKeepsItsHomeRepositoryOnlyWhenTheCheckAcceptsIt(t 
 	}
 	wantHome("owner/home")
 
-	if found, err := store.SetProjectHome(ctx, "owner/web", "", anyProjects); err != nil || !found {
+	if found, err := store.UpdateProject(ctx, "owner/web", setHome(""), anyProjects); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	wantHome("")
-	if found, err := store.SetProjectHome(ctx, "owner/other", "owner/home", refuse); err != nil || found {
+	if found, err := store.UpdateProject(ctx, "owner/other", setHome("owner/home"), refuse); err != nil || found {
 		t.Fatalf("a repository the app did not add: found = %v, err = %v", found, err)
 	}
 }
@@ -171,13 +190,13 @@ func TestAHomeRepositoryIsNeverRemovedWhileAProjectTakesIt(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := store.SetProjectHome(ctx, "owner/web", "", anyProjects); err != nil {
+		if _, err := store.UpdateProject(ctx, "owner/web", setHome(""), anyProjects); err != nil {
 			t.Fatal(err)
 		}
 		var setErr, removeErr error
 		var wait sync.WaitGroup
 		wait.Go(func() {
-			_, setErr = store.SetProjectHome(ctx, "owner/web", "owner/home", func(next []Project) error {
+			_, setErr = store.UpdateProject(ctx, "owner/web", setHome("owner/home"), func(next []Project) error {
 				if !has(next, isHome) {
 					return gone
 				}
@@ -196,5 +215,30 @@ func TestAHomeRepositoryIsNeverRemovedWhileAProjectTakesIt(t *testing.T) {
 		if errors.Is(setErr, gone) == errors.Is(removeErr, named) {
 			t.Fatalf("set err = %v, remove err = %v, want exactly one refused", setErr, removeErr)
 		}
+	}
+}
+
+func TestAProjectThatTheFileListsWinsOverTheOneTheAppAdded(t *testing.T) {
+	added := []Project{
+		{Repo: "Owner/Api", AddedBy: "octo", Project: config.Project{AutoMerge: true, Home: "owner/home"}},
+		{Repo: "owner/web", AddedBy: "octo", Project: config.Project{Home: "Owner/Home"}},
+	}
+	projects := ListedProjects([]string{"owner/home", "owner/api"}, map[string]config.Project{"owner/api": {MaxRunningJobs: new(3)}}).With(added)
+
+	if want := []string{"owner/home", "owner/api", "owner/web"}; !slices.Equal(projects.Names(), want) {
+		t.Fatalf("projects = %v, want %v", projects.Names(), want)
+	}
+	api, _ := projects.Of("OWNER/API")
+	if !api.Listed || api.AutoMerge || api.Home != "" || api.MaxRunningJobs == nil || *api.MaxRunningJobs != 3 {
+		t.Fatalf("owner/api = %+v, want only what config.yaml says", api)
+	}
+	if web, _ := projects.Of("owner/web"); web.Listed || web.AddedBy != "octo" {
+		t.Fatalf("owner/web = %+v, want the one that the app added", web)
+	}
+	if users := projects.UsersOf("owner/home"); !slices.Equal(users, []string{"owner/web"}) {
+		t.Fatalf("users of owner/home = %v, want owner/web", users)
+	}
+	if _, found := projects.Of("owner/other"); found || len(projects.UsersOf("")) > 0 {
+		t.Fatal("a repository that is no project was found")
 	}
 }
