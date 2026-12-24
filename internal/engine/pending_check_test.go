@@ -43,7 +43,7 @@ func TestACheckThatStaysPendingEndsTheWatchAndLeavesThePullRequestOpen(t *testin
 			e := newMergingEngine(t)
 			e.AutoMerges, e.StewardRetries = autoMerging(true), 2
 			now := time.Now()
-			e.now = func() time.Time { return now }
+			e.Clock = func() time.Time { return now }
 			forges, open := tc.host(t)
 			e.Forges = forges
 			job := newJob(t, e, jobstore.NewJob{Repo: tc.repo})

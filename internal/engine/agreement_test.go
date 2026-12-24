@@ -61,9 +61,7 @@ func TestAMergeOnTheForgeSettlesTheMergeGatesVerdict(t *testing.T) {
 			fake.FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 				return &forge.PR{Number: 42, Merged: true, ChangedAt: mergedAt}, nil
 			}
-			if err := e.checkPR(t.Context(), listed); err != nil {
-				t.Fatal(err)
-			}
+			checkPRs(t, e)
 			got := jobOf(t, e, job.ID)
 			if got.State != jobs.Done || got.Agreement != test.want || got.MergeGateAt != nil {
 				t.Fatalf("job is %s with agreement %+v, waiting since %v, want done with %+v", got.State, got.Agreement, got.MergeGateAt, test.want)

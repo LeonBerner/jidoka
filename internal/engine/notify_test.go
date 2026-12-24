@@ -462,7 +462,7 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL, e.Log = spy.server.URL+"/services/T000/SECRET_TOKEN", "https://jidoka.example.com", &log
 		clock := time.Now().Add(time.Minute)
-		e.now = func() time.Time { return clock }
+		e.Clock = func() time.Time { return clock }
 		job := newPrivateJob(t, e, "Failing webhook")
 		run := assignRun(t, e)
 		complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})

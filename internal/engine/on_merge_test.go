@@ -582,7 +582,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			t.Fatalf("children after partial failure = %d (err=%v), want 2", len(children), err)
 		}
 
-		env.eng.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		env.eng.Clock = func() time.Time { return time.Now().Add(time.Minute) }
 		deliverOutbox(t, env.eng)
 		deliverOutbox(t, env.eng)
 		children, err = env.store.ChildJobs(ctx, parent.ID)
@@ -631,7 +631,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			PublicURL:  "https://jidoka.example.com",
 			Trigger:    baseTrigger,
 		})
-		restarted.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		restarted.Clock = func() time.Time { return time.Now().Add(time.Minute) }
 		deliverOutbox(t, restarted)
 		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -663,7 +663,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		env.eng.Trigger = baseTrigger
-		env.eng.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		env.eng.Clock = func() time.Time { return time.Now().Add(time.Minute) }
 		deliverOutbox(t, env.eng)
 		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)

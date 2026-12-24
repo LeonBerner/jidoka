@@ -132,7 +132,7 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	claimed := time.Now().Add(time.Minute)
 	var now atomic.Pointer[time.Time]
 	now.Store(&claimed)
-	e.now = func() time.Time { return *now.Load() }
+	e.Clock = func() time.Time { return *now.Load() }
 	var posted []int
 	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		posted = append(posted, number)
@@ -169,7 +169,7 @@ func TestADeliveryThatFailsTwiceIsDeliveredOnTheThirdAttempt(t *testing.T) {
 	var attempts []time.Time
 	failures := []error{errors.New("down"), errors.New("still down"), nil}
 	now := time.Now().Add(time.Minute)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 		attempts = append(attempts, now)
 		failure := failures[len(attempts)-1]
@@ -285,7 +285,7 @@ func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 			job := newIssueJob(t, e)
 			attempts := 0
 			now := time.Now()
-			e.now = func() time.Time { return now }
+			e.Clock = func() time.Time { return now }
 			fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 				attempts++
 				return postErr

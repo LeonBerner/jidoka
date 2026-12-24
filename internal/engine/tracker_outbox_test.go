@@ -218,7 +218,7 @@ func TestTrackerRowsWaitWhileNoTrackerIsConfigured(t *testing.T) {
 func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	forgejo := &recordingTracker{name: "forgejo", scope: "git.one"}
 	withTrackers(e, forgejo)
 	job := trackerJob(t, e, "linear", "issue-4")
@@ -239,7 +239,7 @@ func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 func TestAJobsMilestonesAreToldInOrderEvenWhenOneFails(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	linear := &recordingTracker{name: "linear", fail: []error{errors.New("linear is down")}}
 	withTrackers(e, linear)
 	fakeForge(e)

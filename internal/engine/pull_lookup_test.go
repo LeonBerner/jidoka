@@ -48,32 +48,35 @@ func TestTheRecordedPullRequestStaysTheJobsWhenItsBaseChanges(t *testing.T) {
 	}
 }
 
-func TestLookUpPRTakesTheRecordedPullRequestOnlyWithTheJobsBranch(t *testing.T) {
+func TestTheRecordedPullRequestIsTheJobsOnlyWithTheJobsBranch(t *testing.T) {
 	const repo = "owner/repo"
 	for name, tc := range map[string]struct {
-		set  func(fake *forgetest.Forge, branch string)
-		want int
+		set   func(fake *forgetest.Forge, branch string)
+		want  int
+		state jobs.PRState
 	}{
 		"the recorded one has another head": {func(fake *forgetest.Forge, branch string) {
-			fake.SetPRInto(repo, "feature", "", &forge.PR{Number: 42})
-		}, 0},
+			fake.SetPRInto(repo, "feature", "", &forge.PR{Number: 42, Merged: true})
+		}, 42, jobs.PROpen},
 		"a later run opened another": {func(fake *forgetest.Forge, branch string) {
 			fake.SetPRInto(repo, branch, "release-2", &forge.PR{Number: 42, Closed: true})
 			fake.SetPRInto(repo, branch, "", &forge.PR{Number: 43})
-		}, 43},
+		}, 43, jobs.PROpen},
 		"the recorded one merged after an older one": {func(fake *forgetest.Forge, branch string) {
 			fake.SetPRInto(repo, branch, "release-2", &forge.PR{Number: 42, Merged: true})
 			fake.SetPRInto(repo, branch, "", &forge.PR{Number: 41, Closed: true})
-		}, 42},
+		}, 42, jobs.PRMerged},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEngine(t)
 			job := newJob(t, e, jobstore.NewJob{})
+			fakeForge(e).SetPR(repo, job.Branch(), &forge.PR{Number: 42})
+			prReady(t, e, job)
+			fakeForge(e).SetPR(repo, job.Branch(), nil)
 			tc.set(fakeForge(e), job.Branch())
-			job.PRNumber = 42
-			found, err := e.lookUpPR(t.Context(), job)
-			if err != nil || (found == nil) != (tc.want == 0) || found != nil && found.Number != tc.want {
-				t.Fatalf("lookUpPR = %+v, %v; want #%d", found, err, tc.want)
+			checkPRs(t, e)
+			if got := jobOf(t, e, job.ID); got.PRNumber != tc.want || got.PRState != tc.state {
+				t.Fatalf("the job has pull request #%d %s, want #%d %s", got.PRNumber, got.PRState, tc.want, tc.state)
 			}
 		})
 	}

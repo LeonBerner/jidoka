@@ -220,11 +220,11 @@ func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, 
 		return tickInterval, err
 	}
 	if !queued || run.QueueTimeoutAt == nil {
-		return e.recheck, nil
+		return e.Recheck, nil
 	}
 	now := e.now()
 	if left := run.QueueTimeoutAt.Sub(now); left > 0 {
-		return min(left, e.recheck), nil
+		return min(left, e.Recheck), nil
 	}
 	job, err := e.Store.Job(ctx, run.JobID)
 	if err != nil {
@@ -242,5 +242,5 @@ func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, 
 	if err != nil && !errors.Is(err, runstore.ErrNotQueued) {
 		return tickInterval, err
 	}
-	return e.recheck, nil
+	return e.Recheck, nil
 }

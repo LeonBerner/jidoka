@@ -18,10 +18,10 @@ import (
 func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now()
-	e.now = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
 	job := newJob(t, e, jobstore.NewJob{})
 	lost := assignRun(t, e)
-	e.now = time.Now
+	e.Clock = time.Now
 
 	expireLeases(t, e)
 	run, err := e.Runs.Get(t.Context(), lost.RunID)
@@ -47,9 +47,9 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, jobstore.NewJob{})
 	now := time.Now()
-	e.now = func() time.Time { return now.Add(-LeaseDuration + time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-LeaseDuration + time.Minute) }
 	request := assignRun(t, e)
-	e.now = time.Now
+	e.Clock = time.Now
 	if _, err := e.Heartbeat(t.Context(), request.RunID); err != nil {
 		t.Fatal(err)
 	}

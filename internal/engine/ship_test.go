@@ -76,7 +76,7 @@ func checkPRs(t *testing.T, e *Engine) {
 		t.Fatal(err)
 	}
 	for _, id := range live {
-		if awaiting(jobOf(t, e, id)) != awaitPR {
+		if job := jobOf(t, e, id); job.State == jobs.Working || job.State == jobs.Waiting || !job.HasOpenPR() {
 			continue
 		}
 		if _, err := e.Advance(t.Context(), id); err != nil {

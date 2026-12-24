@@ -16,7 +16,7 @@ func TestAJobWaitsOutAUsageLimitAndResumesAtTheStep(t *testing.T) {
 	job := newJob(t, e, jobstore.NewJob{})
 	run := assignRun(t, e)
 	later(e, 10*time.Minute)
-	resets := e.now().Add(2 * time.Hour)
+	resets := e.Clock().Add(2 * time.Hour)
 	complete(t, e, run.RunID, runnerv1.Completion{
 		State: string(runs.Failed), Error: "step work: exit status 75", FailedStep: "work",
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "deadbeef"},
@@ -59,7 +59,7 @@ func TestACompletionWithAUsageLimitThatIsNotValidIsRefused(t *testing.T) {
 	newJob(t, e, jobstore.NewJob{})
 	run := assignRun(t, e)
 	err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{
-		State: string(runs.Failed), UsageLimit: &runnerv1.UsageLimit{Harness: "$(curl evil)", ResetsAt: e.now().Add(time.Hour)},
+		State: string(runs.Failed), UsageLimit: &runnerv1.UsageLimit{Harness: "$(curl evil)", ResetsAt: e.Clock().Add(time.Hour)},
 	})
 	if err == nil {
 		t.Fatal("a usage limit that names no harness was accepted")

@@ -67,7 +67,7 @@ func newDurable(e *Engine, database, schema string) (*Durable, error) {
 	if d.client, err = dbos.NewContext(context.Background(), d.config); err != nil {
 		return nil, fmt.Errorf("open the durable orchestrator's tables: %w", err)
 	}
-	e.jobChanged = d.wake
+	e.JobChanged = d.wake
 	return d, nil
 }
 
@@ -83,8 +83,8 @@ func systemDatabase(database string) (string, error) {
 }
 
 func (e *Engine) changed(jobID string) {
-	if e.jobChanged != nil {
-		e.jobChanged(jobID)
+	if e.JobChanged != nil {
+		e.JobChanged(jobID)
 	}
 }
 

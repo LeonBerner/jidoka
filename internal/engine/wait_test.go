@@ -59,7 +59,7 @@ func askFree(t *testing.T, e *Engine, jobID string) bool {
 	for _, held := range running {
 		taken[held.Runner]++
 	}
-	for _, runner := range fleet.Online(runners, e.now()) {
+	for _, runner := range fleet.Online(runners, e.Clock()) {
 		if taken[runner.Name] >= runner.Slots {
 			continue
 		}
@@ -169,12 +169,12 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 				t.Fatal(err)
 			}
 			job := newEvalJob(t, e, candidate.Snapshot)
-			advance(t, e, job.ID)
+			advance(t, New(e.Options), job.ID)
 			unreachable := databasetest.OpenSQLite(t)
 			if err := unreachable.Close(); err != nil {
 				t.Fatal(err)
 			}
-			e.Snapshots, e.configs = factory.NewStore(unreachable, e.Store), configCache{}
+			e.Snapshots = factory.NewStore(unreachable, e.Store)
 			sayHello(t, e, "runner-1", stepsRunner())
 			return job.ID
 		}, []WaitReason{CandidateUnread{}}},

@@ -109,7 +109,7 @@ func (e *Engine) warmFor(ctx context.Context, runID, repo string) *runnerv1.Warm
 	if forges == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, e.warmTimeout)
+	ctx, cancel := context.WithTimeout(ctx, warmReadTimeout)
 	defer cancel()
 	warm, err := e.readWarm(ctx, forges, repo)
 	if err != nil {

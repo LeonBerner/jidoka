@@ -102,23 +102,16 @@ func TestARunGoesOutWithoutWarmWhenItsSetupCannotBeRead(t *testing.T) {
 
 func TestAReadThatTakesTooLongSendsTheRunWithoutWarm(t *testing.T) {
 	e := newEngine(t)
-	e.warmTimeout = 20 * time.Millisecond
 	fake := fakeForge(e)
 	onMain(fake, "owner/repo", "c1", map[string]string{setupPath: warmSetup})
 	fake.BlobsFunc = func(ctx context.Context, _ forge.RepoRef, _ string, _ []string) (string, map[string]string, error) {
-		select {
-		case <-ctx.Done():
-			return "", nil, ctx.Err()
-		case <-time.After(10 * time.Second):
-			return "", nil, errors.New("the read was never cut short")
+		if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > 5*time.Second {
+			t.Error("the read may hold up the run")
 		}
+		return "", nil, context.DeadlineExceeded
 	}
-	start := time.Now()
 	if warm := assignOn(t, e, "owner/repo", "run", warmHello).Warm; warm != nil {
 		t.Errorf("Warm = %+v, want none", warm)
-	}
-	if waited := time.Since(start); waited > 5*time.Second {
-		t.Errorf("Assign waited %s for the setup", waited)
 	}
 }
 

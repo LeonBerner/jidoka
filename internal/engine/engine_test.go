@@ -76,7 +76,7 @@ func newJob(t *testing.T, e *Engine, job jobstore.NewJob) jobstore.Job {
 func advance(t *testing.T, e *Engine, jobIDs ...string) {
 	t.Helper()
 	for _, id := range jobIDs {
-		for range maxSteps {
+		for range 100 {
 			next, err := e.Advance(t.Context(), id)
 			if err != nil {
 				t.Fatalf("advance job %s: %v", id, err)
@@ -90,7 +90,7 @@ func advance(t *testing.T, e *Engine, jobIDs ...string) {
 
 func expireLeases(t *testing.T, e *Engine) {
 	t.Helper()
-	if err := e.expireLeases(t.Context()); err != nil {
+	if err := e.ExpireLeases(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -102,7 +102,7 @@ func queueRuns(t *testing.T, e *Engine) {
 		t.Fatal(err)
 	}
 	for _, id := range live {
-		if awaiting(jobOf(t, e, id)) == awaitRun {
+		if state(t, e, id) == jobs.Working {
 			advance(t, e, id)
 		}
 	}

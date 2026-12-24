@@ -79,16 +79,15 @@ func (o observed) Observe(value float64, labels ...string) {
 
 func measuredEngine(t *testing.T) (*Engine, *recorded) {
 	t.Helper()
-	e := newEngine(t)
-	meter := observeWork(e)
-	e.measured = measure(meter)
-	return e, meter
+	return measuredAs(newEngine(t))
 }
 
-func observeWork(e *Engine) *recorded {
+// measuredAs is e after a restart that measures its work.
+func measuredAs(e *Engine) (*Engine, *recorded) {
 	meter := &recorded{counts: map[string]int{}, observed: map[string][]float64{}}
-	e.Store.Observe(measureWork(meter))
-	return meter
+	options := e.Options
+	options.Metrics = meter
+	return New(options), meter
 }
 
 func (r *recorded) wantCounts(t *testing.T, want map[string]int) {
@@ -153,10 +152,10 @@ func TestARunThatFailsAStepAndIsRetriedIsCountedOnceForEachReport(t *testing.T) 
 func TestALostRunIsCountedAsARetryOfItsJob(t *testing.T) {
 	e, meter := measuredEngine(t)
 	now := time.Now()
-	e.now = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
 	newJob(t, e, jobstore.NewJob{})
 	assignRun(t, e)
-	e.now = time.Now
+	e.Clock = time.Now
 	expireLeases(t, e)
 	expireLeases(t, e)
 	meter.wantCounts(t, map[string]int{
@@ -166,10 +165,9 @@ func TestALostRunIsCountedAsARetryOfItsJob(t *testing.T) {
 }
 
 func TestAWaitAtAGateIsObservedWhenItEnds(t *testing.T) {
-	e := newEngine(t)
-	meter := observeWork(e)
+	e, meter := measuredEngine(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 	job := newJob(t, e, jobstore.NewJob{})
 	waitAtGates(t, e, map[string]jobs.Pause{job.ID: {Step: "approve", Message: "Go?", Timeout: time.Hour}})
@@ -185,7 +183,7 @@ func TestAWaitAtAGateIsObservedWhenItEnds(t *testing.T) {
 
 func TestAFixRunOfPRStewardIsCountedByWhyItWasSent(t *testing.T) {
 	e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-	meter := observeWork(e)
+	e, meter := measuredAs(e)
 	e.StewardRetries = 2
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
 	checkPRs(t, e)
@@ -218,9 +216,9 @@ func TestPipelinesBeyondTheBoundAreCountedAsOther(t *testing.T) {
 func TestAClaimRecordsHowLongItsRunWaited(t *testing.T) {
 	e, meter := measuredEngine(t)
 	queuedAt := time.Now()
-	e.now = func() time.Time { return queuedAt }
+	e.Clock = func() time.Time { return queuedAt }
 	newJob(t, e, jobstore.NewJob{})
-	e.now = func() time.Time { return queuedAt.Add(90 * time.Second) }
+	e.Clock = func() time.Time { return queuedAt.Add(90 * time.Second) }
 	assignRun(t, e)
 	waited := meter.observed["jidoka_run_claim_seconds"]
 	if len(waited) != 1 || waited[0] < 89 || waited[0] > 91 {
@@ -231,10 +229,10 @@ func TestAClaimRecordsHowLongItsRunWaited(t *testing.T) {
 func TestALostRunIsCountedByTheProcessThatEndsIt(t *testing.T) {
 	e, meter := measuredEngine(t)
 	now := time.Now()
-	e.now = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
 	newJob(t, e, jobstore.NewJob{})
 	assignRun(t, e)
-	e.now = time.Now
+	e.Clock = time.Now
 	expireLeases(t, e)
 	if got := meter.counts["jidoka_runs_lost_total"]; got != 1 {
 		t.Fatalf("runs lost = %d, want 1", got)
@@ -249,7 +247,7 @@ func TestEachOutboxAttemptIsCountedByItsKindAndHowItEnded(t *testing.T) {
 	e, meter := measuredEngine(t)
 	newIssueJob(t, e)
 	now := time.Now().Add(time.Minute)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	failures := []error{errors.New("down"), nil}
 	fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 		failure := failures[0]

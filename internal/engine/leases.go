@@ -12,7 +12,8 @@ import (
 
 const LeaseDuration = 10 * time.Minute
 
-func (e *Engine) expireLeases(ctx context.Context) error {
+// ExpireLeases ends the runs whose runners were lost.
+func (e *Engine) ExpireLeases(ctx context.Context) error {
 	expired, err := e.Runs.Expired(ctx)
 	if err != nil {
 		return err

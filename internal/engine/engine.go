@@ -2,6 +2,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -85,6 +86,10 @@ type Options struct {
 	Access     Access
 	PublicURL  string
 	PRInterval time.Duration
+	// Recheck is the longest a job waits for a look at it. Zero is LeaseDuration.
+	Recheck time.Duration
+	// JobChanged hears of each job that must be looked at again. NewDurable sets it.
+	JobChanged func(jobID string)
 	Clock      func() time.Time
 	Metrics    metrics.Meter
 	Log        io.Writer
@@ -92,32 +97,30 @@ type Options struct {
 
 type Engine struct {
 	Options
-	mu          sync.RWMutex
-	current     *runConfig
-	configs     configCache
-	now         func() time.Time
-	measured    measured
-	wake        chan struct{}
-	recheck     time.Duration
-	jobChanged  func(jobID string)
-	comments    commentReads
-	warm        warmReads
-	warmTimeout time.Duration
+	mu       sync.RWMutex
+	current  *runConfig
+	configs  configCache
+	measured measured
+	wake     chan struct{}
+	comments commentReads
+	warm     warmReads
 }
 
 func New(options Options) *Engine {
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
-	now := options.Clock
-	if now == nil {
-		now = time.Now
+	if options.Clock == nil {
+		options.Clock = time.Now
 	}
+	options.Recheck = cmp.Or(options.Recheck, LeaseDuration)
 	if options.Metrics != nil && options.Metrics != metrics.Discard && options.Store != nil {
 		options.Store.Observe(measureWork(options.Metrics))
 	}
-	return &Engine{Options: options, now: now, measured: measure(options.Metrics), recheck: LeaseDuration, wake: make(chan struct{}, 1), warmTimeout: warmReadTimeout}
+	return &Engine{Options: options, measured: measure(options.Metrics), wake: make(chan struct{}, 1)}
 }
+
+func (e *Engine) now() time.Time { return e.Clock() }
 
 // An eval job's pull request never merges, whatever autoMerges reads for its
 // project. Only a person merges a forked job's, so two pull requests for the
@@ -177,7 +180,7 @@ func (e *Engine) serve(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := e.expireLeases(ctx); err != nil && ctx.Err() == nil {
+			if err := e.ExpireLeases(ctx); err != nil && ctx.Err() == nil {
 				fmt.Fprintf(e.Log, "jidoka: engine: %v\n", err)
 			}
 		}
