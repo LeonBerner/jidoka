@@ -23,7 +23,8 @@ STARTED_BY = {
 def problems(needs):
     if needs["changes"]["result"] != "success":
         return ["Changed files did not pass"]
-    outputs = needs["changes"]["outputs"]
+    # GitHub leaves an empty output out of `needs`, and only `formal` can be empty.
+    outputs = {"formal": ""} | needs["changes"]["outputs"]
     wanted = {job: outputs[name] not in ("", "false") for job, name in STARTED_BY.items()}
     wanted["docs"] = outputs["code"] == "false"
     found = []
