@@ -26,7 +26,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -39,7 +38,6 @@ type fixture struct {
 	http     *httptest.Server
 	token    string
 	github   *fakegh.GitHub
-	scores   *scorestore.Store
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -77,7 +75,7 @@ func newFixtureWith(t *testing.T, stores Stores, cfg config.Config) *fixture {
 		web.Close()
 		handling.Wait() // Close does not wait for HTTP/2 handlers, and they still use the database.
 	})
-	return &fixture{server: server, store: store, runs: stores.Runs, scores: stores.Scores, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
+	return &fixture{server: server, store: store, runs: stores.Runs, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
 }
 
 func testConfig() config.Config {

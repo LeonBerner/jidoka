@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 )
 
 func openTestStores(t *testing.T) Stores {
@@ -24,7 +23,7 @@ func storesOn(t *testing.T, db *database.DB) Stores {
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
 	runners := fleet.New(db, runs)
-	return Stores{Workflows: workflowsPath(t), Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store), Scores: scorestore.New(db), Database: db}
+	return Stores{Workflows: workflowsPath(t), Jobs: store, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners), Fleet: runners, Factory: factory.NewStore(db, store), Database: db}
 }
 
 var workflows = databasetest.NewTemplate(func(path string) error {

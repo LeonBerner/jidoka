@@ -23,7 +23,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
@@ -79,7 +78,6 @@ type Options struct {
 	// stops a pull request that already waits for its checks.
 	AutoMerges   func(ctx context.Context, repo string) (bool, error)
 	Traces       SpanExporter
-	Scores       *scorestore.Store
 	MayStartJobs func(ctx context.Context, login string) (bool, error)
 	// An error from Writer stops work on every comment until a later look.
 	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
@@ -265,11 +263,6 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 		}
 	}
-	if completion.Score != nil {
-		if err := completion.Score.Validate(); err != nil {
-			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
-		}
-	}
 	if completion.PushHeld != nil {
 		if err := completion.PushHeld.Validate(); err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
@@ -436,9 +429,6 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			}
 			ended.Handover = &jobs.Handover{Watch: watch, MergeGate: mergeGateOf(*handed)}
 		}
-	}
-	if err := e.keepScore(ctx, loadedJob, loadedRun, completion); err != nil {
-		return err
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
 	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)

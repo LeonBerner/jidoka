@@ -148,11 +148,6 @@ One thing that people asked for in corrections on more than one pull request. Th
 each correction. A person merges or closes that pull request.
 _Avoid_: memory, observation, learned rule, insight
 
-**Score**:
-How good a merged change is, from 1 to 5, with a short summary. A scorer job gives it to the job
-whose merge started it, the scored job. A score never changes the scored job. It is apart from the
-merge gate's verdict, which decides whether a change can merge.
-_Avoid_: grade, rating, verdict
 
 **Project overlay**:
 The prompts and skills in `factory/projects/<repo>/`, which apply only to that project's jobs.

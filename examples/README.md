@@ -16,7 +16,6 @@ hand.
 | `factory/scripts/` | Shell scripts that steps find on `PATH`. |
 | `factory/pipelines/default.yaml` | The default pipeline: `checkout`, `implement`, `check`, `publish`, `merge-gate`, and `merge`. |
 | `factory/pipelines/formal-verify.yaml` | The default pipeline with a `verify` step before `merge`. |
-| `factory/pipelines/score.yaml` | The pipeline that scores a merged change, with its agent `score`. |
 
 `review`, `revise`, and their scripts also ship in `factory/`. Review pipelines that you opt in
 to use them, such as `pipelines/cross-model-review.yaml`.
@@ -53,6 +52,3 @@ model: gemini-4-neon-high
   [formal checks](../docs/checks.md#formal-checks) in `.jidoka/verify/` that the change touches.
   When one fails or drifted, the pipeline leaves the pull request open for a person. In a
   repository with no formal checks, the pipeline merges as `default` does.
-- **`score`**: One agent scores a merged change from 1 to 5 against its request. It changes nothing.
-  It runs only when a pipeline names it under `on_merge`. See
-  [Score merged changes](../docs/factory.md#score-merged-changes).

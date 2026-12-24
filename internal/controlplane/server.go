@@ -36,7 +36,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	scorestore "github.com/LeonBerner/jidoka/internal/scores/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -215,7 +214,6 @@ type Stores struct {
 	Identity  *identity.Store
 	Fleet     *fleet.Store
 	Factory   *factory.Store
-	Scores    *scorestore.Store
 	Database  *database.DB
 }
 
@@ -319,7 +317,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		DailyBudgets: func(ctx context.Context, job jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
 			return server.dailyBudgets(ctx, job)
 		},
-		Scores:       stores.Scores,
 		MayStartJobs: mayStartJobs(stores.Identity),
 		Writer: func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
 			return server.commentWriter(ctx, repo, account, jobID, commands)
@@ -362,7 +359,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		config:               jidokaConfig,
 		store:                store,
 		runs:                 stores.Runs,
-		insights:             insights.New(stores.Jobs, stores.Runs, stores.Scores),
+		insights:             insights.New(stores.Jobs, stores.Runs),
 		leases:               stores.Leases,
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,

@@ -16,7 +16,7 @@ events.
 - Linked jobs: linked job triggers and `on_merge`.
 - Evals: an eval's candidate snapshot.
 - The outbox worker (`outbox.go`). It delivers the rows in the table below.
-- No table. The engine works through the jobs, runs, factory and scores stores. DBOS migrates its
+- No table. The engine works through the jobs, runs and factory stores. DBOS migrates its
   own tables outside the goose history: in the SQLite file, or in the `dbos` schema on PostgreSQL.
 
 | What the outbox worker delivers | Where it goes |
@@ -288,16 +288,6 @@ events.
   (`TestARunCancelledWhileItRunsIsExportedWithItsSteps`). `Assign` names each step's span by the
   step's position, the one that the runs store keeps (`traces_test.go`).
 
-### Scores
-
-- `Complete` keeps a run's score only when a merge started its job (`scores.go`). A job therefore
-  never scores its own work (`TestOnlyAJobThatAMergeStartedKeepsAScore`).
-- The scored job must be in the scorer job's repository, because whoever reads that repository reads
-  the summary.
-- The engine writes no event to the scored job
-  (`TestAScoreIsKeptAndLeavesTheScoredJobAsItWas`).
-- The engine keeps the score before it ends the run. After a crash between the two, the runner sends
-  the completion again, and the same row takes the score.
 
 ### The durable orchestrator
 

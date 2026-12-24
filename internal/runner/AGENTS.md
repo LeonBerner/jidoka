@@ -58,9 +58,6 @@ process and keeps the run's event log. Every runner kind uses it.
 - Whatever way a run ends, it reports the `route.json` that its agent left, or why the file is not
   valid. It also reports the `holdout.json` that `jidoka holdout` left. It reads both through
   `readControlBytes` (`TestARunReportsItsHeldOutTestsHoweverItEnds`).
-- A run reports the last valid `score.json` that its steps left, with the step that wrote it
-  (`scoreLog` in `scores.go`). A file that is not valid gives no score and never fails the run. The
-  log says why once (`scores_test.go`).
 - A run reports the committed change since the commit that the job started from. A step gets
   that commit as `JIDOKA_BASE_SHA`. The run reports nothing for a change that git cannot measure
   (`change_test.go`).

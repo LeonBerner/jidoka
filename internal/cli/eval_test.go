@@ -78,7 +78,7 @@ func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 		code := Execute(t.Context(), []string{"eval", "start", "--dry-run", "--factory", candidate, "--url", "http://127.0.0.1:1", "j_1"}, strings.NewReader(""), &stdout, &stderr, "test")
 		return code, stdout.String() + stderr.String()
 	}
-	if code, out := dryRun(); code != 0 || !strings.Contains(out, "The candidate factory in "+candidate+" loads: 3 pipelines, 7 agents and 0 files in skills/. Started nothing.") {
+	if code, out := dryRun(); code != 0 || !strings.Contains(out, "The candidate factory in "+candidate+" loads: 2 pipelines, 6 agents and 0 files in skills/. Started nothing.") {
 		t.Fatalf("code = %d, output = %q", code, out)
 	}
 	skill := filepath.Join(candidate, "skills", "core")
