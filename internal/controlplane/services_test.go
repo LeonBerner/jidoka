@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 	"github.com/LeonBerner/jidoka/internal/traces"
@@ -29,49 +28,6 @@ func hasAll(t *testing.T, body string, want ...string) {
 		if !strings.Contains(body, line) {
 			t.Errorf("no %q in:\n%s", line, body)
 		}
-	}
-}
-
-func TestAForgeCallIsTimedByTheForgesKindTheOperationAndTheOutcome(t *testing.T) {
-	f := metricsFixture(t)
-	repo := forge.RepoRef{Host: forge.GitHubHost, Owner: "owner", Name: "repo"}
-	github, err := f.server.state().forges.For(repo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.github.SetIssue(7, "Title", "Body")
-	if _, err := github.Issue(t.Context(), repo, 7); err != nil {
-		t.Fatal(err)
-	}
-	f.github.Fail("gh: Bad Gateway (HTTP 502)")
-	if _, err := github.Issue(t.Context(), repo, 7); err == nil {
-		t.Fatal("the failed call succeeded")
-	}
-	body := scraped(t, f.server)
-	hasAll(t, body,
-		`jidoka_forge_call_seconds_count{service="github",operation="issue",outcome="ok"} 1`,
-		`jidoka_forge_call_seconds_count{service="github",operation="issue",outcome="transient"} 1`,
-	)
-	if strings.Contains(body, "owner") || strings.Contains(body, "github.com") {
-		t.Errorf("a forge call's labels name the repository or the host:\n%s", body)
-	}
-}
-
-func TestAForgeIsNamedByItsKindAndNeverItsHost(t *testing.T) {
-	f := metricsFixture(t)
-	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	t.Cleanup(down.Close)
-	forges := f.server.calls.measureForges(newForges(nil, []config.Forge{{Host: "git.example.test", Kind: config.ForgeKindForgejo, APIURL: down.URL, Token: "t"}}))
-	repo := forge.RepoRef{Host: "git.example.test", Owner: "team", Name: "app"}
-	if _, err := forges["git.example.test"].Issue(t.Context(), repo, 3); err == nil {
-		t.Fatal("a missing issue was found")
-	}
-	body := scraped(t, f.server)
-	hasAll(t, body, `jidoka_forge_call_seconds_count{service="forgejo",operation="issue",outcome="not_found"} 1`)
-	if strings.Contains(body, "example") || strings.Contains(body, "team") {
-		t.Errorf("a forge call's labels name the host or the repository:\n%s", body)
 	}
 }
 

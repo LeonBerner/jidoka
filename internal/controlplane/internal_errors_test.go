@@ -1,54 +1,39 @@
-package controlplane
+package controlplane_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 )
 
 func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	db := databasetest.Open(t)
-	stores := storesOn(t, db)
-	log := &syncBuffer{}
-	server, err := New(testConfig(), stores, testFactory(), "v1", log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	web := httptest.NewServer(server.Handler(RoleAll))
-	t.Cleanup(web.Close)
-	f := &fixture{server: server, http: web}
-	operator, err := stores.Identity.CreateToken(t.Context(), "alice", identity.RoleOperator)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := db.Pool().ExecContext(t.Context(), `ALTER TABLE jobs RENAME TO jobs_moved`); err != nil {
-		t.Fatal(err)
-	}
-	response := f.call(t, http.MethodPost, jobProcedure("ListJobs"), operator, map[string]any{})
-	if body := response.Body.String(); response.Code != http.StatusInternalServerError || strings.Contains(body, "jobs") || !strings.Contains(body, `"internal error"`) {
-		t.Fatalf("a failed call answered %d: %s", response.Code, body)
-	}
-	if !strings.Contains(log.String(), "ListJobs") || !strings.Contains(log.String(), "jobs") {
-		t.Fatalf("log = %q, want the store's error", log.String())
-	}
-
-	if _, err := db.Pool().ExecContext(t.Context(), `ALTER TABLE tokens RENAME TO tokens_moved`); err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range []string{jobProcedure("ListJobs"), "/mcp"} {
-		response = f.call(t, http.MethodPost, path, operator, map[string]any{})
-		if body := response.Body.String(); response.Code != http.StatusInternalServerError || strings.Contains(body, "tokens") || !strings.Contains(body, "internal error") {
-			t.Fatalf("%s: a failed token check answered %d: %s", path, response.Code, body)
+	const list = "/api/jidoka.v1.JobService/ListJobs"
+	p := planetest.Start(t, planetest.Options{}).Beside(t, planetest.Options{})
+	breaks := func(table string) {
+		t.Helper()
+		if _, err := p.Stores.Database.Pool().ExecContext(t.Context(), `ALTER TABLE `+table+` RENAME TO `+table+`_moved`); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if !strings.Contains(log.String(), "tokens") {
-		t.Fatalf("log = %q, want the token check's error", log.String())
+
+	breaks("jobs")
+	if answer := p.Operator.Post(t, list, map[string]any{}); answer.Status != http.StatusInternalServerError || strings.Contains(answer.Body, "jobs") || !strings.Contains(answer.Body, `"internal error"`) {
+		t.Fatalf("a failed call answered %d: %s", answer.Status, answer.Body)
+	}
+	if !strings.Contains(p.Log.String(), "ListJobs") || !strings.Contains(p.Log.String(), "jobs") {
+		t.Fatalf("log = %s, want the store's error", p.Log)
+	}
+
+	p.Log.Forget()
+	breaks("tokens")
+	for _, path := range []string{list, "/mcp"} {
+		if answer := p.Operator.Post(t, path, map[string]any{}); answer.Status != http.StatusInternalServerError || strings.Contains(answer.Body, "tokens") || !strings.Contains(answer.Body, "internal error") {
+			t.Fatalf("%s: a failed token check answered %d: %s", path, answer.Status, answer.Body)
+		}
+	}
+	if !strings.Contains(p.Log.String(), "tokens") {
+		t.Fatalf("log = %s, want the token check's error", p.Log)
 	}
 }
