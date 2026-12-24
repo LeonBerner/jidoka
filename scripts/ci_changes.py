@@ -87,7 +87,9 @@ def changes_site(paths):
 
 
 # A change of one of these can change the result of any check.
-EVERYTHING = {".github/workflows/ci.yml", ".tool-versions", "go.mod", "go.sum", "scripts/ci_changes.py"}
+EVERYTHING = {
+    ".github/actions/go/action.yml", ".github/workflows/ci.yml", ".tool-versions", "go.mod", "go.sum", "scripts/ci_changes.py",
+}
 
 # The code that behaves differently on macOS: processes, sandboxes and the update of the binary.
 MACOS = ("cmd/jidoka/", "internal/agentrunner/", "internal/runner/", "internal/sandbox/", "internal/updater/")

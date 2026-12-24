@@ -1,0 +1,39 @@
+name: Go with a build cache
+description: Sets up the Go of go.mod. A pull request reads the compiled code that the last run on main saved.
+inputs:
+  cache:
+    description: Which compiled code to read. race is for tests with the race detector, and plain is for the rest. Empty reads none.
+    default: plain
+outputs:
+  key:
+    description: The key to save the compiled code under, at the end of a run on main.
+    value: ${{ steps.cache.outputs.key }}
+  path:
+    description: The folders of the Go build cache and the Go modules.
+    value: ${{ steps.cache.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+    - id: cache
+      shell: bash
+      env:
+        PREFIX: go-${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-
+      run: |
+        {
+          echo "prefix=$PREFIX"
+          echo "key=$PREFIX$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          echo "path<<END"
+          go env GOCACHE GOMODCACHE
+          echo END
+        } >> "$GITHUB_OUTPUT"
+    # Every other run compiles from nothing, so the cache never grows from day to day.
+    - if: github.event_name == 'pull_request' && inputs.cache != ''
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cache.outputs.path }}
+        key: ${{ steps.cache.outputs.key }}
+        restore-keys: ${{ steps.cache.outputs.prefix }}

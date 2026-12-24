@@ -67,12 +67,9 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
+      - uses: ./.github/actions/go
       - name: Run the tests that read the docs
-        run: go test $(grep -v -e '^#' -e '^$' scripts/docs-tests.txt | sed 's|^|./|')
+        run: go test -count=1 $(grep -v -e '^#' -e '^$' scripts/docs-tests.txt | sed 's|^|./|')
 
   # Advisory: it annotates the pull request, and `check` does not need it.
   prose:
@@ -85,10 +82,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2 # the merge commit and its parents
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-          cache: true
+          cache: ""
       - name: Warn about text that breaks the writing rules
         run: go run ./internal/tools/prose -github -since HEAD^1
 
@@ -135,10 +131,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
+      - uses: ./.github/actions/go
+        id: go
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .tool-versions
@@ -198,6 +192,12 @@ jobs:
           rm -rf bin internal/controlplane/web/dist
           just build
           python3 scripts/check_web_app.py bin/jidoka
+      - name: Keep the compiled code for later pull requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.go.outputs.path }}
+          key: ${{ steps.go.outputs.key }}
 
   # The Go tests run beside the Linux checks, so neither waits for the other.
   linux-tests:
@@ -214,10 +214,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
+        id: go
         with:
-          go-version-file: go.mod
-          cache: true
+          cache: race
       - name: Install bubblewrap for the sandbox tests
         run: |
           sudo apt-get update -qq
@@ -228,7 +228,7 @@ jobs:
           # The sandbox tests skip where bwrap cannot run, so fail here instead.
           bwrap --unshare-all --share-net --ro-bind / / --proc /proc --dev /dev true
       - name: Run Go tests with the race detector
-        run: go test -race ./...
+        run: go test -count=1 -race ./...
       - name: Run the tests that start steps as another user, as root
         shell: bash
         run: |
@@ -239,6 +239,12 @@ jobs:
           sudo GORACE="$GORACE" JIDOKA_TEST_PROCESSES=1 "$RUNNER_TEMP/agentrunner.test" -test.run StepUser -test.v | tee "$RUNNER_TEMP/step-user.log"
           # They skip without root, nobody or bwrap, so fail here instead.
           ! grep -- '--- SKIP' "$RUNNER_TEMP/step-user.log"
+      - name: Keep the compiled code for later pull requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.go.outputs.path }}
+          key: ${{ steps.go.outputs.key }}
 
   macos:
     name: macOS checks
@@ -251,10 +257,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
+      - uses: ./.github/actions/go
+        id: go
       - name: Confirm toolchain
         run: test "$(go env GOVERSION)" = "$(awk '$1 == "go" { print "go" $2 }' go.mod)"
       # The Linux tests run every test with the race detector. Hardly any of Jidoka's code is
@@ -263,13 +267,19 @@ jobs:
       - name: Run Go tests
         env:
           PACKAGES: ${{ needs.changes.outputs.macos }}
-        run: go test $PACKAGES
+        run: go test -count=1 $PACKAGES
       - name: Build Jidoka
         run: |
           mkdir -p bin
           go build -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
           test -x bin/jidoka
           test "$(bin/jidoka version)" = "ci"
+      - name: Keep the compiled code for later pull requests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.go.outputs.path }}
+          key: ${{ steps.go.outputs.key }}
 
   postgres:
     name: PostgreSQL 16 tests
@@ -303,24 +313,23 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-          cache: true
+          cache: race
       - name: Run Go tests against PostgreSQL 16 with race detector
         if: matrix.part == 'packages'
         env:
           TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
           # The Linux tests run what opens only SQLite.
           JIDOKA_TEST_ONLY_POSTGRES: "1"
-        run: go test -race ./internal/database/... ./internal/engine/... ./internal/factory/... ./internal/fleet/... ./internal/identity/... ./internal/insights/... ./internal/jobs/... ./internal/runs/... ./internal/controlplane/...
+        run: go test -count=1 -race ./internal/database/... ./internal/engine/... ./internal/factory/... ./internal/fleet/... ./internal/identity/... ./internal/insights/... ./internal/jobs/... ./internal/runs/... ./internal/controlplane/...
       - name: Run the e2e suite on three API replicas behind a load balancer on PostgreSQL 16
         if: matrix.part == 'e2e'
         env:
           TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
           JIDOKA_E2E_API_REPLICAS: "3"
         # The crash tests start their own process on SQLite, so this mode does not change them.
-        run: go test -race -skip TestKillingTheControlPlane ./internal/e2e
+        run: go test -count=1 -race -skip TestKillingTheControlPlane ./internal/e2e
 
   web-e2e:
     name: Web UI checks
@@ -427,10 +436,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
+      - uses: ./.github/actions/go
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
