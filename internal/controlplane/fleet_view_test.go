@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"slices"
@@ -10,27 +10,69 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
+func theFleet(t *testing.T, p *planetest.Plane) *jidokav1.ListRunnersResponse {
+	t.Helper()
+	return planetest.Must(t, p.Operator.Runners.ListRunners, &jidokav1.ListRunnersRequest{})
+}
+
+func isOnline(t *testing.T, runner *planetest.Runner, hello runnerv1.Hello) {
+	t.Helper()
+	runner.Hello = hello
+	if _, err := runner.Exchange(t); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func laptop(harnesses ...string) runnerv1.Hello {
+	return runnerv1.Hello{Harnesses: append([]string{runnerv1.StepsHarness}, harnesses...), Probed: true, Kind: "local", Slots: 1}
+}
+
+func waitsFor(t *testing.T, p *planetest.Plane, id string) *jidokav1.RunnerLacks {
+	t.Helper()
+	for _, reason := range p.Job(t, id).GetWait().GetReasons() {
+		if lacks := reason.GetRunnerLacks(); lacks != nil {
+			return lacks
+		}
+	}
+	return nil
+}
+
+func queuedOn(t *testing.T, p *planetest.Plane, key, pipeline, harness string) string {
+	t.Helper()
+	request := planetest.NewJob(key)
+	request.Pipeline, request.Harness = pipeline, harness
+	id := p.StartJob(t, request).Id
+	p.Queued(t, id)
+	return id
+}
+
+func startsWith(pipeline string) func(*config.Config) {
+	return func(settings *config.Config) { settings.Server.DefaultPipeline = pipeline }
+}
+
 func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	if again := f.nextRun(t, f.token, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "kubernetes", Slots: 4}); again != nil {
+	loaded := planetest.Pipelines(
+		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}},
+		factory.Pipeline{Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review"}}},
+	)
+	loaded.Agents = map[string]harness.Agent{"review": {Name: "review", Harness: "codex"}}
+	p := planetest.Start(t, planetest.Options{Factory: loaded})
+	runner := p.NewRunner(t, "runner-1")
+	p.StartJob(t, planetest.NewJob("taken"))
+	run := runner.Next(t)
+	queuedOn(t, p, "waiting", "review", "")
+	runner.Hello = runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Probed: true, Kind: "kubernetes", Slots: 4}
+	if again := runner.Look(t); again != nil {
 		t.Fatalf("a second run = %+v", again)
 	}
-	waiting, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Waiting", Body: "Wait", Agent: "default", CreatedBy: "alice", SourceKey: "api:waiting"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.store.QueueRun(t.Context(), waiting.ID, "codex", nil, 0); err != nil {
-		t.Fatal(err)
-	}
-	fleet := f.listRunners(t, f.token)
+	fleet := theFleet(t, p)
 	if len(fleet.Runners) != 1 {
 		t.Fatalf("runners = %v", fleet.Runners)
 	}
@@ -47,37 +89,35 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 }
 
 func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	operator := f.newToken(t, "alice", identity.RoleOperator)
-	if _, err := f.removeRunner(t, "runner-1", operator); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "online") {
+	clock := planetest.NewClock(time.Now())
+	p := planetest.Start(t, planetest.Options{Clock: clock})
+	remove := func(name string) error {
+		_, err := planetest.Call(t, p.Operator.Runners.RemoveRunner, &jidokav1.RemoveRunnerRequest{Name: name})
+		return err
+	}
+	p.StartJob(t, planetest.NewJob("held"))
+	run := p.NewRunner(t, "runner-1").Next(t)
+	isOnline(t, p.NewRunner(t, "old-laptop"), laptop())
+	if err := remove("runner-1"); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "online") {
 		t.Fatalf("removing an online runner = %v", err)
 	}
-	lastWeek := time.Now().Add(-7 * 24 * time.Hour)
-	f.fleet.SetClock(func() time.Time { return lastWeek })
-	for _, name := range []string{"runner-1", "old-laptop"} {
-		if err := f.fleet.RecordRunner(t.Context(), name, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	f.fleet.SetClock(time.Now)
-	if _, err := f.removeRunner(t, "runner-1", operator); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "running jobs") {
+	clock.Advance(fleet.OnlineWindow + time.Second)
+	if err := remove("runner-1"); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "running jobs") {
 		t.Fatalf("removing a runner with run %s = %v", run.RunID, err)
 	}
-	if _, err := f.removeRunner(t, "nobody", operator); codeOf(err) != connect.CodeNotFound {
+	if err := remove("nobody"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("removing an unknown runner = %v", err)
 	}
-	if _, err := f.removeRunner(t, "old-laptop", operator); err != nil {
+	if err := remove("old-laptop"); err != nil {
 		t.Fatalf("removing an idle offline runner: %v", err)
 	}
-	if fleet := f.listRunners(t, operator); len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" {
-		t.Fatalf("runners after removal = %v", fleet.Runners)
+	if left := theFleet(t, p).Runners; len(left) != 1 || left[0].Name != "runner-1" {
+		t.Fatalf("runners after removal = %v", left)
 	}
 }
 
 func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{
+	loaded := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent implement"}}},
 			"review":  {Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
@@ -88,53 +128,36 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 			"agy":       {Name: "agy", Harness: "agy"},
 		},
 	}
-	f.server.engine.Factory = f.server.factory
-	queue := func(key, pipeline string) jobstore.Job {
-		t.Helper()
-		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: key, Body: "Do it", Agent: pipeline, CreatedBy: "alice", SourceKey: key})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return job
-	}
-	first := queue("first", "review")
-	review := queue("second", "review")
-	implement := queue("third", "default")
-	advance(t, f.server.engine, first.ID, review.ID, implement.ID)
+	p := planetest.Start(t, planetest.Options{Factory: loaded})
+	queuedOn(t, p, "first", "review", "")
+	review := queuedOn(t, p, "second", "review", "")
+	implement := queuedOn(t, p, "third", "default", "")
 	blocked := func() []*jidokav1.BlockedRuns {
 		t.Helper()
-		return f.listRunners(t, f.token).Queue.Blocked
-	}
-	waitingFor := func(id string) []string {
-		t.Helper()
-		return lacking(f.jobDetail(t, id)).GetHarnesses()
+		return theFleet(t, p).Queue.Blocked
 	}
 	if got := blocked(); len(got) != 0 {
 		t.Fatalf("with no runner online the queue waits for any runner, not a harness: %+v", got)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "laptop", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
+	runner := p.NewRunner(t, "laptop")
+	isOnline(t, runner, laptop("claude"))
 	if got := blocked(); len(got) != 1 || !slices.Equal(got[0].Harnesses, []string{"codex"}) || got[0].Waiting != 2 {
 		t.Fatalf("blocked = %v", got)
 	}
-	if got := waitingFor(review.ID); !slices.Equal(got, []string{"codex"}) {
+	if got := waitsFor(t, p, review).GetHarnesses(); !slices.Equal(got, []string{"codex"}) {
 		t.Fatalf("waiting_for = %v", got)
 	}
-	if got := waitingFor(implement.ID); got != nil {
+	if got := waitsFor(t, p, implement).GetHarnesses(); got != nil {
 		t.Fatalf("a job an online runner can take waits for no harness: %v", got)
 	}
-	if err := f.fleet.RecordRunner(t.Context(), "laptop", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude", "codex"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
+	isOnline(t, runner, laptop("claude", "codex"))
 	if got := blocked(); len(got) != 0 {
 		t.Fatalf("blocked = %+v", got)
 	}
 }
 
 func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{
+	loaded := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"claude-pipeline": {Name: "claude-pipeline", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent coder"}}},
 			"codex-pipeline":  {Name: "codex-pipeline", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
@@ -144,110 +167,78 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 			"reviewer": {Name: "reviewer", Harness: "codex"},
 		},
 	}
-	f.server.engine.Factory = f.server.factory
+	p := planetest.Start(t, planetest.Options{Factory: loaded, Config: startsWith("claude-pipeline")})
+	queuedOn(t, p, "override-to-codex", "claude-pipeline", "codex")
+	queuedOn(t, p, "override-to-claude", "codex-pipeline", "claude")
+	isOnline(t, p.NewRunner(t, "claude-only"), laptop("claude"))
 
-	toCodex, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		ActsFor: jobs.ActsForOperator,
-		Source:  "schedule:override-to-codex", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
-		Title: "override-to-codex", Body: "Run with codex", Agent: "claude-pipeline", Override: harness.Override{Harness: "codex"},
-		CreatedBy: "alice", SourceKey: "override-to-codex",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	toClaude, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		ActsFor: jobs.ActsForOperator,
-		Source:  "schedule:override-to-claude", Origin: jobstore.OriginSchedule, Repo: "owner/repo",
-		Title: "override-to-claude", Body: "Run with claude", Agent: "codex-pipeline", Override: harness.Override{Harness: "claude"},
-		CreatedBy: "alice", SourceKey: "override-to-claude",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	advance(t, f.server.engine, toCodex.ID, toClaude.ID)
-	if err := f.fleet.RecordRunner(t.Context(), "claude-only", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true, Kind: "local", Slots: 1}); err != nil {
-		t.Fatal(err)
-	}
-
-	fleet := f.listRunners(t, f.token)
+	fleet := theFleet(t, p)
 	if len(fleet.Queue.Blocked) != 1 || !slices.Equal(fleet.Queue.Blocked[0].Harnesses, []string{"codex"}) || fleet.Queue.Blocked[0].Waiting != 1 {
 		t.Fatalf("blocked = %v, want 1 waiting for [codex]", fleet.Queue.Blocked)
 	}
 }
 
 func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"untrusted": {Name: "untrusted", Isolation: runnerv1.IsolationGVisor, Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 	}}
-	f.server.engine.Factory = f.server.factory
-	job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Untrusted", Body: "Read the issue", Agent: "untrusted", CreatedBy: "alice", SourceKey: "untrusted"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	advance(t, f.server.engine, job.ID)
-	docker := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationContainer, Kind: "docker", Slots: 1}
-	if run := f.nextRun(t, f.token, docker); run != nil {
+	p := planetest.Start(t, planetest.Options{Factory: loaded, Config: startsWith("untrusted")})
+	job := queuedOn(t, p, "untrusted", "untrusted", "")
+	docker := p.NewRunner(t, "docker-host")
+	docker.Hello = runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationContainer, Kind: "docker", Slots: 1}
+	if run := docker.Look(t); run != nil {
 		t.Fatalf("a container runner got %+v", run)
 	}
 
-	listed := f.listRunners(t, f.token)
+	listed := theFleet(t, p)
 	if len(listed.Runners) != 1 || listed.Runners[0].Isolation != jidokav1.Isolation_ISOLATION_CONTAINER {
 		t.Fatalf("runners = %v, want one that gives container isolation", listed.Runners)
 	}
 	if blocked := listed.Queue.Blocked; len(blocked) != 1 || blocked[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(blocked[0].Harnesses) != 0 || len(blocked[0].Labels) != 0 || blocked[0].Waiting != 1 {
 		t.Fatalf("blocked = %v, want 1 run waiting for gvisor", blocked)
 	}
-	if got := lacking(f.jobDetail(t, job.ID)).GetIsolation(); got != jidokav1.Isolation_ISOLATION_GVISOR {
+	if got := waitsFor(t, p, job).GetIsolation(); got != jidokav1.Isolation_ISOLATION_GVISOR {
 		t.Fatalf("the job waits for %v, want gvisor", got)
 	}
-	if agents := check(f.getSetup(t, false), "Agents"); agents.Ok || !strings.Contains(agents.Detail, "untrusted needs isolation gvisor") || !strings.Contains(agents.Fix, "isolation") || strings.Contains(agents.Fix, "harness") {
+	checks := planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup.Checks
+	if agents := checks[slices.IndexFunc(checks, func(check *jidokav1.SetupCheck) bool { return check.Name == "Agents" })]; agents.Ok || !strings.Contains(agents.Detail, "untrusted needs isolation gvisor") || !strings.Contains(agents.Fix, "isolation") || strings.Contains(agents.Fix, "harness") {
 		t.Fatalf("agents = %+v", agents)
 	}
 
-	gvisor := runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationGVisor, Kind: "docker (runsc)", Slots: 1}
-	if run := f.nextRun(t, f.newRunnerToken(t, "gvisor-host"), gvisor); run == nil || run.JobID != job.ID {
-		t.Fatalf("a gVisor runner got %+v, want job %s", run, job.ID)
+	gvisor := p.NewRunner(t, "gvisor-host")
+	gvisor.Hello = runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Isolation: runnerv1.IsolationGVisor, Kind: "docker (runsc)", Slots: 1}
+	if run := gvisor.Look(t); run == nil || run.JobID != job {
+		t.Fatalf("a gVisor runner got %+v, want job %s", run, job)
 	}
-	if listed := f.listRunners(t, f.token); listed.Runners[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(listed.Queue.Blocked) != 0 {
+	listed = theFleet(t, p)
+	host := slices.IndexFunc(listed.Runners, func(runner *jidokav1.Runner) bool { return runner.Name == "gvisor-host" })
+	if host < 0 || listed.Runners[host].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(listed.Queue.Blocked) != 0 {
 		t.Fatalf("runners = %v, queue = %v", listed.Runners, listed.Queue)
 	}
 }
 
 func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T) {
-	f := newFixture(t)
-	f.server.factory = &factory.Factory{
+	loaded := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"ios":     {Name: "ios", RunsOn: []string{"arm64", "macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}},
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
 	}
-	f.server.engine.Factory = f.server.factory
-
-	if _, err := f.exchange(t, f.token, runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"bad label"}}); codeOf(err) != connect.CodeInvalidArgument {
+	p := planetest.Start(t, planetest.Options{Factory: loaded})
+	runner := p.NewRunner(t, "runner-1")
+	runner.Hello = runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Labels: []string{"bad label"}}
+	if _, err := runner.Exchange(t); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad labels = %v", err)
 	}
-
-	if run := f.nextRun(t, f.token, runnerv1.Hello{
-		Harnesses: []string{runnerv1.StepsHarness},
-		Labels:    []string{" MacOS ", "macos"},
-		Kind:      "local",
-		Slots:     2,
-		Probed:    true,
-	}); run != nil {
+	mac := laptop()
+	mac.Labels = []string{" MacOS ", "macos"}
+	isOnline(t, runner, mac)
+	job := queuedOn(t, p, "ios-blocked", "ios", "")
+	if run := runner.Look(t); run != nil {
 		t.Fatalf("run = %+v, want none", run)
 	}
 
-	iosJob, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-		ActsFor: jobs.ActsForOperator,
-		Source:  "api", Repo: "owner/repo", Title: "iOS build", Body: "Build", Agent: "ios", CreatedBy: "alice", SourceKey: "ios-blocked",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	advance(t, f.server.engine, iosJob.ID)
-
-	fleet := f.listRunners(t, f.token)
+	fleet := theFleet(t, p)
 	if len(fleet.Runners) != 1 || !slices.Equal(fleet.Runners[0].Labels, []string{"macos"}) {
 		t.Fatalf("runners = %v", fleet.Runners)
 	}
@@ -255,19 +246,15 @@ func TestAHelloRecordsLabelsAndTheQueueSaysWhichLabelsARunWaitsFor(t *testing.T)
 		t.Fatalf("blocked = %v", fleet.Queue.Blocked)
 	}
 
-	detail := f.jobDetail(t, iosJob.ID)
-	if lacks := lacking(detail); !slices.Equal(detail.Job.RunsOn, []string{"arm64", "macos"}) || len(lacks.GetHarnesses()) != 0 || !slices.Equal(lacks.GetLabels(), []string{"arm64"}) {
+	detail := p.Job(t, job)
+	if lacks := waitsFor(t, p, job); !slices.Equal(detail.Job.RunsOn, []string{"arm64", "macos"}) || len(lacks.GetHarnesses()) != 0 || !slices.Equal(lacks.GetLabels(), []string{"arm64"}) {
 		t.Fatalf("detail = %v", detail)
 	}
 
-	run := f.nextRun(t, f.newRunnerToken(t, "mac-studio"), runnerv1.Hello{
-		Harnesses: []string{runnerv1.StepsHarness},
-		Labels:    []string{"macos", "arm64"},
-		Kind:      "local",
-		Slots:     2,
-		Probed:    true,
-	})
-	if run == nil || run.JobID != iosJob.ID {
-		t.Fatalf("run = %+v, want job %s", run, iosJob.ID)
+	studio := p.NewRunner(t, "mac-studio")
+	studio.Hello = laptop()
+	studio.Hello.Labels = []string{"macos", "arm64"}
+	if run := studio.Look(t); run == nil || run.JobID != job {
+		t.Fatalf("run = %+v, want job %s", run, job)
 	}
 }
