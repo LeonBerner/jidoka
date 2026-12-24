@@ -349,6 +349,7 @@ func TestExecuteCancellationCallsDockerRmForce(t *testing.T) {
 					return nil, nil
 				},
 				startContainer: func(_ []string, _ ...string) (containerProcess, error) {
+					cancel()
 					return &fakeProc{
 						waitFn: func() error {
 							<-stopped
@@ -358,13 +359,7 @@ func TestExecuteCancellationCallsDockerRmForce(t *testing.T) {
 				},
 			}
 
-			done := make(chan runner.RunResult, 1)
-			go func() {
-				done <- c.Execute(ctx, fixtureRequest(), t.TempDir())
-			}()
-			time.Sleep(20 * time.Millisecond)
-			cancel()
-			result := <-done
+			result := c.Execute(ctx, fixtureRequest(), t.TempDir())
 
 			if result.State != runner.StateCancelled {
 				t.Fatalf("result = %+v", result)
@@ -762,17 +757,12 @@ func TestExecuteCancellationBeforeContainerCreationRemovesOrphan(t *testing.T) {
 					return nil, nil
 				},
 				startContainer: func(_ []string, _ ...string) (containerProcess, error) {
+					cancel()
 					return wrapped, nil
 				},
 			}
 
-			done := make(chan runner.RunResult, 1)
-			go func() {
-				done <- c.Execute(ctx, fixtureRequest(), t.TempDir())
-			}()
-			time.Sleep(15 * time.Millisecond)
-			cancel()
-			result := <-done
+			result := c.Execute(ctx, fixtureRequest(), t.TempDir())
 
 			mu.Lock()
 			defer mu.Unlock()
