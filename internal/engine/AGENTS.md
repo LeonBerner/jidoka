@@ -306,7 +306,8 @@ events.
   lease runs out. A new leader recovers the workflows of the last one
   (`TestANewLeaderRecoversTheWorkflowsOfTheLast`).
 - A job has one workflow at a time, because the job's ID is its deduplication ID on the `jobs`
-  queue (`durable_test.go`).
+  queue (`durable_test.go`). A wake that comes just after the workflow ended starts one more. It sees
+  that the job ended, and changes nothing (`TestAWakeAfterADurableJobEndedChangesNothing`).
 - A store write and its wake are separate transactions. The supervisor (`supervise`), not a wait
   loop, closes the gap. It starts a workflow for each live job that has none. A workflow that no
   wake reaches looks at its job again after `recheck` (`TestADurableJobMovesWhenItsWakeIsLost`).

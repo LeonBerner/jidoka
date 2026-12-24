@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"crypto/rand"
+	"maps"
 	"os"
 	"strings"
 	"sync"
@@ -226,6 +227,25 @@ func ends(t *testing.T, d *Durable, jobID string) {
 	})
 }
 
+func oneWorkflowDidTheWork(t *testing.T, d *Durable, jobID string) {
+	t.Helper()
+	workflows := workflowsOf(t, d, jobID)
+	if len(workflows) == 0 {
+		t.Fatal("the job had no workflow")
+	}
+	for i, late := range workflows[1:] {
+		steps, err := dbos.GetWorkflowSteps(d.client, late.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := workflows[i]
+		overlaps := !late.StartedAt.IsZero() && (before.CompletedAt.IsZero() || late.StartedAt.Before(before.CompletedAt))
+		if overlaps || len(steps) > 1 {
+			t.Fatalf("workflow %s took %d steps from %s, and the one before it ended at %s; want one workflow at a time, and only a look at the ended job", late.ID, len(steps), late.StartedAt, before.CompletedAt)
+		}
+	}
+}
+
 func eventsOf(t *testing.T, e *Engine, jobID string) map[eventsv1.Type]int {
 	t.Helper()
 	records, err := e.Store.Events(t.Context(), jobID)
@@ -257,9 +277,7 @@ func TestADurableJobWaitsAtAGateUntilAPersonApproves(t *testing.T) {
 	complete(t, e, resumed.RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 	reaches(t, e, job.ID, jobs.Done)
 	ends(t, d, job.ID)
-	if workflows := workflowsOf(t, d, job.ID); len(workflows) != 1 {
-		t.Fatalf("the job had %d workflows, want 1", len(workflows))
-	}
+	oneWorkflowDidTheWork(t, d, job.ID)
 }
 
 func TestADurableJobIsCancelledWhenAPersonDeniesItsGate(t *testing.T) {
@@ -305,9 +323,7 @@ func TestADurableGateTimesOutOnceAcrossARestart(t *testing.T) {
 	if events := eventsOf(t, e, job.ID); events[eventsv1.GateTimedOut] != 1 {
 		t.Fatalf("events = %v", events)
 	}
-	if workflows := workflowsOf(t, d, job.ID); len(workflows) != 1 {
-		t.Fatalf("the job had %d workflows, want the one the restart recovered", len(workflows))
-	}
+	oneWorkflowDidTheWork(t, d, job.ID)
 }
 
 func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
@@ -348,9 +364,7 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	if events := eventsOf(t, e, job.ID); events[eventsv1.QueueTimedOut] != 1 {
 		t.Fatalf("events = %v", events)
 	}
-	if workflows := workflowsOf(t, d, job.ID); len(workflows) != 1 {
-		t.Fatalf("the job had %d workflows, want the one the restart recovered", len(workflows))
-	}
+	oneWorkflowDidTheWork(t, d, job.ID)
 }
 
 func waitsForARunner(t *testing.T, d *Durable, jobID string) {
@@ -410,6 +424,30 @@ func TestCancellingADurableJobStopsItsRunAndEndsItsWorkflow(t *testing.T) {
 	}
 	reaches(t, e, job.ID, jobs.Cancelled)
 	ends(t, d, job.ID)
+}
+
+func TestAWakeAfterADurableJobEndedChangesNothing(t *testing.T) {
+	db := newDurableDatabase(t)
+	e := db.engine(t)
+	d := db.durable(t, e)
+	lead(t, d)
+	job := startDurableJob(t, d, "default")
+	claim(t, e)
+	if _, err := d.Cancel(t.Context(), job.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, d, job.ID)
+	before := eventsOf(t, e, job.ID)
+
+	d.wake(job.ID)
+	ends(t, d, job.ID)
+	if workflows := workflowsOf(t, d, job.ID); len(workflows) < 2 {
+		t.Fatalf("the late wake started no workflow: %+v", workflows)
+	}
+	oneWorkflowDidTheWork(t, d, job.ID)
+	if after := eventsOf(t, e, job.ID); !maps.Equal(before, after) {
+		t.Fatalf("events before the wake = %v, after = %v", before, after)
+	}
 }
 
 func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
