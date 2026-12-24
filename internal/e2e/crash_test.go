@@ -58,7 +58,8 @@ func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable 
 	address := listener.Addr().String()
 	_ = listener.Close()
 	c := &crashable{configPath: found.writeConfig(t, chosen, address)}
-	db, err := database.Open(filepath.Join(found.root, "jobs.db"))
+	path := filepath.Join(found.root, "jobs.db")
+	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable 
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.system = &system{db: db, store: jobstore.New(db, runStore), runs: runStore, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
+	c.system = &system{db: db, database: path, store: jobstore.New(db, runStore), runs: runStore, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
 	c.start(t)
 	t.Cleanup(func() {
 		c.stop()
@@ -201,6 +202,7 @@ func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 
 	t.Run("a job waiting for its checks", func(t *testing.T) {
 		c.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pass", "link": "https://ci.example.test/1"}})
+		c.wake(t, checked.ID)
 		c.waitForState(t, checked.ID, jobs.Done)
 		if merged := c.github.Merged(); len(merged) != 1 || merged[0] != "7" {
 			t.Fatalf("merged = %v", merged)

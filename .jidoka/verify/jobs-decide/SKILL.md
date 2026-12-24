@@ -211,6 +211,9 @@ The retry policies are small, and they still reach every retry path without a la
 | PR Steward | 1 |
 | A review bot | 1 |
 
+The search stops at the first step that breaks a property, and names one property. After you fix it,
+run the search again.
+
 The search fails if it never takes a move that the table in the test allows. It also fails if it
 never reaches the states that a property constrains. A retry of a run that resumes from an approved
 gate is one such state. A run that ends while a reply waits, and that would end the job, is
