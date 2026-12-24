@@ -9,6 +9,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func (f *fixture) identityClient() jidokav1connect.IdentityServiceClient {
@@ -161,4 +162,12 @@ func tokenByName(tokens []*jidokav1.Token, name string) *jidokav1.Token {
 		}
 	}
 	return nil
+}
+
+func (f *fixture) listing(repositories []string, projects map[string]config.Project) {
+	f.server.mu.Lock()
+	defer f.server.mu.Unlock()
+	f.server.config.GitHub.Repositories = repositories
+	f.server.config.Projects = projects
+	f.server.intake.Update(f.server.config.Server.EffectiveDefaultPipeline(), repositories, f.server.factory.Pipeline)
 }
