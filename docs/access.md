@@ -6,8 +6,7 @@ lists what each role can do.
 
 ## Who reads a repository's jobs
 
-Nobody reads more in Jidoka than on the forge. A person sees only what is of the repositories that
-their own linked account may read
+A person sees only what is of the repositories that their own linked account may read
 ([ADR 0027](adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
 
 - **The rest.** Jidoka leaves the rest out of lists, counts and insights. A request for one of its
@@ -38,9 +37,8 @@ home's other projects.
 
 ## Who has Jidoka write
 
-Nobody gets more from Jidoka than from the forge. Jidoka writes with its own account, which can do
-more than the person who asks. Before it acts, Jidoka asks the forge whether that person's own
-linked account may write to the repository
+Jidoka writes with its own account, which can do more than the person who asks. Before it acts,
+Jidoka asks the forge whether that person's own linked account may write to the repository
 ([ADR 0024](adr/0024-the-forge-decides-who-may-have-jidoka-write.md)). When the project has a
 home repository, Jidoka asks in the same places whether that person may read it.
 

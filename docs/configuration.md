@@ -277,10 +277,8 @@ leaves it as it was:
 - `telemetry.otlp_endpoint`
 - `telemetry.metrics_listen`
 
-The environment variables that the control plane process reads also need a restart. These are
-`DATABASE_URL`, `GH_TOKEN`, `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`,
-`JIDOKA_BOOTSTRAP_ADMIN`, `JIDOKA_PROXY_SECRET`, `JIDOKA_METRICS_TOKEN`, `NOTIFY_WEBHOOK_URL`,
-`LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` and `LINEAR_API_TOKEN`.
+A change to one of the [environment variables](#environment-variables) of the control plane process
+also needs a restart.
 
 ## Runner: runner.yaml
 
