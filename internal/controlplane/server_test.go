@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -63,10 +64,19 @@ func newFixtureWith(t *testing.T, stores Stores, cfg config.Config) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	web := httptest.NewUnstartedServer(server.Handler())
+	handler := server.Handler()
+	var handling sync.WaitGroup
+	web := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handling.Add(1)
+		defer handling.Done()
+		handler.ServeHTTP(w, r)
+	}))
 	web.Config.Protocols = serverProtocols()
 	web.Start()
-	t.Cleanup(web.Close)
+	t.Cleanup(func() {
+		web.Close()
+		handling.Wait() // Close does not wait for HTTP/2 handlers, and they still use the database.
+	})
 	return &fixture{server: server, store: store, runs: stores.Runs, scores: stores.Scores, identity: stores.Identity, fleet: stores.Fleet, http: web, token: token, github: github}
 }
 
