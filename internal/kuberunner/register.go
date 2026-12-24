@@ -26,15 +26,13 @@ type registeredRun struct {
 
 var errRestartedProxy = errors.New("the egress proxy restarted during the run and lost its credentials and certificate; run the job again")
 
-func (c Connector) newRun(request runnerv1.RunRequest, keys bool, timeout time.Duration) (registeredRun, error) {
+func (c Connector) newRun(request runnerv1.RunRequest, timeout time.Duration) (registeredRun, error) {
 	run := registeredRun{password: egress.NewPassword()}
 	registration := egress.Registration{Password: run.password, Seconds: deadline(timeout)}
-	if keys {
-		for _, credential := range c.Credentials {
-			placeholder := egress.NewPlaceholder()
-			registration.Credentials = append(registration.Credentials, egress.Registered{Name: credential.Name, Placeholder: placeholder, Hosts: credential.Hosts})
-			run.pod.Environment = append(run.pod.Environment, credential.Name+"="+placeholder)
-		}
+	for _, credential := range c.Credentials {
+		placeholder := egress.NewPlaceholder()
+		registration.Credentials = append(registration.Credentials, egress.Registered{Name: credential.Name, Placeholder: placeholder, Hosts: credential.Hosts})
+		run.pod.Environment = append(run.pod.Environment, credential.Name+"="+placeholder)
 	}
 	token, read, plain, err := runner.TokenHosts(request)
 	if err != nil {
@@ -71,16 +69,12 @@ func (c Connector) newRun(request runnerv1.RunRequest, keys bool, timeout time.D
 	return run, nil
 }
 
-func (c Connector) register(ctx context.Context, runs ...*registeredRun) error {
+func (c Connector) register(ctx context.Context, run *registeredRun) error {
 	proxy, err := url.Parse(c.Config.ProxyURL)
 	if err != nil || proxy.Host == "" {
 		return fmt.Errorf("kubernetes.proxy_url %q is not a URL", c.Config.ProxyURL)
 	}
-	registrations := make([]egress.Registration, 0, len(runs))
-	for _, run := range runs {
-		registrations = append(registrations, run.registration)
-	}
-	body, err := json.Marshal(registrations)
+	body, err := json.Marshal(run.registration)
 	if err != nil {
 		return err
 	}
@@ -94,22 +88,15 @@ func (c Connector) register(ctx context.Context, runs ...*registeredRun) error {
 	if !x509.NewCertPool().AppendCertsFromPEM(authority) {
 		return errors.New("the egress proxy gave no certificate; run jidoka kubernetes install again")
 	}
-	for _, run := range runs {
-		withPassword := *proxy
-		withPassword.User = url.UserPassword("run", run.password)
-		run.pod.Access = egress.Access{Proxy: withPassword.String(), Authority: string(authority), Direct: "localhost,127.0.0.1,::1"}
-	}
+	proxy.User = url.UserPassword("run", run.password)
+	run.pod.Access = egress.Access{Proxy: proxy.String(), Authority: string(authority), Direct: "localhost,127.0.0.1,::1"}
 	return nil
 }
 
-func (c Connector) unregister(runs ...registeredRun) error {
+func (c Connector) unregister(run registeredRun) error {
 	cleanup, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()
-	ended := make([]egress.Unregistration, 0, len(runs))
-	for _, run := range runs {
-		ended = append(ended, egress.Unregistration{Password: run.password})
-	}
-	body, err := json.Marshal(ended)
+	body, err := json.Marshal(egress.Unregistration{Password: run.password})
 	if err != nil {
 		return err
 	}

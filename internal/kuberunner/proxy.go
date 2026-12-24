@@ -71,47 +71,36 @@ func ServeProxy(ctx context.Context, allowed, credentials []string, log io.Write
 }
 
 func Register(ctx context.Context, input io.Reader, output io.Writer) error {
-	var registrations []egress.Registration
-	if err := json.NewDecoder(io.LimitReader(input, 1<<20)).Decode(&registrations); err != nil {
+	var registration egress.Registration
+	if err := json.NewDecoder(io.LimitReader(input, 1<<20)).Decode(&registration); err != nil {
 		return err
 	}
-	var authority []byte
-	for index, each := range registrations {
-		body, _ := json.Marshal(each)
-		answer, err := egress.SendRegistration(ctx, registrationsAddress, http.MethodPut, body)
-		if err != nil {
-			for _, sent := range registrations[:index] {
-				body, _ := json.Marshal(egress.Unregistration{Password: sent.Password})
-				_, _ = egress.SendRegistration(ctx, registrationsAddress, http.MethodDelete, body)
-			}
-			return err
-		}
-		authority = answer
+	body, err := json.Marshal(registration)
+	if err != nil {
+		return err
 	}
-	_, err := output.Write(authority)
+	authority, err := egress.SendRegistration(ctx, registrationsAddress, http.MethodPut, body)
+	if err != nil {
+		return err
+	}
+	_, err = output.Write(authority)
 	return err
 }
 
 func Unregister(ctx context.Context, input io.Reader) error {
-	var ended []egress.Unregistration
+	var ended egress.Unregistration
 	if err := json.NewDecoder(io.LimitReader(input, 1<<20)).Decode(&ended); err != nil {
 		return err
 	}
-	var unknown bool
-	for _, each := range ended {
-		body, _ := json.Marshal(each)
-		_, err := egress.SendRegistration(ctx, registrationsAddress, http.MethodDelete, body)
-		switch {
-		case errors.Is(err, egress.ErrUnknownRun):
-			unknown = true
-		case err != nil:
-			return err
-		}
+	body, err := json.Marshal(ended)
+	if err != nil {
+		return err
 	}
-	if unknown {
+	_, err = egress.SendRegistration(ctx, registrationsAddress, http.MethodDelete, body)
+	if errors.Is(err, egress.ErrUnknownRun) {
 		return errors.New(errUnknownRunLine)
 	}
-	return nil
+	return err
 }
 
 // errUnknownRunLine is what Unregister says when the proxy does not know a
