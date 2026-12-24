@@ -367,7 +367,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		forgejoIssues:        forgejoIssues,
 		forgejoIssuesChanged: make(chan struct{}, 1),
 		now:                  outside.now,
-		runnerBackstop:       defaultRunnerBackstop,
+		runnerBackstop:       outside.intervals.Runners,
 		sendTimeout:          defaultSendTimeout,
 		config:               jidokaConfig,
 		store:                store,

@@ -18,10 +18,12 @@ type outside struct {
 	intervals Intervals
 }
 
-// Intervals are how often the leader looks for work. A zero keeps the default.
+// Intervals are how often the leader looks for work, and how often an open
+// connection of a runner does. A zero keeps the default.
 type Intervals struct {
 	PullRequests time.Duration
 	Sources      time.Duration
+	Runners      time.Duration
 }
 
 func WithClock(now func() time.Time) Option {
@@ -42,6 +44,9 @@ func newOutside(options []Option) outside {
 	o := outside{now: time.Now, forges: forge.Forges{}}
 	for _, option := range options {
 		option(&o)
+	}
+	if o.intervals.Runners <= 0 {
+		o.intervals.Runners = defaultRunnerBackstop
 	}
 	return o
 }

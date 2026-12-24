@@ -56,6 +56,12 @@ func (r *Runner) Exchange(t testing.TB, messages ...runnerv1.RunnerMessage) ([]r
 	return r.exchange(t.Context(), 0, messages)
 }
 
+// Ask waits this long for a run, and returns nil when none came.
+func (r *Runner) Ask(t testing.TB, wait time.Duration) *runnerv1.RunRequest {
+	t.Helper()
+	return r.poll(t, wait)
+}
+
 // Next waits for a run.
 func (r *Runner) Next(t testing.TB) *runnerv1.RunRequest {
 	t.Helper()

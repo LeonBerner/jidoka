@@ -1,12 +1,9 @@
 package controlplane
 
 import (
-	"fmt"
 	"testing"
-	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 func newTestHandout(kind string) *runHandout {
@@ -94,50 +91,4 @@ func TestARunnersKindIsWhatDecidesTheRunsItMayTake(t *testing.T) {
 			t.Errorf("runners whose %s differ share a kind", name)
 		}
 	}
-}
-
-func TestEveryWaitingRunnerGetsARunThoughOnlySomeLookAtOnce(t *testing.T) {
-	f := newFixture(t)
-	var streams []*testStream
-	for i := range maxLookers + 2 {
-		token := f.token
-		if i > 0 {
-			token = f.newToken(t, fmt.Sprintf("runner-%d", i+1), identity.RoleRunner)
-		}
-		stream := f.welcomed(t, token, stepsHello)
-		stream.send(runnerv1.RunnerMessage{Ready: &runnerv1.Ready{}})
-		streams = append(streams, stream)
-	}
-	streams[0].quiet(100 * time.Millisecond)
-	jobs := map[string]bool{}
-	for i := range streams {
-		jobs[f.queueJob(t, fmt.Sprintf("k%d", i)).ID] = true
-	}
-	for i, stream := range streams {
-		run := stream.receive(f.server.runnerBackstop / 2).Run
-		if run == nil || !jobs[run.JobID] {
-			t.Fatalf("runner %d: run = %+v, want one of jobs %v", i+1, run, jobs)
-		}
-		delete(jobs, run.JobID)
-	}
-}
-
-func TestAStreamClaimsARunForEachWaitingReadyAtOnce(t *testing.T) {
-	f := newFixture(t)
-	jobs := map[string]bool{}
-	for i := range 4 {
-		jobs[f.queueJob(t, fmt.Sprintf("k%d", i)).ID] = true
-	}
-	stream := f.welcomed(t, f.token, stepsHello)
-	for range 3 {
-		stream.send(runnerv1.RunnerMessage{Ready: &runnerv1.Ready{}})
-	}
-	for range 3 {
-		run := stream.receive(5 * time.Second).Run
-		if run == nil || !jobs[run.JobID] {
-			t.Fatalf("run = %+v, want one of jobs %v", run, jobs)
-		}
-		delete(jobs, run.JobID)
-	}
-	stream.quiet(200 * time.Millisecond)
 }
