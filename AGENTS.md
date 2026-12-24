@@ -12,6 +12,9 @@ Read only what your change needs:
 - **Writing.** Write all text by [docs/writing.md](docs/writing.md), ASD-STE100 at about 80%:
   docs, comments, help text, commits and pull requests. Use short sentences with one idea each,
   simple tenses and the active voice.
+- **Design.** Domain-driven design and hexagonal architecture are the core principles
+  ([ADR 0035](docs/adr/0035-domain-driven-and-hexagonal.md)). Name code in the words of the domain.
+  The core has the rules and the ports, and an adapter depends on the core.
 - **Boundaries.** Before you add a package, move code between packages or add an import across
   them, read the [architecture decisions](docs/adr/README.md).
 - **Compatibility.** Jidoka has no users yet, so rename and delete freely, with no aliases,

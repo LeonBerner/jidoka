@@ -1,4 +1,4 @@
-# Where the code of today goes in the layout of ADR 0032. scripts/measure_spread.py reads it.
+# Where the code of today goes in the layout of ADR 0032 and ADR 0035. scripts/measure_spread.py reads it.
 # Each line is "<module> <pattern>", and the first pattern that matches a path wins.
 # "-" marks code that #678 and #679 remove. An older range of commits needs a line for each folder that is gone.
 
@@ -44,6 +44,10 @@ dispatch internal/engine/budget.go
 factory internal/engine/snapshot.go
 factory internal/engine/retry.go
 
+traces internal/engine/traces.go
+traces internal/traces/*
+traces internal/controlplane/telemetry.go
+
 workflow internal/engine/*
 
 automations internal/triggers/*
@@ -57,7 +61,6 @@ evals internal/cli/eval*.go
 evals internal/controlplane/evals_api.go
 
 insights internal/insights/*
-insights internal/traces/*
 insights internal/controlplane/insights_api.go
 
 intake internal/sources/*
