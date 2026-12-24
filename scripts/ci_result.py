@@ -11,11 +11,11 @@ import sys
 STARTED_BY = {
     "site": "site",
     "linux": "code",
-    "linux-tests": "tests",
+    "linux-tests": "code",
     "macos": "macos",
     "postgres": "postgres",
     "web-e2e": "web",
-    "images": "tests",
+    "images": "code",
     "formal": "formal",
 }
 
@@ -31,11 +31,6 @@ def problems(needs):
         want = "success" if wanted[job] else "skipped"
         if needs[job]["result"] != want:
             found.append(f"{job}: {needs[job]['result']}, want {want}")
-    if outputs["waits"] == "true":
-        found.append(
-            "This pull request is on top of another one. Its other checks run when its base is main. "
-            "If they do not start after the merge below it, run this workflow again."
-        )
     return found
 
 

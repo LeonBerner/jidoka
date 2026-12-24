@@ -296,8 +296,9 @@ A pull request runs only the checks that its files need, and a new push cancels 
 | `Site checks` | `site/`, or a file that the [site](public-site.md) reads, such as a guide |
 | `Docs checks` | Only docs or the site. It runs [scripts/docs-tests.txt](../scripts/docs-tests.txt). |
 
-A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. The required check `check`
-fails unless each check that the change needs passed.
+A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. So does a pull request that
+deletes or moves a file in `internal/` or `api/`, because a path rule can miss the new place. The
+required check `check` fails unless each check that the change needs passed.
 
 `Writing` warns about text that breaks the [writing rules](writing.md#the-check), in the files that
 a pull request changes. It never blocks a merge.
@@ -306,9 +307,8 @@ All checks also run each day on `main` and before a release, but not after a mer
 macOS or PostgreSQL can reach `main`, but not a release. Start the `CI` workflow by hand to run them
 all on a branch.
 
-In a stack, only the lowest pull request runs its checks. The others run `Linux checks`, and their
-`check` fails until their base is `main`. Merge from the bottom, one at a time. If no checks start
-then, run the workflow again.
+In a stack, each pull request runs the checks for its own files, on top of the pull requests below
+it. So you can merge the whole stack at once.
 
 ## Formal checks
 

@@ -96,12 +96,12 @@ class ChangesSiteTest(unittest.TestCase):
 
 
 class PullRequestTest(unittest.TestCase):
-    def started(self, *paths, base="main"):
-        needs = pull_request(list(paths), base)
+    def started(self, *paths, deleted=()):
+        needs = pull_request(list(paths), deleted)
         return {name for name, value in needs.items() if value and name != "formal"}, needs["formal"]
 
     def test_only_the_checks_that_the_files_need(self):
-        code = {"code", "tests"}
+        code = {"code"}
         for paths, started, formal in (
             (["internal/config/config.go"], code, []),
             (["internal/controlplane/api.go"], code | {"postgres"}, []),
@@ -131,17 +131,19 @@ class PullRequestTest(unittest.TestCase):
     def test_a_change_of_the_tools_runs_everything(self):
         for path in EVERYTHING:
             with self.subTest(path=path):
-                self.assertEqual(pull_request([path], "main"), full_run())
-        self.assertEqual(pull_request([], "main"), full_run())
+                self.assertEqual(pull_request([path]), full_run())
+        self.assertEqual(pull_request([]), full_run())
 
-    def test_a_pull_request_on_top_of_another_runs_the_linux_checks_and_waits(self):
-        self.assertEqual(self.started("internal/engine/outbox.go", base="feature"), ({"code", "waits"}, []))
-        self.assertEqual(self.started("go.mod", base="feature"), ({"code", "waits"}, []))
-        self.assertEqual(self.started("docs/pipelines.md", base="feature"), ({"site", "waits"}, []))
+    def test_a_move_in_internal_or_api_runs_everything(self):
+        for deleted in (["internal/engine/outbox.go"], ["api/runner/v1/score.go"]):
+            with self.subTest(deleted=deleted):
+                self.assertEqual(pull_request(["internal/job/outbox.go", *deleted], deleted), full_run())
+        self.assertEqual(self.started("docs/adr/old.md", deleted=["docs/adr/old.md"]), (set(), []))
+        self.assertEqual(self.started("scripts/old.py", deleted=["scripts/old.py"]), ({"code"}, []))
 
     def test_a_full_run_leaves_nothing_out(self):
         needs = full_run()
-        self.assertEqual({name for name, value in needs.items() if not value}, {"waits"})
+        self.assertEqual({name for name, value in needs.items() if not value}, set())
         self.assertEqual(needs["formal"], sorted(path.parent.name for path in ROOT.glob(".jidoka/verify/*/SKILL.md")))
         self.assertEqual(output(needs["formal"]), "jobs-decide merge-rule outbox-delivery run-leases")
         self.assertEqual(output([]), "")
@@ -161,7 +163,7 @@ class ResultTest(unittest.TestCase):
         return needs | {"changes": {"result": "success", "outputs": outputs}}
 
     def test_it_passes_when_each_check_that_the_change_needs_passed(self):
-        for changes in (full_run(), quiet_day(), pull_request(["internal/engine/outbox.go"], "main")):
+        for changes in (full_run(), quiet_day(), pull_request(["internal/engine/outbox.go"])):
             self.assertEqual(problems(self.needs(changes)), [])
 
     def test_it_fails_when_any_job_did_not_do_what_the_change_needs(self):
@@ -174,9 +176,6 @@ class ResultTest(unittest.TestCase):
                     needs[job]["result"] = result
                     with self.subTest(job=job, result=result):
                         self.assertEqual(len(problems(needs)), 1)
-
-    def test_a_pull_request_on_top_of_another_does_not_pass(self):
-        self.assertIn("on top of another one", problems(self.needs(pull_request(["go.mod"], "feature")))[0])
 
     def test_the_workflow_agrees(self):
         ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")

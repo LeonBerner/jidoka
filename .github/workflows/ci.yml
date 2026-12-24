@@ -32,18 +32,13 @@ jobs:
     name: Changed files
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
     outputs:
       code: ${{ steps.classify.outputs.code }}
-      tests: ${{ steps.classify.outputs.tests }}
       site: ${{ steps.classify.outputs.site }}
       macos: ${{ steps.classify.outputs.macos }}
       postgres: ${{ steps.classify.outputs.postgres }}
       web: ${{ steps.classify.outputs.web }}
       formal: ${{ steps.classify.outputs.formal }}
-      waits: ${{ steps.classify.outputs.waits }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,15 +50,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PULL_REQUEST: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
-        # Asks for the base, because a rerun keeps the old event when the pull request below merged.
-        run: |
-          if [ -n "$PULL_REQUEST" ]; then
-            BASE_REF=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST" --jq .base.ref)
-            export BASE_REF
-          fi
-          python3 scripts/ci_changes.py
+        run: python3 scripts/ci_changes.py
 
   docs:
     name: Docs checks
@@ -212,7 +199,7 @@ jobs:
   linux-tests:
     name: Linux tests
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -399,7 +386,7 @@ jobs:
   images:
     name: Image builds
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

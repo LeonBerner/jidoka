@@ -6,12 +6,13 @@ scripts/docs-tests.txt, whose tests read the docs. The site checks run beside ei
 a file that the site or its CI job reads changed.
 
 The macOS, PostgreSQL, web and formal checks run for a pull request only when it changes what they
-test. A pull request on top of another one runs only the Linux checks, until its base is main. The
-run of each day on main and the run before a release leave nothing out. A day without a new commit
-runs only the docs checks.
+test. A pull request on top of another one gets the same checks, for its own files. A pull request
+that deletes or moves a file in internal/ or api/ runs every check, because a path rule can miss
+the new place. The run of each day on main and the run before a release leave nothing out. A day
+without a new commit runs only the docs checks.
 
-Writes code, tests, site, macos, postgres and web as true or false to $GITHUB_OUTPUT, waits=true for
-a pull request that is not on main yet, and formal as the names of the formal checks to run.
+Writes code, site, macos, postgres and web as true or false to $GITHUB_OUTPUT, and formal as the
+names of the formal checks to run.
 """
 
 import os
@@ -139,8 +140,8 @@ def changes_formal(paths):
 
 def full_run():
     return {
-        "code": True, "tests": True, "site": True, "macos": True, "postgres": True, "web": True,
-        "waits": False, "formal": list(formal_checks()),
+        "code": True, "site": True, "macos": True, "postgres": True, "web": True,
+        "formal": list(formal_checks()),
     }
 
 
@@ -148,27 +149,25 @@ def quiet_day():
     return dict.fromkeys(full_run(), False) | {"formal": []}
 
 
-def pull_request(paths, base):
-    if base != "main":
-        return quiet_day() | {"code": changes_code(paths), "site": changes_site(paths), "waits": True}
-    if not paths or EVERYTHING.intersection(paths):
+MOVES = ("internal/", "api/")
+
+
+def pull_request(paths, deleted=()):
+    if not paths or EVERYTHING.intersection(paths) or any(path.startswith(MOVES) for path in deleted):
         return full_run()
-    code = changes_code(paths)
     return {
-        "code": code,
-        "tests": code,
+        "code": changes_code(paths),
         "site": changes_site(paths),
         "macos": changes_macos(paths),
         "postgres": changes_postgres(paths),
         "web": changes_web(paths),
-        "waits": False,
         "formal": changes_formal(paths),
     }
 
 
-def changed_files(base, head):
+def changed_files(base, head, only=""):
     out = subprocess.run(
-        ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}"],
+        ["git", "diff", "--name-only", "--no-renames", f"--diff-filter={only}", "-z", f"{base}...{head}"],
         check=True, capture_output=True, text=True,
     ).stdout
     return [path for path in out.split("\0") if path]
@@ -188,9 +187,10 @@ def output(value):
 def main():
     event = os.environ.get("GITHUB_EVENT_NAME")
     if event == "pull_request":
-        paths = changed_files(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
-        print(f"{len(paths)} changed files, on top of {os.environ['BASE_REF']}")
-        needs = pull_request(paths, os.environ["BASE_REF"])
+        base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
+        paths, deleted = changed_files(base, head), changed_files(base, head, only="D")
+        print(f"{len(paths)} changed files, {len(deleted)} of them deleted or moved")
+        needs = pull_request(paths, deleted)
     elif event == "schedule" and not new_commits(hours=26):  # GitHub can start a run late
         needs = quiet_day()
     else:
