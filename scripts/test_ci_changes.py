@@ -4,7 +4,7 @@ import re
 import unittest
 
 from ci_changes import (
-    EVERYTHING, FORMAL_TOOLS, IMAGES, MACOS, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
+    EVERYTHING, FORMAL_TOOLS, IMAGES, MACOS, MACOS_ALSO_TESTED, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
     changes_code, changes_site, formal_checks, full_run, output, pull_request, quiet_day,
 )
 from ci_result import STARTED_BY, problems
@@ -123,6 +123,26 @@ class PullRequestTest(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(self.started(*paths), (started, formal))
 
+    def test_macos_tests_the_runner_side_for_a_pull_request(self):
+        runner_side = [f"./{folder}..." for folder in sorted(MACOS + MACOS_ALSO_TESTED)]
+        for paths, packages in (
+            (["internal/runner/warm.go"], runner_side),
+            (["internal/config/paths_darwin.go"], runner_side),
+            (["internal/ship/open_darwin.go"], ["./..."]),
+            (["go.mod"], ["./..."]),
+            (["internal/config/config.go"], []),
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(pull_request(paths)["macos"], packages)
+
+    def test_the_runner_side_has_all_code_that_names_macos(self):
+        for folder in ("api", "cmd", "internal"):
+            for path in (ROOT / folder).rglob("*.go"):
+                name = path.relative_to(ROOT).as_posix()
+                if "darwin" in name or re.search(r"\bdarwin\b", path.read_text(encoding="utf-8")):
+                    with self.subTest(path=name):
+                        self.assertTrue(name.startswith(MACOS + MACOS_ALSO_TESTED))
+
     def test_postgres_follows_the_packages_of_its_job(self):
         ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
         job = ci.split("\n  postgres:\n")[1].split("\n  web-e2e:\n")[0]
@@ -152,7 +172,7 @@ class PullRequestTest(unittest.TestCase):
         self.assertEqual(output([]), "")
 
     def test_the_rules_name_files_that_exist(self):
-        for path in EVERYTHING | FORMAL_TOOLS | set(IMAGES) | set(MACOS) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
+        for path in EVERYTHING | FORMAL_TOOLS | set(IMAGES) | set(MACOS + MACOS_ALSO_TESTED) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).exists())
 
