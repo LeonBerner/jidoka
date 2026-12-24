@@ -138,7 +138,9 @@ func runTerminatedGroup() int {
 		return 4
 	}
 	done := make(chan struct{})
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		for {
 			select {
 			case <-done:
@@ -149,6 +151,14 @@ func runTerminatedGroup() int {
 			}
 		}
 	}()
+	// On a busy machine the cleanup can end before the loop sends a signal.
+	// And a signal reaches the channel some time after the kernel delivers it.
+	select {
+	case <-terminated:
+	case <-time.After(10 * time.Second):
+		os.Stderr.WriteString("no SIGTERM reached the runner\n")
+		return 5
+	}
 	reaped := make(chan struct{})
 	go func() {
 		_ = step.Wait()
@@ -156,16 +166,11 @@ func runTerminatedGroup() int {
 	}()
 	err = terminateProcessTree(step.Process, processOwner{marker: marker})
 	close(done)
+	<-stopped
 	<-reaped
 	if err != nil {
 		os.Stderr.WriteString(err.Error() + "\n")
 		return 1
 	}
-	select {
-	case <-terminated:
-		return 0
-	default:
-		os.Stderr.WriteString("no SIGTERM reached the runner\n")
-		return 5
-	}
+	return 0
 }
