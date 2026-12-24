@@ -68,7 +68,9 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/go
     schedule:
       interval: monthly
     open-pull-requests-limit: 3

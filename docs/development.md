@@ -330,6 +330,10 @@ All checks also run each day on `main` and before a release, but not after a mer
 macOS or PostgreSQL can reach `main`, but not a release. Start the `CI` workflow by hand to run them
 all on a branch.
 
+A pull request reads the compiled Go code that the last run on `main` saved, and saves none itself
+([.github/actions/go](../.github/actions/go/action.yml)). It never reuses the result of a test. Go
+cannot see each file that a test reads through another program, such as `go list`.
+
 In a stack, each pull request runs the checks for its own files, on top of the pull requests below
 it. So you can merge the whole stack at once.
 
