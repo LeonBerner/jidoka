@@ -199,15 +199,16 @@ func (d *Durable) supervise(ctx context.Context, runtime dbos.Context) {
 }
 
 func (d *Durable) adopt(ctx context.Context, runtime dbos.Context) error {
-	live, err := d.engine.Store.LiveJobs(ctx)
-	if err != nil || len(live) == 0 {
-		return err
-	}
 	running, err := dbos.ListWorkflows(runtime,
 		dbos.WithFilterQueueName(jobQueue),
 		dbos.WithFilterStatus(dbos.WorkflowStatusEnqueued, dbos.WorkflowStatusPending),
 		dbos.WithFilterLoadInput(false), dbos.WithFilterLoadOutput(false))
 	if err != nil {
+		return err
+	}
+	// Read the jobs last, so a job that ends in between gets no second workflow.
+	live, err := d.engine.Store.LiveJobs(ctx)
+	if err != nil || len(live) == 0 {
 		return err
 	}
 	held := make(map[string]bool, len(running))
