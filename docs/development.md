@@ -295,6 +295,7 @@ It runs these parts in order:
 
 Go reuses the result of each package that did not change. So after a full run, a second `just check`
 runs only the tests that your change reaches. A package with a failed test runs again each time.
+`internal/archtest` always runs again, because Go cannot see that it reads the imports of a new file.
 
 The Linux tests of CI run the same tests with the race detector. If you change code that starts
 goroutines, run `just test` too.

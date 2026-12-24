@@ -80,6 +80,8 @@ The e2e module holds end-to-end tests of the whole run path, and nothing else.
 
 - `go test ./internal/e2e` (e2e). It builds `cmd/jidoka` first and needs `git`. `TestMain` sets
   `GIT_CONFIG_GLOBAL` to `/dev/null`, so a machine that signs commits runs it as CI does.
+- `TestGoSeesTheCodeOfTheBinary` lists the folders of the binary that no test imports. Go records
+  that, so it runs the tests again when a file there changes.
 - `JIDOKA_E2E_API_REPLICAS=3 TEST_POSTGRES_URL=postgres://... go test ./internal/e2e` (e2e on
   three API replicas behind a load balancer). CI runs it in the PostgreSQL job.
 - `JIDOKA_LOAD=1 TEST_POSTGRES_URL=postgres://... go test -run '^TestLoad$' -timeout 20m ./internal/e2e`
