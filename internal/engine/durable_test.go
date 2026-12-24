@@ -453,7 +453,7 @@ func TestAWakeAfterADurableJobEndedChangesNothing(t *testing.T) {
 func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
-	e.recheck = 300 * time.Millisecond
+	e.Recheck = 300 * time.Millisecond
 	d := db.durable(t, e)
 	lead(t, d)
 	job := startDurableJob(t, d, "gated")

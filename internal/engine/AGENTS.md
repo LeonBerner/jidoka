@@ -338,7 +338,7 @@ events.
 | Metric | Who records it | When |
 | --- | --- | --- |
 | `jidoka_run_claim_seconds` | `Assign` | Once the claim commits, measured from the run's `queued_at` |
-| `jidoka_runs_lost_total` | `expireLeases` | For each run that it ends |
+| `jidoka_runs_lost_total` | `ExpireLeases` | For each run that it ends |
 | `jidoka_outbox_attempts_total` | `deliverRows` | For each attempt at an outbox row, by its kind and by whether the row was delivered, failed or dropped |
 
 ## Tests

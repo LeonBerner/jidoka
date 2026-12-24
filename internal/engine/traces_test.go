@@ -218,7 +218,7 @@ func TestAFailedExportIsRetriedWithTheSameSpans(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().Add(time.Minute)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 
 	deliver(t, e)
 	rows := traceRows(t, e, job.ID)
@@ -252,7 +252,7 @@ func TestASpanExportThatIsPermanentEndsTheRow(t *testing.T) {
 	if len(rows) != 1 || rows[0].DeliveredAt == nil || !strings.Contains(rows[0].LastError, "400 Bad Request") || exporter.calls != 1 {
 		t.Fatalf("rows = %+v after %d exports, want one dropped with its error", rows, exporter.calls)
 	}
-	e.now = func() time.Time { return time.Now().Add(24 * time.Hour) }
+	e.Clock = func() time.Time { return time.Now().Add(24 * time.Hour) }
 	deliver(t, e)
 	if exporter.calls != 1 {
 		t.Errorf("a dropped row was exported again: %d exports", exporter.calls)

@@ -800,7 +800,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	}
 
 	later := time.Now().Add(time.Minute)
-	eng.SetClock(func() time.Time { return later })
+	eng.Clock = func() time.Time { return later }
 	deliverOutbox(t, eng)
 	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 0 || attempts != 2 {
@@ -817,7 +817,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		PublicURL:  "https://jidoka.example.com",
 		Trigger:    eng.Trigger,
 	})
-	restarted.SetClock(func() time.Time { return later.Add(time.Hour) })
+	restarted.Clock = func() time.Time { return later.Add(time.Hour) }
 	deliverOutbox(t, restarted)
 	children, err = store.ChildJobs(ctx, parent.ID)
 	if err != nil || len(children) != 1 {

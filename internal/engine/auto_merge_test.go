@@ -39,7 +39,7 @@ func TestNothingMergesWhileAProjectsAutoMergeCannotBeRead(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
 	e.AutoMerges = func(context.Context, string) (bool, error) { return true, errors.New("database is gone") }
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
-	if err := e.checkPR(t.Context(), jobOf(t, e, job.ID)); err == nil || len(pull.Merged) != 0 {
+	if _, err := e.Advance(t.Context(), job.ID); err == nil || len(pull.Merged) != 0 {
 		t.Fatalf("err = %v, merged %v, want an error and no merge", err, pull.Merged)
 	}
 	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.Shipping == "" {

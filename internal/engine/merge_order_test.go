@@ -33,7 +33,7 @@ func newOrderSetup(t *testing.T, startedOn string) *orderSetup {
 	e.Factory.Pipelines["plain"] = plain
 	e.AutoMerges = autoMerging(true)
 	s := &orderSetup{e: e, parentPR: forge.PR{Number: 7}}
-	e.jobChanged = func(id string) { s.woken = append(s.woken, id) }
+	e.JobChanged = func(id string) { s.woken = append(s.woken, id) }
 	fake := fakeForge(e)
 	fake.FindPRFunc = func(_ context.Context, repo forge.RepoRef, _, _ string) (*forge.PR, error) {
 		if repo.String() == "owner/api" {
@@ -179,7 +179,7 @@ func TestAWaitForAnotherJobsMergeOutlivesARestart(t *testing.T) {
 	s.waits(t)
 
 	restarted := New(s.e.Options)
-	restarted.jobChanged = s.e.jobChanged
+	restarted.JobChanged = s.e.JobChanged
 	s.e = restarted
 	looks := s.pull.Looks
 	if got := s.look(t); got.AwaitsMerge != s.parent.ID || len(s.pull.Merged) != 0 || s.pull.Looks != looks {

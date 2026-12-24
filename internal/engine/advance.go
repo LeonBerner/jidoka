@@ -78,23 +78,23 @@ func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration,
 		return tickInterval, err
 	}
 	if left, waits := e.waitsToRetry(job); waits && awaits {
-		return min(left, e.recheck), nil
+		return min(left, e.Recheck), nil
 	}
 	return e.expireQueue(ctx, job.ID)
 }
 
 func (e *Engine) expireGate(ctx context.Context, job jobstore.Job) (time.Duration, error) {
 	if job.Gate == nil || job.Gate.TimeoutAt == nil {
-		return e.recheck, nil
+		return e.Recheck, nil
 	}
 	now := e.now()
 	if left := job.Gate.TimeoutAt.Sub(now); left > 0 {
-		return min(left, e.recheck), nil
+		return min(left, e.Recheck), nil
 	}
 	if _, _, err := e.Store.ExpireGate(ctx, job.ID, now); err != nil {
 		return tickInterval, err
 	}
-	return e.recheck, nil
+	return e.Recheck, nil
 }
 
 func (e *Engine) checkPullRequest(ctx context.Context, job jobstore.Job) (time.Duration, error) {

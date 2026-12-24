@@ -26,7 +26,7 @@ import (
 func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
 	e := newEngine(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
 	expired := newJob(t, e, jobstore.NewJob{Source: "api-expired"})
@@ -79,7 +79,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 		},
 	}}
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
 	job := newJob(t, e, jobstore.NewJob{})
@@ -158,7 +158,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			return &forge.PR{Number: 7}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-		e.now = func() time.Time { return now }
+		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
 		job := newJob(t, e, jobstore.NewJob{})
@@ -248,7 +248,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			return &forge.PR{Number: 9}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-		e.now = func() time.Time { return now }
+		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
 		job := newJob(t, e, jobstore.NewJob{})
@@ -295,7 +295,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			},
 		}}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-		e.now = func() time.Time { return now }
+		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
 		job := newJob(t, e, jobstore.NewJob{})
@@ -336,7 +336,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	e := newEngine(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
 	job := newJob(t, e, jobstore.NewJob{})
@@ -393,7 +393,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 		},
 	}}
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
 
 	job := newJob(t, e, jobstore.NewJob{})
@@ -464,7 +464,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 				},
 			},
 		}}
-		e.now = func() time.Time { return now }
+		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
 		tk := newJob(t, e, jobstore.NewJob{
@@ -520,7 +520,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 				},
 			},
 		}}
-		e.now = func() time.Time { return now }
+		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
 		tk := newJob(t, e, jobstore.NewJob{
@@ -626,7 +626,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
 	e1 := New(Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
-	e1.now = func() time.Time { return now }
+	e1.Clock = func() time.Time { return now }
 
 	tk := newJob(t, e1, jobstore.NewJob{
 		Title:     "Add feature",
@@ -677,7 +677,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
 	e2 := New(Options{Store: store2, Runs: runs2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
-	e2.now = func() time.Time { return now }
+	e2.Clock = func() time.Time { return now }
 
 	reloaded, err := store2.Job(t.Context(), tk.ID)
 	if err != nil {

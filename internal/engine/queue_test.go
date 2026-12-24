@@ -31,7 +31,7 @@ func withQueueTimeout(pipeline factory.Pipeline, timeout time.Duration) factory.
 
 func clockAt(e *Engine, now *time.Time) {
 	clock := func() time.Time { return *now }
-	e.now = clock
+	e.Clock = clock
 	e.Store.SetClock(clock)
 	e.Runs.SetClock(clock)
 	e.Fleet.SetClock(clock)
@@ -171,7 +171,7 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 		both.Go(func() {
 			request, claimErr = e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		})
-		both.Go(func() { _, timeoutErr = e.expireQueue(t.Context(), job.ID) })
+		both.Go(func() { _, timeoutErr = e.Advance(t.Context(), job.ID) })
 		both.Wait()
 		if claimErr != nil || timeoutErr != nil {
 			t.Fatalf("claim: %v, timeout: %v", claimErr, timeoutErr)
