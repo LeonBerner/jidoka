@@ -118,6 +118,9 @@ def changes_web(paths):
     return any(path.startswith(WEB) for path in paths)
 
 
+FORMAL_TOOLS = {"Justfile", "scripts/tlc.sh", "scripts/verify-mutants.sh"}
+
+
 def formal_checks():
     """The files that each formal check covers, from the front matter of its skill."""
     covers = {}
@@ -130,7 +133,7 @@ def formal_checks():
 
 def changes_formal(paths):
     checks = formal_checks()
-    if any(path in ("scripts/tlc.sh", "scripts/verify-mutants.sh", "justfile") for path in paths):
+    if FORMAL_TOOLS.intersection(paths):
         return list(checks)
     return [
         name for name, covers in checks.items()

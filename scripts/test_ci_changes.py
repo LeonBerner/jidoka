@@ -4,7 +4,7 @@ import re
 import unittest
 
 from ci_changes import (
-    EVERYTHING, MACOS, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
+    EVERYTHING, FORMAL_TOOLS, MACOS, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
     changes_code, changes_site, formal_checks, full_run, output, pull_request, quiet_day,
 )
 from ci_result import STARTED_BY, problems
@@ -115,6 +115,7 @@ class PullRequestTest(unittest.TestCase):
             (["internal/jobs/decide.go"], code | {"postgres"}, ["jobs-decide", "merge-rule", "run-leases"]),
             (["internal/engine/outbox.go"], code | {"postgres"}, ["outbox-delivery"]),
             ([".jidoka/verify/merge-rule/mutants/x.patch"], code, ["merge-rule"]),
+            (["Justfile"], code, list(formal_checks())),
             (["docs/adr/0001-modular-monolith.md"], set(), []),
         ):
             with self.subTest(paths=paths):
@@ -149,7 +150,7 @@ class PullRequestTest(unittest.TestCase):
         self.assertEqual(output([]), "")
 
     def test_the_rules_name_files_that_exist(self):
-        for path in EVERYTHING | set(MACOS) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
+        for path in EVERYTHING | FORMAL_TOOLS | set(MACOS) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).exists())
 

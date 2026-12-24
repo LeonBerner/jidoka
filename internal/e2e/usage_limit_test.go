@@ -6,7 +6,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
@@ -44,6 +47,7 @@ steps:
 		},
 	})
 	created := s.createPromptJob(t, "limited-1", "limited", "Add a thing")
+	s.endUsageLimit(t, created.Id)
 	s.waitForState(t, created.Id, jobs.Done)
 
 	if turns := read(t, filepath.Join(output, "turns")); strings.Count(turns, "turn") != 2 {
@@ -62,6 +66,21 @@ steps:
 	if err != nil || len(runs) != 2 || runs[1].ResumeFromStep != "implement" || runs[1].CheckpointRunID != runs[0].ID {
 		t.Fatalf("runs = %+v, err = %v; want the second to resume at implement", runs, err)
 	}
+}
+
+func (s *system) endUsageLimit(t *testing.T, jobID string) {
+	t.Helper()
+	eventually(t, "the job to wait for the usage limit", func() bool {
+		job, err := s.store.Job(t.Context(), jobID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return job.UsageLimit != nil && job.RetryAt != nil
+	})
+	if _, err := databasetest.SQL(s.db).ExecContext(t.Context(), "UPDATE jobs SET retry_at = ? WHERE id = ?", database.Stamp(time.Now()), jobID); err != nil {
+		t.Fatal(err)
+	}
+	s.wake(t, jobID)
 }
 
 func read(t *testing.T, path string) string {

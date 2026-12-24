@@ -422,19 +422,22 @@ var raceDetector bool
 
 func TestDecideHoldsOnEveryBoundedSequence(t *testing.T) {
 	// The search calls Decide, a pure function, from one goroutine, so the race detector finds
-	// nothing in it and only makes it ten times slower. `just test-unit` and the formal checks
+	// nothing in it and only makes it ten times slower. The formal checks
 	// (`just verify-jobs-decide`) run it without -race.
 	if raceDetector {
 		t.Skip("the race detector adds nothing to a search on one goroutine; run it without -race")
 	}
+	if testing.Short() {
+		t.Skip("the search is too slow for the unit tier; run it with just verify-jobs-decide")
+	}
 	result := explore()
+	if result.violation != "" {
+		t.Fatal(result.violation)
+	}
 	if result.states >= maxStates {
 		t.Fatalf("the search stopped at %d states before it reached a fixed point", result.states)
 	}
 	for _, p := range properties {
-		if violation, ok := result.violations[p.name]; ok {
-			t.Errorf("%s: %s", p.name, violation)
-		}
 		if result.witnesses[p.name] == 0 {
 			t.Errorf("%s holds vacuously: the search never reached %s", p.name, p.reaches)
 		}
@@ -451,15 +454,15 @@ func TestDecideHoldsOnEveryBoundedSequence(t *testing.T) {
 
 type searched struct {
 	states, steps int
-	violations    map[string]string
+	violation     string
 	witnesses     map[string]int
 	taken         map[string]map[jobs.State]bool
 }
 
-// The search is breadth first, so the first violation found for a property comes with one of the
-// shortest paths to it.
+// The search is breadth first, so the violation that it stops at comes with one of the shortest
+// paths to it.
 func explore() searched {
-	result := searched{violations: map[string]string{}, witnesses: map[string]int{}, taken: map[string]map[jobs.State]bool{}}
+	result := searched{witnesses: map[string]int{}, taken: map[string]map[jobs.State]bool{}}
 	seen := map[string]bool{}
 	var queue []node
 	visit := func(n node) {
@@ -487,11 +490,9 @@ func explore() searched {
 				if p.witness(s) {
 					result.witnesses[p.name]++
 				}
-				if _, found := result.violations[p.name]; found {
-					continue
-				}
 				if violation := p.check(s); violation != "" {
-					result.violations[p.name] = fmt.Sprintf("%s\n  after: %s, then %s", violation, strings.Join(n.path, ", then "), m.name)
+					result.violation = fmt.Sprintf("%s: %s\n  after: %s, then %s", p.name, violation, strings.Join(n.path, ", then "), m.name)
+					return result
 				}
 			}
 			if err != nil {

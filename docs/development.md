@@ -235,7 +235,7 @@ Every Go package with tests is in one of three tiers.
 
 | Tier | Recipe | What its tests may do |
 | --- | --- | --- |
-| unit | `just test-unit` | Run pure Go: no database, no subprocess, no server. The whole tier runs in under 5 seconds once built. |
+| unit | `just test-unit` | Run pure Go: no database, no subprocess, no server. The whole tier runs in under 5 seconds once built. It leaves out the bounded search, which the formal checks run. |
 | contract | `just test-contract` | Check code against what it depends on or promises: the stores on SQLite (and PostgreSQL with `TEST_POSTGRES_URL`), forges against their fakes, the API, runner conformance, the architecture rules. |
 | e2e | `just test-e2e` | Run the whole system: the built `jidoka` binary, and the control plane with a real local runner. |
 
@@ -250,8 +250,19 @@ package. Each module's `AGENTS.md` lists the commands for its own packages.
 | `GORACE=atexit_sleep_ms=0` | `just` and CI set it. Without it, every race-built process sleeps a second before it exits, and the tests start their own binary as a fake `kubectl`, `docker` or sandbox many times. Set it when you run `go test -race` yourself. |
 | `JIDOKA_TEST_PROCESSES` | Caps how many test processes of one package run at once on the machine. `1` turns the split off. |
 | `GIT_CONFIG_GLOBAL=/dev/null` | Set it on a machine that signs commits, when you run the tests that create git commits. |
+| `GOFLAGS` | `just` sets it for the race detector. See [the race detector and SQLite](#the-race-detector-and-sqlite). |
 | `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL as well as SQLite. |
 | `JIDOKA_LOAD=1` | Runs `TestLoad`, with PostgreSQL. See [service level objectives](slo.md). |
+
+### The race detector and SQLite
+
+`modernc.org/sqlite/lib` is the C code of SQLite, translated to Go. In a test that uses a database,
+the race detector spends most of its time inside that package. So `just` builds the package without
+the race detector, and builds all `modernc.org` packages without the pointer checks that `-race`
+turns on. The race detector still checks Jidoka's own code and every other library.
+
+With these flags, a race inside SQLite's own code does not fail a test. CI runs `go test -race`
+without them.
 
 ### Fakes and shared suites
 
@@ -393,7 +404,8 @@ Some packages have tests that change the environment of the process, so they can
 
 `just test` runs every tier with the race detector, as the Linux tests of CI do. CI runs them on
 macOS without the race detector. The bounded search of `jobs.Decide` is pure code on one goroutine,
-so it skips itself under `-race`. `just test-unit` and the formal checks run it.
+so it skips itself under `-race`. It also skips itself under `-short`, which `just test-unit` sets.
+The formal checks run it.
 
 ### How a formal check holds
 

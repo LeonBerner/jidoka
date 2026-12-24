@@ -4,6 +4,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # binary as a fake kubectl, docker and sandbox, once per call.
 export GORACE := env("GORACE", "atexit_sleep_ms=0")
 
+# docs/development.md says why the race detector leaves out the core of SQLite.
+race_flags := "'-gcflags=modernc.org/...=-d=checkptr=0' '-gcflags=modernc.org/sqlite/lib=-race=false -d=checkptr=0'"
+
 # Regenerate the typed queries from internal/*/queries and the Go and TypeScript code from the protobuf contract in api/.
 generate:
     cd internal/controlplane/web && npm ci
@@ -65,7 +68,7 @@ local: build
     exit "$status"
 
 test:
-    go test -race ./...
+    GOFLAGS="{{race_flags}}" go test -race ./...
 
 # Warn about text that breaks the rules of docs/writing.md. It never fails.
 prose:
@@ -73,13 +76,13 @@ prose:
 
 # Run the tests of one tier of scripts/test-tiers.txt. docs/development.md says what each tier may do.
 test-unit:
-    go test $(awk '$1 == "unit" { print "./" $2 }' scripts/test-tiers.txt)
+    go test -short $(awk '$1 == "unit" { print "./" $2 }' scripts/test-tiers.txt)
 
 test-contract:
-    go test -race $(awk '$1 == "contract" { print "./" $2 }' scripts/test-tiers.txt)
+    GOFLAGS="{{race_flags}}" go test -race $(awk '$1 == "contract" { print "./" $2 }' scripts/test-tiers.txt)
 
 test-e2e:
-    go test -race $(awk '$1 == "e2e" { print "./" $2 }' scripts/test-tiers.txt)
+    GOFLAGS="{{race_flags}}" go test -race $(awk '$1 == "e2e" { print "./" $2 }' scripts/test-tiers.txt)
 
 # The formal checks of Jidoka's own core. Each is a skill in .jidoka/verify/<name>/SKILL.md whose
 # command runs it. A Go check's recipe fails when its test did not run at all.
@@ -142,5 +145,5 @@ check:
     python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
     go vet ./...
     just staticcheck
-    go test -race ./...
+    just test
     go build ./...

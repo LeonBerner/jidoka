@@ -38,6 +38,7 @@ import (
 
 type system struct {
 	db        *database.DB
+	database  string
 	store     *jobstore.Store
 	runs      *runstore.Store
 	people    *identity.Store
@@ -302,6 +303,7 @@ func startWith(t *testing.T, chosen options) *system {
 	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, token)
 	s := &system{remote: found.remote, output: found.output, data: data, github: found.github, log: log, runnerLog: runnerLog, address: address, replicas: replicas, token: token}
 	s.db, s.store, s.runs, s.people = leader.db, leader.jobs, leader.runs, leader.people
+	s.database = jidokaConfig.Server.Database
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {

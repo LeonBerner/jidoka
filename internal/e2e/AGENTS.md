@@ -53,13 +53,14 @@ The e2e module holds end-to-end tests of the whole run path, and nothing else.
 
 - **`crash_test.go`.** It runs the control plane as `jidoka start`, a process of its own on SQLite
   with the durable orchestrator. It kills the process with SIGKILL once, while one job waits at a
-  gate and another waits for its checks. Both jobs share the one kill, so the suite pays the wait
-  below once.
+  gate and another waits for its checks. Both jobs share the one kill, so the suite restarts the
+  control plane once.
 - **Lease after the crash.** The test then ends the killed process's leader lease in the database,
-  as the end of its 45 s would. So the restarted process leads at once. The wait for checks
-  lasts the default PR interval, a minute, so the test takes about that.
-- **`usage_limit_test.go`.** It waits out a usage limit as a job does, a minute past its reset, so
-  it takes about that.
+  as the end of its 45 s would. So the restarted process leads at once.
+- **Waits of a minute.** A job looks at its checks once a minute, and waits a minute past the reset
+  of a usage limit. `system.wake` ends such a wait, as a change to the job does. The crash test and
+  `usage_limit_test.go` use it. The tests of `internal/engine` hold that a wait ends on time after a
+  restart (`TestADurableGateTimesOutOnceAcrossARestart`).
 - **`lost_runner_test.go`.** It runs `jidoka runner start` as a process of its own and kills it
   with SIGKILL in the middle of a run. The step that it leaves runs this test binary, because
   `ps` on macOS hides the environment of system programs.
