@@ -311,6 +311,10 @@ events.
 - A store write and its wake are separate transactions. The supervisor (`supervise`), not a wait
   loop, closes the gap. It starts a workflow for each live job that has none. A workflow that no
   wake reaches looks at its job again after `recheck` (`TestADurableJobMovesWhenItsWakeIsLost`).
+- A wake can reach a workflow that ends and no longer reads it. So the supervisor looks at the job
+  again after each workflow ends, and starts a new workflow if the job is live
+  (`TestADurableJobMovesWhenItsWakeCameAsItsWorkflowEnded`). It waits at most `endingLimit` for the
+  old workflow (`TestAnEndedWorkflowThatStaysPendingDoesNotHoldTheOtherJobs`).
 - A trigger's delivery ends by waking the linked job's workflow. A crash can come between making
   a linked job and starting its workflow. The outbox then repairs it when it sends the row again
   (`TestALinkedJobStartsWhenItsTriggerIsSentAgain`,
