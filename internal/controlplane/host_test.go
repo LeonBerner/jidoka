@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"context"
@@ -13,25 +13,29 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 )
 
-func handlerListeningOn(t *testing.T, listen string) http.Handler {
+func newServer(t *testing.T, change func(*config.Config), log io.Writer) (*controlplane.Server, controlplane.Stores) {
 	t.Helper()
-	loaded := testConfig()
-	loaded.Server.Listen = listen
-	return handlerFor(t, loaded)
-}
-
-func handlerFor(t *testing.T, loaded config.Config) http.Handler {
-	t.Helper()
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
-	server, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
+	settings, stores := planetest.Config(), planetest.OpenStores(t)
+	change(&settings)
+	server, err := controlplane.New(settings, stores, planetest.Steps(), planetest.Version, log)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return server, stores
+}
+
+func handlerOf(t *testing.T, change func(*config.Config)) http.Handler {
+	t.Helper()
+	server, _ := newServer(t, change, io.Discard)
 	return server.Handler()
+}
+
+func listeningOn(listen string) func(*config.Config) {
+	return func(settings *config.Config) { settings.Server.Listen = listen }
 }
 
 func serveWithHost(handler http.Handler, path, host string) *httptest.ResponseRecorder {
@@ -44,7 +48,7 @@ func serveWithHost(handler http.Handler, path, host string) *httptest.ResponseRe
 
 func TestLoopbackListenAcceptsLoopbackHosts(t *testing.T) {
 	for _, listen := range []string{"127.0.0.1:7331", "[::1]:7331", "localhost:7331"} {
-		handler := handlerListeningOn(t, listen)
+		handler := handlerOf(t, listeningOn(listen))
 		for _, host := range []string{"localhost", "localhost:7331", "127.0.0.1", "127.0.0.1:7331", "[::1]", "[::1]:7331"} {
 			for _, path := range []string{"/healthz", "/"} {
 				if response := serveWithHost(handler, path, host); response.Code != http.StatusOK {
@@ -56,7 +60,7 @@ func TestLoopbackListenAcceptsLoopbackHosts(t *testing.T) {
 }
 
 func TestLoopbackListenRejectsOtherHosts(t *testing.T) {
-	handler := handlerListeningOn(t, "127.0.0.1:7331")
+	handler := handlerOf(t, listeningOn("127.0.0.1:7331"))
 	hosts := []string{
 		"evil.example",
 		"evil.example:7331",
@@ -85,12 +89,11 @@ func TestLoopbackListenRejectsOtherHosts(t *testing.T) {
 }
 
 func TestNonLoopbackListenWithoutPublicURLNeedsTheTokenOnlyOptIn(t *testing.T) {
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	stores := openTestStores(t)
+	stores := planetest.OpenStores(t)
 	for _, listen := range []string{"10.0.0.5:7331", "0.0.0.0:7331", ":7331"} {
-		loaded := testConfig()
-		loaded.Server.Listen = listen
-		_, err := New(loaded, stores, testFactory(), "v1.2.3", io.Discard)
+		settings := planetest.Config()
+		settings.Server.Listen = listen
+		_, err := controlplane.New(settings, stores, planetest.Steps(), planetest.Version, io.Discard)
 		if err == nil || !strings.Contains(err.Error(), "allow_token_only_public") {
 			t.Errorf("listen %s without public_url started: %v", listen, err)
 		}
@@ -99,34 +102,13 @@ func TestNonLoopbackListenWithoutPublicURLNeedsTheTokenOnlyOptIn(t *testing.T) {
 
 func TestNonLoopbackListenWithTheOptInServesAnyHost(t *testing.T) {
 	for _, listen := range []string{"10.0.0.5:7331", "0.0.0.0:7331", ":7331"} {
-		loaded := testConfig()
-		loaded.Server.Listen = listen
-		loaded.Auth.AllowTokenOnlyPublic = true
-		handler := handlerFor(t, loaded)
+		handler := handlerOf(t, func(settings *config.Config) {
+			settings.Server.Listen, settings.Auth.AllowTokenOnlyPublic = listen, true
+		})
 		for _, host := range []string{"evil.example", "10.0.0.5:7331", "jidoka.internal"} {
 			if response := serveWithHost(handler, "/healthz", host); response.Code != http.StatusOK {
 				t.Errorf("listen %s, Host %q = %d: %s", listen, host, response.Code, response.Body)
 			}
-		}
-	}
-}
-
-func TestIsLoopbackListen(t *testing.T) {
-	cases := map[string]bool{
-		"127.0.0.1:7331":  true,
-		"127.0.0.5:7331":  true,
-		"[::1]:7331":      true,
-		"localhost:7331":  true,
-		"LOCALHOST:7331":  true,
-		"10.0.0.5:7331":   false,
-		"0.0.0.0:7331":    false,
-		"[::]:7331":       false,
-		":7331":           false,
-		"example.com:443": false,
-	}
-	for listen, want := range cases {
-		if got := isLoopbackListen(listen); got != want {
-			t.Errorf("isLoopbackListen(%q) = %v, want %v", listen, got, want)
 		}
 	}
 }
@@ -151,7 +133,7 @@ func resolvesTo(addresses ...string) resolverFunc {
 }
 
 func tokenOnlyConfig() config.Config {
-	loaded := testConfig()
+	loaded := planetest.Config()
 	loaded.Server.PublicURL = "https://jidoka.example.net:8443"
 	loaded.Auth.AllowTokenOnlyPublic = true
 	return loaded
@@ -177,7 +159,7 @@ func TestTokenSignInWarnsWhenPublicURLResolvesToAPublicAddress(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			warning := PublicTokenSignInWarning(t.Context(), tokenOnlyConfig(), resolvesTo(c.addresses...))
+			warning := controlplane.PublicTokenSignInWarning(t.Context(), tokenOnlyConfig(), resolvesTo(c.addresses...))
 			if c.public == "" {
 				if warning != "" {
 					t.Fatalf("%v warned: %s", c.addresses, warning)
@@ -197,7 +179,7 @@ func TestTokenSignInWarningStaysQuietWhenTheLookupFails(t *testing.T) {
 	failed := resolverFunc(func(context.Context, string) ([]netip.Addr, error) {
 		return nil, errors.New("lookup jidoka.example.net: no such host")
 	})
-	if warning := PublicTokenSignInWarning(t.Context(), tokenOnlyConfig(), failed); warning != "" {
+	if warning := controlplane.PublicTokenSignInWarning(t.Context(), tokenOnlyConfig(), failed); warning != "" {
 		t.Fatalf("a failed lookup warned: %s", warning)
 	}
 }
@@ -212,7 +194,7 @@ func TestTokenSignInWarningWaitsAtMostTwoSecondsForTheLookup(t *testing.T) {
 		}
 		return nil, context.DeadlineExceeded
 	})
-	if warning := PublicTokenSignInWarning(t.Context(), tokenOnlyConfig(), slow); warning != "" {
+	if warning := controlplane.PublicTokenSignInWarning(t.Context(), tokenOnlyConfig(), slow); warning != "" {
 		t.Fatalf("a lookup that timed out warned: %s", warning)
 	}
 }
@@ -228,7 +210,7 @@ func TestTokenSignInWarningLooksOnlyAtTokenOnlySignInBeyondLoopback(t *testing.T
 	unset := tokenOnlyConfig()
 	unset.Server.PublicURL = ""
 	for name, loaded := range map[string]config.Config{"GitHub sign-in": github, "loopback public_url": loopback, "no public_url": unset} {
-		if warning := PublicTokenSignInWarning(t.Context(), loaded, public); warning != "" {
+		if warning := controlplane.PublicTokenSignInWarning(t.Context(), loaded, public); warning != "" {
 			t.Errorf("%s warned: %s", name, warning)
 		}
 	}

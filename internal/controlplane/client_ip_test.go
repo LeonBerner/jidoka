@@ -1,10 +1,7 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +11,8 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
@@ -24,71 +22,6 @@ func proxiesOf(cidrs ...string) config.Proxies {
 		proxies = append(proxies, netip.MustParsePrefix(cidr))
 	}
 	return proxies
-}
-
-func TestARequestCountsAsTheAddressATrustedProxySaw(t *testing.T) {
-	proxies := proxiesOf("10.0.0.0/24", "fd00::/8")
-	// A proxy at 10.0.0.2, alone and behind a load balancer at 34.120.0.10
-	// that adds its own address to X-Forwarded-For.
-	frontEnd := proxiesOf("10.0.0.2/32")
-	behindLoadBalancer := proxiesOf("10.0.0.2/32", "34.120.0.10/32")
-	for _, tc := range []struct {
-		name    string
-		proxies config.Proxies
-		remote  string
-		header  []string
-		client  string
-	}{
-		{"an untrusted sender counts as itself whatever the header says", proxies, "203.0.113.7:5000", []string{"198.51.100.1"}, "203.0.113.7"},
-		{"no proxies trust no sender", nil, "10.0.0.2:5000", []string{"198.51.100.1"}, "10.0.0.2"},
-		{"a trusted proxy names the person", proxies, "10.0.0.2:5000", []string{"198.51.100.1"}, "198.51.100.1"},
-		{"a forged leftmost entry is passed over", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1"}, "198.51.100.1"},
-		{"a bracketed IPv6 entry", proxies, "10.0.0.2:5000", []string{"[2001:db8::1]"}, "2001:db8::1"},
-		{"an IPv6 entry with a port", proxies, "10.0.0.2:5000", []string{"[2001:db8::1]:443"}, "2001:db8::1"},
-		{"an IPv4 entry with a port", proxies, "10.0.0.2:5000", []string{"198.51.100.1:5678"}, "198.51.100.1"},
-		{"an IPv4 entry written as IPv6", proxies, "10.0.0.2:5000", []string{"::ffff:198.51.100.1"}, "198.51.100.1"},
-		{"a trusted IPv6 proxy", proxies, "[fd00::2]:443", []string{"198.51.100.1"}, "198.51.100.1"},
-		{"a chain of trusted proxies is passed over", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1, 10.0.0.1, fd00::9"}, "198.51.100.1"},
-		{"header lines join in order", proxies, "10.0.0.2:5000", []string{"192.0.2.66, 198.51.100.1", "10.0.0.1"}, "198.51.100.1"},
-		{"an empty first line hides nothing", proxies, "10.0.0.2:5000", []string{"", "198.51.100.1"}, "198.51.100.1"},
-		{"a request that skips the outer proxy counts as the address the inner one saw", frontEnd, "10.0.0.2:5000", []string{"6.6.6.6, 203.0.113.9"}, "203.0.113.9"},
-		{"behind a trusted load balancer, the address it saw", behindLoadBalancer, "10.0.0.2:5000", []string{"198.51.100.1, 34.120.0.10"}, "198.51.100.1"},
-		{"a request around the load balancer that writes its entry counts as its sender", behindLoadBalancer, "10.0.0.2:5000", []string{"6.6.6.6, 34.120.0.10, 203.0.113.9"}, "203.0.113.9"},
-		{"every entry trusted counts as the leftmost", proxies, "10.0.0.2:5000", []string{"10.0.0.7, 10.0.0.1"}, "10.0.0.7"},
-		{"an entry that is not an address leaves the proxy", proxies, "10.0.0.2:5000", []string{"198.51.100.1, unknown"}, "10.0.0.2"},
-		{"an entry that is not an address stops at the last trusted hop", proxies, "10.0.0.2:5000", []string{"198.51.100.1, _hidden, 10.0.0.1"}, "10.0.0.1"},
-		{"an empty entry stops at the last trusted hop", proxies, "10.0.0.2:5000", []string{"198.51.100.1,, 10.0.0.1"}, "10.0.0.1"},
-		{"a proxy that adds no header counts as itself", proxies, "10.0.0.2:5000", nil, "10.0.0.2"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := httptest.NewRequest(http.MethodGet, "/", nil)
-			r.RemoteAddr = tc.remote
-			for _, line := range tc.header {
-				r.Header.Add("X-Forwarded-For", line)
-			}
-			client, peer := requestFrom(r, tc.proxies)
-			if client.String() != tc.client {
-				t.Errorf("client = %s, want %s", client, tc.client)
-			}
-			if want := netip.MustParseAddrPort(tc.remote).Addr(); peer != want {
-				t.Errorf("peer = %s, want %s", peer, want)
-			}
-		})
-	}
-}
-
-func TestReadingXForwardedForAllocatesNothing(t *testing.T) {
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.RemoteAddr = "10.0.0.2:5000"
-	r.Header.Set("X-Forwarded-For", "10.0.0.7"+strings.Repeat(", 10.0.0.1", 1<<20/len(", 10.0.0.1")))
-	proxies := proxiesOf("10.0.0.0/24")
-	var client netip.Addr
-	if allocs := testing.AllocsPerRun(10, func() { client, _ = requestFrom(r, proxies) }); allocs != 0 {
-		t.Errorf("reading a 1 MiB X-Forwarded-For allocates %.0f times, want none", allocs)
-	}
-	if client != netip.MustParseAddr("10.0.0.7") {
-		t.Errorf("client = %s, want the leftmost entry, 10.0.0.7", client)
-	}
 }
 
 func signInFrom(handler http.Handler, remote string, forwardedFor ...string) int {
@@ -104,20 +37,12 @@ func signInFrom(handler http.Handler, remote string, forwardedFor ...string) int
 	return w.Code
 }
 
-func newServerBehind(t *testing.T, log io.Writer, cidrs ...string) *Server {
-	t.Helper()
-	fakegh.Install(t, testConfig().GitHub.Handle)
-	cfg := testConfig()
-	cfg.Server.TrustedProxies = proxiesOf(cidrs...)
-	server, err := New(cfg, openTestStores(t), testFactory(), "v1.2.3", log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return server
+func behind(cidrs ...string) func(*config.Config) {
+	return func(settings *config.Config) { settings.Server.TrustedProxies = proxiesOf(cidrs...) }
 }
 
 func TestTheSignInLimitHoldsWhateverXForwardedForSays(t *testing.T) {
-	handler := newServerBehind(t, io.Discard, "10.0.0.2/32").Handler()
+	handler := handlerOf(t, behind("10.0.0.2/32"))
 	for _, tc := range []struct {
 		name string
 		send func(attempt int) int
@@ -146,7 +71,7 @@ func TestTheSignInLimitHoldsWhateverXForwardedForSays(t *testing.T) {
 }
 
 func TestAttemptsAroundTheLoadBalancerCannotLockAnotherAddressOut(t *testing.T) {
-	handler := newServerBehind(t, io.Discard, "10.0.0.2/32", "34.120.0.10/32").Handler()
+	handler := handlerOf(t, behind("10.0.0.2/32", "34.120.0.10/32"))
 	for range identity.DefaultSignInAttempts + 1 {
 		signInFrom(handler, "10.0.0.2:4321", "6.6.6.6, 203.0.113.9")
 	}
@@ -159,26 +84,17 @@ func TestAttemptsAroundTheLoadBalancerCannotLockAnotherAddressOut(t *testing.T) 
 }
 
 func TestTheAuditLogRecordsWhoSentARequest(t *testing.T) {
-	var audit bytes.Buffer
-	server := newServerBehind(t, io.Discard, "10.0.0.2/32")
-	server.auditLog = newAuditLogger(&audit)
+	var log planetest.Log
+	server, _ := newServer(t, behind("10.0.0.2/32"), &log)
 	handler := server.Handler()
-
 	signInFrom(handler, "10.0.0.2:4321", "198.51.100.1")
 	signInFrom(handler, "192.0.2.1:4321", "198.51.100.1")
 
-	type record struct {
-		Action, IP, Peer string
+	var got [][3]string
+	for _, record := range log.AuditRecords() {
+		got = append(got, [3]string{record.Action, record.IP, record.Peer})
 	}
-	var got []record
-	for _, line := range strings.Split(strings.TrimSpace(audit.String()), "\n") {
-		var entry record
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
-			t.Fatalf("audit line %q: %v", line, err)
-		}
-		got = append(got, entry)
-	}
-	want := []record{
+	want := [][3]string{
 		{"auth.login.denied", "198.51.100.1", "10.0.0.2"},
 		{"auth.login.denied", "192.0.2.1", "192.0.2.1"},
 	}
@@ -188,8 +104,9 @@ func TestTheAuditLogRecordsWhoSentARequest(t *testing.T) {
 }
 
 func TestTheLogNamesEachSenderWhoseHeaderItIgnored(t *testing.T) {
-	var log bytes.Buffer
-	handler := newServerBehind(t, &log, "10.0.0.2/32").Handler()
+	var log planetest.Log
+	server, _ := newServer(t, behind("10.0.0.2/32"), &log)
+	handler := server.Handler()
 	for range 3 {
 		signInFrom(handler, "192.0.2.1:4321", "198.51.100.1")
 	}
@@ -242,7 +159,7 @@ func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
 		{"an IPv6 link-local range", "fe80::/10", container, "trusts fe80::/10, which holds fe80::42:acff:fe1e:2, an address"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			warnings := TrustedProxyWarnings(proxiesOf(tc.trusted), tc.own, nil)
+			warnings := controlplane.TrustedProxyWarnings(proxiesOf(tc.trusted), tc.own, nil)
 			if len(warnings) != 1 {
 				t.Fatalf("warnings = %q, want one", warnings)
 			}
@@ -258,7 +175,7 @@ func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
 func TestStartWarnsThatEveryAddressInATrustedRangeIsBelieved(t *testing.T) {
 	loopbackOnly := interfaceAddrs("127.0.0.1/8", "::1/128")
 	for _, trusted := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.1.0/24", "100.64.0.0/10", "fc00::/7", "34.120.0.0/16", "172.30.0.2/31", "169.254.0.0/16", "fe80::/10"} {
-		warnings := TrustedProxyWarnings(proxiesOf(trusted), loopbackOnly, nil)
+		warnings := controlplane.TrustedProxyWarnings(proxiesOf(trusted), loopbackOnly, nil)
 		want := "server.trusted_proxies believes X-Forwarded-For from every address in " + trusted + ", so only proxies may use those addresses"
 		if !slices.Equal(warnings, []string{want}) {
 			t.Errorf("%s: warnings = %q, want %q", trusted, warnings, want)
@@ -269,7 +186,7 @@ func TestStartWarnsThatEveryAddressInATrustedRangeIsBelieved(t *testing.T) {
 func TestStartSaysNothingAboutAProxysOwnAddress(t *testing.T) {
 	container := interfaceAddrs("127.0.0.1/8", "::1/128", "172.30.0.129/24")
 	proxies := proxiesOf("172.30.0.2/32", "34.120.0.10/32", "2001:db8::2/128")
-	if warnings := TrustedProxyWarnings(proxies, container, nil); len(warnings) != 0 {
+	if warnings := controlplane.TrustedProxyWarnings(proxies, container, nil); len(warnings) != 0 {
 		t.Fatalf("warnings = %q, want none", warnings)
 	}
 }
@@ -279,20 +196,20 @@ func TestTrustingTheGatewayWarns(t *testing.T) {
 	routes := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
 		"eth0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n" +
 		"eth0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n"
-	gateways := DefaultGateways(routes)
+	gateways := controlplane.DefaultGateways(routes)
 	if want := []netip.Addr{netip.MustParseAddr("172.17.0.1")}; !slices.Equal(gateways, want) {
 		t.Fatalf("DefaultGateways = %v, want %v", gateways, want)
 	}
-	if got := DefaultGateways("not a route table"); len(got) != 0 {
+	if got := controlplane.DefaultGateways("not a route table"); len(got) != 0 {
 		t.Fatalf("DefaultGateways of junk = %v, want none", got)
 	}
 
-	warnings := TrustedProxyWarnings(proxiesOf("172.17.0.1/32"), nil, gateways)
+	warnings := controlplane.TrustedProxyWarnings(proxiesOf("172.17.0.1/32"), nil, gateways)
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "172.17.0.1, this machine's gateway") {
 		t.Fatalf("trusting the gateway warned %q, want one warning naming it", warnings)
 	}
 	// docs/remote-access.md's network: the proxy at .2, Docker's gateway at .128.
-	quiet := TrustedProxyWarnings(proxiesOf("172.30.0.2/32"), nil, []netip.Addr{netip.MustParseAddr("172.30.0.128")})
+	quiet := controlplane.TrustedProxyWarnings(proxiesOf("172.30.0.2/32"), nil, []netip.Addr{netip.MustParseAddr("172.30.0.128")})
 	if len(quiet) != 0 {
 		t.Fatalf("trusting a proxy on a network of its own warned %q", quiet)
 	}
