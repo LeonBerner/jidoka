@@ -1,7 +1,6 @@
-package controlplane
+package controlplane_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -13,48 +12,34 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-func (f *fixture) newForgeToken(t *testing.T, name string, read ...string) string {
+func startOnForge(t *testing.T) (*planetest.Plane, *forgetest.Forge, *planetest.Person) {
 	t.Helper()
-	boss, err := f.identity.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "1", Login: "boss"}, "github-id:1", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	token, err := f.identity.CreateForgeToken(t.Context(), name, read, boss.User.ID)
+	host := forgetest.New()
+	p := planetest.Start(t, planetest.Options{Forges: host.Forges()})
+	return p, host, p.NewTeam(t).Admin
+}
+
+func newForgeToken(t *testing.T, p *planetest.Plane, owner *planetest.Person, read ...string) string {
+	t.Helper()
+	token, err := p.Stores.Identity.CreateForgeToken(t.Context(), "helper", read, owner.User.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return token
 }
 
-func (f *fixture) createReadToken(t *testing.T, token, repository string) (*jidokav1.CreateReadTokenResponse, error) {
+func readToken(t *testing.T, by *planetest.Client, repository string) (*jidokav1.CreateReadTokenResponse, error) {
 	t.Helper()
-	request := connect.NewRequest(&jidokav1.CreateReadTokenRequest{Repository: repository})
-	request.Header().Set("Authorization", "Bearer "+token)
-	response, err := jidokav1connect.NewForgeServiceClient(http.DefaultClient, f.http.URL+"/api").CreateReadToken(t.Context(), request)
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg, nil
-}
-
-func (f *fixture) useForge(host *forgetest.Forge) {
-	f.server.mu.Lock()
-	defer f.server.mu.Unlock()
-	f.server.forges = host.Forges()
+	return planetest.Call(t, by.Forge.CreateReadToken, &jidokav1.CreateReadTokenRequest{Repository: repository})
 }
 
 func TestAForgeTokenGetsATokenThatOnlyReadsItsRepositories(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	var audit bytes.Buffer
-	f.server.auditLog = newAuditLogger(&audit)
-	host := forgetest.New()
+	p, host, boss := startOnForge(t)
 	host.Steps.TokenLifetime = time.Hour
 	host.SetPermission("owner/repo", "1", forge.PermissionRead)
 	var scopes []forge.TokenScope
@@ -62,11 +47,10 @@ func TestAForgeTokenGetsATokenThatOnlyReadsItsRepositories(t *testing.T) {
 		scopes = append(scopes, scope)
 		return "ghs_for_" + repo.Name, nil
 	}
-	f.useForge(host)
-	token := f.newForgeToken(t, "helper", "Owner/Repo", "owner/gone")
+	helper := p.WithToken(newForgeToken(t, p, boss, "Owner/Repo", "owner/gone"))
 
 	before := time.Now()
-	minted, err := f.createReadToken(t, token, "owner/repo")
+	minted, err := readToken(t, helper, "owner/repo")
 	if err != nil || minted.Secret != "ghs_for_repo" {
 		t.Fatalf("token = %v, err = %v", minted, err)
 	}
@@ -78,14 +62,14 @@ func TestAForgeTokenGetsATokenThatOnlyReadsItsRepositories(t *testing.T) {
 		"owner/gone":  connect.CodeFailedPrecondition,
 		"nonsense":    connect.CodeInvalidArgument,
 	} {
-		if _, err := f.createReadToken(t, token, repository); connect.CodeOf(err) != want {
+		if _, err := readToken(t, helper, repository); planetest.CodeOf(err) != want {
 			t.Errorf("%s: err = %v, want %v", repository, err, want)
 		}
 	}
 	if len(scopes) != 1 || scopes[0] != forge.ScopeRead {
 		t.Errorf("asked the forge for %v, want one token that reads", scopes)
 	}
-	log := audit.String()
+	log := p.Log.String()
 	for _, want := range []string{`"actor_name":"helper","target":"owner/repo","outcome":"succeeded"`, `"actor_name":"helper","target":"owner/other","outcome":"denied"`} {
 		if !strings.Contains(log, want) {
 			t.Errorf("audit log has no %s:\n%s", want, log)
@@ -97,67 +81,59 @@ func TestAForgeTokenGetsATokenThatOnlyReadsItsRepositories(t *testing.T) {
 }
 
 func TestAForgeTokenGetsNothingWithoutAnAppOrAnAnswer(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	host := forgetest.New()
+	p, host, boss := startOnForge(t)
 	host.SetPermission("owner/repo", "1", forge.PermissionRead)
-	f.useForge(host)
-	token := f.newForgeToken(t, "helper", "owner/repo")
-	if _, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "GitHub App") {
+	helper := p.WithToken(newForgeToken(t, p, boss, "owner/repo"))
+	if _, err := readToken(t, helper, "owner/repo"); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "GitHub App") {
 		t.Errorf("without an app: err = %v", err)
 	}
 	host.StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
 		return "", errors.New("GitHub replied 502: Bad Gateway")
 	}
-	if _, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodeUnavailable {
+	if _, err := readToken(t, helper, "owner/repo"); planetest.CodeOf(err) != connect.CodeUnavailable {
 		t.Errorf("GitHub is down: err = %v", err)
 	}
-	if err := f.identity.RevokeToken(t.Context(), "helper"); err != nil {
+	if _, err := revoke(t, p.Operator, "helper"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := readToken(t, helper, "owner/repo"); planetest.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("after the revoke: err = %v", err)
 	}
 }
 
 func TestAForgeTokenReadsOnlyWhatItsOwnerMayReadEvenForAnAdmin(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	host := forgetest.New()
+	p, host, boss := startOnForge(t)
 	host.StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) { return "ghs_read", nil }
-	f.useForge(host)
-	token := f.newForgeToken(t, "helper", "owner/repo")
-	if minted, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "boss may not read") {
+	helper := p.WithToken(newForgeToken(t, p, boss, "owner/repo"))
+	if minted, err := readToken(t, helper, "owner/repo"); planetest.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "boss may not read") {
 		t.Errorf("an admin with no access on GitHub got %v, err = %v", minted, err)
 	}
 	host.SetPermission("owner/repo", "1", forge.PermissionRead)
-	if _, err := f.createReadToken(t, token, "owner/repo"); err != nil {
+	if _, err := readToken(t, helper, "owner/repo"); err != nil {
 		t.Errorf("with access: err = %v", err)
 	}
 	host.PermissionFunc = func(context.Context, forge.RepoRef, forge.Account) (forge.Permission, error) {
 		return "", forge.Classify(forge.Transient, errors.New("bad gateway"))
 	}
-	if _, err := f.createReadToken(t, token, "owner/repo"); connect.CodeOf(err) != connect.CodeUnavailable {
+	if _, err := readToken(t, helper, "owner/repo"); planetest.CodeOf(err) != connect.CodeUnavailable {
 		t.Errorf("no answer: err = %v", err)
 	}
-	_, err := f.tokenClient().RegenerateToken(t.Context(), withToken(connect.NewRequest(&jidokav1.RegenerateTokenRequest{Name: "helper"}), f.token))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := regenerate(t, p.Operator, "helper"); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("an admin regenerated the token: err = %v", err)
 	}
-	listed, err := f.tokenClient().ListTokens(t.Context(), withToken(connect.NewRequest(&jidokav1.ListTokensRequest{}), f.token))
-	if err != nil || !slices.ContainsFunc(listed.Msg.Tokens, func(each *jidokav1.Token) bool { return each.Name == "helper" && each.Owner == "boss" }) {
-		t.Errorf("tokens = %v, err = %v; want the owner of helper", listed, err)
+	listed := planetest.Must(t, p.Operator.Tokens.ListTokens, &jidokav1.ListTokensRequest{})
+	if !slices.ContainsFunc(listed.Tokens, func(each *jidokav1.Token) bool { return each.Name == "helper" && each.Owner == "boss" }) {
+		t.Errorf("tokens = %v; want the owner of helper", listed)
 	}
 }
 
 func TestAForgeTokenCannotSignInOrUseMCP(t *testing.T) {
-	f := newFixture(t)
-	token := f.newForgeToken(t, "helper", "owner/repo")
-	handler := f.http.Config.Handler
-	if response := curl(t, handler, http.MethodPost, f.http.URL+"/api/jidoka.v1.IdentityService/SignIn", "", map[string]any{"token": token}); response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "forge token") {
-		t.Errorf("sign in = %d %s", response.Code, response.Body)
+	p, _, boss := startOnForge(t)
+	token := newForgeToken(t, p, boss, "owner/repo")
+	if answer := p.Anyone().Post(t, signInPath, map[string]any{"token": token}); answer.Status != http.StatusForbidden || !strings.Contains(string(answer.Body), "forge token") {
+		t.Errorf("sign in = %d %s", answer.Status, answer.Body)
 	}
-	if response := curl(t, handler, http.MethodPost, f.http.URL+"/mcp", token, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}); response.Code != http.StatusForbidden {
-		t.Errorf("MCP = %d %s", response.Code, response.Body)
+	if answer := p.WithToken(token).Post(t, "/mcp", rpc("tools/list", nil)); answer.Status != http.StatusForbidden {
+		t.Errorf("MCP = %d %s", answer.Status, answer.Body)
 	}
 }

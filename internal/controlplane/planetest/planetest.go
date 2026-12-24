@@ -5,6 +5,7 @@ package planetest
 import (
 	"context"
 	"net"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -68,6 +69,38 @@ func Start(t testing.TB, options Options) *Plane {
 			t.Logf("the log of the control plane:\n%s", p.Log)
 		}
 	})
+	if options.Clock != nil {
+		setClock(p.Stores, options.Clock.Now)
+	}
+	p.Server = p.newServer(t, options)
+	p.serve(t)
+	secret, err := p.Stores.Identity.CreateToken(t.Context(), OperatorName, identity.RoleOperator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Operator = p.WithToken(secret)
+	return p
+}
+
+// Beside answers calls on the same database with other options, and does no work
+// of its own.
+func (p *Plane) Beside(t testing.TB, options Options) *Plane {
+	t.Helper()
+	other := *p
+	other.Stores = StoresOn(p.Stores.Database, p.Stores.Workflows)
+	if options.Clock != nil {
+		setClock(other.Stores, options.Clock.Now)
+	}
+	other.Server = other.newServer(t, options)
+	web := httptest.NewServer(other.Server.Handler())
+	t.Cleanup(web.Close)
+	other.URL = web.URL
+	other.Operator = other.WithToken(p.Operator.Token)
+	return &other
+}
+
+func (p *Plane) newServer(t testing.TB, options Options) *controlplane.Server {
+	t.Helper()
 	settings := Config()
 	if options.Config != nil {
 		options.Config(&settings)
@@ -85,20 +118,12 @@ func Start(t testing.TB, options Options) *Plane {
 	}
 	if options.Clock != nil {
 		seams = append(seams, controlplane.WithClock(options.Clock.Now))
-		setClock(p.Stores, options.Clock.Now)
 	}
 	server, err := controlplane.New(settings, p.Stores, loaded, Version, p.Log, seams...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.Server = server
-	p.serve(t)
-	secret, err := p.Stores.Identity.CreateToken(t.Context(), OperatorName, identity.RoleOperator)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.Operator = p.WithToken(secret)
-	return p
+	return server
 }
 
 // Config is what Start serves when Options.Config changes nothing.
