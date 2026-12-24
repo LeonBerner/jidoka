@@ -8,7 +8,8 @@ a file that the site or its CI job reads changed.
 The macOS, PostgreSQL, web, image and formal checks run for a pull request only when it changes what
 they test. The macOS job of a pull request tests only the runner side. A pull request on top of
 another one gets the same checks, for its own files. A pull request that deletes or moves a file in
-internal/ or api/ runs every check, because a path rule can miss the new place. The run of each day
+internal/ or api/ runs every check, because a path rule can miss the new place. A draft pull request
+never runs the macOS checks, because GitHub has few Macs. They run when it is ready. The run of each day
 on main and the run before a release leave nothing out. A day without a new commit runs only the
 docs checks.
 
@@ -184,7 +185,9 @@ def quiet_day():
 MOVES = ("internal/", "api/")
 
 
-def pull_request(paths, deleted=()):
+def pull_request(paths, deleted=(), draft=False):
+    if draft:
+        return pull_request(paths, deleted) | {"macos": []}
     if not paths or EVERYTHING.intersection(paths) or any(path.startswith(MOVES) for path in deleted):
         return full_run()
     return {
@@ -223,7 +226,7 @@ def main():
         base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
         paths, deleted = changed_files(base, head), changed_files(base, head, only="D")
         print(f"{len(paths)} changed files, {len(deleted)} of them deleted or moved")
-        needs = pull_request(paths, deleted)
+        needs = pull_request(paths, deleted, draft=os.environ["DRAFT"] == "true")
     elif event == "schedule" and not new_commits(hours=26):  # GitHub can start a run late
         needs = quiet_day()
     else:

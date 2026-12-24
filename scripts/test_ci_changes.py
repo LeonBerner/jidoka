@@ -135,6 +135,24 @@ class PullRequestTest(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(pull_request(paths)["macos"], packages)
 
+    def test_a_draft_skips_only_the_macos_checks(self):
+        for paths, deleted in (
+            (["internal/runner/warm.go"], []),
+            (["internal/config/paths_darwin.go", "internal/engine/outbox.go"], []),
+            (["go.mod"], []),
+            (["internal/engine/old.go"], ["internal/engine/old.go"]),
+            ([], []),
+        ):
+            with self.subTest(paths=paths):
+                ready = pull_request(paths, deleted)
+                self.assertTrue(ready["macos"])
+                self.assertEqual(pull_request(paths, deleted, draft=True), ready | {"macos": []})
+
+    def test_a_draft_gets_a_new_run_when_it_is_ready(self):
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        types = re.search(r"\n  pull_request:\n    types: \[(.*)\]\n", ci)[1].split(", ")
+        self.assertEqual(set(types), {"opened", "synchronize", "reopened", "ready_for_review"})
+
     def test_the_runner_side_has_all_code_that_names_macos(self):
         for folder in ("api", "cmd", "internal"):
             for path in (ROOT / folder).rglob("*.go"):

@@ -323,6 +323,9 @@ required check `check` fails unless each check that the change needs passed.
 `Writing` warns about text that breaks the [writing rules](writing.md#the-check), in the files that
 a pull request changes. It never blocks a merge.
 
+A draft pull request skips `macOS checks`, because GitHub has few Macs and other pull requests wait for
+them. When you mark the pull request as ready, a new run starts with all the checks that it needs.
+
 For a pull request, `macOS checks` tests only the runner side: the packages that `ci_changes.py` lists.
 A run with all the checks tests every package there. `PostgreSQL 16 tests` runs as two jobs side by
 side: the packages, and the end-to-end suite.
