@@ -138,7 +138,7 @@ class PullRequestTest(unittest.TestCase):
         for deleted in (["internal/engine/outbox.go"], ["api/runner/v1/score.go"]):
             with self.subTest(deleted=deleted):
                 self.assertEqual(pull_request(["internal/job/outbox.go", *deleted], deleted), full_run())
-        self.assertEqual(self.started("docs/adr/old.md", deleted=["docs/adr/old.md"]), (set(), []))
+        self.assertEqual(self.started("docs/adr/0001-modular-monolith.md", deleted=["docs/adr/0001-modular-monolith.md"]), (set(), []))
         self.assertEqual(self.started("scripts/old.py", deleted=["scripts/old.py"]), ({"code"}, []))
 
     def test_a_full_run_leaves_nothing_out(self):
