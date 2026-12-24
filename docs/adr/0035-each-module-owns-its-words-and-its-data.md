@@ -75,9 +75,10 @@ their rules. A handler calls them, so rule 5 of ADR 0032 still holds.
 
 **Rule 7. Only `traces` knows OpenTelemetry.** Spans, span IDs, the `traceparent` and OTLP stay
 inside it. It is a feature, so the core never imports it. `job/decide` has no word for a trace. The
-job keeps the trace ID as a value and does not look inside. The outbox says that a run or a job
-ended, and `traces` makes the spans from that. `workflow` and `dispatch` each have a small port for
-it, and `server` connects them.
+job keeps the trace ID as a value and does not look inside.
+
+The outbox says that a run or a job ended, and `traces` makes the spans from that. `workflow` and
+`dispatch` each have a small port for it, and `server` connects them.
 
 ### How modules talk to the outside
 
