@@ -1,153 +1,96 @@
-package controlplane
+package controlplane_test
 
 import (
 	"cmp"
-	"context"
-	"io"
-	"net/http"
-	"path/filepath"
+	"fmt"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/controlplane"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/jidoka/internal/fakegh"
 )
 
-func linearIntake(t *testing.T, repositories ...string) *sources.Intake {
+func pollsOf(p *planetest.Plane, repository string) int {
+	return len(slices.DeleteFunc(p.GitHub.Calls(), func(call string) bool { return !strings.Contains(call, "repos/"+repository+"/issues?") }))
+}
+
+func pollsAgain(t *testing.T, p *planetest.Plane, repository string, after int) {
 	t.Helper()
-	stores := openTestStores(t)
-	store := stores.Jobs
-	return &sources.Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: stores.Factory, Repositories: repositories}
-}
-
-type fakeTracker struct {
-	polls       atomic.Int32
-	assignments []tracker.Assignment
-	comments    map[string][]string
-}
-
-func (r *fakeTracker) Name() string                  { return "github" }
-func (r *fakeTracker) Scope() string                 { return "" }
-func (r *fakeTracker) Unrouted(reason string) string { return reason }
-func (r *fakeTracker) Assignments(_ context.Context, since time.Time) ([]tracker.Assignment, error) {
-	r.polls.Add(1)
-	var out []tracker.Assignment
-	for _, a := range r.assignments {
-		if a.UpdatedAt.After(since) {
-			out = append(out, a)
+	for deadline := time.Now().Add(soon); pollsOf(p, repository) <= after; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("no new poll of %s after %d", repository, after)
 		}
 	}
-	return out, nil
 }
-func (r *fakeTracker) Start(context.Context, string, string) error { return nil }
-func (r *fakeTracker) Replies(context.Context, time.Time, time.Time) ([]tracker.Reply, error) {
-	return nil, nil
-}
-func (r *fakeTracker) Return(context.Context, string, string, string) error { return nil }
-func (r *fakeTracker) Review(ctx context.Context, issue, comment, key string) error {
-	return r.Comment(ctx, issue, comment, key)
-}
-func (r *fakeTracker) Comment(_ context.Context, issue, body, _ string) error {
-	if r.comments == nil {
-		r.comments = map[string][]string{}
+
+func (r *reloadable) keepsItsPoller(t *testing.T, reload func()) {
+	t.Helper()
+	before, polled := githubSettings(t, r.Plane, false).Issues, -1
+	for count := polls(r.Plane); count != polled; count = polls(r.Plane) {
+		polled = count
+		time.Sleep(100 * time.Millisecond)
 	}
-	r.comments[issue] = append(r.comments[issue], body)
-	return nil
-}
-func (r *fakeTracker) Fail(context.Context, string, string, string) error { return nil }
-func (r *fakeTracker) Finish(context.Context, string, string) error       { return nil }
-func (r *fakeTracker) States(context.Context, []string) (map[string]tracker.IssueState, error) {
-	return map[string]tracker.IssueState{}, nil
+	reload()
+	time.Sleep(100 * time.Millisecond)
+	if after := githubSettings(t, r.Plane, false).Issues; !proto.Equal(after, before) || polls(r.Plane) != polled {
+		t.Fatalf("issues = %v after %d more polls, want %v and the poller that ran", after, polls(r.Plane)-polled, before)
+	}
 }
 
 func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
-	rf := newReloadFixture(t)
+	r := startReloadable(t, planetest.Options{})
+	const both = "github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n    - owner/beta\n"
+	r.configure(t, both, "github_issues:\n  poll_seconds: 30\n  max_jobs_per_hour: 8\n")
+	r.changes(t, "github_issues: enabled")
+	if issues := githubSettings(t, r.Plane, false).Issues; !issues.Enabled || issues.PollInterval.AsDuration() != 30*time.Second || issues.MaxJobsPerHour != 8 || !slices.Equal(issues.Repositories, []string{"owner/alpha", "owner/beta"}) {
+		t.Fatalf("issues = %v", issues)
+	}
+	pollsAgain(t, r.Plane, "owner/alpha", 0)
+	pollsAgain(t, r.Plane, "owner/beta", 0)
 
-	rf.writeConfig(t, `github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-    - owner/beta
-`, `github_issues:
-  poll_seconds: 30
-  max_jobs_per_hour: 8
-`)
-	status, res, errMsg := rf.postReload(t, rf.token)
-	if status != http.StatusOK {
-		t.Fatalf("enable reload failed: %d %q", status, errMsg)
+	alpha, beta := pollsOf(r.Plane, "owner/alpha"), pollsOf(r.Plane, "owner/beta")
+	r.configure(t, both, "github_issues:\n  label: bot-work\n  allowed_apps: [583231]\n  repositories: [owner/beta]\n  poll_seconds: 45\n  max_jobs_per_hour: 12\n")
+	r.changes(t, "github_issues: updated (label, allowed_apps, repositories, poll_seconds, max_jobs_per_hour)")
+	if issues := githubSettings(t, r.Plane, false).Issues; !issues.Enabled || issues.Label != "bot-work" || issues.PollInterval.AsDuration() != 45*time.Second || issues.MaxJobsPerHour != 12 || !slices.Equal(issues.Repositories, []string{"owner/beta"}) {
+		t.Fatalf("updated issues = %v", issues)
 	}
-	if !slices.Contains(res.Changed, "github_issues: enabled") {
-		t.Fatalf("changed = %v, want github_issues: enabled", res.Changed)
-	}
-	poller := rf.server.state().githubIssues
-	if poller == nil || poller.Interval != 30*time.Second || poller.MaxJobsPerHour != 8 || !slices.Equal(poller.Rules.Repositories, []string{"owner/alpha", "owner/beta"}) {
-		t.Fatalf("reloaded githubIssues poller = %+v", poller)
+	pollsAgain(t, r.Plane, "owner/beta", beta)
+	if again := pollsOf(r.Plane, "owner/alpha"); again != alpha {
+		t.Fatalf("owner/alpha was polled %d more times after it left the list", again-alpha)
 	}
 
-	rf.writeConfig(t, `github:
-  handle: jidoka-bot
-  repositories:
-    - owner/alpha
-    - owner/beta
-`, `github_issues:
-  label: bot-work
-  allowed_apps: [583231]
-  repositories: [owner/beta]
-  poll_seconds: 45
-  max_jobs_per_hour: 12
-`)
-	status, res, errMsg = rf.postReload(t, rf.token)
-	if status != http.StatusOK {
-		t.Fatalf("update reload failed: %d %q", status, errMsg)
-	}
-	if !slices.Contains(res.Changed, "github_issues: updated (label, allowed_apps, repositories, poll_seconds, max_jobs_per_hour)") {
-		t.Fatalf("changed = %v", res.Changed)
-	}
-	poller = rf.server.state().githubIssues
-	if poller == nil || poller.Interval != 45*time.Second || poller.MaxJobsPerHour != 12 || !slices.Equal(poller.Rules.Repositories, []string{"owner/beta"}) {
-		t.Fatalf("updated githubIssues poller = %+v", poller)
-	}
-
-	rf.writeConfig(t, `github_issues:
-  pipeline: missing-pipeline
-`)
-	status, _, errMsg = rf.postReload(t, rf.token)
-	if status != http.StatusBadRequest || !strings.Contains(errMsg, "missing-pipeline") {
-		t.Fatalf("invalid reload = %d %q", status, errMsg)
-	}
-	if got := rf.server.state().githubIssues; got != poller {
-		t.Fatal("failed reload altered active githubIssues poller")
-	}
-
-	rf.writeConfig(t)
-	status, res, errMsg = rf.postReload(t, rf.token)
-	if status != http.StatusOK {
-		t.Fatalf("disable reload failed: %d %q", status, errMsg)
-	}
-	if !slices.Contains(res.Changed, "github_issues: disabled") {
-		t.Fatalf("changed = %v, want github_issues: disabled", res.Changed)
-	}
-	if rf.server.state().githubIssues != nil {
-		t.Fatal("expected githubIssues poller to be nil after disable")
+	r.keepsItsPoller(t, func() {
+		r.files.write(t, "pipelines/extra.yaml", "description: One more.\nsteps:\n  - name: work\n    run: true\n")
+		r.changes(t, "pipeline added: extra")
+	})
+	r.keepsItsPoller(t, func() {
+		r.configure(t, "github_issues:\n  pipeline: missing-pipeline\n")
+		r.refuses(t, "missing-pipeline")
+	})
+	r.configure(t)
+	r.changes(t, "github_issues: disabled")
+	if issues := githubSettings(t, r.Plane, false).Issues; issues.Enabled {
+		t.Fatalf("issues after disable = %v", issues)
 	}
 }
 
-var requiredInputPipelines = map[string]map[string]*string{
-	"default":  {"notes": new("")},
-	"optional": {"notes": new(""), "region": new("us-east-1")},
-	"deploy":   {"environment": nil},
-	"multi":    {"target": nil, "environment": nil, "notes": new("")},
+func requiredInputPipelines() map[string]map[string]*string {
+	return map[string]map[string]*string{
+		"default":  {"notes": new("")},
+		"optional": {"notes": new(""), "region": new("us-east-1")},
+		"deploy":   {"environment": nil},
+		"multi":    {"target": nil, "environment": nil, "notes": new("")},
+	}
 }
 
 var requiredInputCases = []struct {
@@ -163,42 +106,37 @@ var requiredInputCases = []struct {
 }
 
 func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
-	intake := linearIntake(t, "owner/alpha")
-	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{}}
-	for name, inputs := range requiredInputPipelines {
+	var pipelines []factory.Pipeline
+	for name, inputs := range requiredInputPipelines() {
 		declared := map[string]factory.Input{}
 		for input, value := range inputs {
 			declared[input] = factory.Input{Default: value}
 		}
-		loaded.Pipelines[name] = factory.Pipeline{Name: name, Inputs: declared, Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}
+		pipelines = append(pipelines, factory.Pipeline{Name: name, Inputs: declared, Steps: []runnerv1.Step{{Name: "work", Run: "true"}}})
 	}
+	loaded := planetest.Pipelines(pipelines...)
+	p, stores := planetest.Start(t, planetest.Options{}), planetest.OpenStores(t)
 	for _, test := range requiredInputCases {
-		cfg := config.Config{
-			Server:       config.Server{Listen: "127.0.0.1:0", DefaultPipeline: test.defaultPipeline},
-			GitHub:       config.GitHub{Handle: "jidoka-bot", Repositories: []string{"owner/alpha"}},
-			GitHubIssues: &config.GitHubIssues{Token: "ghp_test", Pipeline: test.pipeline},
+		settings := func(settings *config.Config) {
+			watching(config.GitHubIssues{Token: "ghp_test", Pipeline: test.pipeline})(settings)
+			startsWith(test.defaultPipeline)(settings)
 		}
-		poller, pollerErr := githubIssuesPoller(cfg, loaded, nil, &access.Checker{}, intake, intake.Store, io.Discard)
-		srv, newErr := New(cfg, Stores{Workflows: workflowsPath(t), Jobs: intake.Store}, loaded, "v1", io.Discard)
-		if test.refused == "" {
-			starts := cmp.Or(test.pipeline, test.defaultPipeline)
-			if pollerErr != nil || poller.Rules.DefaultPipeline != starts || newErr != nil || srv.githubIssues.Rules.DefaultPipeline != starts {
-				t.Errorf("%s: poller = %+v, %v; New = %v", test.name, poller, pollerErr, newErr)
+		if test.refused != "" {
+			refusesToStart(t, stores, loaded, test.refused, settings)
+			if test.pipeline != "" {
+				refusesToStart(t, stores, loaded, "github_issues.pipeline", settings)
 			}
 			continue
 		}
-		if pollerErr == nil || !strings.Contains(pollerErr.Error(), "github_issues.pipeline") || !strings.Contains(pollerErr.Error(), test.refused) {
-			t.Errorf("%s: githubIssuesPoller = %v, want it to say %s", test.name, pollerErr, test.refused)
-		}
-		if newErr == nil || !strings.Contains(newErr.Error(), test.refused) || (test.pipeline != "" && !strings.Contains(newErr.Error(), "github_issues.pipeline")) {
-			t.Errorf("%s: New = %v, want it to say %s", test.name, newErr, test.refused)
+		if issues := githubSettings(t, p.Beside(t, planetest.Options{Factory: loaded, Config: settings}), false).Issues; !issues.Enabled || issues.Pipeline != cmp.Or(test.pipeline, test.defaultPipeline) {
+			t.Errorf("%s: issues = %v", test.name, issues)
 		}
 	}
 }
 
 func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
-	rf := newReloadFixture(t)
+	r := startReloadable(t, planetest.Options{})
 	writePipeline := func(name string, inputs map[string]*string) {
 		t.Helper()
 		pipeline := "description: " + name + ".\ninputs:\n"
@@ -208,155 +146,106 @@ func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 				pipeline += "    default: \"" + *value + "\"\n"
 			}
 		}
-		writeFile(t, filepath.Join(rf.factoryDir, "pipelines", name+".yaml"), pipeline+"steps:\n  - name: work\n    run: echo "+name+"\n")
+		r.files.write(t, "pipelines/"+name+".yaml", pipeline+"steps:\n  - name: work\n    run: echo "+name+"\n")
 	}
-	for name, inputs := range requiredInputPipelines {
+	for name, inputs := range requiredInputPipelines() {
 		writePipeline(name, inputs)
 	}
 
-	var on *sources.Poller
-	var loaded *factory.Factory
 	for _, test := range requiredInputCases {
-		rf.writeConfig(t, "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n  default_pipeline: "+test.defaultPipeline+"\n  run_timeout: 30m\n",
-			"github_issues:\n  pipeline: \""+test.pipeline+"\"\n")
-		status, _, message := rf.postReload(t, rf.token)
-		st := rf.server.state()
+		before := polls(r.Plane)
+		configure := func() {
+			r.configure(t, "server:\n  listen: 127.0.0.1:0\n  factory: factory\n  default_pipeline: "+test.defaultPipeline+"\n  run_timeout: 30m\n", "github_issues:\n  pipeline: \""+test.pipeline+"\"\n")
+		}
 		if test.refused == "" {
-			if status != http.StatusOK || st.githubIssues == nil || st.githubIssues.Rules.DefaultPipeline != cmp.Or(test.pipeline, test.defaultPipeline) {
-				t.Fatalf("%s: reload = %d %q, poller = %+v", test.name, status, message, st.githubIssues)
+			configure()
+			r.reload(t)
+			if issues := githubSettings(t, r.Plane, false).Issues; !issues.Enabled || issues.Pipeline != cmp.Or(test.pipeline, test.defaultPipeline) {
+				t.Fatalf("%s: issues = %v", test.name, issues)
 			}
-			on, loaded = st.githubIssues, st.factory
+			pollsAgain(t, r.Plane, "owner/alpha", before)
 			continue
 		}
-		if status != http.StatusBadRequest || !strings.Contains(message, test.refused) || (test.pipeline != "" && !strings.Contains(message, "github_issues.pipeline")) {
-			t.Fatalf("%s: reload = %d %q, want it to say %s", test.name, status, message, test.refused)
-		}
-		if st.githubIssues != on || st.factory != loaded {
-			t.Fatalf("%s: a refused reload changed the poller or the factory", test.name)
-		}
+		r.keepsItsPoller(t, func() {
+			configure()
+			r.refuses(t, test.refused)
+			if test.pipeline != "" {
+				r.refuses(t, "github_issues.pipeline")
+			}
+		})
 	}
 
-	rf.writeConfig(t, "github_issues: {}\n")
-	writePipeline("default", map[string]*string{"env": nil})
-	if status, _, message := rf.postReload(t, rf.token); status != http.StatusBadRequest || !strings.Contains(message, `"default" declares required inputs (env)`) {
-		t.Fatalf("a required input on the pipeline that is on = %d %q", status, message)
+	r.keepsItsPoller(t, func() {
+		r.configure(t, "github_issues: {}\n")
+		writePipeline("default", map[string]*string{"env": nil})
+		r.refuses(t, `"default" declares required inputs (env)`)
+	})
+	if pipeline := r.pipeline(t, "default"); len(pipeline.Inputs) != 1 || pipeline.Inputs[0].Name != "notes" {
+		t.Fatalf("a refused reload changed the factory: %v", pipeline)
 	}
-	if st := rf.server.state(); st.githubIssues != on || st.factory != loaded {
-		t.Fatal("a refused reload changed the poller or the factory")
+}
+
+func labelFor(github *fakegh.GitHub, number int, labels ...string) {
+	at := time.Now().UTC()
+	var on, events []map[string]any
+	for _, label := range labels {
+		on = append(on, map[string]any{"name": label})
+		events = append(events, map[string]any{"event": "labeled", "actor": map[string]any{"id": 1, "login": "boss"}, "label": map[string]any{"name": label}, "created_at": at})
 	}
-	if pipeline, ok := rf.server.state().factory.Pipeline("default"); !ok || len(pipeline.RequiredInputs()) != 0 {
-		t.Fatalf("the factory that is on changed: ok = %v, required = %v", ok, pipeline.RequiredInputs())
-	}
+	github.SetPage(fmt.Sprintf("timeline-%d", number), 1, events...)
+	github.SetPage("issues", 1, map[string]any{
+		"number": number, "state": "open", "title": "Build feature", "body": "Details", "user": map[string]any{"id": 1, "login": "boss"},
+		"html_url": fmt.Sprintf("https://github.com/owner/alpha/issues/%d", number), "labels": on, "updated_at": at,
+	})
 }
 
 func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
-	rf := newReloadFixture(t)
-
-	rf.writeConfig(t, `github_issues: {}
-`)
-	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
-		t.Fatalf("enable reload failed: %d %q", status, errMsg)
+	r := startReloadable(t, planetest.Options{Intervals: controlplane.Intervals{Sources: 20 * time.Millisecond}}, "github_issues: {}\n")
+	r.NewTeam(t)
+	refused := func(number int, why string) {
+		t.Helper()
+		var posted []fakegh.Post
+		for deadline := time.Now().Add(soon); ; time.Sleep(5 * time.Millisecond) {
+			posted = slices.DeleteFunc(r.GitHub.Posted(), func(post fakegh.Post) bool { return post.Number != number })
+			if len(posted) > 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("no comment on issue %d", number)
+			}
+		}
+		if len(posted) != 1 || !strings.Contains(posted[0].Body, why) {
+			t.Fatalf("comments on issue %d = %+v, want one that says %q", number, posted, why)
+		}
 	}
-	poller := rf.server.state().githubIssues
-	if poller == nil {
-		t.Fatal("expected active githubIssues poller")
-	}
-	if got := rf.server.engine.Trackers(); len(got) != 1 || got[0] != poller.Tracker {
-		t.Fatalf("the engine's trackers = %v, want the github issues tracker", got)
-	}
-
-	recorder := &fakeTracker{}
-	poller.Tracker = recorder
-	if err := poller.Poll(t.Context()); err != nil {
-		t.Fatalf("initial poll: %v", err)
-	}
-
-	if _, err := rf.server.identity.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "583231", Login: "octocat"}, "github-id:583231", ""); err != nil {
-		t.Fatal(err)
-	}
-
-	t1 := time.Now().UTC().Add(time.Minute)
-	recorder.assignments = []tracker.Assignment{{
-		Key:        "github:owner/alpha#1",
-		Issue:      "owner/alpha#1",
-		Identifier: "owner/alpha#1",
-		Title:      "Build feature",
-		URL:        "https://github.com/owner/alpha/issues/1",
-		Repo:       "owner/alpha",
-		Labels:     []tracker.Label{{Name: "jidoka", By: tracker.User{ID: "583231"}}, {Name: "pipeline:spec-and-build", By: tracker.User{ID: "583231"}}},
-		Actor:      tracker.User{ID: "583231"},
-		Text:       tracker.TextSame,
-		GivenAt:    t1,
-		UpdatedAt:  t1,
-	}}
-	if err := poller.Poll(t.Context()); err != nil {
-		t.Fatalf("poll before reload: %v", err)
-	}
-	listed, err := rf.server.store.ListJobs(t.Context(), jobstore.JobFilter{})
-	if err != nil || len(listed) != 0 {
-		t.Fatalf("jobs before reload = (%+v, %v), want 0", listed, err)
-	}
-	if comments := recorder.comments["owner/alpha#1"]; len(comments) != 1 || !strings.Contains(comments[0], `pipeline "spec-and-build" does not exist`) {
-		t.Fatalf("comments before reload = %q", comments)
+	jobs := func(count int) []*jidokav1.Job {
+		t.Helper()
+		found := listed(t, r.Plane, &jidokav1.ListJobsRequest{}).Jobs
+		for deadline := time.Now().Add(soon); len(found) < count && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			found = listed(t, r.Plane, &jidokav1.ListJobsRequest{}).Jobs
+		}
+		if len(found) != count {
+			t.Fatalf("jobs = %v, want %d", found, count)
+		}
+		return found
 	}
 
-	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "spec-and-build.yaml"), `description: Spec and build pipeline.
-steps:
-  - name: work
-    run: echo spec-and-build
-`)
-	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
-		t.Fatalf("factory reload failed: %d %q", status, errMsg)
-	}
-	if got := rf.server.state().githubIssues; got != poller {
-		t.Fatal("expected same poller instance when only factory pipelines changed")
+	pollsAgain(t, r.Plane, "owner/alpha", 0)
+	labelFor(r.GitHub, 1, "jidoka", "pipeline:spec-and-build")
+	refused(1, `pipeline "spec-and-build" does not exist`)
+	jobs(0)
+
+	r.files.write(t, "pipelines/spec-and-build.yaml", "description: Spec and build pipeline.\nsteps:\n  - name: work\n    run: echo spec-and-build\n")
+	r.changes(t, "pipeline added: spec-and-build")
+	labelFor(r.GitHub, 2, "jidoka", "pipeline:spec-and-build")
+	if started := jobs(1)[0]; started.Pipeline != "spec-and-build" || started.SourceUrl != "https://github.com/owner/alpha/issues/2" {
+		t.Fatalf("job = %v, want one of spec-and-build", started)
 	}
 
-	t2 := t1.Add(time.Minute)
-	recorder.assignments[0].UpdatedAt = t2
-	if err := poller.Poll(t.Context()); err != nil {
-		t.Fatalf("poll after adding pipeline: %v", err)
-	}
-	listed, err = rf.server.store.ListJobs(t.Context(), jobstore.JobFilter{})
-	if err != nil || len(listed) != 1 || listed[0].Agent != "spec-and-build" {
-		t.Fatalf("jobs after adding pipeline = (%+v, %v), want 1 with spec-and-build", listed, err)
-	}
-
-	writeFile(t, filepath.Join(rf.factoryDir, "pipelines", "spec-and-build.yaml"), `description: Spec and build requiring input.
-inputs:
-  environment:
-    description: Target environment
-steps:
-  - name: work
-    run: echo spec-and-build
-`)
-	if status, _, errMsg := rf.postReload(t, rf.token); status != http.StatusOK {
-		t.Fatalf("required-input reload failed: %d %q", status, errMsg)
-	}
-
-	t3 := t2.Add(time.Minute)
-	recorder.assignments = append(recorder.assignments, tracker.Assignment{
-		Key:        "github:owner/alpha#2",
-		Issue:      "owner/alpha#2",
-		Identifier: "owner/alpha#2",
-		Title:      "Second feature",
-		URL:        "https://github.com/owner/alpha/issues/2",
-		Repo:       "owner/alpha",
-		Labels:     []tracker.Label{{Name: "jidoka", By: tracker.User{ID: "583231"}}, {Name: "pipeline:spec-and-build", By: tracker.User{ID: "583231"}}},
-		Actor:      tracker.User{ID: "583231"},
-		Text:       tracker.TextSame,
-		GivenAt:    t3,
-		UpdatedAt:  t3,
-	})
-	if err := poller.Poll(t.Context()); err != nil {
-		t.Fatalf("poll after requiring input: %v", err)
-	}
-	listed, err = rf.server.store.ListJobs(t.Context(), jobstore.JobFilter{})
-	if err != nil || len(listed) != 1 {
-		t.Fatalf("jobs after requiring input = (%+v, %v), want still 1", listed, err)
-	}
-	if comments := recorder.comments["owner/alpha#2"]; len(comments) != 1 || !strings.Contains(comments[0], `required inputs (environment)`) {
-		t.Fatalf("comments after requiring input = %q", comments)
-	}
+	r.files.write(t, "pipelines/spec-and-build.yaml", "description: Spec and build requiring input.\ninputs:\n  environment:\n    description: Target environment\nsteps:\n  - name: work\n    run: echo spec-and-build\n")
+	r.changes(t, "pipeline updated: spec-and-build")
+	labelFor(r.GitHub, 3, "jidoka", "pipeline:spec-and-build")
+	refused(3, "required inputs (environment)")
+	jobs(1)
 }
