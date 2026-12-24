@@ -16,34 +16,25 @@ import (
 )
 
 func TestTheProcessTableMatchesPs(t *testing.T) {
-	raw, err := exec.Command("ps", "-axo", "pid=,ppid=,pgid=").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
+	before := psTable(t)
 	table, err := processTable()
 	if err != nil {
 		t.Fatal(err)
 	}
+	after := psTable(t)
 	read := map[int]processEntry{}
 	for _, entry := range table {
 		read[entry.pid] = entry
 	}
 	compared := 0
-	for line := range strings.Lines(string(raw)) {
-		fields := strings.Fields(line)
-		if len(fields) != 3 {
-			continue
-		}
-		pid, _ := strconv.Atoi(fields[0])
-		parent, _ := strconv.Atoi(fields[1])
-		group, _ := strconv.Atoi(fields[2])
+	for pid, want := range before {
 		entry, ok := read[pid]
-		if !ok {
-			continue // The process started after the table was read, or ended before.
+		if !ok || after[pid] != want {
+			continue // The process ended, or changed its parent or group, between the reads.
 		}
 		compared++
-		if entry.parent != parent || entry.group != group {
-			t.Errorf("process %d: table has parent %d and group %d, ps has %d and %d", pid, entry.parent, entry.group, parent, group)
+		if entry != want {
+			t.Errorf("process %d: table has parent %d and group %d, ps has %d and %d", pid, entry.parent, entry.group, want.parent, want.group)
 		}
 	}
 	self, ok := read[os.Getpid()]
@@ -53,6 +44,26 @@ func TestTheProcessTableMatchesPs(t *testing.T) {
 	if compared < len(table)/2 {
 		t.Fatalf("ps and the table share %d of %d processes", compared, len(table))
 	}
+}
+
+func psTable(t *testing.T) map[int]processEntry {
+	t.Helper()
+	raw, err := exec.Command("ps", "-axo", "pid=,ppid=,pgid=").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := map[int]processEntry{}
+	for line := range strings.Lines(string(raw)) {
+		fields := strings.Fields(line)
+		if len(fields) != 3 {
+			continue
+		}
+		pid, _ := strconv.Atoi(fields[0])
+		parent, _ := strconv.Atoi(fields[1])
+		group, _ := strconv.Atoi(fields[2])
+		table[pid] = processEntry{pid, parent, group}
+	}
+	return table
 }
 
 func TestCleanupSurvivesSIGTERMToTheRunnersGroup(t *testing.T) {
