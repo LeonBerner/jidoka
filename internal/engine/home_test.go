@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -17,7 +18,7 @@ import (
 
 var homeCommit, laterHome = strings.Repeat("a", 40), strings.Repeat("b", 40)
 
-func withHome(e *Engine) *forgetest.Forge {
+func withHome(e *engine.Engine) *forgetest.Forge {
 	fake := fakeForge(e)
 	onMain(fake, "owner/home", homeCommit, nil)
 	fake.StepTokenFunc = func(_ context.Context, repo forge.RepoRef, scope forge.TokenScope) (string, error) {
@@ -35,7 +36,7 @@ func withHome(e *Engine) *forgetest.Forge {
 	return fake
 }
 
-func homeOfRun(t *testing.T, e *Engine, runID string) runstore.Home {
+func homeOfRun(t *testing.T, e *engine.Engine, runID string) runstore.Home {
 	t.Helper()
 	run, err := e.Runs.Get(t.Context(), runID)
 	if err != nil {

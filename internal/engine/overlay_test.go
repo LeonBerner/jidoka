@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"strings"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -22,7 +23,7 @@ func overlaid(projectRules string) map[string]string {
 	return files
 }
 
-func assignEach(t *testing.T, e *Engine, count int) map[string]*runnerv1.RunRequest {
+func assignEach(t *testing.T, e *engine.Engine, count int) map[string]*runnerv1.RunRequest {
 	t.Helper()
 	requests := map[string]*runnerv1.RunRequest{}
 	for range count {

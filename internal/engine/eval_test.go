@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -34,7 +35,7 @@ steps:
 
 var evalBase = strings.Repeat("d", 40)
 
-func newEvalJob(t *testing.T, e *Engine, snapshot jobstore.Snapshot) jobstore.Job {
+func newEvalJob(t *testing.T, e *engine.Engine, snapshot jobstore.Snapshot) jobstore.Job {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{
 		Source:    jobstore.OriginEval,
@@ -72,7 +73,7 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	}
 }
 
-func evalJobWithPR(t *testing.T, e *Engine) (jobstore.Job, *forgetest.Pull) {
+func evalJobWithPR(t *testing.T, e *engine.Engine) (jobstore.Job, *forgetest.Pull) {
 	t.Helper()
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
 	if err != nil {
@@ -214,7 +215,7 @@ func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	gate := assignRun(t, e)
 	invalid := succeed(runnerv1.OutcomeNoChange, "Judged.")
 	invalid.Holdout = &runnerv1.Holdout{PullRequest: 7, Files: []string{"calc_test.go"}, Command: []string{"go", "test"}, ExitCode: 1, Passed: true}
-	if err := e.Complete(t.Context(), gate.RunID, invalid); !errors.Is(err, ErrInvalidCompletion) {
+	if err := e.Complete(t.Context(), gate.RunID, invalid); !errors.Is(err, engine.ErrInvalidCompletion) {
 		t.Fatalf("a holdout that passed with exit code 1: err = %v, want ErrInvalidCompletion", err)
 	}
 	judged := succeed(runnerv1.OutcomeNoChange, "Judged.")
@@ -269,7 +270,7 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
-	e := New(Options{Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})
+	e := engine.New(engine.Options{Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
 	if err != nil {
 		t.Fatal(err)

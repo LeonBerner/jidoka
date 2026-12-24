@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -17,7 +18,7 @@ import (
 // orderSetup is an API job with its pull request open, and a storefront job
 // that it started, handed over to merge once its checks pass.
 type orderSetup struct {
-	e        *Engine
+	e        *engine.Engine
 	pull     *forgetest.Pull
 	parent   jobstore.Job
 	child    jobstore.Job
@@ -178,7 +179,7 @@ func TestAWaitForAnotherJobsMergeOutlivesARestart(t *testing.T) {
 	s := newOrderSetup(t, "on_pr")
 	s.waits(t)
 
-	restarted := New(s.e.Options)
+	restarted := engine.New(s.e.Options)
 	restarted.JobChanged = s.e.JobChanged
 	s.e = restarted
 	looks := s.pull.Looks

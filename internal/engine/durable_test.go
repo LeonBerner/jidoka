@@ -1,21 +1,16 @@
-package engine
+package engine_test
 
 import (
 	"context"
 	"crypto/rand"
-	"maps"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/dbos-inc/dbos-transact-golang/dbos"
-
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -28,46 +23,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-type durableDatabase struct {
-	path, schema string
-}
-
-func newDurableDatabase(t *testing.T) durableDatabase {
-	t.Helper()
-	pgURL := os.Getenv(databasetest.Env)
-	if pgURL == "" {
-		path := databasetest.SQLitePath(t)
-		durableTemplate.Copy(t, path)
-		return durableDatabase{path: path}
-	}
-	found := durableDatabase{path: databasetest.PostgresDSN(t, pgURL), schema: "dbos_" + strings.ToLower(rand.Text()[:12])}
-	db, err := database.Open(found.path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_, _ = db.Pool().ExecContext(ctx, "DROP SCHEMA IF EXISTS "+found.schema+" CASCADE")
-		_ = db.Close()
-	})
-	return found
-}
-
-var durableTemplate = databasetest.NewTemplate(func(path string) error {
-	db, err := database.Open(path)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	durable, err := NewDurable(New(Options{}), path)
-	if err != nil {
-		return err
-	}
-	return durable.Close()
-})
-
-func (d durableDatabase) engine(t *testing.T) *Engine {
+func (d durableDatabase) engine(t *testing.T) *engine.Engine {
 	t.Helper()
 	db, err := database.Open(d.path)
 	if err != nil {
@@ -76,7 +32,7 @@ func (d durableDatabase) engine(t *testing.T) *Engine {
 	t.Cleanup(func() { _ = db.Close() })
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
-	return New(Options{
+	return engine.New(engine.Options{
 		Store:     store,
 		Runs:      runStore,
 		Snapshots: factory.NewStore(db, store),
@@ -98,16 +54,6 @@ func (d durableDatabase) engine(t *testing.T) *Engine {
 	})
 }
 
-func (d durableDatabase) durable(t *testing.T, e *Engine) *Durable {
-	t.Helper()
-	durable, err := newDurable(e, d.path, d.schema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = durable.Close() })
-	return durable
-}
-
 func gatedPipeline(name string, timeout time.Duration) factory.Pipeline {
 	return factory.Pipeline{Name: name, Steps: []runnerv1.Step{
 		{Name: "checkout", Run: "gh repo clone"},
@@ -116,7 +62,7 @@ func gatedPipeline(name string, timeout time.Duration) factory.Pipeline {
 	}}
 }
 
-func lead(t *testing.T, d *Durable) (stop func()) {
+func lead(t *testing.T, d *engine.Durable) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -126,7 +72,7 @@ func lead(t *testing.T, d *Durable) (stop func()) {
 	return stop
 }
 
-func startDurableJob(t *testing.T, d *Durable, pipeline string) jobstore.Job {
+func startDurableJob(t *testing.T, d *engine.Durable, pipeline string) jobstore.Job {
 	t.Helper()
 	job, created, err := d.Start(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:" + rand.Text()})
 	if err != nil || !created {
@@ -146,7 +92,7 @@ func within(t *testing.T, what string, condition func() bool) {
 	}
 }
 
-func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
+func claim(t *testing.T, e *engine.Engine) *runnerv1.RunRequest {
 	t.Helper()
 	var request *runnerv1.RunRequest
 	within(t, "a queued run", func() bool {
@@ -156,7 +102,7 @@ func claim(t *testing.T, e *Engine) *runnerv1.RunRequest {
 	return request
 }
 
-func handsOver(t *testing.T, e *Engine, completion runnerv1.Completion) {
+func handsOver(t *testing.T, e *engine.Engine, completion runnerv1.Completion) {
 	t.Helper()
 	complete(t, e, claim(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 	gate := claim(t, e)
@@ -166,7 +112,7 @@ func handsOver(t *testing.T, e *Engine, completion runnerv1.Completion) {
 	complete(t, e, gate.RunID, completion)
 }
 
-func pauseAtTheGate(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
+func pauseAtTheGate(t *testing.T, e *engine.Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	checkpoint := &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc123", BaseRef: "origin/main"}
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Waiting), GateStep: "approve", Checkpoint: checkpoint})
@@ -175,7 +121,7 @@ func pauseAtTheGate(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
 	}
 }
 
-func reaches(t *testing.T, e *Engine, jobID string, want jobs.State) jobstore.Job {
+func reaches(t *testing.T, e *engine.Engine, jobID string, want jobs.State) jobstore.Job {
 	t.Helper()
 	var job jobstore.Job
 	within(t, "job "+string(want), func() bool {
@@ -185,68 +131,7 @@ func reaches(t *testing.T, e *Engine, jobID string, want jobs.State) jobstore.Jo
 	return job
 }
 
-func waitsAtTheGate(t *testing.T, d *Durable, jobID string) {
-	t.Helper()
-	within(t, "the job's workflow to wait at the gate", func() bool {
-		workflows := workflowsOf(t, d, jobID)
-		if len(workflows) != 1 {
-			return false
-		}
-		recorded, err := dbos.GetWorkflowSteps(d.client, workflows[0].ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		advanced := 0
-		for _, step := range recorded {
-			if step.StepName == "advance" {
-				advanced++
-			}
-		}
-		return advanced >= 2 && recorded[len(recorded)-1].StepName == "DBOS.sleep"
-	})
-}
-
-func workflowsOf(t *testing.T, d *Durable, jobID string) []dbos.WorkflowStatus {
-	t.Helper()
-	listed, err := dbos.ListWorkflows(d.client, dbos.WithFilterWorkflowIDPrefix(jobID+"-"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return listed
-}
-
-func ends(t *testing.T, d *Durable, jobID string) {
-	t.Helper()
-	within(t, "the job's workflow to end", func() bool {
-		for _, workflow := range workflowsOf(t, d, jobID) {
-			if workflow.Status != dbos.WorkflowStatusSuccess {
-				return false
-			}
-		}
-		return true
-	})
-}
-
-func oneWorkflowDidTheWork(t *testing.T, d *Durable, jobID string) {
-	t.Helper()
-	workflows := workflowsOf(t, d, jobID)
-	if len(workflows) == 0 {
-		t.Fatal("the job had no workflow")
-	}
-	for i, late := range workflows[1:] {
-		steps, err := dbos.GetWorkflowSteps(d.client, late.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		before := workflows[i]
-		overlaps := !late.StartedAt.IsZero() && (before.CompletedAt.IsZero() || late.StartedAt.Before(before.CompletedAt))
-		if overlaps || len(steps) > 1 {
-			t.Fatalf("workflow %s took %d steps from %s, and the one before it ended at %s; want one workflow at a time, and only a look at the ended job", late.ID, len(steps), late.StartedAt, before.CompletedAt)
-		}
-	}
-}
-
-func eventsOf(t *testing.T, e *Engine, jobID string) map[eventsv1.Type]int {
+func eventsOf(t *testing.T, e *engine.Engine, jobID string) map[eventsv1.Type]int {
 	t.Helper()
 	records, err := e.Store.Events(t.Context(), jobID)
 	if err != nil {
@@ -367,21 +252,6 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	oneWorkflowDidTheWork(t, d, job.ID)
 }
 
-func waitsForARunner(t *testing.T, d *Durable, jobID string) {
-	t.Helper()
-	within(t, "the job's workflow to wait for a runner", func() bool {
-		workflows := workflowsOf(t, d, jobID)
-		if len(workflows) != 1 {
-			return false
-		}
-		recorded, err := dbos.GetWorkflowSteps(d.client, workflows[0].ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return len(recorded) > 0 && recorded[len(recorded)-1].StepName == "DBOS.sleep"
-	})
-}
-
 func TestADurableJobWaitsForItsChecksAndMerges(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
@@ -426,30 +296,6 @@ func TestCancellingADurableJobStopsItsRunAndEndsItsWorkflow(t *testing.T) {
 	ends(t, d, job.ID)
 }
 
-func TestAWakeAfterADurableJobEndedChangesNothing(t *testing.T) {
-	db := newDurableDatabase(t)
-	e := db.engine(t)
-	d := db.durable(t, e)
-	lead(t, d)
-	job := startDurableJob(t, d, "default")
-	claim(t, e)
-	if _, err := d.Cancel(t.Context(), job.ID, "alice"); err != nil {
-		t.Fatal(err)
-	}
-	ends(t, d, job.ID)
-	before := eventsOf(t, e, job.ID)
-
-	d.wake(job.ID)
-	ends(t, d, job.ID)
-	if workflows := workflowsOf(t, d, job.ID); len(workflows) < 2 {
-		t.Fatalf("the late wake started no workflow: %+v", workflows)
-	}
-	oneWorkflowDidTheWork(t, d, job.ID)
-	if after := eventsOf(t, e, job.ID); !maps.Equal(before, after) {
-		t.Fatalf("events before the wake = %v, after = %v", before, after)
-	}
-}
-
 func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
@@ -467,50 +313,6 @@ func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	}
 }
 
-func TestADurableJobMovesWhenItsWakeCameAsItsWorkflowEnded(t *testing.T) {
-	db := newDurableDatabase(t)
-	e := db.engine(t)
-	e.PRInterval = time.Hour
-	d := db.durable(t, e)
-	lead(t, d)
-	job := startDurableJob(t, d, "default")
-	complete(t, e, claim(t, e).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
-	ends(t, d, job.ID)
-
-	if _, err := e.Signal(t.Context(), job.ID, orchestrator.Rerun{By: "alice"}); err != nil {
-		t.Fatal(err)
-	}
-	d.ending <- ending{jobID: job.ID, workflowID: workflowsOf(t, d, job.ID)[0].ID}
-	if again := claim(t, e); again.JobID != job.ID {
-		t.Fatalf("run = %+v, want the rerun of %s", again, job.ID)
-	}
-}
-
-func TestAnEndedWorkflowThatStaysPendingDoesNotHoldTheOtherJobs(t *testing.T) {
-	db := newDurableDatabase(t)
-	e := db.engine(t)
-	e.PRInterval = time.Hour
-	d := db.durable(t, e)
-	lead(t, d)
-	job := startDurableJob(t, d, "default")
-	complete(t, e, claim(t, e).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
-	ends(t, d, job.ID)
-	stuck := startDurableJob(t, d, "default")
-	claim(t, e)
-	if status := workflowsOf(t, d, stuck.ID)[0].Status; status != dbos.WorkflowStatusPending {
-		t.Fatalf("workflow = %s, want it pending", status)
-	}
-
-	if _, err := e.Signal(t.Context(), job.ID, orchestrator.Rerun{By: "alice"}); err != nil {
-		t.Fatal(err)
-	}
-	d.ending <- ending{jobID: stuck.ID, workflowID: workflowsOf(t, d, stuck.ID)[0].ID}
-	d.ending <- ending{jobID: job.ID, workflowID: workflowsOf(t, d, job.ID)[0].ID}
-	if again := claim(t, e); again.JobID != job.ID {
-		t.Fatalf("run = %+v, want the rerun of %s", again, job.ID)
-	}
-}
-
 func TestADurableLeaderAdoptsAJobMadeWhileItWasDown(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
@@ -520,12 +322,10 @@ func TestADurableLeaderAdoptsAJobMadeWhileItWasDown(t *testing.T) {
 	if run := claim(t, e); run.JobID != job.ID {
 		t.Fatalf("run = %+v", run)
 	}
-	if workflows := workflowsOf(t, d, job.ID); len(workflows) != 1 {
-		t.Fatalf("the job had %d workflows, want 1", len(workflows))
-	}
+	hadOneWorkflow(t, d, job.ID)
 }
 
-func TestANewLeaderRecoversTheWorkflowsOfTheLast(t *testing.T) {
+func TestANewLeaderGoesOnWithTheJobsOfTheLast(t *testing.T) {
 	db := newDurableDatabase(t)
 	first := db.engine(t)
 	firstLeader := db.durable(t, first)
@@ -533,7 +333,6 @@ func TestANewLeaderRecoversTheWorkflowsOfTheLast(t *testing.T) {
 	job := startDurableJob(t, firstLeader, "gated")
 	pauseAtTheGate(t, first, claim(t, first))
 	waitsAtTheGate(t, firstLeader, job.ID)
-	before := workflowsOf(t, firstLeader, job.ID)[0].ID
 	stop()
 
 	second := db.engine(t)
@@ -545,9 +344,7 @@ func TestANewLeaderRecoversTheWorkflowsOfTheLast(t *testing.T) {
 	if resumed := claim(t, second); resumed.JobID != job.ID || resumed.ResumeFromStep != "work" {
 		t.Fatalf("resumed run = %+v", resumed)
 	}
-	if after := workflowsOf(t, secondLeader, job.ID); len(after) != 1 || after[0].ID != before || after[0].ExecutorID != durableExecutor {
-		t.Fatalf("workflow before = %s, after = %+v; want the same one", before, after)
-	}
+	hadOneWorkflow(t, secondLeader, job.ID)
 }
 
 func TestADurableJobRetriesAFailedRunAfterItsBackoff(t *testing.T) {
@@ -587,48 +384,4 @@ func TestADurableJobStopsWhenItsRunnerIsLostOnceTooOften(t *testing.T) {
 		t.Fatalf("message = %q", message)
 	}
 	ends(t, d, job.ID)
-}
-
-func TestBackoffDoublesEachFailureUpToTheMost(t *testing.T) {
-	for _, test := range []struct {
-		wait     time.Duration
-		failures int
-		want     time.Duration
-	}{
-		{LeaseDuration, 0, LeaseDuration},
-		{time.Second, 1, 2 * time.Second},
-		{time.Second, 3, 8 * time.Second},
-		{time.Minute, 4, maxPRBackoff},
-		{time.Minute, 400, maxPRBackoff},
-	} {
-		if got := backoff(test.wait, test.failures); got != test.want {
-			t.Errorf("backoff(%s, %d) = %s, want %s", test.wait, test.failures, got, test.want)
-		}
-	}
-}
-
-func TestAJobAwaitsWhatItsStateWaitsFor(t *testing.T) {
-	for _, test := range []struct {
-		state    jobs.State
-		pr       int
-		prState  jobs.PRState
-		awaiting awaited
-	}{
-		{jobs.Working, 0, "", awaitRun},
-		{jobs.Working, 7, jobs.PROpen, awaitRun},
-		{jobs.Waiting, 0, "", awaitPerson},
-		{jobs.PRReady, 7, jobs.PROpen, awaitPR},
-		{jobs.PRReady, 7, "", awaitPR},
-		{jobs.Failed, 7, jobs.PROpen, awaitPR},
-		{jobs.Cancelled, 7, jobs.PROpen, awaitPR},
-		{jobs.Failed, 0, "", awaitNothing},
-		{jobs.Cancelled, 7, jobs.PRClosed, awaitNothing},
-		{jobs.Done, 7, jobs.PRMerged, awaitNothing},
-		{jobs.Done, 0, "", awaitNothing},
-	} {
-		job := jobstore.Job{Job: jobs.Job{State: test.state, PRNumber: test.pr, PRState: test.prState}}
-		if got := awaiting(job); got != test.awaiting {
-			t.Errorf("%s with pull request %d %q awaits %d, want %d", test.state, test.pr, test.prState, got, test.awaiting)
-		}
-	}
 }

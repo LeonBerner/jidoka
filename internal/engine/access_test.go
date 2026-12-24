@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -57,7 +58,7 @@ var (
 
 var alice = jobs.ActsForUser("u-alice")
 
-func guarded(t *testing.T, e *Engine) (*fakeAccess, jobstore.Job) {
+func guarded(t *testing.T, e *engine.Engine) (*fakeAccess, jobstore.Job) {
 	t.Helper()
 	may := &fakeAccess{}
 	e.Access = may
@@ -129,7 +130,7 @@ func TestARunTokenIsRefusedForWhoMayNoLongerWrite(t *testing.T) {
 	e := newEngine(t)
 	may, _ := guarded(t, e)
 	run := assignRun(t, e)
-	if _, err := e.RunToken(t.Context(), run.RunID); !errors.Is(err, ErrNoGitHubApp) {
+	if _, err := e.RunToken(t.Context(), run.RunID); !errors.Is(err, engine.ErrNoGitHubApp) {
 		t.Fatalf("err = %v, want no GitHub App", err)
 	}
 	may.answer = mayNotWrite
@@ -249,13 +250,13 @@ func TestAGateIsNotApprovedForAHeadNobodyCanRead(t *testing.T) {
 		return "", nil, forge.Classify(forge.Transient, errors.New("HTTP 502"))
 	}
 	_, err := e.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "bob", NextStep: "implement"})
-	var unread *BranchUnreadError
+	var unread *engine.BranchUnreadError
 	if !errors.As(err, &unread) || state(t, e, job.ID) != jobs.Waiting {
 		t.Fatalf("err = %v, job %s, want it still waiting", err, state(t, e, job.ID))
 	}
 }
 
-func waitingForApproval(t *testing.T) (*Engine, jobstore.Job) {
+func waitingForApproval(t *testing.T) (*engine.Engine, jobstore.Job) {
 	t.Helper()
 	e := newEngine(t)
 	withPR(e)
@@ -297,7 +298,7 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 			e.Store.SetClock(e.Clock)
 			may, job := guarded(t, e)
 			attempts := 0
-			e.Trigger = func(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
+			e.Trigger = func(ctx context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
 				attempts++
 				return e.Start(ctx, jobstore.NewJob{
 					Source: jobstore.OriginTrigger, Origin: jobstore.OriginTrigger, Repo: request.Repo, Title: "Child", Body: "B", Agent: "default",

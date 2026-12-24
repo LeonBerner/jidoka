@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -39,7 +40,7 @@ func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 		t.Fatalf("posts = %d, want 1 while the claim of the dead worker holds", posts)
 	}
 
-	now = now.Add(deliveryHold + time.Second)
+	now = now.Add(claimHeld + time.Second)
 	deliver(t, e)
 	now = now.Add(time.Hour)
 	deliver(t, e)
@@ -53,7 +54,7 @@ func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 
 func TestTwoWorkersPostAMessageOnce(t *testing.T) {
 	first := newEngine(t)
-	second := New(Options{Store: first.Store, Runs: first.Runs, Snapshots: first.Snapshots, Factory: first.Factory, Forges: first.Forges, RunTimeout: time.Hour, Handle: "jidoka-bot"})
+	second := engine.New(engine.Options{Store: first.Store, Runs: first.Runs, Snapshots: first.Snapshots, Factory: first.Factory, Forges: first.Forges, RunTimeout: time.Hour, Handle: "jidoka-bot"})
 	job := newIssueJob(t, first)
 	var mu sync.Mutex
 	posts := 0
@@ -65,7 +66,7 @@ func TestTwoWorkersPostAMessageOnce(t *testing.T) {
 	}
 	second.Forges = first.Forges
 	var wg sync.WaitGroup
-	for _, worker := range []*Engine{first, second, first, second} {
+	for _, worker := range []*engine.Engine{first, second, first, second} {
 		wg.Go(func() {
 			if err := worker.Deliver(t.Context()); err != nil {
 				t.Error(err)
@@ -101,7 +102,7 @@ func TestACrashAfterPostingTheWebhookPostsItTwiceWithOneKey(t *testing.T) {
 		t.Fatalf("row = %+v, want it still owed", row)
 	}
 
-	now = now.Add(deliveryHold + time.Second)
+	now = now.Add(claimHeld + time.Second)
 	deliver(t, e)
 	now = now.Add(time.Hour)
 	deliver(t, e)

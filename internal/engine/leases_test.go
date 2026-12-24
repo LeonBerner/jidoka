@@ -1,24 +1,24 @@
-package engine
+package engine_test
 
 import (
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now()
-	e.Clock = func() time.Time { return now.Add(-LeaseDuration - time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-engine.LeaseDuration - time.Minute) }
 	job := newJob(t, e, jobstore.NewJob{})
 	lost := assignRun(t, e)
 	e.Clock = time.Now
@@ -47,7 +47,7 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 	e := newEngine(t)
 	newJob(t, e, jobstore.NewJob{})
 	now := time.Now()
-	e.Clock = func() time.Time { return now.Add(-LeaseDuration + time.Minute) }
+	e.Clock = func() time.Time { return now.Add(-engine.LeaseDuration + time.Minute) }
 	request := assignRun(t, e)
 	e.Clock = time.Now
 	if _, err := e.Heartbeat(t.Context(), request.RunID); err != nil {
@@ -69,8 +69,8 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	pipelines := map[string]factory.Pipeline{"default": testPipeline()}
-	options := Options{Store: store, Runs: runStore, Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"}
-	first := New(options)
+	options := engine.Options{Store: store, Runs: runStore, Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"}
+	first := engine.New(options)
 	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	reopened := jobstore.New(reopenedDB, reopenedRuns)
 	defer reopenedDB.Close()
 	options.Store, options.Runs = reopened, reopenedRuns
-	second := New(options)
+	second := engine.New(options)
 	expireLeases(t, second)
 	if _, err = second.Heartbeat(t.Context(), request.RunID); err != nil {
 		t.Fatalf("lease lost in restart: %v", err)

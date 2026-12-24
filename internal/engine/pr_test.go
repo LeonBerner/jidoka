@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -6,24 +6,24 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
-func newIssueJob(t *testing.T, e *Engine) jobstore.Job {
+func newIssueJob(t *testing.T, e *engine.Engine) jobstore.Job {
 	t.Helper()
 	return newJob(t, e, jobstore.NewJob{Source: "github", IssueNumber: 3, SourceKey: "github:comment:1"})
 }
 
-func withPR(e *Engine) {
+func withPR(e *engine.Engine) {
 	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		return &forge.PR{Number: 42}, nil
 	}
 }
 
-func prReady(t *testing.T, e *Engine, job jobstore.Job) {
+func prReady(t *testing.T, e *engine.Engine, job jobstore.Job) {
 	t.Helper()
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("pr_ready", "Opened"))
@@ -32,7 +32,7 @@ func prReady(t *testing.T, e *Engine, job jobstore.Job) {
 	}
 }
 
-func messages(t *testing.T, e *Engine, id string) []string {
+func messages(t *testing.T, e *engine.Engine, id string) []string {
 	t.Helper()
 	entries, err := e.Store.Entries(t.Context(), id)
 	if err != nil {
@@ -90,9 +90,9 @@ func TestAReplyDuringARunStartsTheNextRunOnceItEnds(t *testing.T) {
 }
 
 func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
-	for name, setup := range map[string]func(*testing.T, *Engine, jobstore.Job) string{
-		"working": func(t *testing.T, e *Engine, _ jobstore.Job) string { return assignRun(t, e).RunID },
-		"pr ready": func(t *testing.T, e *Engine, job jobstore.Job) string {
+	for name, setup := range map[string]func(*testing.T, *engine.Engine, jobstore.Job) string{
+		"working": func(t *testing.T, e *engine.Engine, _ jobstore.Job) string { return assignRun(t, e).RunID },
+		"pr ready": func(t *testing.T, e *engine.Engine, job jobstore.Job) string {
 			prReady(t, e, job)
 			return ""
 		},

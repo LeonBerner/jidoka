@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -6,12 +6,13 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func capAt(e *Engine, limit int) {
+func capAt(e *engine.Engine, limit int) {
 	e.ProjectCaps = func(context.Context) (jobstore.ProjectCaps, error) {
 		return jobstore.ProjectCaps{"owner/repo": limit}, nil
 	}

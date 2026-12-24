@@ -1,9 +1,15 @@
 package engine
 
-import "time"
+import "github.com/dbos-inc/dbos-transact-golang/dbos"
 
-func (e *Engine) SetClock(now func() time.Time) { e.Clock = now }
+// The tests of DBOS itself need what is here. It goes when DBOS goes.
 
-var AdvanceJobs = advance
+var NewDurableIn = newDurable
 
-var CompleteRun = complete
+func (d *Durable) Client() dbos.Context { return d.client }
+
+func (d *Durable) WorkflowEnded(jobID, workflowID string) {
+	d.ending <- ending{jobID: jobID, workflowID: workflowID}
+}
+
+func (d *Durable) WakeJob(jobID string) { d.wake(jobID) }

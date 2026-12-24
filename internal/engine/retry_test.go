@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"strings"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -14,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-func later(e *Engine, d time.Duration) {
+func later(e *engine.Engine, d time.Duration) {
 	at := e.Clock().Add(d)
 	e.Clock = func() time.Time { return at }
 }
@@ -29,17 +30,17 @@ func every(retries int, backoff time.Duration) factory.RetryPolicy {
 	return factory.RetryPolicy{Retries: &retries, Backoff: &backoff}
 }
 
-func failRun(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
+func failRun(t *testing.T, e *engine.Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1"})
 }
 
-func loseRunner(t *testing.T, e *Engine, run *runnerv1.RunRequest) {
+func loseRunner(t *testing.T, e *engine.Engine, run *runnerv1.RunRequest) {
 	t.Helper()
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 }
 
-func noRunQueued(t *testing.T, e *Engine, why string) {
+func noRunQueued(t *testing.T, e *engine.Engine, why string) {
 	t.Helper()
 	queueRuns(t, e)
 	if run, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || run != nil {

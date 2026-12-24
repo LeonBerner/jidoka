@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -76,25 +77,25 @@ func summary(calls []call) []string {
 	return lines
 }
 
-func withTrackers(e *Engine, trackers ...tracker.Tracker) {
+func withTrackers(e *engine.Engine, trackers ...tracker.Tracker) {
 	e.Trackers = func() []tracker.Tracker { return trackers }
 	e.PublicURL = "https://jidoka.example.com"
 }
 
-func trackerJob(t *testing.T, e *Engine, source, issue string) jobstore.Job {
+func trackerJob(t *testing.T, e *engine.Engine, source, issue string) jobstore.Job {
 	t.Helper()
 	job := newJob(t, e, jobstore.NewJob{Source: source, Origin: source, SourceKey: source + ":" + issue})
 	return job
 }
 
-func apply(t *testing.T, e *Engine, job jobstore.Job, event jobs.Event) {
+func apply(t *testing.T, e *engine.Engine, job jobstore.Job, event jobs.Event) {
 	t.Helper()
 	if _, _, err := e.Store.Apply(t.Context(), job.ID, event); err != nil {
 		t.Fatalf("%s: %v", event, err)
 	}
 }
 
-func trackerRows(t *testing.T, e *Engine, jobID string) []jobstore.Delivery {
+func trackerRows(t *testing.T, e *engine.Engine, jobID string) []jobstore.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
@@ -163,7 +164,7 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	}
 }
 
-func reloaded(t *testing.T, e *Engine, job jobstore.Job) jobstore.Job {
+func reloaded(t *testing.T, e *engine.Engine, job jobstore.Job) jobstore.Job {
 	t.Helper()
 	got, err := e.Store.Job(t.Context(), job.ID)
 	if err != nil {
@@ -229,7 +230,7 @@ func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 	}
 	linear := &recordingTracker{name: "linear"}
 	withTrackers(e, forgejo, linear)
-	now = now.Add(retryAfter(1) + time.Second)
+	now = now.Add(2 * time.Second)
 	deliver(t, e)
 	if got := linear.made(); len(got) != 1 {
 		t.Fatalf("calls = %+v", got)
@@ -255,7 +256,7 @@ func TestAJobsMilestonesAreToldInOrderEvenWhenOneFails(t *testing.T) {
 		t.Fatalf("rows = %+v", rows)
 	}
 
-	now = now.Add(retryAfter(1) + time.Second)
+	now = now.Add(2 * time.Second)
 	deliver(t, e)
 	if got, want := summary(linear.made()), []string{"start issue-5", "review issue-5", "finish issue-5"}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("calls = %v, want %v", got, want)

@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"strings"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -37,7 +38,7 @@ func TestAJobWaitsOutAUsageLimitAndResumesAtTheStep(t *testing.T) {
 		t.Fatalf("a job that waits for a usage limit needs nobody: %+v", notified)
 	}
 	wait, err := e.Wait(t.Context(), got)
-	if err != nil || len(wait.Reasons) != 1 || wait.Reasons[0] != (UsageLimit{Harness: "Claude Code", At: *got.RetryAt}) {
+	if err != nil || len(wait.Reasons) != 1 || wait.Reasons[0] != (engine.UsageLimit{Harness: "Claude Code", At: *got.RetryAt}) {
 		t.Fatalf("wait = %+v, %v", wait, err)
 	}
 

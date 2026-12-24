@@ -310,7 +310,7 @@ events.
   that the job ended, and changes nothing (`TestAWakeAfterADurableJobEndedChangesNothing`).
 - A store write and its wake are separate transactions. The supervisor (`supervise`), not a wait
   loop, closes the gap. It starts a workflow for each live job that has none. A workflow that no
-  wake reaches looks at its job again after `recheck` (`TestADurableJobMovesWhenItsWakeIsLost`).
+  wake reaches looks at its job again after `Options.Recheck` (`TestADurableJobMovesWhenItsWakeIsLost`).
 - A wake can reach a workflow that ends and no longer reads it. So the supervisor looks at the job
   again after each workflow ends, and starts a new workflow if the job is live
   (`TestADurableJobMovesWhenItsWakeCameAsItsWorkflowEnded`). It waits at most `endingLimit` for the
@@ -345,5 +345,11 @@ events.
 
 - `go test ./internal/engine` is a contract test on SQLite.
 - Most tests take a job's steps by calling `Advance`.
-- `durable_test.go` and `durable_trigger_test.go` test the workflows themselves, with DBOS, a
-  leader and its handover. With `TEST_POSTGRES_URL` set, these tests run on PostgreSQL.
+- The tests are in `engine_test` and use only what the package exports. A test is in the package
+  itself only when it checks a pure function: `advance_test.go`, `review_history_test.go` and
+  `snapshot_encoding_test.go`.
+- `durable_test.go` and `durable_trigger_test.go` test the orchestrator with a leader and its
+  handover. They must pass unchanged on an orchestrator without DBOS.
+- `durable_dbos_test.go` holds what those tests know about DBOS: the fixture, the helpers that read
+  workflows and the tests of the workflows themselves. Only that file uses `export_test.go`.
+- With `TEST_POSTGRES_URL` set, the tests of the orchestrator run on PostgreSQL.

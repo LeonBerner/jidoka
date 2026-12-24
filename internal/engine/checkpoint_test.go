@@ -1,14 +1,14 @@
-package engine
+package engine_test
 
 import (
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/runs"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
@@ -28,7 +28,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		Error:      "step review: exit 1",
 		FailedStep: "review",
 		Checkpoint: oversized,
-	}); !errors.Is(err, ErrInvalidCompletion) {
+	}); !errors.Is(err, engine.ErrInvalidCompletion) {
 		t.Fatalf("expected ErrInvalidCompletion for oversized checkpoint, got %v", err)
 	}
 

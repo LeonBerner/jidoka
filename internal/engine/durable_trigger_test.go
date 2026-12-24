@@ -1,4 +1,4 @@
-package engine
+package engine_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -18,7 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-func (d durableDatabase) linkingEngine(t *testing.T) *Engine {
+func (d durableDatabase) linkingEngine(t *testing.T) *engine.Engine {
 	t.Helper()
 	e := d.engine(t)
 	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
@@ -33,14 +34,14 @@ func (d durableDatabase) linkingEngine(t *testing.T) *Engine {
 	return e
 }
 
-func startLinkedJobs(t *testing.T, e *Engine, d *Durable) {
+func startLinkedJobs(t *testing.T, e *engine.Engine, d *engine.Durable) {
 	t.Helper()
 	intake := func(starts orchestrator.Orchestrator) *sources.Intake {
 		return &sources.Intake{Orchestrator: starts, Store: e.Store, FactoryStore: e.Snapshots, Repositories: []string{"owner/repo"}, Pipelines: e.Factory.Pipeline}
 	}
 	durable, unwoken := intake(d), intake(e)
 	var failed atomic.Bool
-	e.Trigger = func(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
+	e.Trigger = func(ctx context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
 		first := failed.CompareAndSwap(false, true)
 		start := durable
 		if first {
@@ -67,7 +68,7 @@ func startLinkedJobs(t *testing.T, e *Engine, d *Durable) {
 	}
 }
 
-func runsTheLinkedJob(t *testing.T, e *Engine, d *Durable, parentID string) {
+func runsTheLinkedJob(t *testing.T, e *engine.Engine, d *engine.Durable, parentID string) {
 	t.Helper()
 	run := claim(t, e)
 	linked, err := e.Store.ChildJobs(t.Context(), parentID)
@@ -77,9 +78,7 @@ func runsTheLinkedJob(t *testing.T, e *Engine, d *Durable, parentID string) {
 	if len(linked) != 1 || linked[0].ParentJobID != parentID || run.JobID != linked[0].ID {
 		t.Fatalf("linked jobs = %+v, queued run of job %s; want one, with that run", linked, run.JobID)
 	}
-	if workflows := workflowsOf(t, d, linked[0].ID); len(workflows) != 1 {
-		t.Fatalf("the linked job had %d workflows, want 1", len(workflows))
-	}
+	hadOneWorkflow(t, d, linked[0].ID)
 }
 
 func TestALinkedJobStartsWhenItsTriggerIsSentAgain(t *testing.T) {
