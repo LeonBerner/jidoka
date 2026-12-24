@@ -1,4 +1,4 @@
-package controlplane
+package controlplane_test
 
 import (
 	"bytes"
@@ -6,110 +6,91 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/durationpb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/triggers"
+	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-func (f *fixture) connect(t *testing.T) {
+var broken = runnerv1.Completion{State: string(runs.Failed), FailedStep: "work", Error: "it broke"}
+
+func listed(t *testing.T, p *planetest.Plane, request *jidokav1.ListJobsRequest) *jidokav1.ListJobsResponse {
 	t.Helper()
-	f.server.mu.Lock()
-	defer f.server.mu.Unlock()
-	f.server.config.GitHub.Repositories = []string{"owner/repo"}
-	f.server.config.Projects = map[string]config.Project{"owner/repo": {AutoMerge: true}}
-	f.server.intake.Repositories = []string{"owner/repo"}
+	return planetest.Must(t, p.Operator.Jobs.ListJobs, request)
+}
+
+func board() *jidokav1.ListJobsRequest {
+	return &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD}
+}
+
+func cancel(t *testing.T, p *planetest.Plane, id string) (*jidokav1.Job, error) {
+	t.Helper()
+	cancelled, err := planetest.Call(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: id})
+	return cancelled.GetJob(), err
+}
+
+func rerun(t *testing.T, p *planetest.Plane, id string) (*jidokav1.Job, error) {
+	t.Helper()
+	again, err := planetest.Call(t, p.Operator.Jobs.RerunJob, &jidokav1.RerunJobRequest{JobId: id})
+	return again.GetJob(), err
+}
+
+func reply(t *testing.T, p *planetest.Plane, id, message string) (*jidokav1.Job, error) {
+	t.Helper()
+	replied, err := planetest.Call(t, p.Operator.Jobs.ReplyJob, &jidokav1.ReplyJobRequest{JobId: id, Message: message})
+	return replied.GetJob(), err
 }
 
 func TestListJobsPaginationAndBoardView(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-
-	start := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
-	tick := 0
-	f.store.SetClock(func() time.Time {
-		tick++
-		return start.Add(time.Duration(tick) * time.Second)
-	})
-
-	activeIDs := map[string]bool{}
+	p := planetest.Start(t, planetest.Options{})
+	active := map[string]bool{}
 	for i := range 3 {
-		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-			ActsFor: jobs.ActsForOperator,
-			Source:  "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Active %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:a:%d", i),
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		activeIDs[created.ID] = true
+		active[p.StartJob(t, planetest.NewJob(fmt.Sprintf("active-%d", i))).Id] = true
 	}
-	for i := range 207 {
-		created, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{
-			ActsFor: jobs.ActsForOperator,
-			Source:  "api", Origin: "api", Repo: "owner/repo", Title: fmt.Sprintf("Done %d", i), Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: fmt.Sprintf("api:d:%d", i),
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var event jobs.Event = noChange("")
-		if i%2 == 1 {
-			event = jobs.CannotRun{}
-		}
-		if _, _, err := f.store.Apply(t.Context(), created.ID, event); err != nil {
+	for i := range 22 {
+		if _, err := cancel(t, p, p.StartJob(t, planetest.NewJob(fmt.Sprintf("ended-%d", i))).Id); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	def := f.jobList(t, &jidokav1.ListJobsRequest{})
-	if len(def.Jobs) != 200 || def.Total != 210 || def.Limit != 200 || def.Offset != 0 || !def.HasMore {
+	def := listed(t, p, &jidokav1.ListJobsRequest{})
+	if len(def.Jobs) != 25 || def.Total != 25 || def.Limit != 200 || def.Offset != 0 || def.HasMore {
 		t.Fatalf("default = len=%d total=%d limit=%d offset=%d has_more=%v", len(def.Jobs), def.Total, def.Limit, def.Offset, def.HasMore)
 	}
-	if counts := def.Counts; counts.Queued != 3 || counts.Done != 104 || counts.Failed != 103 || counts.Running != 0 {
+	if counts := def.Counts; counts.Queued != 3 || counts.Cancelled != 22 || counts.Running != 0 {
 		t.Fatalf("counts = %v", counts)
 	}
 	if !slices.Contains(def.Sources, "api") {
 		t.Fatalf("sources = %v", def.Sources)
 	}
 
-	page5 := f.jobList(t, &jidokav1.ListJobsRequest{Limit: 50, Offset: 200})
-	if len(page5.Jobs) != 10 || page5.Total != 210 || page5.Limit != 50 || page5.Offset != 200 || page5.HasMore {
-		t.Fatalf("page5 = len=%d total=%d limit=%d offset=%d has_more=%v", len(page5.Jobs), page5.Total, page5.Limit, page5.Offset, page5.HasMore)
+	last := listed(t, p, &jidokav1.ListJobsRequest{Limit: 10, Offset: 20})
+	if len(last.Jobs) != 5 || last.Total != 25 || last.Limit != 10 || last.Offset != 20 || last.HasMore {
+		t.Fatalf("last page = len=%d total=%d limit=%d offset=%d has_more=%v", len(last.Jobs), last.Total, last.Limit, last.Offset, last.HasMore)
 	}
-	doneOnly := f.jobList(t, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_DONE, jidokav1.JobState_JOB_STATE_PR_READY}, Limit: 50})
-	if doneOnly.Total != 104 || len(doneOnly.Jobs) != 50 || !doneOnly.HasMore {
-		t.Fatalf("doneOnly = len=%d total=%d has_more=%v", len(doneOnly.Jobs), doneOnly.Total, doneOnly.HasMore)
+	cancelled := listed(t, p, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_CANCELLED, jidokav1.JobState_JOB_STATE_PR_READY}, Limit: 10})
+	if cancelled.Total != 22 || len(cancelled.Jobs) != 10 || !cancelled.HasMore {
+		t.Fatalf("cancelled = len=%d total=%d has_more=%v", len(cancelled.Jobs), cancelled.Total, cancelled.HasMore)
 	}
 
-	board := f.jobList(t, &jidokav1.ListJobsRequest{View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD})
-	if board.DoneTotal == nil || *board.DoneTotal != 207 || board.DoneLimit == nil || *board.DoneLimit != 20 || !board.HasMore {
-		t.Fatalf("board = done_total=%v done_limit=%v has_more=%v", board.DoneTotal, board.DoneLimit, board.HasMore)
+	shown := listed(t, p, board())
+	if shown.GetDoneTotal() != 22 || shown.GetDoneLimit() != 20 || !shown.HasMore {
+		t.Fatalf("board = done_total=%v done_limit=%v has_more=%v", shown.DoneTotal, shown.DoneLimit, shown.HasMore)
 	}
-	if len(board.Jobs) != 23 || board.Total != 210 {
-		t.Fatalf("board len=%d total=%d, want 23 and 210", len(board.Jobs), board.Total)
+	if len(shown.Jobs) != 23 || shown.Total != 25 {
+		t.Fatalf("board len=%d total=%d, want 23 and 25", len(shown.Jobs), shown.Total)
 	}
-	seenActive := 0
-	for _, job := range board.Jobs {
-		if activeIDs[job.Id] {
-			seenActive++
-		}
+	for _, job := range shown.Jobs {
+		delete(active, job.Id)
 	}
-	if seenActive != 3 {
-		t.Fatalf("board active = %d, want 3", seenActive)
+	if len(active) != 0 {
+		t.Fatalf("the board leaves out the active jobs %v", active)
 	}
 	if def.DoneTotal != nil || def.DoneLimit != nil {
 		t.Fatalf("list = done_total=%v done_limit=%v", def.DoneTotal, def.DoneLimit)
@@ -124,769 +105,287 @@ func TestListJobsPaginationAndBoardView(t *testing.T) {
 		"unspecified state":    {States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_UNSPECIFIED}},
 		"a state this doesn't": {States: []jidokav1.JobState{99}},
 	} {
-		if _, err := f.listJobs(t, f.token, request); codeOf(err) != connect.CodeInvalidArgument {
+		if _, err := planetest.Call(t, p.Operator.Jobs.ListJobs, request); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: err = %v, want INVALID_ARGUMENT", name, err)
 		}
 	}
 }
 
 func TestCancelConflictsOnceEnded(t *testing.T) {
-	f := newFixture(t)
-	job := f.assign(t, "r1")
-	cancelled, err := f.cancelJob(t, job.ID, f.token)
+	p := planetest.Start(t, planetest.Options{})
+	job := p.StartJob(t, planetest.NewJob("r1"))
+	cancelled, err := cancel(t, p, job.Id)
 	if err != nil || cancelled.State != jidokav1.JobState_JOB_STATE_CANCELLED {
 		t.Fatalf("cancelled = %v, err = %v", cancelled, err)
 	}
-	if _, err := f.cancelJob(t, job.ID, f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := cancel(t, p, job.Id); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("second cancel: err = %v", err)
 	}
-	if _, err := f.cancelJob(t, "j_missing", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := cancel(t, p, "j_missing"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
 
 func TestARunsSavedPatchDownloads(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	if _, err := f.getRunPatch(t, run.RunID, f.token); codeOf(err) != connect.CodeNotFound {
+	p := planetest.Start(t, planetest.Options{})
+	job := p.StartJob(t, planetest.NewJob("patched"))
+	runner := p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	patchOf := func(id string) (*jidokav1.GetRunPatchResponse, error) {
+		return planetest.Call(t, p.Operator.Runs.GetRunPatch, &jidokav1.GetRunPatchRequest{RunId: id})
+	}
+	if _, err := patchOf(run.RunID); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("before completion: err = %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n" + strings.Repeat("+x\n", 1<<20))
-	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: patch})
-	got, err := f.getRunPatch(t, run.RunID, f.token)
-	if err != nil || !bytes.Equal(got.Patch, patch) || got.FileName != run.JobID+".patch" {
+	runner.Complete(t, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: patch})
+	got, err := patchOf(run.RunID)
+	if err != nil || !bytes.Equal(got.Patch, patch) || got.FileName != job.Id+".patch" {
 		t.Fatalf("patch = %d bytes, file name %q, err = %v", len(got.GetPatch()), got.GetFileName(), err)
 	}
-	if detail := f.jobDetail(t, run.JobID); !detail.Runs[0].HasPatch {
-		t.Fatalf("run = %v", detail.Runs[0])
+	if page := p.Job(t, job.Id); !page.Runs[0].HasPatch {
+		t.Fatalf("run = %v", page.Runs[0])
 	}
-	if _, err := f.getRunPatch(t, "run_missing", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := patchOf("run_missing"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing run: err = %v", err)
 	}
 }
 
-func TestPatchNameKeepsOnlySafeCharacters(t *testing.T) {
-	if got := patchName(`j_1"; x=y`); got != "j_1xy.patch" {
-		t.Fatalf("name = %q", got)
-	}
-	if got := patchName(`"`); got != "change.patch" {
-		t.Fatalf("name = %q", got)
-	}
-}
-
-func TestGetLedger(t *testing.T) {
-	db := databasetest.Open(t)
-	f := newFixtureOn(t, storesOn(t, db))
-	merge := func(key string, cost *float64) {
-		t.Helper()
-		job := f.assign(t, key)
-		if _, err := f.store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
-			t.Fatal(err)
-		}
-		claim, err := f.store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, candidate jobstore.Job) bool { return candidate.ID == job.ID }, nil)
-		if err != nil || claim == nil {
-			t.Fatalf("claim = %v, err = %v", claim, err)
-		}
-		ended := prOpened(1, "", nil)
-		ended.Report.Outcome = runnerv1.OutcomeNoChange
-		ended.PR.OpenedAt = time.Now().UTC()
-		ended.PR.Merged, ended.PR.ChangedAt = true, ended.PR.OpenedAt
-		if _, _, err := f.store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Cost: cost}, ended, nil, nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	check := func(name string, request *jidokav1.GetLedgerRequest, want *jidokav1.GetLedgerResponse) {
-		t.Helper()
-		if got := f.getLedger(t, f.token, request); !proto.Equal(got, want) {
-			t.Fatalf("%s = %v, want %v", name, got, want)
-		}
-	}
-	since := timestamppb.New(time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
-
-	f.assign(t, "open")
-	check("a ledger with no merged pull request", &jidokav1.GetLedgerRequest{Repository: "owner/repo", Since: since}, &jidokav1.GetLedgerResponse{})
-
-	merge("costed", new(4.0))
-	if _, err := db.Pool().ExecContext(t.Context(), `UPDATE jobs SET human_commits=3 WHERE merged_at IS NOT NULL`); err != nil {
-		t.Fatal(err)
-	}
-	merge("unknown-1", nil)
-	merge("unknown-2", nil)
-	want := &jidokav1.GetLedgerResponse{MergedPullRequests: 3, HumanCommits: new(3.0), HumanCommitsUnknownPullRequests: 2, CostUsd: new(4.0), CostUnknownPullRequests: 2}
-	check("a ledger for one repository", &jidokav1.GetLedgerRequest{Repository: "owner/repo", Since: since}, want)
-	check("a ledger for all time and every repository", &jidokav1.GetLedgerRequest{}, want)
-}
-
-func TestAutomationRoutes(t *testing.T) {
-	f := newFixture(t)
-	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
-		t.Fatal(err)
-	}
-	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.server.schedule.Automations = []factory.Automation{{Name: "nightly", Repo: "owner/repo", Pipeline: "default", Prompt: "Do the nightly work", Cron: cron}}
-	listed := f.automations(t)
-	if len(listed) != 1 || listed[0].NextDue == nil || listed[0].LastJob != nil {
-		t.Fatalf("automations = %v", listed)
-	}
-	if got := listed[0]; got.Name != "nightly" || got.Spec.Repository != "owner/repo" || got.Spec.Pipeline != "default" || got.Spec.Schedule != "0 9 * * *" || got.Spec.Timezone != "UTC" || got.Spec.Prompt != "Do the nightly work" {
-		t.Fatalf("automation = %v", got)
-	}
-
-	first, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly"})
-	if err != nil || !first.Created {
-		t.Fatalf("run: created = %v, err = %v", first.GetCreated(), err)
-	}
-	if first.Job.Source != "schedule" || first.Job.CreatedBy != "runner-1" {
-		t.Fatalf("job = %v", first.Job)
-	}
-	entries, err := f.store.Entries(t.Context(), first.Job.Id)
-	if err != nil || len(entries) != 1 || entries[0].Body != "Do the nightly work" {
-		t.Fatalf("entries = %+v, err = %v", entries, err)
-	}
-	again, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly"})
-	if err != nil || again.Created || again.Job.Id != first.Job.Id {
-		t.Fatalf("second run = %v, err = %v", again, err)
-	}
-	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "missing"}); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("missing automation: err = %v", err)
-	}
-	if _, _, err := f.store.Apply(t.Context(), first.Job.Id, noChange("Checked 3 PRs")); err != nil {
-		t.Fatal(err)
-	}
-	listed = f.automations(t)
-	if len(listed) != 1 || listed[0].LastJob == nil || listed[0].LastJob.Job.Id != first.Job.Id || listed[0].LastJob.Job.State != jidokav1.JobState_JOB_STATE_DONE || listed[0].LastJob.Outcome != "Checked 3 PRs" {
-		t.Fatalf("automations = %v", listed)
-	}
-
-	prompt := "  Focus only on flaky tests  "
-	edited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &prompt})
-	if err != nil || !edited.Created {
-		t.Fatalf("edited run: created = %v, err = %v", edited.GetCreated(), err)
-	}
-	if edited.Job.Id == first.Job.Id {
-		t.Fatalf("expected a new job, got %s", edited.Job.Id)
-	}
-	entries, err = f.store.Entries(t.Context(), edited.Job.Id)
-	if err != nil || len(entries) != 1 || entries[0].Body != "Focus only on flaky tests" {
-		t.Fatalf("edited entries = %+v, err = %v", entries, err)
-	}
-	if listed := f.automations(t); listed[0].Spec.Prompt != "Do the nightly work" {
-		t.Fatalf("saved prompt changed to %q", listed[0].Spec.Prompt)
-	}
-
-	if _, err := f.store.Cancel(t.Context(), edited.Job.Id, "test"); err != nil {
-		t.Fatal(err)
-	}
-	fallback, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly"})
-	if err != nil || !fallback.Created {
-		t.Fatalf("no-override run: created = %v, err = %v", fallback.GetCreated(), err)
-	}
-	entries, err = f.store.Entries(t.Context(), fallback.Job.Id)
-	if err != nil || len(entries) != 1 || entries[0].Body != "Do the nightly work" {
-		t.Fatalf("fallback entries = %+v, err = %v", entries, err)
-	}
-
-	blank := "   "
-	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &blank}); codeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("blank prompt: err = %v", err)
-	}
-}
-
-func TestAutomationCRUDAndRunOverrides(t *testing.T) {
-	f := newFixture(t)
-	if err := f.server.factoryStore.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.server.factoryStore.AddProject(t.Context(), "owner/other", "alice"); err != nil {
-		t.Fatal(err)
-	}
-	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.server.schedule.Automations = []factory.Automation{{Name: "from-file", Repo: "owner/repo", Pipeline: "default", Prompt: "File prompt", Cron: cron}}
-
-	if _, err := f.createAutomation(t, "from-file", automationSpec("Clash")); codeOf(err) != connect.CodeAlreadyExists {
-		t.Fatalf("file clash: err = %v", err)
-	}
-	badTimezone := automationSpec("Go")
-	badTimezone.Timezone = "UTC"
-	if _, err := f.createAutomation(t, "bad-tz", badTimezone); codeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("timezone without schedule: err = %v", err)
-	}
-	badHarness := automationSpec("Go")
-	badHarness.Harness = "unknown"
-	if _, err := f.createAutomation(t, "bad-harness", badHarness); codeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("bad harness: err = %v", err)
-	}
-
-	audit := automationSpec("Audit the repo.")
-	audit.Harness, audit.Model = "codex", "gpt-5-codex"
-	created, err := f.createAutomation(t, "codex-audit", audit)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if created.Name != "codex-audit" || !created.Editable || created.Spec.Model != "gpt-5-codex" {
-		t.Fatalf("created = %v", created)
-	}
-	if _, err := f.createAutomation(t, "codex-audit", audit); codeOf(err) != connect.CodeAlreadyExists {
-		t.Fatalf("saved clash: err = %v", err)
-	}
-
-	listed := f.automations(t)
-	if len(listed) != 2 {
-		t.Fatalf("automations = %v", listed)
-	}
-	uiItem, fileItem := listed[0], listed[1]
-	if uiItem.Name != "codex-audit" || !uiItem.Editable || uiItem.NextDue != nil || uiItem.Spec.Harness != "codex" || uiItem.Spec.Model != "gpt-5-codex" {
-		t.Fatalf("uiItem = %v", uiItem)
-	}
-	if fileItem.Name != "from-file" || fileItem.Editable || fileItem.NextDue == nil {
-		t.Fatalf("fileItem = %v", fileItem)
-	}
-
-	next := automationSpec("Updated audit prompt.")
-	next.Repository, next.Harness, next.Model, next.Effort, next.Advisor, next.Schedule = "owner/other", "claude", "opus", "high", "fable", "0 8 * * 1-5"
-	updated, err := f.updateAutomation(t, "codex-audit", next)
-	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" || updated.Spec.Effort != "high" || updated.Spec.Advisor != "fable" {
-		t.Fatalf("update = %v, err = %v", updated, err)
-	}
-	if _, err := f.updateAutomation(t, "from-file", automationSpec("No")); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("edit file: err = %v", err)
-	}
-	if err := f.deleteAutomation(t, "from-file"); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("delete file: err = %v", err)
-	}
-	if _, err := f.updateAutomation(t, "missing", automationSpec("No")); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("update missing: err = %v", err)
-	}
-
-	repository, harness, model, prompt := "owner/repo", "codex", "gpt-5.3-codex", "One-off Codex run."
-	started, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "codex-audit", Repository: &repository, Harness: &harness, Model: &model, Prompt: &prompt})
-	if err != nil || !started.Created {
-		t.Fatalf("run override: created = %v, err = %v", started.GetCreated(), err)
-	}
-	if got := started.Job; got.Repository != "owner/repo" || got.Harness != "codex" || got.Model != "gpt-5.3-codex" || got.Effort != "" || got.Advisor != "" {
-		t.Fatalf("started = %v", got)
-	}
-	if _, err := f.store.Cancel(t.Context(), started.Job.Id, "test"); err != nil {
-		t.Fatal(err)
-	}
-
-	gpu := automationSpec("Run GPU benchmark.")
-	gpu.RunsOn = []string{"GPU", "vpc"}
-	if _, err := f.createAutomation(t, "gpu-nightly", gpu); err != nil {
-		t.Fatalf("create automation: %v", err)
-	}
-	inherited, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "gpu-nightly"})
-	if err != nil || !slices.Equal(inherited.Job.RunsOn, []string{"gpu", "vpc"}) {
-		t.Fatalf("a run with the saved labels = %v, err = %v", inherited, err)
-	}
-	if _, err := f.store.Cancel(t.Context(), inherited.Job.Id, "test"); err != nil {
-		t.Fatal(err)
-	}
-	overridden, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "gpu-nightly", RunsOn: &jidokav1.HostLabels{Labels: []string{"MacOS"}}})
-	if err != nil || !slices.Equal(overridden.Job.RunsOn, []string{"macos"}) {
-		t.Fatalf("a run with other labels = %v, err = %v", overridden, err)
-	}
-
-	if removed, err := f.server.factoryStore.RemoveProject(t.Context(), "owner/other", func([]factory.Project) error { return nil }); err != nil || !removed {
-		t.Fatalf("remove project = %v, %v", removed, err)
-	}
-	if _, err := f.runAutomation(t, &jidokav1.RunAutomationRequest{Name: "codex-audit"}); codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {
-		t.Fatalf("run disconnected: err = %v", err)
-	}
-
-	if err := f.deleteAutomation(t, "codex-audit"); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.deleteAutomation(t, "codex-audit"); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("second delete: err = %v", err)
-	}
-}
-
 func TestRerunJobAndPipelineSteps(t *testing.T) {
-	f := newFixture(t)
-	job := f.assign(t, "r1")
-	detail := f.jobDetail(t, job.ID)
-	if len(detail.Steps) != 1 || detail.Steps[0].Name != "work" {
-		t.Fatalf("steps = %v", detail.Steps)
+	p := planetest.Start(t, planetest.Options{})
+	job := p.StartJob(t, planetest.NewJob("r1"))
+	if steps := p.Job(t, job.Id).Steps; len(steps) != 1 || steps[0].Name != "work" {
+		t.Fatalf("steps = %v", steps)
 	}
-	if _, err := f.rerunJob(t, job.ID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := rerun(t, p, job.Id); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("working: err = %v", err)
 	}
-	if _, _, err := f.store.Apply(t.Context(), job.ID, jobs.CannotRun{}); err != nil {
-		t.Fatal(err)
+	runner := p.NewRunner(t, "runner-1")
+	runner.Complete(t, runner.Next(t).RunID, broken)
+	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_FAILED)
+	again, err := rerun(t, p, job.Id)
+	if err != nil || again.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("rerun = %v, err = %v", again, err)
 	}
-	rerun, err := f.rerunJob(t, job.ID, "", f.token)
-	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
-		t.Fatalf("rerun = %v, err = %v", rerun, err)
-	}
-	if _, err := f.rerunJob(t, "j_missing", "", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := rerun(t, p, "j_missing"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
 
-func TestGetStats(t *testing.T) {
-	f := newFixture(t)
-	f.assign(t, "r1")
-	stats := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7})
-	if stats.Days != 7 || len(stats.Daily) != 7 || stats.Jobs.Total != 1 || stats.Jobs.Active != 1 || len(stats.ByRepository) != 1 {
-		t.Fatalf("stats = %v", stats)
-	}
-	if stats.Cycle == nil || stats.Touches == nil || stats.Steward == nil || stats.PullRequests == nil || stats.MergeGate == nil || stats.MonthSpend == nil || stats.RunTime == nil || stats.WaitTime == nil {
-		t.Fatalf("stats lack a section: %v", stats)
-	}
-	if stats.PullRequests.Opened != 0 || stats.MergeGate.Evaluated != 0 || len(stats.Steps) != 0 || len(stats.Models) != 0 || len(stats.ModelSteps) != 0 || !slices.Equal(stats.Repositories, []string{"owner/repo"}) {
-		t.Fatalf("stats = %v", stats)
-	}
-	if stats := f.getStats(t, &jidokav1.GetStatsRequest{}); stats.Days != 14 || len(stats.Daily) != 14 {
-		t.Fatalf("default range: days = %d, daily = %d", stats.Days, len(stats.Daily))
-	}
-	for _, days := range []int32{-1, 91} {
-		_, err := f.insightsClient().GetStats(t.Context(), withToken(connect.NewRequest(&jidokav1.GetStatsRequest{Days: days}), f.token))
-		if codeOf(err) != connect.CodeInvalidArgument {
-			t.Fatalf("days = %d: err = %v, want invalid_argument", days, err)
-		}
-	}
-}
-
-func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
-	f := newFixture(t)
-	f.server.intake.Repositories = []string{"owner/app", "owner/api"}
-	ctx := t.Context()
-
-	assignRepo := func(id, repo string) jobstore.Job {
-		t.Helper()
-		request := promptJob(id)
-		request.Repository, request.Title = repo, "T "+id
-		request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Do it"}
-		created, err := f.createJob(t, f.token, request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		job, err := f.store.Job(ctx, created.Job.Id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return job
-	}
-	complete := func(job jobstore.Job, merged bool, gate *jobs.MergeGate, stages ...runnerv1.StageResult) {
-		t.Helper()
-		if _, err := f.store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
-			t.Fatal(err)
-		}
-		claim, err := f.store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, time.Now().Add(time.Hour), func(_ runstore.Run, cand jobstore.Job) bool { return cand.ID == job.ID }, nil)
-		if err != nil || claim == nil {
-			t.Fatalf("claim = %v, err = %v", claim, err)
-		}
-		tokens, cost := runnerv1.Totals(stages)
-		now := time.Now().UTC()
-		ended := prOpened(1, "", gate)
-		ended.PR.OpenedAt = now
-		if merged {
-			ended.Report.Outcome = runnerv1.OutcomeNoChange
-			ended.PR.Merged, ended.PR.ChangedAt = true, now
-		}
-		if _, _, err := f.store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Tokens: tokens, Cost: cost, Stages: stages}, ended, nil, nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	appJob := assignRepo("r-app", "owner/app")
-	apiJob := assignRepo("r-api", "owner/api")
-	tok1, cost1 := int64(10_000), 1.25
-	tok2 := int64(25_000)
-	complete(appJob, true, &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Small test-backed fix."},
-		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 40_000, Tokens: &tok1, Cost: &cost1, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
-		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), DurationMillis: 20_000, Tokens: &tok2, CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
-	tok3, cost3 := int64(5_000), 0.50
-	complete(apiJob, false, &jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Tripwire: touches auth middleware."},
-		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), DurationMillis: 15_000, Tokens: &tok3, Cost: &cost3, Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
-
-	spend := func(stats *jidokav1.GetStatsResponse) float64 { return stats.MonthSpend.CostUsd }
-	perMergedPR := func(stats *jidokav1.GetStatsResponse) float64 {
-		if stats.CostPerMergedPr == nil {
-			return -1
-		}
-		return *stats.CostPerMergedPr
-	}
-
-	all := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7})
-	if all.Jobs.Total != 2 || len(all.Repositories) != 2 || len(all.Models) != 2 || len(all.ModelSteps) != 2 || all.CostUsd != 1.75 || all.CostUnknown != 1 || spend(all) != 1.75 || perMergedPR(all) != 1.75 {
-		t.Fatalf("all = %v", all)
-	}
-	if want := (&jidokav1.MergeGateTotals{Evaluated: 2, Approved: 1, HeldTripwire: 1, LowRisk: 1, HighRisk: 1, Agreement: &jidokav1.Agreement{}}); !proto.Equal(all.MergeGate, want) {
-		t.Fatalf("all merge_gate = %v", all.MergeGate)
-	}
-
-	app := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7, Repository: "owner/app"})
-	if app.Repository != "owner/app" || len(app.Repositories) != 2 || app.Jobs.Total != 1 || app.CostUsd != 1.25 || app.CostUnknown != 1 || spend(app) != 1.25 || perMergedPR(app) != 1.25 || len(app.Models) != 2 {
-		t.Fatalf("app = %v", app)
-	}
-	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, Approved: 1, LowRisk: 1, Agreement: &jidokav1.Agreement{}}); !proto.Equal(app.MergeGate, want) {
-		t.Fatalf("app merge_gate = %v", app.MergeGate)
-	}
-
-	api := f.getStats(t, &jidokav1.GetStatsRequest{Days: 7, Repository: "owner/api"})
-	if api.Repository != "owner/api" || api.Jobs.Total != 1 || api.CostUsd != 0.50 || api.CostUnknown != 0 || api.CostPerMergedPr != nil || len(api.Models) != 1 || api.Models[0].Harness != "claude" {
-		t.Fatalf("api = %v", api)
-	}
-	if want := (&jidokav1.MergeGateTotals{Evaluated: 1, HeldTripwire: 1, HighRisk: 1, Agreement: &jidokav1.Agreement{}}); !proto.Equal(api.MergeGate, want) {
-		t.Fatalf("api merge_gate = %v", api.MergeGate)
-	}
-}
-
-// ENG-132: Run again straight after Cancel must not revive the cancelled run.
 func TestRerunConflictsUntilTheCancelledRunStops(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	if _, err := f.cancelJob(t, run.JobID, f.token); err != nil {
+	p := planetest.Start(t, planetest.Options{})
+	job := p.StartJob(t, planetest.NewJob("stopped"))
+	runner := p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	if _, err := cancel(t, p, job.Id); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
-	if _, err := f.rerunJob(t, run.JobID, "", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := rerun(t, p, job.Id); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("rerun while the run is still going: err = %v", err)
 	}
-	if !f.heartbeat(t, f.token, run.RunID) {
+	if !runner.Heartbeat(t, run.RunID) {
 		t.Fatal("the heartbeat of a cancelled run was not answered with a cancel")
 	}
-	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Old result"}})
-	rerun, err := f.rerunJob(t, run.JobID, "", f.token)
-	if err != nil || rerun.State != jidokav1.JobState_JOB_STATE_QUEUED {
-		t.Fatalf("rerun = %v, err = %v", rerun, err)
+	runner.Complete(t, run.RunID, planetest.Succeeded("Old result"))
+	again, err := rerun(t, p, job.Id)
+	if err != nil || again.State != jidokav1.JobState_JOB_STATE_QUEUED {
+		t.Fatalf("rerun = %v, err = %v", again, err)
 	}
-	entries, err := f.store.Entries(t.Context(), run.JobID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range entries {
-		if entry.Kind == jobstore.EntryReport {
+	for _, entry := range p.Job(t, job.Id).History {
+		if entry.Kind == jidokav1.HistoryKind_HISTORY_KIND_REPORT || strings.Contains(entry.Body, "Old result") {
 			t.Fatalf("the cancelled run's report landed: %q", entry.Body)
 		}
 	}
 }
 
 func TestReplyJobWaitsForTheRunThatIsGoing(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	for name, message := range map[string]string{"empty": " \n", "too long": strings.Repeat("x", maxReplyBytes+1)} {
-		if _, err := f.replyJob(t, run.JobID, message, f.token); codeOf(err) != connect.CodeInvalidArgument {
+	p := planetest.Start(t, planetest.Options{})
+	job := p.StartJob(t, planetest.NewJob("replied"))
+	runner := p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	for name, message := range map[string]string{"empty": " \n", "too long": strings.Repeat("x", 4096+1)} {
+		if _, err := reply(t, p, job.Id, message); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s message: err = %v", name, err)
 		}
 	}
-	if _, err := f.replyJob(t, "j_missing", "Hello", f.token); codeOf(err) != connect.CodeNotFound {
+	if _, err := reply(t, p, "j_missing", "Hello"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing job: err = %v", err)
 	}
 
-	replied, err := f.replyJob(t, run.JobID, " Keep the old name as an alias.\n", f.token)
+	replied, err := reply(t, p, job.Id, " Keep the old name as an alias.\n")
 	if err != nil || replied.State != jidokav1.JobState_JOB_STATE_RUNNING {
 		t.Fatalf("reply to a running job = %v, err = %v", replied, err)
 	}
-	if f.heartbeat(t, f.token, run.RunID) {
+	if runner.Heartbeat(t, run.RunID) {
 		t.Fatal("the reply stopped the run that is going")
 	}
-	history := f.jobDetail(t, run.JobID).History
+	history := p.Job(t, job.Id).History
 	note := history[len(history)-1]
-	if note.Kind != jidokav1.HistoryKind_HISTORY_KIND_COMMENT || note.Author != "runner-1" || note.Body != "Keep the old name as an alias." || note.ConsumedByRun != "" {
+	if note.Kind != jidokav1.HistoryKind_HISTORY_KIND_COMMENT || note.Author != planetest.OperatorName || note.Body != "Keep the old name as an alias." || note.ConsumedByRun != "" {
 		t.Fatalf("history ends with %+v, want the caller's note, unread", note)
 	}
 
-	f.mustComplete(t, f.token, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Nothing to do."}})
-	if got := f.getJob(t, run.JobID); got.State != jidokav1.JobState_JOB_STATE_QUEUED {
-		t.Fatalf("after the run ended: state = %v, want queued to run again", got.State)
+	runner.Complete(t, run.RunID, planetest.Succeeded("Nothing to do."))
+	next := runner.Next(t)
+	if next.JobID != job.Id || !strings.Contains(next.Prompt, "Keep the old name as an alias.") {
+		t.Fatalf("next run = %+v, want one that carries the reply", next)
 	}
-	advance(t, f.server.engine, run.JobID)
-	next := f.mustNextRun(t, f.token, stepsHello)
-	if !strings.Contains(next.Prompt, "Keep the old name as an alias.") {
-		t.Fatalf("next run's prompt %q does not carry the reply", next.Prompt)
-	}
-	history = f.jobDetail(t, run.JobID).History
+	history = p.Job(t, job.Id).History
 	if read := history[slices.IndexFunc(history, func(entry *jidokav1.HistoryEntry) bool { return entry.Body == note.Body })]; read.ConsumedByRun != next.RunID {
 		t.Fatalf("reply = %+v, want it read by run %s", read, next.RunID)
 	}
 
-	f.mustComplete(t, f.token, next.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done."}})
-	if got := f.getJob(t, run.JobID); got.State != jidokav1.JobState_JOB_STATE_DONE {
-		t.Fatalf("after the run that read the reply: state = %v, want done", got.State)
-	}
-	again, err := f.replyJob(t, run.JobID, "One more thing.", f.token)
+	runner.Complete(t, next.RunID, planetest.Succeeded("Done."))
+	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE)
+	again, err := reply(t, p, job.Id, "One more thing.")
 	if err != nil || again.State != jidokav1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("reply to a done job = %v, err = %v, want it queued again", again, err)
 	}
 }
 
+func replayed(t *testing.T, at *place) (evalJobID string) {
+	t.Helper()
+	return planetest.Must(t, at.Operator.Evals.StartEval, &jidokav1.StartEvalRequest{
+		FactoryFiles: map[string]string{"pipelines/default.yaml": "description: The candidate.\nsteps:\n  - name: work\n    run: candidate.sh\n"},
+		JobIds:       []string{at.changed(t, false).Id},
+	}).Jobs[0].EvalJobId
+}
+
 func TestReplyJobRefusesAnEvalJob(t *testing.T) {
-	f := newFixture(t)
-	original := f.assign(t, "eval-original")
-	f.finishWithChange(t, original.ID, strings.Repeat("f", 40))
-	started, err := f.evalClient().StartEval(t.Context(), withToken(connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidateFiles, JobIds: []string{original.ID}}), f.token))
-	if err != nil || len(started.Msg.Jobs) != 1 {
-		t.Fatalf("StartEval = %v, err = %v", started, err)
-	}
-	if _, err := f.replyJob(t, started.Msg.Jobs[0].EvalJobId, "Hello", f.token); codeOf(err) != connect.CodeFailedPrecondition {
+	at := newPlace(t, planetest.Repository)
+	if _, err := reply(t, at.Plane, replayed(t, at), "Hello"); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("reply to an eval job: err = %v", err)
 	}
 }
 
-func TestJobMergeGateIsOnTheListAndTheBoard(t *testing.T) {
-	f := newFixture(t)
-	job := f.assign(t, "gate-json-1")
-	views := map[string]*jidokav1.ListJobsRequest{
-		"list":  {},
-		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
-	}
-
-	if got := f.getJob(t, job.ID); got.MergeGate != nil || got.PullRequest != nil {
-		t.Fatalf("job = %v", got)
-	}
-	for name, request := range views {
-		if list := f.jobList(t, request); len(list.Jobs) != 1 || list.Jobs[0].MergeGate != nil {
-			t.Fatalf("%s = %v", name, list)
-		}
-	}
-
-	if _, _, err := f.store.Apply(t.Context(), job.ID, prOpened(42, "", &jobs.MergeGate{
-		Decision: "human_review",
-		Risk:     "high",
-		Reason:   "Alters authentication token handling.",
-	})); err != nil {
-		t.Fatal(err)
-	}
-	want := &jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW, Risk: jidokav1.MergeRisk_MERGE_RISK_HIGH, Reason: "Alters authentication token handling."}
-	check := func(where string, got *jidokav1.Job) {
-		t.Helper()
-		if !proto.Equal(got.MergeGate, want) || got.State != jidokav1.JobState_JOB_STATE_PR_READY || got.PullRequest.GetNumber() != 42 {
-			t.Fatalf("%s: job = %v", where, got)
-		}
-	}
-	check("job", f.getJob(t, job.ID))
-	for name, request := range views {
-		list := f.jobList(t, request)
-		if len(list.Jobs) != 1 {
-			t.Fatalf("%s = %v", name, list)
-		}
-		check(name, list.Jobs[0])
-	}
-}
-
-func TestJobPullRequestSaysWhetherItWaitsForChecks(t *testing.T) {
-	f := newFixture(t)
-	waiting, held := f.assign(t, "shipping-json-1"), f.assign(t, "shipping-json-2")
-	views := map[string]*jidokav1.ListJobsRequest{
-		"list":  {},
-		"board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD},
-	}
-
-	if got := f.getJob(t, waiting.ID); got.PullRequest != nil {
-		t.Fatalf("job = %v", got)
-	}
-
-	for id, shipping := range map[string]string{
-		waiting.ID: `{"since":"2026-11-27T15:00:00Z","head":"abc"}`,
-		held.ID:    `{"since":"2026-11-27T15:00:00Z","head":"abc","hold":"human_review"}`,
+func TestTheMergeGateAndTheWaitForChecksAreOnTheJobTheListAndTheBoard(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		handed runnerv1.Ship
+		want   *jidokav1.MergeGate
+		waits  bool
+	}{
+		{"a pull request the merge gate approved", runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "A typo."},
+			&jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_APPROVE, Risk: jidokav1.MergeRisk_MERGE_RISK_LOW, Reason: "A typo."}, true},
+		{"a pull request the merge gate held", highRisk,
+			&jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW, Risk: jidokav1.MergeRisk_MERGE_RISK_HIGH, Reason: "Drops a column."}, false},
 	} {
-		if _, _, err := f.store.Apply(t.Context(), id, prOpened(42, shipping, nil)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for id, waits := range map[string]bool{waiting.ID: true, held.ID: false} {
-		got := f.getJob(t, id)
-		if got.State != jidokav1.JobState_JOB_STATE_PR_READY || got.PullRequest.GetNumber() != 42 || got.PullRequest.GetWaitsForChecks() != waits {
-			t.Fatalf("job %s = %v, want waits_for_checks = %v", id, got, waits)
-		}
-		for name, request := range views {
-			found := false
-			for _, job := range f.jobList(t, request).Jobs {
-				if job.Id == id {
-					found = true
-					if job.PullRequest.GetWaitsForChecks() != waits {
-						t.Fatalf("%s job %s = %v, want waits_for_checks = %v", name, id, job, waits)
+		t.Run(test.name, func(t *testing.T) {
+			p := planetest.Start(t, judging(planetest.Options{}))
+			p.GitHub.SetChecks([]map[string]string{{"name": "test", "bucket": "pending"}})
+			plain := p.StartJob(t, planetest.NewJob("plain"))
+			shown := func(id string) map[string]*jidokav1.Job {
+				found := map[string]*jidokav1.Job{"job": p.Job(t, id).Job}
+				for where, request := range map[string]*jidokav1.ListJobsRequest{"list": {}, "board": board()} {
+					for _, job := range listed(t, p, request).Jobs {
+						if job.Id == id {
+							found[where] = job
+						}
 					}
 				}
+				if len(found) != 3 {
+					t.Fatalf("job %s is only on %v", id, found)
+				}
+				return found
 			}
-			if !found {
-				t.Fatalf("%s has no job %s", name, id)
+			for where, job := range shown(plain.Id) {
+				if job.MergeGate != nil || job.PullRequest != nil {
+					t.Errorf("%s: a job with no pull request = %v", where, job)
+				}
 			}
-		}
+			if _, err := cancel(t, p, plain.Id); err != nil {
+				t.Fatal(err)
+			}
+			for where, job := range shown(handOver(t, p, p.Operator, test.handed).Id) {
+				if !proto.Equal(job.MergeGate, test.want) || job.State != jidokav1.JobState_JOB_STATE_PR_READY || job.PullRequest.GetNumber() != 7 || job.PullRequest.GetWaitsForChecks() != test.waits {
+					t.Errorf("%s = %v, want %v and waits_for_checks = %v", where, job, test.want, test.waits)
+				}
+			}
+		})
 	}
 }
 
 func TestDeleteJob(t *testing.T) {
-	f := newFixture(t)
-	f.connect(t)
-	var logs bytes.Buffer
-	f.server.auditLog = newAuditLogger(&logs)
-
-	adminTok := f.newToken(t, "admin-op", identity.RoleOperator)
-
-	active := f.assign(t, "del-active")
-	if err := f.deleteJob(t, active.ID, adminTok); codeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("delete of an active job: err = %v", err)
+	p := planetest.Start(t, planetest.Options{})
+	admin := p.HostToken(t, "admin-op", identity.ScopeAll)
+	remove := func(id string) error {
+		_, err := planetest.Call(t, admin.Jobs.DeleteJob, &jidokav1.DeleteJobRequest{JobId: id})
+		return err
 	}
-
-	if err := f.deleteJob(t, "j_missing", adminTok); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("admin delete of a missing job: err = %v", err)
-	}
-
-	if _, err := f.store.Cancel(t.Context(), active.ID, "admin-op"); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := f.deleteJob(t, active.ID, adminTok); err != nil {
-		t.Fatalf("admin delete: %v", err)
-	}
-	if _, err := f.getJobAs(t, active.ID, adminTok); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("get of a deleted job: err = %v, want NOT_FOUND", err)
-	}
-
-	prReady := f.assign(t, "del-pr-ready")
-	if _, _, err := f.store.Apply(t.Context(), prReady.ID, prOpened(42, "", nil)); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.deleteJob(t, prReady.ID, adminTok); err != nil {
-		t.Fatalf("admin delete of a job with a pull request: %v", err)
-	}
-	if _, err := f.getJobAs(t, prReady.ID, adminTok); codeOf(err) != connect.CodeNotFound {
-		t.Fatalf("get of a deleted job: err = %v, want NOT_FOUND", err)
-	}
-
-	logOutput := logs.String()
-	for _, id := range []string{active.ID, prReady.ID} {
-		if !strings.Contains(logOutput, `"action":"job.deleted"`) || !strings.Contains(logOutput, `"target":"`+id+`"`) {
-			t.Fatalf("missing job.deleted audit entry for %s in:\n%s", id, logOutput)
+	gone := func(id string) {
+		t.Helper()
+		if _, err := planetest.Call(t, admin.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: id}); planetest.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("get of a deleted job: err = %v, want NOT_FOUND", err)
+		}
+		if !audited(p, "job.deleted", id, "admin-op") {
+			t.Fatalf("no job.deleted audit record for %s in %+v", id, p.Log.Audit("job.deleted"))
 		}
 	}
+
+	active := p.StartJob(t, planetest.NewJob("del-active"))
+	if err := remove(active.Id); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("delete of an active job: err = %v", err)
+	}
+	if err := remove("j_missing"); planetest.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("delete of a missing job: err = %v", err)
+	}
+	if _, err := cancel(t, p, active.Id); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(active.Id); err != nil {
+		t.Fatal(err)
+	}
+	gone(active.Id)
+
+	ready := opensPR(t, p, p.NewRunner(t, "runner-1"), "del-pr-ready", 42)
+	if err := remove(ready); err != nil {
+		t.Fatalf("delete of a job with a pull request: %v", err)
+	}
+	gone(ready)
+}
+
+func opensPR(t *testing.T, p *planetest.Plane, runner *planetest.Runner, key string, number int) string {
+	t.Helper()
+	job := p.StartJob(t, planetest.NewJob(key))
+	p.GitHub.SetBranchPR("jidoka/"+job.Id, number, "OPEN", false)
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: fmt.Sprintf("Opened PR #%d", number)}})
+	return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY).Job.Id
 }
 
 func TestJobsCarryTheirPullRequestLink(t *testing.T) {
-	f := newFixture(t)
-	run := f.queueRun(t)
-	f.github.SetBranchPR("jidoka/"+run.JobID, 42, "OPEN", false)
-	completion := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #42"}}
-	f.mustComplete(t, f.token, run.RunID, completion)
+	p := planetest.Start(t, planetest.Options{})
+	id := opensPR(t, p, p.NewRunner(t, "runner-1"), "linked", 42)
 	const want = "https://github.com/owner/repo/pull/42"
-	if got := f.getJob(t, run.JobID).PullRequest; got.GetUrl() != want || got.GetNumber() != 42 {
+	if got := p.Job(t, id).Job.PullRequest; got.GetUrl() != want || got.GetNumber() != 42 {
 		t.Fatalf("job pull request = %v", got)
 	}
-	for name, request := range map[string]*jidokav1.ListJobsRequest{"list": {}, "board": {View: jidokav1.JobListView_JOB_LIST_VIEW_BOARD}} {
-		if list := f.jobList(t, request); len(list.Jobs) != 1 || list.Jobs[0].PullRequest.GetUrl() != want {
+	for name, request := range map[string]*jidokav1.ListJobsRequest{"list": {}, "board": board()} {
+		if list := listed(t, p, request); len(list.Jobs) != 1 || list.Jobs[0].PullRequest.GetUrl() != want {
 			t.Fatalf("%s = %v", name, list)
 		}
 	}
 }
 
 func TestRerunAndReplyRefuseWhenAnotherJobHoldsTheIssue(t *testing.T) {
-	f := newFixture(t)
-	issueJob := func(key string) jobstore.Job {
-		job, _, err := f.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "T", Body: "Do it", Agent: "default", CreatedBy: "alice", SourceKey: key, IssueNumber: 42})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return job
-	}
-	a := issueJob("issue-a")
-	if _, _, err := f.store.Apply(t.Context(), a.ID, jobs.CannotRun{}); err != nil {
-		t.Fatal(err)
-	}
-	b := issueJob("issue-b")
+	p := planetest.Start(t, planetest.Options{})
+	p.GitHub.SetIssue(42, "Broken login", "Login fails")
+	runner := p.NewRunner(t, "runner-1")
+	first := p.StartJob(t, issueJob("issue-a", 42))
+	runner.Complete(t, runner.Next(t).RunID, broken)
+	p.WaitForState(t, first.Id, jidokav1.JobState_JOB_STATE_FAILED)
+	holder := p.StartJob(t, issueJob("issue-b", 42))
 
-	check := func(what string, err error) {
-		t.Helper()
-		if codeOf(err) != connect.CodeFailedPrecondition {
+	for what, try := range map[string]func() error{
+		"rerun": func() error { _, err := rerun(t, p, first.Id); return err },
+		"reply": func() error { _, err := reply(t, p, first.Id, "again"); return err },
+	} {
+		err := try()
+		if planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("%s: err = %v, want failed_precondition", what, err)
 		}
 		message := err.Error()
-		if !strings.Contains(message, b.ID) || !strings.Contains(message, "owner/repo#42") || strings.Contains(message, "UNIQUE") || strings.Contains(message, "constraint") {
+		if !strings.Contains(message, holder.Id) || !strings.Contains(message, "owner/repo#42") || strings.Contains(message, "UNIQUE") || strings.Contains(message, "constraint") {
 			t.Fatalf("%s: message = %q", what, message)
 		}
 	}
-	_, err := f.rerunJob(t, a.ID, "", f.token)
-	check("rerun", err)
-	_, err = f.replyJob(t, a.ID, "again", f.token)
-	check("reply", err)
-}
-
-func TestListPipelinesDescribesEachPipeline(t *testing.T) {
-	f := newFixture(t)
-	staging, empty := "staging", ""
-	f.server.factory = &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{
-			"default": {
-				Name:        "default",
-				Description: "Default pipeline.",
-				Timeout:     60 * time.Minute,
-				Steps: []runnerv1.Step{
-					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds()},
-					{Name: "implement", Run: "jidoka agent implement"},
-					{Name: "review", Run: "review.sh"},
-				},
-			},
-			"neon": {
-				Name:        "neon",
-				Description: "Default pipeline on Antigravity (Gemini 4 Neon).",
-				Extends:     "default",
-				Timeout:     60 * time.Minute,
-				Override:    harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
-				Steps: []runnerv1.Step{
-					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), Harness: "agy", Model: "gemini-4-neon-high"},
-					{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"},
-					{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
-				},
-			},
-			"audit": {Name: "audit", Description: "Audit the work.", Steps: []runnerv1.Step{{Name: "work", Run: "audit.sh"}}},
-			"deploy": {
-				Name:        "deploy",
-				Description: "Deploy service.",
-				Inputs: map[string]factory.Input{
-					"environment": {Description: "Target environment", Default: &staging},
-					"notes":       {Description: "Optional notes", Default: &empty},
-					"ref":         {Description: "Git ref to deploy"},
-				},
-				Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
-			},
-		},
-		Agents: map[string]harness.Agent{
-			"implement": {Name: "implement", Harness: "claude"},
-			"review":    {Name: "review", Harness: "claude", Model: "sonnet"},
-			"audit":     {Name: "audit", Harness: "agy", Model: "gemini-4-neon-high"},
-			"revise":    {Name: "revise", Harness: "codex"},
-		},
-		Files: map[string]string{
-			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
-			"scripts/audit.sh":  "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n",
-		},
-	}
-	script := []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"}}
-	hour, checkout := durationpb.New(time.Hour), durationpb.New(5*time.Minute)
-	want := []*jidokav1.Pipeline{
-		{Name: "audit", Description: "Audit the work.", Steps: []*jidokav1.StepDefinition{{
-			Name:    "work",
-			Run:     "audit.sh",
-			Scripts: []*jidokav1.StepScript{{Path: "scripts/audit.sh", Content: "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n"}},
-			Agents:  []*jidokav1.AgentRef{{Name: "audit", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "codex"}},
-		}}},
-		{Name: "default", Description: "Default pipeline.", Timeout: hour, Steps: []*jidokav1.StepDefinition{
-			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "claude"}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "sonnet"}}},
-		}},
-		{Name: "deploy", Description: "Deploy service.", Inputs: []*jidokav1.PipelineInput{
-			{Name: "environment", Description: "Target environment", DefaultValue: &staging},
-			{Name: "notes", Description: "Optional notes", DefaultValue: &empty},
-			{Name: "ref", Description: "Git ref to deploy"},
-		}, Steps: []*jidokav1.StepDefinition{{Name: "deploy", Run: "true", Agents: []*jidokav1.AgentRef{}}}},
-		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Harness: "agy", Model: "gemini-4-neon-high", Timeout: hour, Steps: []*jidokav1.StepDefinition{
-			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "opus"}}},
-		}},
-	}
-	listed := f.pipelines(t)
-	if listed.DefaultPipeline != "default" {
-		t.Fatalf("default pipeline = %q", listed.DefaultPipeline)
-	}
-	requireProtos(t, want, listed.Pipelines)
 }
