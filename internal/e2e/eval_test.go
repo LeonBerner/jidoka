@@ -18,7 +18,7 @@ import (
 
 func changingClaude(output string) string {
 	return strings.Replace(claudeScript(output), "git commit --quiet --allow-empty -m 'use postgres'",
-		"echo postgres >> database.txt && git add database.txt && git commit --quiet -m 'use postgres'", 1)
+		"echo \"postgres for $JIDOKA_JOB_ID\" >> database.txt && git add database.txt && git commit --quiet -m 'use postgres'", 1)
 }
 
 func historyClaude(output string) string {
