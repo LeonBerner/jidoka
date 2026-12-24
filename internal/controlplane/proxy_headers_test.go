@@ -8,15 +8,20 @@ import (
 	"strings"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
 func TestTheProxysHeadersNeverReachAHandler(t *testing.T) {
 	secret := strings.Repeat("p", config.MinProxySecretLength)
-	settings := testConfig()
+	var settings config.Config
+	settings.GitHub.Handle, settings.Server.DefaultPipeline, settings.Server.Listen = "jidoka-bot", "default", "127.0.0.1:0"
 	settings.Server.TrustedProxies = config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}
 	settings.Auth.Proxy = config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail, Secret: secret}
-	server, err := New(settings, Stores{Workflows: workflowsPath(t)}, testFactory(), "v", io.Discard)
+	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
+	server, err := New(settings, Stores{Workflows: databasetest.SQLitePath(t)}, loaded, "v", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

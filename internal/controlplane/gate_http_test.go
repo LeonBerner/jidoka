@@ -255,3 +255,23 @@ func TestGateApproveAfterReloadChanges(t *testing.T) {
 	reload()
 	refusesToApprove(noPipeline, "feature")
 }
+
+func TestListPipelinesIncludesGateOnStep(t *testing.T) {
+	loaded := planetest.Steps(
+		runnerv1.Step{Name: "checkout", Run: "checkout.sh"},
+		runnerv1.Step{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Promote to production?", TimeoutMillis: (24 * time.Hour).Milliseconds(), Details: "smoke.md"}},
+		runnerv1.Step{Name: "deploy-prod", Run: "deploy.sh prod"},
+	)
+	p := planetest.Start(t, planetest.Options{Factory: loaded})
+	pipelines := planetest.Must(t, p.Operator.Pipelines.ListPipelines, &jidokav1.ListPipelinesRequest{}).Pipelines
+	if len(pipelines) != 1 || len(pipelines[0].Steps) != 3 {
+		t.Fatalf("pipelines = %v", pipelines)
+	}
+	step := pipelines[0].Steps[1]
+	if step.Name != "approve-prod" || step.Run != "" || step.Gate == nil {
+		t.Fatalf("step = %v", step)
+	}
+	if step.Gate.Message != "Promote to production?" || step.Gate.Timeout.AsDuration() != 24*time.Hour || step.Gate.Details != "smoke.md" {
+		t.Fatalf("gate = %v", step.Gate)
+	}
+}
