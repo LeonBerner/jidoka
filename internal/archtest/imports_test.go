@@ -85,6 +85,10 @@ var rules = []rule{
 		why:  "a port depends on nothing else in Jidoka",
 	},
 	{
+		from: []string{"internal/egress/...", "internal/sandbox/...", "internal/triggers/...", "internal/updater/..."},
+		why:  "a building block stands alone, so another project could use it as it is (docs/adr/0035)",
+	},
+	{
 		from:    []string{"internal/tracker/trackertest"},
 		mayOnly: []string{"internal/tracker"},
 		why:     "the checks of the Tracker port know only the port, so every adapter can run them",
