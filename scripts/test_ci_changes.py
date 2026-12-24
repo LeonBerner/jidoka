@@ -4,7 +4,7 @@ import re
 import unittest
 
 from ci_changes import (
-    EVERYTHING, FORMAL_TOOLS, MACOS, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
+    EVERYTHING, FORMAL_TOOLS, IMAGES, MACOS, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
     changes_code, changes_site, formal_checks, full_run, output, pull_request, quiet_day,
 )
 from ci_result import STARTED_BY, problems
@@ -106,6 +106,8 @@ class PullRequestTest(unittest.TestCase):
             (["internal/config/config.go"], code, []),
             (["internal/controlplane/api.go"], code | {"postgres"}, []),
             (["internal/controlplane/web/src/app.tsx"], code | {"web"}, []),
+            (["internal/controlplane/web/package-lock.json"], code | {"web", "images"}, []),
+            (["deploy/docker/Dockerfile"], code | {"images"}, []),
             (["internal/runner/warm.go"], code | {"macos"}, []),
             (["cmd/jidoka/main.go"], code | {"macos"}, []),
             (["internal/config/paths_darwin.go"], code | {"macos"}, []),
@@ -150,7 +152,7 @@ class PullRequestTest(unittest.TestCase):
         self.assertEqual(output([]), "")
 
     def test_the_rules_name_files_that_exist(self):
-        for path in EVERYTHING | FORMAL_TOOLS | set(MACOS) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
+        for path in EVERYTHING | FORMAL_TOOLS | set(IMAGES) | set(MACOS) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).exists())
 

@@ -56,7 +56,11 @@ func TestDatabaseEnforcesForeignKeys(t *testing.T) {
 
 func TestEnginesShareOneSchema(t *testing.T) {
 	pgURL := databasetest.RequirePostgres(t)
-	sqlite := databasetest.OpenSQLite(t)
+	sqlite, err := database.Open(databasetest.SQLitePath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlite.Close() })
 	postgres, err := database.Open(databasetest.PostgresDSN(t, pgURL))
 	if err != nil {
 		t.Fatal(err)

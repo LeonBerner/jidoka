@@ -16,6 +16,9 @@ and transactions.
   copy of a `Template` that the test process migrates once. The copy saves time, because a
   migration under the race detector takes most of a second. `Open` still checks the copy's
   migrations.
+- With `JIDOKA_TEST_ONLY_POSTGRES` set, `OpenSQLite` skips its test. The PostgreSQL job of CI sets it,
+  because the Linux tests run those tests. A test that compares both engines opens its SQLite
+  database through `SQLitePath`.
 
 ## Invariants
 
