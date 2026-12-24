@@ -66,7 +66,7 @@ The contracts: the public API that the web app, the CLI and MCP call, and the ru
 
 - `go test ./api/runner/v1` (unit)
 - `go test ./api/runner/sdk/...` (contract). The SDK's own tests serve a fake control plane over
-  a socket. The example's test runs the conformance suite against that fake, in about 20
+  a socket. The example's test runs the conformance suite against that fake, in about ten
   seconds.
 - `api/runner/conformance` has no tests of its own. The runners that pass it test it.
 - `api/jidoka/v1` has no tests of its own. `go test ./internal/controlplane` (contract) covers

@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/tracker"
-	"github.com/LeonBerner/jidoka/internal/tracker/trackertest"
 )
 
 func labelledIssue(number int, updated time.Time) map[string]any {
@@ -32,21 +30,26 @@ func listFrom(github *fakegh.GitHub, issues []map[string]any, since time.Time) {
 	}
 }
 
-func TestGitHubIssuesPastEightPagesComeInTheNextPoll(t *testing.T) {
-	github, issues, _ := newIssues(t)
+func TestGitHubListsTheOldestEightPagesOfIssuesAndSaysThereAreMore(t *testing.T) {
+	github := fakegh.Install(t, "jidoka-bot")
 	limit := maxIssuePages * pageSize
-	var all []map[string]any
-	var want []string
-	for i, updated := range trackertest.UpdateTimes(since, 9*pageSize, limit) {
-		all = append(all, labelledIssue(i+1, updated))
-		want = append(want, "owner/repo#"+strconv.Itoa(i+1))
+	for _, count := range []int{limit - 1, limit + 1} {
+		var all []map[string]any
+		for number := 1; number <= count; number++ {
+			all = append(all, labelledIssue(number, since.Add(time.Duration(number)*time.Second)))
+		}
+		listFrom(github, all, since)
+		listed, more, err := issues{client: New(nil).client}.Labelled(t.Context(), repo, "jidoka", since)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := min(count, limit)
+		if len(listed) != want || listed[0].Number != 1 || listed[want-1].Number != want || more != (count > limit) {
+			t.Fatalf("of %d issues, listed %d and more = %v; want the first %d", count, len(listed), more, want)
+		}
 	}
-	polls := trackertest.ReadsEveryAssignmentOnce(t, func(from time.Time) ([]tracker.Assignment, error) {
-		listFrom(github, all, from)
-		return issues.Assignments(t.Context(), from)
-	}, since, want)
-	if polls[0] != limit-2 {
-		t.Fatalf("polls = %d, want the first to stop before the issues that share the time at the limit", polls)
+	if calls := strings.Join(github.Calls(), "\n"); !strings.Contains(calls, "sort=updated") || !strings.Contains(calls, "direction=asc") {
+		t.Fatalf("the list does not ask for the oldest first:\n%s", calls)
 	}
 }
 

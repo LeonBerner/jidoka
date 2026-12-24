@@ -19,12 +19,18 @@ import (
 // leakedToken has the shape of a GitHub token and is none.
 var leakedToken = "ghp_" + strings.Repeat("a1", 18)
 
+var guardTemplate repoTemplate
+
 func guardRepo(t *testing.T) string {
 	t.Helper()
-	origin := filepath.Join(t.TempDir(), "origin.git")
-	run(t, filepath.Dir(origin), "init", "--quiet", "--bare", origin)
-	repo := t.TempDir()
-	run(t, repo, "init", "--quiet")
+	return filepath.Join(guardTemplate.copy(t, func(root string) { buildGuardRepo(t, root) }), "repo")
+}
+
+func buildGuardRepo(t *testing.T, root string) {
+	t.Helper()
+	origin, repo := filepath.Join(root, "origin.git"), filepath.Join(root, "repo")
+	run(t, root, "init", "--quiet", "--bare", origin)
+	run(t, root, "init", "--quiet", repo)
 	put(t, repo, map[string]string{
 		".github/workflows/ci.yml": "on: push\njobs: {}\n",
 		"notes.txt":                "one\ntwo\nthree\n",
@@ -34,7 +40,6 @@ func guardRepo(t *testing.T) string {
 	run(t, repo, "remote", "add", "origin", origin)
 	run(t, repo, "push", "--quiet", "-u", "origin", "main")
 	run(t, repo, "checkout", "--quiet", "-b", "jidoka/j_1")
-	return repo
 }
 
 func put(t *testing.T, repo string, files map[string]string) {
