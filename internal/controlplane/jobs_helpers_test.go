@@ -151,24 +151,6 @@ func (f *fixture) replyJob(t *testing.T, id, message, token string) (*jidokav1.J
 	return response.Msg.Job, nil
 }
 
-func (f *fixture) approveGate(t *testing.T, id, reason, token string) (*jidokav1.Job, error) {
-	t.Helper()
-	response, err := f.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: id, Reason: reason}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Job, nil
-}
-
-func (f *fixture) denyGate(t *testing.T, id, reason, token string) (*jidokav1.Job, error) {
-	t.Helper()
-	response, err := f.jobClient().DenyGate(t.Context(), withToken(connect.NewRequest(&jidokav1.DenyGateRequest{JobId: id, Reason: reason}), token))
-	if err != nil {
-		return nil, err
-	}
-	return response.Msg.Job, nil
-}
-
 func (f *fixture) deleteJob(t *testing.T, id, token string) error {
 	t.Helper()
 	_, err := f.jobClient().DeleteJob(t.Context(), withToken(connect.NewRequest(&jidokav1.DeleteJobRequest{JobId: id}), token))
