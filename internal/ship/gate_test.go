@@ -19,31 +19,6 @@ func writeGate(t *testing.T, directory, body string) {
 	}
 }
 
-func TestReadGateValidation(t *testing.T) {
-	dir := t.TempDir()
-	if _, err := ReadGate(dir); err != ErrNoGate {
-		t.Fatalf("expected ErrNoGate, got %v", err)
-	}
-	writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Adds unit tests only."}`)
-	gate, err := ReadGate(dir)
-	if err != nil || gate.Decision != GateApprove || gate.Risk != RiskLow {
-		t.Fatalf("valid gate failed: %+v err=%v", gate, err)
-	}
-	for _, bad := range []string{
-		`not json`,
-		`{"decision":"maybe","risk":"low","reason":"ok"}`,
-		`{"decision":"approve","risk":"critical","reason":"ok"}`,
-		`{"decision":"approve","risk":"low","reason":"   "}`,
-		`{"decision":"approve","risk":"low","reason":"ok","extra":true}`,
-		`{"decision":"approve","risk":"low","reason":"ok"} trailing`,
-	} {
-		writeGate(t, dir, bad)
-		if _, err := ReadGate(dir); err == nil {
-			t.Fatalf("expected validation error for %s", bad)
-		}
-	}
-}
-
 func TestMergeWithLowRiskApprovedGateCommentsAndAllowsAutoMerge(t *testing.T) {
 	directory := control(t, accepted)
 	reason := "Small unit test addition with no production logic changes."
@@ -53,10 +28,10 @@ func TestMergeWithLowRiskApprovedGateCommentsAndAllowsAutoMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantShip := runnerv1.Ship{
-		Verdict:           Accepted,
+		Verdict:           runnerv1.ReviewAccepted,
 		Head:              "sha1",
-		MergeGateDecision: GateApprove,
-		MergeGateRisk:     RiskLow,
+		MergeGateDecision: contract.GateApprove,
+		MergeGateRisk:     contract.RiskLow,
 		MergeGateReason:   reason,
 	}
 	if request := handedOver(t, directory); request == nil || *request != wantShip {
@@ -83,11 +58,11 @@ func TestMergeWithHighRiskGateCommentsAndBlocksAutoMerge(t *testing.T) {
 	request := handedOver(t, directory)
 	wantHold := "merge gate requires human review (high risk): " + reason
 	want := runnerv1.Ship{
-		Verdict:           Accepted,
+		Verdict:           runnerv1.ReviewAccepted,
 		Hold:              wantHold,
 		Head:              "sha1",
-		MergeGateDecision: GateHumanReview,
-		MergeGateRisk:     RiskHigh,
+		MergeGateDecision: contract.GateHumanReview,
+		MergeGateRisk:     contract.RiskHigh,
 		MergeGateReason:   reason,
 	}
 	if request == nil || *request != want {
@@ -113,7 +88,7 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if req := handedOver(t, dir); req == nil || !strings.Contains(req.Hold, "medium risk") || req.MergeGateDecision != GateApprove || req.MergeGateRisk != RiskMedium || req.MergeGateReason != "Changes API response schema." {
+	if req := handedOver(t, dir); req == nil || !strings.Contains(req.Hold, "medium risk") || req.MergeGateDecision != contract.GateApprove || req.MergeGateRisk != contract.RiskMedium || req.MergeGateReason != "Changes API response schema." {
 		t.Fatalf("medium risk must block auto-merge and record gate judgment: %+v", req)
 	}
 
@@ -122,7 +97,7 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: dir2, Handoff: handoffIn(t, dir2), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh2, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if req := handedOver(t, dir2); req == nil || req.Hold != ErrNoGate.Error() || req.MergeGateDecision != "" || req.MergeGateRisk != "" || req.MergeGateReason != "" {
+	if req := handedOver(t, dir2); req == nil || req.Hold != contract.ErrNoGate.Error() || req.MergeGateDecision != "" || req.MergeGateRisk != "" || req.MergeGateReason != "" {
 		t.Fatalf("missing required gate must hold without gate verdict: %+v", req)
 	}
 }
@@ -135,22 +110,22 @@ func TestBlockerEnforcesMergeGateFields(t *testing.T) {
 	}{
 		{
 			name:    "low risk approve allows auto-merge",
-			request: runnerv1.Ship{Verdict: Accepted, MergeGateDecision: GateApprove, MergeGateRisk: RiskLow, MergeGateReason: "Safe."},
+			request: runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "Safe."},
 			want:    "",
 		},
 		{
 			name:    "low risk approve still needs accepted review",
-			request: runnerv1.Ship{Verdict: RevisionNeeded, MergeGateDecision: GateApprove, MergeGateRisk: RiskLow, MergeGateReason: "Safe."},
+			request: runnerv1.Ship{Verdict: runnerv1.ReviewRevisionNeeded, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "Safe."},
 			want:    "the review still asks for changes",
 		},
 		{
 			name:    "medium risk blocks even without Hold",
-			request: runnerv1.Ship{Verdict: Accepted, MergeGateDecision: GateApprove, MergeGateRisk: RiskMedium, MergeGateReason: "Schema change."},
+			request: runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskMedium, MergeGateReason: "Schema change."},
 			want:    "merge gate requires human review (medium risk): Schema change.",
 		},
 		{
 			name:    "high risk human_review blocks even without Hold",
-			request: runnerv1.Ship{Verdict: Accepted, MergeGateDecision: GateHumanReview, MergeGateRisk: RiskHigh, MergeGateReason: "Auth change."},
+			request: runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateHumanReview, MergeGateRisk: contract.RiskHigh, MergeGateReason: "Auth change."},
 			want:    "merge gate requires human review (high risk): Auth change.",
 		},
 	} {
@@ -181,7 +156,7 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if req := handedOver(t, dir); req == nil || req.Head != "e976d43567890" || req.MergeGateDecision != GateApprove {
+	if req := handedOver(t, dir); req == nil || req.Head != "e976d43567890" || req.MergeGateDecision != contract.GateApprove {
 		t.Fatalf("handed over %+v, want updated head e976d43567890", req)
 	}
 	if !slices.Equal(gh.Calls, []string{"find jidoka/j_1"}) {
@@ -218,7 +193,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 	t.Run("approval downgraded to tripwire posts escalation", func(t *testing.T) {
 		dir := control(t, accepted)
 		gh := stepForge(forge.PROpen, "e976d43", forge.PRComment{
-			Body: FormatGateComment(Gate{Decision: GateApprove, Risk: RiskLow, Reason: "Safe."}, "8f5a0ab", true, ""),
+			Body: FormatGateComment(contract.Gate{Decision: contract.GateApprove, Risk: contract.RiskLow, Reason: "Safe."}, "8f5a0ab", true, ""),
 		})
 		writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
@@ -232,7 +207,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 	t.Run("held PR upgraded to approved posts once then stops", func(t *testing.T) {
 		dir := control(t, accepted)
 		gh := stepForge(forge.PROpen, "e976d43", forge.PRComment{
-			Body: FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches auth."}, "8f5a0ab", false, ""),
+			Body: FormatGateComment(contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskHigh, Reason: "Touches auth."}, "8f5a0ab", false, ""),
 		})
 		writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Reverted auth changes."}`)
 		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
@@ -255,7 +230,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 		dir := control(t, accepted)
 		writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Touches auth."}`)
 		gh := stepForge(forge.PROpen, "8f5a0ab", forge.PRComment{
-			Body: FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches auth."}, "8f5a0ab", false, ""),
+			Body: FormatGateComment(contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskHigh, Reason: "Touches auth."}, "8f5a0ab", false, ""),
 		})
 		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)
@@ -278,7 +253,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 		dir := control(t, accepted)
 		writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Safe."}`)
 		gh := stepForge(forge.PROpen, "e976d43", forge.PRComment{
-			Body:   FormatGateComment(Gate{Decision: GateApprove, Risk: RiskLow, Reason: "Old."}, "8f5a0ab", true, ""),
+			Body:   FormatGateComment(contract.Gate{Decision: contract.GateApprove, Risk: contract.RiskLow, Reason: "Old."}, "8f5a0ab", true, ""),
 			Hidden: true,
 		})
 		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
@@ -291,12 +266,12 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 }
 
 func TestAHeldCommentIsRecognizedAsTheForgeKeepsIt(t *testing.T) {
-	held := FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches auth."}, "", false, "")
+	held := FormatGateComment(contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskHigh, Reason: "Touches auth."}, "", false, "")
 	kept := []forge.PRComment{{Body: strings.ReplaceAll(forge.Mark(held), "\n", "\r\n")}}
 	if shouldCommentGate(kept, held, "") {
 		t.Fatal("the same held comment is posted twice")
 	}
-	changed := FormatGateComment(Gate{Decision: GateHumanReview, Risk: RiskHigh, Reason: "Touches billing."}, "", false, "")
+	changed := FormatGateComment(contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskHigh, Reason: "Touches billing."}, "", false, "")
 	if !shouldCommentGate(kept, changed, "") {
 		t.Fatal("a held comment with another reason is not posted")
 	}

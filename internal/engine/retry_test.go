@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 func later(e *engine.Engine, d time.Duration) {
@@ -115,7 +114,7 @@ func TestPRStewardRetriesAsThePipelineSays(t *testing.T) {
 	pipeline := mergingPipeline()
 	pipeline.Retry = factory.Retry{ChecksFailed: every(1, time.Minute)}
 	factoryOf(e).Pipelines["default"] = pipeline
-	e, pull, job := handedOverOn(t, e, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
+	e, pull, job := handedOverOn(t, e, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 	setStewardRetries(e, 0)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 	checkPRs(t, e)

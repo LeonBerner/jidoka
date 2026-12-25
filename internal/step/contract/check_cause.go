@@ -1,4 +1,4 @@
-package ship
+package contract
 
 import (
 	"bytes"
@@ -8,14 +8,13 @@ import (
 	"io"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-// ParseCheckCause reads contract.CheckCauseFile strictly: one JSON object with
+// ParseCheckCause reads CheckCauseFile strictly: one JSON object with
 // only the fields runnerv1.CheckCause has, and a cause it names. Whitespace in
 // the evidence collapses to single spaces.
 func ParseCheckCause(body []byte) (runnerv1.CheckCause, error) {
-	name := contract.CheckCauseFile
+	name := CheckCauseFile
 	if len(body) > runnerv1.MaxControlFileBytes {
 		return runnerv1.CheckCause{}, fmt.Errorf("%s is larger than %d KiB", name, runnerv1.MaxControlFileBytes>>10)
 	}

@@ -20,7 +20,7 @@ func (e *Engine) withReviewHistory(ctx context.Context, files map[string]string,
 	if len(history) == 0 {
 		return files, nil
 	}
-	body, err := runnerv1.ReviewsJSON(history)
+	body, err := contract.ReviewsJSON(history)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func reviewHistory(byRun [][]runnerv1.Review) []runnerv1.Review {
 		earlier := len(history)
 		for _, review := range reviews {
 			if review.Head == "" {
-				if at := slices.IndexFunc(history[:earlier], review.Same); at >= 0 {
+				if at := slices.IndexFunc(history[:earlier], func(one runnerv1.Review) bool { return contract.SameReview(one, review) }); at >= 0 {
 					history[at].Findings = review.Findings
 					continue
 				}
@@ -48,5 +48,5 @@ func reviewHistory(byRun [][]runnerv1.Review) []runnerv1.Review {
 			history = append(history, review)
 		}
 	}
-	return runnerv1.FitReviews(history)
+	return contract.FitReviews(history)
 }

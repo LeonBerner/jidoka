@@ -5,19 +5,20 @@ import (
 	"slices"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const checkoutStep = "checkout"
 
 // The control plane takes the MergePolicy from the factory, never from a run,
 // because every file a run writes is in reach of its agents.
-func (p Pipeline) MergePolicy() (runnerv1.MergePolicy, bool) {
+func (p Pipeline) MergePolicy() (contract.MergePolicy, bool) {
 	for i := len(p.Steps) - 1; i >= 0; i-- {
-		if policy, ok := runnerv1.ParseMergeStep(p.Steps[i].Run); ok {
+		if policy, ok := contract.ParseMergeStep(p.Steps[i].Run); ok {
 			return policy, true
 		}
 	}
-	return runnerv1.MergePolicy{}, false
+	return contract.MergePolicy{}, false
 }
 
 func (p Pipeline) BeforeMergeGate() Pipeline {
@@ -75,7 +76,7 @@ func validateMergeGateRun(steps []runnerv1.Step, start string) error {
 		}
 	}
 	for _, step := range steps[:first] {
-		if _, merges := runnerv1.ParseMergeStep(step.Run); merges {
+		if _, merges := contract.ParseMergeStep(step.Run); merges {
 			return fmt.Errorf("step %s: a pipeline merges only in its merge gate run; set merge_gate_run to a step at or before %s", step.Name, step.Name)
 		}
 	}

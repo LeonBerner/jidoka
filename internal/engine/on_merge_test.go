@@ -21,7 +21,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -172,7 +171,7 @@ func (e *onMergeTestEnv) startParent(t *testing.T, key, pipeline string, vars ma
 
 func (e *onMergeTestEnv) handOver(t *testing.T, req *runnerv1.RunRequest) {
 	t.Helper()
-	e.judge(t, req, &runnerv1.Ship{Verdict: ship.Accepted, Head: "headsha1"})
+	e.judge(t, req, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "headsha1"})
 }
 
 func (e *onMergeTestEnv) judge(t *testing.T, req *runnerv1.RunRequest, handed *runnerv1.Ship) {

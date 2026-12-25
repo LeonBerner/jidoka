@@ -7,25 +7,26 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestMergePolicyComesFromThePipelinesMergeStep(t *testing.T) {
 	cases := []struct {
 		name string
 		run  string
-		want runnerv1.MergePolicy
+		want contract.MergePolicy
 		ok   bool
 	}{
-		{"default pipeline", "jidoka merge --without-review --require-gate", runnerv1.MergePolicy{WithoutReview: true, RequireGate: true}, true},
-		{"review pipeline", "jidoka merge --require-gate", runnerv1.MergePolicy{RequireGate: true}, true},
-		{"bare", "jidoka merge", runnerv1.MergePolicy{}, true},
-		{"explicit values", "jidoka merge --without-review=true --require-gate=false", runnerv1.MergePolicy{WithoutReview: true}, true},
-		{"observe mode", "JIDOKA_AUTO_MERGE=false jidoka merge --without-review --require-gate", runnerv1.MergePolicy{WithoutReview: true, RequireGate: true, Observe: true}, true},
-		{"other assignment", "FOO=bar jidoka merge", runnerv1.MergePolicy{}, true},
-		{"chained command", "jidoka merge && true", runnerv1.MergePolicy{}, false},
-		{"script", "merge.sh", runnerv1.MergePolicy{}, false},
-		{"other subcommand", "jidoka push", runnerv1.MergePolicy{}, false},
-		{"unknown flag", "jidoka merge --force", runnerv1.MergePolicy{}, false},
+		{"default pipeline", "jidoka merge --without-review --require-gate", contract.MergePolicy{WithoutReview: true, RequireGate: true}, true},
+		{"review pipeline", "jidoka merge --require-gate", contract.MergePolicy{RequireGate: true}, true},
+		{"bare", "jidoka merge", contract.MergePolicy{}, true},
+		{"explicit values", "jidoka merge --without-review=true --require-gate=false", contract.MergePolicy{WithoutReview: true}, true},
+		{"observe mode", "JIDOKA_AUTO_MERGE=false jidoka merge --without-review --require-gate", contract.MergePolicy{WithoutReview: true, RequireGate: true, Observe: true}, true},
+		{"other assignment", "FOO=bar jidoka merge", contract.MergePolicy{}, true},
+		{"chained command", "jidoka merge && true", contract.MergePolicy{}, false},
+		{"script", "merge.sh", contract.MergePolicy{}, false},
+		{"other subcommand", "jidoka push", contract.MergePolicy{}, false},
+		{"unknown flag", "jidoka merge --force", contract.MergePolicy{}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

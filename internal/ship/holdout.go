@@ -1,7 +1,6 @@
 package ship
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -144,23 +143,4 @@ func writeHoldout(path string, holdout runnerv1.Holdout) error {
 		return err
 	}
 	return os.WriteFile(path, append(body, '\n'), 0o600)
-}
-
-func ParseHoldout(body []byte) (runnerv1.Holdout, error) {
-	var holdout runnerv1.Holdout
-	if len(body) > runnerv1.MaxControlFileBytes {
-		return holdout, fmt.Errorf("%s is larger than %d KiB", contract.HoldoutFile, runnerv1.MaxControlFileBytes>>10)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&holdout); err != nil {
-		return runnerv1.Holdout{}, fmt.Errorf("%s is not valid JSON: %w", contract.HoldoutFile, err)
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return runnerv1.Holdout{}, fmt.Errorf("%s must hold one JSON object", contract.HoldoutFile)
-	}
-	if err := holdout.Validate(); err != nil {
-		return runnerv1.Holdout{}, fmt.Errorf("%s: %w", contract.HoldoutFile, err)
-	}
-	return holdout, nil
 }

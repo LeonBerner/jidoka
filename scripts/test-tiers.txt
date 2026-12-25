@@ -14,7 +14,6 @@ unit internal/jobs/access
 unit internal/metrics
 unit internal/metrics/prometheus
 unit internal/runs
-unit internal/step/contract
 unit internal/strictyaml
 unit internal/tools/prose
 unit internal/tools/sqlcshare
@@ -49,6 +48,7 @@ contract internal/sandbox
 contract internal/ship
 contract internal/sources
 contract internal/splittest
+contract internal/step/contract
 contract internal/traces/otlp
 contract internal/updater
 

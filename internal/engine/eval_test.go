@@ -21,7 +21,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const candidatePipeline = `description: The candidate.
@@ -90,7 +89,7 @@ func evalJobWithPR(t *testing.T, e *engine.Engine) (jobstore.Job, *forgetest.Pul
 	fakeForge(e).SetPull("owner/repo", pull)
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Opened https://github.com/owner/repo/pull/42")
-	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, WithoutReview: true, Head: "sha1", MergeGateDecision: "approve", MergeGateRisk: "low"}
+	completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, WithoutReview: true, Head: "sha1", MergeGateDecision: "approve", MergeGateRisk: "low"}
 	handOver(t, e, run, completion)
 	if got := jobOf(t, e, job.ID); got.State != jobs.PRReady || got.Shipping != "" {
 		t.Fatalf("eval job = %+v, want its pull request ready and unwatched", got)

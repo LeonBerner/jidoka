@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // .jidoka/verify/merge-rule/SKILL.md states the properties that these tests check.
@@ -25,7 +26,7 @@ const (
 )
 
 func approved(head string) *runnerv1.Ship {
-	return &runnerv1.Ship{Verdict: ship.Accepted, Head: head, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "judged the diff"}
+	return &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: head, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "judged the diff"}
 }
 
 func toMergeGateRun(t *testing.T, e *engine.Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
@@ -68,7 +69,7 @@ func watchOf(t *testing.T, e *engine.Engine, id string) (ship.Watch, bool) {
 
 func hasMergeStep(run *runnerv1.RunRequest) bool {
 	return slices.ContainsFunc(run.Steps, func(step runnerv1.Step) bool {
-		_, ok := runnerv1.ParseMergeStep(step.Run)
+		_, ok := contract.ParseMergeStep(step.Run)
 		return ok
 	})
 }
@@ -248,8 +249,8 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 		report runnerv1.Ship
 	}{
 		{"an accepted review and a low-risk merge gate", *approved("sha1")},
-		{"an accepted review and no merge gate", runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}},
-		{"no review, said to need none, and a low-risk merge gate", runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "judged the diff"}},
+		{"an accepted review and no merge gate", runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}},
+		{"no review, said to need none, and a low-risk merge gate", runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "judged the diff"}},
 	}
 	settings := []struct{ atHandOff, atLook, fork bool }{{true, true, false}, {false, true, false}, {true, false, false}, {true, true, true}}
 	found := witnesses{
@@ -261,7 +262,7 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 		"a forked job's pull request left for a person":               false,
 	}
 	for _, step := range steps {
-		policy, _ := runnerv1.ParseMergeStep(step)
+		policy, _ := contract.ParseMergeStep(step)
 		for _, r := range reports {
 			for _, s := range settings {
 				e := newMergingEngine(t)
@@ -279,8 +280,8 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 				setAutoMerge(e, "owner/repo", s.atLook)
 				checkPRs(t, e)
 				merged := len(pull.Merged) > 0
-				gateOK := report.MergeGateDecision == ship.GateApprove && report.MergeGateRisk == ship.RiskLow || report.MergeGateDecision == "" && !policy.RequireGate
-				reviewOK := report.Verdict == ship.Accepted || report.Verdict == "" && policy.WithoutReview
+				gateOK := report.MergeGateDecision == contract.GateApprove && report.MergeGateRisk == contract.RiskLow || report.MergeGateDecision == "" && !policy.RequireGate
+				reviewOK := report.Verdict == runnerv1.ReviewAccepted || report.Verdict == "" && policy.WithoutReview
 				rules := gateOK && reviewOK && !policy.Observe
 				if merged && !(rules && s.atHandOff && s.atLook && !s.fork) {
 					t.Fatalf("%s: broken: the control plane merged a pull request whose merge step is %q, handed over with %s, with the project's auto-merge %t at the hand-off and %t at the look, of a forked job: %t",

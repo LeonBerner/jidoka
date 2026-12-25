@@ -56,7 +56,7 @@ costs each session a line of context in the harness, and the agent reaches a pri
 through the router (#226). The router's index has one line per principle, which names its
 trigger.
 
-`ship.ReadRoute` takes principle and playbook names from closed sets in `internal/ship/route.go`.
+`contract.ReadRoute` takes principle and playbook names from closed sets in `internal/step/contract/route.go`.
 `TestRouteNamesMatchTheCoreSkill` holds those sets to the files under `skills/core`. A new
 principle goes in only when the eval in #207 shows it helps. It adds its file, its line in the
 router and its name in `route.go` in one change.
@@ -145,7 +145,7 @@ fix (#239). Jidoka measured both, with one run each.
 ## Consequences
 
 - A change to the playbooks or the principles touches the files under `skills/core` and the
-  closed sets in `internal/ship/route.go` together. A playbook that a team adds to its own factory
+  closed sets in `internal/step/contract/route.go` together. A playbook that a team adds to its own factory
   shows as not valid in the route until Jidoka ships it.
 - `skills` is a data-only package that `internal/factory` can import, like `examples`.
   `jidoka factory upgrade` keeps a team's edited skill, like any factory file.

@@ -3,7 +3,6 @@ package ship
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -271,7 +270,7 @@ func TestAHeldPushPushesNothingAndKeepsTheChangeAndItsFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	held, err := ParsePushHeld(body)
+	held, err := contract.ParsePushHeld(body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,19 +321,7 @@ func TestAHeldPushKeepsItsFindingsWithinWhatTheRunReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParsePushHeld(body); err != nil {
+	if _, err := contract.ParsePushHeld(body); err != nil {
 		t.Error(err)
-	}
-}
-
-func TestParsePushHeldTakesOnlyWhatJidokaPushWrites(t *testing.T) {
-	many, err := json.Marshal(runnerv1.PushHeld{Findings: slices.Repeat([]string{"x"}, runnerv1.MaxPushFindings+1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, body := range []string{``, `{}`, `{"findings":[]}`, `{"findings":[" "]}`, `{"findings":["x"],"by":"me"}`, `{"findings":["x"]} {}`, string(many), `{"findings":["` + strings.Repeat("x", runnerv1.MaxPushFindingBytes+1) + `"]}`} {
-		if held, err := ParsePushHeld([]byte(body)); err == nil {
-			t.Errorf("ParsePushHeld(%.60s) = %+v", body, held)
-		}
 	}
 }

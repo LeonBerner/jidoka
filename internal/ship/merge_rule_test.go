@@ -14,6 +14,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // The merge rule, searched against the real NewWatch and LookOnce. Every hand-off
@@ -402,15 +403,15 @@ func (h handOff) String() string {
 // allowed is the merge rule as the first property states it, apart from Blocker.
 func (h handOff) allowed() bool {
 	r := h.request
-	gate := r.MergeGateDecision == "" && r.MergeGateRisk == "" || r.MergeGateDecision == GateApprove && r.MergeGateRisk == RiskLow
-	review := r.Verdict == Accepted || r.Verdict == "" && r.WithoutReview
+	gate := r.MergeGateDecision == "" && r.MergeGateRisk == "" || r.MergeGateDecision == contract.GateApprove && r.MergeGateRisk == contract.RiskLow
+	review := r.Verdict == runnerv1.ReviewAccepted || r.Verdict == "" && r.WithoutReview
 	return h.autoMerge && r.Hold == "" && gate && review && r.Head == reviewed
 }
 
 func handOffs() []handOff {
 	gates := [][2]string{{"", ""}, {"Approve", "LOW"}, {" approve", "low "}}
-	for _, decision := range []string{GateApprove, GateHumanReview} {
-		for _, risk := range []string{RiskLow, RiskMedium, RiskHigh} {
+	for _, decision := range []string{contract.GateApprove, contract.GateHumanReview} {
+		for _, risk := range []string{contract.RiskLow, contract.RiskMedium, contract.RiskHigh} {
 			gates = append(gates, [2]string{decision, risk})
 		}
 	}
@@ -418,7 +419,7 @@ func handOffs() []handOff {
 	for _, autoMerge := range []bool{false, true} {
 		for _, hold := range []string{"", ErrHeadMoved.Error()} {
 			for _, gate := range gates {
-				for _, verdict := range []string{"", Accepted, RevisionNeeded, HumanDecisionNeeded} {
+				for _, verdict := range []string{"", runnerv1.ReviewAccepted, runnerv1.ReviewRevisionNeeded, runnerv1.ReviewHumanDecisionNeeded} {
 					for _, withoutReview := range []bool{false, true} {
 						for _, head := range []string{reviewed, ""} {
 							request := runnerv1.Ship{Verdict: verdict, WithoutReview: withoutReview, Hold: hold, Head: head, MergeGateDecision: gate[0], MergeGateRisk: gate[1]}

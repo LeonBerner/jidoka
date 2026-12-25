@@ -12,7 +12,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -50,7 +49,7 @@ func readHoldout(control string) (runnerv1.Holdout, error) {
 	if err != nil {
 		return runnerv1.Holdout{}, err
 	}
-	return ship.ParseHoldout(body)
+	return contract.ParseHoldout(body)
 }
 
 func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func (a jobAPI) GetGateChange(ctx context.Context, request *connect.Request[jidokav1.GetGateChangeRequest]) (*connect.Response[jidokav1.GetGateChangeResponse], error) {
@@ -30,15 +30,15 @@ func (a jobAPI) GetGateChange(ctx context.Context, request *connect.Request[jido
 	return connect.NewResponse(response), nil
 }
 
-var fileChangeKinds = map[ship.FileChangeKind]jidokav1.FileChangeKind{
-	ship.FileModified: jidokav1.FileChangeKind_FILE_CHANGE_KIND_MODIFIED,
-	ship.FileAdded:    jidokav1.FileChangeKind_FILE_CHANGE_KIND_ADDED,
-	ship.FileDeleted:  jidokav1.FileChangeKind_FILE_CHANGE_KIND_DELETED,
-	ship.FileRenamed:  jidokav1.FileChangeKind_FILE_CHANGE_KIND_RENAMED,
+var fileChangeKinds = map[contract.FileChangeKind]jidokav1.FileChangeKind{
+	contract.FileModified: jidokav1.FileChangeKind_FILE_CHANGE_KIND_MODIFIED,
+	contract.FileAdded:    jidokav1.FileChangeKind_FILE_CHANGE_KIND_ADDED,
+	contract.FileDeleted:  jidokav1.FileChangeKind_FILE_CHANGE_KIND_DELETED,
+	contract.FileRenamed:  jidokav1.FileChangeKind_FILE_CHANGE_KIND_RENAMED,
 }
 
 // A diff can hold any bytes, and the API sends text.
-func fileChangeMessages(files []ship.FileChange) []*jidokav1.FileChange {
+func fileChangeMessages(files []contract.FileChange) []*jidokav1.FileChange {
 	messages := make([]*jidokav1.FileChange, 0, len(files))
 	for _, file := range files {
 		message := &jidokav1.FileChange{Path: strings.ToValidUTF8(file.Path, "\uFFFD"), OldPath: strings.ToValidUTF8(file.OldPath, "\uFFFD"), Kind: fileChangeKinds[file.Kind], Binary: file.Binary}

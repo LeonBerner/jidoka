@@ -22,7 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 func (d durableDatabase) engine(t *testing.T) *engine.Engine {
@@ -263,7 +262,7 @@ func TestADurableJobWaitsForItsChecksAndMerges(t *testing.T) {
 	lead(t, d)
 	job := startDurableJob(t, d, "merging")
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
-	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
+	completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 	handsOver(t, e, completion)
 	reaches(t, e, job.ID, jobs.PRReady)
 	time.Sleep(10 * e.PRInterval)

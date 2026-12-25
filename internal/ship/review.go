@@ -4,65 +4,17 @@
 package ship
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
-
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-const (
-	Accepted            = runnerv1.ReviewAccepted
-	RevisionNeeded      = runnerv1.ReviewRevisionNeeded
-	HumanDecisionNeeded = runnerv1.ReviewHumanDecisionNeeded
-)
-
-type Finding = runnerv1.ReviewFinding
-
-type Review struct {
-	Verdict  string    `json:"verdict"`
-	Summary  string    `json:"summary"`
-	Findings []Finding `json:"findings"`
-}
-
-var ErrNoReview = errors.New("the review step wrote no review.json")
-
-func ReadReview(control string) (Review, error) {
-	body, err := os.ReadFile(filepath.Join(control, contract.ReviewFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return Review{}, ErrNoReview
-	}
-	if err != nil {
-		return Review{}, err
-	}
-	return ParseReview(body)
-}
-
-func ParseReview(body []byte) (Review, error) {
-	var review Review
-	if err := json.Unmarshal(body, &review); err != nil {
-		return review, fmt.Errorf("review.json is not valid JSON: %w", err)
-	}
-	switch review.Verdict {
-	case Accepted, RevisionNeeded, HumanDecisionNeeded:
-		return review, nil
-	case "":
-		return review, errors.New("review.json has no verdict")
-	default:
-		return review, fmt.Errorf("review.json has an unknown verdict %q", review.Verdict)
-	}
-}
-
 // A revision is re-reviewed before publish, so a verdict other than accepted
 // means the change still needs work or a person.
-func mergeBlocker(review Review) string {
+func mergeBlocker(review contract.Review) string {
 	switch review.Verdict {
-	case Accepted:
+	case runnerv1.ReviewAccepted:
 		return ""
-	case RevisionNeeded:
+	case runnerv1.ReviewRevisionNeeded:
 		return "the review still asks for changes"
 	default:
 		if review.Summary != "" {

@@ -11,7 +11,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 func TestAFixRunStartsWithWhatItsCheckPrinted(t *testing.T) {
@@ -28,7 +27,7 @@ func TestAFixRunStartsWithWhatItsCheckPrinted(t *testing.T) {
 		"has no output": {err: forge.ErrNoCheckOutput},
 	} {
 		t.Run(name, func(t *testing.T) {
-			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
+			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 			log := &bytes.Buffer{}
 			e.Log = log
 			setStewardRetries(e, 2)
@@ -60,7 +59,7 @@ func TestAFixRunStartsWithWhatItsCheckPrinted(t *testing.T) {
 }
 
 func TestAFixRunForAConflictReadsNoCheckOutput(t *testing.T) {
-	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
+	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 	setStewardRetries(e, 2)
 	pull.PR.MergeState = forge.MergeConflicting
 	fakeForge(e).CheckOutputFunc = func(context.Context, forge.RepoRef, int, forge.Check) (forge.CheckOutput, error) {

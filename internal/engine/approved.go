@@ -11,6 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // The gate shows each GateTrigger's jobs, so a person approves the jobs that
@@ -42,7 +43,7 @@ func GateTriggers(pipeline factory.Pipeline, checkpoint *runnerv1.Checkpoint) []
 		body, ok := checkpoint.ControlFiles[step.Trigger.From]
 		if !ok {
 			trigger.Missing = true
-		} else if jobs, err := runnerv1.ParseLinkedJobs([]byte(body), step.Trigger.Max); err != nil {
+		} else if jobs, err := contract.ParseLinkedJobs([]byte(body), step.Trigger.Max); err != nil {
 			trigger.Invalid = fmt.Sprintf("%s: %v", step.Trigger.From, err)
 		} else {
 			trigger.Jobs = jobs

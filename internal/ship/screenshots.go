@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -18,8 +17,6 @@ import (
 )
 
 const (
-	maxScreens          = 10
-	maxScreenNameRunes  = 80
 	maxScreenshotBytes  = 5 << 20
 	screenshotsStageRef = "refs/heads/screenshots"
 	// screensFile is the screens a screenshots ref shows, beside their
@@ -27,34 +24,11 @@ const (
 	screensFile = "screens.json"
 )
 
-var (
-	// A screenshot's name goes into a branch's tree and a URL as it is.
-	screenshotFile = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,95}\.png$`)
-	pngSignature   = []byte("\x89PNG\r\n\x1a\n")
-)
-
-// Screen is one screen a change touched. Light and Dark are file names in
-// contract.ScreenshotsDir, taken after the change. BeforeLight and BeforeDark, both or
-// neither, are the screen at the commit the change starts from: a screen
-// without them is new.
-type Screen struct {
-	Name        string `json:"name"`
-	Light       string `json:"light"`
-	Dark        string `json:"dark"`
-	BeforeLight string `json:"before_light,omitempty"`
-	BeforeDark  string `json:"before_dark,omitempty"`
-}
-
-func (screen Screen) files() []string {
-	if screen.BeforeLight == "" {
-		return []string{screen.Light, screen.Dark}
-	}
-	return []string{screen.Light, screen.Dark, screen.BeforeLight, screen.BeforeDark}
-}
+var pngSignature = []byte("\x89PNG\r\n\x1a\n")
 
 // NoBefore says why a screen that had a "before" shows without it.
 type shownScreen struct {
-	Screen
+	contract.Screen
 	NoBefore string
 }
 
@@ -85,53 +59,25 @@ func AddScreenshots(ctx context.Context, body string, options ScreenshotOptions)
 	if options.Control == "" {
 		return body
 	}
-	route, err := ReadRoute(options.Control)
+	route, err := contract.ReadRoute(options.Control)
 	if err != nil || len(route.Screens) == 0 {
 		return body
 	}
 	section := "## Screenshots\n\n"
 	commit, shown, err := pushScreenshots(ctx, options, route.Screens)
 	if err != nil {
-		section += "The screenshots cannot be shown: " + clip(err.Error(), maxRouteNoteRunes) + "\n"
+		section += "The screenshots cannot be shown: " + contract.RouteNote(err) + "\n"
 	} else {
 		section += screenshotTable(shown, func(file string) string { return options.URL(commit, file) })
 	}
 	return appendSection(body, section)
 }
 
-func checkScreens(screens []Screen) error {
-	if len(screens) > maxScreens {
-		return fmt.Errorf("route.json lists more than %d screens", maxScreens)
-	}
-	seen := map[string]bool{}
-	for i, screen := range screens {
-		if screen.Name == "" {
-			return fmt.Errorf("route.json screen %d has no name", i+1)
-		}
-		if utf8.RuneCountInString(screen.Name) > maxScreenNameRunes {
-			return fmt.Errorf("route.json screen %d has a name longer than %d characters", i+1, maxScreenNameRunes)
-		}
-		if (screen.BeforeLight == "") != (screen.BeforeDark == "") {
-			return fmt.Errorf("route.json screen %d has a before_light or a before_dark without the other", i+1)
-		}
-		for _, file := range screen.files() {
-			if !screenshotFile.MatchString(file) {
-				return fmt.Errorf("route.json screen %d names the screenshot %q, which is not a PNG file name such as jobs-light.png", i+1, file)
-			}
-			if seen[file] {
-				return fmt.Errorf("route.json names the screenshot %q twice", file)
-			}
-			seen[file] = true
-		}
-	}
-	return nil
-}
-
 // pushScreenshots force-pushes one commit with no parent. It builds the commit
 // in a repository of its own, so the workspace's index and worktree stay as
 // they are. Then it fetches the commit into the workspace to push it with the
 // workspace's own credentials.
-func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []Screen) (string, []shownScreen, error) {
+func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []contract.Screen) (string, []shownScreen, error) {
 	if options.JobID == "" {
 		return "", nil, errors.New("the step has no job ID to name their ref after")
 	}
@@ -142,7 +88,7 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []S
 	defer os.RemoveAll(stage)
 	listed := map[string]bool{}
 	for _, screen := range screens {
-		for _, file := range screen.files() {
+		for _, file := range screen.Files() {
 			listed[file] = true
 		}
 	}
@@ -184,7 +130,7 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []S
 	return commit, shown, nil
 }
 
-func stageBefore(screen Screen, stage string, take func(file, to string) error) shownScreen {
+func stageBefore(screen contract.Screen, stage string, take func(file, to string) error) shownScreen {
 	for _, file := range []string{screen.BeforeLight, screen.BeforeDark} {
 		if err := take(file, filepath.Join(stage, file)); err != nil {
 			screen.BeforeLight, screen.BeforeDark = "", ""
@@ -195,7 +141,7 @@ func stageBefore(screen Screen, stage string, take func(file, to string) error) 
 }
 
 func writeScreens(path string, shown []shownScreen) error {
-	screens := make([]Screen, len(shown))
+	screens := make([]contract.Screen, len(shown))
 	for i, screen := range shown {
 		screens[i] = screen.Screen
 	}
@@ -210,7 +156,7 @@ type earlier struct {
 	ctx     context.Context
 	git     Git
 	commit  string
-	screens []Screen
+	screens []contract.Screen
 }
 
 // earlierScreenshots fetches what the job's screenshots ref holds. A ref that
@@ -228,10 +174,10 @@ func earlierScreenshots(ctx context.Context, options ScreenshotOptions) earlier 
 	if _, err := options.Git(ctx, &body, "cat-file", "blob", commit+":"+screensFile); err != nil {
 		return none
 	}
-	var screens []Screen
+	var screens []contract.Screen
 	decoder := json.NewDecoder(&body)
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&screens) != nil || checkScreens(screens) != nil {
+	if decoder.Decode(&screens) != nil || contract.CheckScreens(screens) != nil {
 		return none
 	}
 	return earlier{ctx: ctx, git: options.Git, commit: commit, screens: screens}
@@ -239,7 +185,7 @@ func earlierScreenshots(ctx context.Context, options ScreenshotOptions) earlier 
 
 // before is the earlier "before" of a screen by the same name, unless this
 // run's route lists one of its files for something else.
-func (e earlier) before(screen Screen, listed map[string]bool) (Screen, bool) {
+func (e earlier) before(screen contract.Screen, listed map[string]bool) (contract.Screen, bool) {
 	for _, old := range e.screens {
 		if old.Name != screen.Name || old.BeforeLight == "" || listed[old.BeforeLight] || listed[old.BeforeDark] {
 			continue

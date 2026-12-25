@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -78,18 +78,18 @@ func (p PersonActions) Deny(ctx context.Context, id, by string, actsFor jobs.Act
 }
 
 // GateChange is the change that a gate shows, and the run that made it.
-func (p PersonActions) GateChange(ctx context.Context, job jobstore.Job) (string, ship.Change, error) {
+func (p PersonActions) GateChange(ctx context.Context, job jobstore.Job) (string, contract.Change, error) {
 	if job.State != jobs.Waiting {
-		return "", ship.Change{}, jobs.ErrNotWaiting
+		return "", contract.Change{}, jobs.ErrNotWaiting
 	}
 	run, checkpoint, err := p.Jobs.LatestCheckpoint(ctx, job.ID)
 	if errors.Is(err, jobs.ErrNoCheckpoint) {
-		return "", ship.Change{}, &RefusedError{Because: StateForbids, err: err}
+		return "", contract.Change{}, &RefusedError{Because: StateForbids, err: err}
 	}
 	if err != nil {
-		return "", ship.Change{}, err
+		return "", contract.Change{}, err
 	}
-	return run, ship.ReadChange(string(checkpoint.Patch), string(checkpoint.Worktree)), nil
+	return run, contract.ReadChange(string(checkpoint.Patch), string(checkpoint.Worktree)), nil
 }
 
 func (p PersonActions) GateTriggers(ctx context.Context, job jobstore.Job) ([]GateTrigger, error) {
@@ -176,7 +176,7 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 
 var errChangeRead = refused(StateForbids, "the job ran again since you read its change; read the change again")
 
-func quoteLine(change ship.Change, about jobs.LineComment) (jobs.LineComment, error) {
+func quoteLine(change contract.Change, about jobs.LineComment) (jobs.LineComment, error) {
 	about.Body = strings.TrimSpace(about.Body)
 	switch {
 	case about.Body == "":
@@ -186,7 +186,7 @@ func quoteLine(change ship.Change, about jobs.LineComment) (jobs.LineComment, er
 	}
 	files := change.Uncommitted
 	if about.Commit != "" {
-		at := slices.IndexFunc(change.Commits, func(commit ship.CommitChange) bool { return commit.SHA == about.Commit })
+		at := slices.IndexFunc(change.Commits, func(commit contract.CommitChange) bool { return commit.SHA == about.Commit })
 		if at < 0 {
 			return about, fmt.Errorf("the change has no commit %q", about.Commit)
 		}

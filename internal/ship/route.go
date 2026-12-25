@@ -1,153 +1,13 @@
 package ship
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
-
-const (
-	maxRouteReasonRunes = 300
-	maxRouteChecks      = 20
-	maxRouteCheckRunes  = 200
-	// maxRouteNoteRunes caps the error a pull request shows for an invalid
-	// route.json, which can quote any name in it.
-	maxRouteNoteRunes = 300
-)
-
-// Playbook names one of the core skill's playbooks: its file name in
-// skills/core/playbooks, without .md.
-type Playbook string
-
-// Principle names one of the core skill's principles: its file name in
-// skills/core/references/principles, without .md.
-type Principle string
-
-// playbooks and principles are the names a route may use, each with the title
-// of its file. TestRouteNamesMatchTheCoreSkill holds them to the skill.
-var (
-	playbooks = map[Playbook]string{
-		"authoring-a-skill":   "Authoring a skill",
-		"bug-fix":             "Bug fix",
-		"feature":             "Feature",
-		"formal-verification": "Formal verification",
-		"frontend":            "Frontend",
-		"investigation":       "Investigation",
-		"performance":         "Performance",
-		"refactoring":         "Refactoring",
-	}
-	principles = map[Principle]string{
-		"attack-the-premise":       "Attack the premise",
-		"back-every-claim":         "Back every claim",
-		"decide-and-record":        "Decide and record",
-		"end-each-step-in-a-check": "End each step in a check",
-		"fix-root-causes":          "Fix root causes",
-		"model-the-domain":         "Model the domain",
-		"prove-it-works":           "Prove it works",
-		"show-the-check-fails":     "Show the check fails",
-		"smallest-change":          "Smallest change",
-	}
-)
-
-type Route struct {
-	Playbook   Playbook    `json:"playbook"`
-	Reason     string      `json:"reason"`
-	Principles []Principle `json:"principles"`
-	Checks     []string    `json:"checks"`
-	Screens    []Screen    `json:"screens"`
-}
-
-var ErrNoRoute = errors.New("the agent wrote no route.json")
-
-func ReadRoute(control string) (Route, error) {
-	body, err := os.ReadFile(filepath.Join(control, contract.RouteFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return Route{}, ErrNoRoute
-	}
-	// The error can reach a pull request, so it leaves out where the
-	// control directory is.
-	if pathErr := (*fs.PathError)(nil); errors.As(err, &pathErr) {
-		return Route{}, fmt.Errorf("route.json cannot be read: %w", pathErr.Err)
-	}
-	if err != nil {
-		return Route{}, err
-	}
-	return ParseRoute(body)
-}
-
-// Whitespace in the reason and in each check collapses to single spaces.
-func ParseRoute(body []byte) (Route, error) {
-	if len(body) > runnerv1.MaxControlFileBytes {
-		return Route{}, fmt.Errorf("route.json is larger than %d KiB", runnerv1.MaxControlFileBytes>>10)
-	}
-	var route Route
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&route); err != nil {
-		return Route{}, fmt.Errorf("route.json is not valid JSON: %w", err)
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return Route{}, errors.New("route.json must hold one JSON object")
-	}
-	route.Reason = OneLine(route.Reason)
-	for i := range route.Checks {
-		route.Checks[i] = OneLine(route.Checks[i])
-	}
-	for i := range route.Screens {
-		route.Screens[i].Name = OneLine(route.Screens[i].Name)
-	}
-	if err := checkRoute(route); err != nil {
-		return Route{}, err
-	}
-	return route, nil
-}
-
-func checkRoute(route Route) error {
-	if route.Playbook == "" {
-		return errors.New("route.json has no playbook")
-	}
-	if _, known := playbooks[route.Playbook]; !known {
-		return fmt.Errorf("route.json has an unknown playbook %q", route.Playbook)
-	}
-	if route.Reason == "" {
-		return errors.New("route.json has no reason")
-	}
-	if utf8.RuneCountInString(route.Reason) > maxRouteReasonRunes {
-		return fmt.Errorf("route.json reason is longer than %d characters", maxRouteReasonRunes)
-	}
-	for i, principle := range route.Principles {
-		if _, known := principles[principle]; !known {
-			return fmt.Errorf("route.json has an unknown principle %q", principle)
-		}
-		if slices.Contains(route.Principles[:i], principle) {
-			return fmt.Errorf("route.json names the principle %q twice", principle)
-		}
-	}
-	if len(route.Checks) > maxRouteChecks {
-		return fmt.Errorf("route.json has more than %d checks", maxRouteChecks)
-	}
-	for i, check := range route.Checks {
-		if check == "" {
-			return fmt.Errorf("route.json check %d is empty", i+1)
-		}
-		if utf8.RuneCountInString(check) > maxRouteCheckRunes {
-			return fmt.Errorf("route.json check %d is longer than %d characters", i+1, maxRouteCheckRunes)
-		}
-	}
-	return checkScreens(route.Screens)
-}
 
 // AddRoute ends body with the route, or with why route.json is not valid, since
 // the route never stops a pull request from opening. With no control directory
@@ -156,35 +16,17 @@ func AddRoute(body, control string) string {
 	if control == "" {
 		return body
 	}
-	route, err := ReadRoute(control)
-	if errors.Is(err, ErrNoRoute) {
+	route, err := contract.ReadRoute(control)
+	if errors.Is(err, contract.ErrNoRoute) {
 		return body
 	}
 	section := "## Route\n\n"
 	if err != nil {
-		section += "route.json is not valid, so this pull request cannot say which playbook ran: " + clip(err.Error(), maxRouteNoteRunes) + "\n"
+		section += "route.json is not valid, so this pull request cannot say which playbook ran: " + contract.RouteNote(err) + "\n"
 	} else {
 		section += formatRoute(route)
 	}
 	return appendSection(body, section)
-}
-
-// ReportRoute leaves out the screens, which stay in the pull request.
-func ReportRoute(body []byte) runnerv1.Route {
-	route, err := ParseRoute(body)
-	if err != nil {
-		return runnerv1.Route{Invalid: clip(err.Error(), maxRouteNoteRunes)}
-	}
-	report := runnerv1.Route{
-		Playbook:      string(route.Playbook),
-		PlaybookTitle: playbooks[route.Playbook],
-		Reason:        route.Reason,
-		Checks:        route.Checks,
-	}
-	for _, principle := range route.Principles {
-		report.Principles = append(report.Principles, runnerv1.RoutePrinciple{Name: string(principle), Title: principles[principle]})
-	}
-	return report
 }
 
 func appendSection(body, section string) string {
@@ -194,17 +36,17 @@ func appendSection(body, section string) string {
 	return body + section
 }
 
-func formatRoute(route Route) string {
+func formatRoute(route contract.Route) string {
 	titles := make([]string, len(route.Principles))
 	for i, principle := range route.Principles {
-		titles[i] = principles[principle]
+		titles[i] = principle.Title()
 	}
 	checks := make([]string, len(route.Checks))
 	for i, check := range route.Checks {
 		checks[i] = codeSpan(check)
 	}
 	return fmt.Sprintf("Followed the **%s** playbook: %s\n\n- **Principles:** %s\n- **Checks:** %s\n",
-		playbooks[route.Playbook], route.Reason, listOrNone(titles), listOrNone(checks))
+		route.Playbook.Title(), route.Reason, listOrNone(titles), listOrNone(checks))
 }
 
 func listOrNone(items []string) string {
@@ -232,15 +74,4 @@ func codeSpan(text string) string {
 		text = " " + text + " "
 	}
 	return fence + text + fence
-}
-
-func OneLine(text string) string {
-	return strings.Join(strings.Fields(text), " ")
-}
-
-func clip(text string, n int) string {
-	if utf8.RuneCountInString(text) <= n {
-		return text
-	}
-	return string([]rune(text)[:n]) + "…"
 }

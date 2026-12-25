@@ -15,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var broken = runnerv1.Completion{State: string(runs.Failed), FailedStep: "work", Error: "it broke"}
@@ -265,7 +265,7 @@ func TestTheMergeGateAndTheWaitForChecksAreOnTheJobTheListAndTheBoard(t *testing
 		want   *jidokav1.MergeGate
 		waits  bool
 	}{
-		{"a pull request the merge gate approved", runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "A typo."},
+		{"a pull request the merge gate approved", runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "A typo."},
 			&jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_APPROVE, Risk: jidokav1.MergeRisk_MERGE_RISK_LOW, Reason: "A typo."}, true},
 		{"a pull request the merge gate held", highRisk,
 			&jidokav1.MergeGate{Decision: jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW, Risk: jidokav1.MergeRisk_MERGE_RISK_HIGH, Reason: "Drops a column."}, false},

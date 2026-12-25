@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type savedProjects struct {
@@ -39,7 +38,7 @@ func TestARunIsToldWhetherItsOwnProjectAutoMergesWhenItGoesOut(t *testing.T) {
 }
 
 func TestNothingMergesWhileAProjectsAutoMergeCannotBeRead(t *testing.T) {
-	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 	e.Saved = savedProjects{err: errors.New("database is gone")}
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	if _, err := e.Advance(t.Context(), job.ID); err == nil || len(pull.Merged) != 0 {

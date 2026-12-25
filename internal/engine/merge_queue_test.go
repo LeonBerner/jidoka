@@ -8,11 +8,10 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 func TestAMergeByTheQueueThatJidokaQueuedIsJidokas(t *testing.T) {
-	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	pull.Queue = true
 	for range 2 {
@@ -37,7 +36,7 @@ func TestAMergeByTheQueueThatJidokaQueuedIsJidokas(t *testing.T) {
 }
 
 func TestAMergeWhoseAnswerIsLostIsJidokas(t *testing.T) {
-	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
+	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	pull.MergeErr = forge.Classify(forge.Transient, errors.New("HTTP 502"))
 	if _, err := e.Advance(t.Context(), job.ID); err == nil {

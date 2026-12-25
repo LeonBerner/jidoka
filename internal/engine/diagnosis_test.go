@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -20,7 +19,7 @@ var failedTestCheck = forge.Check{Name: "test", State: forge.CheckFail, Link: "h
 
 func fixing(t *testing.T) (*engine.Engine, *forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
-	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
+	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 	setStewardRetries(e, 2)
 	pull.Checks = []forge.Check{failedTestCheck}
 	checkPRs(t, e)

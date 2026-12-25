@@ -630,7 +630,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		removeControlFile(workspace.Control, contract.RetryAtFile)
 		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
-		_, merges := runnerv1.ParseMergeStep(step.Run)
+		_, merges := contract.ParseMergeStep(step.Run)
 		var refused error
 		if workspace.RefreshToken != nil {
 			refused = workspace.RefreshToken(ctx)

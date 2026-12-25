@@ -397,7 +397,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("plan-across-repos start-work trigger = %+v, want from jobs.json with pipelines [default]", trigger)
 	}
 	if acrossRepos.MergeGateRun != "" || slices.ContainsFunc(acrossRepos.Steps, func(step runnerv1.Step) bool {
-		_, merges := runnerv1.ParseMergeStep(step.Run)
+		_, merges := contract.ParseMergeStep(step.Run)
 		return merges || strings.Contains(step.Run, "publish") || strings.Contains(step.Run, "pr open")
 	}) {
 		t.Fatal("plan-across-repos opens or merges a pull request of its own")
@@ -489,7 +489,7 @@ func TestReviewLessonsLoadsWithItsAutomationAndCannotMerge(t *testing.T) {
 	var steps []string
 	for _, step := range pipeline.Steps {
 		steps = append(steps, step.Name)
-		if _, merges := runnerv1.ParseMergeStep(step.Run); merges {
+		if _, merges := contract.ParseMergeStep(step.Run); merges {
 			t.Errorf("step %s merges; a person must decide", step.Name)
 		}
 	}

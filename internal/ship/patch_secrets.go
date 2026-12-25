@@ -3,6 +3,8 @@ package ship
 import (
 	"fmt"
 	"strings"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // SecretsInPatch does not look inside a binary file, because git encodes it.
@@ -22,12 +24,12 @@ func SecretsInPatch(patch string, secrets []Secret) []string {
 func patchHeaders(patch string) string {
 	var headers strings.Builder
 	binary := false
-	for kind, raw := range diffLines(patch) {
-		if kind != headerLine {
+	for kind, raw := range contract.DiffLines(patch) {
+		if kind != contract.HeaderLine {
 			continue
 		}
 		line := strings.TrimRight(raw, "\r\n")
-		if strings.HasPrefix(line, "diff --git ") || patchStart.MatchString(line) {
+		if strings.HasPrefix(line, "diff --git ") || contract.StartsCommit(line) {
 			binary = false
 		}
 		// Encoded data can look like a token by chance.

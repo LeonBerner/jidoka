@@ -12,6 +12,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // runPart is the part of pipeline that run carries out. For a merge gate run,
@@ -73,7 +74,7 @@ func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv
 	case policy.Observe:
 		handed.Hold = "auto-merge is off"
 	case policy.RequireGate && handed.MergeGateDecision == "":
-		handed.Hold = ship.ErrNoGate.Error()
+		handed.Hold = contract.ErrNoGate.Error()
 	}
 	handed.Head = head
 	return &handed

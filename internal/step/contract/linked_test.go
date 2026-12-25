@@ -1,8 +1,10 @@
-package runnerv1
+package contract
 
 import (
 	"strings"
 	"testing"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 func TestParseLinkedJobsReadsAnArrayOfEntries(t *testing.T) {
@@ -47,7 +49,7 @@ func TestParseLinkedJobsRefusesWhatNoPlanWouldWrite(t *testing.T) {
 		"two values":            {`[] []`, "more than one"},
 		"no repo":               {`[{"prompt": "x"}]`, "entry 1: repo is required"},
 		"blank prompt":          {`[{"repo": "acme/a", "prompt": "x"}, {"repo": "acme/b", "prompt": "  "}]`, "entry 2: prompt is required"},
-		"long title":            {`[{"repo": "acme/a", "prompt": "x", "title": "` + strings.Repeat("t", MaxLinkedJobTitleBytes+1) + `"}]`, "title is longer"},
+		"long title":            {`[{"repo": "acme/a", "prompt": "x", "title": "` + strings.Repeat("t", runnerv1.MaxLinkedJobTitleBytes+1) + `"}]`, "title is longer"},
 		"over the limit":        {`[{"repo": "acme/a", "prompt": "x"}, {"repo": "acme/b", "prompt": "y"}, {"repo": "acme/c", "prompt": "z"}]`, "3 entries, and the step allows at most 2"},
 		"nested over the limit": {`[{"repo": "acme/a", "prompt": "x", "on_merge": [{"repo": "acme/b", "prompt": "y", "on_pr": [{"repo": "acme/c", "prompt": "z"}]}]}]`, "3 entries, and the step allows at most 2"},
 		"nested no prompt":      {`[{"repo": "acme/a", "prompt": "x", "on_merge": [{"repo": "acme/b", "prompt": ""}]}]`, "entry 1 on_merge 1: prompt is required"},
