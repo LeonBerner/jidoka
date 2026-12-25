@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"connectrpc.com/connect"
@@ -11,22 +12,33 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-type runnerAPI struct{ server *Server }
+type runnerAPI struct {
+	current *current
+	callers apicall.Callers
+	fleet   *fleet.Store
+	store   *jobstore.Store
+	runs    *runstore.Store
+	engine  *engine.Engine
+	now     func() time.Time
+	log     io.Writer
+}
 
 func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.ListRunnersRequest]) (*connect.Response[jidokav1.ListRunnersResponse], error) {
-	view, err := a.server.fleetView(ctx)
+	view, err := a.fleetView(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	response := &jidokav1.ListRunnersResponse{Queue: queueMessage(view.Queue)}
 	for _, runner := range view.Runners {
-		response.Runners = append(response.Runners, a.server.runnerMessage(runner, view.Jobs[runner.Name], view.Hidden[runner.Name]))
+		response.Runners = append(response.Runners, a.runnerMessage(runner, view.Jobs[runner.Name], view.Hidden[runner.Name]))
 	}
 	for _, known := range harness.Known() {
 		response.Harnesses = append(response.Harnesses, &jidokav1.Harness{
@@ -41,9 +53,8 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 }
 
 func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[jidokav1.RemoveRunnerRequest]) (*connect.Response[jidokav1.RemoveRunnerResponse], error) {
-	s := a.server
 	name := request.Msg.GetName()
-	err := s.fleet.RemoveRunner(ctx, name, s.now().Add(-fleet.OnlineWindow))
+	err := a.fleet.RemoveRunner(ctx, name, a.now().Add(-fleet.OnlineWindow))
 	switch {
 	case errors.Is(err, fleet.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no runner is named %q", name))
@@ -52,14 +63,14 @@ func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[ji
 	case errors.Is(err, fleet.ErrRunnerOnline):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("runner %q is online, so it cannot be removed; stop it first", name))
 	case err != nil:
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	caller, _ := principalFromContext(ctx)
-	fmt.Fprintf(s.log, "jidoka: %s removed runner %q\n", caller.Name, name)
+	fmt.Fprintf(a.log, "jidoka: %s removed runner %q\n", caller.Name, name)
 	return connect.NewResponse(&jidokav1.RemoveRunnerResponse{}), nil
 }
 
-func (s *Server) runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *jidokav1.Runner {
+func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *jidokav1.Runner {
 	message := &jidokav1.Runner{
 		Name:        runner.Name,
 		Kind:        runner.Kind,
@@ -70,7 +81,7 @@ func (s *Server) runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, h
 		Slots:       int32(runner.Slots),
 		LastContact: timestamp(runner.LastContact),
 		HiddenJobs:  int32(hidden),
-		Online:      runner.Online(s.now()),
+		Online:      runner.Online(a.now()),
 	}
 	for _, job := range jobs {
 		message.Jobs = append(message.Jobs, &jidokav1.RunnerJob{

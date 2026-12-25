@@ -16,7 +16,7 @@ const maxFactoryDiffBytes = 1 << 20
 var errSplitRoles = errors.New("the control plane runs as processes of separate roles, so a reload would reach only the one that answers: restart them to apply config.yaml and the factory")
 
 func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav1.GetFactoryChangesRequest]) (*connect.Response[jidokav1.GetFactoryChangesResponse], error) {
-	st := a.server.state()
+	st := a.current.state.Load()
 	if st.config.Path() == "" {
 		return connect.NewResponse(&jidokav1.GetFactoryChangesResponse{}), nil
 	}
@@ -34,7 +34,7 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	if response.Files = factoryFileChanges(live.Sources, sources); len(response.Files) == 0 {
 		return connect.NewResponse(&jidokav1.GetFactoryChangesResponse{}), nil
 	}
-	candidate, err := a.server.engine.Candidate(sources)
+	candidate, err := a.engine.Candidate(sources)
 	if err == nil {
 		err = candidate.Factory.ValidateFor(st.config)
 	}

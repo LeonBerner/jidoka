@@ -10,10 +10,10 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
 
-type agentAPI struct{ server *Server }
+type agentAPI struct{ current *current }
 
 func (a agentAPI) ListAgents(context.Context, *connect.Request[jidokav1.ListAgentsRequest]) (*connect.Response[jidokav1.ListAgentsResponse], error) {
-	loaded := a.server.state().live.Factory
+	loaded := a.current.Settings().Factory
 	response := &jidokav1.ListAgentsResponse{}
 	if loaded == nil {
 		return connect.NewResponse(response), nil
