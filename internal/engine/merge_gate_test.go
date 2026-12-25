@@ -111,8 +111,8 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 	factoryOf(e).Pipelines["default"] = pipeline
 	factoryOf(e).Pipelines["child"] = factory.Pipeline{Name: "child", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}
 	var started []string
-	e.Trigger = func(_ context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
-		started = append(started, request.Key)
+	e.Trigger = func(_ context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {
+		started = append(started, request.SourceKey)
 		return jobstore.Job{}, true, nil
 	}
 	judgedPull(e)

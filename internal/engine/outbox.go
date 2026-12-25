@@ -194,20 +194,7 @@ func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 	if err := row.Decode(&trigger); err != nil {
 		return fmt.Errorf("%w: %w", ErrPermanentTrigger, err)
 	}
-	linked, _, err := e.Trigger(ctx, TriggerRequest{
-		Key:         trigger.SourceKey,
-		Pipeline:    trigger.Pipeline,
-		Repo:        trigger.Repo,
-		Title:       trigger.Title,
-		Prompt:      trigger.Prompt,
-		Vars:        trigger.Vars,
-		ParentJobID: trigger.ParentJobID,
-		MergeSHA:    trigger.MergeSHA,
-		SourceURL:   trigger.SourceURL,
-		By:          trigger.CreatedBy,
-		ActsFor:     trigger.ActsFor,
-		Later:       trigger.Later,
-	})
+	linked, _, err := e.Trigger(ctx, trigger)
 	if access.Permanent(err) {
 		return fmt.Errorf("%w: %w", ErrPermanentTrigger, err)
 	}

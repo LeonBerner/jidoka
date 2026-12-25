@@ -139,18 +139,8 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		Store:     store,
 		Runs:      runStore,
 		PublicURL: "https://jidoka.example.com",
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
-			return intake.Trigger(ctx, sources.TriggerRequest{
-				Key:         req.Key,
-				Pipeline:    req.Pipeline,
-				Repo:        req.Repo,
-				Prompt:      req.Prompt,
-				Vars:        req.Vars,
-				ParentJobID: req.ParentJobID,
-				MergeSHA:    req.MergeSHA,
-				SourceURL:   req.SourceURL,
-				By:          req.By,
-			})
+		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+			return intake.Trigger(ctx, req)
 		},
 		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot", Projects: mergingProjects(), Forges: env.forge.Forges()}),
 	})
@@ -252,8 +242,8 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 
 	env.pr = &forge.PR{Number: 42, Merged: true, MergeSHA: env.pull.MergeSHA, ChangedAt: time.Now().UTC()}
 	advance(t, env.eng, parent.ID)
-	dup, created, err := env.intake.Trigger(ctx, sources.TriggerRequest{
-		Key:         "on_merge:" + parent.ID + ":0:deploy",
+	dup, created, err := env.intake.Trigger(ctx, jobstore.Trigger{
+		SourceKey:   "on_merge:" + parent.ID + ":0:deploy",
 		Pipeline:    "deploy",
 		Repo:        "owner/repo",
 		Prompt:      "Ship billing v2",
@@ -561,8 +551,8 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		baseTrigger := env.eng.Trigger
 		var failedOnce bool
-		env.eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
-			if !failedOnce && strings.Contains(req.Key, ":0:") {
+		env.eng.Trigger = func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+			if !failedOnce && strings.Contains(req.SourceKey, ":0:") {
 				failedOnce = true
 				return jobstore.Job{}, false, errors.New("transient store failure")
 			}
@@ -606,7 +596,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		env.judge(t, req, nil)
 
 		baseTrigger := env.eng.Trigger
-		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Job, bool, error) {
+		env.eng.Trigger = func(context.Context, jobstore.Trigger) (jobstore.Job, bool, error) {
 			return jobstore.Job{}, false, context.Canceled
 		}
 
@@ -639,7 +629,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		parent, req := env.startParent(t, "onmerge-complete-retry", "feature", nil, "Complete merged retry")
 		baseTrigger := env.eng.Trigger
-		env.eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Job, bool, error) {
+		env.eng.Trigger = func(context.Context, jobstore.Trigger) (jobstore.Job, bool, error) {
 			return jobstore.Job{}, false, errors.New("db hiccup")
 		}
 
@@ -735,18 +725,8 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	eng := engine.New(engine.Options{
 		Store: store,
 		Runs:  runStore,
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
-			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
-				Key:         req.Key,
-				Pipeline:    req.Pipeline,
-				Repo:        req.Repo,
-				Prompt:      req.Prompt,
-				Vars:        req.Vars,
-				ParentJobID: req.ParentJobID,
-				MergeSHA:    req.MergeSHA,
-				SourceURL:   req.SourceURL,
-				By:          req.By,
-			})
+		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+			tk, created, err := intake.Trigger(ctx, req)
 			if errors.Is(err, sources.ErrInvalidRequest) {
 				return tk, created, errors.Join(engine.ErrPermanentTrigger, err)
 			}

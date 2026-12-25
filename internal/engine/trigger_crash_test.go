@@ -6,7 +6,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -38,7 +37,7 @@ func TestACrashAfterStartingTheChildStillGivesOneChild(t *testing.T) {
 	defer die()
 	started := eng.Trigger
 	var calls int
-	eng.Trigger = func(ctx context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
+	eng.Trigger = func(ctx context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {
 		calls++
 		job, created, err := started(ctx, request)
 		if calls == 1 {

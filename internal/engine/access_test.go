@@ -298,11 +298,11 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 			e.Store.SetClock(e.Clock)
 			may, job := guarded(t, e)
 			attempts := 0
-			e.Trigger = func(ctx context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
+			e.Trigger = func(ctx context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {
 				attempts++
 				return e.Start(ctx, jobstore.NewJob{
 					Source: jobstore.OriginTrigger, Origin: jobstore.OriginTrigger, Repo: request.Repo, Title: "Child", Body: "B", Agent: "default",
-					CreatedBy: "alice", SourceKey: request.Key, ParentJobID: request.ParentJobID, ActsFor: request.ActsFor,
+					CreatedBy: "alice", SourceKey: request.SourceKey, ParentJobID: request.ParentJobID, ActsFor: request.ActsFor,
 				})
 			}
 			run := assignRun(t, e)

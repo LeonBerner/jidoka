@@ -229,21 +229,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Saved:         stores.Factory,
 		NotifyWebhook: jidokaConfig.Notify.Webhook,
 		Traces:        spans,
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
-			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
-				Key:         req.Key,
-				Pipeline:    req.Pipeline,
-				Repo:        req.Repo,
-				Title:       req.Title,
-				Prompt:      req.Prompt,
-				Vars:        req.Vars,
-				ParentJobID: req.ParentJobID,
-				MergeSHA:    req.MergeSHA,
-				SourceURL:   req.SourceURL,
-				By:          req.By,
-				ActsFor:     req.ActsFor,
-				Later:       req.Later,
-			})
+		Trigger: func(ctx context.Context, trigger jobstore.Trigger) (jobstore.Job, bool, error) {
+			tk, created, err := intake.Trigger(ctx, trigger)
 			if errors.Is(err, sources.ErrInvalidRequest) {
 				return tk, created, fmt.Errorf("%w: %w", engine.ErrPermanentTrigger, err)
 			}

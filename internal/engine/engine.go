@@ -36,23 +36,8 @@ var ErrPermanentTrigger = errors.New("permanent trigger failure")
 
 func BotEmail(handle string) string { return handle + "@users.noreply.github.com" }
 
-type TriggerRequest struct {
-	Key         string
-	Pipeline    string
-	Repo        string
-	Title       string
-	Prompt      string
-	Vars        map[string]string
-	ParentJobID string
-	MergeSHA    string
-	SourceURL   string
-	By          string
-	ActsFor     jobs.ActsFor
-	Later       jobstore.Later
-}
-
-// TriggerStarter is idempotent: the same Key gives the job the first call made.
-type TriggerStarter func(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error)
+// TriggerStarter is idempotent: the same SourceKey gives the job the first call made.
+type TriggerStarter func(ctx context.Context, trigger jobstore.Trigger) (jobstore.Job, bool, error)
 
 type Options struct {
 	Store     *jobstore.Store

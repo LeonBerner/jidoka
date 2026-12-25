@@ -98,18 +98,8 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 		Runs:      runStore,
 		Snapshots: intake.FactoryStore,
 		PublicURL: "https://jidoka.example.com",
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
-			return intake.Trigger(ctx, sources.TriggerRequest{
-				Key:         req.Key,
-				Pipeline:    req.Pipeline,
-				Repo:        req.Repo,
-				Prompt:      req.Prompt,
-				Vars:        req.Vars,
-				ParentJobID: req.ParentJobID,
-				MergeSHA:    req.MergeSHA,
-				SourceURL:   req.SourceURL,
-				By:          req.By,
-			})
+		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+			return intake.Trigger(ctx, req)
 		},
 		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 	})
@@ -198,8 +188,8 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, runstore.ErrNotActive) {
 		t.Fatalf("duplicate Complete err = %v, want ErrRunNotActive", err)
 	}
-	dupChild, dupCreated, err := intake.Trigger(ctx, sources.TriggerRequest{
-		Key:         "trigger:" + req1.RunID + ":start-deploy",
+	dupChild, dupCreated, err := intake.Trigger(ctx, jobstore.Trigger{
+		SourceKey:   "trigger:" + req1.RunID + ":start-deploy",
 		Pipeline:    "deploy",
 		Repo:        "owner/repo",
 		Prompt:      "Release v2.0",
@@ -393,19 +383,9 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 		Store:     store,
 		Runs:      runStore,
 		Snapshots: intake.FactoryStore,
-		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
+		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			triggerCalls++
-			return intake.Trigger(ctx, sources.TriggerRequest{
-				Key:         req.Key,
-				Pipeline:    req.Pipeline,
-				Repo:        req.Repo,
-				Prompt:      req.Prompt,
-				Vars:        req.Vars,
-				ParentJobID: req.ParentJobID,
-				MergeSHA:    req.MergeSHA,
-				SourceURL:   req.SourceURL,
-				By:          req.By,
-			})
+			return intake.Trigger(ctx, req)
 		},
 		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 	})
@@ -744,7 +724,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 
 	var attempts int
 	baseTrigger := eng.Trigger
-	eng.Trigger = func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
+	eng.Trigger = func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 		attempts++
 		if attempts <= 2 {
 			return jobstore.Job{}, false, errors.New("transient database error")
@@ -1014,7 +994,7 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	}
 
 	var calls int
-	eng.Trigger = func(context.Context, engine.TriggerRequest) (jobstore.Job, bool, error) {
+	eng.Trigger = func(context.Context, jobstore.Trigger) (jobstore.Job, bool, error) {
 		calls++
 		return jobstore.Job{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("pipeline removed"))
 	}
