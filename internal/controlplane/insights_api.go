@@ -18,7 +18,10 @@ const defaultStatsDays = 14
 
 const maxStatsDays = 90
 
-type insightsAPI struct{ server *Server }
+type insightsAPI struct {
+	callers  apicall.Callers
+	insights *insights.Insights
+}
 
 func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jidokav1.GetStatsRequest]) (*connect.Response[jidokav1.GetStatsResponse], error) {
 	days := int(request.Msg.Days)
@@ -28,11 +31,11 @@ func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jido
 	if days < 1 || days > maxStatsDays {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("days must be a whole number from 1 to 90"))
 	}
-	readable, err := a.server.callers.ReadableJobRepos(ctx, "")
+	readable, err := a.callers.ReadableJobRepos(ctx, "")
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	stats, err := a.server.insights.Stats(ctx, days, strings.TrimSpace(request.Msg.Repository), readable)
+	stats, err := a.insights.Stats(ctx, days, strings.TrimSpace(request.Msg.Repository), readable)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -44,11 +47,11 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 	if request.Msg.Since != nil {
 		since = request.Msg.Since.AsTime()
 	}
-	readable, err := a.server.callers.ReadableJobRepos(ctx, request.Msg.Repository)
+	readable, err := a.callers.ReadableJobRepos(ctx, request.Msg.Repository)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	ledger, err := a.server.insights.Ledger(ctx, readable.In(request.Msg.Repository), since)
+	ledger, err := a.insights.Ledger(ctx, readable.In(request.Msg.Repository), since)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}

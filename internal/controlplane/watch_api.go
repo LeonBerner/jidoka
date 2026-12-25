@@ -119,12 +119,11 @@ func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) 
 }
 
 func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.WatchJobsRequest], stream *connect.ServerStream[jidokav1.WatchJobsResponse]) error {
-	s := a.server
 	// Subscribe before the first message, so a client that reads its jobs after
 	// it misses no change.
-	w, cancel := s.feed.watch("")
+	w, cancel := a.feed.watch("")
 	defer cancel()
-	out := newWatchStream(ctx, s.feed, stream, func() *jidokav1.WatchJobsResponse {
+	out := newWatchStream(ctx, a.feed, stream, func() *jidokav1.WatchJobsResponse {
 		return &jidokav1.WatchJobsResponse{Heartbeat: true}
 	})
 	if err := out.send(&jidokav1.WatchJobsResponse{}); err != nil {
@@ -138,9 +137,9 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 			}
 			named[c.job] = true
 			// A job that is gone is named too, since nothing of it is left to hide.
-			job, err := s.store.Job(ctx, c.job)
+			job, err := a.store.Job(ctx, c.job)
 			if err == nil {
-				may, err := s.callers.MayRead(ctx, job.Repo)
+				may, err := a.callers.MayRead(ctx, job.Repo)
 				if code := connect.CodeOf(err); err == nil && !may || code == connect.CodeNotFound || code == connect.CodeUnavailable {
 					continue
 				}
@@ -160,15 +159,15 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 }
 
 func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.WatchJobRequest], stream *connect.ServerStream[jidokav1.WatchJobResponse]) error {
-	s, jobID := a.server, request.Msg.JobId
+	jobID := request.Msg.JobId
 	// Subscribe before reading anything. Then a change that commits after this
 	// point is read below or wakes the loop.
-	w, cancel := s.feed.watch(jobID)
+	w, cancel := a.feed.watch(jobID)
 	defer cancel()
-	if _, err := s.callers.ReadableJob(ctx, jobID); err != nil {
+	if _, err := a.callers.ReadableJob(ctx, jobID); err != nil {
 		return err
 	}
-	last, err := s.store.LastEventSeq(ctx, jobID)
+	last, err := a.store.LastEventSeq(ctx, jobID)
 	if err != nil {
 		return apicall.Error(err)
 	}
@@ -178,7 +177,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("since_seq %d is not in the log of job %q, which ends at %d", sent, jobID, last))
 		}
 	}
-	out := newWatchStream(ctx, s.feed, stream, func() *jidokav1.WatchJobResponse {
+	out := newWatchStream(ctx, a.feed, stream, func() *jidokav1.WatchJobResponse {
 		return &jidokav1.WatchJobResponse{Seq: sent, Heartbeat: true}
 	})
 	if err := out.send(&jidokav1.WatchJobResponse{Seq: sent}); err != nil {
@@ -186,7 +185,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 	}
 	catchUp := func() error {
 		for {
-			records, err := s.store.EventsAfter(ctx, jobID, sent, watchEventPage)
+			records, err := a.store.EventsAfter(ctx, jobID, sent, watchEventPage)
 			if err != nil {
 				return apicall.Error(err)
 			}
@@ -205,7 +204,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 		return err
 	}
 	return out.follow(w, func(batch []change) error {
-		if _, err := s.callers.ReadableJob(ctx, jobID); err != nil {
+		if _, err := a.callers.ReadableJob(ctx, jobID); err != nil {
 			return err
 		}
 		if err := catchUp(); err != nil {

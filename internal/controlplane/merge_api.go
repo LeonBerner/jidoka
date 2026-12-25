@@ -11,19 +11,18 @@ import (
 )
 
 func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[jidokav1.MergePullRequestRequest]) (*connect.Response[jidokav1.MergePullRequestResponse], error) {
-	s := a.server
 	caller, _ := apicall.CallerFrom(ctx)
 	id := request.Msg.GetJobId()
-	actsFor, err := s.callers.ActsFor(ctx)
+	actsFor, err := a.callers.ActsFor(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	record, err := s.merge.Merge(ctx, id, caller.Name, actsFor)
+	record, err := a.merge.Merge(ctx, id, caller.Name, actsFor)
 	if err != nil {
 		return nil, apicall.LookupError("job", id, err)
 	}
-	s.auditLog.Succeeded(ctx, request, "job.merged", record.ID, slog.Int("pull_request", record.PRNumber))
-	job, err := s.jobFor(ctx, record)
+	a.auditLog.Succeeded(ctx, request, "job.merged", record.ID, slog.Int("pull_request", record.PRNumber))
+	job, err := a.jobFor(ctx, record)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}

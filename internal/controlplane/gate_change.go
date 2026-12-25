@@ -15,11 +15,11 @@ import (
 )
 
 func (a jobAPI) GetGateChange(ctx context.Context, request *connect.Request[jidokav1.GetGateChangeRequest]) (*connect.Response[jidokav1.GetGateChangeResponse], error) {
-	record, err := a.server.callers.ReadableJob(ctx, request.Msg.GetJobId())
+	record, err := a.callers.ReadableJob(ctx, request.Msg.GetJobId())
 	if err != nil {
 		return nil, err
 	}
-	run, change, err := a.server.actions.GateChange(ctx, record)
+	run, change, err := a.actions.GateChange(ctx, record)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -60,7 +60,7 @@ func (a jobAPI) SendBackGate(ctx context.Context, request *connect.Request[jidok
 		back.Comments = append(back.Comments, jobs.LineComment{Commit: comment.GetCommit(), Path: comment.GetPath(), Line: int(comment.GetLine()), Old: comment.GetSide() == jidokav1.DiffSide_DIFF_SIDE_OLD, Body: comment.GetBody()})
 	}
 	job, err := a.jobAction(ctx, request, "gate.sent_back", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-		return a.server.actions.SendBack(ctx, request.Msg.GetJobId(), by, actsFor, back)
+		return a.actions.SendBack(ctx, request.Msg.GetJobId(), by, actsFor, back)
 	})
 	if err != nil {
 		return nil, err

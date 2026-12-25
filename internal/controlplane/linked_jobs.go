@@ -16,7 +16,7 @@ import (
 
 const checksReadTimeout = 3 * time.Second
 
-func (s *Server) pullRequestMessage(record jobstore.Job, members map[string]string) *jidokav1.PullRequest {
+func (v jobViews) pullRequestMessage(record jobstore.Job, members map[string]string) *jidokav1.PullRequest {
 	if record.PRNumber <= 0 {
 		return nil
 	}
@@ -24,14 +24,14 @@ func (s *Server) pullRequestMessage(record jobstore.Job, members map[string]stri
 		Number:         int32(record.PRNumber),
 		State:          pullRequestStates.value(record.PRState, jidokav1.PullRequestState_PULL_REQUEST_STATE_UNSPECIFIED),
 		StateChangedAt: timestampPointer(record.PRStateAt),
-		Url:            s.state().live.Forges.PRURL(record.Repo, record.PRNumber),
+		Url:            v.current.Settings().Forges.PRURL(record.Repo, record.PRNumber),
 		WaitsForChecks: engine.WaitsForChecks(record),
 		MergedBy:       mergedBy(record.Job, members),
 	}
 }
 
-func (s *Server) readChecks(ctx context.Context, records []jobstore.Job, set func(index int, checks *jidokav1.ChecksSummary)) {
-	forges := s.state().live.Forges
+func (v jobViews) readChecks(ctx context.Context, records []jobstore.Job, set func(index int, checks *jidokav1.ChecksSummary)) {
+	forges := v.current.Settings().Forges
 	if forges == nil {
 		return
 	}

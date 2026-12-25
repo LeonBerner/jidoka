@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
@@ -30,4 +31,12 @@ func (s *Server) readableJob(ctx context.Context, id string) (jobstore.Job, erro
 
 func (s *Server) checkExisting(ctx context.Context, request access.Request) error {
 	return s.callers.CheckExisting(ctx, request)
+}
+
+func (s *Server) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job, error) {
+	return s.jobViews().jobFor(ctx, record)
+}
+
+func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
+	return s.jobViews().jobMessage(record, state, runsOn, members)
 }

@@ -22,18 +22,20 @@ const (
 	maxOutputPages     = 64
 )
 
-type runAPI struct{ server *Server }
+type runAPI struct {
+	callers apicall.Callers
+	runs    *runstore.Store
+}
 
 func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jidokav1.ListRunEventsRequest]) (*connect.Response[jidokav1.ListRunEventsResponse], error) {
-	s := a.server
 	id, after := request.Msg.GetRunId(), request.Msg.GetAfterCursor()
 	if after < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
 	}
-	if _, err := s.callers.ReadableRun(ctx, id); err != nil {
+	if _, err := a.callers.ReadableRun(ctx, id); err != nil {
 		return nil, err
 	}
-	page, err := s.runs.Events(ctx, id, after)
+	page, err := a.runs.Events(ctx, id, after)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -49,7 +51,7 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 }
 
 func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidokav1.GetRunOutputRequest]) (*connect.Response[jidokav1.GetRunOutputResponse], error) {
-	s, msg := a.server, request.Msg
+	msg := request.Msg
 	after := msg.GetAfterCursor()
 	if after < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
@@ -61,17 +63,17 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 	if budget < 1 || budget > maxOutputBytes {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("max_bytes must be from 1 to %d, or 0 for the default", maxOutputBytes))
 	}
-	run, err := s.callers.ReadableRun(ctx, msg.GetRunId())
+	run, err := a.callers.ReadableRun(ctx, msg.GetRunId())
 	if err != nil {
 		return nil, err
 	}
-	step, err := s.runs.StepAt(ctx, run.ID, after)
+	step, err := a.runs.StepAt(ctx, run.ID, after)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
 	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, budget: budget, cursor: after}
 	for page := range maxOutputPages {
-		events, err := s.runs.Events(ctx, run.ID, reader.cursor)
+		events, err := a.runs.Events(ctx, run.ID, reader.cursor)
 		if err != nil {
 			return nil, apicall.Error(err)
 		}
@@ -167,12 +169,11 @@ func outputText(event runnerv1.RunEvent) string {
 }
 
 func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidokav1.GetRunPatchRequest]) (*connect.Response[jidokav1.GetRunPatchResponse], error) {
-	s := a.server
-	run, err := s.callers.ReadableRun(ctx, request.Msg.GetRunId())
+	run, err := a.callers.ReadableRun(ctx, request.Msg.GetRunId())
 	if err != nil {
 		return nil, err
 	}
-	patch, err := s.runs.Patch(ctx, run.ID)
+	patch, err := a.runs.Patch(ctx, run.ID)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}

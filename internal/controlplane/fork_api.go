@@ -13,13 +13,13 @@ import (
 )
 
 func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.ForkJobRequest]) (*connect.Response[jidokav1.ForkJobResponse], error) {
-	s, msg := a.server, request.Msg
+	msg := request.Msg
 	caller, _ := apicall.CallerFrom(ctx)
-	actsFor, err := s.callers.ActsFor(ctx)
+	actsFor, err := a.callers.ActsFor(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	record, created, err := s.intake.Fork(ctx, sources.ForkRequest{
+	record, created, err := a.intake.Fork(ctx, sources.ForkRequest{
 		Key:      msg.GetKey(),
 		JobID:    msg.GetJobId(),
 		Prompt:   msg.GetPrompt(),
@@ -31,9 +31,9 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 		return nil, apicall.LookupError("job", msg.GetJobId(), err)
 	}
 	if created {
-		s.auditLog.Succeeded(ctx, request, "job.forked", record.ID)
+		a.auditLog.Succeeded(ctx, request, "job.forked", record.ID)
 	}
-	job, err := s.jobFor(ctx, record)
+	job, err := a.jobFor(ctx, record)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -42,10 +42,10 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 
 // A fork is in the repository of the job it was forked from, so whoever may
 // read one may read the other.
-func (s *Server) comparedJobs(ctx context.Context, record jobstore.Job) ([]*jidokav1.ComparedJob, error) {
+func (v jobViews) comparedJobs(ctx context.Context, record jobstore.Job) ([]*jidokav1.ComparedJob, error) {
 	records := []jobstore.Job{record}
 	if record.ForkOf != "" {
-		original, err := s.store.Job(ctx, record.ForkOf)
+		original, err := v.store.Job(ctx, record.ForkOf)
 		if err != nil && !errors.Is(err, jobstore.ErrNotFound) {
 			return nil, err
 		}
@@ -53,7 +53,7 @@ func (s *Server) comparedJobs(ctx context.Context, record jobstore.Job) ([]*jido
 			records = []jobstore.Job{original, record}
 		}
 	}
-	forks, err := s.store.Forks(ctx, record.ID)
+	forks, err := v.store.Forks(ctx, record.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -65,17 +65,17 @@ func (s *Server) comparedJobs(ctx context.Context, record jobstore.Job) ([]*jido
 	for index, each := range records {
 		ids[index] = each.ID
 	}
-	changes, err := s.runs.ChangesByJob(ctx, ids)
+	changes, err := v.runs.ChangesByJob(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	compared := make([]*jidokav1.ComparedJob, len(records))
 	for index, each := range records {
-		job, err := s.jobFor(ctx, each)
+		job, err := v.jobFor(ctx, each)
 		if err != nil {
 			return nil, err
 		}
-		figures, err := s.insights.JobFigures(ctx, each.ID)
+		figures, err := v.insights.JobFigures(ctx, each.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -84,6 +84,6 @@ func (s *Server) comparedJobs(ctx context.Context, record jobstore.Job) ([]*jido
 			compared[index].Change = &jidokav1.ChangeSize{Files: int64(change.Latest.Files), Additions: int64(change.Latest.Additions), Deletions: int64(change.Latest.Deletions)}
 		}
 	}
-	s.readChecks(ctx, records, func(index int, checks *jidokav1.ChecksSummary) { compared[index].Checks = checks })
+	v.readChecks(ctx, records, func(index int, checks *jidokav1.ChecksSummary) { compared[index].Checks = checks })
 	return compared, nil
 }
