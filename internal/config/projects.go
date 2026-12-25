@@ -2,31 +2,21 @@ package config
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-type Project struct {
-	MaxRunningJobs *int   `yaml:"max_running_jobs"`
-	Home           string `yaml:"home"`
-	// The merge gate must also approve a pull request at low risk before AutoMerge merges it.
-	AutoMerge bool `yaml:"auto_merge"`
-	// DailyBudget is per UTC day, in tokens, US dollars or both.
-	DailyBudget *runnerv1.Budget `yaml:"daily_budget"`
-}
-
-func checkProjects(projects map[string]Project, listed []string) (map[string]Project, error) {
+func checkProjects(projects map[string]factory.ProjectSettings, listed []string) (map[string]factory.ProjectSettings, error) {
 	if len(projects) == 0 {
 		return nil, nil
 	}
 	indexOf := func(name string) int {
 		return slices.IndexFunc(listed, func(repository string) bool { return strings.EqualFold(repository, name) })
 	}
-	checked := make(map[string]Project, len(projects))
+	checked := make(map[string]factory.ProjectSettings, len(projects))
 	homes := map[string]string{}
 	for name, project := range projects {
 		ref, err := forge.ParseRepo(strings.TrimSpace(name))
@@ -41,10 +31,7 @@ func checkProjects(projects map[string]Project, listed []string) (map[string]Pro
 		if _, twice := checked[repository]; twice {
 			return nil, fmt.Errorf("projects names %s twice", repository)
 		}
-		if limit := project.MaxRunningJobs; limit != nil && *limit < 1 {
-			return nil, fmt.Errorf("projects: %s.max_running_jobs must be at least 1. Leave it out for no cap", name)
-		}
-		if err := CheckBudget("projects: "+name+".daily_budget", project.DailyBudget); err != nil {
+		if err := project.Check("projects: " + name); err != nil {
 			return nil, err
 		}
 		if project.Home = strings.TrimSpace(project.Home); project.Home != "" {
@@ -61,26 +48,8 @@ func checkProjects(projects map[string]Project, listed []string) (map[string]Pro
 		}
 		checked[repository] = project
 	}
-	if err := CheckHomes(homes, listed); err != nil {
+	if err := factory.CheckHomes(homes, listed); err != nil {
 		return nil, fmt.Errorf("projects: %w", err)
 	}
 	return checked, nil
-}
-
-func CheckHomes(homes map[string]string, projects []string) error {
-	for _, project := range slices.Sorted(maps.Keys(homes)) {
-		home := homes[project]
-		if strings.EqualFold(project, home) {
-			return fmt.Errorf("%s cannot be its own home repository", project)
-		}
-		if !slices.ContainsFunc(projects, func(name string) bool { return strings.EqualFold(name, home) }) {
-			return fmt.Errorf("the home repository of %s, %s, is not a project", project, home)
-		}
-		for other, next := range homes {
-			if strings.EqualFold(other, home) {
-				return fmt.Errorf("the home repository of %s, %s, has a home repository itself, %s. A home repository cannot have one", project, home, next)
-			}
-		}
-	}
-	return nil
 }

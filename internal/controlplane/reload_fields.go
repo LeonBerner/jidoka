@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
 type pollers uint8
@@ -258,17 +259,17 @@ func forgejoIssues(cfg config.Config) []forgejoPoller {
 
 var projectFields = []struct {
 	name string
-	show func(config.Project) string
+	show func(factory.ProjectSettings) string
 }{
-	{"max_running_jobs", func(p config.Project) string {
+	{"max_running_jobs", func(p factory.ProjectSettings) string {
 		if p.MaxRunningJobs == nil {
 			return "none"
 		}
 		return fmt.Sprint(*p.MaxRunningJobs)
 	}},
-	{"home", func(p config.Project) string { return cmp.Or(p.Home, "none") }},
-	{"auto_merge", func(p config.Project) string { return fmt.Sprint(p.AutoMerge) }},
-	{"daily_budget", func(p config.Project) string { return p.DailyBudget.String() }},
+	{"home", func(p factory.ProjectSettings) string { return cmp.Or(p.Home, "none") }},
+	{"auto_merge", func(p factory.ProjectSettings) string { return fmt.Sprint(p.AutoMerge) }},
+	{"daily_budget", func(p factory.ProjectSettings) string { return p.DailyBudget.String() }},
 }
 
 func tellProjects(name string, prev, next *serverState) []string {

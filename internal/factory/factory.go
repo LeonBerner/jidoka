@@ -12,7 +12,6 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -145,6 +144,8 @@ func (f *Factory) computeInheritedNonEmpty(name string) map[string]string {
 	return inherited
 }
 
+// Validate is what every place that loads a factory checks it with, so they
+// agree on what loads.
 func (f *Factory) Validate(defaultPipeline string, repositories []string) error {
 	var problems []error
 	if def, ok := f.Pipeline(defaultPipeline); !ok {
@@ -162,18 +163,12 @@ func (f *Factory) Validate(defaultPipeline string, repositories []string) error 
 	return errors.Join(problems...)
 }
 
-// ValidateFor is what every place that loads a factory checks it with, so they
-// agree on what loads.
-func (f *Factory) ValidateFor(jidokaConfig config.Config) error {
-	return f.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories())
-}
-
-func LoadFor(directory string, jidokaConfig config.Config) (*Factory, error) {
+func LoadFor(directory, defaultPipeline string, repositories []string) (*Factory, error) {
 	loaded, err := Load(directory)
 	if err != nil {
 		return nil, err
 	}
-	if err := loaded.ValidateFor(jidokaConfig); err != nil {
+	if err := loaded.Validate(defaultPipeline, repositories); err != nil {
 		return nil, err
 	}
 	return loaded, nil

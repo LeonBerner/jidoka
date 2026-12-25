@@ -3,14 +3,33 @@ package factory
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 )
+
+type ProjectSettings struct {
+	MaxRunningJobs *int   `yaml:"max_running_jobs"`
+	Home           string `yaml:"home"`
+	// The merge gate must also approve a pull request at low risk before AutoMerge merges it.
+	AutoMerge bool `yaml:"auto_merge"`
+	// DailyBudget is per UTC day, in tokens, US dollars or both.
+	DailyBudget *runnerv1.Budget `yaml:"daily_budget"`
+}
+
+// Check starts each message with where, the name of the project in the file or in the store.
+func (s ProjectSettings) Check(where string) error {
+	if limit := s.MaxRunningJobs; limit != nil && *limit < 1 {
+		return fmt.Errorf("%s.max_running_jobs must be at least 1. Leave it out for no cap", where)
+	}
+	return CheckBudget(where+".daily_budget", s.DailyBudget)
+}
 
 type Project struct {
 	Repo    string
@@ -18,16 +37,16 @@ type Project struct {
 	AddedAt time.Time
 	// Listed is true for a project of config.yaml, which only that file changes.
 	Listed bool
-	config.Project
+	ProjectSettings
 }
 
 // Projects are the projects of config.yaml, and then the ones that the web app added.
 type Projects []Project
 
-func ListedProjects(repos []string, settings map[string]config.Project) Projects {
+func ListedProjects(repos []string, settings map[string]ProjectSettings) Projects {
 	listed := make(Projects, len(repos))
 	for index, repo := range repos {
-		listed[index] = Project{Repo: repo, Listed: true, Project: settings[repo]}
+		listed[index] = Project{Repo: repo, Listed: true, ProjectSettings: settings[repo]}
 	}
 	return listed
 }
@@ -79,7 +98,25 @@ func (p Projects) CheckHomes() error {
 			homes[project.Repo] = project.Home
 		}
 	}
-	return config.CheckHomes(homes, p.Names())
+	return CheckHomes(homes, p.Names())
+}
+
+func CheckHomes(homes map[string]string, projects []string) error {
+	for _, project := range slices.Sorted(maps.Keys(homes)) {
+		home := homes[project]
+		if strings.EqualFold(project, home) {
+			return fmt.Errorf("%s cannot be its own home repository", project)
+		}
+		if !slices.ContainsFunc(projects, func(name string) bool { return strings.EqualFold(name, home) }) {
+			return fmt.Errorf("the home repository of %s, %s, is not a project", project, home)
+		}
+		for other, next := range homes {
+			if strings.EqualFold(other, home) {
+				return fmt.Errorf("the home repository of %s, %s, has a home repository itself, %s. A home repository cannot have one", project, home, next)
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Store) Projects(ctx context.Context) ([]Project, error) {
@@ -93,7 +130,7 @@ func listProjects(ctx context.Context, queries queries) ([]Project, error) {
 	}
 	projects := make([]Project, 0, len(rows))
 	for _, row := range rows {
-		project := Project{Repo: row.Repo, AddedBy: row.AddedBy, Project: config.Project{Home: row.Home, AutoMerge: row.AutoMerge != 0}}
+		project := Project{Repo: row.Repo, AddedBy: row.AddedBy, ProjectSettings: ProjectSettings{Home: row.Home, AutoMerge: row.AutoMerge != 0}}
 		if at := parseStamp(row.AddedAt); at != nil {
 			project.AddedAt = *at
 		}
@@ -123,10 +160,13 @@ func (s *Store) RemoveProject(ctx context.Context, repo string, check func(left 
 }
 
 // UpdateProject reports whether the web app added the repository.
-func (s *Store) UpdateProject(ctx context.Context, repo string, change func(*config.Project) error, check func(next []Project) error) (bool, error) {
+func (s *Store) UpdateProject(ctx context.Context, repo string, change func(*ProjectSettings) error, check func(next []Project) error) (bool, error) {
 	return s.changeProjects(ctx, repo, check, func(queries queries, projects []Project, index int) ([]Project, error) {
 		project := &projects[index]
-		if err := change(&project.Project); err != nil {
+		if err := change(&project.ProjectSettings); err != nil {
+			return nil, err
+		}
+		if err := project.Check(project.Repo); err != nil {
 			return nil, err
 		}
 		budget, err := encodeBudget("daily_budget", project.DailyBudget)

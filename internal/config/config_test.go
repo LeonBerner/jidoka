@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
@@ -363,7 +364,7 @@ func TestLoadConfigStewardRetriesBounds(t *testing.T) {
 	}{
 		{"disabled", "github:\n  steward_retries: 0\n", 0},
 		{"default omitted", "github:\n  handle: bot\n", DefaultStewardRetries},
-		{"max allowed", "github:\n  steward_retries: 5\n", MaxStewardRetries},
+		{"max allowed", "github:\n  steward_retries: 5\n", factory.MaxRetries},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")

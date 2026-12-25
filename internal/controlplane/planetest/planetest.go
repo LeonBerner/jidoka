@@ -168,7 +168,7 @@ func Config() config.Config {
 	settings.Server.DefaultPipeline = "default"
 	settings.GitHub.Handle = Handle
 	settings.GitHub.Repositories = []string{Repository}
-	settings.Projects = map[string]config.Project{Repository: {AutoMerge: true}}
+	settings.Projects = map[string]factory.ProjectSettings{Repository: {AutoMerge: true}}
 	return settings
 }
 

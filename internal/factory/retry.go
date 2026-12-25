@@ -3,11 +3,9 @@ package factory
 import (
 	"fmt"
 	"time"
-
-	"github.com/LeonBerner/jidoka/internal/config"
 )
 
-const MaxRetries = config.MaxStewardRetries
+const MaxRetries = 5
 
 const MaxBackoff = time.Hour
 

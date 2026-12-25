@@ -121,7 +121,7 @@ Three places show only some of the options. Decide if the new one belongs there:
 
 A setting of a project also needs these files, because an admin can change it in the web app:
 
-- `internal/config/projects.go`, and `internal/factory/projects.go` with its queries and a migration
+- `internal/factory/projects.go`, which has the type and the check, with its queries and a migration
 - `api/jidoka/v1/setup.proto`, and `setup_api.go` and `project_*.go` in `internal/controlplane`
 - `web/src/features/settings/projects.tsx`
 

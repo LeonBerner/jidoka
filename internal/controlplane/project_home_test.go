@@ -27,7 +27,7 @@ func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {
 		github.SetAccess(repository, forge.Access{DefaultBranch: "main"})
 	}
 	p := planetest.Start(t, planetest.Options{
-		Config: lists([]string{"owner/repo", "Owner/Home"}, map[string]config.Project{"owner/repo": {Home: "Owner/Home"}}),
+		Config: lists([]string{"owner/repo", "Owner/Home"}, map[string]factory.ProjectSettings{"owner/repo": {Home: "Owner/Home"}}),
 		Forges: github.Forges(),
 	})
 	addProject(t, p, "owner/app")
@@ -146,7 +146,7 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			loaded, err := factory.LoadFor(next.Server.Factory, next)
+			loaded, err := factory.LoadFor(next.Server.Factory, next.Server.EffectiveDefaultPipeline(), next.Repositories())
 			if err != nil {
 				t.Fatal(err)
 			}

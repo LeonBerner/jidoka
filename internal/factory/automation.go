@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"github.com/LeonBerner/jidoka/internal/triggers"
@@ -71,10 +70,10 @@ func (a Automation) Check() (Automation, error) {
 	} else if a.Timezone != "" {
 		return Automation{}, errors.New("timezone requires schedule")
 	}
-	if err := config.CheckBudget("budget", a.Budget); err != nil {
+	if err := CheckBudget("budget", a.Budget); err != nil {
 		return Automation{}, err
 	}
-	if err := config.CheckBudget("daily_budget", a.DailyBudget); err != nil {
+	if err := CheckBudget("daily_budget", a.DailyBudget); err != nil {
 		return Automation{}, err
 	}
 	return a, nil
