@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -11,16 +12,22 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
 type pipelineAPI struct {
-	server *Server
-	role   Role
+	role     Role
+	current  *current
+	engine   *engine.Engine
+	projects connectedProjects
+	reload   func(context.Context) (ReloadResult, error)
+	log      io.Writer
 }
 
 func (a pipelineAPI) ListPipelines(context.Context, *connect.Request[jidokav1.ListPipelinesRequest]) (*connect.Response[jidokav1.ListPipelinesResponse], error) {
-	st := a.server.state()
+	st := a.current.state.Load()
 	response := &jidokav1.ListPipelinesResponse{DefaultPipeline: st.config.Server.EffectiveDefaultPipeline()}
 	if st.live.Factory != nil {
 		response.Pipelines = pipelineMessages(st.live.Factory)
@@ -44,28 +51,27 @@ func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[jidokav1.Rel
 	if a.role != RoleAll {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errSplitRoles)
 	}
-	s := a.server
-	result, err := s.Reload(ctx)
+	result, err := a.reload(ctx)
 	if errors.Is(err, errReloadInvalid) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New(strings.TrimPrefix(err.Error(), errReloadInvalid.Error()+": ")))
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	caller, _ := principalFromContext(ctx)
 	switch {
 	case len(result.Changed) > 0:
-		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (%s)\n", caller.Name, strings.Join(result.Changed, "; "))
+		fmt.Fprintf(a.log, "jidoka: %s reloaded configuration (%s)\n", caller.Name, strings.Join(result.Changed, "; "))
 	case len(result.RestartNeeded) > 0:
-		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (restart required for %s)\n", caller.Name, strings.Join(result.RestartNeeded, ", "))
+		fmt.Fprintf(a.log, "jidoka: %s reloaded configuration (restart required for %s)\n", caller.Name, strings.Join(result.RestartNeeded, ", "))
 	default:
-		fmt.Fprintf(s.log, "jidoka: %s reloaded configuration (no changes)\n", caller.Name)
+		fmt.Fprintf(a.log, "jidoka: %s reloaded configuration (no changes)\n", caller.Name)
 	}
 	return connect.NewResponse(&jidokav1.ReloadResponse{
 		Changed:        result.Changed,
 		RestartNeeded:  result.RestartNeeded,
 		FactoryWarning: result.FactoryWarning,
-		Warnings:       s.homeWarnings(ctx),
+		Warnings:       a.projects.homeWarnings(ctx),
 	}), nil
 }
 

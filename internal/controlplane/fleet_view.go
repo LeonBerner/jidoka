@@ -20,12 +20,12 @@ type fleetView struct {
 	Queue   runstore.Queue
 }
 
-func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
-	runners, err := s.fleet.Runners(ctx)
+func (a runnerAPI) fleetView(ctx context.Context) (fleetView, error) {
+	runners, err := a.fleet.Runners(ctx)
 	if err != nil {
 		return fleetView{}, err
 	}
-	running, err := s.store.RunningJobs(ctx)
+	running, err := a.store.RunningJobs(ctx)
 	if err != nil {
 		return fleetView{}, err
 	}
@@ -35,7 +35,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 			repos = append(repos, job.Repo)
 		}
 	}
-	readable, err := s.callers.Readable(ctx, repos)
+	readable, err := a.callers.Readable(ctx, repos)
 	if err != nil {
 		return fleetView{}, err
 	}
@@ -45,15 +45,15 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 			hidden[job.Runner]++
 			continue
 		}
-		job.Agents = s.currentAgents(job.Pipeline, job.Step, job.Override)
+		job.Agents = a.currentAgents(job.Pipeline, job.Step, job.Override)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
 	}
-	queue, err := s.runs.QueueStats(ctx)
+	queue, err := a.runs.QueueStats(ctx)
 	if err != nil {
 		return fleetView{}, err
 	}
 	if queue.Waiting > 0 {
-		lacking, err := s.engine.Blocked(ctx, fleet.Online(runners, s.now()))
+		lacking, err := a.engine.Blocked(ctx, fleet.Online(runners, a.now()))
 		if err != nil {
 			return fleetView{}, err
 		}
@@ -83,8 +83,8 @@ func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	return waits
 }
 
-func (s *Server) currentAgents(pipelineName, step string, override harness.Override) []runnerv1.Agent {
-	loaded := s.state().live.Factory
+func (a runnerAPI) currentAgents(pipelineName, step string, override harness.Override) []runnerv1.Agent {
+	loaded := a.current.Settings().Factory
 	if loaded == nil {
 		return nil
 	}
