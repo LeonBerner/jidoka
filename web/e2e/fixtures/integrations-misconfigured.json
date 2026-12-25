@@ -20,7 +20,7 @@
               "required": true,
               "detail": "Jidoka cannot sign in to git.acme.dev: 401 Unauthorized",
               "fix": "Check that FORGEJO_TOKEN holds an access token of acme-jidoka, and the forge's api_url and handle in config.yaml (forges, token_env).",
-              "link": "https://leonberner.github.io/jidoka/docs/forgejo/"
+              "link": "https://tsune.dev/docs/forgejo/"
             },
             {
               "name": "Runner",
@@ -52,7 +52,7 @@
               "required": false,
               "detail": "Off. This is optional.",
               "fix": "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues.",
-              "link": "https://leonberner.github.io/jidoka/docs/github-issues/#set-it-up"
+              "link": "https://tsune.dev/docs/github-issues/#set-it-up"
             },
             {
               "name": "OpenTelemetry",
@@ -60,7 +60,7 @@
               "required": false,
               "detail": "Off. This is optional.",
               "fix": "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace.",
-              "link": "https://leonberner.github.io/jidoka/docs/monitoring/#turn-on-job-traces"
+              "link": "https://tsune.dev/docs/monitoring/#turn-on-job-traces"
             }
           ],
           "projects": [
@@ -106,7 +106,7 @@
           "pipeline": "default",
           "pollInterval": "60s",
           "maxJobsPerHour": 10,
-          "docs": "https://leonberner.github.io/jidoka/docs/github-issues/#set-it-up"
+          "docs": "https://tsune.dev/docs/github-issues/#set-it-up"
         },
         "repositories": [
           {
@@ -161,7 +161,7 @@
           "LINEAR_API_KEY"
         ],
         "renews": false,
-        "docs": "https://leonberner.github.io/jidoka/docs/linear/#set-it-up"
+        "docs": "https://tsune.dev/docs/linear/#set-it-up"
       }
     }
   }

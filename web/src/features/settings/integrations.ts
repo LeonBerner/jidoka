@@ -3,7 +3,7 @@ import { TokenScope, type Token } from "@/gen/jidoka/v1/tokens_pb";
 import { sentence } from "@/shared/sentence";
 import { isForgeCheck, isProblem } from "@/shared/setup";
 
-export const docs = "https://leonberner.github.io/jidoka/docs/";
+export const docs = "https://tsune.dev/docs/";
 
 export const fixes = {
   handle: `${docs}configuration/reference/#control-plane-configyaml`,

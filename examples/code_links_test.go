@@ -13,7 +13,7 @@ import (
 var (
 	docPath = regexp.MustCompile(`\b(docs/[\w./-]+\.md)(#[\w-]+)?`)
 	// The server and the web app join a page to a constant with the name docs.
-	siteLink = regexp.MustCompile(`(?:leonberner\.github\.io/jidoka/docs/|\$\{docs\}|docs \+ ")([\w./-]*[\w/-])(#[\w-]+)?`)
+	siteLink = regexp.MustCompile(`(?:tsune\.dev/docs/|\$\{docs\}|docs \+ ")([\w./-]*[\w/-])(#[\w-]+)?`)
 	splitRow = regexp.MustCompile(`"([\w./-]+\.md)": \{(?: reference: "([^"]+)",?)?(?: howItWorks: "([^"]+)")? \}`)
 )
 

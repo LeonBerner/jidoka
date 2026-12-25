@@ -6,8 +6,7 @@ import { docs, starlightReplacements } from "./src/docs/starlight.js";
 import systemTheme from "./theme.js";
 
 export default defineConfig({
-  site: "https://leonberner.github.io",
-  base: "/jidoka",
+  site: "https://tsune.dev",
   trailingSlash: "always",
   integrations: [sitemap(), docs(), policyFirst(), siteChecks()],
   // Starlight turns this on for the whole site when it is not set.

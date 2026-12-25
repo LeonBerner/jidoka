@@ -43,8 +43,15 @@ a page must keep.
 ## Publish the site
 
 [`site.yml`](../.github/workflows/site.yml) builds the site and publishes it on GitHub Pages, at
-<https://leonberner.github.io/jidoka/>. It runs after each merge to `main` that changes the site, a
-guide or another file that the site reads. A pull request never deploys.
+<https://tsune.dev/>. It runs after each merge to `main` that changes the site, a guide or another
+file that the site reads. A pull request never deploys.
+
+The custom domain is in the settings of the repository, under **Pages**. Its DNS records are at
+Cloudflare. Keep the records of the site **DNS only**, so that visitors connect to GitHub and get its
+certificate.
+
+**Caution:** Keep the TXT record `_github-pages-challenge-LeonBerner`. It stops another GitHub user from
+taking the domain if the site goes away.
 
 ### Deploy by hand
 
@@ -90,7 +97,7 @@ If the check fails, open the site and compare the install command first. If the 
 deploy. To run the check yourself, run this command in `site/` after `npm ci --ignore-scripts`:
 
 ```sh
-npm run live -- https://leonberner.github.io/jidoka/
+npm run live -- https://tsune.dev/
 ```
 
 ## Update the pictures of the site
