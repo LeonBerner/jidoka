@@ -12,13 +12,12 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const localRun = "run_0123456789abcdef01234567"
 
-func newLocal(t *testing.T, runnerConfig config.Runner) (*Local, string) {
+func newLocal(t *testing.T, runnerConfig Settings) (*Local, string) {
 	t.Helper()
 	runnerConfig.DataDirectory = t.TempDir()
 	runnerConfig.Slots = 1
@@ -49,7 +48,7 @@ func localRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 
 func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
-	cfg := config.Runner{Env: []string{"JIDOKA_TEST_KEY"}}
+	cfg := Settings{Env: []string{"JIDOKA_TEST_KEY"}}
 	_, err := NewLocal(cfg, io.Discard)
 	if err == nil {
 		t.Fatal("expected error for unset env variable")
@@ -76,7 +75,7 @@ func TestNewLocalRefusesStepUsersItCannotGiveEachSlot(t *testing.T) {
 		{2, []string{"daemon"}, "step_users: each of the 2 slots needs a user of its own, and step_users names 1"},
 		{2, []string{"daemon", "daemon"}, "step_users: daemon and daemon are both UID"},
 	} {
-		if _, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Slots: test.slots, StepUsers: test.users}, io.Discard); err == nil || !strings.Contains(err.Error(), test.want) {
+		if _, err := NewLocal(Settings{DataDirectory: t.TempDir(), Slots: test.slots, StepUsers: test.users}, io.Discard); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%d slots, step_users %q: error = %v, want %q", test.slots, test.users, err, test.want)
 		}
 	}
@@ -90,7 +89,7 @@ func TestNewLocalNeedsRootToStartStepsAsAnotherUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = NewLocal(config.Runner{DataDirectory: t.TempDir(), StepUsers: []string{current.Username}}, io.Discard)
+	_, err = NewLocal(Settings{DataDirectory: t.TempDir(), StepUsers: []string{current.Username}}, io.Discard)
 	if want := "step_users: the runner must run as root to start steps as " + current.Username; err == nil || err.Error() != want {
 		t.Fatalf("error = %v, want %q", err, want)
 	}
@@ -101,7 +100,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
 	t.Setenv("PLAYWRIGHT_BROWSERS_PATH", "/opt/ms-playwright")
-	local, data := newLocal(t, config.Runner{Env: []string{"ANTHROPIC_API_KEY"}})
+	local, data := newLocal(t, Settings{Env: []string{"ANTHROPIC_API_KEY"}})
 	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "env > " + output + "/env; cat > " + output + "/prompt; pwd > " + output + "/pwd"}))
 	if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Summary != "Every step passed." {
 		t.Fatalf("result = %+v", result)
@@ -133,7 +132,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 }
 
 func TestLocalWithoutAnyGitHubTokenFailsTheRun(t *testing.T) {
-	local, _ := newLocal(t, config.Runner{})
+	local, _ := newLocal(t, Settings{})
 	t.Setenv("GH_TOKEN", "")
 	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "true"}))
 	if result.State != runner.StateFailed || !strings.Contains(result.Error, "github.app") {
@@ -142,7 +141,7 @@ func TestLocalWithoutAnyGitHubTokenFailsTheRun(t *testing.T) {
 }
 
 func TestLocalReportsSetupFailures(t *testing.T) {
-	local, _ := newLocal(t, config.Runner{})
+	local, _ := newLocal(t, Settings{})
 	for name, change := range map[string]func(*runnerv1.RunRequest){
 		"bad run id": func(r *runnerv1.RunRequest) { r.RunID = "../escape" },
 		"no steps":   func(r *runnerv1.RunRequest) { r.Steps = nil },
@@ -159,7 +158,7 @@ func TestLocalReportsSetupFailures(t *testing.T) {
 }
 
 func TestLocalCancelledRunIsCancelled(t *testing.T) {
-	local, _ := newLocal(t, config.Runner{})
+	local, _ := newLocal(t, Settings{})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if result := local.Execute(ctx, localRequest(runnerv1.Step{Name: "wait", Run: "sleep 30"})); result.State != runner.StateCancelled {

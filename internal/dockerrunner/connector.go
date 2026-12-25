@@ -21,7 +21,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -72,7 +71,7 @@ func (p *execProcess) Kill() error {
 func (p *execProcess) Stderr() string { return strings.TrimSpace(p.stderr.String()) }
 
 type Connector struct {
-	Config       config.Docker
+	Config       Settings
 	Env          []string
 	Credentials  *runner.Credentials
 	RunnerID     string

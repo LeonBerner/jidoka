@@ -16,23 +16,22 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
-	if _, err := NewDocker(t.Context(), config.Runner{}, io.Discard); err == nil || !strings.Contains(err.Error(), "docker") {
+	if _, err := NewDocker(t.Context(), Settings{}, io.Discard); err == nil || !strings.Contains(err.Error(), "docker") {
 		t.Fatalf("error = %v", err)
 	}
-	if _, err := NewDocker(t.Context(), config.Runner{Docker: &config.Docker{}}, io.Discard); err == nil || !strings.Contains(err.Error(), "image") {
+	if _, err := NewDocker(t.Context(), Settings{Docker: &dockerrunner.Settings{}}, io.Discard); err == nil || !strings.Contains(err.Error(), "image") {
 		t.Fatalf("error = %v", err)
 	}
 
 	installFakeDocker(t, `{"runc":{"path":"runc"}}`, "")
 	t.Setenv("JIDOKA_DOCKER_MISSING_KEY", "")
-	if _, err := NewDocker(t.Context(), config.Runner{
-		Docker: &config.Docker{
+	if _, err := NewDocker(t.Context(), Settings{
+		Docker: &dockerrunner.Settings{
 			Image: "ghcr.io/leonberner/jidoka-runner:latest",
 			Env:   []string{"JIDOKA_DOCKER_MISSING_KEY"},
 		},
@@ -40,8 +39,8 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 
-	if _, err := NewDocker(t.Context(), config.Runner{
-		Docker: &config.Docker{
+	if _, err := NewDocker(t.Context(), Settings{
+		Docker: &dockerrunner.Settings{
 			Image:   "ghcr.io/leonberner/jidoka-runner:latest",
 			Runtime: "runsc",
 		},
@@ -52,9 +51,9 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 	installFakeDocker(t, `{"runc":{"path":"runc"},"runsc":{"path":"/usr/bin/runsc"}}`, "claude,codex")
 	t.Setenv("JIDOKA_DOCKER_MISSING_KEY", "present")
 	var log bytes.Buffer
-	d, err := NewDocker(t.Context(), config.Runner{
+	d, err := NewDocker(t.Context(), Settings{
 		DataDirectory: t.TempDir(),
-		Docker: &config.Docker{
+		Docker: &dockerrunner.Settings{
 			Image:   "ghcr.io/leonberner/jidoka-runner:latest",
 			Runtime: "runsc",
 			Env:     []string{"JIDOKA_DOCKER_MISSING_KEY"},
@@ -76,10 +75,10 @@ func TestADockerRunnerOffersTheACPProgramsInItsImage(t *testing.T) {
 	}
 	t.Setenv("PATH", image+string(os.PathListSeparator)+"/usr/bin:/bin")
 	installFakeDocker(t, `{"runc":{"path":"runc"}}`, "")
-	d, err := NewDocker(t.Context(), config.Runner{
+	d, err := NewDocker(t.Context(), Settings{
 		DataDirectory: t.TempDir(),
 		ACP:           []string{"opencode", "gemini"},
-		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
 	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -97,12 +96,12 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 	}
 	installFakeDocker(t, `{"runc":{"path":"runc"},"runsc":{"path":"/usr/bin/runsc"}}`, "claude,codex")
 
-	cfgProbed := config.Runner{
+	cfgProbed := Settings{
 		ControlPlane:  "http://127.0.0.1:1",
 		TokenFile:     tokenFile,
 		DataDirectory: t.TempDir(),
 		Slots:         2,
-		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest", Runtime: "runsc"},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest", Runtime: "runsc"},
 	}
 	execProbed, err := NewDocker(t.Context(), cfgProbed, io.Discard)
 	if err != nil {
@@ -119,12 +118,12 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 		t.Fatalf("hello = %+v", hello)
 	}
 
-	cfgExplicit := config.Runner{
+	cfgExplicit := Settings{
 		ControlPlane:  "http://127.0.0.1:1",
 		TokenFile:     tokenFile,
 		DataDirectory: t.TempDir(),
 		Slots:         1,
-		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest", Harnesses: []string{"pi"}},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest", Harnesses: []string{"pi"}},
 	}
 	daemonExplicit, err := NewDaemon(cfgExplicit, nil, io.Discard)
 	if err != nil {
@@ -206,12 +205,12 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 	}))
 	t.Cleanup(server.Close)
 
-	cfgA := config.Runner{
+	cfgA := Settings{
 		ControlPlane:  server.URL,
 		TokenFile:     tokenFile,
 		DataDirectory: dirA,
 		Slots:         1,
-		Docker:        &config.Docker{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
 	}
 
 	executorA, err := NewDocker(t.Context(), cfgA, io.Discard)
@@ -305,7 +304,7 @@ func TestDaemonLogsWarningAndContinuesWhenOrphanSweepFails(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	var logBuf bytes.Buffer
-	daemon, err := NewDaemon(config.Runner{
+	daemon, err := NewDaemon(Settings{
 		ControlPlane:  server.URL,
 		TokenFile:     tokenFile,
 		DataDirectory: t.TempDir(),

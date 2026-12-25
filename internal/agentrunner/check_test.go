@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -21,7 +20,7 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 		return runnerv1.Completion{State: runner.StateSucceeded}
 	})
 	var output bytes.Buffer
-	cfg := config.Runner{DataDirectory: t.TempDir(), Env: []string{"ANTHROPIC_API_KEY"}}
+	cfg := Settings{DataDirectory: t.TempDir(), Env: []string{"ANTHROPIC_API_KEY"}}
 	if err := Check(t.Context(), executor, cfg, "owner/repo", &output); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +45,7 @@ func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
 		requests = append(requests, request)
 		return runnerv1.Completion{State: runner.StateSucceeded}
 	})
-	cfg := config.Runner{DataDirectory: t.TempDir()}
+	cfg := Settings{DataDirectory: t.TempDir()}
 	if err := Check(t.Context(), executor, cfg, "https://codeberg.org/team/app.git", io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +74,7 @@ func TestCheckReportsTheSizeOfTheWarmWorkspaces(t *testing.T) {
 		return runnerv1.Completion{State: runner.StateSucceeded}
 	}), store}
 	var output bytes.Buffer
-	if err := Check(t.Context(), executor, config.Runner{DataDirectory: t.TempDir()}, "owner/repo", &output); err != nil {
+	if err := Check(t.Context(), executor, Settings{DataDirectory: t.TempDir()}, "owner/repo", &output); err != nil {
 		t.Fatal(err)
 	}
 	if want := "warm workspaces: 3.0 MiB in " + store.Directory() + "\n"; !strings.HasSuffix(output.String(), want) {
@@ -88,7 +87,7 @@ func TestCheckRefusesARepositoryItCannotParse(t *testing.T) {
 		t.Fatal("a step ran")
 		return runnerv1.Completion{}
 	})
-	if err := Check(t.Context(), executor, config.Runner{DataDirectory: t.TempDir()}, "owner/repo'; id", io.Discard); err == nil {
+	if err := Check(t.Context(), executor, Settings{DataDirectory: t.TempDir()}, "owner/repo'; id", io.Discard); err == nil {
 		t.Fatal("an invalid repository was checked")
 	}
 }
@@ -98,7 +97,7 @@ func TestCheckPrintsErrorAndFails(t *testing.T) {
 		return runnerv1.Completion{State: runner.StateFailed, Error: "step reach-repository: command exited with status 128"}
 	})
 	var output bytes.Buffer
-	cfg := config.Runner{DataDirectory: t.TempDir()}
+	cfg := Settings{DataDirectory: t.TempDir()}
 	if err := Check(t.Context(), executor, cfg, "owner/repo", &output); err == nil || !strings.Contains(output.String(), "failed: step reach-repository") {
 		t.Fatalf("err = %v, output = %q", err, output.String())
 	}

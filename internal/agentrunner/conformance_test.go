@@ -22,8 +22,8 @@ import (
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/splittest"
 )
@@ -95,14 +95,14 @@ var fakeBin string
 
 type runnerType struct {
 	name  string
-	build func(t *testing.T, data string) (sdk.Executor, config.Runner)
+	build func(t *testing.T, data string) (sdk.Executor, Settings)
 }
 
 const secretValues = "GH_TOKEN=fixture-github\nANTHROPIC_API_KEY=fixture-anthropic\n"
 
-func buildLocal(t *testing.T, data string) (sdk.Executor, config.Runner) {
+func buildLocal(t *testing.T, data string) (sdk.Executor, Settings) {
 	t.Helper()
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true}
+	runnerConfig := Settings{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true}
 	local, err := NewLocal(runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func buildLocal(t *testing.T, data string) (sdk.Executor, config.Runner) {
 	return local, runnerConfig
 }
 
-func buildKubernetes(t *testing.T, data string) (sdk.Executor, config.Runner) {
+func buildKubernetes(t *testing.T, data string) (sdk.Executor, Settings) {
 	t.Helper()
 	state := t.TempDir()
 	if err := os.WriteFile(filepath.Join(state, "secret-jidoka-agent"), []byte(secretValues), 0o600); err != nil {
@@ -124,7 +124,7 @@ func buildKubernetes(t *testing.T, data string) (sdk.Executor, config.Runner) {
 		}
 	})
 	fakeEgress(t, state)
-	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, Kubernetes: &config.Kubernetes{Context: state, Namespace: "runners", Image: "registry.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://" + fakeEgressHost}}
+	runnerConfig := Settings{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, Kubernetes: &kuberunner.Settings{Context: state, Namespace: "runners", Image: "registry.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://" + fakeEgressHost}}
 	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -380,13 +380,13 @@ func writeFakeDocker(bin, state, runtimes, harnesses string) error {
 	return os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o700)
 }
 
-func buildDocker(t *testing.T, data string) (sdk.Executor, config.Runner) {
+func buildDocker(t *testing.T, data string) (sdk.Executor, Settings) {
 	t.Helper()
-	runnerConfig := config.Runner{
+	runnerConfig := Settings{
 		DataDirectory:  data,
 		Slots:          1,
 		WarmWorkspaces: true,
-		Docker: &config.Docker{
+		Docker: &dockerrunner.Settings{
 			Image: "ghcr.io/leonberner/jidoka-runner:latest",
 			Env:   []string{"ANTHROPIC_API_KEY"},
 		},

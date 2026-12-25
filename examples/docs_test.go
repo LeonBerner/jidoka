@@ -15,6 +15,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/runnerconfig"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -62,7 +63,7 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 	}
 
 	t.Run("examples/runner.yaml", func(t *testing.T) {
-		runnerCfg, err := config.LoadRunner(filepath.Join(root, "examples", "runner.yaml"))
+		runnerCfg, err := runnerconfig.Load(filepath.Join(root, "examples", "runner.yaml"))
 		if err != nil {
 			t.Fatalf("LoadRunner(examples/runner.yaml): %v", err)
 		}

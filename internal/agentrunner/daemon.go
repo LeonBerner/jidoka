@@ -10,13 +10,12 @@ import (
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type Daemon struct {
-	config            config.Runner
+	config            Settings
 	token             string
 	executor          sdk.Executor
 	log               io.Writer
@@ -47,7 +46,7 @@ func keepsWarmWorkspaces(executor sdk.Executor) bool {
 	return ok && keeper.KeepsWarmWorkspaces()
 }
 
-func NewDaemon(runnerConfig config.Runner, executor sdk.Executor, log io.Writer) (*Daemon, error) {
+func NewDaemon(runnerConfig Settings, executor sdk.Executor, log io.Writer) (*Daemon, error) {
 	token, err := runnerConfig.Token()
 	if err != nil {
 		return nil, err

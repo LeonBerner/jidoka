@@ -21,7 +21,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"golang.org/x/sys/unix"
 )
@@ -34,11 +33,11 @@ type sandboxedRunner struct {
 	output string
 }
 
-func newSandboxedRunner(t *testing.T, extra config.Sandbox, home string) sandboxedRunner {
-	return newSandboxedLoginRunner(t, extra, config.Login{}, home)
+func newSandboxedRunner(t *testing.T, extra Sandbox, home string) sandboxedRunner {
+	return newSandboxedLoginRunner(t, extra, Login{}, home)
 }
 
-func newSandboxedLoginRunner(t *testing.T, extra config.Sandbox, login config.Login, home string) sandboxedRunner {
+func newSandboxedLoginRunner(t *testing.T, extra Sandbox, login Login, home string) sandboxedRunner {
 	t.Helper()
 	requireSandbox(t)
 	if home == "" {
@@ -64,7 +63,7 @@ func newSandboxedLoginRunner(t *testing.T, extra config.Sandbox, login config.Lo
 	extra.Enabled = true
 	extra.Write = append(extra.Write, output)
 	t.Setenv("GH_TOKEN", "fixture-github")
-	local, err := NewLocal(config.Runner{DataDirectory: setup.data, Slots: 1, Sandbox: extra, Login: login}, io.Discard)
+	local, err := NewLocal(Settings{DataDirectory: setup.data, Slots: 1, Sandbox: extra, Login: login}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +138,7 @@ func (s sandboxedRunner) mustFail(t *testing.T, scripts ...string) {
 var attemptMarker = regexp.MustCompile(`(?m)^=== attempt \d+\n`)
 
 func TestSandboxedStepsWriteOnlyTheirOwnRun(t *testing.T) {
-	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	s := newSandboxedRunner(t, Sandbox{}, "")
 	s.mustSucceed(t, `echo kept > "$PWD/file" && test "$(cat "$PWD/file")" = kept && echo ok > "$HOME/ok" && echo ok > "$TMPDIR/ok" && echo ok > "$JIDOKA_DIR/result.md"`)
 	outside := filepath.Join(canonical(t, "/tmp"), "jidoka-sandbox-"+strconv.Itoa(os.Getpid()))
 	t.Cleanup(func() { _ = os.Remove(outside) })
@@ -152,7 +151,7 @@ func TestSandboxedStepsWriteOnlyTheirOwnRun(t *testing.T) {
 }
 
 func TestSandboxedStepsCannotReadOutsideTheirRun(t *testing.T) {
-	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	s := newSandboxedRunner(t, Sandbox{}, "")
 	s.mustFail(t,
 		"cat "+filepath.Join(s.home, ".ssh", "id_ed25519"),
 		"cat "+filepath.Join(s.state, "runner.token"),
@@ -166,7 +165,7 @@ func TestSandboxedStepsCannotReadOutsideTheirRun(t *testing.T) {
 var httpStatusLine = regexp.MustCompile(`\n[1-5][0-9]{2}\n$`)
 
 func TestSandboxedStepsReachTheNetworkOverTLS(t *testing.T) {
-	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	s := newSandboxedRunner(t, Sandbox{}, "")
 	output := s.mustSucceed(t, "/usr/bin/git ls-remote https://github.com/git/git HEAD\ncurl -sS -o /dev/null -w '%{http_code}\\n' https://api.github.com/zen")
 	// Any HTTP status proves the TLS handshake went through. api.github.com
 	// answers 403 to unauthenticated callers on shared CI addresses.
@@ -176,7 +175,7 @@ func TestSandboxedStepsReachTheNetworkOverTLS(t *testing.T) {
 }
 
 func TestSandboxedMktempUsesTheRunsTemporaryDirectory(t *testing.T) {
-	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	s := newSandboxedRunner(t, Sandbox{}, "")
 	output := s.mustSucceed(t, `mktemp; mktemp -d; mktemp -t prefix.XXXXXX; echo "$TMPDIR"; echo "$CLAUDE_CODE_TMPDIR"`)
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	if len(lines) != 5 {
@@ -194,7 +193,7 @@ func TestSandboxedMktempUsesTheRunsTemporaryDirectory(t *testing.T) {
 }
 
 func TestASandboxedSetupStaysInItsBuild(t *testing.T) {
-	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	s := newSandboxedRunner(t, Sandbox{}, "")
 	warm, err := runner.OpenWarmStore(s.data, "local", s.local.environment(environmentAllowlist))
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +224,7 @@ func TestSandboxGrantsTheExtraPaths(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(readable, "f"), []byte("readable"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := newSandboxedRunner(t, config.Sandbox{Read: []string{readable}, Write: []string{writable}}, "")
+	s := newSandboxedRunner(t, Sandbox{Read: []string{readable}, Write: []string{writable}}, "")
 	if output := s.mustSucceed(t, "cat "+quote(filepath.Join(readable, "f"))+"; echo written > "+filepath.Join(writable, "f")); output != "readable" {
 		t.Fatalf("output = %q", output)
 	}
@@ -255,7 +254,7 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 
-	s := newSandboxedRunner(t, config.Sandbox{Read: []string{canonical(t, home)}}, home)
+	s := newSandboxedRunner(t, Sandbox{Read: []string{canonical(t, home)}}, home)
 	if output, err := exec.Command("curl", "-sS", "--unix-socket", socket, "http://engine/").CombinedOutput(); err != nil || string(output) != "reached" {
 		t.Fatalf("the fake engine does not answer outside the sandbox: %v %s", err, output)
 	}
@@ -266,7 +265,7 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 }
 
 func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
-	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	s := newSandboxedRunner(t, Sandbox{}, "")
 	ready := filepath.Join(s.output, "ready")
 	script := `trap 'sleep 1; printf "{\"tokens\":7,\"cost\":0.5}" > "$JIDOKA_DIR/usage.json"; exit 143' TERM; : > ` + quote(ready) + `; echo start; while :; do sleep 0.05; done`
 	for _, idle := range []int64{300, 1500, 7500, 30000} {
@@ -332,7 +331,7 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 	// The child is this test binary: macOS hides a platform binary's
 	// environment, and with it the owner marker, from ps, sandbox or not.
 	binary := canonical(t, os.Args[0])
-	s := newSandboxedRunner(t, config.Sandbox{Read: []string{filepath.Dir(binary)}}, "")
+	s := newSandboxedRunner(t, Sandbox{Read: []string{filepath.Dir(binary)}}, "")
 	mark := fmt.Sprintf("jidoka-detached-%d-%d", os.Getpid(), time.Now().UnixNano())
 	script := "JIDOKA_SANDBOX_DETACH=parent JIDOKA_SANDBOX_MARK=" + mark + " " + quote(binary) + " -test.run='^TestSandboxDetachHelper$'\nsleep 600"
 	ctx, cancel := context.WithCancel(t.Context())
@@ -369,7 +368,7 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 }
 
 func TestSandboxedStepsCannotChangeTheHomeOnceItIsCloned(t *testing.T) {
-	setup := newSandboxedRunner(t, config.Sandbox{}, t.TempDir())
+	setup := newSandboxedRunner(t, Sandbox{}, t.TempDir())
 	seen := filepath.Join(setup.output, "seen")
 	request := sandboxedRequest(`mkdir -p "$JIDOKA_HOME_REPO_DIR" && echo "shared rules" > "$JIDOKA_HOME_REPO_DIR/AGENTS.md"`)
 	request.Steps = append(request.Steps,

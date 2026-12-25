@@ -15,7 +15,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
@@ -36,7 +35,7 @@ func TestAnAgentUsesAModelKeyItNeverHolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if local, err := agentrunner.NewLocal(config.Runner{DataDirectory: t.TempDir(), TokenFile: roots, Slots: 1, Sandbox: config.Sandbox{Enabled: true}}, io.Discard); err != nil {
+	if local, err := agentrunner.NewLocal(agentrunner.Settings{DataDirectory: t.TempDir(), TokenFile: roots, Slots: 1, Sandbox: agentrunner.Sandbox{Enabled: true}}, io.Discard); err != nil {
 		t.Skipf("the sandbox cannot run here: %v", err)
 	} else {
 		local.Close()

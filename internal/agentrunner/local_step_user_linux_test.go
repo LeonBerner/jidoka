@@ -17,7 +17,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -30,7 +29,7 @@ type stepUserRunner struct {
 	output  string
 }
 
-func newStepUserRunner(t *testing.T, sandbox config.Sandbox, names ...string) stepUserRunner {
+func newStepUserRunner(t *testing.T, sandbox Sandbox, names ...string) stepUserRunner {
 	t.Helper()
 	if os.Geteuid() != 0 {
 		t.Skip("starting steps as another user needs root; CI runs these tests with sudo")
@@ -90,7 +89,7 @@ func newStepUserRunner(t *testing.T, sandbox config.Sandbox, names ...string) st
 	if sandbox.Enabled {
 		sandbox.Write = append(sandbox.Write, s.output)
 	}
-	s.local, err = NewLocal(config.Runner{DataDirectory: s.data, TokenFile: s.token, Slots: len(names), StepUsers: names, Sandbox: sandbox}, io.Discard)
+	s.local, err = NewLocal(Settings{DataDirectory: s.data, TokenFile: s.token, Slots: len(names), StepUsers: names, Sandbox: sandbox}, io.Discard)
 	if err != nil && sandbox.Enabled && strings.Contains(err.Error(), "cannot sandbox steps") {
 		t.Skipf("bubblewrap cannot sandbox the step users' steps here: %v", err)
 	}
@@ -127,14 +126,14 @@ func TestNewLocalRefusesAStepUserThatCannotReachItsRuns(t *testing.T) {
 	}
 	// t.TempDir's parent is private to root.
 	data := filepath.Join(t.TempDir(), "runner")
-	_, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1, StepUsers: []string{"nobody"}}, io.Discard)
+	_, err := NewLocal(Settings{DataDirectory: data, Slots: 1, StepUsers: []string{"nobody"}}, io.Discard)
 	if want := "step_users: nobody cannot reach " + filepath.Join(data, "work"); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("error = %v, want %q", err, want)
 	}
 }
 
 func TestStepsRunAsTheStepUserAndWriteTheirOwnRun(t *testing.T) {
-	for name, sandbox := range map[string]config.Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
+	for name, sandbox := range map[string]Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
 		t.Run(name, func(t *testing.T) {
 			s := newStepUserRunner(t, sandbox, "nobody")
 			output := s.mustSucceed(t, `id -u; id -G; echo workspace > f && cat f; echo home > "$HOME/f" && cat "$HOME/f"; echo tmp > "${TMPDIR:-/tmp}/f-$$" && cat "${TMPDIR:-/tmp}/f-$$"`)
@@ -146,7 +145,7 @@ func TestStepsRunAsTheStepUserAndWriteTheirOwnRun(t *testing.T) {
 }
 
 func TestAStepAsTheStepUserCannotReadTheRunnersTokenOrData(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	s := newStepUserRunner(t, Sandbox{}, "nobody")
 	for _, script := range []string{
 		"cat " + quote(s.token),
 		"ls " + quote(s.private),
@@ -162,7 +161,7 @@ func TestAStepAsTheStepUserCannotReadTheRunnersTokenOrData(t *testing.T) {
 }
 
 func TestARunCannotReachTheRunOfAnotherStepUser(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")
+	s := newStepUserRunner(t, Sandbox{}, "nobody", "daemon")
 	workspaceFile, pidFile, done := filepath.Join(s.output, "workspace"), filepath.Join(s.output, "pid"), filepath.Join(s.output, "done")
 	first := sandboxedRequest(fmt.Sprintf(`echo "the first run's work" > work.txt
 pwd > %[1]s
@@ -201,7 +200,7 @@ kill -0 %[2]d || echo "kill failed"`, quote(workspace), pid))
 }
 
 func TestAStepUsersDetachedProcessStopsWhenTheStepEnds(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	s := newStepUserRunner(t, Sandbox{}, "nobody")
 	pidFile := filepath.Join(s.output, "pid")
 	request := localRequest(
 		runnerv1.Step{Name: "detach", Run: fmt.Sprintf("setsid sh -c 'echo $$ > %[1]s; exec sleep 600' </dev/null >/dev/null 2>&1 &\nwhile [ ! -s %[1]s ]; do sleep 0.05; done", pidFile)},
@@ -218,7 +217,7 @@ func TestAStepUsersDetachedProcessStopsWhenTheStepEnds(t *testing.T) {
 }
 
 func TestAStepUsersProcessThatHidesFromItsStepEndsWithTheRun(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	s := newStepUserRunner(t, Sandbox{}, "nobody")
 	pidFile := filepath.Join(s.output, "pid")
 	s.mustSucceed(t, fmt.Sprintf("env -u JIDOKA_PROCESS_OWNER setsid sh -c 'echo $$ > %[1]s; exec sleep 600' </dev/null >/dev/null 2>&1 &\nwhile [ ! -s %[1]s ]; do sleep 0.05; done", pidFile))
 	pid := waitForPID(t, pidFile)
@@ -229,7 +228,7 @@ func TestAStepUsersProcessThatHidesFromItsStepEndsWithTheRun(t *testing.T) {
 }
 
 func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	s := newStepUserRunner(t, Sandbox{}, "nobody")
 	leftover := exec.Command("setsid", "sh", "-c", "sleep 600 </dev/null >/dev/null 2>&1 & echo $!")
 	leftover.SysProcAttr = &syscall.SysProcAttr{Credential: s.users[0]}
 	out, err := leftover.Output()
@@ -250,7 +249,7 @@ func TestAStepUsersLeftoverIsGoneBeforeTheNextRunStarts(t *testing.T) {
 }
 
 func TestARestartedRunnerStopsALostRunOfAStepUser(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{}, "nobody")
+	s := newStepUserRunner(t, Sandbox{}, "nobody")
 	loseRun(t, s.data, localRun, marker(1)+"\n")
 	leftover := exec.Command("setsid", "sh", "-c", "sleep 600 </dev/null >/dev/null 2>&1 & echo $!")
 	leftover.Env = append(os.Environ(), "JIDOKA_PROCESS_OWNER="+marker(1))
@@ -299,7 +298,7 @@ func running(pid int) bool {
 }
 
 func TestACheckpointSavesAndRestoresAsTheStepUser(t *testing.T) {
-	for name, sandbox := range map[string]config.Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
+	for name, sandbox := range map[string]Sandbox{"unsandboxed": {}, "sandboxed": {Enabled: true}} {
 		t.Run(name, func(t *testing.T) { checkpointAsTheStepUser(t, newStepUserRunner(t, sandbox, "nobody")) })
 	}
 }
@@ -339,7 +338,7 @@ echo "Chose a patch." > "$JIDOKA_DIR/assumptions.md"`},
 }
 
 func TestAStepUsersTemporaryFilesStayInItsRun(t *testing.T) {
-	s := newStepUserRunner(t, config.Sandbox{}, "nobody", "daemon")
+	s := newStepUserRunner(t, Sandbox{}, "nobody", "daemon")
 	pathFile, done := filepath.Join(s.output, "temporary"), filepath.Join(s.output, "done")
 	request := sandboxedRequest(fmt.Sprintf(`umask 022
 temporary="${TMPDIR:-/tmp}/jidoka-test-$$"

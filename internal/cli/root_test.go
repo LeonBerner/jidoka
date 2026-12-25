@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/runnerconfig"
 )
 
 func inTempDirectory(t *testing.T) string {
@@ -110,7 +111,7 @@ func TestInitWithSandboxTurnsOnTheRunnersSandbox(t *testing.T) {
 	if exitCode := Execute(t.Context(), []string{"init", "--sandbox"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
 		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
 	}
-	runnerCfg, err := config.LoadRunner(filepath.Join(directory, "runner.yaml"))
+	runnerCfg, err := runnerconfig.Load(filepath.Join(directory, "runner.yaml"))
 	if err != nil {
 		t.Fatalf("load runner.yaml: %v", err)
 	}
@@ -173,7 +174,7 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		if !slices.Equal(cfg.GitHub.Repositories, []string{"owner/name"}) {
 			t.Fatalf("repositories = %v, want [owner/name]", cfg.GitHub.Repositories)
 		}
-		runnerCfg, err := config.LoadRunner(filepath.Join(directory, "runner.yaml"))
+		runnerCfg, err := runnerconfig.Load(filepath.Join(directory, "runner.yaml"))
 		if err != nil {
 			t.Fatalf("load runner.yaml: %v", err)
 		}
@@ -357,7 +358,7 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("info = %v, err = %v", info, err)
 	}
-	if _, err := config.LoadRunner(filepath.Join(directory, "runner.yaml")); err != nil {
+	if _, err := runnerconfig.Load(filepath.Join(directory, "runner.yaml")); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/LeonBerner/jidoka/internal/runnerconfig"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
@@ -229,7 +230,7 @@ func startLatencySystem(b *testing.B, executor sdk.Executor) (string, string, *s
 	latencyWrite(b, filepath.Join(root, "runner.token"), token+"\n", 0o600)
 	runnerPath := filepath.Join(root, "runner.yaml")
 	latencyWrite(b, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\n", address), 0o600)
-	runnerConfig, err := config.LoadRunner(runnerPath)
+	runnerConfig, err := runnerconfig.Load(runnerPath)
 	if err != nil {
 		b.Fatal(err)
 	}

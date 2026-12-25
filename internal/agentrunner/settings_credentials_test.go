@@ -1,4 +1,4 @@
-package config
+package agentrunner
 
 import (
 	"path/filepath"
@@ -7,11 +7,11 @@ import (
 )
 
 func TestACredentialsValueComesFromItsVariableOrItsFile(t *testing.T) {
-	_, _, err := loadRunnerBody(t, runnerBase+"credentials:\n  - {name: JIDOKA_TEST, hosts: [a.example.com]}\n")
+	_, _, err := completeBody(t, runnerBase+"credentials:\n  - {name: JIDOKA_TEST, hosts: [a.example.com]}\n")
 	if err == nil || !strings.Contains(err.Error(), "Jidoka sets JIDOKA_TEST itself") {
 		t.Fatalf("error = %v", err)
 	}
-	runner, directory, err := loadRunnerBody(t, runnerBase+"credentials:\n  - {name: A_KEY, hosts: [API.example.com, \"b.example.com:8443\"]}\n  - {name: B_KEY, hosts: [b.example.com], file: b.key}\n")
+	runner, directory, err := completeBody(t, runnerBase+"credentials:\n  - {name: A_KEY, hosts: [API.example.com, \"b.example.com:8443\"]}\n  - {name: B_KEY, hosts: [b.example.com], file: b.key}\n")
 	if err != nil {
 		t.Fatal(err)
 	}

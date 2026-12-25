@@ -1,4 +1,4 @@
-package config
+package agentrunner
 
 import (
 	"os"
@@ -9,21 +9,33 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 )
 
 const runnerBase = "control_plane: http://10.0.0.5:7331\ntoken_file: runner.token\n"
 
-func loadRunnerBody(t *testing.T, body string) (Runner, string, error) {
+func writeTestFile(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func completeBody(t *testing.T, body string) (Settings, string, error) {
 	t.Helper()
 	directory := t.TempDir()
 	path := filepath.Join(directory, "runner.yaml")
 	writeTestFile(t, path, body)
-	runner, err := LoadRunner(path)
-	return runner, directory, err
+	var settings Settings
+	if err := strictyaml.DecodeFile(path, &settings); err != nil {
+		return Settings{}, directory, err
+	}
+	settings, err := settings.Complete(directory)
+	return settings, directory, err
 }
 
-func TestLoadRunnerResolvesPathsAndListsHarnesses(t *testing.T) {
-	runner, directory, err := loadRunnerBody(t, runnerBase+`data_directory: data
+func TestSettingsResolvePathsAndListHarnesses(t *testing.T) {
+	runner, directory, err := completeBody(t, runnerBase+`data_directory: data
 slots: 2
 env: [ANTHROPIC_API_KEY, OPENAI_API_KEY]
 
@@ -41,7 +53,7 @@ kubernetes:
 	if runner.Kubernetes.Kubeconfig != filepath.Join(directory, "cluster", "config") || runner.Kubernetes.Secret != "agent-credentials" || runner.Kubernetes.AllowedHosts[0] != "proxy.golang.org" {
 		t.Fatalf("kubernetes = %+v", runner.Kubernetes)
 	}
-	if runner.Kind() != "kubernetes" || runner.Local() || (Runner{}).Kind() != "local" || !(Runner{}).Local() {
+	if runner.Kind() != "kubernetes" || runner.Local() || (Settings{}).Kind() != "local" || !(Settings{}).Local() {
 		t.Fatalf("kind = %q", runner.Kind())
 	}
 	if got := strings.Join(runner.Harnesses(), ",") + " " + strings.Join(runner.Env, ","); got != "steps ANTHROPIC_API_KEY,OPENAI_API_KEY" {
@@ -49,8 +61,8 @@ kubernetes:
 	}
 }
 
-func TestLoadRunnerDefaultsSlotsTokenAndDataDirectory(t *testing.T) {
-	runner, directory, err := loadRunnerBody(t, "control_plane: http://10.0.0.5:7331\n")
+func TestSettingsDefaultSlotsTokenAndDataDirectory(t *testing.T) {
+	runner, directory, err := completeBody(t, "control_plane: http://10.0.0.5:7331\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +72,7 @@ func TestLoadRunnerDefaultsSlotsTokenAndDataDirectory(t *testing.T) {
 }
 
 func TestRunnerTokenReadsTrimmedFile(t *testing.T) {
-	runner, directory, err := loadRunnerBody(t, runnerBase+"login: true\n")
+	runner, directory, err := completeBody(t, runnerBase+"login: true\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +83,7 @@ func TestRunnerTokenReadsTrimmedFile(t *testing.T) {
 	}
 }
 
-func TestLoadRunnerNamesOldKeys(t *testing.T) {
+func TestSettingsNameOldKeys(t *testing.T) {
 	for _, test := range []struct{ body, key string }{
 		{runnerBase + "executors:\n  codex:\n    command: [codex]\n", "executors"},
 		{runnerBase + "repositories:\n  app:\n    path: /srv/app\n", "repositories"},
@@ -80,16 +92,18 @@ func TestLoadRunnerNamesOldKeys(t *testing.T) {
 		{runnerBase + "docker:\n  image: img:latest\n  proxy_url: http://egress:3128\n", "proxy_url"},
 		{runnerBase + "step_user: nobody\n", "step_user on line 3"},
 	} {
-		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), "unknown key "+test.key) {
+		if _, _, err := completeBody(t, test.body); err == nil || !strings.Contains(err.Error(), "unknown key "+test.key) {
 			t.Fatalf("%q: error = %v", test.body, err)
 		}
 	}
 }
 
-func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
+func TestSettingsRejectInvalidConfiguration(t *testing.T) {
 	for _, test := range []struct{ body, want string }{
 		{"token_file: t\n", "control_plane"},
 		{"control_plane: 10.0.0.5:7331\ntoken_file: t\n", "control_plane"},
+		{"control_plane: https:///jidoka\ntoken_file: t\n", "control_plane"},
+		{"control_plane: https://user@10.0.0.5:7331\ntoken_file: t\n", "control_plane"},
 		{runnerBase + "slots: -1\n", "slots"},
 		{runnerBase + "env: [BAD=NAME]\n", "invalid environment variable"},
 		{runnerBase + "login: true\nkubernetes:\n  secret: s\n", "do not support login"},
@@ -126,14 +140,14 @@ func TestLoadRunnerRejectsInvalidConfiguration(t *testing.T) {
 		{runnerBase + "acp: [opencode]\ndocker:\n  image: img:latest\n  harnesses: [claude]\n", "acp: a Docker runner with docker.harnesses offers only those"},
 		{runnerBase + "warm_workspaces: true\nkubernetes:\n  secret: s\n", "a Kubernetes runner does not support warm workspaces"},
 	} {
-		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
+		if _, _, err := completeBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v, want %q", test.body, err, test.want)
 		}
 	}
 }
 
-func TestLoadRunnerDockerDefaultsAndOptions(t *testing.T) {
-	runner, _, err := loadRunnerBody(t, runnerBase+`docker:
+func TestSettingsDockerDefaultsAndOptions(t *testing.T) {
+	runner, _, err := completeBody(t, runnerBase+`docker:
   image: ghcr.io/leonberner/jidoka-runner:latest
 `)
 	if err != nil {
@@ -146,7 +160,7 @@ func TestLoadRunnerDockerDefaultsAndOptions(t *testing.T) {
 		t.Fatalf("docker defaults = %+v", runner.Docker)
 	}
 
-	gvisor, _, err := loadRunnerBody(t, runnerBase+`env: [ANTHROPIC_API_KEY]
+	gvisor, _, err := completeBody(t, runnerBase+`env: [ANTHROPIC_API_KEY]
 docker:
   image: ghcr.io/leonberner/jidoka-runner:latest
   runtime: runsc
@@ -175,20 +189,20 @@ docker:
 	}
 }
 
-func TestLoadRunnerReadsTheACPProgramsItOffers(t *testing.T) {
+func TestSettingsReadTheACPProgramsTheyOffer(t *testing.T) {
 	for _, body := range []string{
 		runnerBase + "acp: [opencode, gemini, cursor-agent, agent_2.1]\n",
 		runnerBase + "acp: [opencode, gemini, cursor-agent, agent_2.1]\ndocker:\n  image: img:latest\n",
 	} {
-		runner, _, err := loadRunnerBody(t, body)
+		runner, _, err := completeBody(t, body)
 		if err != nil || strings.Join(runner.ACP, ",") != "opencode,gemini,cursor-agent,agent_2.1" {
 			t.Fatalf("%q: acp = %v, err = %v", body, runner.ACP, err)
 		}
 	}
 }
 
-func TestLoadRunnerNormalizesAndValidatesLabels(t *testing.T) {
-	runner, _, err := loadRunnerBody(t, runnerBase+"labels: [\"  MacOS-15 \", gpu, macos-15, x86_64.v2]\n")
+func TestSettingsNormalizeAndValidateLabels(t *testing.T) {
+	runner, _, err := completeBody(t, runnerBase+"labels: [\"  MacOS-15 \", gpu, macos-15, x86_64.v2]\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +210,7 @@ func TestLoadRunnerNormalizesAndValidatesLabels(t *testing.T) {
 		t.Fatalf("labels = %q, want gpu,macos-15,x86_64.v2", got)
 	}
 
-	empty, _, err := loadRunnerBody(t, runnerBase+"labels: []\n")
+	empty, _, err := completeBody(t, runnerBase+"labels: []\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +228,7 @@ func TestLoadRunnerNormalizesAndValidatesLabels(t *testing.T) {
 		"labels: [\"bad/slash\"]\n",
 		"labels: [\"bad,comma\"]\n",
 	} {
-		if _, _, err := loadRunnerBody(t, runnerBase+bad); err == nil || !strings.Contains(err.Error(), "invalid label") {
+		if _, _, err := completeBody(t, runnerBase+bad); err == nil || !strings.Contains(err.Error(), "invalid label") {
 			t.Fatalf("%q: err = %v, want invalid label", bad, err)
 		}
 	}
@@ -227,7 +241,7 @@ func onHost(t *testing.T, name string) {
 	t.Cleanup(func() { goos = previous })
 }
 
-func TestLoadRunnerSandboxCanonicalisesPaths(t *testing.T) {
+func TestSettingsCanonicaliseSandboxPaths(t *testing.T) {
 	onHost(t, "darwin")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -239,7 +253,7 @@ func TestLoadRunnerSandboxCanonicalisesPaths(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
-	runner, directory, err := loadRunnerBody(t, runnerBase+"sandbox:\n  enabled: true\n  read: [\"~/tools\", "+strconv.Quote(link)+"]\n  write: [cache, "+strconv.Quote(filepath.Join(link, "cache", "not", "yet"))+"]\n")
+	runner, directory, err := completeBody(t, runnerBase+"sandbox:\n  enabled: true\n  read: [\"~/tools\", "+strconv.Quote(link)+"]\n  write: [cache, "+strconv.Quote(filepath.Join(link, "cache", "not", "yet"))+"]\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +292,7 @@ func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
 			{"docker:\n  image: img:latest\n  runtime: runsc\n", runnerv1.IsolationGVisor},
 			{"kubernetes:\n  secret: agent-credentials\n", runnerv1.IsolationGVisor},
 		} {
-			runner, _, err := loadRunnerBody(t, runnerBase+test.body)
+			runner, _, err := completeBody(t, runnerBase+test.body)
 			if err != nil {
 				t.Fatalf("%s %q: %v", host, test.body, err)
 			}
@@ -289,9 +303,9 @@ func TestARunnersIsolationFollowsFromWhereItRunsSteps(t *testing.T) {
 	}
 }
 
-func TestLoadRunnerLeavesADisabledSandboxAlone(t *testing.T) {
+func TestSettingsLeaveADisabledSandboxAlone(t *testing.T) {
 	onHost(t, "linux")
-	runner, _, err := loadRunnerBody(t, runnerBase+"sandbox:\n  enabled: false\n  read: [relative]\ndocker:\n  image: img:latest\n")
+	runner, _, err := completeBody(t, runnerBase+"sandbox:\n  enabled: false\n  read: [relative]\ndocker:\n  image: img:latest\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +317,7 @@ func TestLoadRunnerLeavesADisabledSandboxAlone(t *testing.T) {
 	}
 }
 
-func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
+func TestSettingsRejectSandboxTheyCannotApply(t *testing.T) {
 	const sandbox = "sandbox:\n  enabled: true\n"
 	for _, test := range []struct{ host, body, want string }{
 		{"darwin", runnerBase + sandbox + "docker:\n  image: img:latest\n", "sandbox: Docker runners"},
@@ -314,13 +328,13 @@ func TestLoadRunnerRejectsSandboxItCannotApply(t *testing.T) {
 		{"linux", runnerBase + sandbox + "  write: [\"\"]\n", "sandbox.write: a path is empty"},
 	} {
 		onHost(t, test.host)
-		if _, _, err := loadRunnerBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
+		if _, _, err := completeBody(t, test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%s %q: error = %v, want %q", test.host, test.body, err, test.want)
 		}
 	}
 }
 
-func TestLoadRunnerReadsStepUsers(t *testing.T) {
+func TestSettingsReadStepUsers(t *testing.T) {
 	onHost(t, "linux")
 	t.Setenv("HOME", t.TempDir())
 	for _, test := range []struct {
@@ -333,7 +347,7 @@ func TestLoadRunnerReadsStepUsers(t *testing.T) {
 		{"slots: 2\nstep_users: [jidoka-step-1, jidoka-step-2, jidoka-step-3]\n", []string{"jidoka-step-1", "jidoka-step-2", "jidoka-step-3"}, "local", runnerv1.IsolationNone},
 		{"step_users: [nobody]\nsandbox:\n  enabled: true\n", []string{"nobody"}, "local (bubblewrap)", runnerv1.IsolationProcess},
 	} {
-		runner, _, err := loadRunnerBody(t, runnerBase+test.body)
+		runner, _, err := completeBody(t, runnerBase+test.body)
 		if err != nil {
 			t.Fatalf("%q: %v", test.body, err)
 		}
@@ -343,7 +357,7 @@ func TestLoadRunnerReadsStepUsers(t *testing.T) {
 	}
 }
 
-func TestLoadRunnerRejectsStepUsersItCannotApply(t *testing.T) {
+func TestSettingsRejectStepUsersTheyCannotApply(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	const stepUsers = "step_users: [nobody]\n"
 	for _, test := range []struct{ host, body, want string }{
@@ -354,7 +368,7 @@ func TestLoadRunnerRejectsStepUsersItCannotApply(t *testing.T) {
 		{"linux", stepUsers + "login:\n  copy: [.claude/skills]\nsandbox:\n  enabled: true\n", "step_users: a step that runs as another user cannot use this user's logins"},
 	} {
 		onHost(t, test.host)
-		if _, _, err := loadRunnerBody(t, runnerBase+test.body); err == nil || !strings.Contains(err.Error(), test.want) {
+		if _, _, err := completeBody(t, runnerBase+test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%s %q: error = %v, want %q", test.host, test.body, err, test.want)
 		}
 	}

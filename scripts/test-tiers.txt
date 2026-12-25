@@ -15,6 +15,7 @@ unit internal/jobs/record
 unit internal/metrics
 unit internal/metrics/prometheus
 unit internal/platform/mask
+unit internal/runnerconfig
 unit internal/runs
 unit internal/strictyaml
 unit internal/tools/prose

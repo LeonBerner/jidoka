@@ -16,15 +16,14 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
-func configuration() config.Kubernetes {
-	return config.Kubernetes{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}
+func configuration() Settings {
+	return Settings{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}
 }
 
 func fixtureRequest() runnerv1.RunRequest {
@@ -107,7 +106,7 @@ func TestReceiveAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
 }
 
 func keeping() Connector {
-	return Connector{Config: configuration(), Env: []string{"NPM_TOKEN"}, Credentials: []config.Credential{{Name: "ANTHROPIC_API_KEY", Hosts: []string{"api.anthropic.com", "gateway.example.com"}}}}
+	return Connector{Config: configuration(), Env: []string{"NPM_TOKEN"}, Credentials: []runner.Credential{{Name: "ANTHROPIC_API_KEY", Hosts: []string{"api.anthropic.com", "gateway.example.com"}}}}
 }
 
 func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {

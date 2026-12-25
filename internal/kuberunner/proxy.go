@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const (
@@ -43,13 +43,13 @@ func (c Connector) credentialFlags() []string {
 
 func ServeProxy(ctx context.Context, allowed, credentials []string, log io.Writer) error {
 	held := map[string]func() (string, error){
-		forge.GitHubTokenEnv: config.Credential{Name: forge.GitHubTokenEnv, File: path.Join(forgeTokenDirectory, forge.GitHubTokenEnv)}.Value,
+		forge.GitHubTokenEnv: runner.Credential{Name: forge.GitHubTokenEnv, File: path.Join(forgeTokenDirectory, forge.GitHubTokenEnv)}.Value,
 	}
 	for _, name := range credentials {
 		if name == "" || name != path.Base(name) || strings.Contains(name, "=") {
 			return fmt.Errorf("--credential %q is not the name of a key", name)
 		}
-		held[name] = config.Credential{Name: name, File: path.Join(credentialsDirectory, name)}.Value
+		held[name] = runner.Credential{Name: name, File: path.Join(credentialsDirectory, name)}.Value
 	}
 	proxy, err := egress.NewShared(allowed, held, log)
 	if err != nil {

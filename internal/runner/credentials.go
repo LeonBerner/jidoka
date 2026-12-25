@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
@@ -22,10 +21,10 @@ type Credentials struct {
 	proxy      *egress.Proxy
 	address    string
 	direct     string
-	configured []config.Credential
+	configured []Credential
 }
 
-func ServeCredentials(configured []config.Credential, options egress.Options, listener net.Listener, address, direct string) (*Credentials, error) {
+func ServeCredentials(configured []Credential, options egress.Options, listener net.Listener, address, direct string) (*Credentials, error) {
 	proxy, err := egress.New(options)
 	if err != nil {
 		return nil, err

@@ -11,7 +11,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
@@ -152,10 +151,10 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, sdk.Executor, error) {
+func loadRunner(ctx context.Context, options *commandOptions) (agentrunner.Settings, sdk.Executor, error) {
 	runnerConfig, err := loadRunnerConfig(options)
 	if err != nil {
-		return config.Runner{}, nil, err
+		return agentrunner.Settings{}, nil, err
 	}
 	var executor sdk.Executor
 	switch {
@@ -210,7 +209,7 @@ func warnAboutTokenScopes(stderr io.Writer, scopes []string) {
 	}
 }
 
-func logRunnerStartup(stderr io.Writer, runnerConfig config.Runner, daemon *agentrunner.Daemon) {
+func logRunnerStartup(stderr io.Writer, runnerConfig agentrunner.Settings, daemon *agentrunner.Daemon) {
 	harnesses, probed := daemon.InstalledHarnesses()
 	harnessSummary := "unprobed (" + runnerConfig.Kind() + ")"
 	if probed {

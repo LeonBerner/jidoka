@@ -13,7 +13,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/api/runner/conformance"
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 )
 
 const realDockerImageEnv = "JIDOKA_TEST_DOCKER_IMAGE"
@@ -29,8 +29,8 @@ func TestProtocolConformance(t *testing.T) {
 
 func TestProtocolConformanceOnRealDocker(t *testing.T) {
 	image := useRealDocker(t)
-	protocolConformance(t, func(t *testing.T, data string) (sdk.Executor, config.Runner) {
-		runnerConfig := config.Runner{DataDirectory: data, Slots: 1, WarmWorkspaces: true, Docker: &config.Docker{Image: image, Env: []string{"ANTHROPIC_API_KEY"}}}
+	protocolConformance(t, func(t *testing.T, data string) (sdk.Executor, Settings) {
+		runnerConfig := Settings{DataDirectory: data, Slots: 1, WarmWorkspaces: true, Docker: &dockerrunner.Settings{Image: image, Env: []string{"ANTHROPIC_API_KEY"}}}
 		executor, err := NewDocker(t.Context(), runnerConfig, io.Discard)
 		if err != nil {
 			t.Fatal(err)
@@ -50,7 +50,7 @@ func useRealDocker(t *testing.T) string {
 	return image
 }
 
-func protocolConformance(t *testing.T, build func(t *testing.T, data string) (sdk.Executor, config.Runner)) {
+func protocolConformance(t *testing.T, build func(t *testing.T, data string) (sdk.Executor, Settings)) {
 	const heartbeat = 300 * time.Millisecond
 	conformance.Run(t, conformance.Options{HeartbeatInterval: heartbeat, SecretVariable: "ANTHROPIC_API_KEY", TriggerSteps: true}, func(t *testing.T, target conformance.Target) {
 		executor, runnerConfig := build(t, t.TempDir())

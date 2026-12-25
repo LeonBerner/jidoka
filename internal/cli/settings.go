@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/runnerconfig"
 )
 
 func loadConfig(options *commandOptions) (config.Config, error) {
@@ -18,12 +20,12 @@ func loadConfig(options *commandOptions) (config.Config, error) {
 	return config.LoadConfig(path)
 }
 
-func loadRunnerConfig(options *commandOptions) (config.Runner, error) {
+func loadRunnerConfig(options *commandOptions) (agentrunner.Settings, error) {
 	path, err := settingsPath(options, "runner.yaml")
 	if err != nil {
-		return config.Runner{}, err
+		return agentrunner.Settings{}, err
 	}
-	return config.LoadRunner(path)
+	return runnerconfig.Load(path)
 }
 
 func settingsPath(options *commandOptions, name string) (string, error) {

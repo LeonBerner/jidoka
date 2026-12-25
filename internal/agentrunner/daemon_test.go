@@ -11,7 +11,8 @@ import (
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/kuberunner"
 )
 
 type executorFunc func(context.Context, runnerv1.RunRequest) runnerv1.Completion
@@ -31,14 +32,14 @@ func tokenFile(t *testing.T) string {
 
 func TestOnlyALocalRunnerProbesItsHarnesses(t *testing.T) {
 	tokenFile := tokenFile(t)
-	local, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile}, nil, io.Discard)
+	local, err := NewDaemon(Settings{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile}, nil, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, probed := local.InstalledHarnesses(); !probed {
 		t.Fatal("a local runner did not probe")
 	}
-	kube, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile, Kubernetes: &config.Kubernetes{}}, nil, io.Discard)
+	kube, err := NewDaemon(Settings{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile, Kubernetes: &kuberunner.Settings{}}, nil, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestOnlyALocalRunnerProbesItsHarnesses(t *testing.T) {
 
 func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	daemon, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), Slots: 3, Labels: []string{"gpu", "macos"}}, nil, io.Discard)
+	daemon, err := NewDaemon(Settings{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), Slots: 3, Labels: []string{"gpu", "macos"}}, nil, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 }
 
 func TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces(t *testing.T) {
-	says := func(name string, executor sdk.Executor, runnerConfig config.Runner, want bool) {
+	says := func(name string, executor sdk.Executor, runnerConfig Settings, want bool) {
 		t.Helper()
 		runnerConfig.ControlPlane, runnerConfig.TokenFile = "http://127.0.0.1:1", tokenFile(t)
 		daemon, err := NewDaemon(runnerConfig, executor, io.Discard)
@@ -71,7 +72,7 @@ func TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces(t *testing.T) {
 			t.Errorf("the hello of a %s runner says warm_workspaces %v, want %v", name, got, want)
 		}
 	}
-	off := config.Runner{DataDirectory: t.TempDir(), Slots: 1}
+	off := Settings{DataDirectory: t.TempDir(), Slots: 1}
 	local, err := NewLocal(off, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +93,7 @@ func TestALocalRunnerOffersTheACPProgramsOnItsPath(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 	var log strings.Builder
-	daemon, err := NewDaemon(config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), ACP: []string{"opencode", "gemini"}}, nil, &log)
+	daemon, err := NewDaemon(Settings{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), ACP: []string{"opencode", "gemini"}}, nil, &log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,15 +107,15 @@ func TestALocalRunnerOffersTheACPProgramsOnItsPath(t *testing.T) {
 
 func TestALocalRunnerWarnsWhenStepsCanReadItsCredentials(t *testing.T) {
 	for name, test := range map[string]struct {
-		change func(*config.Runner)
+		change func(*Settings)
 		warns  bool
 	}{
-		"neither":    {func(*config.Runner) {}, true},
-		"sandbox":    {func(c *config.Runner) { c.Sandbox.Enabled = true }, false},
-		"step users": {func(c *config.Runner) { c.StepUsers = []string{"one"} }, false},
-		"docker":     {func(c *config.Runner) { c.Docker = &config.Docker{} }, false},
+		"neither":    {func(*Settings) {}, true},
+		"sandbox":    {func(c *Settings) { c.Sandbox.Enabled = true }, false},
+		"step users": {func(c *Settings) { c.StepUsers = []string{"one"} }, false},
+		"docker":     {func(c *Settings) { c.Docker = &dockerrunner.Settings{} }, false},
 	} {
-		runnerConfig := config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t)}
+		runnerConfig := Settings{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t)}
 		test.change(&runnerConfig)
 		var log strings.Builder
 		if _, err := NewDaemon(runnerConfig, nil, &log); err != nil {

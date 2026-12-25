@@ -93,7 +93,7 @@ EVERYTHING = {
 MACOS = ("cmd/jidoka/", "internal/agentrunner/", "internal/runner/", "internal/sandbox/", "internal/updater/")
 
 # What the macOS job of a pull request tests besides MACOS: the rest of the runner side.
-MACOS_ALSO_TESTED = ("internal/cli/", "internal/config/", "internal/dockerrunner/", "internal/metrics/prometheus/")
+MACOS_ALSO_TESTED = ("internal/cli/", "internal/dockerrunner/", "internal/metrics/prometheus/", "internal/runnerconfig/")
 
 
 def postgres_packages():

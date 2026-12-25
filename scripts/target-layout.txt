@@ -81,9 +81,7 @@ runner internal/harness/*
 runner internal/sandbox/*
 runner internal/egress/*
 runner internal/forgeauth/*
-runner internal/config/runner.go
-runner internal/config/docker.go
-runner internal/config/kubernetes.go
+runner internal/runnerconfig/*
 
 factory internal/factory/*
 factory internal/config/*

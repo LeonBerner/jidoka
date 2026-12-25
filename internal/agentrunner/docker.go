@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -20,7 +19,7 @@ type Docker struct {
 	dataDirectory string
 }
 
-func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (*Docker, error) {
+func NewDocker(ctx context.Context, runnerConfig Settings, log io.Writer) (*Docker, error) {
 	if runnerConfig.Docker == nil {
 		return nil, errors.New("this runner has no docker configuration")
 	}

@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -27,7 +26,7 @@ func checkStep(repo forge.RepoRef) string {
 
 const checkJob = "check"
 
-func Check(ctx context.Context, executor sdk.Executor, runnerConfig config.Runner, repository string, output io.Writer) error {
+func Check(ctx context.Context, executor sdk.Executor, runnerConfig Settings, repository string, output io.Writer) error {
 	repo, err := forge.ParseRepo(repository)
 	if err != nil {
 		return err

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -27,9 +26,9 @@ const (
 )
 
 type Connector struct {
-	Config      config.Kubernetes
+	Config      Settings
 	Env         []string
-	Credentials []config.Credential
+	Credentials []runner.Credential
 
 	run func(context.Context, io.Reader, int, ...string) ([]byte, error)
 }
