@@ -303,8 +303,9 @@ also needs a restart.
 | `warm_workspaces` | boolean | `false`, for the storage it takes | Keep each project's [warm workspace](warm-workspaces.md), so that the project's runs start from a copy of what its setup left. It is in `data_directory/warm/`. Not allowed with `kubernetes` |
 | `docker.*` | block | none | Make this a hardened Docker container runner. See [Docker settings](#docker-settings) |
 | `kubernetes.*` | block | none | Make this a Kubernetes runner. See [Kubernetes settings](#kubernetes-settings) |
+| `rex.*` | block | none | Make this a Rex runner, which is a prototype. See [Rex settings](#rex-settings) |
 
-A runner can have `docker` or `kubernetes`, not both.
+A runner can have one of `docker`, `kubernetes` and `rex`.
 
 ### Docker settings
 
@@ -336,6 +337,23 @@ A runner can have `docker` or `kubernetes`, not both.
 | `kubernetes.proxy_url` | `http://<host>:3128` | none, required | The egress proxy |
 | `kubernetes.allowed_hosts` | list of host names | none | More hosts that steps can reach |
 | `kubernetes.volume_size` | a number and `Gi` or `Mi` | `2Gi` | The most that each volume of a run holds, such as its workspace or its home. Each container asks its node for twice this and 4 GiB of ephemeral storage |
+
+### Rex settings
+
+[Rex runner](runners.md#add-a-rex-runner) describes this runner. It is a prototype.
+
+| Setting | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `rex.harnesses` | list of harnesses | none | The harnesses that every host has, such as `[claude, codex]` |
+| `rex.hosts` | list | none, required | The Rex servers that take runs |
+| `rex.hosts[].name` | name | none, required | The name of the host in the log |
+| `rex.hosts[].server` | Rex server | none, required | What `rex -S` takes, such as `ssh://me@studio` |
+| `rex.hosts[].config` | absolute path on the host | none, required | The `runner.yaml` on that host. It must be a local runner with `sandbox.enabled: true` |
+| `rex.hosts[].jidoka` | program on the host | `jidoka` | The Jidoka program on that host |
+| `rex.hosts[].slots` | integer, more than zero | `1` | How many runs at once on that host |
+
+Set `credentials`, `env`, `login`, `sandbox` and the other settings of the steps in the
+`runner.yaml` of each host. A Rex runner refuses them, and refuses `slots`.
 
 ## How it works
 

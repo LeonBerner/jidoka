@@ -148,6 +148,14 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 	check.Flags().StringVar(&repository, "repo", "", "repository to reach, as owner/name on GitHub or host/owner/name")
 	_ = check.MarkFlagRequired("repo")
 	root.AddCommand(check)
+	root.AddCommand(&cobra.Command{
+		Use:    "rex-host <run>",
+		Hidden: true,
+		Args:   cobra.ExactArgs(1),
+		RunE: func(command *cobra.Command, args []string) error {
+			return agentrunner.RexHost(command.Context(), options.configPath, args[0], os.Stdin, options.stdout)
+		},
+	})
 	return root
 }
 
@@ -161,6 +169,8 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, ag
 	case runnerConfig.Kubernetes != nil:
 		executor, err = agentrunner.NewKubernetes(runnerConfig)
 		return runnerConfig, executor, err
+	case runnerConfig.Rex != nil:
+		executor, err = agentrunner.NewRex(runnerConfig, options.stderr)
 	case runnerConfig.Docker != nil:
 		executor, err = agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
 	default:

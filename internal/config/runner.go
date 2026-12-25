@@ -31,6 +31,7 @@ var (
 type Runner struct {
 	Kubernetes     *Kubernetes  `yaml:"kubernetes"`
 	Docker         *Docker      `yaml:"docker"`
+	Rex            *Rex         `yaml:"rex"`
 	Env            []string     `yaml:"env"`
 	Credentials    []Credential `yaml:"credentials"`
 	Labels         []string     `yaml:"labels"`
@@ -43,7 +44,9 @@ type Runner struct {
 	TokenFile      string       `yaml:"token_file"`
 	DataDirectory  string       `yaml:"data_directory"`
 	Slots          int          `yaml:"slots"`
-	configDir      string
+	// Protect names more paths that a sandboxed step cannot reach.
+	Protect   []string `yaml:"-"`
+	configDir string
 }
 
 type Login struct {
@@ -104,6 +107,8 @@ func (r Runner) Token() (string, error) { return readToken(r.TokenFile) }
 
 func (r Runner) Kind() string {
 	switch {
+	case r.Rex != nil:
+		return "rex"
 	case r.Kubernetes != nil:
 		return "kubernetes"
 	case r.Docker != nil && r.Docker.Runtime != "":
@@ -124,13 +129,14 @@ func (r Runner) Isolation() runnerv1.Isolation {
 		return runnerv1.IsolationGVisor
 	case r.Docker != nil:
 		return runnerv1.IsolationContainer
-	case r.Sandbox.Enabled:
+	// Each host refuses a run when its own runner.yaml has no sandbox.
+	case r.Sandbox.Enabled, r.Rex != nil:
 		return runnerv1.IsolationProcess
 	}
 	return runnerv1.IsolationNone
 }
 
-func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil }
+func (r Runner) Local() bool { return r.Kubernetes == nil && r.Docker == nil && r.Rex == nil }
 
 func (r Runner) Harnesses() []string { return []string{"steps"} }
 
@@ -163,6 +169,12 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	runner.TokenFile, err = resolveConfigPath(runner.TokenFile, runner.configDir)
 	if err != nil {
 		return Runner{}, fmt.Errorf("resolve token_file: %w", err)
+	}
+	if runner.Rex != nil {
+		if err := errors.Join(runner.checkRex(), runner.Rex.applyDefaults()); err != nil {
+			return Runner{}, err
+		}
+		runner.Slots = runner.Rex.slots()
 	}
 	if runner.Slots == 0 {
 		runner.Slots = 1

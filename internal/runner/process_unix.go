@@ -19,7 +19,7 @@ import (
 // From root to any other user, the kernel clears every capability, so a step
 // keeps none of the runner's.
 func configureProcess(cmd *exec.Cmd, user *syscall.Credential) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: user}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Credential: user}
 }
 
 // stepNiceness keeps steps from starving the control plane and anything else

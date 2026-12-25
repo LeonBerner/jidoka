@@ -141,7 +141,7 @@ func (l *Local) newSandbox(user *syscall.Credential) (*sandbox.Sandbox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sandbox: find user home directory: %w", err)
 	}
-	protect := []string{l.config.TokenFile, l.config.DataDirectory}
+	protect := append([]string{l.config.TokenFile, l.config.DataDirectory}, l.config.Protect...)
 	for _, credential := range l.config.Credentials {
 		if credential.File != "" {
 			protect = append(protect, credential.File)

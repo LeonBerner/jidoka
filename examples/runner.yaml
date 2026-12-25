@@ -64,6 +64,18 @@ env: []
 #   pids_limit: 512
 #   env: []
 
+# Add this block to run each job in a session of a Rex server, on the host that
+# has a free slot. This runner is a prototype. Remove slots, credentials, env
+# and sandbox here, and set them in the runner.yaml of each host. That file
+# needs sandbox.enabled: true.
+# rex:
+#   harnesses: [claude]
+#   hosts:
+#     - name: studio
+#       server: ssh://me@studio
+#       config: /Users/me/.jidoka/runner.yaml
+#       slots: 2
+
 # Add this block to make this a Kubernetes runner. credentials and env above
 # then name keys of the Secret: the cluster's egress proxy gets the first, and
 # steps get the second. Run jidoka kubernetes install after you change them.

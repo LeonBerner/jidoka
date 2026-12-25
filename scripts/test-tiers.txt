@@ -42,6 +42,7 @@ contract internal/identity
 contract internal/insights
 contract internal/jobs/store
 contract internal/kuberunner
+contract internal/rexrunner
 contract internal/runner
 contract internal/runs/store
 contract internal/sandbox

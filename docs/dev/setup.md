@@ -124,6 +124,7 @@ a package that needs a database, `git` or a server.
 | Step users, as root on Linux | In `internal/agentrunner`: `go test -c .`, then `sudo JIDOKA_TEST_PROCESSES=1 ./agentrunner.test -test.run StepUser` |
 | The protocol on real Docker | `JIDOKA_TEST_DOCKER_IMAGE=<image> go test -run '^TestProtocolConformanceOnRealDocker$' ./internal/agentrunner`. Build the image with `docker build --target runner -f deploy/docker/Dockerfile -t <image> .` On a Mac, set `TMPDIR` to a folder in your home. |
 | Real ACP agents | `JIDOKA_ACP_AGENTS='opencode acp,gemini --experimental-acp' go test -run '^TestACPAgents$' -v ./internal/e2e` |
+| Real Rex servers, with the `rex` of this machine | `JIDOKA_E2E_REX=1 go test -run 'Rex' -timeout 20m -v ./internal/e2e` |
 | Several API replicas | `JIDOKA_E2E_API_REPLICAS=3 TEST_POSTGRES_URL=<url> go test ./internal/e2e` |
 | The [service level objectives](../slo.md) | `JIDOKA_LOAD=1 TEST_POSTGRES_URL=<url> go test -run '^TestLoad$' -timeout 20m ./internal/e2e` |
 

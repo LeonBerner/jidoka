@@ -237,6 +237,68 @@ control plane image.
 A new value in the Secret needs neither step. Kubernetes updates the proxy's copy within a minute
 or so.
 
+## Add a Rex runner
+
+A Rex runner is a prototype. It runs each job in a session of a [Rex](https://www.superlogical.com/rex)
+server, on the host with the most free room. You can open the session in Rex and watch the steps.
+[Issue 844](https://github.com/LeonBerner/jidoka/issues/844) has the plan and the open questions.
+
+1. On each host, install Rex, Jidoka and the harnesses.
+2. On each host, write a `runner.yaml` for a local runner with `sandbox.enabled: true`. Set the
+   `credentials` of the host there.
+3. On your own machine, write `runner.yaml`:
+
+   ```yaml
+   control_plane: http://127.0.0.1:7331
+   rex:
+     harnesses: [claude]
+     hosts:
+       - name: studio
+         server: ssh://me@studio
+         config: /Users/me/.jidoka/runner.yaml
+         slots: 2
+       - name: laptop
+         server: unix:///Users/me/Library/Application%20Support/rex/server.sock
+         config: /Users/me/.jidoka/host.yaml
+   ```
+
+4. Start the runner:
+
+   ```sh
+   jidoka runner start --config runner.yaml
+   ```
+
+A host needs no runner token. It does not use the `control_plane` of its `runner.yaml`, but the file
+must have one.
+
+The runner types the forge tokens of a run into its tab, after the tab hides its input. The tokens
+are in no file, argument or environment of the host. After that, your input in the tab changes
+nothing, except that Ctrl+C stops the run and closing the tab ends it.
+
+The control plane [starts a lost run again](#when-a-runner-is-lost), within the retries of its
+pipeline. A run is lost in these cases:
+
+- Its Rex server stops or starts again. The runner sees this within seconds.
+- Its host does not answer for 3 minutes. The runner tells each host every 30 seconds that it is
+  there, and a host that hears nothing for 5 minutes stops the steps. The runner waits for that
+  time to pass, so the old steps and the new run do not work at once. This takes about 9 minutes.
+- Somebody stops the run in its tab.
+
+When you stop the runner and a host does not answer, the runner takes up to 6 minutes to end.
+
+A Rex runner has these limits:
+
+- With a GitHub App, a pipeline cannot have a timeout of more than one hour.
+- The runner announces the slots of every host, also of one that is away. A run that finds no free
+  host waits for one.
+- It has no warm workspaces.
+- `rex.harnesses` is a promise. The runner does not look for the harnesses on the hosts.
+- For each run, the runner starts about two `rex` processes in a second.
+- After a Rex server stops, the files of its run stay on the host in `~/.jidoka-rex-<run>`. A later
+  run on that host removes them after an hour.
+- If somebody deletes the socket file of a Rex server that still runs, the runner reports its runs
+  as lost at once. Their steps can then continue for up to 5 minutes.
+
 ## Target hosts with labels
 
 A label names something that a host has, such as `macos`, `gpu`, `vpc` or `k8s`.

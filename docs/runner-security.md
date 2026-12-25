@@ -53,6 +53,22 @@ Run a local runner as a dedicated OS account. If a runner shares an OS user with
 plane, an agent can read and change its database. The [VM setup](vm-deployment.md) runs the
 runner as `jidoka-runner`, apart from the control plane's `jidoka`, and turns the sandbox on.
 
+## Rex runners
+
+Each process of a user can reach the Rex server of that user, and with it every session. For this
+reason, a host refuses a run in these cases:
+
+- Its `runner.yaml` has no sandbox. The sandbox denies the socket of the Rex server to the steps.
+- Its Rex server listens on something other than a Unix socket, such as a Tailscale address. A step
+  can use the network, so the sandbox cannot protect that address.
+
+Rex takes commands from what a terminal shows. So the runner removes the control characters from the
+output of the steps before it shows that output in the tab. A step also cannot write to the terminal
+of its own run. On macOS, the sandbox does not protect the other terminals of the same user.
+
+Rex can read what the runner types into a tab. So a Rex server that you give a run gets the forge
+tokens of that run.
+
 ## Warm workspaces
 
 A project's setup runs at its default branch, without secrets. A runner that keeps warm workspaces

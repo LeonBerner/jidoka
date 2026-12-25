@@ -70,6 +70,7 @@ runner internal/runner/*
 runner internal/agentrunner/*
 runner internal/dockerrunner/*
 runner internal/kuberunner/*
+runner internal/rexrunner/*
 runner internal/e2brunner/*
 runner internal/harness/*
 runner internal/sandbox/*
@@ -78,6 +79,7 @@ runner internal/forgeauth/*
 runner internal/config/runner.go
 runner internal/config/docker.go
 runner internal/config/kubernetes.go
+runner internal/config/rex.go
 
 factory internal/factory/*
 factory internal/config/*

@@ -29,6 +29,7 @@ var runnerSide = []string{
 	"internal/agentrunner/...",
 	"internal/dockerrunner/...",
 	"internal/kuberunner/...",
+	"internal/rexrunner/...",
 	"internal/sandbox/...",
 	"internal/forgeauth/...",
 	"internal/egress/...",
