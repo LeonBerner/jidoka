@@ -319,8 +319,8 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		}
 		switch {
 		case order.cannot != "":
-			message := fmt.Sprintf("Left open: %s, which started this job, %s, so it cannot merge first. %s",
-				e.parentName(order.parent), order.cannot, host.PRURL(repo, number))
+			message := fmt.Sprintf("Left open: job %s, which started this job, %s, so it cannot merge first. %s",
+				order.parent.ID, order.cannot, host.PRURL(repo, number))
 			return e.setShipping(ctx, job, jobstore.Shipped{Failed: true, At: e.now(), Message: message})
 		case order.waits && job.AwaitsMerge == order.parent.ID:
 			// The checks passed at the head that merges, so only the other
@@ -328,7 +328,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 			return nil
 		case order.waits:
 			waitsFor = &order.parent
-			watchForLook.Hold = "waits for " + e.parentName(order.parent) + " to merge"
+			watchForLook.Hold = "waits for job " + order.parent.ID + " to merge"
 		default:
 			waited = job.AwaitsMerge != ""
 		}
@@ -355,7 +355,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	if waitsFor != nil && look.Outcome == ship.LeftOpen && look.Message == "" {
 		// Only the hold that the wait added leaves the pull request open with
 		// no message, once its checks pass. The watch stays as it was.
-		message := fmt.Sprintf("Checks passed. The merge waits for %s, which started this job, to merge first.", e.parentName(*waitsFor))
+		message := fmt.Sprintf("Checks passed. The merge waits for job %s, which started this job, to merge first.", waitsFor.ID)
 		return e.setShipping(ctx, job, jobstore.Shipped{Shipping: job.Shipping, Awaits: waitsFor.ID, At: e.now(), Message: message})
 	}
 	if heldHere {

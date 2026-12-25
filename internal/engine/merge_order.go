@@ -57,14 +57,6 @@ func (e *Engine) mergeOrder(ctx context.Context, job jobstore.Job) (mergeOrder, 
 	return order, nil
 }
 
-func (e *Engine) parentName(parent jobstore.Job) string {
-	name := "job " + parent.ID
-	if parent.Repo != "" {
-		name += " in " + parent.Repo
-	}
-	return name
-}
-
 // wakeAwaiting wakes the linked jobs whose merge waits for parentID, so they
 // look again at once and not at their next look.
 func (e *Engine) wakeAwaiting(ctx context.Context, parentID string) {
