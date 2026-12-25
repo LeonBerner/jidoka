@@ -8,8 +8,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRow
 import { TextLink } from "@/components/ui/text-link";
 import { AgentService } from "@/gen/jidoka/v1/agents_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { agentOptions, harnessLabel } from "../agents";
+import { agentOptions } from "../agents";
 import { HarnessMark } from "../harness-mark";
+import { harnessLabel, useHarnesses } from "../harnesses";
 import { errorText, useRetry } from "../query";
 import { pipelineHref } from "../routes";
 import { sentence } from "../settings";
@@ -32,11 +33,12 @@ function UsedBy({ steps }: { steps: AgentSteps[] }) {
 }
 
 function AgentLine({ row, loading }: { row: AgentRow; loading: boolean }) {
+  const harnesses = useHarnesses();
   const { agent, file, steps, figures } = row;
   return <TableRow data-agent-row={agent.name} className="[&>*]:py-2">
     <TableRowHead className="font-mono whitespace-nowrap" title={file}>{agent.name}</TableRowHead>
     <TableCell className="whitespace-nowrap max-md:hidden">
-      <span className="inline-flex items-center gap-2"><HarnessMark harness={agent.harness} />{harnessLabel(agent.harness)}</span>
+      <span className="inline-flex items-center gap-2"><HarnessMark harness={agent.harness} />{harnessLabel(harnesses, agent.harness)}</span>
     </TableCell>
     <TableCell className="whitespace-nowrap">{agent.model ? <Code>{agent.model}</Code> : <span className="text-text-tertiary">Harness default</span>}{agentOptions(agent).map(option => <span key={option} className="text-text-secondary"> · {option}</span>)}</TableCell>
     <TableCell className="w-full max-md:hidden"><UsedBy steps={steps} /></TableCell>

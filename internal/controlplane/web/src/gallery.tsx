@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { create } from "@bufbuild/protobuf";
 import { JobSchema, MergeRisk, PullRequestState } from "@/gen/jidoka/v1/jobs_pb";
+import { HarnessSchema } from "@/gen/jidoka/v1/runners_pb";
 import { ChevronRight, CircleDashed, Columns3, GitBranch, List, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -39,6 +40,7 @@ import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AgentBadge, AgentBadges } from "./agent-badge";
 import { HarnessBadge } from "./harness-mark";
+import { HarnessesProvider } from "./harnesses";
 import { PRChip } from "./pr-chip";
 import { RiskBadge } from "./risk-badge";
 import { Source } from "./source-mark";
@@ -55,6 +57,8 @@ const jobs: { id: string; title: string; state: AndonState; label: string; updat
   { id: "j_2b9c70", title: "Add pagination to the runners API", state: "queued", label: "Queued", updated: "12m ago" },
   { id: "j_19f4d2", title: "Rename the settings route", state: "done", label: "Merged", updated: "2h ago" },
 ];
+
+const harnesses = [{ name: "claude", title: "Claude Code" }, { name: "codex", title: "Codex" }, { name: "pi", title: "Pi" }].map(harness => create(HarnessSchema, harness));
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="flex min-w-0 flex-col gap-4 border-t border-border-subtle pt-6">
@@ -427,7 +431,7 @@ FAIL	github.com/acme/api/internal/queue	1.204s`}</CodeBlock>
 }
 
 export default function Gallery() {
-  return <div data-standalone className="min-h-dvh bg-background-body font-sans text-base tracking-normal text-text-primary [font-feature-settings:normal]">
+  return <HarnessesProvider value={harnesses}><div data-standalone className="min-h-dvh bg-background-body font-sans text-base tracking-normal text-text-primary [font-feature-settings:normal]">
     <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 md:px-8">
       <header className="flex flex-col gap-1">
         <h1 className="text-lg font-medium text-balance">Primitives</h1>
@@ -447,5 +451,5 @@ export default function Gallery() {
       <Drawings />
       <Mono />
     </main>
-  </div>;
+  </div></HarnessesProvider>;
 }

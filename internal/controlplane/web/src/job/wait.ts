@@ -1,7 +1,8 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { QueueWait, WaitReason } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/lib/timestamp";
-import { harnessList, isolationNeed, labelList, runnerNeeds } from "../agents";
+import { isolationNeed, labelList, runnerNeeds } from "../agents";
+import { harnessList, type Harnesses } from "../harnesses";
 import { jobsAtOnce } from "../jobs";
 
 type Reason = NonNullable<WaitReason["reason"]["case"]>;
@@ -26,15 +27,15 @@ function usageLimitOf(harness: string): string {
 }
 
 // The words are the glossary's: label, isolation, project cap, place.
-function rowOf({ reason }: WaitReason, now: number): WaitRow | undefined {
+function rowOf({ reason }: WaitReason, known: Harnesses, now: number): WaitRow | undefined {
   switch (reason.case) {
     case "noRunnerOnline":
       return { kind: reason.case, says: "No runner is online", fix: "Start a runner, or check that yours can reach the control plane", act: true };
     case "runnerLacks": {
       const { harnesses, labels, isolation } = reason.value;
       const kinds = [harnesses.length, labels.length, isolationNeed(isolation)].filter(Boolean).length;
-      if (kinds > 1) return { kind: reason.case, says: `No online runner has ${runnerNeeds(harnesses, labels, isolation)}`, fix: "Configure a runner with them and restart the runner", act: true };
-      if (harnesses.length) return { kind: reason.case, says: `No online runner has ${harnessList(harnesses)}`, fix: `Install ${harnesses.length === 1 ? "it" : "them"} on a runner and restart the runner`, act: true };
+      if (kinds > 1) return { kind: reason.case, says: `No online runner has ${runnerNeeds(known, harnesses, labels, isolation)}`, fix: "Configure a runner with them and restart the runner", act: true };
+      if (harnesses.length) return { kind: reason.case, says: `No online runner has ${harnessList(known, harnesses)}`, fix: `Install ${harnesses.length === 1 ? "it" : "them"} on a runner and restart the runner`, act: true };
       if (labels.length) return { kind: reason.case, says: `No online runner has ${labelList(labels)}`, fix: `Add ${labels.length === 1 ? "it" : "them"} to a runner in runner.yaml and restart the runner`, act: true };
       return { kind: reason.case, says: `No online runner gives ${isolationNeed(isolation)}`, fix: "Connect a runner that gives it, or lower the pipeline’s isolation", act: true };
     }
@@ -57,15 +58,15 @@ function rowOf({ reason }: WaitReason, now: number): WaitRow | undefined {
   }
 }
 
-export function waitRows(wait: QueueWait | undefined, now = Date.now()): WaitRow[] {
-  return (wait?.reasons ?? []).flatMap(reason => rowOf(reason, now) ?? []);
+export function waitRows(wait: QueueWait | undefined, known: Harnesses, now = Date.now()): WaitRow[] {
+  return (wait?.reasons ?? []).flatMap(reason => rowOf(reason, known, now) ?? []);
 }
 
-export function waitLine(wait: QueueWait | undefined, now = Date.now()): string {
+export function waitLine(wait: QueueWait | undefined, known: Harnesses, now = Date.now()): string {
   const { reason } = wait?.reasons[0] ?? {};
   switch (reason?.case) {
     case "noRunnerOnline": return "Waiting for a runner to come online";
-    case "runnerLacks": return `Waiting for a runner with ${runnerNeeds(reason.value.harnesses, reason.value.labels, reason.value.isolation)}`;
+    case "runnerLacks": return `Waiting for a runner with ${runnerNeeds(known, reason.value.harnesses, reason.value.labels, reason.value.isolation)}`;
     case "projectCap": return `Waiting for a place: ${reason.value.repository} runs at most ${jobsAtOnce(reason.value.cap)}`;
     case "runnersBusy": return "Waiting for a free runner";
     case "retryBackoff": return `Waiting to retry at ${clockTime(reason.value.retryAt, now)}`;

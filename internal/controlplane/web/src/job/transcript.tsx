@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Bot, FilePen, FileText, Globe, ListChecks, Repeat2, Search, Terminal, Wrench, type LucideIcon } from "lucide-react";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { outputLimit, repeatWords } from "../step-log";
+import { useHarnesses } from "../harnesses";
 import { transcript, type TranscriptEntry } from "../transcript";
 
 const verbIcons: Record<string, LucideIcon> = {
@@ -52,7 +53,8 @@ function Entry({ entry }: { entry: TranscriptEntry }) {
 }
 
 export function Transcript({ output, trimmed, label }: { output: string; trimmed: boolean; label: string }) {
-  const entries = useMemo(() => transcript(output), [output]);
+  const harnesses = useHarnesses();
+  const entries = useMemo(() => transcript(output, harnesses), [output, harnesses]);
   return <div className="flex min-w-0 max-w-(--size-prose) flex-col gap-2">
     {trimmed && <p data-log-trimmed className="text-xs text-text-tertiary">Showing the last {Math.round(outputLimit / 1024)} kB of output</p>}
     <ol data-transcript aria-label={label} className="flex min-w-0 flex-col gap-2">

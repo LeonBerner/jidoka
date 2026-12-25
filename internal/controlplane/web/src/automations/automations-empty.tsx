@@ -3,8 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Code, CodeBlock } from "@/components/ui/code";
 import { EmptyState } from "@/components/ui/empty-state";
 import { automationExample } from "../automations";
+import { useHarnesses } from "../harnesses";
 
 export function AutomationsEmpty({ canRun, onNew }: { canRun: boolean; onNew?: () => void }) {
+  const harnesses = useHarnesses();
   return <EmptyState title="No automations yet" figure="automations" action={canRun && <Button variant="primary" onClick={onNew}>
     <Plus aria-hidden="true" />New automation
   </Button>}>
@@ -13,7 +15,7 @@ export function AutomationsEmpty({ canRun, onNew }: { canRun: boolean; onNew?: (
     </p>
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium text-text-primary">You can also check in files under <Code>factory/automations/</Code></span>
-      <CodeBlock>{automationExample}</CodeBlock>
+      <CodeBlock>{automationExample(harnesses)}</CodeBlock>
     </div>
   </EmptyState>;
 }

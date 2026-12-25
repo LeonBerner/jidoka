@@ -5,10 +5,11 @@ import { StatusIcon } from "@/components/ui/status-icon";
 import { TextLink } from "@/components/ui/text-link";
 import type { QueueWait } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/lib/utils";
+import { useHarnesses } from "../harnesses";
 import { clockTime, waitRows } from "./wait";
 
 function Reasons({ wait, compact }: { wait?: QueueWait; compact: boolean }) {
-  const rows = waitRows(wait);
+  const rows = waitRows(wait, useHarnesses());
   if (!rows.length) return <p data-wait-clear className={cn("text-pretty text-text-primary", compact ? "text-sm" : "text-base")}>Nothing holds it back. A runner takes it within seconds.</p>;
   return <ul className="flex min-w-0 flex-col gap-3">
     {rows.map(row => <li key={row.kind} data-wait-reason={row.kind} className="flex min-w-0 items-start gap-2">

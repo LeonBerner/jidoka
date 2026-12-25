@@ -10,7 +10,6 @@ import { AutomationService } from "@/gen/jidoka/v1/automations_pb";
 import { automationSpec } from "../automations";
 import { useSubmit } from "../automations/use-automation-form";
 import { EffortSelect } from "../agent-option-fields";
-import { harnessOptionLabel, supportedHarnesses } from "../new-job";
 import { PipelineInputs } from "../new-job/pipeline-inputs";
 import { useJobDraft } from "../new-job/use-job-draft";
 import { useRunOptions, type RunOptions } from "../new-job/use-run-options";
@@ -27,7 +26,7 @@ const isSubmitShortcut = (event: KeyboardEvent) => event.key === "Enter" && (eve
 
 function ComposerForm({ options }: { options: RunOptions }) {
   const draft = useJobDraft(options);
-  const { repo, pipeline, harness, model, effort, advisor, prompt, inputs, declaredInputs, onlineHarnesses, errors, pending } = draft;
+  const { repo, pipeline, harness, model, effort, advisor, prompt, inputs, declaredInputs, errors, pending } = draft;
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState("");
@@ -102,7 +101,7 @@ function ComposerForm({ options }: { options: RunOptions }) {
         </Select>
         <Select aria-label="Harness" value={harness} onChange={(event: ChangeEvent<HTMLSelectElement>) => draft.changeHarness(event.target.value)} disabled={pending} className="w-auto max-w-full">
           <option value="">Pipeline’s agents</option>
-          {supportedHarnesses.map(item => <option key={item} value={item}>{harnessOptionLabel(item, onlineHarnesses)}</option>)}
+          {draft.harnessOptions.map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
         </Select>
         <Input aria-label="Model" value={model} onChange={(event: ChangeEvent<HTMLInputElement>) => draft.setModel(event.target.value)} placeholder="Default model" autoComplete="off" spellCheck={false} disabled={pending} className="w-40" />
         <EffortSelect aria-label="Effort" harness={harness} value={effort} onValue={draft.setEffort} unset="Default effort" disabled={pending} className="w-auto max-w-full" />

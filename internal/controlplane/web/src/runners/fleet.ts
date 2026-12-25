@@ -3,6 +3,7 @@ import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { Isolation, type RunQueue, type Runner, type RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import { timestampMillis } from "@/lib/timestamp";
 import { isolationName, runnerNeeds } from "../agents";
+import type { Harnesses } from "../harnesses";
 import { formatDuration } from "../jobs";
 
 const slotsShownOneByOne = 4;
@@ -81,9 +82,9 @@ export function queueLine(queue: RunQueue | undefined, now = Date.now()) {
   return `${queue.waiting} runs are waiting for a runner${wait ? `, the oldest for ${wait}` : ""}`;
 }
 
-export function harnessWaits(queue: RunQueue | undefined) {
+export function harnessWaits(harnesses: Harnesses, queue: RunQueue | undefined) {
   return (queue?.blocked ?? []).map(wait =>
-    `${wait.waiting === 1 ? "1 run is" : `${wait.waiting} runs are`} waiting for a runner with ${runnerNeeds(wait.harnesses, wait.labels, wait.isolation)}`);
+    `${wait.waiting === 1 ? "1 run is" : `${wait.waiting} runs are`} waiting for a runner with ${runnerNeeds(harnesses, wait.harnesses, wait.labels, wait.isolation)}`);
 }
 
 export function missingHarnesses(queue: RunQueue | undefined) {
@@ -119,8 +120,8 @@ export function blockedHint(queue: RunQueue | undefined) {
   return hints.join(" ");
 }
 
-export function blockedLine(queue: RunQueue | undefined) {
-  const waits = harnessWaits(queue);
+export function blockedLine(harnesses: Harnesses, queue: RunQueue | undefined) {
+  const waits = harnessWaits(harnesses, queue);
   if (!waits.length) return "";
   const missing = missingHarnesses(queue).length + missingLabels(queue).length + missingIsolations(queue).length;
   return `${waits.join(". ")}. No online runner has ${missing === 1 ? "it" : "them"}.`;

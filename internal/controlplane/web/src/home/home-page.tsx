@@ -7,6 +7,7 @@ import { JobService, JobState } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import { useNow } from "../display";
+import { useHarnesses } from "../harnesses";
 import type { InboxItem } from "../inbox";
 import { runningJobs } from "../jobs";
 import { errorText } from "../query";
@@ -33,7 +34,8 @@ export function HomePage({ inbox, fleet, setup = noProblems, role = UserRole.ADM
   const jobs = useMemo(() => homeJobs({ setup, inbox: inbox.items, line: line.data?.jobs, now }), [setup, inbox.items, line.data, now]);
   const { details, loading } = useJobDetails(detailIds(jobs));
   const running = useMemo(() => runningJobs(fleet.runners), [fleet.runners]);
-  const { needsYou, onTheLine, shippedToday } = homeSections(jobs, { details, loading, running });
+  const harnesses = useHarnesses();
+  const { needsYou, onTheLine, shippedToday } = homeSections(jobs, { details, loading, running, harnesses });
   const lineLoaded = line.data !== undefined;
   const lineError = errorText(line.error);
   const error = inbox.error || lineError;

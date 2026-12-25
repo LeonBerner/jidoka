@@ -12,6 +12,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
@@ -26,6 +27,15 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 	response := &jidokav1.ListRunnersResponse{Queue: queueMessage(view.Queue)}
 	for _, runner := range view.Runners {
 		response.Runners = append(response.Runners, a.server.runnerMessage(runner, view.Jobs[runner.Name], view.Hidden[runner.Name]))
+	}
+	for _, known := range harness.Known() {
+		response.Harnesses = append(response.Harnesses, &jidokav1.Harness{
+			Name:          known.Name,
+			Title:         known.Title,
+			Efforts:       known.Efforts,
+			Advisor:       known.Advisor,
+			ModelExamples: known.ModelExamples,
+		})
 	}
 	return connect.NewResponse(response), nil
 }

@@ -132,7 +132,10 @@ type ListRunnersResponse struct {
 	// runners lists every runner by name.
 	Runners []*Runner `protobuf:"bytes,1,rep,name=runners,proto3" json:"runners,omitempty"`
 	// queue is the runs that no runner took yet.
-	Queue         *RunQueue `protobuf:"bytes,2,opt,name=queue,proto3" json:"queue,omitempty"`
+	Queue *RunQueue `protobuf:"bytes,2,opt,name=queue,proto3" json:"queue,omitempty"`
+	// harnesses lists every agent harness that Jidoka knows by name, sorted by
+	// name, also when no runner has it.
+	Harnesses     []*Harness `protobuf:"bytes,3,rep,name=harnesses,proto3" json:"harnesses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -181,6 +184,96 @@ func (x *ListRunnersResponse) GetQueue() *RunQueue {
 	return nil
 }
 
+func (x *ListRunnersResponse) GetHarnesses() []*Harness {
+	if x != nil {
+		return x.Harnesses
+	}
+	return nil
+}
+
+// Harness is an agent harness, with what a job can choose for it.
+type Harness struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// name is how a factory and a job name it, such as "claude".
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// title is its name for a person, such as "Claude Code".
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// efforts are the levels of effort it takes, weakest first. It is empty when
+	// it has no effort setting.
+	Efforts []string `protobuf:"bytes,3,rep,name=efforts,proto3" json:"efforts,omitempty"`
+	// advisor is true when it can consult a second model.
+	Advisor bool `protobuf:"varint,4,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// model_examples are some models it takes, to help a person fill in a form.
+	ModelExamples []string `protobuf:"bytes,5,rep,name=model_examples,json=modelExamples,proto3" json:"model_examples,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Harness) Reset() {
+	*x = Harness{}
+	mi := &file_jidoka_v1_runners_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Harness) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Harness) ProtoMessage() {}
+
+func (x *Harness) ProtoReflect() protoreflect.Message {
+	mi := &file_jidoka_v1_runners_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Harness.ProtoReflect.Descriptor instead.
+func (*Harness) Descriptor() ([]byte, []int) {
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Harness) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Harness) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Harness) GetEfforts() []string {
+	if x != nil {
+		return x.Efforts
+	}
+	return nil
+}
+
+func (x *Harness) GetAdvisor() bool {
+	if x != nil {
+		return x.Advisor
+	}
+	return false
+}
+
+func (x *Harness) GetModelExamples() []string {
+	if x != nil {
+		return x.ModelExamples
+	}
+	return nil
+}
+
 // Runner is one machine or cluster that asks for work, as it last described
 // itself, with the runs it holds now.
 type Runner struct {
@@ -221,7 +314,7 @@ type Runner struct {
 
 func (x *Runner) Reset() {
 	*x = Runner{}
-	mi := &file_jidoka_v1_runners_proto_msgTypes[2]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -233,7 +326,7 @@ func (x *Runner) String() string {
 func (*Runner) ProtoMessage() {}
 
 func (x *Runner) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runners_proto_msgTypes[2]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -246,7 +339,7 @@ func (x *Runner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Runner.ProtoReflect.Descriptor instead.
 func (*Runner) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{2}
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Runner) GetName() string {
@@ -365,7 +458,7 @@ type RunnerJob struct {
 
 func (x *RunnerJob) Reset() {
 	*x = RunnerJob{}
-	mi := &file_jidoka_v1_runners_proto_msgTypes[3]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +470,7 @@ func (x *RunnerJob) String() string {
 func (*RunnerJob) ProtoMessage() {}
 
 func (x *RunnerJob) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runners_proto_msgTypes[3]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +483,7 @@ func (x *RunnerJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerJob.ProtoReflect.Descriptor instead.
 func (*RunnerJob) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{3}
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RunnerJob) GetRunId() string {
@@ -505,7 +598,7 @@ type AgentRef struct {
 
 func (x *AgentRef) Reset() {
 	*x = AgentRef{}
-	mi := &file_jidoka_v1_runners_proto_msgTypes[4]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +610,7 @@ func (x *AgentRef) String() string {
 func (*AgentRef) ProtoMessage() {}
 
 func (x *AgentRef) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runners_proto_msgTypes[4]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +623,7 @@ func (x *AgentRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentRef.ProtoReflect.Descriptor instead.
 func (*AgentRef) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{4}
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AgentRef) GetName() string {
@@ -586,7 +679,7 @@ type RunQueue struct {
 
 func (x *RunQueue) Reset() {
 	*x = RunQueue{}
-	mi := &file_jidoka_v1_runners_proto_msgTypes[5]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -598,7 +691,7 @@ func (x *RunQueue) String() string {
 func (*RunQueue) ProtoMessage() {}
 
 func (x *RunQueue) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runners_proto_msgTypes[5]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -611,7 +704,7 @@ func (x *RunQueue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunQueue.ProtoReflect.Descriptor instead.
 func (*RunQueue) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{5}
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RunQueue) GetWaiting() int32 {
@@ -655,7 +748,7 @@ type BlockedRuns struct {
 
 func (x *BlockedRuns) Reset() {
 	*x = BlockedRuns{}
-	mi := &file_jidoka_v1_runners_proto_msgTypes[6]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -667,7 +760,7 @@ func (x *BlockedRuns) String() string {
 func (*BlockedRuns) ProtoMessage() {}
 
 func (x *BlockedRuns) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runners_proto_msgTypes[6]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -680,7 +773,7 @@ func (x *BlockedRuns) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockedRuns.ProtoReflect.Descriptor instead.
 func (*BlockedRuns) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{6}
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BlockedRuns) GetHarnesses() []string {
@@ -722,7 +815,7 @@ type RemoveRunnerRequest struct {
 
 func (x *RemoveRunnerRequest) Reset() {
 	*x = RemoveRunnerRequest{}
-	mi := &file_jidoka_v1_runners_proto_msgTypes[7]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -734,7 +827,7 @@ func (x *RemoveRunnerRequest) String() string {
 func (*RemoveRunnerRequest) ProtoMessage() {}
 
 func (x *RemoveRunnerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runners_proto_msgTypes[7]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -747,7 +840,7 @@ func (x *RemoveRunnerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRunnerRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRunnerRequest) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{7}
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RemoveRunnerRequest) GetName() string {
@@ -767,7 +860,7 @@ type RemoveRunnerResponse struct {
 
 func (x *RemoveRunnerResponse) Reset() {
 	*x = RemoveRunnerResponse{}
-	mi := &file_jidoka_v1_runners_proto_msgTypes[8]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +872,7 @@ func (x *RemoveRunnerResponse) String() string {
 func (*RemoveRunnerResponse) ProtoMessage() {}
 
 func (x *RemoveRunnerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_jidoka_v1_runners_proto_msgTypes[8]
+	mi := &file_jidoka_v1_runners_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +885,7 @@ func (x *RemoveRunnerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRunnerResponse.ProtoReflect.Descriptor instead.
 func (*RemoveRunnerResponse) Descriptor() ([]byte, []int) {
-	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{8}
+	return file_jidoka_v1_runners_proto_rawDescGZIP(), []int{9}
 }
 
 var File_jidoka_v1_runners_proto protoreflect.FileDescriptor
@@ -800,10 +893,17 @@ var File_jidoka_v1_runners_proto protoreflect.FileDescriptor
 const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\n" +
 	"\x17jidoka/v1/runners.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\"\x14\n" +
-	"\x12ListRunnersRequest\"m\n" +
+	"\x12ListRunnersRequest\"\x9f\x01\n" +
 	"\x13ListRunnersResponse\x12+\n" +
 	"\arunners\x18\x01 \x03(\v2\x11.jidoka.v1.RunnerR\arunners\x12)\n" +
-	"\x05queue\x18\x02 \x01(\v2\x13.jidoka.v1.RunQueueR\x05queue\"\xea\x02\n" +
+	"\x05queue\x18\x02 \x01(\v2\x13.jidoka.v1.RunQueueR\x05queue\x120\n" +
+	"\tharnesses\x18\x03 \x03(\v2\x12.jidoka.v1.HarnessR\tharnesses\"\x8e\x01\n" +
+	"\aHarness\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\aefforts\x18\x03 \x03(\tR\aefforts\x12\x18\n" +
+	"\aadvisor\x18\x04 \x01(\bR\aadvisor\x12%\n" +
+	"\x0emodel_examples\x18\x05 \x03(\tR\rmodelExamples\"\xea\x02\n" +
 	"\x06Runner\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1c\n" +
@@ -876,41 +976,43 @@ func file_jidoka_v1_runners_proto_rawDescGZIP() []byte {
 }
 
 var file_jidoka_v1_runners_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_jidoka_v1_runners_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_jidoka_v1_runners_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_jidoka_v1_runners_proto_goTypes = []any{
 	(Isolation)(0),                // 0: jidoka.v1.Isolation
 	(*ListRunnersRequest)(nil),    // 1: jidoka.v1.ListRunnersRequest
 	(*ListRunnersResponse)(nil),   // 2: jidoka.v1.ListRunnersResponse
-	(*Runner)(nil),                // 3: jidoka.v1.Runner
-	(*RunnerJob)(nil),             // 4: jidoka.v1.RunnerJob
-	(*AgentRef)(nil),              // 5: jidoka.v1.AgentRef
-	(*RunQueue)(nil),              // 6: jidoka.v1.RunQueue
-	(*BlockedRuns)(nil),           // 7: jidoka.v1.BlockedRuns
-	(*RemoveRunnerRequest)(nil),   // 8: jidoka.v1.RemoveRunnerRequest
-	(*RemoveRunnerResponse)(nil),  // 9: jidoka.v1.RemoveRunnerResponse
-	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(*Harness)(nil),               // 3: jidoka.v1.Harness
+	(*Runner)(nil),                // 4: jidoka.v1.Runner
+	(*RunnerJob)(nil),             // 5: jidoka.v1.RunnerJob
+	(*AgentRef)(nil),              // 6: jidoka.v1.AgentRef
+	(*RunQueue)(nil),              // 7: jidoka.v1.RunQueue
+	(*BlockedRuns)(nil),           // 8: jidoka.v1.BlockedRuns
+	(*RemoveRunnerRequest)(nil),   // 9: jidoka.v1.RemoveRunnerRequest
+	(*RemoveRunnerResponse)(nil),  // 10: jidoka.v1.RemoveRunnerResponse
+	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
 }
 var file_jidoka_v1_runners_proto_depIdxs = []int32{
-	3,  // 0: jidoka.v1.ListRunnersResponse.runners:type_name -> jidoka.v1.Runner
-	6,  // 1: jidoka.v1.ListRunnersResponse.queue:type_name -> jidoka.v1.RunQueue
-	10, // 2: jidoka.v1.Runner.last_contact:type_name -> google.protobuf.Timestamp
-	4,  // 3: jidoka.v1.Runner.jobs:type_name -> jidoka.v1.RunnerJob
-	0,  // 4: jidoka.v1.Runner.isolation:type_name -> jidoka.v1.Isolation
-	10, // 5: jidoka.v1.RunnerJob.started_at:type_name -> google.protobuf.Timestamp
-	10, // 6: jidoka.v1.RunnerJob.step_started_at:type_name -> google.protobuf.Timestamp
-	5,  // 7: jidoka.v1.RunnerJob.agents:type_name -> jidoka.v1.AgentRef
-	10, // 8: jidoka.v1.RunQueue.oldest_queued_at:type_name -> google.protobuf.Timestamp
-	7,  // 9: jidoka.v1.RunQueue.blocked:type_name -> jidoka.v1.BlockedRuns
-	0,  // 10: jidoka.v1.BlockedRuns.isolation:type_name -> jidoka.v1.Isolation
-	1,  // 11: jidoka.v1.RunnerService.ListRunners:input_type -> jidoka.v1.ListRunnersRequest
-	8,  // 12: jidoka.v1.RunnerService.RemoveRunner:input_type -> jidoka.v1.RemoveRunnerRequest
-	2,  // 13: jidoka.v1.RunnerService.ListRunners:output_type -> jidoka.v1.ListRunnersResponse
-	9,  // 14: jidoka.v1.RunnerService.RemoveRunner:output_type -> jidoka.v1.RemoveRunnerResponse
-	13, // [13:15] is the sub-list for method output_type
-	11, // [11:13] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	4,  // 0: jidoka.v1.ListRunnersResponse.runners:type_name -> jidoka.v1.Runner
+	7,  // 1: jidoka.v1.ListRunnersResponse.queue:type_name -> jidoka.v1.RunQueue
+	3,  // 2: jidoka.v1.ListRunnersResponse.harnesses:type_name -> jidoka.v1.Harness
+	11, // 3: jidoka.v1.Runner.last_contact:type_name -> google.protobuf.Timestamp
+	5,  // 4: jidoka.v1.Runner.jobs:type_name -> jidoka.v1.RunnerJob
+	0,  // 5: jidoka.v1.Runner.isolation:type_name -> jidoka.v1.Isolation
+	11, // 6: jidoka.v1.RunnerJob.started_at:type_name -> google.protobuf.Timestamp
+	11, // 7: jidoka.v1.RunnerJob.step_started_at:type_name -> google.protobuf.Timestamp
+	6,  // 8: jidoka.v1.RunnerJob.agents:type_name -> jidoka.v1.AgentRef
+	11, // 9: jidoka.v1.RunQueue.oldest_queued_at:type_name -> google.protobuf.Timestamp
+	8,  // 10: jidoka.v1.RunQueue.blocked:type_name -> jidoka.v1.BlockedRuns
+	0,  // 11: jidoka.v1.BlockedRuns.isolation:type_name -> jidoka.v1.Isolation
+	1,  // 12: jidoka.v1.RunnerService.ListRunners:input_type -> jidoka.v1.ListRunnersRequest
+	9,  // 13: jidoka.v1.RunnerService.RemoveRunner:input_type -> jidoka.v1.RemoveRunnerRequest
+	2,  // 14: jidoka.v1.RunnerService.ListRunners:output_type -> jidoka.v1.ListRunnersResponse
+	10, // 15: jidoka.v1.RunnerService.RemoveRunner:output_type -> jidoka.v1.RemoveRunnerResponse
+	14, // [14:16] is the sub-list for method output_type
+	12, // [12:14] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_runners_proto_init() }
@@ -925,7 +1027,7 @@ func file_jidoka_v1_runners_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_jidoka_v1_runners_proto_rawDesc), len(file_jidoka_v1_runners_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

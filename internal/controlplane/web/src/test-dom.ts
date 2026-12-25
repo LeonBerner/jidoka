@@ -6,7 +6,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { vi } from "vitest";
 import { transport } from "./client";
+import { HarnessesProvider } from "./harnesses";
 import { createQueryClient, DataProvider } from "./query";
+import { knownHarnesses } from "./test-fixtures";
 
 export function found<T>(item: T | null | undefined, what = "match"): T {
   if (item === null || item === undefined) throw new Error(`no ${what}`);
@@ -84,7 +86,7 @@ export function deferred<T = Response>() {
 export const signedOut = vi.fn();
 
 function withData(element: ReactElement, client: QueryClient): ReactElement {
-  return createElement(DataProvider, { client, children: element });
+  return createElement(DataProvider, { client, children: createElement(HarnessesProvider, { value: knownHarnesses }, element) });
 }
 
 export type Answered = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, reply: MessageInitShape<O>, input?: MessageInitShape<I>) => void;

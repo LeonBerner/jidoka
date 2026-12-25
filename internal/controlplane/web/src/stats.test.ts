@@ -37,8 +37,8 @@ test("a merge without a person is one no person reviewed", () => {
 });
 
 test("a model without one of its own is its harness's default", () => {
-  expect(modelLabel({ harness: "claude", model: "claude-opus-5-5" })).toBe("claude-opus-5-5");
-  expect(modelLabel({ harness: "agy", model: "" })).toBe("Antigravity default");
+  expect(modelLabel(c.knownHarnesses, { harness: "claude", model: "claude-opus-5-5" })).toBe("claude-opus-5-5");
+  expect(modelLabel(c.knownHarnesses, { harness: "agy", model: "" })).toBe("Antigravity default");
 });
 
 test("done rate leaves out jobs still running or waiting at a gate", () => {

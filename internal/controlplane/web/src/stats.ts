@@ -2,7 +2,7 @@ import { isMessage } from "@bufbuild/protobuf";
 import { DurationSchema, type Duration } from "@bufbuild/protobuf/wkt";
 import type { GetStatsResponse } from "@/gen/jidoka/v1/insights_pb";
 import { durationMillis } from "@/lib/timestamp";
-import { harnessLabel } from "./agents";
+import { harnessLabel, type Harnesses } from "./harnesses";
 import { formatDuration } from "./jobs";
 
 type Plain<T> = T extends bigint ? number
@@ -103,8 +103,8 @@ export function doneRate(group: { jobs?: { done?: number; failed?: number } } | 
   return finished ? done / finished : NaN;
 }
 
-export function modelLabel(entry: { model?: string; harness?: string } | undefined): string {
-  return entry?.model || `${harnessLabel(entry?.harness || "")} default`;
+export function modelLabel(harnesses: Harnesses, entry: { model?: string; harness?: string } | undefined): string {
+  return entry?.model || `${harnessLabel(harnesses, entry?.harness)} default`;
 }
 
 // rate is NaN until a person answered a verdict.

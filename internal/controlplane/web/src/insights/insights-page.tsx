@@ -17,6 +17,7 @@ import { SetupService } from "@/gen/jidoka/v1/setup_pb";
 import { errorText, useRetry, useRevalidating } from "../query";
 import { statsView } from "../stats";
 import { AgreementTable } from "./agreement-table";
+import { useHarnesses } from "../harnesses";
 import { agreementRows, figureLabels, firstRange, insightsView, projects, ranges, widerDays, type Empty, type InsightsView, type Range } from "./insights";
 import { ModelsTable } from "./models-table";
 import { RunsChart } from "./runs-chart";
@@ -25,6 +26,7 @@ const rangeOptions = ranges.map(days => ({ value: days, label: `${days} days` })
 const longestRange = ranges[ranges.length - 1];
 
 function useInsights(days: Range, project: string) {
+  const harnesses = useHarnesses();
   const wide = widerDays(days);
   const options = { placeholderData: keepPreviousData, select: statsView };
   const range = useQuery(InsightsService.method.getStats, { days, repository: project }, options);
@@ -36,7 +38,7 @@ function useInsights(days: Range, project: string) {
   const stats = range.data;
   return {
     stats,
-    view: stats && insightsView(stats, wide && !wider.isError ? wider.data : null),
+    view: stats && insightsView(stats, wide && !wider.isError ? wider.data : null, harnesses),
     error: errorText(range.error) || errorText(wider.error),
     updating: Boolean(stats) && updating,
     retry,

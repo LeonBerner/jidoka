@@ -64,12 +64,12 @@ func validateOptions(choice Override) error {
 	spec, _ := specOf(choice.Harness)
 	switch {
 	case choice.Effort == "" || spec.effortFromAgent:
-	case len(spec.efforts) == 0:
+	case len(spec.Efforts) == 0:
 		return fmt.Errorf("harness %s has no effort setting", choice.Harness)
-	case !slices.Contains(spec.efforts, choice.Effort):
-		return fmt.Errorf("effort on harness %s must be one of %s, not %q", choice.Harness, strings.Join(spec.efforts, ", "), choice.Effort)
+	case !slices.Contains(spec.Efforts, choice.Effort):
+		return fmt.Errorf("effort on harness %s must be one of %s, not %q", choice.Harness, strings.Join(spec.Efforts, ", "), choice.Effort)
 	}
-	if choice.Advisor != "" && !spec.advisor {
+	if choice.Advisor != "" && !spec.Advisor {
 		return fmt.Errorf("harness %s has no advisor setting", choice.Harness)
 	}
 	return nil

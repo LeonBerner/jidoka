@@ -1,3 +1,4 @@
+import type { Harnesses } from "./harnesses";
 import { actionPrefix, growsRepeat, parseRepeat } from "./step-log";
 
 export type TranscriptEntry =
@@ -10,7 +11,14 @@ export type TranscriptEntry =
 
 // startLine matches how each formatter in internal/harness says that its
 // harness started, such as "Claude Code started with claude-opus-4-5".
-const startLine = /^(?:Claude Code|Codex|Pi|Antigravity|[A-Za-z0-9][\w.-]* \(ACP\)) started(?: with \S+)?$/;
+const startLine = /^(.+) started(?: with \S+)?$/;
+
+const acpTitle = /^[A-Za-z0-9][\w.-]* \(ACP\)$/;
+
+function isStart(line: string, harnesses: Harnesses): boolean {
+  const title = startLine.exec(line)?.[1];
+  return title !== undefined && (acpTitle.test(title) || harnesses.some(harness => harness.title === title));
+}
 
 // summaryLine matches how each formatter ends an agent, such as "Finished
 // after 12 turns in 3m4s, $0.42" or "Stopped (max_turns) after …".
@@ -26,7 +34,7 @@ function call(action: string): TranscriptEntry {
   return { kind: "call", verb: verb.replace(/:$/, ""), target: action.slice(verb.length).trim(), failure: "" };
 }
 
-export function transcript(output: string): TranscriptEntry[] {
+export function transcript(output: string, harnesses: Harnesses): TranscriptEntry[] {
   const entries: TranscriptEntry[] = [];
   for (const line of output.split("\n")) {
     const last = entries.at(-1);
@@ -41,7 +49,7 @@ export function transcript(output: string): TranscriptEntry[] {
       const failed = failureLine.exec(line)?.[1];
       if (failed && last?.kind === "call" && !last.failure) last.failure = failed.replace(/:\s*$/, "");
       else entries.push({ kind: "text", text: line.trim() });
-    } else if (startLine.test(line)) {
+    } else if (isStart(line, harnesses)) {
       entries.push({ kind: "start", text: line });
     } else if (summaryLine.test(line)) {
       entries.push({ kind: "summary", text: line });

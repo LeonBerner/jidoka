@@ -1,4 +1,4 @@
-import { harnessLabel } from "../agents";
+import { harnessLabel, type Harnesses } from "../harnesses";
 import { agreementOf, formatCount, formatMedianCost, formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, modelLabel, plural, type AgreementFigures, type ModelStats, type StatsView } from "../stats";
 
 // In days.
@@ -153,12 +153,12 @@ function emptyOf(stats: StatsView): Empty | undefined {
   return history ? "filtered" : "workspace";
 }
 
-function modelRow(model: ModelStats): ModelRow {
+function modelRow(harnesses: Harnesses, model: ModelStats): ModelRow {
   return {
     key: `${model.harness}:${model.model}`,
     harness: model.harness,
-    harnessName: harnessLabel(model.harness),
-    model: modelLabel(model),
+    harnessName: harnessLabel(harnesses, model.harness),
+    model: modelLabel(harnesses, model),
     successRate: model.passRate ?? NaN,
     successTitle: `${plural(model.passed, "step")} passed, ${formatCount(model.failed)} failed`,
     costPerRun: formatMedianCost(model),
@@ -166,7 +166,7 @@ function modelRow(model: ModelStats): ModelRow {
   };
 }
 
-export function insightsView(stats: StatsView, wider: StatsView | null | undefined): InsightsView {
+export function insightsView(stats: StatsView, wider: StatsView | null | undefined, harnesses: Harnesses): InsightsView {
   const now = tally(stats);
   const paired = wider && wider.days === stats.days * 2 && wider.repository === stats.repository;
   const before = paired ? less(tally(wider), now) : undefined;
@@ -181,7 +181,7 @@ export function insightsView(stats: StatsView, wider: StatsView | null | undefin
       change: before && change(spec.kind, spec.of(now), spec.of(before), stats.days),
     })),
     chart: stats.daily.map((day, index) => ({ day: day.day, succeeded: day.succeeded, failed: day.failed, today: index === stats.daily.length - 1 })),
-    models: stats.models.map(modelRow),
+    models: stats.models.map(model => modelRow(harnesses, model)),
     empty: emptyOf(stats),
   };
 }

@@ -7,7 +7,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Kbd } from "../app-shell";
 import { AdvisorInput, EffortSelect } from "../agent-option-fields";
-import { harnessOptionLabel, modelPlaceholder, supportedHarnesses, titleOf, type DraftFields } from "../new-job";
+import { titleOf, type DraftFields } from "../new-job";
 import { isApplePlatform } from "../shortcuts";
 import { PipelineInputs } from "./pipeline-inputs";
 import { PipelineSummary } from "./pipeline-summary";
@@ -24,7 +24,7 @@ function promptHint(prompt: string) {
 
 export function NewJobForm({ options, fields }: { options: RunOptions; fields?: DraftFields }) {
   const draft = useJobDraft(options, fields);
-  const { pipeline, repo, baseBranch, inputs, harness, model, effort, advisor, prompt, chosen, declaredInputs, onlineHarnesses, errors: shown, pending, error } = draft;
+  const { pipeline, repo, baseBranch, inputs, harness, model, effort, advisor, prompt, chosen, declaredInputs, errors: shown, pending, error } = draft;
 
   async function submit(event: FormEvent | KeyboardEvent) {
     event.preventDefault();
@@ -70,11 +70,11 @@ export function NewJobForm({ options, fields }: { options: RunOptions; fields?: 
       <Field label="Harness" optional>
         <Select id="new-job-harness" value={harness} onChange={(event: ChangeEvent<HTMLSelectElement>) => draft.changeHarness(event.target.value)} disabled={pending}>
           <option value="">Pipeline default</option>
-          {supportedHarnesses.map(item => <option key={item} value={item}>{harnessOptionLabel(item, onlineHarnesses)}</option>)}
+          {draft.harnessOptions.map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
         </Select>
       </Field>
       <Field label="Model" optional>
-        <Input id="new-job-model" value={model} onChange={(event: ChangeEvent<HTMLInputElement>) => draft.setModel(event.target.value)} onKeyDown={submitOnShortcut} placeholder={modelPlaceholder(harness)} autoComplete="off" spellCheck={false} disabled={pending} />
+        <Input id="new-job-model" value={model} onChange={(event: ChangeEvent<HTMLInputElement>) => draft.setModel(event.target.value)} onKeyDown={submitOnShortcut} placeholder={draft.modelPlaceholder} autoComplete="off" spellCheck={false} disabled={pending} />
       </Field>
       <Field label="Effort" optional>
         <EffortSelect id="new-job-effort" harness={harness} value={effort} onValue={draft.setEffort} disabled={pending} />

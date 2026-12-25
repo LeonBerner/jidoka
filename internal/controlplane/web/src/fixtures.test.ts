@@ -13,7 +13,7 @@ function schemaNamed(name: string): DescMessage | undefined {
   return typeof found === "object" && "kind" in found && found.kind === "message" ? found : undefined;
 }
 
-const procedureOf = (pathname: string) => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService)\/(\w+)$/)?.[1];
+const procedureOf = (pathname: string) => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService|RunnerService)\/(\w+)$/)?.[1];
 
 for (const file of scenarios) {
   const { responses }: { responses: Record<string, FixtureResponse> } = JSON.parse(readFileSync(join(fixtureDir, file), "utf8"));

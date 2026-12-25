@@ -4,21 +4,24 @@ import type { AutomationSpec, AutomationSpecSchema, RunAutomationRequestSchema }
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { timestampMillis } from "@/lib/timestamp";
 import { readOptionalBudget, type BudgetFields } from "./budget";
+import type { Harnesses } from "./harnesses";
 import type { DeclaredInput } from "./new-job";
 
-export const automationHarnesses = ["agy", "claude", "codex", "pi"];
-
-export const automationExample = `---
+export function automationExample(harnesses: Harnesses): string {
+  const names = harnesses.map(harness => harness.name);
+  const choices = names.length > 1 ? `; ${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : "";
+  return `---
 schedule: "0 9 * * 1-5"   # optional; omit for manual-only
 timezone: UTC
 repo: owner/name
 pipeline: default
 base_branch: develop      # optional; defaults to repository default branch
-harness: codex            # optional; agy, claude, codex or pi
+harness: codex            # optional${choices}
 model: gpt-5-codex        # optional
 effort: high              # optional; how hard the model thinks
 ---
 Review open pull requests and report any that are ready to merge.`;
+}
 
 export type AutomationForm = {
   name: string;

@@ -11,6 +11,7 @@ import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, hand
 import type { InboxItem } from "../inbox";
 import { failureReason, formatDuration, jobState } from "../jobs";
 import { stepAndon } from "../job/states";
+import type { Harnesses } from "../harnesses";
 import { waitLine } from "../job/wait";
 import { titleOf } from "../new-job";
 import { runnerState } from "../runners/fleet";
@@ -92,7 +93,7 @@ export type ShippedRow = { job: Job; at?: Timestamp; elapsed: string; spend: str
 
 export type HomeSections = { needsYou: NeedsYouRow[]; onTheLine: Section<LineRow>; shippedToday: Section<ShippedRow> };
 
-export type Details = { details?: ReadonlyMap<string, GetJobResponse>; loading?: ReadonlySet<string>; running?: ReadonlyMap<string, RunnerJob> };
+export type Details = { details?: ReadonlyMap<string, GetJobResponse>; loading?: ReadonlySet<string>; running?: ReadonlyMap<string, RunnerJob>; harnesses?: Harnesses };
 
 const firstLine = (text = "") => text.trim().split("\n")[0].trim();
 
@@ -107,9 +108,9 @@ export function lampsOf(detail: GetJobResponse, holding?: RunnerJob): Lamp[] {
   return jobSteps(detail, holding).map(step => ({ name: step.name, state: stepAndon(step.state).state }));
 }
 
-function doingOf(job: Job, state: LineState, detail?: GetJobResponse, holding?: RunnerJob): Doing | undefined {
+function doingOf(job: Job, state: LineState, harnesses: Harnesses, detail?: GetJobResponse, holding?: RunnerJob): Doing | undefined {
   if (state === "waiting_for_ci") return { kind: "checks", pullRequest: job.pullRequest?.number ?? 0 };
-  if (state === "queued") return { kind: "waiting", reason: waitLine(detail?.wait) };
+  if (state === "queued") return { kind: "waiting", reason: waitLine(detail?.wait, harnesses) };
   if (!holding?.step) return undefined;
   return { kind: "step", step: holding.step, agents: holding.agents, startedAt: holding.stepStartedAt };
 }
@@ -120,7 +121,7 @@ function spendOf(detail: GetJobResponse | undefined): string {
   return figures?.tokens ? `${formatTokens(Number(figures.tokens))} tokens` : "";
 }
 
-export function homeSections(jobs: HomeJobs, { details = new Map(), loading = new Set(), running = new Map() }: Details = {}): HomeSections {
+export function homeSections(jobs: HomeJobs, { details = new Map(), loading = new Set(), running = new Map(), harnesses = [] }: Details = {}): HomeSections {
   const needsYou = [...jobs.setup.map((check): NeedsYouRow => ({ kind: "setup", check })), ...jobs.needsYou.map((item): NeedsYouRow => {
     if (item.kind !== "failed") return { kind: item.kind, job: item.job, since: item.since };
     const detail = details.get(item.job.id);
@@ -129,7 +130,7 @@ export function homeSections(jobs: HomeJobs, { details = new Map(), loading = ne
   const onTheLine = jobs.onTheLine.rows.map(({ job, state }): LineRow => {
     const detail = details.get(job.id);
     const holding = running.get(job.id);
-    return { job, state, doing: doingOf(job, state, detail, holding), lamps: detail && lampsOf(detail, holding), loading: loading.has(job.id) };
+    return { job, state, doing: doingOf(job, state, harnesses, detail, holding), lamps: detail && lampsOf(detail, holding), loading: loading.has(job.id) };
   });
   const shippedToday = jobs.shippedToday.rows.map((job): ShippedRow => {
     const detail = details.get(job.id);

@@ -4,6 +4,7 @@ import type { RunQueue, Runner } from "@/gen/jidoka/v1/runners_pb";
 import { Banner } from "@/components/ui/banner";
 import { Code } from "@/components/ui/code";
 import { cn, focusRing } from "@/lib/utils";
+import { useHarnesses } from "../harnesses";
 import { jobHref } from "../routes";
 import { blockedHint, blockedLine, labelWaits, queueLine, runnerStartCommand, stalled, type LabelWait } from "./fleet";
 
@@ -24,7 +25,7 @@ function Waiting({ wait }: { wait: LabelWait }) {
 
 export function QueueWarnings({ runners, queue, queued, now }: { runners: Runner[]; queue?: RunQueue; queued?: Job[]; now?: number }) {
   const stopped = stalled(runners, queue);
-  const blocked = blockedLine(queue);
+  const blocked = blockedLine(useHarnesses(), queue);
   return <>
     {stopped && <Banner data-runners-stalled title="No runner is online, so waiting runs cannot start">
       <p>{queueLine(queue, now)}.</p>

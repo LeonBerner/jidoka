@@ -30,7 +30,7 @@ The compiler cannot see these pairs. Change both sides together:
 | The Go side | The web side |
 | --- | --- |
 | The lines of the step log that `internal/harness` writes: the start line, `ActionPrefix`, `failed`, `RepeatLine` and the summary | `transcript.ts` and `step-log.ts`, which the Transcript tab uses to parse them |
-| The names of the harnesses in `internal/harness/harness.go` | `harnesses` in `agents.ts`, `automationHarnesses` in `automations.ts` and `harness-mark.tsx` |
+| The names of the harnesses in `internal/harness/harness.go` | The logos in `harness-mark.tsx`. Without one, the harness shows a generic icon. `ListRunners` gives everything else about a harness. |
 | The `Name()` of a tracker, which is the source of its jobs | `sourceLabels` in `jobs.ts` and the icon in `source-mark.tsx`. Without them, the tracker shows a generic icon. |
 
 ## Types

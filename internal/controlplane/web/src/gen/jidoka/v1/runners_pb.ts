@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jidoka/v1/runners.proto.
  */
 export const file_jidoka_v1_runners: GenFile = /*@__PURE__*/
-  fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCJdChNMaXN0UnVubmVyc1Jlc3BvbnNlEiIKB3J1bm5lcnMYASADKAsyES5qaWRva2EudjEuUnVubmVyEiIKBXF1ZXVlGAIgASgLMhMuamlkb2thLnYxLlJ1blF1ZXVlIooCCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2ISJwoJaXNvbGF0aW9uGAkgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbhITCgtoaWRkZW5fam9icxgKIAEoBRIOCgZvbmxpbmUYCyABKAgitQIKCVJ1bm5lckpvYhIOCgZydW5faWQYASABKAkSDgoGam9iX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEi4KCnN0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHN0ZXAYBSABKAkSMwoPc3RlcF9zdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YByABKAkSEAoIcGlwZWxpbmUYCCABKAkSDwoHaGFybmVzcxgJIAEoCRINCgVtb2RlbBgKIAEoCRIOCgZlZmZvcnQYDCABKAkSDwoHYWR2aXNvchgNIAEoCRIjCgZhZ2VudHMYCyADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYiWQoIQWdlbnRSZWYSDAoEbmFtZRgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgEIAEoCRIPCgdhZHZpc29yGAUgASgJInoKCFJ1blF1ZXVlEg8KB3dhaXRpbmcYASABKAUSNAoQb2xkZXN0X3F1ZXVlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoHYmxvY2tlZBgDIAMoCzIWLmppZG9rYS52MS5CbG9ja2VkUnVucyJqCgtCbG9ja2VkUnVucxIRCgloYXJuZXNzZXMYASADKAkSDgoGbGFiZWxzGAIgAygJEg8KB3dhaXRpbmcYAyABKAUSJwoJaXNvbGF0aW9uGAQgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbiIjChNSZW1vdmVSdW5uZXJSZXF1ZXN0EgwKBG5hbWUYASABKAkiFgoUUmVtb3ZlUnVubmVyUmVzcG9uc2UqlwEKCUlzb2xhdGlvbhIZChVJU09MQVRJT05fVU5TUEVDSUZJRUQQABISCg5JU09MQVRJT05fTk9ORRABEhUKEUlTT0xBVElPTl9QUk9DRVNTEAISFwoTSVNPTEFUSU9OX0NPTlRBSU5FUhADEhQKEElTT0xBVElPTl9HVklTT1IQBBIVChFJU09MQVRJT05fTUlDUk9WTRAFMsUBCg1SdW5uZXJTZXJ2aWNlElkKC0xpc3RSdW5uZXJzEh0uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVxdWVzdBoeLmppZG9rYS52MS5MaXN0UnVubmVyc1Jlc3BvbnNlIguQAgGItRgCmLUYAxJZCgxSZW1vdmVSdW5uZXISHi5qaWRva2EudjEuUmVtb3ZlUnVubmVyUmVxdWVzdBofLmppZG9rYS52MS5SZW1vdmVSdW5uZXJSZXNwb25zZSIIiLUYBJi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
+  fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCKEAQoTTGlzdFJ1bm5lcnNSZXNwb25zZRIiCgdydW5uZXJzGAEgAygLMhEuamlkb2thLnYxLlJ1bm5lchIiCgVxdWV1ZRgCIAEoCzITLmppZG9rYS52MS5SdW5RdWV1ZRIlCgloYXJuZXNzZXMYAyADKAsyEi5qaWRva2EudjEuSGFybmVzcyJgCgdIYXJuZXNzEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHZWZmb3J0cxgDIAMoCRIPCgdhZHZpc29yGAQgASgIEhYKDm1vZGVsX2V4YW1wbGVzGAUgAygJIooCCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2ISJwoJaXNvbGF0aW9uGAkgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbhITCgtoaWRkZW5fam9icxgKIAEoBRIOCgZvbmxpbmUYCyABKAgitQIKCVJ1bm5lckpvYhIOCgZydW5faWQYASABKAkSDgoGam9iX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEi4KCnN0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHN0ZXAYBSABKAkSMwoPc3RlcF9zdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YByABKAkSEAoIcGlwZWxpbmUYCCABKAkSDwoHaGFybmVzcxgJIAEoCRINCgVtb2RlbBgKIAEoCRIOCgZlZmZvcnQYDCABKAkSDwoHYWR2aXNvchgNIAEoCRIjCgZhZ2VudHMYCyADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYiWQoIQWdlbnRSZWYSDAoEbmFtZRgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgEIAEoCRIPCgdhZHZpc29yGAUgASgJInoKCFJ1blF1ZXVlEg8KB3dhaXRpbmcYASABKAUSNAoQb2xkZXN0X3F1ZXVlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoHYmxvY2tlZBgDIAMoCzIWLmppZG9rYS52MS5CbG9ja2VkUnVucyJqCgtCbG9ja2VkUnVucxIRCgloYXJuZXNzZXMYASADKAkSDgoGbGFiZWxzGAIgAygJEg8KB3dhaXRpbmcYAyABKAUSJwoJaXNvbGF0aW9uGAQgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbiIjChNSZW1vdmVSdW5uZXJSZXF1ZXN0EgwKBG5hbWUYASABKAkiFgoUUmVtb3ZlUnVubmVyUmVzcG9uc2UqlwEKCUlzb2xhdGlvbhIZChVJU09MQVRJT05fVU5TUEVDSUZJRUQQABISCg5JU09MQVRJT05fTk9ORRABEhUKEUlTT0xBVElPTl9QUk9DRVNTEAISFwoTSVNPTEFUSU9OX0NPTlRBSU5FUhADEhQKEElTT0xBVElPTl9HVklTT1IQBBIVChFJU09MQVRJT05fTUlDUk9WTRAFMsUBCg1SdW5uZXJTZXJ2aWNlElkKC0xpc3RSdW5uZXJzEh0uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVxdWVzdBoeLmppZG9rYS52MS5MaXN0UnVubmVyc1Jlc3BvbnNlIguQAgGItRgCmLUYAxJZCgxSZW1vdmVSdW5uZXISHi5qaWRva2EudjEuUmVtb3ZlUnVubmVyUmVxdWVzdBofLmppZG9rYS52MS5SZW1vdmVSdW5uZXJSZXNwb25zZSIIiLUYBJi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
 
 /**
  * @generated from message jidoka.v1.ListRunnersRequest
@@ -47,6 +47,14 @@ export type ListRunnersResponse = Message<"jidoka.v1.ListRunnersResponse"> & {
    * @generated from field: jidoka.v1.RunQueue queue = 2;
    */
   queue?: RunQueue | undefined;
+
+  /**
+   * harnesses lists every agent harness that Jidoka knows by name, sorted by
+   * name, also when no runner has it.
+   *
+   * @generated from field: repeated jidoka.v1.Harness harnesses = 3;
+   */
+  harnesses: Harness[];
 };
 
 /**
@@ -55,6 +63,56 @@ export type ListRunnersResponse = Message<"jidoka.v1.ListRunnersResponse"> & {
  */
 export const ListRunnersResponseSchema: GenMessage<ListRunnersResponse> = /*@__PURE__*/
   messageDesc(file_jidoka_v1_runners, 1);
+
+/**
+ * Harness is an agent harness, with what a job can choose for it.
+ *
+ * @generated from message jidoka.v1.Harness
+ */
+export type Harness = Message<"jidoka.v1.Harness"> & {
+  /**
+   * name is how a factory and a job name it, such as "claude".
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * title is its name for a person, such as "Claude Code".
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * efforts are the levels of effort it takes, weakest first. It is empty when
+   * it has no effort setting.
+   *
+   * @generated from field: repeated string efforts = 3;
+   */
+  efforts: string[];
+
+  /**
+   * advisor is true when it can consult a second model.
+   *
+   * @generated from field: bool advisor = 4;
+   */
+  advisor: boolean;
+
+  /**
+   * model_examples are some models it takes, to help a person fill in a form.
+   *
+   * @generated from field: repeated string model_examples = 5;
+   */
+  modelExamples: string[];
+};
+
+/**
+ * Describes the message jidoka.v1.Harness.
+ * Use `create(HarnessSchema)` to create a new message.
+ */
+export const HarnessSchema: GenMessage<Harness> = /*@__PURE__*/
+  messageDesc(file_jidoka_v1_runners, 2);
 
 /**
  * Runner is one machine or cluster that asks for work, as it last described
@@ -154,7 +212,7 @@ export type Runner = Message<"jidoka.v1.Runner"> & {
  * Use `create(RunnerSchema)` to create a new message.
  */
 export const RunnerSchema: GenMessage<Runner> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runners, 2);
+  messageDesc(file_jidoka_v1_runners, 3);
 
 /**
  * RunnerJob is one run that a runner holds, with the step it is on and the last
@@ -261,7 +319,7 @@ export type RunnerJob = Message<"jidoka.v1.RunnerJob"> & {
  * Use `create(RunnerJobSchema)` to create a new message.
  */
 export const RunnerJobSchema: GenMessage<RunnerJob> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runners, 3);
+  messageDesc(file_jidoka_v1_runners, 4);
 
 /**
  * AgentRef names one of the factory's agents and what runs it.
@@ -312,7 +370,7 @@ export type AgentRef = Message<"jidoka.v1.AgentRef"> & {
  * Use `create(AgentRefSchema)` to create a new message.
  */
 export const AgentRefSchema: GenMessage<AgentRef> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runners, 4);
+  messageDesc(file_jidoka_v1_runners, 5);
 
 /**
  * RunQueue is the runs that no runner took yet.
@@ -350,7 +408,7 @@ export type RunQueue = Message<"jidoka.v1.RunQueue"> & {
  * Use `create(RunQueueSchema)` to create a new message.
  */
 export const RunQueueSchema: GenMessage<RunQueue> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runners, 5);
+  messageDesc(file_jidoka_v1_runners, 6);
 
 /**
  * BlockedRuns is how many queued runs wait for a runner with these harnesses,
@@ -395,7 +453,7 @@ export type BlockedRuns = Message<"jidoka.v1.BlockedRuns"> & {
  * Use `create(BlockedRunsSchema)` to create a new message.
  */
 export const BlockedRunsSchema: GenMessage<BlockedRuns> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runners, 6);
+  messageDesc(file_jidoka_v1_runners, 7);
 
 /**
  * RemoveRunnerRequest names the runner to forget.
@@ -416,7 +474,7 @@ export type RemoveRunnerRequest = Message<"jidoka.v1.RemoveRunnerRequest"> & {
  * Use `create(RemoveRunnerRequestSchema)` to create a new message.
  */
 export const RemoveRunnerRequestSchema: GenMessage<RemoveRunnerRequest> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runners, 7);
+  messageDesc(file_jidoka_v1_runners, 8);
 
 /**
  * RemoveRunnerResponse has no fields. Call ListRunners for the fleet that is
@@ -432,7 +490,7 @@ export type RemoveRunnerResponse = Message<"jidoka.v1.RemoveRunnerResponse"> & {
  * Use `create(RemoveRunnerResponseSchema)` to create a new message.
  */
 export const RemoveRunnerResponseSchema: GenMessage<RemoveRunnerResponse> = /*@__PURE__*/
-  messageDesc(file_jidoka_v1_runners, 8);
+  messageDesc(file_jidoka_v1_runners, 9);
 
 /**
  * Isolation is how strongly a runner keeps a run from the machine it runs on,
@@ -501,7 +559,8 @@ export const IsolationSchema: GenEnum<Isolation> = /*@__PURE__*/
 export const RunnerService: GenService<{
   /**
    * ListRunners returns every runner the control plane has heard from with the
-   * runs it holds, and the runs still waiting for a runner.
+   * runs it holds, and the runs still waiting for a runner. It also returns the
+   * harnesses that Jidoka knows.
    *
    * @generated from rpc jidoka.v1.RunnerService.ListRunners
    */

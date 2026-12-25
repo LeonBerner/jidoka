@@ -1,45 +1,9 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { HistoryKind, type CreateJobRequestSchema, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
-import { harnessLabel } from "./agents";
-import { automationHarnesses } from "./automations";
+import type { Harnesses } from "./harnesses";
 
 export type DeclaredInput = { name: string; description: string; default: string | undefined; required: boolean };
-
-export const supportedHarnesses = automationHarnesses;
-
-const modelPlaceholders: Record<string, string> = {
-  agy: "Harness default (e.g. gemini-4-neon-high)",
-  claude: "Harness default (e.g. sonnet, opus, haiku)",
-  codex: "Harness default (e.g. gpt-5-codex, gpt-5)",
-  pi: "Harness default (e.g. claude-sonnet-4-5)",
-};
-
-// The levels each harness takes, weakest first, as internal/harness lists them.
-const efforts: Record<string, string[]> = {
-  agy: [],
-  claude: ["low", "medium", "high", "xhigh", "max"],
-  codex: ["low", "medium", "high", "xhigh", "max", "ultra"],
-  pi: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
-};
-
-export function effortLevels(harness = ""): string[] {
-  return efforts[harness] ?? efforts.claude;
-}
-
-export function takesAdvisor(harness = ""): boolean {
-  return harness === "" || harness === "claude";
-}
-
-export function harnessOptionLabel(name: string, onlineHarnesses = new Set<string>()): string {
-  const label = harnessLabel(name);
-  if (onlineHarnesses.size > 0 && !onlineHarnesses.has(name)) return `${label} (no online runner)`;
-  return label;
-}
-
-export function modelPlaceholder(harness = ""): string {
-  return modelPlaceholders[String(harness ?? "").trim()] || "Pipeline / harness default";
-}
 
 // randomHex uses getRandomValues, which works on plain http too. randomUUID
 // needs a secure context, and a control plane on a LAN address is not one.
@@ -164,14 +128,15 @@ export function draftOn(pipeline: string): DraftFields {
   return { repo: "", baseBranch: "", pipeline, inputs: {}, harness: "", model: "", effort: "", advisor: "", prompt: "" };
 }
 
-export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, draft?: DraftFields): DraftFields {
+export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, harnesses: Harnesses, draft?: DraftFields): DraftFields {
+  const offered = (name: string) => harnesses.length === 0 || harnesses.some(harness => harness.name === name);
   const pipeline = options.pipelines.find(item => item.name === draft?.pipeline)?.name ?? initialPipeline(options.pipelines, options.defaultPipeline);
   return {
     repo: draft && options.repositories.includes(draft.repo) ? draft.repo : options.repositories[0] || "",
     baseBranch: draft?.baseBranch ?? "",
     pipeline,
     inputs: initialInputValues(options.pipelines.find(item => item.name === pipeline), draft?.inputs ?? null),
-    harness: draft && supportedHarnesses.includes(draft.harness) ? draft.harness : "",
+    harness: draft && offered(draft.harness) ? draft.harness : "",
     model: draft?.model ?? "",
     effort: draft?.effort ?? "",
     advisor: draft?.advisor ?? "",

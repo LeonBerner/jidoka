@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
-import { transcript } from "@/transcript";
+import { transcript as read } from "@/transcript";
+import { knownHarnesses } from "./test-fixtures";
+
+const transcript = (output: string) => read(output, knownHarnesses);
 
 const lines = (...each: string[]) => each.join("\n") + "\n";
 

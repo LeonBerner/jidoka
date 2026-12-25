@@ -3,17 +3,20 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { HarnessMark } from "./harness-mark";
 import { agentSummary, agentTitle, type AgentChoice } from "./agents";
+import { useHarnesses } from "./harnesses";
 
 export function AgentBadge({ agent, step = "", compact = false }: {
   agent: AgentChoice & Pick<AgentRef, "name">;
   step?: string;
   compact?: boolean;
 }) {
-  return <Badge data-agent-badge data-harness={agent.harness} title={agentTitle(agent)}>
+  const harnesses = useHarnesses();
+  const title = agentTitle(harnesses, agent);
+  return <Badge data-agent-badge data-harness={agent.harness} title={title}>
     <HarnessMark harness={agent.harness} className="text-text-primary" />
     {agent.name !== step && <span className="text-text-primary">{agent.name}</span>}
-    <span className="min-w-0 truncate font-mono font-normal">{compact ? agentSummary(agent, "default") : agentSummary(agent)}</span>
-    <span className="sr-only">{agentTitle(agent)}</span>
+    <span className="min-w-0 truncate font-mono font-normal">{compact ? agentSummary(harnesses, agent, "default") : agentSummary(harnesses, agent)}</span>
+    <span className="sr-only">{title}</span>
   </Badge>;
 }
 

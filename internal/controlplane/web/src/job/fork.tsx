@@ -8,8 +8,8 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { AdvisorInput, EffortSelect } from "../agent-option-fields";
-import { harnessLabel } from "../agents";
-import { harnessOptionLabel, keyFor, supportedHarnesses } from "../new-job";
+import { harnessLabel, harnessOptions, useHarnesses, type Harnesses } from "../harnesses";
+import { keyFor } from "../new-job";
 import { errorText, useWrite } from "../query";
 import { jobHref } from "../routes";
 import { sentence } from "../settings";
@@ -18,11 +18,11 @@ const formId = "fork-form";
 
 // Another harness clears the first job's model, effort and advisor, so an empty
 // field then keeps nothing.
-export function emptyMeans(job: Pick<Job, "harness" | "model" | "effort" | "advisor">, harness: string) {
+export function emptyMeans(harnesses: Harnesses, job: Pick<Job, "harness" | "model" | "effort" | "advisor">, harness: string) {
   const keeps = !harness || harness === job.harness;
   const means = (value: string, unset: string) => keeps && value ? `Same (${value})` : keeps ? unset : "Harness default";
   return {
-    harness: job.harness ? `Same (${harnessLabel(job.harness)})` : "Pipeline default",
+    harness: job.harness ? `Same (${harnessLabel(harnesses, job.harness)})` : "Pipeline default",
     model: means(job.model, "Pipeline default"),
     effort: means(job.effort, "Pipeline default"),
     advisor: keeps && job.advisor ? means(job.advisor, "") : undefined,
@@ -37,7 +37,8 @@ function ForkDialog({ job, prompt: first }: { job: Job; prompt: string }) {
   const [advisor, setAdvisor] = useState("");
   const key = useRef<ReturnType<typeof keyFor>>(undefined);
   const fork = useWrite(JobService.method.forkJob);
-  const empty = emptyMeans(job, harness);
+  const harnesses = useHarnesses();
+  const empty = emptyMeans(harnesses, job, harness);
   const runs = harness || job.harness;
   const pending = fork.isPending;
   const failure = errorText(fork.error);
@@ -78,7 +79,7 @@ function ForkDialog({ job, prompt: first }: { job: Job; prompt: string }) {
         <Field label="Harness" optional>
           <Select id="fork-harness" value={harness} onChange={event => changeHarness(event.target.value)} disabled={pending}>
             <option value="">{empty.harness}</option>
-            {supportedHarnesses.filter(item => item !== job.harness).map(item => <option key={item} value={item}>{harnessOptionLabel(item)}</option>)}
+            {harnessOptions(harnesses).filter(item => item.name !== job.harness).map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
           </Select>
         </Field>
         <Field label="Model" optional>

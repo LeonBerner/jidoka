@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { canStart, createJobRequest, effortLevels, fieldErrors, formStart, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, takesAdvisor, titleOf } from "@/new-job";
+import { canStart, createJobRequest, fieldErrors, formStart, initialInputValues, initialPipeline, keyFor, newJobKey, pipelineInputs, titleOf } from "@/new-job";
 import { NewJobPage } from "@/new-job/new-job-page";
-import { getJob, historyEntry, HistoryKind, job, JobService, JobState, PipelineService, pipelineSpec, runner, RunnerService, SetupService, UserRole, type Runner } from "./test-fixtures";
+import { getJob, historyEntry, HistoryKind, job, JobService, JobState, knownHarnesses, PipelineService, pipelineSpec, runner, RunnerService, SetupService, UserRole, type Runner } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
 import { click, eventually, query, queryAll, render, setValue, visit } from "./test-dom";
 
@@ -95,19 +95,6 @@ test("fieldErrors names each field a job cannot start without, in the form's ord
   expect(fieldErrors({ prompt: "Fix it" })).toStrictEqual({});
 });
 
-test("harness labels show online status and model placeholders match the selected harness", () => {
-  expect(supportedHarnesses).toStrictEqual(["agy", "claude", "codex", "pi"]);
-  expect(harnessOptionLabel("claude", new Set())).toBe("Claude Code");
-  expect(harnessOptionLabel("claude", new Set(["claude"]))).toBe("Claude Code");
-  expect(harnessOptionLabel("codex", new Set(["claude"]))).toBe("Codex (no online runner)");
-
-  expect(modelPlaceholder("")).toBe("Pipeline / harness default");
-  expect(modelPlaceholder("claude")).toMatch(/sonnet|opus/);
-  expect(modelPlaceholder("codex")).toMatch(/gpt-5-codex/);
-  expect(modelPlaceholder("agy")).toMatch(/gemini/);
-  expect(modelPlaceholder("pi")).toMatch(/Harness default/);
-});
-
 test("Start one like this opens the form filled from the job, and starts a job of its own", async () => {
   visit("#/new?from=j_old");
   const source = getJob({
@@ -153,8 +140,9 @@ test("Start one like this opens the form filled from the job, and starts a job o
 test("a draft keeps only what the form still offers", () => {
   const options = { pipelines: [{ name: "default", inputs: [] }], defaultPipeline: "default", repositories: ["owner/repo"] };
   const draft = { repo: "owner/gone", baseBranch: "", pipeline: "removed", inputs: { x: "1" }, harness: "old-harness", model: "m", effort: "", advisor: "", prompt: "Do it" };
-  expect(formStart(options, draft)).toStrictEqual({ repo: "owner/repo", baseBranch: "", pipeline: "default", inputs: {}, harness: "", model: "m", effort: "", advisor: "", prompt: "Do it" });
-  expect(formStart(options).prompt).toBe("");
+  expect(formStart(options, knownHarnesses, draft)).toStrictEqual({ repo: "owner/repo", baseBranch: "", pipeline: "default", inputs: {}, harness: "", model: "m", effort: "", advisor: "", prompt: "Do it" });
+  expect(formStart(options, [], draft).harness, "the harnesses did not load, so the control plane decides").toBe("old-harness");
+  expect(formStart(options, knownHarnesses).prompt).toBe("");
 });
 
 test("NewJobPage renders declared pipeline inputs, enforces required fields, and sends them as inputs", async () => {
@@ -317,12 +305,6 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   expect(document.querySelector('[data-slot="notice"]'), "online runner hides 0-runner warning").toBe(null);
 });
 
-test("each harness offers the efforts it takes, and only Claude Code an advisor", () => {
-  expect(effortLevels("claude")).toStrictEqual(["low", "medium", "high", "xhigh", "max"]);
-  expect(effortLevels("")).toStrictEqual(effortLevels("claude"));
-  expect(effortLevels("codex")).toContain("ultra");
-  expect(effortLevels("pi")).toContain("off");
-  expect(effortLevels("agy")).toStrictEqual([]);
-  expect(["", "agy", "claude", "codex", "pi"].filter(name => takesAdvisor(name))).toStrictEqual(["", "claude"]);
+test("a new job sends its effort and advisor without the spaces around them", () => {
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", effort: " high ", advisor: " opus " })).toMatchObject({ effort: "high", advisor: "opus" });
 });

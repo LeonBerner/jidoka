@@ -72,13 +72,14 @@ type Spec struct {
 	Name            string
 	Title           string
 	CommandRequired bool
+	// Efforts are weakest first.
+	Efforts         []string
+	Advisor         bool
+	ModelExamples   []string
 	line            Harness
 	env             []string
-	// efforts are weakest first.
-	efforts         []string
 	effortFromAgent bool
 	effortEnv       string
-	advisor         bool
 	noCost          bool
 }
 
@@ -96,10 +97,10 @@ func (s Spec) effortOverridden(effort string, getenv func(string) string) string
 // specs are the harnesses Jidoka runs, sorted by name.
 var specs = []Spec{
 	{Name: "acp", CommandRequired: true, effortFromAgent: true},
-	{Name: "agy", Title: "Antigravity", line: Agy{}, noCost: true},
-	{Name: "claude", Title: "Claude Code", line: Claude{}, env: claudeEnv, efforts: []string{"low", "medium", "high", "xhigh", "max"}, effortEnv: "CLAUDE_CODE_EFFORT_LEVEL", advisor: true},
-	{Name: "codex", Title: "Codex", line: Codex{}, noCost: true, efforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
-	{Name: "pi", Title: "Pi", line: Pi{}, efforts: []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}},
+	{Name: "agy", Title: "Antigravity", line: Agy{}, ModelExamples: []string{"gemini-4-neon-high"}, noCost: true},
+	{Name: "claude", Title: "Claude Code", line: Claude{}, ModelExamples: []string{"sonnet", "opus", "haiku"}, env: claudeEnv, Efforts: []string{"low", "medium", "high", "xhigh", "max"}, effortEnv: "CLAUDE_CODE_EFFORT_LEVEL", Advisor: true},
+	{Name: "codex", Title: "Codex", line: Codex{}, ModelExamples: []string{"gpt-5-codex", "gpt-5"}, noCost: true, Efforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
+	{Name: "pi", Title: "Pi", line: Pi{}, ModelExamples: []string{"claude-sonnet-4-5"}, Efforts: []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}},
 }
 
 func lookup(name string) (Spec, bool) {
@@ -170,12 +171,15 @@ func Installed(lookPath func(string) (string, error)) []string {
 	return installed
 }
 
+// Known leaves out acp, which only a factory names.
+func Known() []Spec {
+	return slices.DeleteFunc(slices.Clone(specs), func(spec Spec) bool { return spec.line == nil })
+}
+
 func Names() []string {
 	names := make([]string, 0, len(specs))
-	for _, spec := range specs {
-		if spec.line != nil {
-			names = append(names, spec.Name)
-		}
+	for _, spec := range Known() {
+		names = append(names, spec.Name)
 	}
 	return names
 }

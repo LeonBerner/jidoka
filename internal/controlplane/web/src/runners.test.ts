@@ -4,7 +4,7 @@ import { harnessWaits, queueLine, removable, runnerConfigSnippet, runnerHarnesse
 import { RunnersPage } from "@/runners/runners-page";
 import { mockApi } from "./test-api";
 import { buttonNamed, click, eventually, markup, query, queryAll, render, staticHtml } from "./test-dom";
-import { Isolation, job, JobService, JobState, runner, runQueue, UserRole } from "./test-fixtures";
+import { Isolation, job, JobService, JobState, knownHarnesses, runner, runQueue, UserRole } from "./test-fixtures";
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
 
@@ -94,8 +94,8 @@ test("Runners shows the agent harnesses each runner has", () => {
 });
 
 test("Runners says which harness queued runs wait for, and offers to remove idle offline runners", () => {
-  expect(harnessWaits(undefined)).toStrictEqual([]);
-  expect(harnessWaits(runQueue({ waiting: 3, blocked: [{ harnesses: ["codex"], waiting: 2 }, { harnesses: ["agy", "claude"], waiting: 1 }] }))).toStrictEqual([
+  expect(harnessWaits(knownHarnesses, undefined)).toStrictEqual([]);
+  expect(harnessWaits(knownHarnesses, runQueue({ waiting: 3, blocked: [{ harnesses: ["codex"], waiting: 2 }, { harnesses: ["agy", "claude"], waiting: 1 }] }))).toStrictEqual([
     "2 runs are waiting for a runner with Codex",
     "1 run is waiting for a runner with Antigravity and Claude Code",
   ]);
@@ -121,7 +121,7 @@ test("Runners says which harness queued runs wait for, and offers to remove idle
 });
 
 test("Runners says which isolation queued runs wait for", () => {
-  expect(harnessWaits(runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], isolation: Isolation.MICROVM, waiting: 1 }] }))).toStrictEqual([
+  expect(harnessWaits(knownHarnesses, runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], isolation: Isolation.MICROVM, waiting: 1 }] }))).toStrictEqual([
     "1 run is waiting for a runner with Codex and at least microVM isolation",
   ]);
   const runners = [runner({ name: "docker-box", kind: "docker", isolation: Isolation.CONTAINER, lastContact: ago(5), online: true })];
@@ -135,7 +135,7 @@ test("Runners says which isolation queued runs wait for", () => {
 });
 
 test("a label no online runner has names the label and links the queued jobs that need it", async () => {
-  expect(harnessWaits(runQueue({ waiting: 2, blocked: [{ labels: ["gpu"], waiting: 1 }, { harnesses: ["codex"], labels: ["arm64", "macos"], waiting: 1 }] }))).toStrictEqual([
+  expect(harnessWaits(knownHarnesses, runQueue({ waiting: 2, blocked: [{ labels: ["gpu"], waiting: 1 }, { harnesses: ["codex"], labels: ["arm64", "macos"], waiting: 1 }] }))).toStrictEqual([
     "1 run is waiting for a runner with label gpu",
     "1 run is waiting for a runner with Codex and labels arm64 and macos",
   ]);
