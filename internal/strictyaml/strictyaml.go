@@ -12,7 +12,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type`)
+var (
+	unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type`)
+	goTypeName   = regexp.MustCompile(`(?s)^(line \d+: cannot unmarshal .*) into ((?:\*|\[\d*\]|map\[[\w.]+\])*)\w+\.\w+$`)
+)
 
 func Decode(path string, body []byte, target any) error {
 	decoder := yaml.NewDecoder(bytes.NewReader(body))
@@ -27,6 +30,14 @@ func Decode(path string, body []byte, target any) error {
 		for _, problem := range typeError.Errors {
 			if match := unknownField.FindStringSubmatch(problem); match != nil {
 				problem = fmt.Sprintf("unknown key %s on line %s", match[2], match[1])
+			}
+			if match := goTypeName.FindStringSubmatch(problem); match != nil {
+				problem = match[1]
+				if strings.HasPrefix(match[2], "[") {
+					problem += " into a list"
+				} else if strings.HasPrefix(match[2], "map[") {
+					problem += " into a mapping"
+				}
 			}
 			problems = append(problems, problem)
 		}
