@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const LeaseDuration = 10 * time.Minute
@@ -29,7 +29,7 @@ func (e *Engine) ExpireLeases(ctx context.Context) error {
 		ended := jobs.RunEnded{Retry: e.retryPolicies(e.configForRun(ctx, run).factory, job.Agent)}
 		_, _, err = e.Store.ExpireLease(ctx, run.ID, ended)
 		switch {
-		case errors.Is(err, runstore.ErrNotActive):
+		case errors.Is(err, jobstore.ErrNotActive):
 			// The run ended, or its runner renewed the lease, since it was listed.
 			continue
 		case err != nil:

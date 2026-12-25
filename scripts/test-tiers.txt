@@ -44,7 +44,6 @@ contract internal/insights
 contract internal/jobs/store
 contract internal/kuberunner
 contract internal/runner
-contract internal/runs/store
 contract internal/sandbox
 contract internal/ship
 contract internal/sources

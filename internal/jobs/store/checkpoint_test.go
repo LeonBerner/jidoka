@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
@@ -51,7 +50,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		Worktree:     []byte("worktree-bytes"),
 		ControlFiles: map[string]string{"assumptions.md": "note\n", "review.json": `{"verdict":"revision_needed"}`, "spec.md": "# Spec\n"},
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
+	if _, _, err := store.CompleteRun(t.Context(), Completion{
 		RunID:      run1.ID,
 		Status:     runs.Failed,
 		FailedStep: "review",
@@ -65,7 +64,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, err := store.runs.ForJob(t.Context(), job.ID)
+	all, err := store.ForJob(t.Context(), job.ID)
 	if err != nil || len(all) != 1 {
 		t.Fatalf("runs = %+v, err = %v", all, err)
 	}
@@ -104,7 +103,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("claim2 = %+v, err = %v", claim2, err)
 	}
 
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
+	if _, _, err := store.CompleteRun(t.Context(), Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "All good"},
@@ -130,7 +129,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	}
 }
 
-func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, runstore.Run, runstore.Run) {
+func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, Run, Run) {
 	t.Helper()
 	job, _, err := store.CreateJob(t.Context(), NewJob{
 		Source:    "api",
@@ -152,7 +151,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, runstor
 	if err != nil || claim1 == nil || claim1.Run.ID != run1.ID {
 		t.Fatalf("claim1 = %+v, err = %v", claim1, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
+	if _, _, err := store.CompleteRun(t.Context(), Completion{
 		RunID:      run1.ID,
 		Status:     runs.Failed,
 		FailedStep: "review",
@@ -192,7 +191,7 @@ func TestResumedRunWithAReplyMidRunClearsCheckpointFields(t *testing.T) {
 
 	// The resumed run succeeds with a PRReady transition, which jobs.Decide turns
 	// into jobs.Working because the reply waits for a run to read it.
-	updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{
+	updated, transitioned, err := store.CompleteRun(t.Context(), Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR"},
@@ -243,7 +242,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 				}
 				ended = jobstest.EndedAs(jobs.PRReady)
 			}
-			updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{
+			updated, transitioned, err := store.CompleteRun(t.Context(), Completion{
 				RunID:  run2.ID,
 				Status: tc.status,
 			}, ended, nil, nil)
@@ -271,7 +270,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		t.Run(string(status)+" fails the job and clears where to resume", func(t *testing.T) {
 			store := openStore(t)
 			job, _, run2 := setupResumedRun(t, store, "api:status:"+string(status))
-			updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: run2.ID, Status: status}, failedWith("Tests fail."), nil, nil)
+			updated, transitioned, err := store.CompleteRun(t.Context(), Completion{RunID: run2.ID, Status: status}, failedWith("Tests fail."), nil, nil)
 			if err != nil || !transitioned || updated.State != jobs.Failed {
 				t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 			}
@@ -288,7 +287,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		job, run1, _ := setupResumedRun(t, store, "api:status:expired")
 
 		now = now.Add(120 * time.Second)
-		expired, err := store.runs.Expired(t.Context())
+		expired, err := store.Expired(t.Context())
 		if err != nil || len(expired) != 1 || expired[0].JobID != job.ID {
 			t.Fatalf("Expired = (%v, %v), want the run of %s", expired, err, job.ID)
 		}

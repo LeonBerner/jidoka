@@ -9,7 +9,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func runningJobs(t *testing.T, store *Store) []RunnerJob {
@@ -43,10 +42,10 @@ func TestRunningJobsAndTheQueue(t *testing.T) {
 		t.Fatalf("jobs = %+v", jobs)
 	}
 	job := jobs[0]
-	if job.Runner != "runner-1" || job.RunID != claim.Run.ID || job.JobID != running.ID || job.Title != running.Title || job.Kind != runstore.KindAgent || job.StartedAt.IsZero() {
+	if job.Runner != "runner-1" || job.RunID != claim.Run.ID || job.JobID != running.ID || job.Title != running.Title || job.Kind != KindAgent || job.StartedAt.IsZero() {
 		t.Fatalf("job = %+v", job)
 	}
-	queue, err := store.runs.QueueStats(t.Context())
+	queue, err := store.QueueStats(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +67,7 @@ func TestRunningJobsShowWhatAJobIsDoing(t *testing.T) {
 	}
 	ingest := func(events ...json.RawMessage) RunnerJob {
 		t.Helper()
-		if _, err := store.runs.IngestEvents(t.Context(), claim.Run.ID, events); err != nil {
+		if _, err := store.IngestEvents(t.Context(), claim.Run.ID, events); err != nil {
 			t.Fatal(err)
 		}
 		return runningJobs(t, store)[0]
@@ -134,7 +133,7 @@ func TestRunningOnCountsOnlyTheRunsARunnerHolds(t *testing.T) {
 		t.Helper()
 		var running int
 		err := store.inTx(t.Context(), func(tx transaction) (err error) {
-			running, err = store.runs.RunningOn(t.Context(), tx.Tx, runner)
+			running, err = store.RunningOn(t.Context(), tx.Tx, runner)
 			return err
 		})
 		if err != nil {

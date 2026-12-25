@@ -15,14 +15,14 @@ func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 		if job.State == jobs.Working || job.State == jobs.Waiting {
 			return jobs.ErrStillWorking
 		}
-		active, err := s.runs.ActiveCount(ctx, tx.Tx, jobID)
+		active, err := s.ActiveCount(ctx, tx.Tx, jobID)
 		if err != nil {
 			return err
 		}
 		if active > 0 {
 			return jobs.ErrStillWorking
 		}
-		if err = s.runs.DeleteForJob(ctx, tx.Tx, jobID); err != nil {
+		if err = s.DeleteForJob(ctx, tx.Tx, jobID); err != nil {
 			return err
 		}
 		for _, remove := range []func(context.Context, string) error{

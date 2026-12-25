@@ -10,25 +10,23 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	t.Helper()
 	db := databasetest.Open(t)
-	runs := runstore.New(db)
-	store := New(db, runs)
+	store := New(db)
 	return store, factory.NewStore(db, store)
 }
 
-func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) runstore.Run {
+func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) Run {
 	t.Helper()
 	run, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if claim || finish {
-		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate runstore.Run, _ Job) bool { return candidate.ID == run.ID }, nil)
+		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate Run, _ Job) bool { return candidate.ID == run.ID }, nil)
 		if err != nil || claimed == nil {
 			t.Fatalf("claim = %+v, %v", claimed, err)
 		}
@@ -75,15 +73,15 @@ func TestARunKeepsTheSnapshotItWasQueuedWith(t *testing.T) {
 	if queued.FactorySnapshot != "hash-1" {
 		t.Fatalf("queued = %+v", queued)
 	}
-	var seen runstore.Run
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run runstore.Run, _ Job) bool {
+	var seen Run
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run Run, _ Job) bool {
 		seen = run
 		return true
 	}, nil)
 	if err != nil || claim == nil || seen.FactorySnapshot != "hash-1" || claim.Run.FactorySnapshot != "hash-1" {
 		t.Fatalf("claim = %+v, seen = %+v, err = %v", claim, seen, err)
 	}
-	if run, err := store.runs.Get(t.Context(), queued.ID); err != nil || run.FactorySnapshot != "hash-1" {
+	if run, err := store.Get(t.Context(), queued.ID); err != nil || run.FactorySnapshot != "hash-1" {
 		t.Fatalf("run = %+v, %v", run, err)
 	}
 }
@@ -131,7 +129,7 @@ func TestSnapshotsInUseAreTheOnesQueuedAndRunningRunsHold(t *testing.T) {
 
 	var inUse []string
 	err := store.inTx(t.Context(), func(tx transaction) (err error) {
-		inUse, err = store.runs.ActiveSnapshots(t.Context(), tx.Tx)
+		inUse, err = store.ActiveSnapshots(t.Context(), tx.Tx)
 		return err
 	})
 	slices.Sort(inUse)

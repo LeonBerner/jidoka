@@ -9,7 +9,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // The jobs name the project in another case than oneAtOnce does.
@@ -61,7 +60,7 @@ func TestAProjectAtItsCapHoldsBackItsNextJobButNoOtherProjects(t *testing.T) {
 		t.Fatalf("the job that holds the place waits for %+v (err %v)", wait, err)
 	}
 
-	history, err := store.runs.ForJob(t.Context(), first.ID)
+	history, err := store.ForJob(t.Context(), first.ID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -81,7 +80,7 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 		t.Fatalf("claimed %q, want %s", got, holder.ID)
 	}
 	waiting := queuedJob(t, store, "api:2", "owner/repo")
-	history, err := store.runs.ForJob(t.Context(), holder.ID)
+	history, err := store.ForJob(t.Context(), holder.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +88,7 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 		Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened it."},
 		PR: &jobs.PR{Number: 7}, MergeGateHead: "abc123",
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: history[0].ID, Status: runs.Succeeded}, judged, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: history[0].ID, Status: runs.Succeeded}, judged, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	gateRun, err := store.QueueRun(t.Context(), holder.ID, "claude", nil, 0)

@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // IngestEvents stores a running run's activity in order and returns the highest
@@ -76,7 +76,7 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 	return cursor, err
 }
 
-func (s *Store) Events(ctx context.Context, runID string, after int64) (runnerv1.RunEventPage, error) {
+func (s *Store) RunEvents(ctx context.Context, runID string, after int64) (runnerv1.RunEventPage, error) {
 	page := runnerv1.RunEventPage{Cursor: after, Events: []json.RawMessage{}}
 	rows, err := s.pool.ListEvents(ctx, sqlitedb.ListEventsParams{Run: runID, After: after})
 	if err != nil {

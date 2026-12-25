@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -31,8 +30,7 @@ type clockedSchedule struct {
 func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	runs := runstore.New(db)
-	store := jobstore.New(db, runs)
+	store := jobstore.New(db)
 	saved := factory.NewStore(db, store)
 	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Schedule: expression, Timezone: "UTC"}
 	pipelines := map[string]factory.Pipeline{"maintainer": {Name: "maintainer"}, "default": {Name: "default"}, "neon": {Name: "neon"}}

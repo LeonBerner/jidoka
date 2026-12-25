@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 type Aged struct {
@@ -29,15 +29,13 @@ type Pruned struct {
 // No run resumes from the blobs that PruneBlobs deletes, so the caller need not
 // hold the jobs' rows.
 func (s *Store) PruneBlobs(ctx context.Context, tx *sql.Tx, aged Aged) (Pruned, error) {
-	protected, err := names(aged.ProtectedJobs)
-	if err != nil {
-		return Pruned{}, err
-	}
+	protected := names(aged.ProtectedJobs)
 	queries := s.bind(tx)
 	queued, running := string(runs.Queued), string(runs.Running)
 	before := stamp(s.now().Add(-aged.Age))
 
 	var pruned Pruned
+	var err error
 	if pruned.ActivityEvents, err = queries.PruneEvents(ctx, sqlitedb.PruneEventsParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
 		return pruned, err
 	}
@@ -58,10 +56,7 @@ const markerRoom = 128
 // step says how it ended. Compacting a run again changes nothing. The caller
 // calls again while took equals limit.
 func (s *Store) CompactOutput(ctx context.Context, tx *sql.Tx, aged Aged, limit int) (took int, changed int64, err error) {
-	protected, err := names(aged.ProtectedJobs)
-	if err != nil {
-		return 0, 0, err
-	}
+	protected := names(aged.ProtectedJobs)
 	queries := s.bind(tx)
 	ids, err := queries.ListRunsToCompact(ctx, sqlitedb.ListRunsToCompactParams{
 		Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(s.now().Add(-aged.Age)),
@@ -222,9 +217,6 @@ func (s *Store) ExpiredCheckpoints(ctx context.Context, tx *sql.Tx, age time.Dur
 // names, as LatestCheckpointTx requires. It also saw that no job will resume
 // from them.
 func (s *Store) DeleteCheckpoints(ctx context.Context, tx *sql.Tx, runIDs []string) (int64, error) {
-	list, err := names(runIDs)
-	if err != nil {
-		return 0, err
-	}
+	list := names(runIDs)
 	return s.bind(tx).DeleteCheckpoints(ctx, list)
 }

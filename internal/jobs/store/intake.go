@@ -260,7 +260,7 @@ func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error)
 	if otherWorking, err := hasOtherWorkingScheduleJob(ctx, tx, job); err != nil || otherWorking {
 		return otherWorking, err
 	}
-	active, err := s.runs.ActiveCount(ctx, tx.Tx, job.ID)
+	active, err := s.ActiveCount(ctx, tx.Tx, job.ID)
 	return active > 0, err
 }
 

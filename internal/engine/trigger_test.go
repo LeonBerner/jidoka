@@ -17,7 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -78,8 +77,7 @@ steps:
 func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engine.Engine) {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 
 	fac, err := factory.FromSources(triggerFactorySources())
 	if err != nil {
@@ -95,7 +93,7 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 
 	eng := engine.New(engine.Options{
 		Store:     store,
-		Runs:      runStore,
+		Runs:      store,
 		Snapshots: intake.FactoryStore,
 		PublicURL: "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
@@ -185,7 +183,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("child1 initial prompt entries = %+v, err = %v", entries, err)
 	}
 
-	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, runstore.ErrNotActive) {
+	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, jobstore.ErrNotActive) {
 		t.Fatalf("duplicate Complete err = %v, want ErrRunNotActive", err)
 	}
 	dupChild, dupCreated, err := intake.Trigger(ctx, jobstore.Trigger{
@@ -307,8 +305,7 @@ func TestFailedRunDoesNotFireTriggers(t *testing.T) {
 
 func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 
 	fac := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
@@ -381,7 +378,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	var triggerCalls int
 	eng := engine.New(engine.Options{
 		Store:     store,
-		Runs:      runStore,
+		Runs:      store,
 		Snapshots: intake.FactoryStore,
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			triggerCalls++

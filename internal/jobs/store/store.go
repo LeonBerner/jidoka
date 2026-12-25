@@ -1,5 +1,5 @@
-// Package jobstore stores jobs and their log. Its transactions take the job's row before the
-// run's.
+// Package jobstore stores jobs, their log and their runs. Its transactions take the job's row
+// before the run's.
 package jobstore
 
 import (
@@ -10,7 +10,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const (
@@ -34,28 +33,30 @@ var (
 
 type Store struct {
 	db       *database.DB
-	runs     *runstore.Store
 	bind     func(conn) queries
 	pool     queries
 	now      func() time.Time
 	onChange func(job, run string)
+	onOutput func(job, run string)
 	tracing  bool
 	observer Observer
 }
 
-func New(db *database.DB, runs *runstore.Store) *Store {
+func New(db *database.DB) *Store {
 	bind := bind(db.Engine())
-	return &Store{db: db, runs: runs, bind: bind, pool: bind(db.Pool()), now: time.Now}
+	return &Store{db: db, bind: bind, pool: bind(db.Pool()), now: time.Now}
 }
 
-func (s *Store) SetClock(now func() time.Time) {
-	s.now = now
-	s.runs.SetClock(now)
-}
+func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
 // OnChange sets a hook that runs on the committing goroutine, so it must return
 // quickly. Set it before the store is used, because it does not synchronise.
 func (s *Store) OnChange(hook func(job, run string)) { s.onChange = hook }
+
+// OnOutput sets a hook that runs on the goroutine that ingests the events, so
+// it must return quickly. Set it before the store is used: it does not
+// synchronise.
+func (s *Store) OnOutput(hook func(job, run string)) { s.onOutput = hook }
 
 // A job made while tracing is off is never traced (ADR 0011). Set it before the store is used,
 // because it does not synchronise.

@@ -1,5 +1,4 @@
-// Package runstore stores runs and what each leaves behind.
-package runstore
+package jobstore
 
 import (
 	"context"
@@ -11,14 +10,13 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 const KindAgent = "agent"
 
 var (
-	ErrNotFound  = errors.New("not found")
 	ErrNotActive = errors.New("run is not active")
 	// ErrInvalidEvents means a batch of run events breaks the rules: too many,
 	// malformed, out of sequence, or unlike the events already stored under
@@ -29,26 +27,6 @@ var (
 	// it or it ended, or its queue timeout did not end yet.
 	ErrNotQueued = errors.New("run is not queued past its queue timeout")
 )
-
-type Store struct {
-	db       *database.DB
-	bind     func(conn) queries
-	pool     queries
-	now      func() time.Time
-	onOutput func(job, run string)
-}
-
-func New(db *database.DB) *Store {
-	bind := bind(db.Engine())
-	return &Store{db: db, bind: bind, pool: bind(db.Pool()), now: time.Now}
-}
-
-func (s *Store) SetClock(now func() time.Time) { s.now = now }
-
-// OnOutput sets a hook that runs on the goroutine that ingests the events, so
-// it must return quickly. Set it before the store is used: it does not
-// synchronise.
-func (s *Store) OnOutput(hook func(job, run string)) { s.onOutput = hook }
 
 // Stages is filled only by ForJob.
 type Run struct {
@@ -130,7 +108,7 @@ func newRun(row sqlitedb.GetRunRow) (Run, error) {
 	return run, nil
 }
 
-func get(ctx context.Context, q queries, id string) (Run, error) {
+func getRun(ctx context.Context, q queries, id string) (Run, error) {
 	row, err := q.GetRun(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, ErrNotFound
@@ -141,10 +119,10 @@ func get(ctx context.Context, q queries, id string) (Run, error) {
 	return newRun(row)
 }
 
-func (s *Store) Get(ctx context.Context, id string) (Run, error) { return get(ctx, s.pool, id) }
+func (s *Store) Get(ctx context.Context, id string) (Run, error) { return getRun(ctx, s.pool, id) }
 
 func (s *Store) GetTx(ctx context.Context, tx *sql.Tx, id string) (Run, error) {
-	return get(ctx, s.bind(tx), id)
+	return getRun(ctx, s.bind(tx), id)
 }
 
 func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
@@ -225,11 +203,4 @@ func toStage(row sqlitedb.ListJobRunStagesRow) runnerv1.StageResult {
 		stage.Cost = &row.Cost.Float64
 	}
 	return stage
-}
-
-func boolToInt(v bool) int64 {
-	if v {
-		return 1
-	}
-	return 0
 }

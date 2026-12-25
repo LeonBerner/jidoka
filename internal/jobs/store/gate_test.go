@@ -15,16 +15,15 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingMS *int64, withCheckpoint bool) (Job, runstore.Run) {
+func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingMS *int64, withCheckpoint bool) (Job, Run) {
 	t.Helper()
 	run, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil {
 		t.Fatalf("QueueRun: %v", err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ runstore.Run, cand Job) bool {
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ Run, cand Job) bool {
 		return cand.ID == job.ID
 	}, nil)
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
@@ -45,7 +44,7 @@ func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingM
 	if gate.TimeoutAt != nil {
 		pause.Timeout = gate.TimeoutAt.Sub(store.now())
 	}
-	updated, transitioned, err := store.CompleteRun(t.Context(), runstore.Completion{
+	updated, transitioned, err := store.CompleteRun(t.Context(), Completion{
 		RunID:      run.ID,
 		Status:     runs.Waiting,
 		Checkpoint: cp,
@@ -66,7 +65,7 @@ func TestGatePersistAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := New(db, runstore.New(db))
+	store := New(db)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
 
@@ -92,7 +91,7 @@ func TestGatePersistAcrossReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopenedDB.Close()
-	reopened := New(reopenedDB, runstore.New(reopenedDB))
+	reopened := New(reopenedDB)
 
 	got, err := reopened.Job(t.Context(), job.ID)
 	if err != nil {
@@ -132,7 +131,7 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 	}
 
 	claim0 := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -244,7 +243,7 @@ func TestSendBackGateResumesBeforeTheGateFromItsCheckpoint(t *testing.T) {
 	}
 
 	_, second := pauseAtGate(t, store, job, jobs.Gate{Step: "approve", Message: "Ship it?"}, nil, true)
-	resumed, err := store.runs.Get(ctx, second.ID)
+	resumed, err := store.Get(ctx, second.ID)
 	if err != nil || resumed.ResumeFromStep != "implement" || resumed.CheckpointRunID != first.ID {
 		t.Fatalf("the run after the gate = %+v, %v; want it to resume at implement from %s", resumed, err, first.ID)
 	}
@@ -515,7 +514,7 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 func finishJob(t *testing.T, store *Store, job Job, status runs.State, state jobs.State) {
 	t.Helper()
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status}, jobstest.EndedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: status}, jobstest.EndedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -581,7 +580,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		if resumedRun.ResumeFromStep != "implement" || resumedRun.CheckpointRunID != gateRun.ID {
 			t.Fatalf("resumedRun = %+v, want resume implement/%s", resumedRun, gateRun.ID)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ runstore.Run, cand Job) bool {
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Job) bool {
 			return cand.ID == job.ID
 		}, nil)
 		if err != nil || claim == nil || claim.Run.ID != resumedRun.ID {
@@ -592,7 +591,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("Reply: %v", err)
 		}
 
-		updated, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
+		updated, transitioned, err := store.CompleteRun(ctx, Completion{
 			RunID:  resumedRun.ID,
 			Status: runs.Succeeded,
 		}, jobstest.EndedAsPR(jobs.PRReady, 42), nil, nil)
@@ -635,13 +634,13 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			if err != nil {
 				t.Fatalf("QueueRun: %v", err)
 			}
-			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ runstore.Run, cand Job) bool {
+			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Job) bool {
 				return cand.ID == job.ID
 			}, nil); err != nil {
 				t.Fatalf("ClaimRun: %v", err)
 			}
 
-			updated, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
+			updated, transitioned, err := store.CompleteRun(ctx, Completion{
 				RunID:  run.ID,
 				Status: status,
 			}, failedWith("Tests fail."), nil, nil)
@@ -680,12 +679,12 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			if run.ResumeFromStep != "implement" || run.CheckpointRunID != gateRun.ID {
 				t.Fatalf("attempt %d run resume = (%q, %q), want (implement, %s)", i, run.ResumeFromStep, run.CheckpointRunID, gateRun.ID)
 			}
-			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ runstore.Run, cand Job) bool {
+			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Job) bool {
 				return cand.ID == job.ID
 			}, nil); err != nil {
 				t.Fatalf("attempt %d ClaimRun: %v", i, err)
 			}
-			updated, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
+			updated, transitioned, err := store.CompleteRun(ctx, Completion{
 				RunID:  run.ID,
 				Status: reportStatus,
 			}, jobstest.EndedAs(jobs.Working), nil, nil)

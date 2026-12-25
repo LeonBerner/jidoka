@@ -22,7 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type crashable struct {
@@ -63,12 +62,12 @@ func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable 
 	if err != nil {
 		t.Fatal(err)
 	}
-	runStore := runstore.New(db)
-	token, err := identity.New(db, fleet.New(db, runStore)).CreateToken(t.Context(), "runner-1", identity.RoleAll)
+	store := jobstore.New(db)
+	token, err := identity.New(db, fleet.New(db, store)).CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.system = &system{db: db, database: path, store: jobstore.New(db, runStore), runs: runStore, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
+	c.system = &system{db: db, database: path, store: store, runs: store, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
 	c.start(t)
 	t.Cleanup(func() {
 		c.stop()

@@ -14,14 +14,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func openStore(t *testing.T) *Store {
 	t.Helper()
 	db := databasetest.Open(t)
-	return New(db, runstore.New(db))
+	return New(db)
 }
 
 func (s *Store) q() databasetest.Querier { return databasetest.SQL(s.db) }
@@ -82,7 +81,7 @@ func reported(state jobs.State) runs.State {
 
 func completeRun(t *testing.T, store *Store, runID string, state jobs.State) {
 	t.Helper()
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: runID, Status: reported(state)}, jobstest.EndedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: runID, Status: reported(state)}, jobstest.EndedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -220,7 +219,7 @@ func TestAJobKeepsItsRetriesUntilAPersonReplies(t *testing.T) {
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
 	lost := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second}}}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, lost, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, lost, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	retrying, err := store.Job(t.Context(), job.ID)
@@ -239,7 +238,7 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := New(db, runstore.New(db))
+	store := New(db)
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
 	if err := db.Close(); err != nil {
@@ -250,7 +249,7 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopenedDB.Close()
-	if run, err := New(reopenedDB, runstore.New(reopenedDB)).runs.Get(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
+	if run, err := New(reopenedDB).Get(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
 }

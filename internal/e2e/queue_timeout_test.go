@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func gpuFactory(timeout time.Duration) func(t *testing.T, directory string) {
@@ -24,7 +23,7 @@ queue_timeout: %s
 	}
 }
 
-func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, runstore.Run) {
+func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, jobstore.Run) {
 	t.Helper()
 	s := startWith(t, options{claude: claudeScript, factory: gpuFactory(timeout)})
 	runners := fleet.New(s.db, s.runs)
@@ -33,7 +32,7 @@ func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, ru
 		return err == nil && len(fleet.Online(listed, time.Now())) == 1
 	})
 	job := s.startJob(t, "api:gpu", "gpu")
-	var queued runstore.Run
+	var queued jobstore.Run
 	eventually(t, "the job's run to be queued", func() bool {
 		found, ok, err := s.runs.QueuedFor(t.Context(), job.ID)
 		if err != nil {

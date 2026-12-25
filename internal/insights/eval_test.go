@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type candidate string
@@ -74,7 +73,7 @@ func (c *evalClock) run(t *testing.T, jobID string, took time.Duration, tokens i
 	t.Helper()
 	runID := c.start(t, jobID)
 	c.at = c.at.Add(took)
-	completion := runstore.Completion{RunID: runID, Status: ended.Status, Tokens: &tokens, Cost: cost, Change: change}
+	completion := jobstore.Completion{RunID: runID, Status: ended.Status, Tokens: &tokens, Cost: cost, Change: change}
 	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +83,7 @@ func (c *evalClock) judged(t *testing.T, jobID string, holdout *runnerv1.Holdout
 	t.Helper()
 	runID := c.start(t, jobID)
 	c.at = c.at.Add(time.Minute)
-	completion := runstore.Completion{RunID: runID, Status: ended.Status, Holdout: holdout}
+	completion := jobstore.Completion{RunID: runID, Status: ended.Status, Holdout: holdout}
 	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
 		t.Fatal(err)
 	}

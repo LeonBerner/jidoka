@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -64,7 +63,7 @@ type Context struct {
 	Runs   int   `json:"runs"`
 }
 
-func (c *Context) add(run runstore.EndedRun) {
+func (c *Context) add(run jobstore.EndedRun) {
 	if run.ContextTokens > 0 {
 		c.Tokens += run.ContextTokens
 		c.Runs++
@@ -272,7 +271,7 @@ func (in *Insights) Stats(ctx context.Context, days int, repo string, readable j
 	return b.stats, nil
 }
 
-func (in *Insights) ownersOf(ctx context.Context, ended []runstore.EndedRun, repos jobs.Repos) (map[string]jobstore.Facts, error) {
+func (in *Insights) ownersOf(ctx context.Context, ended []jobstore.EndedRun, repos jobs.Repos) (map[string]jobstore.Facts, error) {
 	seen := map[string]bool{}
 	ids := []string{}
 	for _, run := range ended {
@@ -310,7 +309,7 @@ type builder struct {
 	index             map[string]int
 
 	moved   []jobstore.Facts
-	ended   []runstore.EndedRun
+	ended   []jobstore.EndedRun
 	owners  map[string]jobstore.Facts
 	touches map[string][]jobstore.HumanTouch
 
@@ -374,7 +373,7 @@ func (b *builder) day(at time.Time) (int, bool) {
 
 func (b *builder) inRange(at *time.Time) bool { return at != nil && !at.Before(b.first) }
 
-func (b *builder) eachRun(visit func(runstore.EndedRun, jobstore.Facts)) {
+func (b *builder) eachRun(visit func(jobstore.EndedRun, jobstore.Facts)) {
 	for _, run := range b.ended {
 		if job, ok := b.owners[run.JobID]; ok && !run.EndedAt.Before(b.first) {
 			visit(run, job)
@@ -400,7 +399,7 @@ func (b *builder) countJobs() {
 func (b *builder) countRuns() {
 	stats := &b.stats
 	var lengths, waits []int64
-	b.eachRun(func(run runstore.EndedRun, job jobstore.Facts) {
+	b.eachRun(func(run jobstore.EndedRun, job jobstore.Facts) {
 		stats.Tokens += run.Tokens
 		if run.Cost != nil {
 			stats.Cost += *run.Cost
@@ -626,7 +625,7 @@ func (b *builder) countMergeGate() {
 
 func (b *builder) countSteps() {
 	totals := map[string]int{}
-	b.eachRun(func(run runstore.EndedRun, _ jobstore.Facts) {
+	b.eachRun(func(run jobstore.EndedRun, _ jobstore.Facts) {
 		day, shown := b.day(run.EndedAt)
 		for _, stage := range run.AgentStages {
 			totals[stage.Name]++

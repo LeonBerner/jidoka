@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	trackerport "github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -43,7 +42,7 @@ func newTracking(t *testing.T) *tracking {
 	db := databasetest.OpenSQLite(t)
 	log := &bytes.Buffer{}
 	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"}
-	tracker, err := NewIssues(options, jobstore.New(db, runstore.New(db)), labeltracker.Options{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress, Log: log})
+	tracker, err := NewIssues(options, jobstore.New(db), labeltracker.Options{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress, Log: log})
 	if err != nil {
 		t.Fatal(err)
 	}

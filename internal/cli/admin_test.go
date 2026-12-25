@@ -12,7 +12,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func adminConfig(t *testing.T) (cfgPath, dbPath string) {
@@ -32,7 +31,7 @@ func openJobs(t *testing.T, path string) (*database.DB, *jobstore.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	return db, jobstore.New(db, runstore.New(db))
+	return db, jobstore.New(db)
 }
 
 func runAdmin(t *testing.T, cfgPath string, args ...string) string {

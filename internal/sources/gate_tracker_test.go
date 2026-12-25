@@ -9,7 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -23,7 +22,7 @@ func pauseJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
 		t.Fatalf("claim = (%+v, %v)", claim, err)
 	}
-	if _, _, err := p.store.CompleteRun(t.Context(), runstore.Completion{
+	if _, _, err := p.store.CompleteRun(t.Context(), jobstore.Completion{
 		RunID:      run.ID,
 		Status:     runs.Waiting,
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},

@@ -6,7 +6,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // A crash between the commit and a call to Observer loses that one call: the
@@ -14,7 +13,7 @@ import (
 // goroutine, so they must return quickly.
 type Observer interface {
 	// RunEnded has no steps for a run whose lease ran out.
-	RunEnded(job Job, run runstore.Run, stages []runnerv1.StageResult)
+	RunEnded(job Job, run Run, stages []runnerv1.StageResult)
 	Moved(job Job, next jobs.Job, now time.Time)
 }
 
@@ -26,7 +25,7 @@ func (s *Store) runEnded(ctx context.Context, tx transaction, job Job, runID str
 	if observer == nil {
 		return nil
 	}
-	run, err := s.runs.GetTx(ctx, tx.Tx, runID)
+	run, err := s.GetTx(ctx, tx.Tx, runID)
 	if err != nil {
 		return err
 	}

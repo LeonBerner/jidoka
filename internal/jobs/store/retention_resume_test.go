@@ -9,7 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
@@ -18,7 +17,7 @@ func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
 	store.SetClock(func() time.Time { return now })
 	job := createJob(t, store, "api:prune-resume")
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{
+	if _, _, err := store.CompleteRun(t.Context(), Completion{
 		RunID:      claim.Run.ID,
 		Status:     runs.Failed,
 		FailedStep: "work",

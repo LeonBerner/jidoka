@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const homeReadTimeout = 15 * time.Second
@@ -26,7 +25,7 @@ func (e *Engine) mayReadHome(ctx context.Context, actsFor jobs.ActsFor, home, ac
 	return e.mayAct(ctx, access.Request{ActsFor: actsFor, Repo: home, Reads: true, Action: action, Target: target, Repeats: repeats})
 }
 
-func (e *Engine) mayGoOn(ctx context.Context, job jobstore.Job, run runstore.Run) error {
+func (e *Engine) mayGoOn(ctx context.Context, job jobstore.Job, run jobstore.Run) error {
 	if err := e.mayShip(ctx, job); err != nil || run.Home.Repo == "" {
 		return err
 	}
@@ -35,7 +34,7 @@ func (e *Engine) mayGoOn(ctx context.Context, job jobstore.Job, run runstore.Run
 
 // homeForRun gives a merge gate run no home, because that run reads untrusted
 // text and its narrow prompt is part of its safety.
-func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run runstore.Run) (*runnerv1.ReadRepository, string) {
+func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run jobstore.Run) (*runnerv1.ReadRepository, string) {
 	if run.Head != "" {
 		return nil, ""
 	}
@@ -69,7 +68,7 @@ func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run runstore.
 		return nil, jobs.Sentence(fmt.Sprintf("Jidoka could not read %s, the home repository of %s: %v", home, job.Repo, err))
 	}
 	read.Home = true
-	if err := e.Runs.SetHome(ctx, run.ID, runstore.Home{Repo: home, SHA: read.Commit}); err != nil {
+	if err := e.Runs.SetHome(ctx, run.ID, jobstore.Home{Repo: home, SHA: read.Commit}); err != nil {
 		return nil, "Jidoka could not record which commit of the home repository the run gets."
 	}
 	return &read, ""
@@ -105,7 +104,7 @@ func (e *Engine) readable(ctx context.Context, repo, commit string) (runnerv1.Re
 
 // A run goes on with the token it has when freshHomeTokens has no new one: it
 // has usually read the repository by then.
-func (e *Engine) freshHomeTokens(ctx context.Context, forges forge.Forges, job jobstore.Job, run runstore.Run) map[string]string {
+func (e *Engine) freshHomeTokens(ctx context.Context, forges forge.Forges, job jobstore.Job, run jobstore.Run) map[string]string {
 	if run.Home.Repo == "" {
 		return nil
 	}

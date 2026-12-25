@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 var installed = databasetest.NewTemplate(func(path string) error {
@@ -63,11 +62,10 @@ func openStores(t testing.TB, sqlite bool) controlplane.Stores {
 
 // StoresOn wires the stores of a control plane as jidoka start does.
 func StoresOn(db *database.DB, workflows string) controlplane.Stores {
-	runs := runstore.New(db)
-	jobs := jobstore.New(db, runs)
-	runners := fleet.New(db, runs)
+	jobs := jobstore.New(db)
+	runners := fleet.New(db, jobs)
 	return controlplane.Stores{
-		Workflows: workflows, Jobs: jobs, Runs: runs, Leases: database.NewLeases(db), Identity: identity.New(db, runners),
+		Workflows: workflows, Jobs: jobs, Runs: jobs, Leases: database.NewLeases(db), Identity: identity.New(db, runners),
 		Fleet: runners, Factory: factory.NewStore(db, jobs), Database: db,
 	}
 }

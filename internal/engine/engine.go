@@ -24,7 +24,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -42,7 +41,7 @@ type TriggerStarter func(ctx context.Context, trigger jobstore.Trigger) (jobstor
 
 type Options struct {
 	Store     *jobstore.Store
-	Runs      *runstore.Store
+	Runs      *jobstore.Store
 	Snapshots *factory.Store
 	Fleet     *fleet.Store
 	// Live is asked at each use. A run keeps the factory, the run timeout and the
@@ -408,7 +407,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	_, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
+	_, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
 	}
@@ -429,7 +428,7 @@ func pipelineStepIndex(steps []runnerv1.Step, name string) int {
 
 // resolveTriggers ignores a report that does not match the pipeline, as a
 // runner's mistake.
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run jobstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
 	if len(triggers) == 0 {
 		return nil, nil, nil
 	}
@@ -572,7 +571,7 @@ func lookupGateIn(fac *factory.Factory, pipelineName, stepName string) *runnerv1
 	return nil
 }
 
-func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run runstore.Run, job jobstore.Job) *int64 {
+func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run jobstore.Run, job jobstore.Job) *int64 {
 	if run.StartedAt == nil {
 		return nil
 	}
@@ -602,7 +601,7 @@ func (e *Engine) cannotRun(ctx context.Context, jobID, reason string) error {
 }
 
 func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
-	job, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
+	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
 	if moved {
 		e.changed(job.ID)
 	}
@@ -640,7 +639,7 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	if run.Kind != runstore.KindAgent || run.Status != runs.Running {
+	if run.Kind != jobstore.KindAgent || run.Status != runs.Running {
 		return nil, nil
 	}
 	job, err := e.Store.Job(ctx, run.JobID)

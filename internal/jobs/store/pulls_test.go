@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
@@ -205,7 +204,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := New(db, runstore.New(db))
+	store := New(db)
 	store.SetClock(func() time.Time { return now })
 
 	job := createJob(t, store, "k-steward")
@@ -253,7 +252,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatal(err)
 	}
 	defer db.Close()
-	store = New(db, runstore.New(db))
+	store = New(db)
 	store.SetClock(func() time.Time { return now })
 
 	reloaded, err := store.Job(ctx, job.ID)

@@ -22,7 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -46,13 +45,12 @@ func reviewsAt(times ...time.Time) []forge.Review {
 func newEngine(t *testing.T) *engine.Engine {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 	return engine.New(engine.Options{
 		Store:     store,
-		Runs:      runStore,
+		Runs:      store,
 		Snapshots: factory.NewStore(db, store),
-		Fleet:     fleet.New(db, runStore),
+		Fleet:     fleet.New(db, store),
 		Live:      livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
 }
@@ -404,7 +402,7 @@ func TestRepeatedStepsQueueOneRunForAJob(t *testing.T) {
 		advance(t, e, job.ID)
 	}
 	runList, err := e.Runs.ForJob(t.Context(), job.ID)
-	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != runstore.KindAgent {
+	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != jobstore.KindAgent {
 		t.Fatalf("runs = %+v, err = %v", runList, err)
 	}
 }
@@ -550,7 +548,7 @@ func TestCompleteRejectsUnknownStateAndInactiveRuns(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 	complete(t, e, request.RunID, succeed("no_change", "Done"))
-	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); !errors.Is(err, runstore.ErrNotActive) {
+	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); !errors.Is(err, jobstore.ErrNotActive) {
 		t.Fatalf("error = %v", err)
 	}
 }

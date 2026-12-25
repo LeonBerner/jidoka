@@ -26,7 +26,7 @@ VARIABLES
     runner,      \* runs.runner: the runner the run was handed to
     leaseOut,    \* runs.lease_expires_at <= now
     cancelAsked, \* runs.cancel_requested_at is set
-    listed,      \* the runs a sweep listed (runstore.Expired) and has not handled
+    listed,      \* the runs a sweep listed (jobstore.Expired) and has not handled
     job,         \* the job's state and Retried[RunnerLost]
     handedTo,    \* ghost: every runner each run was handed to
     turnStart,   \* ghost: the first run of the job's current turn
@@ -106,7 +106,7 @@ QueueRun ==
 (***************************************************************************)
 
 (* A runner's ready takes a queued run (Engine.Assign, jobstore.ClaimRun,  *)
-(* runstore.Claim). The page of queued runs is read outside the            *)
+(* jobstore.Claim). The page of queued runs is read outside the            *)
 (* transaction, so any run may be on it, and the claim takes it only while *)
 (* it is still queued.                                                     *)
 Claim(w, r) ==
@@ -198,7 +198,7 @@ LeaseRunsOut(r) ==
                    handedTo, turnStart, swept, strayHeard>>
 
 (* The leader's sweep (Engine.ExpireLeases) lists the running runs whose   *)
-(* lease ran out (runstore.Expired) outside any transaction, then handles  *)
+(* lease ran out (jobstore.Expired) outside any transaction, then handles  *)
 (* each one in a transaction of its own before it lists again.             *)
 SweepLists ==
     /\ listed = {}
@@ -208,7 +208,7 @@ SweepLists ==
                    handedTo, turnStart, swept, strayHeard>>
 
 (* jobstore.ExpireLease on a listed run that still runs with its lease run *)
-(* out (LockRunning, and runstore.Expire's WHERE): the run ends            *)
+(* out (LockRunning, and jobstore.Expire's WHERE): the run ends            *)
 (* interrupted and its job takes the lost runner, in one transaction.      *)
 SweepEndsLostRun(r) ==
     /\ r \in listed
@@ -245,7 +245,7 @@ SweepSkips(r) ==
 (* A person                                                                *)
 (***************************************************************************)
 
-(* A person cancels the job (jobs.Cancel, runstore.StopForJob): its queued *)
+(* A person cancels the job (jobs.Cancel, jobstore.StopForJob): its queued *)
 (* run is cancelled, and its running run is asked to stop.                 *)
 Cancel ==
     /\ job.state = "working"

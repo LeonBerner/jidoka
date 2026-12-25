@@ -20,7 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const (
@@ -47,7 +46,7 @@ type runnerProtocol struct {
 	auth     authenticator
 	engine   *engine.Engine
 	store    *jobstore.Store
-	runs     *runstore.Store
+	runs     *jobstore.Store
 	fleet    *fleet.Store
 	feed     *feed
 	lookers  lookers
@@ -222,7 +221,7 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 		size += len(event)
 	}
 	if size > runnerv1.MaxRunEventBatchBytes {
-		return refused(ack, fmt.Errorf("%w: the batch is larger than %d bytes", runstore.ErrInvalidEvents, runnerv1.MaxRunEventBatchBytes))
+		return refused(ack, fmt.Errorf("%w: the batch is larger than %d bytes", jobstore.ErrInvalidEvents, runnerv1.MaxRunEventBatchBytes))
 	}
 	if _, err := r.protocol.ownedRun(ctx, r.name, events.RunID); err != nil {
 		return refused(ack, err)
@@ -261,7 +260,7 @@ func refused(ack *runnerv1.Ack, err error) *runnerv1.Ack {
 }
 
 func mayRetry(err error) bool {
-	for _, final := range []error{runstore.ErrNotActive, runstore.ErrNotFound, jobstore.ErrNotFound, runstore.ErrInvalidEvents, engine.ErrInvalidCompletion, errNotYours} {
+	for _, final := range []error{jobstore.ErrNotActive, jobstore.ErrNotFound, jobstore.ErrInvalidEvents, engine.ErrInvalidCompletion, errNotYours} {
 		if errors.Is(err, final) {
 			return false
 		}
@@ -269,13 +268,13 @@ func mayRetry(err error) bool {
 	return true
 }
 
-func (p *runnerProtocol) ownedRun(ctx context.Context, runner, runID string) (runstore.Run, error) {
+func (p *runnerProtocol) ownedRun(ctx context.Context, runner, runID string) (jobstore.Run, error) {
 	run, err := p.runs.Get(ctx, runID)
 	if err != nil {
-		return runstore.Run{}, err
+		return jobstore.Run{}, err
 	}
 	if run.Runner != runner {
-		return runstore.Run{}, fmt.Errorf("run %s %w", run.ID, errNotYours)
+		return jobstore.Run{}, fmt.Errorf("run %s %w", run.ID, errNotYours)
 	}
 	return run, nil
 }

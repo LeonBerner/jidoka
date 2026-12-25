@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const (
@@ -142,7 +141,7 @@ func (v jobViews) foundJob(ctx context.Context, record jobstore.Job) (*jidokav1.
 	return found, nil
 }
 
-func agentsOf(history []runstore.Run) []runnerv1.Agent {
+func agentsOf(history []jobstore.Run) []runnerv1.Agent {
 	var agents []runnerv1.Agent
 	for _, run := range history {
 		for _, stage := range run.Stages {

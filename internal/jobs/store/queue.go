@@ -7,7 +7,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type RunnerJob struct {
@@ -29,7 +28,7 @@ type RunnerJob struct {
 }
 
 func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
-	running, err := s.runs.Running(ctx)
+	running, err := s.Running(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -62,14 +61,14 @@ func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 }
 
 type QueuedRun struct {
-	Run runstore.Run
+	Run Run
 	Job Job
 }
 
 func (s *Store) Queue(ctx context.Context, harnesses []string) ([]QueuedRun, error) {
 	var queue []QueuedRun
 	for offset := 0; ; offset += claimPage {
-		page, err := s.runs.Queued(ctx, harnesses, claimPage, offset)
+		page, err := s.Queued(ctx, harnesses, claimPage, offset)
 		if err != nil {
 			return nil, err
 		}

@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -38,7 +37,7 @@ func clockAt(e *engine.Engine, now *time.Time) {
 	e.Fleet.SetClock(clock)
 }
 
-func queuedRun(t *testing.T, e *engine.Engine, jobID string) runstore.Run {
+func queuedRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
 	t.Helper()
 	run, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
 	if err != nil || !queued {
@@ -47,7 +46,7 @@ func queuedRun(t *testing.T, e *engine.Engine, jobID string) runstore.Run {
 	return run
 }
 
-func onlyRun(t *testing.T, e *engine.Engine, jobID string) runstore.Run {
+func onlyRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
 	t.Helper()
 	history, err := e.Runs.ForJob(t.Context(), jobID)
 	if err != nil || len(history) != 1 {
@@ -144,8 +143,8 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	}
 	now = run.QueueTimeoutAt.Add(time.Hour)
 	advance(t, e, job.ID)
-	if _, err := e.Store.TimeOutQueue(t.Context(), run.ID, jobs.QueueTimedOut{}, now); !errors.Is(err, runstore.ErrNotQueued) {
-		t.Fatalf("timing out a claimed run = %v, want %v", err, runstore.ErrNotQueued)
+	if _, err := e.Store.TimeOutQueue(t.Context(), run.ID, jobs.QueueTimedOut{}, now); !errors.Is(err, jobstore.ErrNotQueued) {
+		t.Fatalf("timing out a claimed run = %v, want %v", err, jobstore.ErrNotQueued)
 	}
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("job = %s, want working", got)

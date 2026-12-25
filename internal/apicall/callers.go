@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type Callers struct {
@@ -23,7 +22,7 @@ type Callers struct {
 		Repos(ctx context.Context) ([]string, error)
 	}
 	Runs interface {
-		Get(ctx context.Context, id string) (runstore.Run, error)
+		Get(ctx context.Context, id string) (jobstore.Run, error)
 	}
 }
 
@@ -105,15 +104,15 @@ func (c Callers) CheckExisting(ctx context.Context, request access.Request) erro
 	return c.jobAccess().Explain(ctx, reader, request.Repo, refusal)
 }
 
-func (c Callers) ReadableRun(ctx context.Context, id string) (runstore.Run, error) {
+func (c Callers) ReadableRun(ctx context.Context, id string) (jobstore.Run, error) {
 	run, err := c.Runs.Get(ctx, id)
 	if err != nil {
-		return runstore.Run{}, LookupError("run", id, err)
+		return jobstore.Run{}, LookupError("run", id, err)
 	}
 	if _, err := c.ReadableJob(ctx, run.JobID); connect.CodeOf(err) == connect.CodeNotFound {
-		return runstore.Run{}, LookupError("run", id, runstore.ErrNotFound)
+		return jobstore.Run{}, LookupError("run", id, jobstore.ErrNotFound)
 	} else if err != nil {
-		return runstore.Run{}, err
+		return jobstore.Run{}, err
 	}
 	return run, nil
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type WritableJobs interface {
@@ -29,7 +28,7 @@ type PersonMerge struct {
 		StartedBy(ctx context.Context, jobID string) (jobs.ActsFor, error)
 	}
 	Runs interface {
-		ForJob(ctx context.Context, jobID string) ([]runstore.Run, error)
+		ForJob(ctx context.Context, jobID string) ([]jobstore.Run, error)
 	}
 	People interface {
 		Account(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Account, error)

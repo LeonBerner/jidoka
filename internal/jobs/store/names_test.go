@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"encoding/json"
@@ -7,10 +7,7 @@ import (
 
 func TestAListOfNamesIsAJSONArrayEvenWhenEmpty(t *testing.T) {
 	for _, list := range [][]string{nil, {}, {"a"}, {"a", "b"}} {
-		array, err := names(list)
-		if err != nil {
-			t.Fatal(err)
-		}
+		array := names(list)
 		var decoded []string
 		if err := json.Unmarshal([]byte(array), &decoded); err != nil || len(decoded) != len(list) {
 			t.Fatalf("names(%v) = %s, which reads back as %v, err = %v", list, array, decoded, err)

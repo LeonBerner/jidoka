@@ -13,7 +13,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/apicall"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 
 type runAPI struct {
 	callers apicall.Callers
-	runs    *runstore.Store
+	runs    *jobstore.Store
 }
 
 func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jidokav1.ListRunEventsRequest]) (*connect.Response[jidokav1.ListRunEventsResponse], error) {
@@ -35,7 +35,7 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 	if _, err := a.callers.ReadableRun(ctx, id); err != nil {
 		return nil, err
 	}
-	page, err := a.runs.Events(ctx, id, after)
+	page, err := a.runs.RunEvents(ctx, id, after)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -73,7 +73,7 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 	}
 	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, budget: budget, cursor: after}
 	for page := range maxOutputPages {
-		events, err := a.runs.Events(ctx, run.ID, reader.cursor)
+		events, err := a.runs.RunEvents(ctx, run.ID, reader.cursor)
 		if err != nil {
 			return nil, apicall.Error(err)
 		}
@@ -115,7 +115,7 @@ func (r *outputReader) read(raw []json.RawMessage) bool {
 		if json.Unmarshal(line, &event) != nil {
 			continue
 		}
-		if name, ok := runstore.EventStepName(event); ok {
+		if name, ok := jobstore.EventStepName(event); ok {
 			r.step, r.cursor = name, event.Sequence
 			continue
 		}

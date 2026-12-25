@@ -16,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -25,7 +24,7 @@ type runnerAPI struct {
 	callers apicall.Callers
 	fleet   *fleet.Store
 	store   *jobstore.Store
-	runs    *runstore.Store
+	runs    *jobstore.Store
 	engine  *engine.Engine
 	now     func() time.Time
 	log     io.Writer
@@ -111,7 +110,7 @@ func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
 	return refs
 }
 
-func queueMessage(queue runstore.Queue) *jidokav1.RunQueue {
+func queueMessage(queue jobstore.Queue) *jidokav1.RunQueue {
 	message := &jidokav1.RunQueue{Waiting: int32(queue.Waiting), OldestQueuedAt: timestampPointer(queue.Oldest)}
 	for _, wait := range queue.Blocked {
 		message.Blocked = append(message.Blocked, &jidokav1.BlockedRuns{
