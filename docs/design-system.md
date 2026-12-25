@@ -320,7 +320,6 @@ components look alike:
 | Problem | One thing set up wrong, said where it shows, with a link to the guide that fixes it. `attention` is for a branch that no check guards, and `stopped` for a repository that Jidoka cannot read |
 | Disclosure | With a `title`, a section of the page that opens. Without one, its summary is the whole line |
 | DescriptionList | `inline` for the facts under a title. `rows` for a page of facts, each with its hint |
-| PipelineStrip | The steps of a pipeline from left to right. A node is a button when it opens something |
 | StatusIcon | The icon of a state beside a word that says the state |
 | TextLink | A link inside text: ink and underlined, never a hue |
 
