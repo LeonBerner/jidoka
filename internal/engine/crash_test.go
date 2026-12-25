@@ -8,6 +8,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -56,7 +57,7 @@ func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 
 func TestTwoWorkersPostAMessageOnce(t *testing.T) {
 	first := newEngine(t)
-	second := engine.New(engine.Options{Store: first.Store, Snapshots: first.Snapshots, Live: livetest.New(live.Settings{Factory: factoryOf(first), Forges: first.Live.Settings().Forges, RunTimeout: time.Hour, Handle: "jidoka-bot"})})
+	second := enginetest.New(t, engine.Options{Store: first.Store, Snapshots: first.Snapshots, Live: livetest.New(live.Settings{Factory: factoryOf(first), Forges: first.Live.Settings().Forges, RunTimeout: time.Hour, Handle: "jidoka-bot"})})
 	job := newIssueJob(t, first)
 	var mu sync.Mutex
 	posts := 0

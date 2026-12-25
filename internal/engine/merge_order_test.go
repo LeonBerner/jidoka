@@ -8,6 +8,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -178,7 +179,7 @@ func TestAWaitForAnotherJobsMergeOutlivesARestart(t *testing.T) {
 	s := newOrderSetup(t, "on_pr")
 	s.waits(t)
 
-	restarted := engine.New(s.e.Options)
+	restarted := enginetest.New(t, s.e.Options)
 	restarted.JobChanged = s.e.JobChanged
 	s.e = restarted
 	looks := s.pull.Looks

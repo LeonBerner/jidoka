@@ -130,7 +130,7 @@ func (e *Engine) resolveConfig(ctx context.Context, run jobstore.Run) (*runConfi
 }
 
 var (
-	errNoSnapshot         = errors.New("it was queued before factory snapshots")
+	errNoSnapshot         = errors.New("nothing kept a snapshot of its factory")
 	errUnreadableSnapshot = errors.New("its factory snapshot is unreadable")
 )
 
@@ -152,6 +152,9 @@ func (e *Engine) configByHash(ctx context.Context, hash string) (*runConfig, err
 	e.mu.RUnlock()
 	if cached != nil {
 		return cached, nil
+	}
+	if e.Snapshots == nil {
+		return nil, errNoSnapshot
 	}
 	body, err := e.Snapshots.Snapshot(ctx, hash)
 	if err != nil {
@@ -175,6 +178,9 @@ type Candidate struct {
 }
 
 func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
+	if e.Snapshots == nil {
+		return Candidate{}, errors.New("this engine keeps no factory snapshots, so it cannot try a candidate factory")
+	}
 	loaded, err := factory.FromSources(files)
 	if err != nil {
 		return Candidate{}, err
@@ -211,5 +217,8 @@ func (e *Engine) FactoryForJob(ctx context.Context, job jobstore.Job, history []
 }
 
 func (e *Engine) PruneSnapshots(ctx context.Context) (int64, error) {
+	if e.Snapshots == nil {
+		return 0, nil
+	}
 	return e.Snapshots.PruneSnapshots(ctx, e.currentConfig().hash)
 }

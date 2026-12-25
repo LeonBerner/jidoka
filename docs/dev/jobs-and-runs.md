@@ -23,6 +23,16 @@ write what they return, and the engine only turns what runners and forges report
 Every module starts, signals and cancels a job through the `Orchestrator` port. Each new way to start a
 job goes through `sources.Intake`, with a source key. A repeated key gives the job that it made first.
 
+`Start` and `Signal` ask `Access` who may write. These calls ask nothing, so their caller checks first:
+
+- `Cancel`: that the person may read the repository
+  ([ADR 0027](../adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
+- The signals `Merged` and `MergeSent`: that the person may write.
+- `Engine.Complete`, `Engine.Heartbeat` and `Store.IngestEvents`: that the run belongs to the runner.
+
+`engine.New` refuses an engine with no `Access`. With no `Writer`, nobody reads a comment that says
+stop, so Jidoka merges no pull request by itself.
+
 ## One transaction for each event
 
 The jobs store does all of this for one event, in one transaction:

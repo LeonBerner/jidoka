@@ -54,6 +54,16 @@ func TestCheckReportsAnImportOnceWhenSeveralRulesForbidIt(t *testing.T) {
 	}
 }
 
+func TestOnlyATestPackageImportsATestPackage(t *testing.T) {
+	problems := checkTestPackages(map[string][]string{
+		"internal/controlplane":           {"internal/engine", "internal/engine/enginetest"},
+		"internal/controlplane/planetest": {"internal/controlplane", "internal/engine/enginetest"},
+	})
+	if len(problems) != 1 || !strings.HasPrefix(problems[0], "internal/controlplane imports internal/engine/enginetest") {
+		t.Fatalf("problems = %q, want only the import of internal/controlplane", problems)
+	}
+}
+
 func TestPatternsMatchAPackageOrEverythingBelowIt(t *testing.T) {
 	cases := []struct {
 		pattern, path string

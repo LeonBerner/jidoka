@@ -25,7 +25,7 @@ type Access interface {
 // startedBy is nil when nobody can say now, because a run never waits for
 // that. An eval job names nobody, since a review must not tell it from another.
 func (e *Engine) startedBy(ctx context.Context, job jobstore.Job) *runnerv1.StartedBy {
-	if e.Access == nil || job.Eval {
+	if job.Eval {
 		return nil
 	}
 	starter, err := e.Store.StartedBy(ctx, job.ID)
@@ -47,9 +47,6 @@ func (e *Engine) startedBy(ctx context.Context, job jobstore.Job) *runnerv1.Star
 }
 
 func (e *Engine) mayAct(ctx context.Context, request access.Request) error {
-	if e.Access == nil {
-		return nil
-	}
 	return e.Access.Check(ctx, request)
 }
 
@@ -70,9 +67,6 @@ func (e *Engine) mayStart(ctx context.Context, job jobstore.NewJob) error {
 }
 
 func (e *Engine) maySignal(ctx context.Context, jobID string, actsFor jobs.ActsFor, action string) error {
-	if e.Access == nil {
-		return nil
-	}
 	job, err := e.Store.Job(ctx, jobID)
 	if err != nil {
 		return err
@@ -141,9 +135,6 @@ func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
 // In stopIfRefused, no answer from the forge stops nothing: the next heartbeat
 // asks again.
 func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) {
-	if e.Access == nil {
-		return false, nil
-	}
 	run, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return false, err

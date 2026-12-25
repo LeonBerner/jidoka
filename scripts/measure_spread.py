@@ -40,7 +40,7 @@ NOT_PRODUCTION = re.compile(
             r"^web/src/testing/",
             r"/gallery",
             r"^internal/(archtest|fake\w+|splittest|testkit|tools)/",
-            r"/(databasetest|forgetest|jobstest|storetest|trackertest)/",
+            r"/(databasetest|enginetest|forgetest|jobstest|storetest|trackertest)/",
             r"^api/runner/(conformance|sdk/example)/",
         ]
     )

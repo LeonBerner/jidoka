@@ -50,6 +50,8 @@ Each property names the harm that a change does if it breaks the property.
 - The job is not a forked job. Its pull request does the same work as another one, so only a person
   merges it.
 - There is no hold.
+- The engine has a `Writer`. Without one it reads no comments, so it would merge past one that says
+  stop.
 - A merge gate approved the change at low risk, in the exact words of `MergeGateAllows`. A hand-off
   with no merge gate verdict merges only when its merge step has no `--require-gate`.
 - A review accepted the change, or the pipeline merges without a review.

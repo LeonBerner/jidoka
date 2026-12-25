@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -703,7 +704,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	github := forgetest.New()
 	github.SetPull("owner/repo", pull)
 	makeEngine := func(store *jobstore.Store) *engine.Engine {
-		e := engine.New(engine.Options{
+		e := enginetest.New(t, engine.Options{
 			Store: store,
 			Live:  livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot", Projects: mergingProjects(), StewardRetries: 2, Forges: github.Forges()}),
 		})

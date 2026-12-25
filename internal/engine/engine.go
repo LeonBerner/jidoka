@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -39,10 +40,14 @@ func BotEmail(handle string) string { return handle + "@users.noreply.github.com
 // TriggerStarter is idempotent: the same SourceKey gives the job the first call made.
 type TriggerStarter func(ctx context.Context, trigger jobstore.Trigger) (jobstore.Job, bool, error)
 
+// New needs Store and Access, and a nil pointer in any interface here counts as absent.
 type Options struct {
-	Store     *jobstore.Store
+	Store *jobstore.Store
+	// Without Snapshots, a run uses the factory of the moment that it is claimed,
+	// and no eval job can run.
 	Snapshots *factory.Store
-	Fleet     *fleet.Store
+	// Without Fleet, Wait does not say what the runners lack.
+	Fleet *fleet.Store
 	// Live is asked at each use. A run keeps the factory, the run timeout and the
 	// handle that it was queued with. All else applies to every run at once.
 	Live live.Reader
@@ -50,12 +55,14 @@ type Options struct {
 	Saved         live.Saved
 	NotifyWebhook string
 	WebhookClient *http.Client
-	Trigger       TriggerStarter
-	Traces        SpanExporter
-	MayStartJobs  func(ctx context.Context, login string) (bool, error)
-	// An error from Writer stops work on every comment until a later look.
-	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
-	// Without Access, nobody is refused.
+	// Without Trigger, Traces, or the forges and trackers of Live, what the outbox
+	// holds for them stays there unsent.
+	Trigger      TriggerStarter
+	Traces       SpanExporter
+	MayStartJobs func(ctx context.Context, login string) (bool, error)
+	// An error from Writer stops work on every comment until a later look. Without
+	// Writer, nobody reads a comment that says stop, so Jidoka merges nothing itself.
+	Writer     func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
 	Access     Access
 	PublicURL  string
 	PRInterval time.Duration
@@ -78,7 +85,18 @@ type Engine struct {
 	warm     warmReads
 }
 
-func New(options Options) *Engine {
+func New(options Options) (*Engine, error) {
+	options.Live = present(options.Live)
+	options.Saved = present(options.Saved)
+	options.Traces = present(options.Traces)
+	options.Metrics = present(options.Metrics)
+	options.Access = present(options.Access)
+	if options.Store == nil {
+		return nil, errors.New("the engine needs a store")
+	}
+	if options.Access == nil {
+		return nil, errors.New("the engine needs Access, which says who may write")
+	}
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
@@ -86,10 +104,18 @@ func New(options Options) *Engine {
 		options.Live = &live.Settings{}
 	}
 	options.Recheck = cmp.Or(options.Recheck, LeaseDuration)
-	if options.Metrics != nil && options.Metrics != metrics.Discard && options.Store != nil {
+	if options.Metrics != nil && options.Metrics != metrics.Discard {
 		options.Store.Observe(measureWork(options.Metrics))
 	}
-	return &Engine{Options: options, measured: measure(options.Metrics), wake: make(chan struct{}, 1)}
+	return &Engine{Options: options, measured: measure(options.Metrics), wake: make(chan struct{}, 1)}, nil
+}
+
+func present[T any](option T) T {
+	if value := reflect.ValueOf(option); value.Kind() == reflect.Pointer && value.IsNil() {
+		var absent T
+		return absent
+	}
+	return option
 }
 
 func (e *Engine) now() time.Time { return e.Store.Now() }
@@ -99,7 +125,7 @@ func (e *Engine) now() time.Time { return e.Store.Now() }
 // both merge by themselves. autoMerges is asked at each claim, hand-off and
 // look, so turning it off stops a pull request that already waits for its checks.
 func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
-	if job.Eval || job.ForkOf != "" {
+	if job.Eval || job.ForkOf != "" || e.Writer == nil {
 		return false, nil
 	}
 	project, err := e.project(ctx, job.Repo)
@@ -176,7 +202,7 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 	}
 	// The job can leave working between the listing and here.
 	var snapshot jobstore.Snapshot
-	if cfg.hash != "" {
+	if cfg.hash != "" && e.Snapshots != nil {
 		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
 	}
 	if _, err = e.Store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, snapshot, e.queueTimeout(pipeline)); errors.Is(err, jobs.ErrNotWorking) {
@@ -197,6 +223,8 @@ func EffectiveRunsOn(pipeline factory.Pipeline, jobRunsOn []string) []string {
 	return slices.Compact(labels)
 }
 
+// Complete and Heartbeat take the word of whoever calls them, so the caller
+// checks that the run belongs to its runner.
 func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1.Completion) error {
 	runStatus := runs.State(completion.State)
 	if !runStatus.Reportable() {

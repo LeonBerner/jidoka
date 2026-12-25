@@ -62,6 +62,19 @@ func check(graph map[string][]string, rules []rule) []string {
 	return problems
 }
 
+func checkTestPackages(graph map[string][]string) []string {
+	var problems []string
+	for from, imports := range graph {
+		for _, to := range imports {
+			if strings.HasSuffix(to, "test") && !strings.HasSuffix(from, "test") {
+				problems = append(problems, fmt.Sprintf("%s imports %s, which only tests and packages named *test may do: a test package lets through what production code must refuse", from, to))
+			}
+		}
+	}
+	sort.Strings(problems)
+	return problems
+}
+
 type libraryRule struct {
 	libraries []string
 	only      []string

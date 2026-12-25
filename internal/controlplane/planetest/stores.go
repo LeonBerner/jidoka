@@ -11,6 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -22,7 +23,11 @@ var installed = databasetest.NewTemplate(func(path string) error {
 	if err != nil {
 		return err
 	}
-	durable, err := engine.NewDurable(engine.New(engine.Options{}), path)
+	jobEngine, err := engine.New(engine.Options{Store: jobstore.New(db), Access: enginetest.Anyone{}})
+	if err != nil {
+		return errors.Join(err, db.Close())
+	}
+	durable, err := engine.NewDurable(jobEngine, path)
 	if err != nil {
 		return errors.Join(err, db.Close())
 	}

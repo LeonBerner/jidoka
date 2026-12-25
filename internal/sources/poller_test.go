@@ -193,7 +193,7 @@ func pollingWith(t *testing.T, tr tracker.Tracker) *polling {
 		now:            func() time.Time { return p.now },
 	}
 	intake.Store.SetClock(func() time.Time { return p.now })
-	p.engine = newDeliverer(intake.Store, func() time.Time { return p.now }, tr)
+	p.engine = newDeliverer(t, intake.Store, func() time.Time { return p.now }, tr)
 	return p
 }
 
@@ -513,7 +513,7 @@ func TestAPollerWatchesOnlyTheJobsOfItsScope(t *testing.T) {
 	p.tracker.scope = "a.test"
 	other := newFakeTracker("b.test")
 	otherPoller := &Poller{Tracker: other, Rules: p.poller.Rules, Senders: p.poller.Senders, Intake: p.poller.Intake, Store: p.store, now: p.poller.now}
-	p.engine = newDeliverer(p.store, func() time.Time { return p.now }, p.tracker, other)
+	p.engine = newDeliverer(t, p.store, func() time.Time { return p.now }, p.tracker, other)
 	pollBoth := func() {
 		t.Helper()
 		if err := otherPoller.Poll(t.Context()); err != nil {

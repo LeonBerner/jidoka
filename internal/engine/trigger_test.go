@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -85,13 +86,13 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 	}
 
 	intake := &sources.Intake{
-		Orchestrator: engine.New(engine.Options{Store: store}),
+		Orchestrator: enginetest.New(t, engine.Options{Store: store}),
 		Store:        store,
 		FactoryStore: factory.NewStore(db, store),
 		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "parent", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
 	}
 
-	eng := engine.New(engine.Options{
+	eng := enginetest.New(t, engine.Options{
 		Store:     store,
 		Snapshots: intake.FactoryStore,
 		PublicURL: "https://jidoka.example.com",
@@ -368,14 +369,14 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	}
 
 	intake := &sources.Intake{
-		Orchestrator: engine.New(engine.Options{Store: store}),
+		Orchestrator: enginetest.New(t, engine.Options{Store: store}),
 		Store:        store,
 		FactoryStore: factory.NewStore(db, store),
 		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "gated", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
 	}
 
 	var triggerCalls int
-	eng := engine.New(engine.Options{
+	eng := enginetest.New(t, engine.Options{
 		Store:     store,
 		Snapshots: intake.FactoryStore,
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
@@ -775,7 +776,7 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 		t.Fatalf("after the second failure: children = %+v (err=%v), attempts = %d, want 0 children and 2 attempts", children, err, attempts)
 	}
 
-	restarted := engine.New(engine.Options{
+	restarted := enginetest.New(t, engine.Options{
 		Store:     store,
 		Snapshots: eng.Snapshots,
 		PublicURL: "https://jidoka.example.com",
@@ -938,7 +939,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		if err != nil {
 			t.Fatal(err)
 		}
-		restarted := engine.New(engine.Options{
+		restarted := enginetest.New(t, engine.Options{
 			Store:     store,
 			Snapshots: eng.Snapshots,
 			PublicURL: "https://jidoka.example.com",

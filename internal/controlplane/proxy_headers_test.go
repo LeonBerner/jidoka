@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
 func TestTheProxysHeadersNeverReachAHandler(t *testing.T) {
@@ -21,7 +22,8 @@ func TestTheProxysHeadersNeverReachAHandler(t *testing.T) {
 	settings.Server.TrustedProxies = config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}
 	settings.Auth.Proxy = config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail, Secret: secret}
 	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
-	server, err := New(settings, Stores{Workflows: databasetest.SQLitePath(t), Factory: factory.NewStore(databasetest.OpenSQLite(t), nil)}, loaded, "v", io.Discard)
+	db := databasetest.OpenSQLite(t)
+	server, err := New(settings, Stores{Workflows: databasetest.SQLitePath(t), Jobs: jobstore.New(db), Factory: factory.NewStore(db, nil)}, loaded, "v", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

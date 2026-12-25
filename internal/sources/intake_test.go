@@ -8,6 +8,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -39,7 +40,7 @@ func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	github := fakegh.Install(t, "jidoka-bot")
 	db := databasetest.OpenSQLite(t)
 	store := jobstore.New(db)
-	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{DefaultPipeline: "default", Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}}, "owner/repo")}, github
+	return &Intake{Orchestrator: enginetest.New(t, engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{DefaultPipeline: "default", Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}}, "owner/repo")}, github
 }
 
 func TestAssignFromIssueReadsIt(t *testing.T) {

@@ -29,12 +29,10 @@ func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run jobst
 	if err != nil || len(projects) == 0 {
 		return runProjects{planner: planner}, err
 	}
-	may := projects
-	if e.Access != nil {
-		if may, err = e.Access.ReadFor(ctx, job.ActsFor, projects); err != nil {
-			fmt.Fprintf(e.Log, "jidoka: run %s reads none of the projects of %s: %v\n", run.ID, job.Repo, err)
-			may = nil
-		}
+	may, err := e.Access.ReadFor(ctx, job.ActsFor, projects)
+	if err != nil {
+		fmt.Fprintf(e.Log, "jidoka: run %s reads none of the projects of %s: %v\n", run.ID, job.Repo, err)
+		may = nil
 	}
 	found := e.readTokens(ctx, run.ID, may)
 	reach := runProjects{planner: planner}
