@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"github.com/LeonBerner/jidoka/internal/triggers"
@@ -46,8 +47,8 @@ func parseAutomation(name, body string) (Automation, error) {
 		Pipeline    string            `yaml:"pipeline"`
 		RunsOn      []string          `yaml:"runs_on"`
 		Vars        map[string]string `yaml:"vars"`
-		Budget      *budgetYAML       `yaml:"budget"`
-		DailyBudget *budgetYAML       `yaml:"daily_budget"`
+		Budget      *runnerv1.Budget  `yaml:"budget"`
+		DailyBudget *runnerv1.Budget  `yaml:"daily_budget"`
 
 		overrideYAML `yaml:",inline"`
 	}
@@ -72,12 +73,10 @@ func parseAutomation(name, body string) (Automation, error) {
 	if strings.TrimSpace(prompt) == "" {
 		return Automation{}, errors.New("prompt is empty")
 	}
-	budget, err := parseBudget("budget", settings.Budget)
-	if err != nil {
+	if err := config.CheckBudget("budget", settings.Budget); err != nil {
 		return Automation{}, err
 	}
-	daily, err := parseBudget("daily_budget", settings.DailyBudget)
-	if err != nil {
+	if err := config.CheckBudget("daily_budget", settings.DailyBudget); err != nil {
 		return Automation{}, err
 	}
 	var cron *triggers.Cron
@@ -106,7 +105,7 @@ func parseAutomation(name, body string) (Automation, error) {
 		Vars:        vars,
 		Prompt:      strings.TrimSpace(prompt),
 		Cron:        cron,
-		Budget:      budget,
-		DailyBudget: daily,
+		Budget:      settings.Budget,
+		DailyBudget: settings.DailyBudget,
 	}, nil
 }

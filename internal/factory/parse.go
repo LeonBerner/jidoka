@@ -34,25 +34,25 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			Description string  `yaml:"description"`
 			Default     *string `yaml:"default"`
 		} `yaml:"inputs"`
-		OnMerge      yaml.Node     `yaml:"on_merge"`
-		Retry        retryYAML     `yaml:"retry"`
-		PushGuard    pushGuardYAML `yaml:"push_guard"`
-		MergeGateRun string        `yaml:"merge_gate_run"`
-		Budget       *budgetYAML   `yaml:"budget"`
+		OnMerge      yaml.Node        `yaml:"on_merge"`
+		Retry        retryYAML        `yaml:"retry"`
+		PushGuard    pushGuardYAML    `yaml:"push_guard"`
+		MergeGateRun string           `yaml:"merge_gate_run"`
+		Budget       *runnerv1.Budget `yaml:"budget"`
 
 		overrideYAML `yaml:",inline"`
 
 		Steps []struct {
-			Name        string         `yaml:"name"`
-			Before      string         `yaml:"before"`
-			After       string         `yaml:"after"`
-			Run         string         `yaml:"run"`
-			Agent       string         `yaml:"agent"`
-			Gate        rawGateYAML    `yaml:"gate"`
-			Trigger     rawTriggerYAML `yaml:"trigger"`
-			Timeout     string         `yaml:"timeout"`
-			IdleTimeout string         `yaml:"idle_timeout"`
-			Budget      *budgetYAML    `yaml:"budget"`
+			Name        string           `yaml:"name"`
+			Before      string           `yaml:"before"`
+			After       string           `yaml:"after"`
+			Run         string           `yaml:"run"`
+			Agent       string           `yaml:"agent"`
+			Gate        rawGateYAML      `yaml:"gate"`
+			Trigger     rawTriggerYAML   `yaml:"trigger"`
+			Timeout     string           `yaml:"timeout"`
+			IdleTimeout string           `yaml:"idle_timeout"`
+			Budget      *runnerv1.Budget `yaml:"budget"`
 
 			overrideYAML `yaml:",inline"`
 		} `yaml:"steps"`
@@ -122,8 +122,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 	if err != nil {
 		return rawPipeline{}, err
 	}
-	budget, err := parseBudget("budget", settings.Budget)
-	if err != nil {
+	if err := config.CheckBudget("budget", settings.Budget); err != nil {
 		return rawPipeline{}, err
 	}
 	pipeline := rawPipeline{
@@ -143,7 +142,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		retry:        retry,
 		pushGuard:    pushGuard,
 		mergeGateRun: strings.TrimSpace(settings.MergeGateRun),
-		budget:       budget,
+		budget:       settings.Budget,
 	}
 	if pipeline.extends == "" && len(settings.Steps) == 0 {
 		return rawPipeline{}, errors.New("a pipeline needs at least one step")
@@ -161,11 +160,10 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 		if err != nil {
 			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
 		}
-		stepBudget, err := parseBudget("step "+step.Name+": budget", step.Budget)
-		if err != nil {
+		if err := config.CheckBudget("step "+step.Name+": budget", step.Budget); err != nil {
 			return rawPipeline{}, err
 		}
-		if stepBudget != nil && (step.Gate.set || step.Trigger.set) {
+		if step.Budget != nil && (step.Gate.set || step.Trigger.set) {
 			return rawPipeline{}, fmt.Errorf("step %s: only a step that runs a command takes a budget", step.Name)
 		}
 		if step.Before != "" && step.After != "" {
@@ -264,7 +262,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			timeoutMillis:     stepTimeout.Milliseconds(),
 			idleTimeoutMillis: idleTimeout.Milliseconds(),
 			override:          override,
-			budget:            stepBudget,
+			budget:            step.Budget,
 		})
 	}
 	if pipeline.extends == "" && pipeline.description == "" {

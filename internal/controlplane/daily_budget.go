@@ -1,12 +1,11 @@
 package controlplane
 
 import (
-	"fmt"
-
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func budgetFromAPI(where string, given *jidokav1.Budget) (*runnerv1.Budget, error) {
@@ -14,11 +13,8 @@ func budgetFromAPI(where string, given *jidokav1.Budget) (*runnerv1.Budget, erro
 		return nil, nil
 	}
 	budget := &runnerv1.Budget{Tokens: given.Tokens, USD: given.Usd}
-	if budget.IsZero() {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s: give tokens, usd or both, or leave it unset", where))
-	}
-	if err := budget.Validate(); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s: %w", where, err))
+	if err := config.CheckBudget(where, budget); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return budget, nil
 }
