@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -118,7 +117,7 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 	if baseBranch := os.Getenv(contract.BaseBranchEnv); baseBranch != "" {
 		baseRef := os.Getenv(contract.BaseRefEnv)
 		if baseRef == "" {
-			baseRef = runnerv1.BaseRef(baseBranch)
+			baseRef = contract.BaseRef(baseBranch)
 		}
 		header += fmt.Sprintf("\nThe target base branch is %s (base ref: %s).", baseBranch, baseRef)
 	}

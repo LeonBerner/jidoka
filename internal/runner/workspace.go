@@ -261,7 +261,7 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		contract.PipelineEnv+"="+request.Pipeline,
 		contract.BranchEnv+"="+request.Branch,
 		contract.BaseBranchEnv+"="+request.BaseBranch,
-		contract.BaseRefEnv+"="+runnerv1.RunBaseRef(request.BaseBranch, request.BaseSHA),
+		contract.BaseRefEnv+"="+runBaseRef(request.BaseBranch, request.BaseSHA),
 		contract.DirectoryEnv+"="+control,
 	)
 	if request.BaseSHA != "" {
@@ -954,4 +954,13 @@ func (l *lastLine) String() string {
 		text = "…" + strings.ToValidUTF8(text[len(text)-lastLineShown:], "")
 	}
 	return text
+}
+
+// runBaseRef is what a run's steps branch from and diff against: the commit
+// the job starts from when it has one, and else contract.BaseRef(baseBranch).
+func runBaseRef(baseBranch, baseSHA string) string {
+	if baseSHA != "" {
+		return baseSHA
+	}
+	return contract.BaseRef(baseBranch)
 }

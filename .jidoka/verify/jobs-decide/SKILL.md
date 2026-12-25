@@ -12,7 +12,7 @@ covers:
   - internal/jobs/effects.go
   - internal/jobs/retry.go
   - internal/jobs/usage_limit.go
-sync_commit: 695522ec5d4a11646082519c192ef6f62f48b28d
+sync_commit: 2f2020406a6dc4ef4b33c8d30a4f3dec4a8cdf06
 ---
 
 # jobs.Decide

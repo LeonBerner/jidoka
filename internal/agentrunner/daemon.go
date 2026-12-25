@@ -163,6 +163,28 @@ func completion(result runner.RunResult) runnerv1.Completion {
 		Warm:        result.Warm,
 		OverBudget:  result.OverBudget,
 	}
-	completion.Tokens, completion.Cost = runnerv1.Totals(result.Stages)
+	completion.Tokens, completion.Cost = totals(result.Stages)
 	return completion
+}
+
+// totals adds up the tokens and cost the stages reported. It returns nil for
+// each that no stage reported.
+func totals(stages []runnerv1.StageResult) (*int64, *float64) {
+	var tokens *int64
+	var cost *float64
+	for _, stage := range stages {
+		if stage.Tokens != nil {
+			if tokens == nil {
+				tokens = new(int64)
+			}
+			*tokens += *stage.Tokens
+		}
+		if stage.Cost != nil {
+			if cost == nil {
+				cost = new(float64)
+			}
+			*cost += *stage.Cost
+		}
+	}
+	return tokens, cost
 }

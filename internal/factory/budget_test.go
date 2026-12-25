@@ -38,10 +38,10 @@ steps:
 		t.Fatal(err)
 	}
 	pipeline := loaded.Pipelines["default"]
-	if !runnerv1.BudgetsEqual(pipeline.Budget, budgetOf(2000000, 5)) {
+	if !BudgetsEqual(pipeline.Budget, budgetOf(2000000, 5)) {
 		t.Fatalf("pipeline budget = %v", pipeline.Budget)
 	}
-	if !runnerv1.BudgetsEqual(pipeline.Steps[0].Budget, budgetOf(500000, 0)) || pipeline.Steps[1].Budget != nil {
+	if !BudgetsEqual(pipeline.Steps[0].Budget, budgetOf(500000, 0)) || pipeline.Steps[1].Budget != nil {
 		t.Fatalf("step budgets = %v, %v", pipeline.Steps[0].Budget, pipeline.Steps[1].Budget)
 	}
 }
@@ -74,14 +74,14 @@ steps:
 		t.Fatal(err)
 	}
 	cheap := loaded.Pipelines["cheap"]
-	if !runnerv1.BudgetsEqual(cheap.Budget, budgetOf(2000000, 1)) || !runnerv1.BudgetsEqual(cheap.Steps[0].Budget, budgetOf(500000, 0.5)) {
+	if !BudgetsEqual(cheap.Budget, budgetOf(2000000, 1)) || !BudgetsEqual(cheap.Steps[0].Budget, budgetOf(500000, 0.5)) {
 		t.Fatalf("budgets = %v, step %v", cheap.Budget, cheap.Steps[0].Budget)
 	}
 	if loaded.Pipelines["default"].Equal(cheap) {
 		t.Fatal("a pipeline with another budget is equal")
 	}
 	same := loaded.Pipelines["same"]
-	if !runnerv1.BudgetsEqual(same.Budget, budgetOf(2000000, 5)) || !runnerv1.BudgetsEqual(same.Steps[0].Budget, budgetOf(500000, 0)) {
+	if !BudgetsEqual(same.Budget, budgetOf(2000000, 5)) || !BudgetsEqual(same.Steps[0].Budget, budgetOf(500000, 0)) {
 		t.Fatalf("budgets = %v, step %v", same.Budget, same.Steps[0].Budget)
 	}
 }
@@ -112,7 +112,7 @@ func TestAnAutomationFileSetsABudgetAndADailyBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	automation := loaded.Automations[slices.IndexFunc(loaded.Automations, func(a Automation) bool { return a.Name == "nightly" })]
-	if !runnerv1.BudgetsEqual(automation.Budget, budgetOf(300000, 0)) || !runnerv1.BudgetsEqual(automation.DailyBudget, budgetOf(0, 20)) {
+	if !BudgetsEqual(automation.Budget, budgetOf(300000, 0)) || !BudgetsEqual(automation.DailyBudget, budgetOf(0, 20)) {
 		t.Fatalf("budget = %v, daily budget = %v", automation.Budget, automation.DailyBudget)
 	}
 	for body, want := range map[string]string{
@@ -133,7 +133,7 @@ func TestSavedBudgetsAreKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !runnerv1.BudgetsEqual(saved.Budget, budgetOf(1000, 0)) || !runnerv1.BudgetsEqual(saved.DailyBudget, budgetOf(0, 7.5)) {
+	if !BudgetsEqual(saved.Budget, budgetOf(1000, 0)) || !BudgetsEqual(saved.DailyBudget, budgetOf(0, 7.5)) {
 		t.Fatalf("saved = %+v", saved)
 	}
 	if _, err := store.UpdateAutomation(ctx, Automation{Name: "nightly", Repo: "owner/app", Pipeline: "default", Prompt: "Tidy.", Budget: &runnerv1.Budget{}}); err == nil {
@@ -147,7 +147,7 @@ func TestSavedBudgetsAreKept(t *testing.T) {
 		t.Fatalf("found = %v, err = %v", found, err)
 	}
 	projects, err := store.Projects(ctx)
-	if err != nil || len(projects) != 1 || !runnerv1.BudgetsEqual(projects[0].DailyBudget, budgetOf(0, 50)) {
+	if err != nil || len(projects) != 1 || !BudgetsEqual(projects[0].DailyBudget, budgetOf(0, 50)) {
 		t.Fatalf("projects = %+v, err = %v", projects, err)
 	}
 	if found, err := store.UpdateProject(ctx, "owner/web", setDailyBudget(nil), anyProjects); err != nil || !found {

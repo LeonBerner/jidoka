@@ -50,7 +50,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			retry:        current.retry.over(base.retry),
 			pushGuard:    current.pushGuard.over(base.pushGuard),
 			mergeGateRun: base.mergeGateRun,
-			budget:       current.budget.Over(base.budget),
+			budget:       OverrideBudget(base.budget, current.budget),
 			steps:        append([]rawStep(nil), base.steps...),
 		}
 		if current.mergeGateRun != "" {
@@ -199,7 +199,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.idleTimeoutMillis = override.idleTimeoutMillis
 					}
 					existing.override = contract.MergeOverride(existing.override, override.override)
-					existing.budget = override.budget.Over(existing.budget)
+					existing.budget = OverrideBudget(existing.budget, override.budget)
 				default:
 					if existing.gate != nil {
 						if override.timeoutMillis > 0 {
@@ -232,7 +232,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 							existing.idleTimeoutMillis = override.idleTimeoutMillis
 						}
 						existing.override = contract.MergeOverride(existing.override, override.override)
-						existing.budget = override.budget.Over(existing.budget)
+						existing.budget = OverrideBudget(existing.budget, override.budget)
 					}
 				}
 				merged.steps[idx] = existing

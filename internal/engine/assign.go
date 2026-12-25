@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
@@ -238,7 +239,7 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 		PushAllowedBy:  claim.Job.PushAllowedBy,
 		Warm:           warm,
 		Prices:         cfg.factory.Prices,
-		Budget:         budget.Left(claim.Job.Spent),
+		Budget:         contract.Left(budget, contract.Spend(claim.Job.Spent)),
 	}
 	if err := e.withLinks(ctx, request, claim.Job, pipeline); err != nil {
 		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the issue this job works on.")

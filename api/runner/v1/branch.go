@@ -9,22 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-const (
-	// DefaultBaseRef is the remote tracking ref used when a job targets the
-	// repository's default branch.
-	DefaultBaseRef = "origin/HEAD"
-
-	maxBaseBranchBytes = 255
-)
-
-// BaseRef returns the remote tracking ref for baseBranch, or DefaultBaseRef
-// ("origin/HEAD") when baseBranch is empty.
-func BaseRef(baseBranch string) string {
-	if baseBranch == "" {
-		return DefaultBaseRef
-	}
-	return "origin/" + baseBranch
-}
+const maxBaseBranchBytes = 255
 
 var fullCommitSHA = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
@@ -58,15 +43,6 @@ func ValidateHeadSHA(sha string) error {
 		return nil
 	}
 	return fmt.Errorf("pull request head %q is not a full commit SHA", sha)
-}
-
-// RunBaseRef is what a run's steps branch from and diff against: the commit
-// the job starts from when it has one, and else BaseRef(baseBranch).
-func RunBaseRef(baseBranch, baseSHA string) string {
-	if baseSHA != "" {
-		return baseSHA
-	}
-	return BaseRef(baseBranch)
 }
 
 // ValidateBaseBranch validates an optional git branch name for base_branch.

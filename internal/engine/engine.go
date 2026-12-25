@@ -26,6 +26,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const tickInterval = time.Second
@@ -366,7 +367,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		ended.FailedStep, ended.Checkpoint = failedStep, completion.Checkpoint != nil
 		ended.TimeoutLeft = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
 	}
-	ended.Spent = runnerv1.SpendOf(completion.Tokens, completion.Cost)
+	ended.Spent = runs.Spend(contract.SpendOf(completion.Tokens, completion.Cost))
 	pipeline, _ := runFac.Pipeline(loadedJob.Agent)
 	if ended.OverBudget, err = runOverBudget(completion, jobBudget(loadedJob, pipeline), loadedJob.Spent); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)

@@ -62,7 +62,7 @@ func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) 
 			stage.Cost = &row.Cost.Float64
 		}
 		byRun[row.Run] = append(byRun[row.Run], stage)
-		contextTokens[row.Run] += runnerv1.ContextTokens(stage.Agents)
+		contextTokens[row.Run] += ContextTokens(stage.Agents)
 	}
 	ended := make([]EndedRun, 0, len(rows))
 	for _, row := range rows {
@@ -186,14 +186,22 @@ func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (m
 	return ran, nil
 }
 
-func (s *Store) SpendSince(ctx context.Context, since time.Time) (map[string]runnerv1.Spend, error) {
+func (s *Store) SpendSince(ctx context.Context, since time.Time) (map[string]runs.Spend, error) {
 	rows, err := s.pool.ListSpendSince(ctx, stamp(since))
 	if err != nil {
 		return nil, err
 	}
-	spent := make(map[string]runnerv1.Spend, len(rows))
+	spent := make(map[string]runs.Spend, len(rows))
 	for _, row := range rows {
-		spent[row.JobID] = runnerv1.Spend{Tokens: row.Tokens, USD: row.Cost}
+		spent[row.JobID] = runs.Spend{Tokens: row.Tokens, USD: row.Cost}
 	}
 	return spent, nil
+}
+
+func ContextTokens(agents []runnerv1.Agent) int64 {
+	var total int64
+	for _, agent := range agents {
+		total += agent.ContextTokens
+	}
+	return total
 }

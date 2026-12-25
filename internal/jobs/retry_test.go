@@ -255,7 +255,7 @@ func TestARunOverBudgetIsNeverRetried(t *testing.T) {
 }
 
 func TestAJobsSpendCountsUntilAPersonsTurn(t *testing.T) {
-	spent := func(tokens int64) runnerv1.Spend { return runnerv1.Spend{Tokens: tokens, USD: float64(tokens) / 4} }
+	spent := func(tokens int64) runs.Spend { return runs.Spend{Tokens: tokens, USD: float64(tokens) / 4} }
 	job := Job{State: Working, UpdatedAt: t0}
 	job, _ = decide(t, job, RunEnded{Run: "run_1", Status: runs.Failed, Retry: policies, Spent: spent(100)}, now)
 	if job.State != Working || job.Spent != spent(100) {
@@ -271,7 +271,7 @@ func TestAJobsSpendCountsUntilAPersonsTurn(t *testing.T) {
 	}
 
 	job, _ = decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "Keep going."}}}, now)
-	if job.Spent != (runnerv1.Spend{}) {
+	if job.Spent != (runs.Spend{}) {
 		t.Fatalf("a reply kept spent %+v", job.Spent)
 	}
 	job, _ = decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "And the docs."}}}, now)
@@ -286,7 +286,7 @@ func TestAJobsSpendCountsUntilAPersonsTurn(t *testing.T) {
 	raised := &runnerv1.Budget{Tokens: new(int64(4_000_000))}
 	failed := Job{State: Failed, Spent: spent(900), UpdatedAt: t0}
 	again, _ := decide(t, failed, RunAgain{By: "ana", Touch: TouchRerun, Budget: raised}, now)
-	if again.Spent != (runnerv1.Spend{}) || again.Budget != raised {
+	if again.Spent != (runs.Spend{}) || again.Budget != raised {
 		t.Fatalf("run again: %+v", again)
 	}
 	again, _ = decide(t, Job{State: Failed, Budget: raised, UpdatedAt: t0}, RunAgain{By: "ana", Touch: TouchRerun}, now)

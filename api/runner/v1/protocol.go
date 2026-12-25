@@ -258,14 +258,6 @@ type ToolRepeat struct {
 	Failed bool   `json:"failed,omitempty"`
 }
 
-func ContextTokens(agents []Agent) int64 {
-	var total int64
-	for _, agent := range agents {
-		total += agent.ContextTokens
-	}
-	return total
-}
-
 // MaxToolCalls caps the tool calls one agent reports, so a long session does
 // not swell its run's completion.
 const MaxToolCalls = 512
@@ -277,26 +269,4 @@ type ToolCall struct {
 	StartedAt time.Time `json:"started_at"`
 	EndedAt   time.Time `json:"ended_at,omitzero"`
 	Failed    bool      `json:"failed,omitempty"`
-}
-
-// Totals adds up the tokens and cost the stages reported. It returns nil for
-// each that no stage reported.
-func Totals(stages []StageResult) (*int64, *float64) {
-	var tokens *int64
-	var cost *float64
-	for _, stage := range stages {
-		if stage.Tokens != nil {
-			if tokens == nil {
-				tokens = new(int64)
-			}
-			*tokens += *stage.Tokens
-		}
-		if stage.Cost != nil {
-			if cost == nil {
-				cost = new(float64)
-			}
-			*cost += *stage.Cost
-		}
-	}
-	return tokens, cost
 }

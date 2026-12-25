@@ -105,7 +105,15 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		p.GitHub.SetBranchPR("jidoka/"+job.Id, number, "OPEN", false)
 		completion := planetest.Succeeded("Opened a pull request.")
 		completion.Report.Outcome, completion.Stages = runnerv1.OutcomePRReady, stages
-		completion.Tokens, completion.Cost = runnerv1.Totals(stages)
+		var spent contract.Spend
+		var cost *float64
+		for _, stage := range stages {
+			spent = spent.Add(contract.SpendOf(stage.Tokens, stage.Cost))
+			if stage.Cost != nil {
+				cost = &spent.USD
+			}
+		}
+		completion.Tokens, completion.Cost = &spent.Tokens, cost
 		runner.Complete(t, runner.Next(t).RunID, completion)
 		judged := runner.Next(t)
 		handed.Head = judged.HeadSHA

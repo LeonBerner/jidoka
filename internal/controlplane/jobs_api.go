@@ -533,7 +533,7 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 			Duration:      millis(stage.DurationMillis),
 			Error:         stage.Error,
 			Agents:        agentRefs(stage.Agents),
-			ContextTokens: runnerv1.ContextTokens(stage.Agents),
+			ContextTokens: runstore.ContextTokens(stage.Agents),
 			Repeats:       toolRepeats(stage.Agents),
 		})
 	}

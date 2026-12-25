@@ -170,7 +170,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if job.State.InTurn() {
 			next := job.newTurn()
 			next.Replied = true
-			next.Spent = runnerv1.Spend{}
+			next.Spent = runs.Spend{}
 			next.UpdatedAt = now
 			return next, append(notes(again), RecordTouch{Touch: TouchReply, By: event.By}), nil
 		}
@@ -211,7 +211,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, event.CheckpointRun)
 		next.State = Working
 		next.FixingCheck = nil
-		next.Spent = runnerv1.Spend{}
+		next.Spent = runs.Spend{}
 		next.RemainingTimeoutMillis = nil
 		next.UpdatedAt = now
 		return next, []Effect{Note{By: event.By, Comment: Comment{Body: event.Text(gateOf(job).Step)}}, RecordTouch{Touch: TouchReply, By: event.By}}, nil
@@ -656,7 +656,7 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	if e.ActsFor != "" {
 		next.ActsFor = e.ActsFor
 	}
-	next.Spent = runnerv1.Spend{}
+	next.Spent = runs.Spend{}
 	if e.Budget != nil {
 		next.Budget = e.Budget
 	}

@@ -46,23 +46,3 @@ func ValidatePrices(prices []Price) error {
 func validPrice(value float64) bool {
 	return value >= 0 && !math.IsInf(value, 0) && !math.IsNaN(value)
 }
-
-func PriceOf(prices []Price, model string) (Price, bool) {
-	for _, price := range prices {
-		if price.Model == model {
-			return price, true
-		}
-	}
-	return Price{}, false
-}
-
-// Cost is what input tokens, cached of them read from the cache, and output
-// tokens cost at this price.
-func (p Price) Cost(input, cached, output int64) float64 {
-	cachedPrice := p.Input
-	if p.CachedInput != nil {
-		cachedPrice = *p.CachedInput
-	}
-	cached = min(max(cached, 0), input)
-	return (float64(input-cached)*p.Input + float64(cached)*cachedPrice + float64(output)*p.Output) / 1e6
-}

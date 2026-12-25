@@ -7,6 +7,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 type State string
@@ -157,7 +158,7 @@ type Job struct {
 	// Spent is what the job's runs spent since it was created. A person resets
 	// it when they reply, run it again or ask for a fix on its pull request.
 	// Retries and PR Steward's runs add to it. The job's budget caps it.
-	Spent       runnerv1.Spend       `json:"-"`
+	Spent       runs.Spend           `json:"-"`
 	Budget      *Budget              `json:"-"`
 	OverBudget  *runnerv1.OverBudget `json:"-"`
 	FixingCheck *FixingCheck         `json:"-"`
