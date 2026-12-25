@@ -17,6 +17,7 @@ type Orchestrator interface {
 	// whoever the job acts for write to its repository.
 	Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error)
 	Signal(ctx context.Context, jobID string, signal Signal) (jobstore.Job, error)
+	// Cancel refuses nobody, so the caller checks that by may read the repository.
 	Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error)
 }
 
@@ -62,8 +63,8 @@ type Reply struct {
 	Comments []jobs.Comment
 }
 
-// Merged tells a job that a person merged its pull request from Jidoka. Nothing
-// about who merged it is checked here: the caller does that before it merges.
+// Merged tells a job that a person merged its pull request from Jidoka. Signal
+// checks neither Merged nor MergeSent: the caller does that before it merges.
 // MergeSent goes before a person's merge from Jidoka goes to the forge, so the
 // merge counts as theirs even when the forge loses its answer.
 type MergeSent struct {

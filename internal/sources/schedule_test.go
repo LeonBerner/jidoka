@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -34,7 +35,7 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	saved := factory.NewStore(db, store)
 	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Schedule: expression, Timezone: "UTC"}
 	pipelines := map[string]factory.Pipeline{"maintainer": {Name: "maintainer"}, "default": {Name: "default"}, "neon": {Name: "neon"}}
-	intake := &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: saved, Live: connected(live.Settings{Factory: &factory.Factory{Pipelines: pipelines, Automations: []factory.Automation{automation}}}, "owner/repo", "owner/other")}
+	intake := &Intake{Orchestrator: enginetest.New(t, engine.Options{Store: store}), Store: store, FactoryStore: saved, Live: connected(live.Settings{Factory: &factory.Factory{Pipelines: pipelines, Automations: []factory.Automation{automation}}}, "owner/repo", "owner/other")}
 	c := &clockedSchedule{schedule: NewSchedule(intake, everyoneMayStart, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
 	c.schedule.Now = func() time.Time { return c.now }
 	store.SetClock(c.schedule.Now)

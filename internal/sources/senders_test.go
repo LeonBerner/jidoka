@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -185,7 +186,7 @@ func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 	c := newSchedule(t, "0 0 1 1 *")
 	answer := error(nil)
 	var asked []access.Request
-	c.schedule.Intake.Orchestrator = engine.New(engine.Options{Store: c.store, Access: accessFunc(func(request access.Request) error {
+	c.schedule.Intake.Orchestrator = enginetest.New(t, engine.Options{Store: c.store, Access: accessFunc(func(request access.Request) error {
 		asked = append(asked, request)
 		return answer
 	})})

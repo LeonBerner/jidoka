@@ -13,7 +13,8 @@ import (
 // stored sequence. Repeats of stored events are accepted. It returns
 // ErrNotFound for a run that does not exist, ErrNotActive for one that is not
 // running and ErrInvalidEvents for a batch it refuses. After the transaction
-// commits with at least one new event, it calls the hook OnOutput set.
+// commits with at least one new event, it calls the hook OnOutput set. The caller
+// checks that the run belongs to its runner.
 func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
 	if len(events) > runnerv1.MaxRunEventBatch {
 		return 0, fmt.Errorf("%w: the batch has more than %d events", ErrInvalidEvents, runnerv1.MaxRunEventBatch)

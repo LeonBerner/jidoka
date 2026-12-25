@@ -15,6 +15,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -623,7 +624,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	store1 := jobstore.New(store1DB)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
-	e1 := engine.New(engine.Options{Store: store1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
+	e1 := enginetest.New(t, engine.Options{Store: store1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e1.Store.SetClock(func() time.Time { return now })
 
 	tk := newJob(t, e1, jobstore.NewJob{
@@ -673,7 +674,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
-	e2 := engine.New(engine.Options{Store: store2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
+	e2 := enginetest.New(t, engine.Options{Store: store2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e2.Store.SetClock(func() time.Time { return now })
 
 	reloaded, err := store2.Job(t.Context(), tk.ID)

@@ -140,6 +140,7 @@ files that git tracks, so stage a new file first.
 
 - Fix a forbidden import: move the code, or let the module that imports define an interface. Never widen
   `mayOnly` to make the test pass. Add a rule for a new module.
+- Only tests and packages named `*test` import a package named `*test`.
 - `oversized` only shrinks. If a listed file shrinks, lower its entry. Never add a file.
 - [`scripts/docs-tests.txt`](../../scripts/docs-tests.txt) lists the packages whose tests read a doc. The
   test finds the usual ways to open one. If a test finds a doc another way, list its package by hand.

@@ -12,6 +12,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -46,7 +47,7 @@ func newEngine(t *testing.T) *engine.Engine {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	store := jobstore.New(db)
-	return engine.New(engine.Options{
+	return enginetest.New(t, engine.Options{
 		Store:     store,
 		Snapshots: factory.NewStore(db, store),
 		Fleet:     fleet.New(db, store),

@@ -8,6 +8,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -70,7 +71,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	store := jobstore.New(db)
 	pipelines := map[string]factory.Pipeline{"default": testPipeline()}
 	options := engine.Options{Store: store, Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"})}
-	first := engine.New(options)
+	first := enginetest.New(t, options)
 	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	reopened := jobstore.New(reopenedDB)
 	defer reopenedDB.Close()
 	options.Store = reopened
-	second := engine.New(options)
+	second := enginetest.New(t, options)
 	expireLeases(t, second)
 	if _, err = second.Heartbeat(t.Context(), request.RunID); err != nil {
 		t.Fatalf("lease lost in restart: %v", err)

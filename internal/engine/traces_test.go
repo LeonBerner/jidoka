@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -298,7 +299,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	store := jobstore.New(db)
 	exporter := &recordingExporter{}
-	e := engine.New(engine.Options{
+	e := enginetest.New(t, engine.Options{
 		Store: store, Snapshots: factory.NewStore(db, store), Traces: exporter,
 		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})

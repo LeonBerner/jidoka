@@ -11,6 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -100,7 +101,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	}
 
 	intake := &sources.Intake{
-		Orchestrator: engine.New(engine.Options{Store: store}),
+		Orchestrator: enginetest.New(t, engine.Options{Store: store}),
 		Store:        store,
 		FactoryStore: factory.NewStore(db, store),
 		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "feature", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
@@ -132,7 +133,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 		return &copied, nil
 	}
 	env.forge.SetPull("owner/repo", env.pull)
-	env.eng = engine.New(engine.Options{
+	env.eng = enginetest.New(t, engine.Options{
 		Store:     store,
 		PublicURL: "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
@@ -603,7 +604,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			t.Fatalf("children after cancelled Trigger = %+v (err=%v), want 0", children, err)
 		}
 
-		restarted := engine.New(engine.Options{
+		restarted := enginetest.New(t, engine.Options{
 			Store:     env.store,
 			PublicURL: "https://jidoka.example.com",
 			Trigger:   baseTrigger,
@@ -688,7 +689,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}
 
 	intake := &sources.Intake{
-		Orchestrator: engine.New(engine.Options{Store: store}),
+		Orchestrator: enginetest.New(t, engine.Options{Store: store}),
 		Store:        store,
 		FactoryStore: factory.NewStore(db, store),
 		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "feature", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
@@ -716,7 +717,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 		t.Fatal(err)
 	}
 	const sha = "def1111111111111111111111111111111111111"
-	eng := engine.New(engine.Options{
+	eng := enginetest.New(t, engine.Options{
 		Store: store,
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, req)

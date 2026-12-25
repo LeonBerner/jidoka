@@ -8,6 +8,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -170,7 +171,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 				t.Fatal(err)
 			}
 			job := newEvalJob(t, e, candidate.Snapshot)
-			advance(t, engine.New(e.Options), job.ID)
+			advance(t, enginetest.New(t, e.Options), job.ID)
 			unreachable := databasetest.OpenSQLite(t)
 			if err := unreachable.Close(); err != nil {
 				t.Fatal(err)

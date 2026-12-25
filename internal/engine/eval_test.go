@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -56,7 +57,7 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	}
 	job := newEvalJob(t, e, candidate.Snapshot)
 
-	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
+	other := restartedOn(t, e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
 	setAutoMerge(other, "owner/repo", true)
 	request := assignRun(t, other)
 	if len(request.Steps) != 2 || request.Steps[1].Run != "candidate.sh" || request.Files["prompts/rules.md"] != "candidate rules" {
@@ -269,7 +270,7 @@ func TestAnEvalRunWithoutItsCandidateIsRefusedNotRunWithTheCurrentFactory(t *tes
 func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	store := jobstore.New(db)
-	e := engine.New(engine.Options{Store: store, Snapshots: factory.NewStore(db, store), Live: livetest.New(live.Settings{Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})})
+	e := enginetest.New(t, engine.Options{Store: store, Snapshots: factory.NewStore(db, store), Live: livetest.New(live.Settings{Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})})
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +278,7 @@ func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	job := newEvalJob(t, e, candidate.Snapshot)
 	queueRuns(t, e)
 
-	other := restartedOn(e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
+	other := restartedOn(t, e, loadSources(t, sourcesWith(quickPipeline, "newer rules")), time.Hour, "bot-one")
 	rename := func(from, to string) {
 		if _, err := db.Pool().ExecContext(t.Context(), "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
 			t.Fatal(err)

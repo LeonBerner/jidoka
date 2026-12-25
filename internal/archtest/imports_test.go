@@ -227,6 +227,9 @@ func TestImportsFollowTheDependencyRule(t *testing.T) {
 	for _, problem := range check(graph, rules) {
 		t.Error(problem)
 	}
+	for _, problem := range checkTestPackages(graph) {
+		t.Error(problem)
+	}
 	for _, problem := range checkLibraries(libraries, metricsLibraries) {
 		t.Error(problem)
 	}

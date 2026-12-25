@@ -12,6 +12,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -79,14 +80,14 @@ func (o observed) Observe(value float64, labels ...string) {
 
 func measuredEngine(t *testing.T) (*engine.Engine, *recorded) {
 	t.Helper()
-	return measuredAs(newEngine(t))
+	return measuredAs(t, newEngine(t))
 }
 
-func measuredAs(e *engine.Engine) (*engine.Engine, *recorded) {
+func measuredAs(t *testing.T, e *engine.Engine) (*engine.Engine, *recorded) {
 	meter := &recorded{counts: map[string]int{}, observed: map[string][]float64{}}
 	options := e.Options
 	options.Metrics = meter
-	return engine.New(options), meter
+	return enginetest.New(t, options), meter
 }
 
 func (r *recorded) wantCounts(t *testing.T, want map[string]int) {
@@ -181,7 +182,7 @@ func TestAWaitAtAGateIsObservedWhenItEnds(t *testing.T) {
 
 func TestAFixRunOfPRStewardIsCountedByWhyItWasSent(t *testing.T) {
 	e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
-	e, meter := measuredAs(e)
+	e, meter := measuredAs(t, e)
 	setStewardRetries(e, 2)
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
 	checkPRs(t, e)

@@ -12,6 +12,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -34,7 +35,7 @@ func newEvalIntake(t *testing.T) *Intake {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
 	store := jobstore.New(db)
-	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{Factory: candidateFactory("default")}, "owner/repo")}
+	return &Intake{Orchestrator: enginetest.New(t, engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{Factory: candidateFactory("default")}, "owner/repo")}
 }
 
 func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {

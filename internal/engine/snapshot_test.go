@@ -9,6 +9,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -47,8 +48,8 @@ func loadSources(t *testing.T, files map[string]string) *factory.Factory {
 	return loaded
 }
 
-func restartedOn(e *engine.Engine, loaded *factory.Factory, runTimeout time.Duration, handle string) *engine.Engine {
-	return engine.New(engine.Options{Store: e.Store, Snapshots: e.Snapshots, Live: livetest.New(live.Settings{Factory: loaded, RunTimeout: runTimeout, Handle: handle})})
+func restartedOn(t *testing.T, e *engine.Engine, loaded *factory.Factory, runTimeout time.Duration, handle string) *engine.Engine {
+	return enginetest.New(t, engine.Options{Store: e.Store, Snapshots: e.Snapshots, Live: livetest.New(live.Settings{Factory: loaded, RunTimeout: runTimeout, Handle: handle})})
 }
 
 func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *engine.Engine {
@@ -64,7 +65,7 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 	job := newJob(t, first, jobstore.NewJob{})
 	queueRuns(t, first)
 
-	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two")
+	second := restartedOn(t, first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two")
 	request, err := second.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
@@ -76,7 +77,7 @@ func TestAQueuedRunKeepsItsFactoryAcrossARestartAndAConfigChange(t *testing.T) {
 		t.Fatalf("the run lost its settings: %+v", request)
 	}
 
-	third := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules three")), time.Minute, "bot-three")
+	third := restartedOn(t, first, loadSources(t, sourcesWith(quickPipeline, "rules three")), time.Minute, "bot-three")
 	complete(t, third, request.RunID, runnerv1.Completion{
 		State:      string(runs.Waiting),
 		GateStep:   "approve",
@@ -242,7 +243,7 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 
 func TestAPruneByAnotherReplicaNeverStrandsALaterRun(t *testing.T) {
 	first := newSnapshotEngine(t, loadSources(t, sourcesWith(shipPipeline, "rules one")))
-	second := restartedOn(first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two")
+	second := restartedOn(t, first, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two")
 
 	early := newJob(t, first, jobstore.NewJob{Source: "early"})
 	queueRuns(t, first)

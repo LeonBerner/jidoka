@@ -216,7 +216,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if stores.Database != nil {
 		measurePool(meter, stores.Database.Pool())
 	}
-	jobEngine := engine.New(engine.Options{
+	jobEngine, err := engine.New(engine.Options{
 		Access:        checker,
 		Store:         store,
 		Snapshots:     stores.Factory,
@@ -239,6 +239,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Metrics:      meter,
 		Log:          log,
 	})
+	if err != nil {
+		return nil, err
+	}
 	durable, err := engine.NewDurable(jobEngine, stores.Workflows)
 	if err != nil {
 		return nil, err

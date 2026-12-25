@@ -14,6 +14,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
@@ -88,13 +89,13 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	store.SetClock(func() time.Time { return now })
 	setup := &linkedSetup{store: store, clock: &now, starts: map[string]int{}, forge: forgetest.New()}
 	setup.intake = &sources.Intake{
-		Orchestrator: engine.New(engine.Options{Store: store}),
+		Orchestrator: enginetest.New(t, engine.Options{Store: store}),
 		Store:        store,
 		FactoryStore: factory.NewStore(db, store),
 		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "plan", RunTimeout: 30 * time.Minute, Forges: setup.forge.Forges(), Projects: factory.ListedProjects([]string{"acme/home", "acme/storefront", "acme/payments-api", "acme/other"}, nil)}),
 	}
 	setup.restart = func() {
-		setup.eng = engine.New(engine.Options{
+		setup.eng = enginetest.New(t, engine.Options{
 			Store:     store,
 			Snapshots: setup.intake.FactoryStore,
 			Log:       testLog{t},

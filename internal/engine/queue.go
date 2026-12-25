@@ -144,6 +144,9 @@ func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run jobstore.Run)
 }
 
 func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run jobstore.Run) (WaitReason, error) {
+	if e.Fleet == nil {
+		return nil, nil
+	}
 	runners, err := e.Fleet.Runners(ctx)
 	if err != nil {
 		return nil, err
