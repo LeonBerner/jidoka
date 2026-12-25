@@ -41,7 +41,7 @@ covers:
   - internal/jobs/store/run_complete.go#finishRun
   - internal/jobs/store/run_jobs.go#countActiveRuns
   - internal/jobs/store/queries/runs_shared.sql
-sync_commit: b3e6d0bf0a08c6d3988f90d0c141cf5fd435d32c
+sync_commit: 5d26a7e56b0aa18aea7efd63af350034371af1ae
 ---
 
 # Run leases
@@ -85,10 +85,11 @@ Two invariants hold the bound:
 TLC checks both. A change that breaks the bound breaks `FailsWhenRetriesRunOut` first, at the last
 lost run.
 
-A new turn counts from zero (`Job.newTurn`). A person's turn starts one: a rerun, a reply to a job
-in review or a gate approval. A PR Steward requeue starts one too. A run that settles does not
-start a new turn. The merge gate run after it, or a failed run's retry, counts on from the same
-number.
+A new turn counts from zero (`Job.newTurn`). A person starts one with a rerun, a reply or a comment
+on the pull request. An answer that approves a gate or sends the job back starts one too. So does
+a requeue by PR Steward or for a review bot. A run that settles does not start a new turn. The
+merge gate run after it, a failed run's retry, or the run after a usage limit counts on from the
+same number.
 
 Harm if broken: a job whose runners keep dying runs without end and holds runner slots. Or the job
 fails before it used its retries.
@@ -99,8 +100,8 @@ A runner holds a run while the run is `running` and the control plane handed the
 (`runs.runner`). Four invariants hold this property.
 
 `OneRunnerPerRun` says that the control plane hands a run to one runner at most, ever. A claim
-takes a run only while the run is queued (`runs.Claim`'s `AND status = 'queued'`). No run is queued
-again.
+takes a run only while the run is queued (`claimQueuedRun`, which gives `ClaimRun`'s
+`AND status = from_status` the state queued). No run is queued again.
 
 `OnlyTheHolderIsHeard` says that the control plane renews a lease or records a completion only for
 the runner that holds the run. `runnerProtocol.ownedRun` checks the runner, and `lockRunning`
@@ -156,20 +157,21 @@ about a run that no longer runs.
 - **A report carries only its outcome.** It says that the run settled, or that someone cancelled it.
   A run settles when it succeeds, fails, times out or waits at a gate. After a run settles, the job
   either works on or its turn settles, and the model tries both. The job works on to the merge gate
-  run, a failed run's retry, or input that waited.
+  run, a failed run's retry, or the run after a usage limit.
 - **The model does not tell the ends of a turn apart.** Done, in review, waiting at a gate and
   failed at a step each end the turn and let a person start the next.
-- **A person's turn comes only when no run is queued or running.** `NewTurn` stands for four
-  actions: a rerun, a reply to a job in review, a gate approval and a PR Steward requeue. The model
-  leaves out a reply to a working job. That reply restarts the count at the active run, as
-  `NewTurn` restarts it at the next.
+- **A person's turn comes only when no run is queued or running.** `NewTurn` stands for
+  every event that calls `Job.newTurn` while the job has no such run. The model leaves out a reply
+  to a working job. That reply restarts the count at the active run, as `NewTurn` restarts it at
+  the next. If that run would end the turn, the job runs again and the count restarts once more
+  (`replyRuns`).
 - **A cancel comes only while the job works.** A cancel in review or at a gate ends a turn with no
   run, as a settled turn does.
 
 ### The store and the server
 
 - **A claim takes one run.** `ClaimRuns` claims several runs in one transaction. Each run belongs
-  to a different job, and each claim goes through `runs.Claim` under the lock of its own job. So
+  to a different job, and each claim goes through `claimQueuedRun` under the lock of its own job. So
   for the one job of the model, a batch claim is a claim.
 - **A project's cap never holds a claim back.** `ClaimRuns` passes over a run of a job that holds no
   place while its project's places are taken, and the run stays queued. The model lets every claim
@@ -195,6 +197,7 @@ about a run that no longer runs.
 These never renew a lease or count a lost runner:
 
 - a refused run (`Engine.refuse` fails the job)
+- a job that fails before it queues a run (`jobstore.CannotRun`), as when its pipeline is gone
 - a queued run's queue timeout (`jobstore.TimeOutQueue`)
 - step output (`IngestEvents`, which `lockRunning` guards as it guards a completion)
 - `RefreshToken`
