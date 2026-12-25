@@ -4,8 +4,10 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -92,5 +94,26 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 	removed, err = store.DeleteAutomation(ctx, "triage-prs")
 	if err != nil || removed {
 		t.Fatalf("second delete = %v, %v", removed, err)
+	}
+}
+
+func TestADamagedColumnOfOptionsFailsTheRead(t *testing.T) {
+	store, db := openStore(t, nil)
+	for _, name := range []string{"damaged", "whole"} {
+		if _, err := store.CreateAutomation(t.Context(), Automation{Name: name, Repo: "owner/app", Pipeline: "default", Prompt: "Audit.", AgentOptions: contract.AgentOptions{Effort: "high"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := databasetest.SQL(db).ExecContext(t.Context(), `UPDATE automations SET agent_options = '{"effort":' WHERE name = 'damaged'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Automation(t.Context(), "damaged"); err == nil || !strings.Contains(err.Error(), "decode the agent options") {
+		t.Errorf("the damaged automation: err = %v", err)
+	}
+	if list, err := store.Automations(t.Context()); err == nil {
+		t.Errorf("the list = %+v, want the error of the damaged row", list)
+	}
+	if whole, err := store.Automation(t.Context(), "whole"); err != nil || whole.Effort != "high" {
+		t.Errorf("the whole automation = %+v, err = %v", whole, err)
 	}
 }

@@ -16,19 +16,21 @@ import (
 
 func automationOf(row sqlitedb.Automation) (Automation, error) {
 	a := Automation{
-		Name:         row.Name,
-		Repo:         row.Repo,
-		BaseBranch:   row.BaseBranch,
-		Pipeline:     row.Pipeline,
-		Prompt:       row.Prompt,
-		Schedule:     row.Schedule,
-		Timezone:     row.Timezone,
-		AgentOptions: contract.AgentOptions{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
-		RunsOn:       splitLabels(row.RunsOn),
-		Saved:        true,
-		CreatedBy:    row.CreatedBy,
+		Name:       row.Name,
+		Repo:       row.Repo,
+		BaseBranch: row.BaseBranch,
+		Pipeline:   row.Pipeline,
+		Prompt:     row.Prompt,
+		Schedule:   row.Schedule,
+		Timezone:   row.Timezone,
+		RunsOn:     splitLabels(row.RunsOn),
+		Saved:      true,
+		CreatedBy:  row.CreatedBy,
 	}
 	var err error
+	if a.AgentOptions, err = contract.DecodeAgentOptions(row.AgentOptions); err != nil {
+		return Automation{}, err
+	}
 	if a.Vars, err = decodeVars(row.Vars); err != nil {
 		return Automation{}, err
 	}
@@ -54,13 +56,12 @@ func (a Automation) row(now time.Time) (sqlitedb.InsertAutomationParams, error) 
 		Prompt:     a.Prompt,
 		Schedule:   a.Schedule,
 		Timezone:   a.Timezone,
-		Harness:    a.Harness,
-		Model:      a.Model,
-		Effort:     a.Effort,
-		Advisor:    a.Advisor,
 		RunsOn:     strings.Join(a.RunsOn, ","),
 		CreatedBy:  a.CreatedBy,
 		UpdatedAt:  database.Stamp(now),
+	}
+	if row.AgentOptions, err = contract.EncodeAgentOptions(a.AgentOptions); err != nil {
+		return sqlitedb.InsertAutomationParams{}, err
 	}
 	if row.Vars, err = encodeVars(a.Vars); err != nil {
 		return sqlitedb.InsertAutomationParams{}, err

@@ -20,8 +20,6 @@ type Job struct {
 	Title               string
 	State               string
 	Agent               string
-	Harness             string
-	Model               string
 	RunsOn              string
 	Vars                string
 	PrNumber            sql.NullInt64
@@ -78,8 +76,6 @@ type Job struct {
 	GateAgreed          int64
 	GateTooLoose        int64
 	GateTooStrict       int64
-	Effort              string
-	Advisor             string
 	UsageLimitRetries   int64
 	UsageLimit          string
 	SpentTokens         int64
@@ -91,6 +87,7 @@ type Job struct {
 	AwaitsMerge         string
 	SentMerge           string
 	ForkOf              string
+	AgentOptions        string
 }
 
 type JobEntry struct {

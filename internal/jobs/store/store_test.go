@@ -302,4 +302,10 @@ func TestJobOverrideRunsOnAndVarsRoundTrip(t *testing.T) {
 	if err != nil || reloaded.AgentOptions != override || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
 		t.Fatalf("reloaded job = %+v, %v", reloaded, err)
 	}
+	if _, err := store.q().ExecContext(ctx, `UPDATE jobs SET agent_options = '{"effort":' WHERE id = ?`, job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if damaged, err := store.Job(ctx, job.ID); err == nil || !strings.Contains(err.Error(), "decode the agent options") {
+		t.Fatalf("a job with damaged options = %+v, %v", damaged, err)
+	}
 }

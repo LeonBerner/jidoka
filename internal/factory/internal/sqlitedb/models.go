@@ -9,24 +9,21 @@ import (
 )
 
 type Automation struct {
-	Name        string
-	Repo        string
-	BaseBranch  string
-	Pipeline    string
-	Prompt      string
-	Schedule    string
-	Timezone    string
-	Harness     string
-	Model       string
-	RunsOn      string
-	Vars        string
-	CreatedBy   string
-	CreatedAt   string
-	UpdatedAt   string
-	Effort      string
-	Advisor     string
-	Budget      string
-	DailyBudget string
+	Name         string
+	Repo         string
+	BaseBranch   string
+	Pipeline     string
+	Prompt       string
+	Schedule     string
+	Timezone     string
+	RunsOn       string
+	Vars         string
+	CreatedBy    string
+	CreatedAt    string
+	UpdatedAt    string
+	Budget       string
+	DailyBudget  string
+	AgentOptions string
 }
 
 type Project struct {
