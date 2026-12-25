@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import React from "react";
+import React, { act } from "react";
 import type { DescMessage, DescMethodUnary } from "@bufbuild/protobuf";
 import { AutomationsPage } from "./automations-page";
-import { automation, AutomationService, job, JobState, pipelineSpec, PipelineService, runner, SetupService, type Automation, type Pipeline } from "@/testing/fixtures";
+import * as c from "@/testing/fixtures";
+import { automation, job, JobState, pipelineSpec, runner, type Automation, type Pipeline } from "@/testing/fixtures";
 import { connectFailure, mockApi } from "@/testing/api";
 import { buttonNamed, click, deferred, eventually, query, queryAll, render, setValue, visit } from "@/testing/dom";
 
@@ -156,7 +157,6 @@ test("Automations empty state offers New automation and documents factory/automa
   visit("#/automations");
   serve({});
   await render(React.createElement(AutomationsPage, { runners: [] }));
-
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')).toBeTruthy());
   const text = query('[data-slot="empty-state"]').textContent;
   expect(text).toMatch(/No automations yet/);
@@ -252,4 +252,121 @@ test("Editing an automation preserves saved inputs when saved before pipeline me
 
   await eventually(() => expect(api.calls(updateAutomation).length).toBe(2));
   expect(api.calls(updateAutomation)[1].wire.spec).not.toHaveProperty("inputs");
+});
+
+test("Automations says why its list did not load, and Retry loads it", async () => {
+  let calls = 0;
+  mockApi().on(c.AutomationService.method.listAutomations, () => {
+    calls += 1;
+    if (calls === 1) return connectFailure("internal", "automations fetch failed");
+    return {};
+  });
+
+  await render(React.createElement(AutomationsPage, { runners: [] }));
+  await eventually(() => expect(document.querySelector('[data-page="automations"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/automations fetch failed/));
+  await click(query("[data-slot=\"error-banner\"] button"));
+  await eventually(() => expect(document.querySelector("[data-slot=\"error-banner\"]")).toBe(null));
+});
+
+const { AutomationService, PipelineService, SetupService } = c;
+
+function automationsApi() {
+  const options = { held: deferred<void>(), failing: true };
+  const nightlyAudit = c.automation({
+    name: "nightly-audit",
+    spec: { repository: "owner/app", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "UTC", prompt: "Audit dependencies." },
+    editable: true,
+  });
+  mockApi()
+    .on(AutomationService.method.listAutomations, () => c.listAutomations([nightlyAudit]))
+    .on(SetupService.method.listRepositories, async () => {
+      await options.held.promise;
+      return options.failing ? connectFailure("internal", "repositories unavailable") : { repositories: ["owner/app", "owner/api"] };
+    })
+    .on(PipelineService.method.listPipelines, async () => {
+      await options.held.promise;
+      return options.failing ? connectFailure("internal", "pipelines unavailable") : { defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] };
+    });
+  return options;
+}
+
+test("RunAutomationDialog shows loading status on a cold open, surfaces a load error with Retry, and retries cleanly", async () => {
+  const options = automationsApi();
+  await render(React.createElement(AutomationsPage, { runners: [] }));
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(1));
+
+  await click(query('button[aria-label="Run nightly-audit"]'));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
+  await act(async () => options.held.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+
+  options.failing = false;
+  options.held = deferred<void>();
+  await click(query('[role="dialog"] [data-slot="error-banner"] button'));
+  await act(async () => options.held.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null));
+  expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2);
+});
+
+test("Automations renders list skeleton and shows option loading + retryable errors in the Editor dialog, and a reopened dialog starts from what it loaded", async () => {
+  const list = deferred<c.ListAutomationsResponse>();
+  let editorOptions = deferred<void>();
+  let failOptions = true;
+  const nightlyAudit = c.automation({
+    name: "nightly-audit",
+    spec: { repository: "owner/app", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "UTC", prompt: "Audit dependencies." },
+    editable: true,
+  });
+  mockApi()
+    .on(AutomationService.method.listAutomations, () => list.promise)
+    .on(SetupService.method.listRepositories, async () => {
+      await editorOptions.promise;
+      return failOptions ? connectFailure("internal", "repositories unavailable") : { repositories: ["owner/app", "owner/api"] };
+    })
+    .on(PipelineService.method.listPipelines, async () => {
+      await editorOptions.promise;
+      return failOptions ? connectFailure("internal", "pipelines unavailable") : { defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] };
+    });
+
+  await render(React.createElement(AutomationsPage, { runners: [] }));
+
+  expect(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-automations-skeleton] table [data-skeleton-row]").length).toBe(4);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+
+  await act(async () => list.resolve(c.listAutomations([nightlyAudit])));
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(1));
+  expect(document.querySelector("[data-automations-skeleton]")).toBe(null);
+
+  await click(buttonNamed("New automation", query("header")));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
+  expect(document.querySelectorAll('[role="dialog"] [data-slot="skeleton"]').length).toBe(2);
+
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBe(null);
+
+  failOptions = false;
+  editorOptions = deferred<void>();
+  await click(query('[role="dialog"] [data-slot="error-banner"] button'));
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector("#automation-edit-repo")).toBeTruthy());
+  expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null);
+  await click(query('[role="dialog"] button[aria-label="Close"]'));
+
+  failOptions = true;
+  editorOptions = deferred<void>();
+  await click(query('button[aria-label="Run nightly-audit"]'));
+  expect(document.querySelector('[role="dialog"] [role="status"]'), "the choices are already cached").toBe(null);
+  expect(document.querySelectorAll("#automation-run-repo option").length, "so the form is filled at once").toBe(2);
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+  expect(document.querySelectorAll("#automation-run-repo option").length, "the failed refresh leaves the choices in place").toBe(2);
+
+  failOptions = false;
+  editorOptions = deferred<void>();
+  await click(query('[role="dialog"] [data-slot="error-banner"] button'));
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null));
+  expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2);
 });

@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from "vitest";
 import { act } from "react";
 import * as c from "@/testing/fixtures";
-import { connectFailure, mockApi } from "@/testing/api";
-import { active, buttonNamed, click, deferred, eventually, found, navigate, openApp, press, query, queryAll, setValue } from "@/testing/dom";
+import { connectFailure, mockApi, type Handler } from "@/testing/api";
+import { active, buttonNamed, click, deferred, eventually, found, navigate, openApp, press, query, queryAll, setValue, render } from "@/testing/dom";
+import type { DescMessage, DescMethodUnary, MessageInitShape } from "@bufbuild/protobuf";
 
 const { AgentService, IdentityService, JobService, PipelineService, RunnerService, SetupService, TokenService } = c;
 
@@ -589,7 +590,6 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await click(query('[data-token-form] button[type="submit"]'));
   await eventually(() => expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2));
   expect(query('[aria-label="Tokens"]').textContent).toMatch(/mac-mini/);
-
   await holds.tokens.release();
   await settle();
   expect(queryAll('table[aria-label="Tokens"] tr[data-token]').length).toBe(2);
@@ -612,7 +612,6 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
   await click(query("form[data-project-add] button"));
   await eventually(() => expect(queryAll("[data-project]").length).toBe(2));
   expect(query("section[aria-label='Projects']").textContent).toMatch(/owner\/api/);
-
   await holds.setup.release();
   await settle();
   expect(queryAll("[data-project]").length).toBe(2);
@@ -979,4 +978,89 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/take precedence over team mappings/);
   expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Jidoka.*owner\/app/);
   expect(query('[aria-labelledby="teams-title"]').textContent).toMatch(/ENG.*owner\/eng/);
+});
+
+const { TeamService } = c;
+
+test("Settings Account and Team show skeletons on cold load, preserve cached data across tab switches, and clear on sign-out", async () => {
+  const pending = new Map<string, (() => void)[]>();
+  let signedIn = true;
+  let memberName = "Boss v1";
+  let sessionAgent = "Chrome v1";
+
+  const api = mockApi()
+    .on(IdentityService.method.getAuthStatus, () => c.authStatus({ authenticated: signedIn }))
+    .on(IdentityService.method.signIn, () => { signedIn = true; return { tokenName: "boss" }; })
+    .on(IdentityService.method.signOut, () => { signedIn = false; return {}; });
+  const whenSignedIn = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, handler: Handler<I, O>) =>
+    api.on(method, (request, call) => (signedIn ? handler(request, call) : connectFailure("unauthenticated", "unauthorized")));
+  const hold = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, answer: () => MessageInitShape<O>) =>
+    whenSignedIn(method, () => new Promise<MessageInitShape<O>>(resolve => {
+      pending.set(method.name, [...(pending.get(method.name) ?? []), () => resolve(answer())]);
+    }));
+  whenSignedIn(IdentityService.method.getMe, () => c.me({ user: { id: "usr_1", githubLogin: "boss", name: "Boss" } }));
+  whenSignedIn(SetupService.method.getSetup, () => c.getSetup());
+  whenSignedIn(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }));
+  hold(IdentityService.method.listMySessions, () => ({ sessions: [c.browserSession({ id: "ses_1", userAgent: sessionAgent, ipAddress: "127.0.0.1", createdAt: "2026-11-26T12:00:00Z", lastSeenAt: "2026-11-26T12:00:00Z", current: true })] }));
+  hold(TeamService.method.listMembers, () => ({ members: [c.teamMember({ id: "usr_1", role: c.UserRole.ADMIN, githubLogin: "boss", name: memberName, email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" })] }));
+  hold(TeamService.method.listInvites, () => ({ invites: [c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" })] }));
+
+  const release = async (method: DescMethodUnary) => {
+    await eventually(() => expect((pending.get(method.name) || []).length > 0, `expected pending request for ${method.name}`).toBeTruthy());
+    const resolvers = (pending.get(method.name) ?? []).splice(0);
+    await act(async () => { for (const done of resolvers) done(); });
+  };
+
+  await openApp("#/settings/account");
+
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My account"));
+  expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+  expect(document.querySelector("[data-settings-refresh]")).toBe(null);
+
+  await release(IdentityService.method.listMySessions);
+  await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/));
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+
+  await navigate("#/settings/team");
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
+  expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
+  const skeletons = queryAll("[data-settings-skeleton][role='status'][aria-busy='true']");
+  expect(skeletons.map(skeleton => skeleton.querySelectorAll("[data-skeleton-row]").length), "members, then invites, in the shape of their tables").toStrictEqual([3, 2]);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+
+  await release(TeamService.method.listMembers);
+  await release(TeamService.method.listInvites);
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/));
+  expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy();
+
+  sessionAgent = "Chrome v2";
+  await navigate("#/settings/account");
+  expect(document.querySelector("h1")?.textContent).toBe("My account");
+  expect(document.querySelector("[data-settings-skeleton]"), "Account renders cached sessions immediately").toBe(null);
+  expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing My account"]')).toBeTruthy();
+  await release(IdentityService.method.listMySessions);
+  await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
+
+  memberName = "Boss v2";
+  await navigate("#/settings/team");
+  expect(document.querySelector("h1")?.textContent).toBe("Team");
+  expect(document.querySelector("[data-settings-skeleton]"), "Team renders cached content immediately").toBe(null);
+  expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing Team"]')).toBeTruthy();
+  await release(TeamService.method.listMembers);
+  await release(TeamService.method.listInvites);
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
+
+  await click(query('button[aria-label="Sign out"]'));
+  await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
+  await setValue(query<HTMLInputElement>("#token"), "good");
+  await click(query("form button"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
+  expect(document.querySelectorAll("[data-settings-skeleton]").length, "Team cache cleared on sign-out").toBe(2);
 });

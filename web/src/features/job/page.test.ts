@@ -2,15 +2,16 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import type { LucideIcon } from "lucide-react";
 import * as jobPage from "./page";
-import { numberedLines } from "./gate-change";
 import { JobPage, JobView, formatCountdown } from "./page";
+import { numberedLines } from "./gate-change";
 import { jobAndon, stepAndon } from "@/components/job-states";
 import type { JobStateName } from "@/shared/jobs";
 import type { StepStateName } from "@/shared/step-log";
 import { create } from "@bufbuild/protobuf";
 import { connectFailure, mockApi } from "@/testing/api";
-import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, selectTab, setValue, signedOut, staticHtml, visit } from "@/testing/dom";
-import { DiffSide, FileChangeKind, GetGateChangeResponseSchema, JobService, RunService, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, queueWait, runEvents, stepStarted, processOutput, at, utf8, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "@/testing/fixtures";
+import { active, buttonNamed, click, eventually, found, press, query, queryAll, render, selectTab, setValue, signedOut, staticHtml, visit, deferred } from "@/testing/dom";
+import * as c from "@/testing/fixtures";
+import { DiffSide, FileChangeKind, GetGateChangeResponseSchema, JobState, RunState, StepState, StepKind, GateDecision, HistoryKind, PullRequestState, MergeDecision, MergeRisk, UserRole, job, run, step, historyEntry, figures, child, pipelineStep, getJob, queueWait, runEvents, stepStarted, processOutput, at, utf8, type Friendly, type GetJobResponse, type PullRequestSchema, type RunEvent, type StepResult, type StepResultSchema } from "@/testing/fixtures";
 
 const now = new Date().toISOString();
 const baseJob = { id: "j_1", title: "Fix the toasts", repository: "owner/repo", pipeline: "default", createdAt: now, updatedAt: now };
@@ -1065,4 +1066,50 @@ test("a queued job says why it waits, with the fix for each reason, the way to t
   const clock = failsAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   expect(query("[data-wait-fails-at]").textContent).toMatch(new RegExp(`^If no runner takes it by (.+, )?${clock}, the job fails$`));
   expect(queryAll("[data-job-facts] [data-runner-label]").map(label => label.textContent), "its labels are among its facts").toStrictEqual(["gpu", "linux"]);
+});
+
+test("a job says why it did not load, and Retry loads it", async () => {
+  let calls = 0;
+  mockApi().on(c.JobService.method.getJob, () => {
+    calls += 1;
+    if (calls === 1) return connectFailure("internal", "job fetch failed");
+    return c.getJob({ job: c.job({ id: "j_42", title: "Demo", repository: "o/r", pipeline: "ship", state: c.JobState.DONE, createdBy: "alice", createdAt: "2026-11-28T00:00:00Z" }) });
+  });
+
+  await render(React.createElement(JobPage, { jobID: "j_42" }));
+  await eventually(() => expect(document.querySelector('[data-job-page] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/job fetch failed/));
+  await click(query('[data-slot="error-banner"] button'));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
+});
+
+const { JobService, RunService } = c;
+
+test("Job detail and step log render layout-matched skeletons during cold loads", async () => {
+  const now = new Date().toISOString();
+  const detail = deferred<c.GetJobResponse>();
+  const events = deferred<c.ListRunEventsResponse>();
+  mockApi()
+    .on(JobService.method.getJob, () => detail.promise)
+    .on(RunService.method.listRunEvents, () => events.promise);
+
+  await render(React.createElement(JobPage, { jobID: "j_99" }));
+
+  expect(document.querySelector("[data-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(query("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden")).toBe("true");
+  expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length).toBe(4);
+
+  await act(async () => detail.resolve(c.getJob({
+    job: c.job({ id: "j_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
+    steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
+    runs: [c.run({ id: "run_99", state: c.RunState.RUNNING, runner: "vm-1", startedAt: now })],
+  })));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Build skeletons"));
+  expect(document.querySelector("[data-job-skeleton]")).toBe(null);
+  expect(queryAll("[data-runs] li[data-step]").map(step => [step.dataset.step, step.dataset.state])).toStrictEqual([["checkout", "pending"], ["implement", "pending"], ["publish", "pending"]]);
+
+  await act(async () => events.resolve(c.runEvents({
+    events: [c.stepStarted("checkout", now), c.processOutput("cloned\n")],
+  })));
+  await eventually(() => expect(document.querySelector("[data-step-panel] [data-log]")?.textContent || "").toMatch(/cloned/));
+  expect(query('[data-runs] li[data-step="checkout"]').dataset.state).toBe("running");
 });
