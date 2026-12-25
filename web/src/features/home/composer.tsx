@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TextLink } from "@/components/ui/text-link";
 import { AutomationService } from "@/gen/jidoka/v1/automations_pb";
 import { automationSpec } from "@/shared/automations";
-import { useSubmit } from "@/features/automations/use-automation-form";
+import { useSubmit } from "@/api/use-submit";
 import { EffortSelect } from "@/components/agent-option-fields";
 import { PipelineInputs } from "@/components/new-job/pipeline-inputs";
 import { useJobDraft } from "@/components/new-job/use-job-draft";

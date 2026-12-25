@@ -29,3 +29,19 @@ export function relativeTime(value: Timestamp | Date | string | undefined, now =
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
 }
+
+export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now()): string {
+  const time = timestampMillis(timeoutAt);
+  if (!Number.isFinite(time)) return "";
+  const remaining = time - now;
+  if (remaining <= 0) return "Timed out";
+  const seconds = Math.ceil(remaining / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ${minutes % 60}m`;
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return remHours ? `${days}d ${remHours}h` : `${days}d`;
+}

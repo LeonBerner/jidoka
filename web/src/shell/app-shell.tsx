@@ -9,6 +9,7 @@ import { cn, focusRing, pressable } from "@/components/class-names";
 import { groupHeadings, navHref, navigation, phoneBarPages, settingsHref, type Crumb, type NavGroup, type NavPage } from "@/routes";
 import { isSidebarShortcut, shortcutKeys } from "@/components/shortcuts";
 import { useKeydown } from "@/components/use-keydown";
+import { Kbd } from "@/components/kbd";
 
 const icons: Record<NavPage, LucideIcon> = {
   home: House,
@@ -67,10 +68,6 @@ type ShellProps = {
   onOpenPalette: () => void;
   signOut?: SignOut;
 };
-
-export function Kbd({ children }: { children?: ReactNode }) {
-  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-inner border border-border-subtle bg-background-body px-1 font-sans text-xs text-text-secondary">{children}</kbd>;
-}
 
 function Keys({ keys }: { keys: string[] }) {
   return <span className="flex gap-1" aria-hidden="true">{keys.map(key => <Kbd key={key}>{key}</Kbd>)}</span>;

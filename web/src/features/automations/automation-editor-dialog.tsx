@@ -7,7 +7,8 @@ import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_
 import { automationSpec, canSaveAutomation } from "@/shared/automations";
 import { useWrite } from "@/api/query";
 import { AutomationFields } from "./automation-fields";
-import { useAutomationForm, useSubmit } from "./use-automation-form";
+import { useAutomationForm } from "./use-automation-form";
+import { useSubmit } from "@/api/use-submit";
 
 const formId = "automation-edit-form";
 

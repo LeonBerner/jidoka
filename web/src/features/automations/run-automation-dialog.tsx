@@ -11,7 +11,8 @@ import { jobState } from "@/shared/jobs";
 import { useWrite } from "@/api/query";
 import { jobHref } from "@/routes";
 import { AutomationFields } from "./automation-fields";
-import { useAutomationForm, useSubmit } from "./use-automation-form";
+import { useAutomationForm } from "./use-automation-form";
+import { useSubmit } from "@/api/use-submit";
 
 const formId = "automation-run-form";
 

@@ -1,5 +1,5 @@
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
-import type { GetFactoryChangesResponse, ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
+import type { ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AgentChoice } from "@/shared/agents";
 import { doneRate, formatCount, formatMillis, formatPercent, formatUSD, type ModelStats, type StatsGroup, type StatsView } from "@/shared/stats";
 
@@ -131,13 +131,4 @@ export function factoryUpdateLine(updates: unknown[]): string {
   return updates.length === 1
     ? "1 factory file is out of date."
     : `${updates.length} factory files are out of date.`;
-}
-
-export function factoryFilesLine(files: number): string {
-  return files === 1 ? "1 factory file changed since the last reload" : `${files} factory files changed since the last reload`;
-}
-
-export function showsFactoryChanges(changes: GetFactoryChangesResponse | undefined, pipeline?: string): changes is GetFactoryChangesResponse {
-  if (!changes || (!changes.files.length && !changes.problem)) return false;
-  return pipeline === undefined || changes.pipelines.includes(pipeline);
 }

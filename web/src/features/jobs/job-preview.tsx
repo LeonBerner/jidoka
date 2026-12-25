@@ -11,7 +11,7 @@ import type { GetJobResponse, Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import { durationMillis, timestampISO } from "@/shared/timestamp";
 import { cn } from "@/components/class-names";
-import { Kbd } from "@/shell/app-shell";
+import { Kbd } from "@/components/kbd";
 import { relativeTime, useNow } from "@/shared/relative-time";
 import { jobAndon, stepAndon, stepStatusText, stepTone } from "@/components/job-states";
 import { useJob } from "@/api/use-job";

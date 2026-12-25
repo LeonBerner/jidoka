@@ -2,7 +2,7 @@ import { ChevronDown, CornerDownLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { cn, pressable } from "@/components/class-names";
-import { Kbd } from "@/shell/app-shell";
+import { Kbd } from "@/components/kbd";
 import { facetOptions, facets, hasFilters, type Choices, type FacetId, type Filters, type Option } from "./list";
 
 // The chip draws the select's focus ring, since the select itself is not seen.

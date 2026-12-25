@@ -27,3 +27,8 @@ export function repoName(text: string): string {
 export function isForgeCheck(check: Pick<SetupCheck, "name">): boolean {
   return host.test(check.name);
 }
+
+export function setupOf(reply: { setup?: Setup }): Setup {
+  if (!reply.setup) throw new Error("The control plane sent no setup.");
+  return reply.setup;
+}

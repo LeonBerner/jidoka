@@ -5,7 +5,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Kbd } from "@/shell/app-shell";
+import { Kbd } from "@/components/kbd";
 import { AdvisorInput, EffortSelect } from "@/components/agent-option-fields";
 import { titleOf, type DraftFields } from "@/shared/new-job";
 import { isApplePlatform } from "@/components/shortcuts";

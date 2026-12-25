@@ -32,7 +32,6 @@ import { useRunsEvents } from "@/api/use-runs-events";
 import { waitLine } from "@/shared/wait";
 import { WhyItWaits } from "@/components/why-it-waits";
 
-export { formatCountdown } from "./gate-panel";
 
 function Frame({ children }: { children: ReactNode }) {
   return <div data-job-page className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">{children}</div>;

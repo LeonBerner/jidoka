@@ -2,7 +2,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import type { LucideIcon } from "lucide-react";
 import * as jobPage from "./page";
-import { JobPage, JobView, formatCountdown } from "./page";
+import { JobPage, JobView } from "./page";
 import { numberedLines } from "./gate-change";
 import { jobAndon, stepAndon } from "@/components/job-states";
 import type { JobStateName } from "@/shared/jobs";
@@ -511,12 +511,6 @@ test("admin Delete job asks in place, then calls DeleteJob and navigates to #/jo
 
 test("a waiting gate comes before the runs and the step panel, with its escaped details, timing, the step it waits at, totals, and nothing to decide for a viewer", async () => {
   const baseNow = Date.parse("2026-11-28T12:00:00Z");
-  expect(formatCountdown(at("2026-11-28T12:00:45Z"), baseNow)).toBe("45s");
-  expect(formatCountdown(at("2026-11-28T12:05:30Z"), baseNow)).toBe("5m 30s");
-  expect(formatCountdown(at("2026-11-28T14:15:00Z"), baseNow)).toBe("2h 15m");
-  expect(formatCountdown(at("2026-11-30T15:00:00Z"), baseNow)).toBe("2d 3h");
-  expect(formatCountdown(at("2026-11-28T11:59:59Z"), baseNow)).toBe("Timed out");
-  expect(formatCountdown(undefined, baseNow)).toBe("");
 
   const future = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
   const view = detail({

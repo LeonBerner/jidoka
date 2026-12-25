@@ -19,11 +19,11 @@ import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type
 import { jobsAtOnce } from "@/shared/jobs";
 import { useAction, useSeed, useWrite } from "@/api/query";
 import { sentence } from "@/shared/settings";
-import { repoName } from "@/shared/setup";
+import { repoName, setupOf } from "@/shared/setup";
 import { agreementFor, formatPercent, statsView, verdictsLine, type AgreementFigures } from "@/shared/stats";
 import { ProjectDailyBudget } from "./daily-budget";
 import { SettingsHead } from "./head";
-import { setupOf, useSetup } from "./use-setup";
+import { useSetup } from "./use-setup";
 
 const repoHint = "owner/name on GitHub, host/owner/name on a Forgejo, or a link to either";
 const badRepoHint = "Type it as owner/name on GitHub, such as octocat/hello-world, or host/owner/name on a Forgejo";

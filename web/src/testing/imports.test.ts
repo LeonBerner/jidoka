@@ -1,0 +1,66 @@
+import { dirname, join } from "node:path/posix";
+import { expect, test } from "vitest";
+import { scanned } from "./files";
+
+const sources = import.meta.glob<string>(["../**/*.ts", "../**/*.tsx"], { query: "?raw", import: "default", eager: true });
+
+const mayImport: Record<string, string[]> = {
+  "gen": ["gen"],
+  "shared": ["shared", "gen"],
+  "routes": ["shared", "gen"],
+  "api": ["api", "shared", "gen"],
+  "components/ui": ["components/ui", "components/hairline", "components/class-names", "components/clipboard"],
+  "components": ["components", "api", "shared", "gen", "routes"],
+  "shell": ["shell", "components", "api", "shared", "gen", "routes"],
+  "features": ["components", "api", "shared", "gen", "routes"],
+  "main": ["main", "features", "shell", "components", "api", "shared", "gen", "routes", "styles.css"],
+};
+
+const layerOf = (file: string) => file.split("/")[0].replace(/\.tsx?$/, "");
+const importerOf = (file: string) => file.startsWith("components/ui/") ? "components/ui" : layerOf(file);
+const featureOf = (file: string) => layerOf(file) === "features" ? file.split("/")[1] : undefined;
+const isIn = (file: string, place: string) => file === place || file.startsWith(`${place}/`);
+const isTest = (file: string) => file.endsWith(".test.ts") || layerOf(file) === "testing";
+
+function targets(file: string, code: string): string[] {
+  const named = [...code.matchAll(/(?:\bfrom|\bimport|\bimport\s*\(|\bvi\.(?:mock|importActual)\s*\()\s*["'`]([^"'`]+)["'`]/g)].map(found => found[1]);
+  return named
+    .filter(name => name.startsWith("@/") || name.startsWith("."))
+    .map(name => name.startsWith("@/") ? name.slice(2) : join(dirname(file), name));
+}
+
+function wrongImports(file: string, code: string): string[] {
+  const own = featureOf(file);
+  return targets(file, code).filter(target => {
+    if (own && featureOf(target) === own) return false;
+    if (own && featureOf(target)) return true;
+    return !isTest(file) && !mayImport[importerOf(file)]?.some(place => isIn(target, place));
+  }).map(target => `${file} must not import ${target}`);
+}
+
+test("a feature never imports another feature, and no layer imports one above it", () => {
+  const files = scanned(sources, "../main.tsx", "../api/", "../components/", "../shared/", "../features/", "../shell/");
+  expect(files.flatMap(([path, code]) => wrongImports(join("testing", path), code))).toStrictEqual([]);
+});
+
+test("the rule finds a wrong import in each form it can take", () => {
+  const home = "features/home/home-page.tsx";
+  const crossed = [`${home} must not import features/job/page`];
+  expect(wrongImports(home, 'import { JobPage } from "@/features/job/page";')).toStrictEqual(crossed);
+  expect(wrongImports(home, 'import {\n  JobPage,\n} from "../job/page";')).toStrictEqual(crossed);
+  expect(wrongImports(home, 'export * from "../job/page";')).toStrictEqual(crossed);
+  expect(wrongImports(home, 'const page = lazy(() => import("@/features/job/page"));')).toStrictEqual(crossed);
+  expect(wrongImports(home, "const page = lazy(() => import(`@/features/job/page`));")).toStrictEqual(crossed);
+  expect(wrongImports(home, "const page = lazy(() => import(`@/features/${name}/page`));")).toHaveLength(1);
+  expect(wrongImports("features/home/home-page.test.ts", 'import { JobPage } from "@/features/job/page";')).toHaveLength(1);
+  expect(wrongImports(home, 'import { NeedsYou } from "./needs-you";\nimport { Button } from "@/components/ui/button";\nimport React from "react";')).toStrictEqual([]);
+
+  expect(wrongImports("components/kbd.tsx", 'import { AppShell } from "@/shell/app-shell";')).toHaveLength(1);
+  expect(wrongImports("components/ui/badge.tsx", 'import type { Job } from "@/gen/jidoka/v1/jobs_pb";')).toHaveLength(1);
+  expect(wrongImports("components/ui/dialog.tsx", 'import { MergeButton } from "@/components/job/merge-button";\nimport { Section } from "../section";')).toHaveLength(2);
+  expect(wrongImports("components/ui/dialog.tsx", 'import { cn } from "@/components/class-names";\nimport { IconButton } from "./icon-button";')).toStrictEqual([]);
+  expect(wrongImports("shared/jobs.ts", 'import { useJob } from "../api/use-job";')).toHaveLength(1);
+  expect(wrongImports("shell/app-shell.tsx", 'import { JobPage } from "@/features/job/page";')).toHaveLength(1);
+  expect(wrongImports("api/live.ts", 'import { job } from "@/testing/fixtures";')).toHaveLength(1);
+  expect(wrongImports("api/live.test.ts", 'import { JobPage } from "@/features/job/page";'), "a test outside the features can draw a screen").toStrictEqual([]);
+});
