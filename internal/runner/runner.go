@@ -146,7 +146,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	if err := createDurableDirectory(runDirectory); err != nil {
 		return Result{}, &RuntimeError{Cause: fmt.Errorf("create run directory: %w", err)}
 	}
-	eventsPath := filepath.Join(runDirectory, "events.jsonl")
+	eventsPath := EventsPath(options.DataDirectory, runID)
 	log := options.log
 	if log == nil {
 		log, err = newEventLog(eventsPath)

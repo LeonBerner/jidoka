@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -523,9 +522,9 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 
 	// Activity is a display aid, so a spool that cannot open never fails the run.
 	stopTail := func() {}
-	if spool, err := runner.OpenSpool(filepath.Join(dataDirectory, "runs", request.RunID, "events.jsonl")); err == nil {
+	if spool, err := runner.OpenSpool(dataDirectory, request.RunID); err == nil {
 		defer spool.Close()
-		events := path.Join("runtime", "runs", request.RunID, "events.jsonl")
+		events := runner.EventsPath("runtime", request.RunID)
 		stopTail = runner.TailLines(func() (*os.File, error) {
 			return runner.OpenRegular(exchangeRoot, events)
 		}, spool)

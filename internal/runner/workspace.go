@@ -465,7 +465,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 	}
 	// Every step appends to one event log, so the sequence numbers stay
 	// continuous for the whole run.
-	log, err := newEventLogForSteps(filepath.Join(runDirectory, "events.jsonl"), len(request.Steps))
+	log, err := newEventLogForSteps(EventsPath(dataDirectory, request.RunID), len(request.Steps))
 	if err != nil {
 		return RunResult{State: StateFailed, Error: err.Error()}
 	}

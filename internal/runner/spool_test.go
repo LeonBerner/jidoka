@@ -14,13 +14,13 @@ func event(sequence int) string {
 
 func openTestSpool(t *testing.T) (*Spool, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "runs", "run_1", "events.jsonl")
-	spool, err := OpenSpool(path)
+	data := t.TempDir()
+	spool, err := OpenSpool(data, "run_1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(spool.Close)
-	return spool, path
+	return spool, filepath.Join(data, "runs", "run_1", "events.jsonl")
 }
 
 func TestTheSpoolKeepsWholeEventsAcrossChunks(t *testing.T) {
@@ -35,17 +35,10 @@ func TestTheSpoolKeepsWholeEventsAcrossChunks(t *testing.T) {
 	}
 }
 
-func TestTheSpoolCatchesUpAfterABrokenStream(t *testing.T) {
+func TestTheSpoolLeavesOutWhatFollowsAGap(t *testing.T) {
 	spool, path := openTestSpool(t)
-	_, _ = spool.Write([]byte(event(1) + event(2)[:5]))
-	spool.Restart()
-	_, _ = spool.Write([]byte(event(3)[9:] + event(4) + event(5)))
-	if got := readFile(t, path); got != event(1) || !spool.Behind() {
-		t.Fatalf("spool = %q, behind = %v", got, spool.Behind())
-	}
-	spool.CatchUp([]byte(event(1) + event(2) + event(3) + event(4) + `{"sequ`))
-	_, _ = spool.Write([]byte(event(4) + event(5)))
-	if got, want := readFile(t, path), event(1)+event(2)+event(3)+event(4)+event(5); got != want || spool.Behind() {
+	_, _ = spool.Write([]byte(event(1) + event(3) + event(2) + event(4) + event(3)))
+	if got, want := readFile(t, path), event(1)+event(2)+event(3); got != want {
 		t.Fatalf("spool = %q, want %q", got, want)
 	}
 }
