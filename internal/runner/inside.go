@@ -97,6 +97,23 @@ const WarmEnv = "JIDOKA_WARM"
 
 const ReadTokensEnv = "JIDOKA_READ_TOKENS"
 
+// ContainerEnvironment is what every container of a run starts with, whatever
+// starts it. It holds no secret.
+func ContainerEnvironment(home string) []string {
+	return []string{
+		"HOME=" + home,
+		"CODEX_HOME=" + home + "/.codex",
+		"TMPDIR=/tmp",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_TERMINAL_PROMPT=0",
+		// A container lives for one run, so an agent in it must not update itself
+		// or report in.
+		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+		"DISABLE_AUTOUPDATER=1",
+	}
+}
+
 func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) RunResult {
 	var tokens Tokens
 	if request.Repository != "" {

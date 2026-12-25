@@ -190,8 +190,16 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "secretKeyRef") || strings.Contains(init, "jidoka-agent") {
 		t.Fatal("the init container received credentials")
 	}
-	if !strings.Contains(string(mustJSON(agent["env"])), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC") {
-		t.Fatal("Claude Code can try hosts the proxy blocks")
+	for _, container := range []map[string]any{agent, pod["initContainers"].([]any)[0].(map[string]any)} {
+		var plain []string
+		for _, each := range container["env"].([]any) {
+			if variable, ok := each.(map[string]string); ok {
+				plain = append(plain, variable["name"]+"="+variable["value"])
+			}
+		}
+		if want := runner.ContainerEnvironment(HomeDirectory); !slices.Equal(plain, want) {
+			t.Fatalf("container %s starts with %q, want %q", container["name"], plain, want)
+		}
 	}
 }
 
