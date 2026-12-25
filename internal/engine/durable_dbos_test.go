@@ -33,7 +33,7 @@ func newDurableDatabase(t *testing.T) durableDatabase {
 		durableTemplate.Copy(t, path)
 		return durableDatabase{path: path}
 	}
-	found := durableDatabase{path: databasetest.PostgresDSN(t, pgURL), schema: "dbos_" + strings.ToLower(rand.Text()[:12])}
+	found := durableDatabase{path: databasetest.PostgresSchema(t, pgURL), schema: "dbos_" + strings.ToLower(rand.Text()[:12])}
 	db, err := database.Open(found.path)
 	if err != nil {
 		t.Fatal(err)

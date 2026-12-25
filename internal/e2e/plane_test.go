@@ -48,7 +48,7 @@ func planeRoles(t *testing.T) []controlplane.Role {
 	if replicas == 0 {
 		return []controlplane.Role{controlplane.RoleAll}
 	}
-	t.Setenv(config.DatabaseURLEnv, freshPostgresDatabase(t, databasetest.RequirePostgres(t)))
+	t.Setenv(config.DatabaseURLEnv, databasetest.PostgresDatabase(t, databasetest.RequirePostgres(t)))
 	roles := []controlplane.Role{controlplane.RoleScheduler}
 	for range replicas {
 		roles = append(roles, controlplane.RoleAPI)

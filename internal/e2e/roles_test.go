@@ -2,13 +2,10 @@ package e2e
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +13,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -29,7 +25,7 @@ import (
 )
 
 func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
-	t.Setenv(config.DatabaseURLEnv, freshPostgresDatabase(t, databasetest.RequirePostgres(t)))
+	t.Setenv(config.DatabaseURLEnv, databasetest.PostgresDatabase(t, databasetest.RequirePostgres(t)))
 	release := filepath.Join(t.TempDir(), "release")
 	chosen := options{factory: func(t *testing.T, directory string) {
 		step := fmt.Sprintf("until test -e %q; do sleep 0.1; done", release)
@@ -162,34 +158,6 @@ func scrapeMetrics(t *testing.T, address string) string {
 		t.Fatalf("a scrape of %s got %d: %s", address, status, body)
 	}
 	return body
-}
-
-func freshPostgresDatabase(t *testing.T, pgURL string) string {
-	t.Helper()
-	suffix := make([]byte, 8)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	name := "jidoka_e2e_" + hex.EncodeToString(suffix)
-	admin, err := pgx.Connect(t.Context(), pgURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(t.Context(), "CREATE DATABASE "+name); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
-		_ = admin.Close(ctx)
-	})
-	parsed, err := url.Parse(pgURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parsed.Path = "/" + name
-	return parsed.String()
 }
 
 func freeAddress(t *testing.T) string {

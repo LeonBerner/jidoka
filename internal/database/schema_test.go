@@ -61,7 +61,7 @@ func TestEnginesShareOneSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = sqlite.Close() })
-	postgres, err := database.Open(databasetest.PostgresDSN(t, pgURL))
+	postgres, err := database.Open(databasetest.PostgresSchema(t, pgURL))
 	if err != nil {
 		t.Fatal(err)
 	}

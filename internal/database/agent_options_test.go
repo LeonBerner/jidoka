@@ -49,6 +49,6 @@ func TestTheOptionsColumnReplacesTheOldOnesInADatabaseWithRows(t *testing.T) {
 		check(t, "sqlite", databasetest.SQLitePath(t), goose.DialectSQLite3, "migrations/sqlite")
 	})
 	t.Run("postgres", func(t *testing.T) {
-		check(t, "pgx", databasetest.PostgresDSN(t, databasetest.RequirePostgres(t)), goose.DialectPostgres, "migrations/postgres")
+		check(t, "pgx", databasetest.PostgresSchema(t, databasetest.RequirePostgres(t)), goose.DialectPostgres, "migrations/postgres")
 	})
 }
