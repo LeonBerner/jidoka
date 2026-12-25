@@ -4,7 +4,8 @@ The strict YAML decoder for the files that a person writes.
 
 ## Owns
 
-- `internal/strictyaml`: `Decode`. It imports nothing from Jidoka.
+- `internal/strictyaml`: `Decode`, `DecodeFile`, and `Path` for a path that such a file names. It imports
+  nothing from Jidoka.
 
 ## Invariants
 

@@ -12,6 +12,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -81,19 +82,12 @@ type Sandbox struct {
 }
 
 func LoadRunner(path string) (Runner, error) {
-	if path == "" {
-		defaultPath, err := defaultConfigPath("runner.yaml")
-		if err != nil {
-			return Runner{}, err
-		}
-		path = defaultPath
-	}
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return Runner{}, fmt.Errorf("resolve runner config: %w", err)
 	}
 	runner := Runner{}
-	if err := decodeFile(absPath, &runner); err != nil {
+	if err := strictyaml.DecodeFile(absPath, &runner); err != nil {
 		return Runner{}, err
 	}
 	runner.configDir = filepath.Dir(absPath)
@@ -160,7 +154,7 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.TokenFile == "" {
 		runner.TokenFile = filepath.FromSlash(defaultRunnerToken)
 	}
-	runner.TokenFile, err = resolveConfigPath(runner.TokenFile, runner.configDir)
+	runner.TokenFile, err = strictyaml.Path(runner.TokenFile, runner.configDir)
 	if err != nil {
 		return Runner{}, fmt.Errorf("resolve token_file: %w", err)
 	}
@@ -173,7 +167,7 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.DataDirectory == "" {
 		runner.DataDirectory = filepath.FromSlash(defaultRunnerData)
 	}
-	runner.DataDirectory, err = resolveConfigPath(runner.DataDirectory, runner.configDir)
+	runner.DataDirectory, err = strictyaml.Path(runner.DataDirectory, runner.configDir)
 	if err != nil {
 		return Runner{}, fmt.Errorf("resolve data_directory: %w", err)
 	}
@@ -224,8 +218,8 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 	if runner.Kubernetes != nil && runner.WarmWorkspaces {
 		return Runner{}, errors.New("warm_workspaces: a Kubernetes runner does not support warm workspaces; remove the setting")
 	}
-	if slices.Contains(runner.EffectiveEnv(), ProxySecretEnv) {
-		return Runner{}, fmt.Errorf("%s proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", ProxySecretEnv)
+	if slices.Contains(runner.EffectiveEnv(), contract.ProxySecretEnv) {
+		return Runner{}, fmt.Errorf("%s proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", contract.ProxySecretEnv)
 	}
 	if runner.Login.Copy, err = cleanLoginCopy(runner.Login.Copy); err != nil {
 		return Runner{}, fmt.Errorf("login.copy: %w", err)
@@ -245,7 +239,7 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 		}
 	}
 	if runner.Kubernetes != nil && runner.Kubernetes.Kubeconfig != "" {
-		runner.Kubernetes.Kubeconfig, err = resolveConfigPath(runner.Kubernetes.Kubeconfig, runner.configDir)
+		runner.Kubernetes.Kubeconfig, err = strictyaml.Path(runner.Kubernetes.Kubeconfig, runner.configDir)
 		if err != nil {
 			return Runner{}, fmt.Errorf("resolve kubeconfig: %w", err)
 		}
@@ -296,7 +290,7 @@ func (r *Runner) canonicalPath(path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
 		return "", errors.New("a path is empty")
 	}
-	absolute, err := resolveConfigPath(path, r.configDir)
+	absolute, err := strictyaml.Path(path, r.configDir)
 	if err != nil {
 		return "", err
 	}

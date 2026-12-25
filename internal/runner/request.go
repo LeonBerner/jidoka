@@ -7,7 +7,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
@@ -60,6 +59,8 @@ func endedState(ctx context.Context) string {
 	return StateFailed
 }
 
+const ReadTokenEnv = "JIDOKA_READ_TOKEN"
+
 var ErrNoForgeToken = errors.New("no forge token: give the control plane a GitHub App (github.app), or set GH_TOKEN on the runner")
 
 type Tokens struct {
@@ -71,14 +72,14 @@ type Tokens struct {
 // A GitHub repository the run may read that came without a token is read with
 // GH_TOKEN, which goes to no other forge.
 func RunTokens(request runnerv1.RunRequest, getenv func(string) string) (Tokens, error) {
-	fallback := getenv(config.GitHubTokenEnv)
+	fallback := getenv(forge.GitHubTokenEnv)
 	token, err := RunToken(request, fallback)
 	if err != nil {
 		return Tokens{}, err
 	}
 	tokens := Tokens{Forge: token, Agent: request.AgentToken, Read: make([]string, len(request.Read))}
 	if request.ForgeToken == "" && tokens.Agent == "" {
-		tokens.Agent = getenv(config.ReadTokenEnv)
+		tokens.Agent = getenv(ReadTokenEnv)
 	}
 	for index, each := range request.Read {
 		if _, err := forge.ParseRepo(each.Repository); err != nil {

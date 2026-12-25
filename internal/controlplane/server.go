@@ -396,13 +396,13 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	}
 	token := ghIssues.Token
 	if app == nil && token == "" {
-		token = strings.TrimSpace(os.Getenv(config.GitHubTokenEnv))
+		token = strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv))
 		if token == "" {
 			token = strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
 		}
 	}
 	if app == nil && token == "" {
-		return nil, fmt.Errorf("github_issues: configure github.app or set %s in the environment", config.GitHubTokenEnv)
+		return nil, fmt.Errorf("github_issues: configure github.app or set %s in the environment", forge.GitHubTokenEnv)
 	}
 	pipeline := ghIssues.EffectivePipeline()
 	if pipeline == "" {

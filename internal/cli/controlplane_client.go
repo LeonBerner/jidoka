@@ -14,7 +14,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
@@ -74,7 +73,7 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 			dbPath = state.Database
 		}
 		if targetURL == "" || (authToken == "" && dbPath == "") {
-			cfg, err := config.LoadConfig(options.configPath)
+			cfg, err := loadConfig(options)
 			if err != nil {
 				return controlPlane{}, err
 			}

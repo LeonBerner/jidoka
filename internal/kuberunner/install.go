@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
@@ -53,7 +52,7 @@ func (c Connector) InstallObjects() []map[string]any {
 	// The proxy's Pod alone gets the credentials, as files, so a new value in
 	// the Secret applies without a restart. GH_TOKEN is for a run that comes
 	// without a forge token, and a Secret needs none with a GitHub App.
-	forgeToken := map[string]any{"secretName": c.Config.Secret, "optional": true, "items": []any{map[string]string{"key": config.GitHubTokenEnv, "path": config.GitHubTokenEnv}}}
+	forgeToken := map[string]any{"secretName": c.Config.Secret, "optional": true, "items": []any{map[string]string{"key": forge.GitHubTokenEnv, "path": forge.GitHubTokenEnv}}}
 	mounts := []any{map[string]any{"name": "forge-token", "mountPath": forgeTokenDirectory, "readOnly": true}}
 	volumes := []any{map[string]any{"name": "forge-token", "secret": forgeToken}}
 	if len(c.Credentials) > 0 {

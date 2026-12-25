@@ -12,8 +12,8 @@ import (
 	"syscall"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 )
 
@@ -185,7 +185,7 @@ func endStrays() error {
 // The container's own JIDOKA_READ_TOKEN is no agents' token: the runner outside
 // passes that as forgeauth.AgentTokenEnv.
 func insideToken(name string) string {
-	if name == config.GitHubTokenEnv {
+	if name == forge.GitHubTokenEnv {
 		return os.Getenv(name)
 	}
 	return ""

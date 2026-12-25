@@ -13,8 +13,8 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -45,7 +45,7 @@ func (c Connector) newRun(request runnerv1.RunRequest, timeout time.Duration) (r
 	bind := func(name, value string, hosts []string) string {
 		placeholder := egress.NewPlaceholder()
 		if value == "" {
-			name = config.GitHubTokenEnv
+			name = forge.GitHubTokenEnv
 		}
 		registration.Credentials = append(registration.Credentials, egress.Registered{Name: name, Placeholder: placeholder, Hosts: hosts, Value: value})
 		return placeholder
@@ -80,7 +80,7 @@ func (c Connector) register(ctx context.Context, run *registeredRun) error {
 	}
 	authority, err := c.command(ctx, bytes.NewReader(body), 1<<16, "exec", "-i", "deploy/"+egressName, "-c", "proxy", "--", "jidoka", "kubernetes", "register")
 	if err != nil {
-		if strings.Contains(err.Error(), config.GitHubTokenEnv) {
+		if strings.Contains(err.Error(), forge.GitHubTokenEnv) {
 			return fmt.Errorf("the run came without a forge token and the Secret %s holds no GH_TOKEN; give the control plane a GitHub App or add GH_TOKEN to the Secret: %w", c.Config.Secret, err)
 		}
 		return err

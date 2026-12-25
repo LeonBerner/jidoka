@@ -21,7 +21,7 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 		Short: "Upgrade shipped factory files without overwriting your edits",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			jidokaConfig, err := config.LoadConfig(options.configPath)
+			jidokaConfig, err := loadConfig(options)
 			if err != nil {
 				return err
 			}
@@ -38,7 +38,7 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 			"and print every problem that they find. Run it before a restart or a reload, and in CI.",
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			jidokaConfig, err := config.LoadConfig(options.configPath)
+			jidokaConfig, err := loadConfig(options)
 			if err != nil {
 				return err
 			}

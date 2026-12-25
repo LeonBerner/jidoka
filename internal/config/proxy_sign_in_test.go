@@ -4,11 +4,13 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 	secret := strings.Repeat("s", MinProxySecretLength)
-	t.Setenv(ProxySecretEnv, secret)
+	t.Setenv(contract.ProxySecretEnv, secret)
 	path := writeTempConfig(t, "auth:\n  proxy:\n    header: x-forwarded-email\n    match: email\n")
 	loaded, err := LoadConfig(path)
 	if err != nil {
@@ -65,8 +67,8 @@ func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 	}{
 		{"off", ProxySignIn{}, nil, ""},
 		{"ready", want, trusted, ""},
-		{"no secret", ProxySignIn{Header: "X-Forwarded-Email", Match: MatchEmail}, trusted, ProxySecretEnv},
-		{"a short secret", ProxySignIn{Header: "X-Forwarded-Email", Match: MatchEmail, Secret: secret[1:]}, trusted, ProxySecretEnv},
+		{"no secret", ProxySignIn{Header: "X-Forwarded-Email", Match: MatchEmail}, trusted, contract.ProxySecretEnv},
+		{"a short secret", ProxySignIn{Header: "X-Forwarded-Email", Match: MatchEmail, Secret: secret[1:]}, trusted, contract.ProxySecretEnv},
 		{"no trusted proxy, the secret alone", want, nil, ""},
 	} {
 		err := tc.proxy.Check()

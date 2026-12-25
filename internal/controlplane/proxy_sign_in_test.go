@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var proxySecret = strings.Repeat("p", config.MinProxySecretLength)
@@ -270,8 +271,8 @@ func TestProxySignInNeedsASecretToStart(t *testing.T) {
 	settings := planetest.Config()
 	settings.Server.TrustedProxies = proxiesOf("10.0.0.2/32")
 	settings.Auth.Proxy = config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail}
-	if _, err := controlplane.New(settings, planetest.OpenStores(t), planetest.Steps(), planetest.Version, io.Discard); err == nil || !strings.Contains(err.Error(), config.ProxySecretEnv) {
-		t.Errorf("New with no secret = %v, want an error that names %s", err, config.ProxySecretEnv)
+	if _, err := controlplane.New(settings, planetest.OpenStores(t), planetest.Steps(), planetest.Version, io.Discard); err == nil || !strings.Contains(err.Error(), contract.ProxySecretEnv) {
+		t.Errorf("New with no secret = %v, want an error that names %s", err, contract.ProxySecretEnv)
 	}
 }
 
