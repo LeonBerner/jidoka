@@ -21,13 +21,31 @@ owner can show the version that you can click.
 | `playbook.html` | The rules, with the logo and the four states of Kit |
 | `img/review.webp`, `img/review-phone.webp` | A job that needs a person |
 | `img/stopped.webp`, `img/stopped-phone.webp` | A stopped job |
-| `img/landing.webp`, `img/landing-phone.webp` | The top of the landing page |
+| `img/landing-new.jpg`, `img/landing-new-phone.jpg` | The full landing page |
+| `img/landing.webp`, `img/landing-phone.webp` | The top of the first landing page, which the new one replaces |
 | `mocks/App.dc.html` | The web app: the list, Review, Files, Log, Details, New job and the setup pages |
 | `mocks/AppLog.dc.html`, `mocks/AppDark.dc.html`, `mocks/AppNew.dc.html`, `mocks/AppPipelines.dc.html` | One state of the web app each |
 | `mocks/AppPhoneList.dc.html`, `mocks/AppPhoneJob.dc.html` | The web app on a phone |
-| `mocks/Landing.dc.html`, `mocks/LandingPhone.dc.html` | The landing page |
-| `mocks/Prototype.dc.html`, `mocks/PrototypeWide.dc.html` | The landing page and the web app together |
+| `mocks/LandingNew.dc.html`, `mocks/LandingNewPhone.dc.html` | The landing page |
+| `mocks/Landing.dc.html`, `mocks/LandingPhone.dc.html` | The first landing page. The new one replaces it |
+| `mocks/Prototype.dc.html`, `mocks/PrototypeWide.dc.html` | The first landing page and the web app together |
 | `mocks/Kit.dc.html`, `mocks/Track.dc.html`, `mocks/JobRow.dc.html`, `mocks/Button.dc.html`, `mocks/Composer.dc.html` | The shared parts |
+
+## The landing page
+
+The owner chose a new landing page on 26 December 2026. It replaces the section "Landing page" of the
+playbook, and also the rules of the playbook for the gradient and for "Meet Tsune".
+[#793](https://github.com/LeonBerner/tsune/issues/793) has the order of the page, and
+[#784](https://github.com/LeonBerner/tsune/issues/784) has the new rules.
+
+The page shows two things that the product does not have yet:
+
+- The terminal panel shows `tsune watch`, and says that Rex shows which job needs a person. Both need
+  [#919](https://github.com/LeonBerner/tsune/issues/919).
+- One panel shows that a person holds **Merge**. That needs
+  [#785](https://github.com/LeonBerner/tsune/issues/785).
+
+The picture of the app at the top still has the button that needs one press.
 
 ## Decisions after the mocks
 
