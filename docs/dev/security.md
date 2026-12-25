@@ -95,6 +95,7 @@ push guard decides what can leave the workspace, and the tripwire decides who me
 ## Text that leaves a run
 
 - Mask first, then cut. A cut can leave a part of a secret that no mask finds.
+- Put a pattern for a secret only in `internal/platform/mask`, so that a fix reaches every caller.
 - `forge.CheckOutput` is raw, and the change's own code can write to it. Only `ship.QuoteCheckOutput`
   puts it in a prompt.
 - A span, a metric label and a notification hold no text that a person or a model wrote. Before you add

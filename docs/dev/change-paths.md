@@ -75,7 +75,8 @@ Do this only if a step must read the field:
 1. Add it to `RunRequest` in `api/runner/v1/request.go`. Set it in `wire_test.go`, and rewrite the golden
    files with `go test ./api/runner/v1 -update`.
 2. Fill it in `internal/engine/assign.go`.
-3. Set its environment variable in `internal/runner/workspace.go`.
+3. Name its environment variable in `internal/step/contract/environment.go`, and set it in
+   `internal/runner/workspace.go`.
 4. Use it in the command in `internal/cli`, or the script in `examples/factory/scripts/`, that needs it.
 5. Document it in `docs/runner-protocol.md` and `docs/step-reference.md`.
 
@@ -104,8 +105,9 @@ An agent that speaks the Agent Client Protocol needs no code. A factory names it
 
 1. Add `internal/harness/<name>.go`. `Command` makes the arguments, and `Format` reads the output and
    reports the use of tokens.
-2. Add it to `specs` in `internal/harness/harness.go`, in the order of the names. Its name is also the
-   name of its program. The forms of the web app read this list from `ListRunners`.
+2. Add it to `harnesses` in `internal/step/contract/harness.go`, in the order of the names, and to `specs`
+   in `internal/harness/harness.go`. Its name is also the name of its program. The forms of the web app
+   read the first list from `ListRunners`.
 3. Load only the runner's own settings of the harness
    ([What the runner does not trust](security.md#what-the-runner-does-not-trust)).
 4. If its login is a plain file, add the file to `loginFiles` in `internal/runner/seed.go`. If it reads
@@ -124,10 +126,11 @@ Take the test data for `Format` from a real run of the harness, a failed one inc
 ## Change a merge rule
 
 `ship.Blocker` is the one rule for a merge that Jidoka does by itself. Several callers ask it, so a
-rule that you add to one caller only leaves a way around it.
+rule that you add to one caller only leaves a way around it. The code that reads the files of the merge
+gate and the review is in `internal/step/contract`.
 
 1. Change the rule in `internal/ship`. `Blocker` is in `merge.go`, and it judges what `gate.go`,
-   `review.go` and `watch.go` read. `tripwire.go` has the paths that always need a person.
+   `review.go` and `watch.go` say. `tripwire.go` has the paths that always need a person.
 2. If the rule changes which decision and risk allow a merge, change `MergeGateAllows` in
    `api/runner/v1/merge.go`. The step, the control plane and Insights share it.
 3. Look at each caller in `internal/engine`: `pulls.go`, `merge_gate.go`, `merge_order.go`, and
