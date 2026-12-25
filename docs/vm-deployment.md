@@ -138,8 +138,10 @@ If the job fails, the job page shows which step failed and why.
    ```
 
    The reload does not restart the control plane or interrupt running jobs.
-3. If the change is in a setting that [needs a restart](#settings-that-need-a-restart), restart
-   the service instead. `jidoka reload` names any setting that needs one.
+3. If the change is in a setting that
+   [needs a restart](configuration.md#settings-that-need-a-restart), restart the service instead.
+   `jidoka reload` names any setting that needs one.
+4. If you changed a file in `/etc/jidoka/`, restart the service that reads it.
 
 ## Add a runner on another machine
 
@@ -258,18 +260,6 @@ runner keeps them from steps.
 | --- | --- |
 | `/etc/jidoka/control-plane.env` | `GH_TOKEN` for the bot and for [GitHub Issues](github-issues.md), only without a GitHub App. `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET`, to [start jobs from Linear](linear.md#set-it-up) |
 | `/etc/jidoka/runner.env` | The variables that `credentials` and `env` name in `runner.yaml`, such as `ANTHROPIC_API_KEY`. `GH_TOKEN` only without a GitHub App |
-
-## Settings that need a restart
-
-A reload applies changes to `config.yaml` and to the files under `factory/`. In `config.yaml`
-these include the repositories, automations, GitHub Issues, the Linear mapping, a project's
-`auto_merge` and `github.steward_retries`. A change to these settings still needs a restart:
-
-- `server.listen`, `server.public_url`, `server.trusted_proxies` and `server.database`
-- `server.tls_cert` and `server.tls_key`
-- `auth.*`
-- `notify.webhook`
-- `/etc/jidoka/*.env`
 
 ## How it works
 

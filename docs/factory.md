@@ -50,7 +50,8 @@ and Evals, before you press **Reload**.
 2. Run `jidoka reload`.
    If the new factory is valid, the control plane uses it for each run queued after the reload.
    If it is not valid, the control plane keeps the factory that it has and reports the problem.
-3. If `jidoka reload` names a setting that needs a restart, restart the control plane.
+3. If `jidoka reload` names a setting that
+   [needs a restart](configuration.md#settings-that-need-a-restart), restart the control plane.
 
 A control plane that runs as separate processes, one for each role, cannot reload. Check its
 factory, then restart it.
@@ -69,23 +70,6 @@ Settings page.
    This overwrites every edited file with its shipped copy.
 3. Commit the changed files and `factory/manifest.yaml`.
 4. Run `jidoka reload`. You do not need to restart the control plane.
-
-## Settings that need a restart
-
-`jidoka reload` applies the factory and the reloadable settings in `config.yaml`. These settings
-apply only when the control plane starts again:
-
-| Setting | Where |
-| --- | --- |
-| `server.listen`, `server.public_url`, `server.trusted_proxies` | `config.yaml` |
-| `server.database` | `config.yaml` |
-| `server.tls_cert`, `server.tls_key` | `config.yaml` |
-| `auth.*` | `config.yaml` |
-| `notify.webhook` | `config.yaml` |
-| Environment variables of the process, such as `GH_TOKEN` and `LINEAR_*` | the environment |
-
-If one of these settings is different in the file, `jidoka reload` names it and does not apply
-it. [Configuration](configuration.md) describes every setting.
 
 ## Factory topics
 

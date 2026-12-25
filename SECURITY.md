@@ -45,19 +45,14 @@ something, the part below says so. Two parts have pages of their own:
 ### Access through the forge
 
 Nobody gets more from Jidoka than from the forge. Jidoka asks the forge what a person's own linked
-account may read and write. [Access](docs/access.md) says when it asks, and what happens when the forge
-gives no answer. Jidoka leaves these parts to you:
+account may read and write. [Access](docs/access.md) says when it asks, how long an answer counts, and
+what happens when the forge gives none. Read it before you do one of these things:
 
-- **Output.** Whoever may read a repository reads everything that its steps printed. On a public
-  repository, that is every member and viewer with a linked account there.
-- **Exceptions.** Jidoka does not ask the forge about an admin of Jidoka, or a token made on the host
-  with `jidoka token`. It does not ask whether a Linear user in `linear.allowed_users` may write. Give
-  those only to people who may write everywhere.
-- **Delay.** Jidoka keeps an answer of the forge for up to an hour, or two while the forge is down.
-  When someone loses access on the forge, they can read in Jidoka for that long.
-- **Plans.** Text in an issue can steer a
-  [plan that starts linked jobs](docs/access.md#plans-that-start-linked-jobs). Put a
-  [gate](docs/gates.md#pause-a-job-for-approval) before such a trigger.
+- **Add a viewer or a member.** Whoever may read a repository reads everything that its steps printed.
+- **Make an admin, or a token with `jidoka token`.** Jidoka does not ask the forge about them. It also
+  does not ask whether a Linear user in `linear.allowed_users` may write.
+- **Let an issue start a plan.** Text in an issue can steer a
+  [plan that starts linked jobs](docs/access.md#plans-that-start-linked-jobs).
 
 ### What a step holds
 
@@ -172,20 +167,12 @@ Such a step can encode the value, commit it, or send it over the network.
 
 ### Runners
 
-What a step can reach depends on its runner. [Runner security](docs/runner-security.md) says what each
-kind of runner stops, and lists its gaps. These are the main ones:
+What a step can reach depends on its runner. On a local runner with neither the sandbox nor
+`step_users`, a step can do anything that the runner's OS user can. The sandbox is off by default.
 
-- **No isolation.** On a local runner with neither the sandbox nor `step_users`, a step can do
-  anything that the runner's OS user can. The sandbox is off by default.
-- **An open network.** The network is open on a local runner, and on a Docker runner unless you set
-  `docker.network`. A step can send out whatever it can read.
-- **A shared kernel.** Neither the local sandbox nor a plain container protects against a kernel
-  exploit.
-- **Runner tokens.** A stolen runner token can take the runs that its runner would take, and read
-  their credentials.
-
-For repositories that you do not trust, use the Docker runner with `runtime: runsc` or the Kubernetes
-runner. Set the pipeline's `isolation:` so that its jobs never run on less.
+[Runner security](docs/runner-security.md) says what each kind of runner stops, and lists its gaps,
+such as an open network and a shared kernel. It also says which runner to use for repositories that
+you do not trust, and what a stolen runner token can do.
 
 ### How a pull request merges
 
