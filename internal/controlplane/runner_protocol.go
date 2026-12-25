@@ -12,7 +12,6 @@ import (
 	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -86,7 +85,7 @@ type runnerSession struct {
 }
 
 func (s *Server) openRunnerSession(ctx context.Context, name string, hello runnerv1.Hello) (*runnerSession, error) {
-	labels, err := config.NormalizeLabels(hello.Labels)
+	labels, err := runnerv1.NormalizeLabels(hello.Labels)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("labels: %w", err))
 	}

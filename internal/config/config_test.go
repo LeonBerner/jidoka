@@ -390,41 +390,6 @@ func TestLoadConfigStewardRetriesBounds(t *testing.T) {
 	}
 }
 
-func TestPostgresURLAndRedaction(t *testing.T) {
-	for _, dsn := range []string{
-		"postgres://user:secret@db.example.com:5432/jidoka?sslmode=require",
-		"POSTGRESQL://user:secret@db.example.com/jidoka",
-		"postgres://user:secret@/jidoka?host=/cloudsql/proj:us-central1:inst",
-	} {
-		if !IsPostgresURL(dsn) {
-			t.Fatalf("IsPostgresURL(%q) = false, want true", dsn)
-		}
-		redacted := RedactDatabaseURL(dsn)
-		if strings.Contains(redacted, "secret") {
-			t.Fatalf("RedactDatabaseURL(%q) leaked password: %q", dsn, redacted)
-		}
-	}
-	if IsPostgresURL(".jidoka/jobs.db") || IsPostgresURL("/var/lib/jidoka/jobs.db") {
-		t.Fatal("IsPostgresURL matched sqlite file path")
-	}
-	if got := RedactDatabaseURL(".jidoka/jobs.db"); got != ".jidoka/jobs.db" {
-		t.Fatalf("RedactDatabaseURL sqlite path = %q", got)
-	}
-	malformed := "postgres://user:p@ss%ZZ#word@db.example.com:5432/jidoka?password=leak"
-	redactedMalformed := RedactDatabaseURL(malformed)
-	if strings.Contains(redactedMalformed, "p@ss") || strings.Contains(redactedMalformed, "word") || strings.Contains(redactedMalformed, "leak") {
-		t.Fatalf("RedactDatabaseURL malformed leaked secret: %q", redactedMalformed)
-	}
-	queryPass := "postgres://user@db.example.com/jidoka?password=topsecret&sslmode=require"
-	if got := RedactDatabaseURL(queryPass); strings.Contains(got, "topsecret") {
-		t.Fatalf("RedactDatabaseURL query password leaked: %q", got)
-	}
-	malformedQuery := "postgres://user@db.example.com/jidoka?password=secret%ZZ"
-	if got := RedactDatabaseURL(malformedQuery); strings.Contains(got, "secret") {
-		t.Fatalf("RedactDatabaseURL malformed query leaked secret: %q", got)
-	}
-}
-
 func TestDatabaseURLEnvOverridesConfigAndSkipsPathResolution(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")

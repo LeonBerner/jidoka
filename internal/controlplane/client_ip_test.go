@@ -70,6 +70,24 @@ func TestTheSignInLimitHoldsWhateverXForwardedForSays(t *testing.T) {
 	}
 }
 
+func TestTheSignInLimitCountsAnIPv4AddressInIPv6AsThatAddress(t *testing.T) {
+	handler := handlerOf(t, behind("10.0.0.2/32"))
+	from := func(client string) int { return signInFrom(handler, "10.0.0.2:4321", client) }
+	for range identity.DefaultSignInAttempts {
+		from("198.51.100.7")
+	}
+	for _, client := range []string{"::ffff:198.51.100.7", "64:ff9b::198.51.100.7", "64:ff9b:1::198.51.100.7"} {
+		if code := from(client); code != http.StatusTooManyRequests {
+			t.Fatalf("%s, which carries 198.51.100.7, = %d, want 429", client, code)
+		}
+	}
+	for _, client := range []string{"64:ff9b::198.51.100.8", "64:ff9b:1::198.51.100.9"} {
+		if code := from(client); code != http.StatusUnauthorized {
+			t.Fatalf("%s, which carries another IPv4 address, = %d, want 401", client, code)
+		}
+	}
+}
+
 func TestAttemptsAroundTheLoadBalancerCannotLockAnotherAddressOut(t *testing.T) {
 	handler := handlerOf(t, behind("10.0.0.2/32", "34.120.0.10/32"))
 	for range identity.DefaultSignInAttempts + 1 {

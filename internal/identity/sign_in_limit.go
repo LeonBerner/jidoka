@@ -7,7 +7,6 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
 )
 
@@ -16,8 +15,10 @@ const (
 	SignInInterval        = 3 * time.Second
 )
 
-func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
-	client = signInBucket(client)
+// AllowSignIn wants the IPv4 address of a client whose address carries one, or
+// the IPv4 clients behind NAT64 share one limit.
+func (s *Store) AllowSignIn(ctx context.Context, from netip.Addr) (bool, error) {
+	client := signInBucket(from)
 	now := s.now().UnixMilli()
 	interval := SignInInterval.Milliseconds()
 	take := sqlitedb.TakeSignInAttemptParams{
@@ -39,18 +40,14 @@ func (s *Store) AllowSignIn(ctx context.Context, client string) (bool, error) {
 	return false, errors.New("the sign-in limit of " + client + " kept being deleted")
 }
 
-// An IPv4 address written as IPv6 or by NAT64 counts as that IPv4 address. So
-// the IPv4 clients behind NAT64 do not share one /64.
-func signInBucket(client string) string {
-	addr, err := netip.ParseAddr(client)
-	if err != nil {
+func signInBucket(client netip.Addr) string {
+	if !client.IsValid() {
 		return "unknown"
 	}
-	addr = config.Unmap(addr)
-	if addr.Is4() {
-		return addr.String()
+	if client.Is4() {
+		return client.String()
 	}
-	prefix, _ := addr.Prefix(64)
+	prefix, _ := client.Prefix(64)
 	return prefix.String()
 }
 

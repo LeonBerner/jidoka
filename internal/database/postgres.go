@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -39,15 +39,15 @@ func postgresMaxOpenConns() (int, error) {
 	return n, nil
 }
 
-func openPostgres(dsn string) (*DB, error) {
-	redacted := config.RedactDatabaseURL(dsn)
+func openPostgres(address string) (*DB, error) {
+	redacted := dsn.Redact(address)
 	maxOpen, err := postgresMaxOpenConns()
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := pgx.ParseConfig(strings.TrimSpace(dsn))
+	cfg, err := pgx.ParseConfig(strings.TrimSpace(address))
 	if err != nil {
-		return nil, fmt.Errorf("parse postgres database URL (%s): %w", redacted, sanitizeDSNError(err, dsn, redacted))
+		return nil, fmt.Errorf("parse postgres database URL (%s): %w", redacted, sanitizeDSNError(err, address, redacted))
 	}
 	if err := requireVerifiedTLS(cfg); err != nil {
 		return nil, fmt.Errorf("postgres database URL (%s): %w", redacted, err)
@@ -68,14 +68,14 @@ func openPostgres(dsn string) (*DB, error) {
 	defer cancelPing()
 	if err := db.PingContext(pingCtx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("connect to postgres database (%s): %w", redacted, sanitizeDSNError(err, dsn, redacted))
+		return nil, fmt.Errorf("connect to postgres database (%s): %w", redacted, sanitizeDSNError(err, address, redacted))
 	}
 
 	migrateCtx, cancelMigrate := context.WithTimeout(context.Background(), postgresMigrationTimeout)
 	defer cancelMigrate()
 	if err := migrate(migrateCtx, db, Postgres); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("migrate postgres database (%s): %w", redacted, sanitizeDSNError(err, dsn, redacted))
+		return nil, fmt.Errorf("migrate postgres database (%s): %w", redacted, sanitizeDSNError(err, address, redacted))
 	}
 	return &DB{sql: db, engine: Postgres, postgres: cfg}, nil
 }

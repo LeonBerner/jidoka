@@ -18,6 +18,8 @@ var shared = []string{
 	"internal/config",
 	"internal/githubapp",
 	"internal/ship",
+	"internal/database/dsn",
+	"internal/strictyaml",
 }
 
 const runnerSDK = "api/runner/sdk"
@@ -85,7 +87,7 @@ var rules = []rule{
 		why:  "a port depends on nothing else in Jidoka",
 	},
 	{
-		from: []string{"internal/egress/...", "internal/sandbox/...", "internal/triggers/...", "internal/updater/..."},
+		from: []string{"internal/database/dsn", "internal/egress/...", "internal/sandbox/...", "internal/strictyaml", "internal/triggers/...", "internal/updater/..."},
 		why:  "a building block stands alone, so another project could use it as it is (docs/adr/0035)",
 	},
 	{
@@ -103,6 +105,11 @@ var rules = []rule{
 		except:  []string{"internal/controlplane", "internal/metrics/..."},
 		mustNot: []string{"internal/metrics/prometheus"},
 		why:     "a module records through the metrics port, and only the control plane, which serves the metrics listener, picks the adapter",
+	},
+	{
+		from:    []string{"internal/database/...", "internal/engine/...", "internal/fleet/...", "internal/identity/...", "internal/jobs/store/...", "internal/runs/store/...", "internal/sources/..."},
+		mustNot: []string{"internal/config"},
+		why:     "settings come in as values, so only the code that reads or connects them knows config.yaml (docs/adr/0035)",
 	},
 	{
 		from:    shared,

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -76,7 +75,7 @@ func (a SavedAutomation) stored() (storedAutomation, error) {
 	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
 		return storedAutomation{}, err
 	}
-	labels, err := config.NormalizeLabels(a.RunsOn)
+	labels, err := runnerv1.NormalizeLabels(a.RunsOn)
 	if err != nil {
 		return storedAutomation{}, fmt.Errorf("runs_on: %w", err)
 	}

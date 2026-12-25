@@ -14,8 +14,8 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 )
 
 // Jidoka reads setupPath only at the tip of the default branch, so no job's
@@ -36,7 +36,7 @@ func parseSetup(body []byte) (setup, error) {
 		Run string   `yaml:"run"`
 		Key []string `yaml:"key"`
 	}
-	if err := config.DecodeStrict(setupPath, body, &file); err != nil {
+	if err := strictyaml.Decode(setupPath, body, &file); err != nil {
 		return setup{}, err
 	}
 	if strings.TrimSpace(file.Run) == "" {

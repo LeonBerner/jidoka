@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/harness"
@@ -138,7 +137,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if err := harness.ValidateOverride(override); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
-	runsOn, err := config.NormalizeLabels(request.RunsOn)
+	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
 	if err != nil {
 		return jobstore.Job{}, false, invalid("runs_on: %v", err)
 	}

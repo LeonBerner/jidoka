@@ -21,6 +21,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/database/dsn"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
@@ -407,8 +408,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		stores.Runs.OnOutput(func(job, run string) { server.announce(change{job: job, run: run, output: true}) })
 	}
 	if log != nil {
-		if config.IsPostgresURL(jidokaConfig.Server.Database) {
-			fmt.Fprintf(log, "jidoka: storage backend: postgres (%s)\n", config.RedactDatabaseURL(jidokaConfig.Server.Database))
+		if dsn.IsPostgres(jidokaConfig.Server.Database) {
+			fmt.Fprintf(log, "jidoka: storage backend: postgres (%s)\n", dsn.Redact(jidokaConfig.Server.Database))
 		} else if jidokaConfig.Server.Database != "" {
 			fmt.Fprintf(log, "jidoka: storage backend: sqlite (%s)\n", jidokaConfig.Server.Database)
 		}

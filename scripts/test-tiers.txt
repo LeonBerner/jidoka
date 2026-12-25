@@ -5,6 +5,7 @@
 
 unit api/runner/v1
 unit internal/config
+unit internal/database/dsn
 unit internal/forge
 unit internal/forge/labeltracker
 unit internal/harness
@@ -13,6 +14,7 @@ unit internal/jobs/access
 unit internal/metrics
 unit internal/metrics/prometheus
 unit internal/runs
+unit internal/strictyaml
 unit internal/tools/prose
 unit internal/tools/sqlcshare
 unit internal/traces
