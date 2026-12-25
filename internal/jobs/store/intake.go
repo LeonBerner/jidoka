@@ -161,14 +161,9 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		if err != nil {
 			return err
 		}
-		snapshot := ""
-		if request.Snapshot != nil {
-			// Stored or marked as used in this transaction, so a prune cannot delete it
-			// before the job that keeps it exists.
-			if err = request.Snapshot.Keep(ctx, tx.Tx); err != nil {
-				return err
-			}
-			snapshot = request.Snapshot.Hash()
+		snapshot, err := keep(ctx, tx, request.Snapshot)
+		if err != nil {
+			return err
 		}
 		if err = tx.InsertJob(ctx, sqlitedb.InsertJobParams{
 			ID:              id,

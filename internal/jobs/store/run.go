@@ -61,12 +61,9 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 		if job.State != jobs.Working {
 			return jobs.ErrNotWorking
 		}
-		hash := ""
-		if snapshot != nil {
-			if err := snapshot.Keep(ctx, tx.Tx); err != nil {
-				return err
-			}
-			hash = snapshot.Hash()
+		hash, err := keep(ctx, tx, snapshot)
+		if err != nil {
+			return err
 		}
 		run, err = enqueueRun(ctx, tx, newRun{
 			JobID:           jobID,
