@@ -119,6 +119,9 @@ Three places show only some of the options. Decide if the new one belongs there:
    [the one list](../configuration.md#settings-that-need-a-restart).
 4. Use it. `internal/controlplane` builds the modules and gives them their settings.
 
+For a runner, a rule for what a step may hold goes in `completeSteps` of `internal/agentrunner/settings.go`. If
+the rule changes a field in place, clone that field in `copied`, in the same file.
+
 A setting of a project also needs these files, because an admin can change it in the web app:
 
 - `internal/factory/projects.go`, which has the type and the check, with its queries and a migration

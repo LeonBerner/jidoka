@@ -38,6 +38,8 @@ a request to a host that the credential is bound to
 - Never put a credential in an argument, a URL, a Git configuration file, `request.json` or an error.
   An error of a key command names the program and its exit status only.
 - Never read a secret from `config.yaml` or `runner.yaml`. Its field is `yaml:"-"`.
+- Put a rule for what a step may hold in `completeSteps` of `internal/agentrunner/settings.go`. Each runner runs
+  these rules when it starts, so a program that fills the settings itself cannot skip them.
 - The proxy fills in a header, a Basic pair or a key in a query. It never fills in a body or a path,
   because a host can publish those.
 - Give a token as little as it needs. If you widen `githubapp.Permissions`, you widen what every run can

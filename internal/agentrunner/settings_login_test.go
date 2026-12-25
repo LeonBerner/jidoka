@@ -37,6 +37,8 @@ func TestSettingsRejectABadLogin(t *testing.T) {
 		{"login:\n  copy: [../.ssh]\n" + sandboxOn, "login.copy"},
 		{"login:\n  copy: [.]\n" + sandboxOn, "login.copy"},
 		{"login:\n  copy: [\"\"]\n" + sandboxOn, "login.copy"},
+		{"login:\n  copy: [\"  \"]\n" + sandboxOn, "login.copy"},
+		{"login:\n  copy: [\"./ \"]\n" + sandboxOn, `login.copy: "./ " must name a path below your home directory`},
 	} {
 		if _, _, err := completeBody(t, runnerBase+test.body); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("%q: error = %v, want %q", test.body, err, test.want)

@@ -55,7 +55,7 @@ func newEchoHosts(t *testing.T, names ...string) *echoHosts {
 func kubernetesKeeping(t *testing.T, credentials []runner.Credential) sdk.Executor {
 	t.Helper()
 	_, runnerConfig := buildKubernetes(t, t.TempDir())
-	runnerConfig.Env, runnerConfig.Credentials = nil, credentials
+	runnerConfig.Env = nil
 	for _, object := range (kuberunner.Connector{Config: *runnerConfig.Kubernetes, Credentials: credentials}).InstallObjects() {
 		if object["kind"] != "Deployment" {
 			continue
@@ -73,6 +73,7 @@ func kubernetesKeeping(t *testing.T, credentials []runner.Credential) sdk.Execut
 	if err != nil {
 		t.Fatal(err)
 	}
+	executor.connector.Credentials = credentials
 	return executor
 }
 

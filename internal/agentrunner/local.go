@@ -57,6 +57,13 @@ func (s seat) clear() error {
 // With the sandbox enabled, NewLocal refuses to start a runner that cannot
 // sandbox its steps. It never runs them unsandboxed instead.
 func NewLocal(runnerConfig Settings, log io.Writer) (*Local, error) {
+	if !runnerConfig.Local() {
+		return nil, fmt.Errorf("a local runner runs its steps on this host, and these settings are for a runner of the kind %s", runnerConfig.Kind())
+	}
+	runnerConfig, err := runnerConfig.completeSteps("")
+	if err != nil {
+		return nil, err
+	}
 	local := &Local{config: runnerConfig, getenv: os.Getenv}
 	for _, name := range runnerConfig.Env {
 		if local.getenv(name) == "" {

@@ -65,6 +65,7 @@ func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 }
 
 func TestNewLocalRefusesStepUsersItCannotGiveEachSlot(t *testing.T) {
+	onHost(t, "linux")
 	for _, test := range []struct {
 		slots int
 		users []string
@@ -85,6 +86,7 @@ func TestNewLocalNeedsRootToStartStepsAsAnotherUser(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("the tests run as root")
 	}
+	onHost(t, "linux")
 	current, err := user.Current()
 	if err != nil {
 		t.Fatal(err)

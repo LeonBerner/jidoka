@@ -19,6 +19,10 @@ func NewKubernetes(runnerConfig Settings) (*Kubernetes, error) {
 	if runnerConfig.Kubernetes == nil {
 		return nil, errors.New("this runner has no [kubernetes] configuration")
 	}
+	runnerConfig, err := runnerConfig.completeSteps("")
+	if err != nil {
+		return nil, err
+	}
 	if err := runnerConfig.Kubernetes.Validate(); err != nil {
 		return nil, err
 	}

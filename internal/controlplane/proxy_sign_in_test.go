@@ -276,6 +276,32 @@ func TestProxySignInNeedsASecretToStart(t *testing.T) {
 	}
 }
 
+func TestStartRefusesASignInThatNoFileCouldGive(t *testing.T) {
+	for want, change := range map[string]func(*config.Config){
+		"auth.proxy.match: X-Forwarded-User holds a login": func(settings *config.Config) {
+			settings.Auth.Proxy = config.ProxySignIn{Header: "x-forwarded-user", Match: config.MatchGitHubID, Secret: proxySecret}
+		},
+		"auth.proxy.header: Jidoka reads Authorization for something else": func(settings *config.Config) {
+			settings.Auth.Proxy = config.ProxySignIn{Header: "authorization", Match: config.MatchEmail, Secret: proxySecret}
+		},
+		"auth.proxy.header needs auth.proxy.match": func(settings *config.Config) {
+			settings.Auth.Proxy = config.ProxySignIn{Header: "X-Forwarded-Email", Secret: proxySecret}
+		},
+		"server.trusted_proxies: 0.0.0.0/0 is wider than a /16": func(settings *config.Config) {
+			settings.Server.TrustedProxies = proxiesOf("10.0.0.2/32", "0.0.0.0/0")
+		},
+		"server.trusted_proxies: ::/0 is wider than the IPv4 addresses": func(settings *config.Config) {
+			settings.Server.TrustedProxies = proxiesOf("::/0")
+		},
+	} {
+		settings := planetest.Config()
+		change(&settings)
+		if _, err := controlplane.New(settings, planetest.OpenStores(t), planetest.Steps(), planetest.Version, io.Discard); err == nil || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("New = %v, want %q", err, want)
+		}
+	}
+}
+
 func TestTheSecretAloneProvesTheProxyWhenNoAddressIsTrusted(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
