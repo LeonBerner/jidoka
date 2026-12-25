@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 )
 
 const (
@@ -38,10 +39,7 @@ const (
 	ReviewChangesRequested = "CHANGES_REQUESTED"
 )
 
-var (
-	secretPattern     = regexp.MustCompile(`(?i)(github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_.-]+)`)
-	httpStatusPattern = regexp.MustCompile(`(?i)\bhttp\s+([1-5][0-9]{2})\b`)
-)
+var httpStatusPattern = regexp.MustCompile(`(?i)\bhttp\s+([1-5][0-9]{2})\b`)
 
 type ErrorKind string
 
@@ -203,7 +201,7 @@ func hasRateLimitMessage(message string) bool {
 }
 
 func sanitize(output []byte) string {
-	text := secretPattern.ReplaceAllString(strings.Join(strings.Fields(string(output)), " "), "[REDACTED]")
+	text := mask.ReplaceGitHubTokens(strings.Join(strings.Fields(string(output)), " "), "[REDACTED]")
 	if len(text) > maxErrorBytes {
 		text = strings.ToValidUTF8(text[:maxErrorBytes], "") + "..."
 	}

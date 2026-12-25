@@ -58,10 +58,8 @@ func (c *Client) RerunJob(ctx context.Context, repository, link string) error {
 	return c.REST(ctx, repository, "run job again", http.MethodPost, fmt.Sprintf("repos/%s/actions/jobs/%s/rerun", repository, job[2]), nil, nil)
 }
 
-// maskTokens masks GitHub tokens of any length, which runnerv1's masker, made
-// for every kind of text, does not.
 func maskTokens(text string) string {
-	return secretPattern.ReplaceAllString(text, mask.SecretMask)
+	return mask.ReplaceGitHubTokens(text, mask.SecretMask)
 }
 
 type checkRun struct {
