@@ -74,7 +74,6 @@ type Server struct {
 	access               *access.Checker
 	callers              apicall.Callers
 	feed                 *feed
-	lookers              lookers
 	changes              *database.Channel
 	outgoing             *watcher
 	process              string
@@ -89,11 +88,11 @@ type Server struct {
 	githubOAuthBase      string
 	githubAPIBase        string
 	oauthHTTPClient      *http.Client
-	runnerBackstop       time.Duration
 	sendTimeout          time.Duration
 	metrics              *prometheus.Registry
 	gauges               queueGauges
 	served               *served
+	runners              *runnerProtocol
 	calls                calls
 	auth                 authenticator
 	projects             connectedProjects
@@ -255,6 +254,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if interval := outside.intervals.Sources; interval > 0 {
 		schedule.Interval = interval
 	}
+	changed, metered := newFeed(), newServed(meter)
+	signedIn := authenticator{current: now, identity: stores.Identity, origins: from, auditLog: audit}
 	server := &Server{
 		outside:              outside,
 		access:               checker,
@@ -263,10 +264,9 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssuesChanged: make(chan struct{}, 1),
 		now:                  outside.now,
-		runnerBackstop:       outside.intervals.Runners,
 		sendTimeout:          defaultSendTimeout,
 		current:              now,
-		auth:                 authenticator{current: now, identity: stores.Identity, origins: from, auditLog: audit},
+		auth:                 signedIn,
 		states:               states,
 		store:                store,
 		runs:                 stores.Runs,
@@ -281,7 +281,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		durable:              durable,
 		intake:               intake,
 		schedule:             schedule,
-		feed:                 newFeed(),
+		feed:                 changed,
 		changes:              stores.Changes,
 		outgoing:             newWatcher(""),
 		process:              newHolderID(),
@@ -294,7 +294,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		oauthHTTPClient:      newGitHubClient(),
 		metrics:              registry,
 		gauges:               newQueueGauges(meter),
-		served:               newServed(meter),
+		served:               metered,
+		runners:              &runnerProtocol{auth: signedIn, engine: jobEngine, store: store, runs: stores.Runs, fleet: stores.Fleet, feed: changed, served: metered, backstop: outside.intervals.Runners, log: log},
 		calls:                measured,
 	}
 	if store != nil {

@@ -101,10 +101,10 @@ takes a run only while the run is queued (`runs.Claim`'s `AND status = 'queued'`
 again.
 
 `OnlyTheHolderIsHeard` says that the control plane renews a lease or records a completion only for
-the runner that holds the run. `Server.ownedRun` checks the runner, and `LockRunning` checks that
-the run is `running`. A runner's run can end as lost because the runner crashed, or because the
-network cut it off and it kept running. Either way, that runner gets cancel for its heartbeats and
-an error for its completion.
+the runner that holds the run. `runnerProtocol.ownedRun` checks the runner, and `LockRunning`
+checks that the run is `running`. A runner's run can end as lost because the runner crashed, or
+because the network cut it off and it kept running. Either way, that runner gets cancel for its
+heartbeats and an error for its completion.
 
 `SweepEndsOnlyRunOutLeases` says that the sweep ends as lost only a run whose lease ran out. That
 run stays interrupted with its lease run out. A heartbeat that renews the lease after the sweep
@@ -182,8 +182,8 @@ about a run that no longer runs.
 - **An ended run keeps no lease.** Every read of `runs.lease_expires_at` is of a running run, so
   the model forgets the lease of a run that its runner ended. It keeps the lease of a run that the
   sweep ended, which `SweepEndsOnlyRunOutLeases` reads.
-- **The ownership check reads `runs.runner` inside the transaction.** `Server.ownedRun` reads it
-  before. The claim writes it once, so both read the same value.
+- **The ownership check reads `runs.runner` inside the transaction.** `runnerProtocol.ownedRun`
+  reads it before. The claim writes it once, so both read the same value.
 - **One retry policy for every run.** A reload can change `retry.runner_lost` between runs, and the
   end of each run reads the factory that the workflow queued the run with. The property then holds
   for the policy that each end reads.

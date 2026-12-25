@@ -1,4 +1,4 @@
-Breaks: runnerSession.complete records a completion without Server.ownedRun, so a runner ends a run the control plane handed to another runner.
+Breaks: runnerSession.complete records a completion without runnerProtocol.ownedRun, so a runner ends a run the control plane handed to another runner.
 Expect: Invariant OnlyTheHolderIsHeard is violated
 
 diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla

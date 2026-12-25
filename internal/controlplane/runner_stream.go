@@ -17,7 +17,7 @@ import (
 
 const maxAnswering = 16
 
-func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
+func (p *runnerProtocol) connectRunner(ctx context.Context, stream *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
 	caller := runnerFrom(ctx)
 	first, err := stream.Receive()
 	if err != nil {
@@ -29,13 +29,13 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 	if first.Hello == nil {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("a stream starts with a hello"))
 	}
-	session, err := s.openRunnerSession(ctx, caller.name, *first.Hello)
+	session, err := p.openRunnerSession(ctx, caller.name, *first.Hello)
 	if err != nil {
 		return err
 	}
 	// Watch before the first look for a run, so that a run queued meanwhile
 	// wakes the loop.
-	w, unwatch := s.feed.watch("")
+	w, unwatch := p.feed.watch("")
 	defer unwatch()
 	out := &runnerStream{ctx: ctx, stream: stream}
 	if err := out.send(runnerv1.ControlMessage{Welcome: &runnerv1.Welcome{}}); err != nil {
@@ -59,7 +59,7 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 	}()
 	// Runs are handed out apart from the runner's messages, so a burst of changes
 	// does not keep the runner's events waiting.
-	runs := &runHandout{server: s, session: session, out: out, token: caller.token, kind: runnerKind(session.hello), readies: make(chan struct{}, 1), nudges: make(chan struct{}, 1), quit: make(chan struct{})}
+	runs := &runHandout{protocol: p, session: session, out: out, token: caller.token, kind: runnerKind(session.hello), readies: make(chan struct{}, 1), nudges: make(chan struct{}, 1), quit: make(chan struct{})}
 	handedOut := make(chan error, 1)
 	go func() { handedOut <- runs.serve(ctx, w) }()
 	// The handler must outlive every send on its stream. Closing quit lets a
@@ -79,7 +79,7 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-s.feed.closed:
+		case <-p.feed.closed:
 			return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
 		case err := <-ended:
 			if errors.Is(err, io.EOF) {
@@ -116,15 +116,15 @@ func (s *Server) connectRunner(ctx context.Context, stream *connect.BidiStream[r
 }
 
 type runHandout struct {
-	server  *Server
-	session *runnerSession
-	out     *runnerStream
-	token   string
-	kind    string
-	waiting atomic.Int64
-	readies chan struct{}
-	nudges  chan struct{}
-	quit    chan struct{}
+	protocol *runnerProtocol
+	session  *runnerSession
+	out      *runnerStream
+	token    string
+	kind     string
+	waiting  atomic.Int64
+	readies  chan struct{}
+	nudges   chan struct{}
+	quit     chan struct{}
 }
 
 func (h *runHandout) nudge() {
@@ -135,11 +135,11 @@ func (h *runHandout) nudge() {
 }
 
 func (h *runHandout) lookOnChange(ctx context.Context) error {
-	if h.waiting.Load() <= 0 || !h.server.lookers.enter(h) {
+	if h.waiting.Load() <= 0 || !h.protocol.lookers.enter(h) {
 		return nil
 	}
 	err := h.assign(ctx)
-	h.server.lookers.leave(h, h.waiting.Load() <= 0)
+	h.protocol.lookers.leave(h, h.waiting.Load() <= 0)
 	return err
 }
 
@@ -152,10 +152,10 @@ func (h *runHandout) ready() {
 }
 
 func (h *runHandout) serve(ctx context.Context, w *watcher) error {
-	s, name := h.server, h.session.name
-	backstop := time.NewTicker(s.runnerBackstop)
+	p, name := h.protocol, h.session.name
+	backstop := time.NewTicker(p.backstop)
 	defer backstop.Stop()
-	defer s.lookers.forget(h)
+	defer p.lookers.forget(h)
 	for {
 		select {
 		case <-ctx.Done():
@@ -186,13 +186,13 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 				}
 			}
 		case <-backstop.C:
-			if err := s.stillRunner(ctx, h.token); err != nil {
+			if err := p.stillRunner(ctx, h.token); err != nil {
 				return err
 			}
 			// Each look records the runner again, so a runner whose stream is
 			// open stays online, and comes back if it was removed meanwhile.
-			if err := s.fleet.RecordRunner(ctx, name, h.session.hello); err != nil {
-				fmt.Fprintf(s.log, "jidoka: could not record runner %s: %v\n", name, err)
+			if err := p.fleet.RecordRunner(ctx, name, h.session.hello); err != nil {
+				fmt.Fprintf(p.log, "jidoka: could not record runner %s: %v\n", name, err)
 			}
 			if err := h.assign(ctx); err != nil {
 				return err
@@ -221,7 +221,7 @@ func (h *runHandout) assign(ctx context.Context) error {
 			return sent
 		}
 		if err != nil {
-			fmt.Fprintf(h.server.log, "jidoka: could not give runner %s a run: %v\n", h.session.name, err)
+			fmt.Fprintf(h.protocol.log, "jidoka: could not give runner %s a run: %v\n", h.session.name, err)
 			return nil
 		}
 		if given == 0 {
@@ -236,8 +236,8 @@ func (h *runHandout) assign(ctx context.Context) error {
 const maxClaimed = 8
 
 // A failure to check is no refusal, and the next look checks again.
-func (s *Server) stillRunner(ctx context.Context, token string) error {
-	_, status, err := s.authenticateRunner(ctx, token)
+func (p *runnerProtocol) stillRunner(ctx context.Context, token string) error {
+	_, status, err := p.authenticateRunner(ctx, token)
 	switch {
 	case err == nil, status >= http.StatusInternalServerError:
 		return nil

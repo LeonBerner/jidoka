@@ -117,9 +117,9 @@ Claim(w, r) ==
     /\ handedTo' = [handedTo EXCEPT ![r] = @ \cup {w}]
     /\ UNCHANGED <<cancelAsked, listed, job, turnStart, swept, strayHeard>>
 
-(* A heartbeat renews the lease (runnerSession.heartbeat, Server.ownedRun, *)
-(* jobstore.RenewLease): only from the runner the run was handed to, and   *)
-(* only while the run is running (LockRunning). Whether it answers stop    *)
+(* A heartbeat renews the lease (runnerSession.heartbeat,                  *)
+(* runnerProtocol.ownedRun, jobstore.RenewLease): only from the runner the *)
+(* run was handed to, and only while it runs (LockRunning). Its answer     *)
 (* changes nothing here: the runner reports next.                          *)
 Heartbeat(w, r) ==
     /\ runner[r] = w
