@@ -155,6 +155,61 @@ func TestALinkedJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 	}
 }
 
+func TestALaterJobThePersonMayNotReadIsLeftOut(t *testing.T) {
+	github := homeOnForge(planetest.Repository)
+	for _, account := range []string{"2", "3"} {
+		github.SetPermission(planetest.Repository, account, forge.PermissionRead)
+	}
+	github.SetPermission(secretRepo, "3", forge.PermissionRead)
+	p := planetest.Start(t, planetest.Options{
+		Config:  withHome(planetest.Repository, secretRepo),
+		Forges:  github.Forges(),
+		Factory: planning(),
+	})
+	team := p.NewTeam(t)
+	dev, reader := p.TokenOf(t, team.Member, identity.ScopeRun), p.TokenOf(t, team.Viewer, identity.ScopeRead)
+	runner := p.NewRunner(t, "runner-1")
+	parent := p.StartJob(t, planOf("plan", "plan"))
+	afterMerge := func(repo, title string) []runnerv1.LinkedJob {
+		return []runnerv1.LinkedJob{{Repo: repo, Title: title, Prompt: "Do it"}}
+	}
+	runner.Complete(t, runner.Next(t).RunID, startsLinked(
+		runnerv1.LinkedJob{Repo: planetest.Repository, Title: "Merges", Prompt: "Do it", OnMerge: append(afterMerge(secretRepo, "Secret follow-up"), afterMerge(planetest.Repository, "Open follow-up")...)},
+		runnerv1.LinkedJob{Repo: planetest.Repository, Title: "Is cancelled", Prompt: "Do it", OnMerge: afterMerge(secretRepo, "Secret and cancelled")},
+	))
+	started := startedBy(t, p, parent.Id, 2)
+	merges, cancelled := started["Merges"].Id, started["Is cancelled"].Id
+	sees := func(when string, person *planetest.Client, want ...string) {
+		t.Helper()
+		var got []string
+		page := planetest.Must(t, person.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: parent.Id})
+		for _, child := range page.Children {
+			got = append(got, child.Title)
+			for _, later := range child.Later {
+				got = append(got, strings.TrimSuffix("later: "+later.Title+": "+later.WillNotStart, ": "))
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s: linked jobs = %q, want %q", when, got, want)
+		}
+	}
+	sees("while both work", dev, "Merges", "later: Open follow-up", "Is cancelled")
+	sees("while both work", reader, "Merges", "later: Secret follow-up", "later: Open follow-up", "Is cancelled", "later: Secret and cancelled")
+
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: cancelled})
+	github.SetPR(planetest.Repository, "jidoka/"+merges, &forge.PR{Number: 5, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
+	run := runner.Next(t)
+	if run.JobID != merges {
+		t.Fatalf("run = %+v, want one of %s", run, merges)
+	}
+	runner.Complete(t, run.RunID, planetest.Succeeded("Done."))
+	p.WaitForChildren(t, parent.Id, 4)
+	sees("after the merge", dev, "Merges", "Open follow-up", "Is cancelled")
+	sees("after the merge", reader, "Merges", "Secret follow-up", "Open follow-up", "Is cancelled", "later: Secret and cancelled: The job before it was cancelled")
+}
+
 func TestAGateShowsTheJobsItWouldStart(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: planning()})
 	runner := p.NewRunner(t, "runner-1")

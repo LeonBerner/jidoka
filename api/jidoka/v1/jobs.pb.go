@@ -4653,7 +4653,8 @@ type ChildJob struct {
 	// unset when the pull request is not open, and when the forge did not say.
 	Checks *ChecksSummary `protobuf:"bytes,15,opt,name=checks,proto3" json:"checks,omitempty"`
 	// later are the jobs the child's plan starts when its pull request opens or
-	// merges, and that did not start.
+	// merges, and that did not start. One in a repository that the caller may
+	// not read is left out.
 	Later         []*LaterJob `protobuf:"bytes,16,rep,name=later,proto3" json:"later,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

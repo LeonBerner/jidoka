@@ -2383,7 +2383,8 @@ export type ChildJob = Message<"jidoka.v1.ChildJob"> & {
 
   /**
    * later are the jobs the child's plan starts when its pull request opens or
-   * merges, and that did not start.
+   * merges, and that did not start. One in a repository that the caller may
+   * not read is left out.
    *
    * @generated from field: repeated jidoka.v1.LaterJob later = 16;
    */
