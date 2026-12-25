@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Track</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; display: flex; gap: 5px; width: 100%">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="6">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="height: {{ h }}px; border-radius: 99px; background: {{ s.c }}"></div>
+<sc-if value="{{ named }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 14px; line-height: 1.25; white-space: nowrap; min-height: 1.25em; color: {{ s.ink }}; font-weight: {{ s.w }}">{{ s.name }}</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"at":{"editor":"int","default":3,"min":0,"max":6},"state":{"editor": "enum", "options": ["working", "needs", "stopped", "done"], "default": "working"},"named":{"editor":"boolean","default":true},"$preview":{"width":560,"height":64}}'>
+class Component extends DCLogic {
+
+renderVals() {
+const names = (this.props.steps ?? 'checkout,implement,check,publish,merge-gate,merge').split(',');
+const at = Number(this.props.at ?? 3), c = { working: '#e82a50', needs: '#f5a51c', stopped: 'var(--stop, #5b6273)', done: 'var(--ink, #111210)' }[this.props.state ?? 'working'];
+const named = String(this.props.named ?? 'false') === 'true';
+return { named, h: Number(this.props.h ?? 7), steps: names.map((name, i) => ({ name: window.innerWidth < 600 && i !== at - 1 ? '' : name, c: i < at ? c : 'var(--off, #dfdfe5)', ink: i === at - 1 ? 'var(--ink, #111210)' : 'var(--soft, #5d5d66)', w: i === at - 1 ? 600 : 400 })) };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job row, in the app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<button type="button" onClick="{{ open }}" aria-current="{{ sel }}" style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; margin: 0; display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; background: {{ bg }}; line-height: 1.35">
+<span style="display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px"><span style="font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ title }}</span><span style="flex: none; color: var(--soft, #5d5d66); font-size: 13px; font-variant-numeric: tabular-nums">{{ time }}</span></span>
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 13px; color: var(--soft, #5d5d66); padding-top: 3px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><span style="font-weight: 600; color: {{ tone }}">{{ word }}</span>&nbsp;&nbsp;{{ repo }}</span><span style="flex: none; width: 84px; visibility: {{ vis }}"><dc-import name="Track" at="{{ at }}" of="{{ of }}" steps="{{ steps }}" state="{{ state }}" h="4" hint-size="84px,4px"></dc-import></span></span>
+<sc-if value="{{ note }}" hint-placeholder-val="{{ true }}"><span style="display: block; font-size: 13.5px; padding-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ note }}</span></sc-if>
+</button>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor": "enum", "options": ["needs", "stopped", "working", "done"], "default": "needs"},"$preview":{"width":360,"height":64}}'>
+class Component extends DCLogic {
+
+renderVals() {
+const p = this.props, state = p.state ?? 'needs', sel = String(p.sel ?? 'false') === 'true';
+return { note: p.note ?? '', vis: state === 'done' ? 'hidden' : 'visible', title: p.title ?? 'Add CSV export', time: p.time ?? '4m', word: p.word ?? 'Merge?', repo: p.repo ?? 'harbor/web', at: p.at ?? 5, steps: p.steps, state, sel, bg: sel ? 'var(--sel, #ebebef)' : 'transparent', open: () => p.onOpen?.(),
+tone: { needs: 'var(--needs, #8a5200)', stopped: 'var(--ink, #111210)', working: 'var(--work, #c0153c)', done: 'var(--soft, #5d5d66)' }[state] };
+}
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,8 @@
 # Prototype of the Ledger redesign
 
+**Replaced on 25 December 2026** by the [Tsune redesign](../tsune-redesign/README.md). Do not build from this
+prototype.
+
 A clickable prototype of the new web app and the new landing page, with sample data. The owner
 approved the look on 24 December 2026. It is a reference for the design guide
 ([#784](https://github.com/LeonBerner/jidoka/issues/784)) and for the parts of

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Composer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<form onSubmit="{{ send }}" style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; margin: 0; width: 100%; box-sizing: border-box; min-height: 72px; padding: 12px 12px 12px 26px; border-radius: 36px; background: #ffffff; box-shadow: 0 1px 2px #1112101a, 0 14px 40px #1112101f; outline: 2px solid {{ ring }}; outline-offset: 2px; display: flex; align-items: center; gap: 14px; color: #111210">
+<sc-if value="{{ command }}" hint-placeholder-val="{{ false }}">
+<code style="font-family: 'JetBrains Mono', Menlo, Consolas, monospace; flex: 1; min-width: 0; font-size: 15px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; text-align: left">{{ text }}</code>
+</sc-if>
+<sc-if value="{{ typed }}" hint-placeholder-val="{{ true }}">
+<input name="job" autoFocus="{{ focus }}" autocomplete="off" aria-label="{{ text }}" placeholder="{{ text }}" style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; flex: 1; min-width: 0; height: 44px; border: 0; outline: none; background: transparent; font-size: 18px; color: #111210" onFocus="{{ inn }}" onBlur="{{ out }}">
+</sc-if>
+<button type="submit" style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; font-size: 16px; font-weight: 600; height: 48px; padding: 0 22px; border-radius: 99px; border: 0; background: #111210; color: #ffffff; white-space: nowrap; cursor: pointer">{{ action }}</button>
+</form>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor": "enum", "options": ["job", "command"], "default": "job"},"$preview":{"width":720,"height":72}}'>
+class Component extends DCLogic {
+state = {};
+renderVals() {
+const command = this.props.kind === 'command';
+return { ring: this.state?.on ? '#111210' : 'transparent', inn: () => this.setState({ on: true }), out: () => this.setState({ on: false }), command, typed: !command, focus: String(this.props.focus ?? 'false') === 'true', text: this.props.text ?? 'Give Tsune a job', action: this.state?.copied ? 'Copied' : this.props.action ?? 'Start',
+send: (e) => { e.preventDefault(); if (command) { navigator.clipboard?.writeText(this.props.text ?? '').catch(() => {}); this.setState({ copied: true }); this.props.onCopy?.(); return; } const f = e.target.elements.job; const v = f.value.trim(); if (v) { f.value = ''; this.props.onSend?.(v); } } };
+}
+}
+</script>
+</body>
+</html>

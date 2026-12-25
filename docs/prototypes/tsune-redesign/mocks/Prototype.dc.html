@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tsune, click through</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div><sc-if value="{{ landing }}" hint-placeholder-val="{{ true }}"><dc-import name="Landing" on-open="{{ openApp }}" hint-size="100%,3900px"></dc-import></sc-if><sc-if value="{{ app }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ one }}" as="o" hint-placeholder-count="1"><dc-import name="App" tall="calc(100dvh - 40px)" hint-size="100%,800px"></dc-import></sc-for></sc-if><div style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; height: 40px; box-sizing: border-box; padding: 0 14px; background: #111210; color: #d8d8dc; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px"><span>Mock with sample data</span><span style="display: flex; gap: 4px"><button type="button" onClick="{{ goSwap }}" style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; border: 0; background: transparent; color: #ffffff; font-size: 13.5px; font-weight: 600; min-height: 40px; padding: 0 8px; cursor: pointer">{{ swap }}</button><button type="button" onClick="{{ reset }}" style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; border: 0; background: transparent; color: #ffffff; font-size: 13.5px; font-weight: 600; min-height: 40px; padding: 0 8px; cursor: pointer">Start over</button></span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { app: false, n: 1 };
+renderVals() {
+const app = this.state.app, go = (x) => { this.setState({ app: x }); window.scrollTo(0, 0); };
+return { landing: !app, app, one: [this.state.n], swap: app ? 'Landing page' : 'Go to the app', goSwap: () => go(!app), openApp: () => go(true), reset: () => { this.setState({ app: false }); window.scrollTo(0, 0); } };
+}
+}
+</script>
+</body>
+</html>

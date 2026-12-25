@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Button</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<button type="button" onClick="{{ press }}" style="font-family: Figtree, -apple-system, 'Helvetica Neue', sans-serif; font-size: {{ fs }}px; font-weight: 600; line-height: 1; height: {{ h }}px; padding: 0 {{ px }}; border-radius: 99px; border: 1.5px solid {{ line }}; background: {{ bg }}; color: {{ ink }}; white-space: nowrap; cursor: pointer">{{ label }}</button>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"label":{"editor":"text","default":"Merge"},"small":{"editor":"boolean","default":false},"kind":{"editor": "enum", "options": ["main", "quiet"], "default": "main"},"$preview":{"width":160,"height":48}}'>
+class Component extends DCLogic {
+
+renderVals() {
+const main = (this.props.kind ?? 'main') === 'main';
+const small = String(this.props.small ?? 'false') === 'true', phone = window.innerWidth < 760;
+return { fs: small ? 14 : 16, h: small ? (phone ? 44 : 34) : 48, px: small ? '14px' : 'clamp(14px, 4vw, 22px)', label: this.props.label ?? 'Merge', press: () => this.props.onPress?.(), bg: main ? 'var(--ink, #111210)' : 'transparent', ink: main ? 'var(--bg, #ffffff)' : 'var(--ink, #111210)', line: main ? 'var(--ink, #111210)' : 'var(--off, #d3d3da)' };
+}
+}
+</script>
+</body>
+</html>
