@@ -22,7 +22,7 @@ function buildSite(name, page, config = {}) {
 
 test("a broken link fails the build", async () => {
   const page = `<html lang="en"><head><title>x</title></head><body><a href="/none/">x</a></body></html>`;
-  await assert.rejects(buildSite("link", page), /links to \/none\/, which is outside the base path/);
+  await assert.rejects(buildSite("link", page), /links to \/none\/, which does not exist/);
 });
 
 test("a server adapter fails the build", async () => {

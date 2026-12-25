@@ -62,10 +62,10 @@ test("an integration whose check fails says what is wrong, and a revoked bot tok
 test("Manage and Turn on open the integration's page, or the guide to the setting that configures it", () => {
   expect(cardsOf("factory").map(card => [card.name, card.href])).toStrictEqual([
     ["GitHub", "#/settings/integrations/github"],
-    ["Forgejo", "https://leonberner.github.io/jidoka/docs/forgejo/#set-it-up"],
+    ["Forgejo", "https://tsune.dev/docs/forgejo/#set-it-up"],
     ["Linear", "#/settings/integrations/linear"],
     ["MCP", "#/settings/tokens"],
-    ["OpenTelemetry", "https://leonberner.github.io/jidoka/docs/monitoring/#turn-on-job-traces"],
+    ["OpenTelemetry", "https://tsune.dev/docs/monitoring/#turn-on-job-traces"],
   ]);
 });
 

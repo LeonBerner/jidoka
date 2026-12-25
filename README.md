@@ -5,7 +5,7 @@ same steps on machines that you control: a laptop, a VM, Docker with optional gV
 Kubernetes. Everyone sees what each job does, and which jobs wait on a person. Jidoka is
 early-access, open-source software.
 
-See Jidoka and read the guides on [its site](https://leonberner.github.io/jidoka/).
+See Jidoka and read the guides on [its site](https://tsune.dev/).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screenshots/jobs-dark.png"><img src="site/src/assets/screenshots/jobs-light.png" alt="The list of jobs in the web app, with sample data. It has the groups Needs a person, Failed, On the line and Finished." width="640"></picture>
 

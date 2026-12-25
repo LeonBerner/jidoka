@@ -151,7 +151,7 @@ VM bootstrap complete.
 Next steps:
   1. Run `su - jidoka`, then edit ~/config.yaml and set github.handle
      and github.repositories. Set up a GitHub App and add github.app, as in
-     https://leonberner.github.io/jidoka/docs/github-app/.
+     https://tsune.dev/docs/github-app/.
   2. Run `su - jidoka-runner`, then edit ~/runner.yaml and name in credentials
      the variable each harness reads. Each step runs in a sandbox with a private
      home, where a Claude login saved in ~/.claude does not reach. Use

@@ -4,7 +4,7 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
 
 ## Owns
 
-- `astro.config.js`: the address of the site, its base path and its Content Security Policy.
+- `astro.config.js`: the address of the site and its Content Security Policy.
 - `src/layouts/` and `src/components/`: the header, the footer and the frame of every page.
 - `src/pages/` and `src/styles/`: the landing page and the 404 page. `page.css` has the styles that
   every page can use, and `landing.css` has those of the landing page. `scale.css` holds the sizes
@@ -45,10 +45,9 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   [rules for a static site](../docs/adr/0030-the-public-site-is-static-files.md#rules-for-a-static-site),
   and the build checks each of them. Do not weaken a check to make a page pass. Change the page, or
   write a new record first.
-- In `site/`, only `astro.config.js` names the address and the base path. If the address changes, search
-  the repository for the old one, because the web app, the runner and `README.md` name it too. A page
-  takes the base path from `import.meta.env.BASE_URL`, and `/` is at its end. An internal link ends
-  with `/` too.
+- In `site/`, only `astro.config.js` names the address. If the address changes, search the repository
+  for the old one, because the web app, the runner and `README.md` name it too. A page takes the base
+  path from `import.meta.env.BASE_URL`, which is `/`. An internal link ends with `/` too.
 - The site takes its values from `docs/design-system/tokens.css`. It shares nothing else with the
   web app. A value that only the site uses goes in `src/styles/scale.css`, by the
   [rules for the public site](../docs/public-site.md#look-of-the-site).
@@ -76,7 +75,7 @@ The public site of Jidoka: static files that Astro builds for GitHub Pages.
   It needs Chrome.
 - GitHub Pages serves `404.html` for any address under the base path. Each address on that page
   therefore starts with the base path, and the build fails on a relative one.
-- The site has no `robots.txt`. Crawlers read it only at the root of the host, which is not ours.
+- The site has no `robots.txt`, because a crawler can read every page.
 - The fonts come from the same Fontsource packages as the fonts of the web app.
 - The video loads nothing before the visitor starts it, apart from its poster picture. Keep
   `preload="none"`, and never add `autoplay`.

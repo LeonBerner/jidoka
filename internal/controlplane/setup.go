@@ -23,7 +23,7 @@ type githubApp interface {
 	Installed(ctx context.Context, repository string) error
 }
 
-const docs = "https://leonberner.github.io/jidoka/docs/"
+const docs = "https://tsune.dev/docs/"
 
 func hasGitHubToken() bool {
 	return strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""

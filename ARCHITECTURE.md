@@ -45,7 +45,7 @@ flowchart LR
   **Evals**, **Runners**, **Insights** and **Settings**.
 - **Public site.** `site/` holds a static site, apart from the binary and the web app
   ([ADR 0030](docs/adr/0030-the-public-site-is-static-files.md)). GitHub Pages serves it at
-  <https://leonberner.github.io/jidoka/>.
+  <https://tsune.dev/>.
 - **Live changes.** Edits to `config.yaml` or `factory/` apply live with `jidoka reload`.
 
 ## A job's life
