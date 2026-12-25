@@ -45,7 +45,7 @@ func (d durableDatabase) engine(t *testing.T) *engine.Engine {
 			"gated":          gatedPipeline("gated", 0),
 			"gated-briefly":  gatedPipeline("gated-briefly", 5*time.Second),
 			"retrying": retryingPipeline("retrying", factory.Retry{
-				RunnerLost: every(2, 100*time.Millisecond),
+				RunnerLost: every(1, 100*time.Millisecond),
 				RunFailed:  every(1, time.Second),
 			}),
 		}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
@@ -374,11 +374,11 @@ func TestADurableJobStopsWhenItsRunnerIsLostOnceTooOften(t *testing.T) {
 	d := db.durable(t, e)
 	lead(t, d)
 	job := startDurableJob(t, d, "retrying")
-	for range 3 {
+	for range 2 {
 		loseRunner(t, e, claim(t, e))
 	}
 	reaches(t, e, job.ID, jobs.Failed)
-	if message := lastMessage(t, e, job.ID); message != "Stopped after 3 attempts, because the runner was lost each time." {
+	if message := lastMessage(t, e, job.ID); message != "Stopped after 2 attempts, because the runner was lost each time." {
 		t.Fatalf("message = %q", message)
 	}
 	ends(t, d, job.ID)

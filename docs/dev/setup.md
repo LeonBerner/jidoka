@@ -117,6 +117,22 @@ a package that needs a database, `git` or a server.
 | `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL instead of SQLite. Its user must be able to create databases. |
 | `JIDOKA_TEST_ONLY_POSTGRES=1` | Skips the tests that open only SQLite |
 
+### Which level tests a behavior
+
+This table is about jobs. Test each case of a behavior at the level that owns it. A test at another level
+shows that the parts work together, so one good case is enough there.
+
+| Level | Owns |
+| --- | --- |
+| `internal/jobs`, `internal/runs` | The rules: each state, count, backoff and message that an event leads to |
+| `internal/jobs/store` | What a transaction writes and reads back, locks, leases, unique indexes, stale requests, events and outbox rows |
+| `internal/engine` | The event that a report or a deadline becomes, what a run request holds, and the workflow across a restart |
+| `internal/controlplane` | Status codes, limits of a request, access and the audit log |
+| `internal/e2e` | A few whole journeys with the real runner |
+
+Before you delete a test because another level has the case, break the code. A test at the level that
+owns the behavior must fail. A test of a lock, an access check, a crash or real time is not a duplicate.
+
 ### Tests that you run by hand
 
 | To check | Run |

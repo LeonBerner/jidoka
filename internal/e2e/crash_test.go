@@ -164,7 +164,7 @@ func (c *crashable) events(t *testing.T, jobID string) map[eventsv1.Type]int {
 
 func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 	output := t.TempDir()
-	c := startProcess(t, options{claude: claudeScript, factory: gatedFactory(output, "")})
+	c := startProcess(t, options{claude: claudeScript, factory: gatedFactory(output)})
 	c.output = output
 	c.github.SetChecks([]map[string]string{{"name": "test", "bucket": "pending", "link": "https://ci.example.test/1"}})
 	gated := c.startJob(t, "api:gated", "gated")

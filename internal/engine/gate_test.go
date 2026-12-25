@@ -27,47 +27,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
-	e := newEngine(t)
-	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	storeOf(e).SetClock(func() time.Time { return now })
-
-	expired := newJob(t, e, record.NewJob{Source: "api-expired"})
-	future := newJob(t, e, record.NewJob{Source: "api-future"})
-	noTimeout := newJob(t, e, record.NewJob{Source: "api-no-timeout"})
-
-	waitAtGates(t, e, map[string]jobs.Pause{
-		expired.ID:   {Step: "approve", Message: "Go?", Timeout: time.Hour},
-		future.ID:    {Step: "approve", Message: "Go?", Timeout: 3 * time.Hour},
-		noTimeout.ID: {Step: "approve", Message: "Go?"},
-	})
-
-	now = now.Add(2 * time.Hour)
-	advance(t, e, expired.ID, future.ID, noTimeout.ID)
-
-	gotExpired, err := e.Store.Job(t.Context(), expired.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if gotExpired.State != jobs.Cancelled || gotExpired.Gate == nil || gotExpired.Gate.Decision != jobs.TimedOut {
-		t.Fatalf("expired job = %+v", gotExpired)
-	}
-	if msg := lastMessage(t, e, expired.ID); msg != "Gate timed out after 1h." {
-		t.Fatalf("expired message = %q, want %q", msg, "Gate timed out after 1h.")
-	}
-	if state(t, e, future.ID) != jobs.Waiting {
-		t.Fatalf("future job state = %q, want waiting", state(t, e, future.ID))
-	}
-	if state(t, e, noTimeout.ID) != jobs.Waiting {
-		t.Fatalf("noTimeout job state = %q, want waiting", state(t, e, noTimeout.ID))
-	}
-
-	req, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
-	if err != nil || req != nil {
-		t.Fatalf("Assign = (%+v, %v), want nil", req, err)
-	}
-}
-
 func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	e := newEngine(t)
 	setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{

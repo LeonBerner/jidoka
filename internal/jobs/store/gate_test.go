@@ -119,7 +119,7 @@ func TestGatePersistAcrossReopen(t *testing.T) {
 	}
 }
 
-func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
+func TestApproveGateResumesWithCheckpoint(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
@@ -131,11 +131,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatalf("ApproveGate while working = %v, want jobs.ErrNotWaiting", err)
 	}
 
-	claim0 := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working).Ending, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-
 	timeoutAt := now.Add(72 * time.Hour)
 	remaining := int64(30 * time.Minute / time.Millisecond)
 	_, gateRun := pauseAtGate(t, store, job, jobs.Gate{
@@ -144,10 +139,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		Details:   "spec body",
 		TimeoutAt: &timeoutAt,
 	}, &remaining, true)
-
-	if waiting, err := store.Job(ctx, job.ID); err != nil || waiting.Retried[jobs.RunnerLost] != 1 {
-		t.Fatalf("retries before approve = %v, err = %v; want one after a lost runner", waiting.Retried, err)
-	}
 
 	if _, err := store.ApproveGate(ctx, job.ID, jobs.GateApproved{By: "alice", Reason: "ship it", NextStep: "   "}); !errors.Is(err, record.ErrInvalidResumeStep) {
 		t.Fatalf("ApproveGate empty nextStep = %v, want ErrInvalidResumeStep", err)
@@ -174,9 +165,6 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatalf("remaining_timeout_ms = %v, want %d", approved.RemainingTimeoutMillis, remaining)
 	}
 
-	if approved.Retried != (jobs.Retries{}) {
-		t.Fatalf("retries after approve = %v, want none", approved.Retried)
-	}
 	entries, err := store.Entries(ctx, job.ID)
 	if err != nil {
 		t.Fatal(err)

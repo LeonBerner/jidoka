@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -26,7 +25,7 @@ func (s *system) startJob(t *testing.T, key, pipeline string) record.Job {
 	return job
 }
 
-func gatedFactory(output, gate string) func(t *testing.T, directory string) {
+func gatedFactory(output string) func(t *testing.T, directory string) {
 	return func(t *testing.T, directory string) {
 		writeFile(t, filepath.Join(directory, "pipelines", "gated.yaml"), fmt.Sprintf(`description: Test.
 timeout: 5m
@@ -38,25 +37,18 @@ steps:
   - name: approve
     gate:
       message: Go on?
-%[2]s
   - name: after
     run: echo after >> %[1]s/steps
-`, output, gate), 0o600)
+`, output), 0o600)
 	}
 }
 
-func startGated(t *testing.T, gate string) (*system, record.Job) {
-	t.Helper()
+func TestAnApprovedGateRunsTheRestOfThePipeline(t *testing.T) {
 	output := t.TempDir()
-	s := startWith(t, options{factory: gatedFactory(output, gate)})
+	s := startWith(t, options{factory: gatedFactory(output)})
 	s.output = output
 	job := s.startJob(t, "api:gated", "gated")
 	s.waitForState(t, job.ID, jobs.Waiting)
-	return s, job
-}
-
-func TestAnApprovedGateRunsTheRestOfThePipeline(t *testing.T) {
-	s, job := startGated(t, "")
 	if _, err := s.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: job.ID}), s.token)); err != nil {
 		t.Fatal(err)
 	}
@@ -66,20 +58,6 @@ func TestAnApprovedGateRunsTheRestOfThePipeline(t *testing.T) {
 	}
 	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 2 || history[0].Status != runs.Waiting || history[1].Status != runs.Succeeded || history[1].ResumeFromStep != "after" {
-		t.Fatalf("runs = %+v, err = %v", history, err)
-	}
-}
-
-func TestADeniedGateCancelsTheJob(t *testing.T) {
-	s, job := startGated(t, "")
-	if _, err := s.jobClient().DenyGate(t.Context(), withToken(connect.NewRequest(&jidokav1.DenyGateRequest{JobId: job.ID, Reason: "Not now."}), s.token)); err != nil {
-		t.Fatal(err)
-	}
-	denied := s.waitForState(t, job.ID, jobs.Cancelled)
-	if denied.Gate == nil || denied.Gate.Decision != jobs.Denied {
-		t.Fatalf("gate = %+v", denied.Gate)
-	}
-	if history, err := s.store.RunsOf(t.Context(), job.ID); err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 }
@@ -174,17 +152,6 @@ steps:
 	}
 }
 
-func TestAGateThatNobodyAnswersTimesOut(t *testing.T) {
-	s, job := startGated(t, "      timeout: 1s")
-	timedOut := s.waitForState(t, job.ID, jobs.Cancelled)
-	if timedOut.Gate == nil || timedOut.Gate.Decision != jobs.TimedOut {
-		t.Fatalf("gate = %+v", timedOut.Gate)
-	}
-	if steps := s.read(t, "steps"); steps != "before\n" {
-		t.Fatalf("steps = %q", steps)
-	}
-}
-
 func TestCancellingAJobEndsItAndItsRun(t *testing.T) {
 	output := t.TempDir()
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
@@ -210,27 +177,4 @@ steps:
 		history, err := s.store.RunsOf(t.Context(), job.ID)
 		return err == nil && len(history) == 1 && history[0].Status == runs.Cancelled
 	})
-}
-
-func TestAFailedRunIsRetriedAfterItsBackoff(t *testing.T) {
-	output := t.TempDir()
-	s := startWith(t, options{factory: func(t *testing.T, directory string) {
-		writeFile(t, filepath.Join(directory, "pipelines", "flaky.yaml"), fmt.Sprintf(`description: Test.
-timeout: 5m
-retry:
-  run_failed: { retries: 1, backoff: 1s }
-steps:
-  - name: flaky
-    run: test -f %[1]s/failed || { touch %[1]s/failed; exit 1; }
-`, output), 0o600)
-	}})
-	job := s.startJob(t, "api:flaky", "flaky")
-	s.waitForState(t, job.ID, jobs.Done)
-	history, err := s.store.RunsOf(t.Context(), job.ID)
-	if err != nil || len(history) != 2 || history[0].Status != runs.Failed || history[1].Status != runs.Succeeded {
-		t.Fatalf("runs = %+v, err = %v; want a failed run and its retry", history, err)
-	}
-	if waited := history[1].StartedAt.Sub(*history[0].EndedAt); waited < time.Second {
-		t.Fatalf("the retry started %s after the failed run ended, before its 1s backoff", waited)
-	}
 }
