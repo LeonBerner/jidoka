@@ -19,6 +19,8 @@ covers:
   - internal/jobs/store/run.go#ClaimRuns
   - internal/jobs/store/run.go#claimOne
   - internal/jobs/store/run.go#claim
+  - internal/jobs/store/run.go#lockJobAndRun
+  - internal/jobs/store/run.go#lockJobOf
   - internal/jobs/store/run.go#RenewLease
   - internal/jobs/store/run.go#CompleteRun
   - internal/jobs/store/run.go#ExpireLease
@@ -30,14 +32,14 @@ covers:
   - internal/jobs/retry.go#retry
   - internal/jobs/retry.go#newTurn
   - internal/runs/runs.go#Decide
-  - internal/jobs/store/run_queue.go#Claim
-  - internal/jobs/store/run_queue.go#Renew
+  - internal/jobs/store/run_queue.go#claimQueuedRun
+  - internal/jobs/store/run_queue.go#renewRun
   - internal/jobs/store/run_queue.go#Expired
-  - internal/jobs/store/run_queue.go#Expire
-  - internal/jobs/store/run_queue.go#StopForJob
-  - internal/jobs/store/run_complete.go#LockRunning
-  - internal/jobs/store/run_complete.go#Finish
-  - internal/jobs/store/run_jobs.go#ActiveCount
+  - internal/jobs/store/run_queue.go#expireRun
+  - internal/jobs/store/run_queue.go#stopRuns
+  - internal/jobs/store/run_complete.go#lockRunning
+  - internal/jobs/store/run_complete.go#finishRun
+  - internal/jobs/store/run_jobs.go#countActiveRuns
   - internal/jobs/store/queries/runs_shared.sql
 sync_commit: b3e6d0bf0a08c6d3988f90d0c141cf5fd435d32c
 ---
@@ -101,7 +103,7 @@ takes a run only while the run is queued (`runs.Claim`'s `AND status = 'queued'`
 again.
 
 `OnlyTheHolderIsHeard` says that the control plane renews a lease or records a completion only for
-the runner that holds the run. `runnerProtocol.ownedRun` checks the runner, and `LockRunning`
+the runner that holds the run. `runnerProtocol.ownedRun` checks the runner, and `lockRunning`
 checks that the run is `running`. A runner's run can end as lost because the runner crashed, or
 because the network cut it off and it kept running. Either way, that runner gets cancel for its
 heartbeats and an error for its completion.
@@ -194,7 +196,7 @@ These never renew a lease or count a lost runner:
 
 - a refused run (`Engine.refuse` fails the job)
 - a queued run's queue timeout (`jobstore.TimeOutQueue`)
-- step output (`IngestEvents`, which `LockRunning` guards as it guards a completion)
+- step output (`IngestEvents`, which `lockRunning` guards as it guards a completion)
 - `RefreshToken`
 - a database error that makes a runner resend
 

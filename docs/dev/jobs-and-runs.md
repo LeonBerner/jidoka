@@ -50,6 +50,9 @@ Take locks in this order, or two transactions can wait for each other:
 2. The places of its project (`LockPlaces`), only in a claim.
 3. The run's row.
 
+A function that needs a lock is private to the store and takes its `transaction`, so no other package
+can call it. `lockJobAndRun` takes the first and the third lock for a change to a running run.
+
 These rules keep the order cheap:
 
 - A claim skips a job that another transaction holds (`SKIP LOCKED`), so the only lock that it waits

@@ -29,22 +29,20 @@ type Completion struct {
 	Holdout    *runnerv1.Holdout
 }
 
-// JobOf is for the caller to lock the job's row before the run's. ErrNotFound
-// means there is no such run.
-func (s *Store) JobOf(ctx context.Context, tx *sql.Tx, runID string) (string, error) {
-	jobID, err := s.bind(tx).GetRunJob(ctx, runID)
+func jobOfRun(ctx context.Context, tx transaction, runID string) (string, error) {
+	jobID, err := tx.GetRunJob(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}
 	return jobID, err
 }
 
-// LockRunning holds the run's row until the transaction ends. It returns
+// lockRunning holds the run's row until the transaction ends. It returns
 // ErrNotFound when there is no such run and ErrNotActive when the run is not
 // running. The caller holds the row of the run's job first, and so takes the
 // locks in one order everywhere.
-func (s *Store) LockRunning(ctx context.Context, tx *sql.Tx, runID string) (runs.Run, error) {
-	row, err := s.bind(tx).LockRun(ctx, runID)
+func lockRunning(ctx context.Context, tx transaction, runID string) (runs.Run, error) {
+	row, err := tx.LockRun(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return runs.Run{}, ErrNotFound
 	}
@@ -57,10 +55,10 @@ func (s *Store) LockRunning(ctx context.Context, tx *sql.Tx, runID string) (runs
 	return runs.Run{State: runs.Running, CancelRequested: row.CancelRequestedAt.Valid}, nil
 }
 
-// The caller of Finish holds the run from LockRunning, and decided the status
+// The caller of finishRun holds the run from lockRunning, and decided the status
 // the run ends in, which is c.Status. It returns ErrNotActive when the run
 // stopped running meanwhile.
-func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.Time) error {
+func finishRun(ctx context.Context, tx transaction, c Completion, now time.Time) error {
 	var report sql.NullString
 	if c.Report != nil {
 		body, err := json.Marshal(c.Report)
@@ -106,8 +104,7 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 		}
 		params.Holdout = sql.NullString{String: string(body), Valid: true}
 	}
-	queries := s.bind(tx)
-	finished, err := queries.FinishRun(ctx, params)
+	finished, err := tx.FinishRun(ctx, params)
 	if err != nil {
 		return err
 	}
@@ -115,7 +112,7 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 		return ErrNotActive
 	}
 	if len(c.Patch) > 0 {
-		if err = queries.InsertPatch(ctx, sqlitedb.InsertPatchParams{Run: c.RunID, Body: c.Patch}); err != nil {
+		if err = tx.InsertPatch(ctx, sqlitedb.InsertPatchParams{Run: c.RunID, Body: c.Patch}); err != nil {
 			return err
 		}
 	}
@@ -128,7 +125,7 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 			}
 			controlJSON = string(body)
 		}
-		if err = queries.InsertCheckpoint(ctx, sqlitedb.InsertCheckpointParams{
+		if err = tx.InsertCheckpoint(ctx, sqlitedb.InsertCheckpointParams{
 			Run:          c.RunID,
 			FailedStep:   checkpoint.FailedStep,
 			HeadSha:      checkpoint.HeadSHA,
@@ -154,7 +151,7 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 		if !stage.StartedAt.IsZero() {
 			startedAt = stamp(stage.StartedAt)
 		}
-		if err = queries.InsertStage(ctx, sqlitedb.InsertStageParams{
+		if err = tx.InsertStage(ctx, sqlitedb.InsertStageParams{
 			Run:            c.RunID,
 			Position:       int64(position),
 			Name:           stage.Name,

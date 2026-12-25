@@ -134,7 +134,7 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter, readable job
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		// The runs are read in the same snapshot as the jobs, so the
 		// totals, the page and the queued and running counts agree.
-		running, err := s.RunningJobIDsTx(ctx, tx.Tx)
+		running, err := runningJobIDs(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -192,7 +192,7 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, readable jo
 
 	var page JobPage
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
-		running, err := s.RunningJobIDsTx(ctx, tx.Tx)
+		running, err := runningJobIDs(ctx, tx)
 		if err != nil {
 			return err
 		}

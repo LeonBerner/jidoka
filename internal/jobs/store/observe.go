@@ -25,7 +25,7 @@ func (s *Store) runEnded(ctx context.Context, tx transaction, job Job, runID str
 	if observer == nil {
 		return nil
 	}
-	run, err := s.GetTx(ctx, tx.Tx, runID)
+	run, err := getRun(ctx, tx, runID)
 	if err != nil {
 		return err
 	}

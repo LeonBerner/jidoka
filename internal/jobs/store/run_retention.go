@@ -2,7 +2,6 @@ package jobstore
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -15,34 +14,33 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-type Aged struct {
+type agedRuns struct {
 	Age           time.Duration
 	ProtectedJobs []string
 }
 
-type Pruned struct {
+type prunedBlobs struct {
 	ActivityEvents int64
 	Patches        int64
 	Progress       int64
 }
 
-// No run resumes from the blobs that PruneBlobs deletes, so the caller need not
+// No run resumes from the blobs that pruneBlobs deletes, so the caller need not
 // hold the jobs' rows.
-func (s *Store) PruneBlobs(ctx context.Context, tx *sql.Tx, aged Aged) (Pruned, error) {
+func pruneBlobs(ctx context.Context, tx transaction, now time.Time, aged agedRuns) (prunedBlobs, error) {
 	protected := names(aged.ProtectedJobs)
-	queries := s.bind(tx)
 	queued, running := string(runs.Queued), string(runs.Running)
-	before := stamp(s.now().Add(-aged.Age))
+	before := stamp(now.Add(-aged.Age))
 
-	var pruned Pruned
+	var pruned prunedBlobs
 	var err error
-	if pruned.ActivityEvents, err = queries.PruneEvents(ctx, sqlitedb.PruneEventsParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
+	if pruned.ActivityEvents, err = tx.PruneEvents(ctx, sqlitedb.PruneEventsParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
 		return pruned, err
 	}
-	if pruned.Patches, err = queries.PrunePatches(ctx, sqlitedb.PrunePatchesParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
+	if pruned.Patches, err = tx.PrunePatches(ctx, sqlitedb.PrunePatchesParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
 		return pruned, err
 	}
-	pruned.Progress, err = queries.PruneProgress(ctx, sqlitedb.PruneProgressParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected})
+	pruned.Progress, err = tx.PruneProgress(ctx, sqlitedb.PruneProgressParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected})
 	return pruned, err
 }
 
@@ -52,28 +50,27 @@ const CompactedOutputBytes = 16 << 10
 // how much output was dropped, which is never longer.
 const markerRoom = 128
 
-// CompactOutput keeps the end of each step's output, since that is where the
+// compactOutput keeps the end of each step's output, since that is where the
 // step says how it ended. Compacting a run again changes nothing. The caller
 // calls again while took equals limit.
-func (s *Store) CompactOutput(ctx context.Context, tx *sql.Tx, aged Aged, limit int) (took int, changed int64, err error) {
+func compactOutput(ctx context.Context, tx transaction, now time.Time, aged agedRuns, limit int) (took int, changed int64, err error) {
 	protected := names(aged.ProtectedJobs)
-	queries := s.bind(tx)
-	ids, err := queries.ListRunsToCompact(ctx, sqlitedb.ListRunsToCompactParams{
-		Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(s.now().Add(-aged.Age)),
+	ids, err := tx.ListRunsToCompact(ctx, sqlitedb.ListRunsToCompactParams{
+		Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(now.Add(-aged.Age)),
 		ProtectedJobs: protected, PageLimit: int64(limit),
 	})
 	if err != nil {
 		return 0, 0, err
 	}
 	for _, id := range ids {
-		compacted, err := compactRun(ctx, queries, id, aged.Age)
+		compacted, err := compactRun(ctx, tx, id, aged.Age)
 		if err != nil {
 			return 0, 0, fmt.Errorf("compact the output of run %s: %w", id, err)
 		}
 		if compacted {
 			changed++
 		}
-		if err := queries.MarkOutputCompacted(ctx, id); err != nil {
+		if err := tx.MarkOutputCompacted(ctx, id); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -193,30 +190,30 @@ func daysText(age time.Duration) string {
 	return strconv.FormatInt(days, 10) + " days"
 }
 
-type ExpiredCheckpoint struct {
+type expiredCheckpoint struct {
 	RunID string
 	JobID string
 }
 
-// ExpiredCheckpoints is only where to look: the list is stale as soon as it is
+// expiredCheckpoints is only where to look: the list is stale as soon as it is
 // read. The job's owner checks each job under its row lock and passes the runs
-// that are still free to DeleteCheckpoints.
-func (s *Store) ExpiredCheckpoints(ctx context.Context, tx *sql.Tx, age time.Duration) ([]ExpiredCheckpoint, error) {
-	rows, err := s.bind(tx).ListExpiredCheckpoints(ctx, sqlitedb.ListExpiredCheckpointsParams{Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(s.now().Add(-age))})
+// that are still free to deleteCheckpoints.
+func expiredCheckpoints(ctx context.Context, tx transaction, now time.Time, age time.Duration) ([]expiredCheckpoint, error) {
+	rows, err := tx.ListExpiredCheckpoints(ctx, sqlitedb.ListExpiredCheckpointsParams{Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(now.Add(-age))})
 	if err != nil {
 		return nil, err
 	}
-	expired := make([]ExpiredCheckpoint, len(rows))
+	expired := make([]expiredCheckpoint, len(rows))
 	for i, row := range rows {
-		expired[i] = ExpiredCheckpoint{RunID: row.ID, JobID: row.JobID}
+		expired[i] = expiredCheckpoint{RunID: row.ID, JobID: row.JobID}
 	}
 	return expired, nil
 }
 
-// The caller of DeleteCheckpoints holds the row of the job of every run it
-// names, as LatestCheckpointTx requires. It also saw that no job will resume
+// The caller of deleteCheckpoints holds the row of the job of every run it
+// names, as resumableRun requires. It also saw that no job will resume
 // from them.
-func (s *Store) DeleteCheckpoints(ctx context.Context, tx *sql.Tx, runIDs []string) (int64, error) {
+func deleteCheckpoints(ctx context.Context, tx transaction, runIDs []string) (int64, error) {
 	list := names(runIDs)
-	return s.bind(tx).DeleteCheckpoints(ctx, list)
+	return tx.DeleteCheckpoints(ctx, list)
 }

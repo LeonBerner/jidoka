@@ -2,27 +2,24 @@ package jobstore
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-// ActiveCount counts a job's queued and running runs, inside the caller's
-// transaction tx. A job's active runs only grow while the caller holds the
-// job's row, so the count stays true until the transaction ends.
-func (s *Store) ActiveCount(ctx context.Context, tx *sql.Tx, jobID string) (int, error) {
-	active, err := s.bind(tx).CountActiveRuns(ctx, sqlitedb.CountActiveRunsParams{JobID: jobID, Queued: string(runs.Queued), Running: string(runs.Running)})
+// A job's active runs only grow while the caller holds the job's row, so the
+// count stays true until the transaction ends.
+func countActiveRuns(ctx context.Context, tx transaction, jobID string) (int, error) {
+	active, err := tx.CountActiveRuns(ctx, sqlitedb.CountActiveRunsParams{JobID: jobID, Queued: string(runs.Queued), Running: string(runs.Running)})
 	return int(active), err
 }
 
 func (s *Store) RunningJobIDs(ctx context.Context) (map[string]bool, error) {
-	ids, err := s.pool.ListRunningJobs(ctx, string(runs.Running))
-	return set(ids), err
+	return runningJobIDs(ctx, s.pool)
 }
 
-func (s *Store) RunningJobIDsTx(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
-	ids, err := s.bind(tx).ListRunningJobs(ctx, string(runs.Running))
+func runningJobIDs(ctx context.Context, q queries) (map[string]bool, error) {
+	ids, err := q.ListRunningJobs(ctx, string(runs.Running))
 	return set(ids), err
 }
 
@@ -34,17 +31,16 @@ func set(ids []string) map[string]bool {
 	return found
 }
 
-// The caller of DeleteForJob holds the job's row and checked that no run of it
+// The caller of deleteRuns holds the job's row and checked that no run of it
 // is active.
-func (s *Store) DeleteForJob(ctx context.Context, tx *sql.Tx, jobID string) error {
-	queries := s.bind(tx)
+func deleteRuns(ctx context.Context, tx transaction, jobID string) error {
 	for _, remove := range []func(context.Context, string) error{
-		queries.DeleteJobRunEvents,
-		queries.DeleteJobProgress,
-		queries.DeleteJobStages,
-		queries.DeleteJobPatches,
-		queries.DeleteJobCheckpoints,
-		queries.DeleteJobRuns,
+		tx.DeleteJobRunEvents,
+		tx.DeleteJobProgress,
+		tx.DeleteJobStages,
+		tx.DeleteJobPatches,
+		tx.DeleteJobCheckpoints,
+		tx.DeleteJobRuns,
 	} {
 		if err := remove(ctx, jobID); err != nil {
 			return err

@@ -355,8 +355,8 @@ func loadJob(ctx context.Context, q queries, id string) (Job, error) {
 }
 
 // On PostgreSQL, loadJobForUpdate locks the job until the transaction ends.
-func loadJobForUpdate(ctx context.Context, q queries, id string) (Job, error) {
-	return toJob(q.LockJob(ctx, id))
+func loadJobForUpdate(ctx context.Context, tx transaction, id string) (Job, error) {
+	return toJob(tx.LockJob(ctx, id))
 }
 
 func (s *Store) Job(ctx context.Context, id string) (Job, error) {

@@ -15,10 +15,11 @@ type Snapshot interface {
 // A prune must not delete the snapshots that SnapshotsInUse lists while those
 // runs and jobs exist.
 func (s *Store) SnapshotsInUse(ctx context.Context, tx *sql.Tx) ([]string, error) {
-	used, err := s.ActiveSnapshots(ctx, tx)
+	q := s.bind(tx)
+	used, err := activeSnapshots(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	kept, err := s.bind(tx).ListKeptSnapshots(ctx)
+	kept, err := q.ListKeptSnapshots(ctx)
 	return append(used, kept...), err
 }

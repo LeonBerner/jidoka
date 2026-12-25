@@ -1,7 +1,6 @@
 package jobstore
 
 import (
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -33,22 +32,22 @@ func open(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) tx(work func(*sql.Tx) error) {
+func (f *fixture) tx(work func(transaction) error) {
 	f.t.Helper()
 	if err := f.inTx(work); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
-func (f *fixture) inTx(work func(*sql.Tx) error) error {
-	return f.db.InTx(f.t.Context(), work)
+func (f *fixture) inTx(work func(transaction) error) error {
+	return f.store.inTx(f.t.Context(), work)
 }
 
 func (f *fixture) enqueue(job, harness string) Run {
 	f.t.Helper()
 	var run Run
-	f.tx(func(tx *sql.Tx) (err error) {
-		run, err = f.store.Enqueue(f.t.Context(), tx, NewRun{JobID: job, Harness: harness}, f.now)
+	f.tx(func(tx transaction) (err error) {
+		run, err = enqueueRun(f.t.Context(), tx, newRun{JobID: job, Harness: harness}, f.now)
 		return err
 	})
 	return run
@@ -56,18 +55,18 @@ func (f *fixture) enqueue(job, harness string) Run {
 
 func (f *fixture) claim(runID, runner string) {
 	f.t.Helper()
-	f.tx(func(tx *sql.Tx) error {
-		return f.store.Claim(f.t.Context(), tx, runID, runner, f.now.Add(10*time.Minute), f.now)
+	f.tx(func(tx transaction) error {
+		return claimQueuedRun(f.t.Context(), tx, runID, runner, f.now.Add(10*time.Minute), f.now)
 	})
 }
 
 func (f *fixture) finish(c Completion) error {
 	f.t.Helper()
-	return f.inTx(func(tx *sql.Tx) error {
-		if _, err := f.store.LockRunning(f.t.Context(), tx, c.RunID); err != nil {
+	return f.inTx(func(tx transaction) error {
+		if _, err := lockRunning(f.t.Context(), tx, c.RunID); err != nil {
 			return err
 		}
-		return f.store.Finish(f.t.Context(), tx, c, f.now)
+		return finishRun(f.t.Context(), tx, c, f.now)
 	})
 }
 
@@ -101,8 +100,8 @@ func TestAClaimTakesAQueuedRunOnce(t *testing.T) {
 		t.Fatalf("claimed run = %+v, err = %v", claimed, err)
 	}
 
-	err = f.inTx(func(tx *sql.Tx) error {
-		return f.store.Claim(t.Context(), tx, run.ID, "runner-2", f.now, f.now)
+	err = f.inTx(func(tx transaction) error {
+		return claimQueuedRun(t.Context(), tx, run.ID, "runner-2", f.now, f.now)
 	})
 	if !errors.Is(err, ErrContended) {
 		t.Fatalf("second claim = %v, want ErrContended", err)
@@ -237,12 +236,12 @@ func TestARunThatSavedNothingHasNoPatchOrCheckpoint(t *testing.T) {
 	}
 }
 
-func TestLockRunningRefusesARunThatIsNotRunning(t *testing.T) {
+func TestARunThatIsNotRunningCannotBeLocked(t *testing.T) {
 	f := open(t)
 	queued := f.enqueue("job-1", "claude")
 	lock := func(id string) error {
-		return f.inTx(func(tx *sql.Tx) error {
-			_, err := f.store.LockRunning(t.Context(), tx, id)
+		return f.inTx(func(tx transaction) error {
+			_, err := lockRunning(t.Context(), tx, id)
 			return err
 		})
 	}
@@ -261,11 +260,11 @@ func TestLockRunningRefusesARunThatIsNotRunning(t *testing.T) {
 func TestJobOfNamesTheJobOfARun(t *testing.T) {
 	f := open(t)
 	run := f.enqueue("job-7", "claude")
-	f.tx(func(tx *sql.Tx) error {
-		if job, err := f.store.JobOf(t.Context(), tx, run.ID); err != nil || job != "job-7" {
+	f.tx(func(tx transaction) error {
+		if job, err := jobOfRun(t.Context(), tx, run.ID); err != nil || job != "job-7" {
 			t.Fatalf("job = %q, err = %v", job, err)
 		}
-		if _, err := f.store.JobOf(t.Context(), tx, "run_missing"); !errors.Is(err, ErrNotFound) {
+		if _, err := jobOfRun(t.Context(), tx, "run_missing"); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("missing run = %v, want ErrNotFound", err)
 		}
 		return nil
@@ -408,16 +407,16 @@ func TestStartedStepsAndTheStepAtASequence(t *testing.T) {
 func TestLeasesRenewAndExpire(t *testing.T) {
 	f := open(t)
 	runID := f.running("job-1", "runner-1")
-	f.tx(func(tx *sql.Tx) error {
-		return f.store.Renew(t.Context(), tx, runID, f.now.Add(30*time.Minute))
+	f.tx(func(tx transaction) error {
+		return renewRun(t.Context(), tx, runID, f.now.Add(30*time.Minute))
 	})
 	f.now = f.now.Add(20 * time.Minute)
 	if expired, err := f.store.Expired(t.Context()); err != nil || len(expired) != 0 {
 		t.Fatalf("before the lease passes: expired = %v, err = %v", expired, err)
 	}
 	expire := func() error {
-		return f.inTx(func(tx *sql.Tx) error {
-			return f.store.Expire(t.Context(), tx, runID, runs.Next(runs.Running, runs.LeaseLost{}), f.now)
+		return f.inTx(func(tx transaction) error {
+			return expireRun(t.Context(), tx, runID, runs.Next(runs.Running, runs.LeaseLost{}), f.now)
 		})
 	}
 	if err := expire(); !errors.Is(err, ErrNotActive) {
@@ -438,13 +437,13 @@ func TestLeasesRenewAndExpire(t *testing.T) {
 	}
 }
 
-func TestStopForJobCancelsQueuedRunsAndAsksARunningOneToStop(t *testing.T) {
+func TestStoppingAJobCancelsQueuedRunsAndAsksARunningOneToStop(t *testing.T) {
 	f := open(t)
 	running := f.running("job-1", "runner-1")
 	other := f.enqueue("job-2", "claude")
 	// A second active agent run for one job is refused, so the queued run
 	// belongs to another job.
-	f.tx(func(tx *sql.Tx) error { return f.store.StopForJob(t.Context(), tx, "job-1", f.now) })
+	f.tx(func(tx transaction) error { return stopRuns(t.Context(), tx, "job-1", f.now) })
 	if run, _ := f.store.Get(t.Context(), running); run.Status != runs.Running || !run.CancelRequested {
 		t.Fatalf("running run = %+v, want running and cancel requested", run)
 	}
@@ -452,7 +451,7 @@ func TestStopForJobCancelsQueuedRunsAndAsksARunningOneToStop(t *testing.T) {
 		t.Fatalf("run of another job = %+v, want untouched", run)
 	}
 
-	f.tx(func(tx *sql.Tx) error { return f.store.StopForJob(t.Context(), tx, "job-2", f.now) })
+	f.tx(func(tx transaction) error { return stopRuns(t.Context(), tx, "job-2", f.now) })
 	if run, _ := f.store.Get(t.Context(), other.ID); run.Status != runs.Cancelled || run.EndedAt == nil {
 		t.Fatalf("queued run = %+v, want cancelled", run)
 	}
@@ -461,8 +460,8 @@ func TestStopForJobCancelsQueuedRunsAndAsksARunningOneToStop(t *testing.T) {
 func TestOnlyOneAgentRunOfAJobIsActive(t *testing.T) {
 	f := open(t)
 	f.enqueue("job-1", "claude")
-	err := f.inTx(func(tx *sql.Tx) error {
-		_, err := f.store.Enqueue(t.Context(), tx, NewRun{JobID: "job-1", Harness: "claude"}, f.now)
+	err := f.inTx(func(tx transaction) error {
+		_, err := enqueueRun(t.Context(), tx, newRun{JobID: "job-1", Harness: "claude"}, f.now)
 		return err
 	})
 	if !database.IsUniqueViolation(err) {
@@ -479,13 +478,13 @@ func TestWhichJobsHaveActiveRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	f.tx(func(tx *sql.Tx) error {
+	f.tx(func(tx transaction) error {
 		for job, want := range map[string]int{"job-1": 1, "job-2": 1, "job-3": 0, "job-4": 0} {
-			if got, err := f.store.ActiveCount(ctx, tx, job); err != nil || got != want {
+			if got, err := countActiveRuns(ctx, tx, job); err != nil || got != want {
 				t.Fatalf("active runs of %s = %d, err = %v, want %d", job, got, err, want)
 			}
 		}
-		running, err := f.store.RunningJobIDsTx(ctx, tx)
+		running, err := runningJobIDs(ctx, tx)
 		if err != nil || len(running) != 1 || !running["job-1"] {
 			t.Fatalf("jobs with a running run = %v, err = %v", running, err)
 		}
@@ -499,16 +498,16 @@ func TestWhichJobsHaveActiveRuns(t *testing.T) {
 func TestLatestCheckpointIsTheLatestRunsAndOnlyAfterAFailure(t *testing.T) {
 	f := open(t)
 	ctx := t.Context()
-	look := func() (Resumable, bool) {
+	look := func() (resumable, bool) {
 		t.Helper()
 		found, ok, err := latestCheckpoint(ctx, f.store.pool, "job-1")
 		if err != nil {
 			t.Fatal(err)
 		}
-		var inTx Resumable
+		var inTx resumable
 		var okInTx bool
-		f.tx(func(tx *sql.Tx) (err error) {
-			inTx, okInTx, err = f.store.LatestCheckpointTx(ctx, tx, "job-1")
+		f.tx(func(tx transaction) (err error) {
+			inTx, okInTx, err = latestCheckpoint(ctx, tx, "job-1")
 			return err
 		})
 		if okInTx != ok || inTx.RunID != found.RunID {
@@ -560,11 +559,11 @@ func TestDropCheckpointsKeepsTheOneNamed(t *testing.T) {
 		_, err := f.store.Checkpoint(t.Context(), id)
 		return err == nil
 	}
-	f.tx(func(tx *sql.Tx) error { return f.store.DropCheckpoints(t.Context(), tx, "job-1", ids[2]) })
+	f.tx(func(tx transaction) error { return dropCheckpoints(t.Context(), tx, "job-1", ids[2]) })
 	if has(ids[0]) || has(ids[1]) || !has(ids[2]) || !has(other) {
 		t.Fatalf("after keeping %s: %v %v %v, other job %v", ids[2], has(ids[0]), has(ids[1]), has(ids[2]), has(other))
 	}
-	f.tx(func(tx *sql.Tx) error { return f.store.DropCheckpoints(t.Context(), tx, "job-1", "") })
+	f.tx(func(tx transaction) error { return dropCheckpoints(t.Context(), tx, "job-1", "") })
 	if has(ids[2]) || !has(other) {
 		t.Fatalf("after dropping all: the last is %v, the other job's is %v", has(ids[2]), has(other))
 	}
@@ -584,7 +583,7 @@ func TestDeleteForJobRemovesItsRunsAndWhatTheySaved(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	f.tx(func(tx *sql.Tx) error { return f.store.DeleteForJob(t.Context(), tx, "job-1") })
+	f.tx(func(tx transaction) error { return deleteRuns(t.Context(), tx, "job-1") })
 	for table, column := range map[string]string{"runs": "id", "run_activity_events": "run", "run_progress": "run", "run_stages": "run", "run_patches": "run", "run_checkpoints": "run"} {
 		var n int
 		if err := databasetest.SQL(f.db).QueryRowContext(t.Context(), `SELECT COUNT(*) FROM `+table+` WHERE `+column+`=?`, doomed).Scan(&n); err != nil || n != 0 {
@@ -628,14 +627,14 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 	}
 
 	age := 30 * 24 * time.Hour
-	var pruned Pruned
+	var pruned prunedBlobs
 	var checkpoints int64
-	f.tx(func(tx *sql.Tx) (err error) {
-		pruned, err = f.store.PruneBlobs(ctx, tx, Aged{Age: age, ProtectedJobs: []string{"protected"}})
+	f.tx(func(tx transaction) (err error) {
+		pruned, err = pruneBlobs(ctx, tx, f.now, agedRuns{Age: age, ProtectedJobs: []string{"protected"}})
 		if err != nil {
 			return err
 		}
-		expired, err := f.store.ExpiredCheckpoints(ctx, tx, age)
+		expired, err := expiredCheckpoints(ctx, tx, f.now, age)
 		if err != nil {
 			return err
 		}
@@ -645,10 +644,10 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 				free = append(free, c.RunID)
 			}
 		}
-		checkpoints, err = f.store.DeleteCheckpoints(ctx, tx, free)
+		checkpoints, err = deleteCheckpoints(ctx, tx, free)
 		return err
 	})
-	if pruned != (Pruned{ActivityEvents: 2, Patches: 2, Progress: 2}) || checkpoints != 1 {
+	if pruned != (prunedBlobs{ActivityEvents: 2, Patches: 2, Progress: 2}) || checkpoints != 1 {
 		t.Fatalf("pruned = %+v and %d checkpoints", pruned, checkpoints)
 	}
 	count := func(table, id string) int {
@@ -704,9 +703,9 @@ func TestTheQueueAndTheRunsARunnerHolds(t *testing.T) {
 	if err != nil || len(running) != 1 || running[0].Runner != "runner-1" || running[0].JobID != "job-1" || running[0].Kind != KindAgent || running[0].StartedAt.IsZero() {
 		t.Fatalf("running = %+v, err = %v", running, err)
 	}
-	f.tx(func(tx *sql.Tx) error {
+	f.tx(func(tx transaction) error {
 		for runner, want := range map[string]int{"runner-1": 1, "runner-2": 0} {
-			if got, err := f.store.RunningOn(ctx, tx, runner); err != nil || got != want {
+			if got, err := f.store.RunningOn(ctx, tx.Tx, runner); err != nil || got != want {
 				t.Fatalf("runs held by %s = %d, err = %v, want %d", runner, got, err, want)
 			}
 		}
@@ -714,13 +713,13 @@ func TestTheQueueAndTheRunsARunnerHolds(t *testing.T) {
 	})
 }
 
-func TestActiveSnapshotsAreThoseOfQueuedAndRunningRuns(t *testing.T) {
+func TestTheSnapshotsInUseAreThoseOfQueuedAndRunningRuns(t *testing.T) {
 	f := open(t)
 	queue := func(job, hash string) string {
 		t.Helper()
 		var id string
-		f.tx(func(tx *sql.Tx) error {
-			run, err := f.store.Enqueue(t.Context(), tx, NewRun{JobID: job, Harness: "claude", FactorySnapshot: hash}, f.now)
+		f.tx(func(tx transaction) error {
+			run, err := enqueueRun(t.Context(), tx, newRun{JobID: job, Harness: "claude", FactorySnapshot: hash}, f.now)
 			id = run.ID
 			return err
 		})
@@ -736,8 +735,8 @@ func TestActiveSnapshotsAreThoseOfQueuedAndRunningRuns(t *testing.T) {
 	}
 	queue("job-4", "")
 
-	f.tx(func(tx *sql.Tx) error {
-		hashes, err := f.store.ActiveSnapshots(t.Context(), tx)
+	f.tx(func(tx transaction) error {
+		hashes, err := activeSnapshots(t.Context(), tx)
 		if err != nil || len(hashes) != 2 {
 			t.Fatalf("hashes = %v, err = %v", hashes, err)
 		}

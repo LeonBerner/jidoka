@@ -64,7 +64,7 @@ type Home struct {
 
 // Every query that lists runs returns the same columns, so each of its row
 // types converts to GetRunRow.
-func newRun(row sqlitedb.GetRunRow) (Run, error) {
+func toRun(row sqlitedb.GetRunRow) (Run, error) {
 	run := Run{
 		ID:              row.ID,
 		JobID:           row.JobID,
@@ -116,14 +116,10 @@ func getRun(ctx context.Context, q queries, id string) (Run, error) {
 	if err != nil {
 		return Run{}, err
 	}
-	return newRun(row)
+	return toRun(row)
 }
 
 func (s *Store) Get(ctx context.Context, id string) (Run, error) { return getRun(ctx, s.pool, id) }
-
-func (s *Store) GetTx(ctx context.Context, tx *sql.Tx, id string) (Run, error) {
-	return getRun(ctx, s.bind(tx), id)
-}
 
 func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	rows, err := s.pool.ListJobRuns(ctx, jobID)
@@ -132,7 +128,7 @@ func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	}
 	found := make([]Run, 0, len(rows))
 	for _, row := range rows {
-		run, err := newRun(sqlitedb.GetRunRow(row))
+		run, err := toRun(sqlitedb.GetRunRow(row))
 		if err != nil {
 			return nil, err
 		}

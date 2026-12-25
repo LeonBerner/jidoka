@@ -1,4 +1,4 @@
-Breaks: jobstore.Claim updates the run without ClaimRun's AND status = 'queued', so a runner whose page of queued runs is stale takes a run another runner already holds.
+Breaks: jobstore.claimQueuedRun updates the run without ClaimRun's AND status = 'queued', so a runner whose page of queued runs is stale takes a run another runner already holds.
 Expect: Invariant OneRunnerPerRun is violated
 
 diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla

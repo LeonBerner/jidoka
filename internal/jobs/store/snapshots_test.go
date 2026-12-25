@@ -129,7 +129,7 @@ func TestSnapshotsInUseAreTheOnesQueuedAndRunningRunsHold(t *testing.T) {
 
 	var inUse []string
 	err := store.inTx(t.Context(), func(tx transaction) (err error) {
-		inUse, err = store.ActiveSnapshots(t.Context(), tx.Tx)
+		inUse, err = activeSnapshots(t.Context(), tx)
 		return err
 	})
 	slices.Sort(inUse)

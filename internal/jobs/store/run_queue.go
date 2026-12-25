@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-type NewRun struct {
+type newRun struct {
 	JobID           string
 	Harness         string
 	ResumeFromStep  string
@@ -25,10 +25,10 @@ type NewRun struct {
 	QueueTimeout time.Duration
 }
 
-// The caller of Enqueue holds the row of the job in the same transaction. It
+// The caller of enqueueRun holds the row of the job in the same transaction. It
 // also checked that the job may take a run, so a job that was cancelled a
 // moment ago gets none.
-func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Time) (Run, error) {
+func enqueueRun(ctx context.Context, tx transaction, run newRun, now time.Time) (Run, error) {
 	id, err := database.RandomHex(12)
 	if err != nil {
 		return Run{}, err
@@ -38,8 +38,7 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 	if run.QueueTimeout > 0 {
 		timeoutAt = stamp(now.Add(run.QueueTimeout))
 	}
-	queries := s.bind(tx)
-	if err = queries.InsertRun(ctx, sqlitedb.InsertRunParams{
+	if err = tx.InsertRun(ctx, sqlitedb.InsertRunParams{
 		ID:              id,
 		JobID:           run.JobID,
 		Kind:            KindAgent,
@@ -54,7 +53,7 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 	}); err != nil {
 		return Run{}, err
 	}
-	return getRun(ctx, queries, id)
+	return getRun(ctx, tx, id)
 }
 
 func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset int) ([]Run, error) {
@@ -70,7 +69,7 @@ func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset in
 	}
 	found := make([]Run, 0, len(rows))
 	for _, row := range rows {
-		run, err := newRun(sqlitedb.GetRunRow(row))
+		run, err := toRun(sqlitedb.GetRunRow(row))
 		if err != nil {
 			return nil, err
 		}
@@ -79,11 +78,11 @@ func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset in
 	return found, nil
 }
 
-// The caller of Claim holds the row of the run's job in the same transaction.
+// The caller of claimQueuedRun holds the row of the run's job in the same transaction.
 // So a cancel that ended the run's job commits before it or after it. It
 // returns ErrContended when the run is no longer queued.
-func (s *Store) Claim(ctx context.Context, tx *sql.Tx, runID, runner string, leaseUntil, now time.Time) error {
-	claimed, err := s.bind(tx).ClaimRun(ctx, sqlitedb.ClaimRunParams{
+func claimQueuedRun(ctx context.Context, tx transaction, runID, runner string, leaseUntil, now time.Time) error {
+	claimed, err := tx.ClaimRun(ctx, sqlitedb.ClaimRunParams{
 		Status:         string(runs.Next(runs.Queued, runs.Claimed{})),
 		Runner:         runner,
 		LeaseExpiresAt: stamp(leaseUntil),
@@ -108,16 +107,16 @@ func (s *Store) QueuedFor(ctx context.Context, jobID string) (Run, bool, error) 
 	if err != nil {
 		return Run{}, false, err
 	}
-	run, err := newRun(sqlitedb.GetRunRow(row))
+	run, err := toRun(sqlitedb.GetRunRow(row))
 	return run, err == nil, err
 }
 
-// The caller of TimeOut holds the row of the run's job, as a claim does. So
+// The caller of timeOutRun holds the row of the run's job, as a claim does. So
 // when a claim and a timeout of the same run both commit, the one that commits
 // second finds the run gone from the queue. It returns ErrNotQueued when the
 // run is no longer queued, or its queue timeout did not end yet.
-func (s *Store) TimeOut(ctx context.Context, tx *sql.Tx, runID string, now time.Time) error {
-	ended, err := s.bind(tx).TimeOutQueuedRun(ctx, sqlitedb.TimeOutQueuedRunParams{
+func timeOutRun(ctx context.Context, tx transaction, runID string, now time.Time) error {
+	ended, err := tx.TimeOutQueuedRun(ctx, sqlitedb.TimeOutQueuedRunParams{
 		Status:     string(runs.Next(runs.Queued, runs.QueueTimedOut{})),
 		EndedAt:    stamp(now),
 		ID:         runID,
@@ -133,9 +132,9 @@ func (s *Store) TimeOut(ctx context.Context, tx *sql.Tx, runID string, now time.
 	return nil
 }
 
-// The caller of Renew holds the run, from LockRunning.
-func (s *Store) Renew(ctx context.Context, tx *sql.Tx, runID string, leaseUntil time.Time) error {
-	return s.bind(tx).RenewLease(ctx, sqlitedb.RenewLeaseParams{LeaseExpiresAt: stamp(leaseUntil), ID: runID})
+// The caller of renewRun holds the run, from lockRunning.
+func renewRun(ctx context.Context, tx transaction, runID string, leaseUntil time.Time) error {
+	return tx.RenewLease(ctx, sqlitedb.RenewLeaseParams{LeaseExpiresAt: stamp(leaseUntil), ID: runID})
 }
 
 func (s *Store) Expired(ctx context.Context) ([]Run, error) {
@@ -145,7 +144,7 @@ func (s *Store) Expired(ctx context.Context) ([]Run, error) {
 	}
 	expired := make([]Run, 0, len(rows))
 	for _, row := range rows {
-		run, err := newRun(sqlitedb.GetRunRow(row))
+		run, err := toRun(sqlitedb.GetRunRow(row))
 		if err != nil {
 			return nil, err
 		}
@@ -154,11 +153,11 @@ func (s *Store) Expired(ctx context.Context) ([]Run, error) {
 	return expired, nil
 }
 
-// The caller of Expire holds the run from LockRunning, and decided the status,
+// The caller of expireRun holds the run from lockRunning, and decided the status,
 // which runs.Decide gives a lost lease. It returns ErrNotActive when the run's
 // runner renewed the lease meanwhile.
-func (s *Store) Expire(ctx context.Context, tx *sql.Tx, runID string, status runs.State, now time.Time) error {
-	expired, err := s.bind(tx).ExpireRun(ctx, sqlitedb.ExpireRunParams{
+func expireRun(ctx context.Context, tx transaction, runID string, status runs.State, now time.Time) error {
+	expired, err := tx.ExpireRun(ctx, sqlitedb.ExpireRunParams{
 		Status:     string(status),
 		EndedAt:    stamp(now),
 		ID:         runID,
@@ -174,11 +173,10 @@ func (s *Store) Expire(ctx context.Context, tx *sql.Tx, runID string, status run
 	return nil
 }
 
-// The caller of StopForJob holds the job's row, so no run of the job becomes
+// The caller of stopRuns holds the job's row, so no run of the job becomes
 // active until the transaction ends.
-func (s *Store) StopForJob(ctx context.Context, tx *sql.Tx, jobID string, now time.Time) error {
-	queries := s.bind(tx)
-	if err := queries.CancelQueuedRuns(ctx, sqlitedb.CancelQueuedRunsParams{
+func stopRuns(ctx context.Context, tx transaction, jobID string, now time.Time) error {
+	if err := tx.CancelQueuedRuns(ctx, sqlitedb.CancelQueuedRunsParams{
 		Status:     string(runs.Next(runs.Queued, runs.Cancel{})),
 		EndedAt:    stamp(now),
 		JobID:      jobID,
@@ -186,7 +184,7 @@ func (s *Store) StopForJob(ctx context.Context, tx *sql.Tx, jobID string, now ti
 	}); err != nil {
 		return err
 	}
-	return queries.RequestRunStop(ctx, sqlitedb.RequestRunStopParams{
+	return tx.RequestRunStop(ctx, sqlitedb.RequestRunStopParams{
 		CancelRequestedAt: stamp(now),
 		JobID:             jobID,
 		Status:            string(runs.Running),
@@ -257,8 +255,8 @@ func (s *Store) RunningOn(ctx context.Context, tx *sql.Tx, runner string) (int, 
 	return int(running), err
 }
 
-func (s *Store) ActiveSnapshots(ctx context.Context, tx *sql.Tx) ([]string, error) {
-	return s.bind(tx).ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
+func activeSnapshots(ctx context.Context, q queries) ([]string, error) {
+	return q.ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
 }
 
 func (s *Store) SetHome(ctx context.Context, runID string, home Home) error {

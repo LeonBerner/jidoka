@@ -54,13 +54,13 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 		case jobs.Prompt:
 			err = insertEntry(ctx, tx, job.ID, EntryCI, authorJidoka, effect.Body, "", now)
 		case jobs.StopRuns:
-			err = s.StopForJob(ctx, tx.Tx, job.ID, now)
+			err = stopRuns(ctx, tx, job.ID, now)
 		case jobs.DropCheckpoints:
 			keep := ""
 			if effect.KeepRun {
 				keep = with.run
 			}
-			err = s.DropCheckpoints(ctx, tx.Tx, job.ID, keep)
+			err = dropCheckpoints(ctx, tx, job.ID, keep)
 		case jobs.FailRun:
 			// CompleteRun records the run as failed before it records the job.
 		case jobs.StartLinked:
