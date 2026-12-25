@@ -42,12 +42,14 @@ export function runAutomationRequest(name: string, current: RunForm, saved: Auto
   if (pipeline && pipeline !== (saved?.pipeline ?? "").trim()) request.pipeline = pipeline;
   const harness = current.harness.trim();
   if (harness !== (saved?.harness ?? "").trim()) request.harness = harness;
+  // Another harness clears the saved options, so the run sends each one that the form shows.
+  const sends = (value: string, before = "") => value !== before.trim() || (request.harness !== undefined && value !== "");
   const model = current.model.trim();
-  if (model !== (saved?.model ?? "").trim()) request.model = model;
+  if (sends(model, saved?.model)) request.model = model;
   const effort = current.effort.trim();
-  if (effort !== (saved?.effort ?? "").trim()) request.effort = effort;
+  if (sends(effort, saved?.effort)) request.effort = effort;
   const advisor = current.advisor.trim();
-  if (advisor !== (saved?.advisor ?? "").trim()) request.advisor = advisor;
+  if (sends(advisor, saved?.advisor)) request.advisor = advisor;
   if (declared.length > 0) {
     const next = normalizeInputs(current.inputs, declared);
     if (request.pipeline !== undefined || !inputsEqual(next, normalizeInputs(saved?.inputs, declared))) request.inputs = { values: next };
