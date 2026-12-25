@@ -62,7 +62,7 @@ func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runner
 		return nil, err
 	}
 	now := e.now().UTC()
-	spent, err := e.Runs.SpendSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	spent, err := e.Store.SpendSince(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		return nil, err
 	}

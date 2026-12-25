@@ -65,13 +65,13 @@ func StoresOn(db *database.DB, workflows string) controlplane.Stores {
 	jobs := jobstore.New(db)
 	runners := fleet.New(db, jobs)
 	return controlplane.Stores{
-		Workflows: workflows, Jobs: jobs, Runs: jobs, Leases: database.NewLeases(db), Identity: identity.New(db, runners),
+		Workflows: workflows, Jobs: jobs, Leases: database.NewLeases(db), Identity: identity.New(db, runners),
 		Fleet: runners, Factory: factory.NewStore(db, jobs), Database: db,
 	}
 }
 
 func setClock(stores controlplane.Stores, now func() time.Time) {
-	for _, store := range []interface{ SetClock(func() time.Time) }{stores.Jobs, stores.Runs, stores.Leases, stores.Identity, stores.Fleet, stores.Factory} {
+	for _, store := range []interface{ SetClock(func() time.Time) }{stores.Jobs, stores.Leases, stores.Identity, stores.Fleet, stores.Factory} {
 		store.SetClock(now)
 	}
 }

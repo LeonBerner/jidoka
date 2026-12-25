@@ -57,7 +57,6 @@ type Server struct {
 	current      *current
 	states       stateMaker
 	store        *jobstore.Store
-	runs         *jobstore.Store
 	insights     *insights.Insights
 	leases       *database.Leases
 	identity     *identity.Store
@@ -159,7 +158,6 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 type Stores struct {
 	Workflows string
 	Jobs      *jobstore.Store
-	Runs      *jobstore.Store
 	Leases    *database.Leases
 	Changes   *database.Channel
 	Identity  *identity.Store
@@ -203,7 +201,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	audit := apicall.NewAuditLog(log, from.text)
 	checker := newAccess(stores.Identity, now, audit, log)
 	checker.Now = outside.now
-	intake := &sources.Intake{Live: now, Store: store, Runs: stores.Runs, FactoryStore: stores.Factory, Access: engine.JobAccess{Jobs: store, Access: checker}}
+	intake := &sources.Intake{Live: now, Store: store, FactoryStore: stores.Factory, Access: engine.JobAccess{Jobs: store, Access: checker}}
 	states := stateMaker{outside: outside, calls: measured, access: checker, intake: intake, store: store, saved: stores.Factory, log: log}
 	first, err := states.make(context.Background(), jidokaConfig, loaded)
 	if err != nil {
@@ -221,7 +219,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	jobEngine := engine.New(engine.Options{
 		Access:        checker,
 		Store:         store,
-		Runs:          stores.Runs,
 		Snapshots:     stores.Factory,
 		Fleet:         stores.Fleet,
 		Live:          now,
@@ -258,7 +255,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	server := &Server{
 		outside:              outside,
 		access:               checker,
-		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: stores.Runs},
+		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: store},
 		linearChanged:        make(chan struct{}, 1),
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssuesChanged: make(chan struct{}, 1),
@@ -268,8 +265,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		auth:                 signedIn,
 		states:               states,
 		store:                store,
-		runs:                 stores.Runs,
-		insights:             insights.New(stores.Jobs, stores.Runs),
+		insights:             insights.New(store),
 		leases:               stores.Leases,
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,
@@ -294,14 +290,12 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		metrics:              registry,
 		gauges:               newQueueGauges(meter),
 		served:               metered,
-		runners:              &runnerProtocol{auth: signedIn, engine: jobEngine, store: store, runs: stores.Runs, fleet: stores.Fleet, feed: changed, served: metered, backstop: outside.intervals.Runners, log: log},
+		runners:              &runnerProtocol{auth: signedIn, engine: jobEngine, store: store, fleet: stores.Fleet, feed: changed, served: metered, backstop: outside.intervals.Runners, log: log},
 		calls:                measured,
 	}
 	if store != nil {
 		store.OnChange(func(job, run string) { server.announce(change{job: job, run: run}) })
-	}
-	if stores.Runs != nil {
-		stores.Runs.OnOutput(func(job, run string) { server.announce(change{job: job, run: run, output: true}) })
+		store.OnOutput(func(job, run string) { server.announce(change{job: job, run: run, output: true}) })
 	}
 	if log != nil {
 		if dsn.IsPostgres(jidokaConfig.Server.Database) {

@@ -494,7 +494,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		if msg := lastMessage(t, e, tk.ID); msg != wantMsg {
 			t.Fatalf("message = %q, want %q", msg, wantMsg)
 		}
-		runList, err := e.Runs.ForJob(t.Context(), tk.ID)
+		runList, err := e.Store.RunsOf(t.Context(), tk.ID)
 		if err != nil || len(runList) != 1 || runList[0].Status != runs.Failed || runList[0].FailedStep != "approve-prod" {
 			t.Fatalf("runs = %+v, err = %v", runList, err)
 		}
@@ -625,7 +625,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	store1 := jobstore.New(store1DB)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
-	e1 := engine.New(engine.Options{Store: store1, Runs: store1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
+	e1 := engine.New(engine.Options{Store: store1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e1.Clock = func() time.Time { return now }
 
 	tk := newJob(t, e1, jobstore.NewJob{
@@ -675,7 +675,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
-	e2 := engine.New(engine.Options{Store: store2, Runs: store2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
+	e2 := engine.New(engine.Options{Store: store2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e2.Clock = func() time.Time { return now }
 
 	reloaded, err := store2.Job(t.Context(), tk.ID)
@@ -816,7 +816,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 		if got.State != jobs.Working {
 			t.Fatalf("state after transient error = %q, want %q", got.State, jobs.Working)
 		}
-		run, err := e.Runs.Get(t.Context(), req.RunID)
+		run, err := e.Store.Run(t.Context(), req.RunID)
 		if err != nil {
 			t.Fatal(err)
 		}

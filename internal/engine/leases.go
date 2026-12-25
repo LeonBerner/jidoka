@@ -14,7 +14,7 @@ const LeaseDuration = 10 * time.Minute
 
 // ExpireLeases ends the runs whose runners were lost.
 func (e *Engine) ExpireLeases(ctx context.Context) error {
-	expired, err := e.Runs.Expired(ctx)
+	expired, err := e.Store.ExpiredRuns(ctx)
 	if err != nil {
 		return err
 	}

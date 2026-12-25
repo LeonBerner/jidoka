@@ -37,7 +37,6 @@ type Intake struct {
 	Live         live.Reader
 	Orchestrator orchestrator.Orchestrator
 	Store        *jobstore.Store
-	Runs         *jobstore.Store
 	FactoryStore *factory.Store
 	// Only Fork asks Access, because the orchestrator checks who may start a job.
 	Access interface {

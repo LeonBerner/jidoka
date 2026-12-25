@@ -54,7 +54,7 @@ func TestFormalChecksHoldAPullRequestThatBreaksAProperty(t *testing.T) {
 			if merged := len(s.github.Merged()) == 1; merged != (test.hold == "") {
 				t.Fatalf("merged = %v", s.github.Merged())
 			}
-			history, err := s.runs.ForJob(t.Context(), created.Id)
+			history, err := s.store.RunsOf(t.Context(), created.Id)
 			if err != nil || len(history) != 2 {
 				t.Fatalf("runs = %+v, err = %v", history, err)
 			}

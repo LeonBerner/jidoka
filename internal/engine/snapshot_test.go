@@ -48,7 +48,7 @@ func loadSources(t *testing.T, files map[string]string) *factory.Factory {
 }
 
 func restartedOn(e *engine.Engine, loaded *factory.Factory, runTimeout time.Duration, handle string) *engine.Engine {
-	return engine.New(engine.Options{Store: e.Store, Runs: e.Runs, Snapshots: e.Snapshots, Live: livetest.New(live.Settings{Factory: loaded, RunTimeout: runTimeout, Handle: handle})})
+	return engine.New(engine.Options{Store: e.Store, Snapshots: e.Snapshots, Live: livetest.New(live.Settings{Factory: loaded, RunTimeout: runTimeout, Handle: handle})})
 }
 
 func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *engine.Engine {

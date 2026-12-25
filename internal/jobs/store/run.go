@@ -110,7 +110,7 @@ func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string
 	// Page through the queue, so runs this runner cannot take never hide a
 	// run it can behind them.
 	for offset := 0; ; {
-		queued, err := s.Queued(ctx, harnesses, claimPage, offset)
+		queued, err := s.queuedRuns(ctx, harnesses, claimPage, offset)
 		if err != nil {
 			return nil, err
 		}

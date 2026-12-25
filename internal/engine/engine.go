@@ -41,7 +41,6 @@ type TriggerStarter func(ctx context.Context, trigger jobstore.Trigger) (jobstor
 
 type Options struct {
 	Store     *jobstore.Store
-	Runs      *jobstore.Store
 	Snapshots *factory.Store
 	Fleet     *fleet.Store
 	// Live is asked at each use. A run keeps the factory, the run timeout and the
@@ -260,7 +259,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			return fmt.Errorf("%w: a trigger's step is required", ErrInvalidCompletion)
 		}
 	}
-	loadedRun, err := e.Runs.Get(ctx, runID)
+	loadedRun, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return err
 	}
@@ -635,7 +634,7 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if e.forges() == nil {
 		return nil, nil
 	}
-	run, err := e.Runs.Get(ctx, runID)
+	run, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
@@ -662,7 +661,7 @@ func (e *Engine) readReviews(ctx context.Context, runID string, number int, merg
 	if e.forges() == nil {
 		return nil, nil
 	}
-	run, err := e.Runs.Get(ctx, runID)
+	run, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return nil, err
 	}

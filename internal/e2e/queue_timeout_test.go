@@ -26,7 +26,7 @@ queue_timeout: %s
 func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, jobstore.Run) {
 	t.Helper()
 	s := startWith(t, options{claude: claudeScript, factory: gpuFactory(timeout)})
-	runners := fleet.New(s.db, s.runs)
+	runners := fleet.New(s.db, s.store)
 	eventually(t, "the runner to say hello", func() bool {
 		listed, err := runners.Runners(t.Context())
 		return err == nil && len(fleet.Online(listed, time.Now())) == 1
@@ -34,7 +34,7 @@ func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, jo
 	job := s.startJob(t, "api:gpu", "gpu")
 	var queued jobstore.Run
 	eventually(t, "the job's run to be queued", func() bool {
-		found, ok, err := s.runs.QueuedFor(t.Context(), job.ID)
+		found, ok, err := s.store.QueuedRunOf(t.Context(), job.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestAJobWhoseRunNoRunnerTakesFailsAtItsQueueTimeout(t *testing.T) {
 	if got := s.failure(t, job.ID); got != want {
 		t.Fatalf("failure = %q, want %q", got, want)
 	}
-	history, err := s.runs.ForJob(t.Context(), job.ID)
+	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 1 || history[0].ID != queued.ID || history[0].Status != runs.Cancelled || history[0].StartedAt != nil {
 		t.Fatalf("runs = %+v, err = %v; want the one run, cancelled before it started, and no retry", history, err)
 	}
@@ -85,7 +85,7 @@ func TestARestartKeepsTheQueueTimeoutOfAWaitingRun(t *testing.T) {
 	restarted := time.Now()
 
 	s.waitForState(t, job.ID, jobs.Failed)
-	ended, err := s.runs.Get(t.Context(), queued.ID)
+	ended, err := s.store.Run(t.Context(), queued.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

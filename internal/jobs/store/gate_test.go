@@ -243,7 +243,7 @@ func TestSendBackGateResumesBeforeTheGateFromItsCheckpoint(t *testing.T) {
 	}
 
 	_, second := pauseAtGate(t, store, job, jobs.Gate{Step: "approve", Message: "Ship it?"}, nil, true)
-	resumed, err := store.Get(ctx, second.ID)
+	resumed, err := store.Run(ctx, second.ID)
 	if err != nil || resumed.ResumeFromStep != "implement" || resumed.CheckpointRunID != first.ID {
 		t.Fatalf("the run after the gate = %+v, %v; want it to resume at implement from %s", resumed, err, first.ID)
 	}

@@ -28,7 +28,7 @@ func testCheckpoint(step string) *runnerv1.Checkpoint {
 
 func assertCheckpointExists(t *testing.T, store *Store, runID string, want bool) {
 	t.Helper()
-	_, err := store.Checkpoint(t.Context(), runID)
+	_, err := store.RunCheckpoint(t.Context(), runID)
 	if want && err != nil {
 		t.Fatalf("RunCheckpoint(%s) = %v, want checkpoint to exist", runID, err)
 	}
@@ -390,7 +390,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 		if _, err := store.Job(ctx, jobID); err != nil {
 			t.Fatalf("job %s missing after prune: %v", jobID, err)
 		}
-		runs, err := store.ForJob(ctx, jobID)
+		runs, err := store.RunsOf(ctx, jobID)
 		if err != nil || len(runs) != 1 || len(runs[0].Stages) != 1 {
 			t.Fatalf("Runs(%s) = (%+v, %v), want 1 run with 1 stage", jobID, runs, err)
 		}
@@ -444,7 +444,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MovedSince: %v", err)
 	}
-	ended, err := store.Ended(ctx, since)
+	ended, err := store.EndedRuns(ctx, since)
 	if err != nil {
 		t.Fatalf("Ended: %v", err)
 	}

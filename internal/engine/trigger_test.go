@@ -93,7 +93,6 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 
 	eng := engine.New(engine.Options{
 		Store:     store,
-		Runs:      store,
 		Snapshots: intake.FactoryStore,
 		PublicURL: "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
@@ -378,7 +377,6 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	var triggerCalls int
 	eng := engine.New(engine.Options{
 		Store:     store,
-		Runs:      store,
 		Snapshots: intake.FactoryStore,
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			triggerCalls++
@@ -779,7 +777,6 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 
 	restarted := engine.New(engine.Options{
 		Store:     store,
-		Runs:      eng.Runs,
 		Snapshots: eng.Snapshots,
 		PublicURL: "https://jidoka.example.com",
 		Trigger:   eng.Trigger,
@@ -943,7 +940,6 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		}
 		restarted := engine.New(engine.Options{
 			Store:     store,
-			Runs:      eng.Runs,
 			Snapshots: eng.Snapshots,
 			PublicURL: "https://jidoka.example.com",
 			Trigger:   eng.Trigger,

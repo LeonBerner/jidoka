@@ -59,7 +59,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := &crashable{configPath: configPath, role: role, system: &system{
-			db: db, store: store, runs: store, log: &lockedBuffer{}, address: address, token: token,
+			db: db, store: store, log: &lockedBuffer{}, address: address, token: token,
 		}}
 		c.start(t)
 		processes[role] = c
@@ -103,7 +103,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	}
 	api.waitForState(t, created.Id, jobs.Working)
 	eventually(t, "the runner to start the held step", func() bool {
-		history, err := store.ForJob(t.Context(), created.Id)
+		history, err := store.RunsOf(t.Context(), created.Id)
 		return err == nil && len(history) == 1 && history[0].StartedAt != nil
 	})
 	if err := os.WriteFile(release, nil, 0o600); err != nil {

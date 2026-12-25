@@ -48,7 +48,6 @@ func newEngine(t *testing.T) *engine.Engine {
 	store := jobstore.New(db)
 	return engine.New(engine.Options{
 		Store:     store,
-		Runs:      store,
 		Snapshots: factory.NewStore(db, store),
 		Fleet:     fleet.New(db, store),
 		Live:      livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
@@ -401,7 +400,7 @@ func TestRepeatedStepsQueueOneRunForAJob(t *testing.T) {
 	for range 3 {
 		advance(t, e, job.ID)
 	}
-	runList, err := e.Runs.ForJob(t.Context(), job.ID)
+	runList, err := e.Store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != jobstore.KindAgent {
 		t.Fatalf("runs = %+v, err = %v", runList, err)
 	}
@@ -435,7 +434,7 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		if report != test.want {
 			t.Fatalf("pr %+v: report = %q, want %q", test.pr, report, test.want)
 		}
-		runList, err := e.Runs.ForJob(t.Context(), job.ID)
+		runList, err := e.Store.RunsOf(t.Context(), job.ID)
 		if err != nil || len(runList) != 1 || runList[0].Report == nil || runList[0].Report.Outcome+": Done" != test.want {
 			t.Fatalf("pr %+v: runs = %+v, err = %v", test.pr, runList, err)
 		}
@@ -482,7 +481,7 @@ func TestReportRows(t *testing.T) {
 				t.Fatalf("PR = %d", got.PRNumber)
 			}
 			merged := test.pr != nil && test.pr.Merged
-			figures, err := insights.New(e.Store, e.Runs).JobFigures(t.Context(), job.ID)
+			figures, err := insights.New(e.Store).JobFigures(t.Context(), job.ID)
 			if err != nil || figures.Merged != merged || (got.PRState == jobs.PRMerged) != merged {
 				t.Fatalf("merged = %v, pr state = %q, err = %v, want merged %v", figures.Merged, got.PRState, err, merged)
 			}
@@ -512,7 +511,7 @@ func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 	if message := lastMessage(t, e, job.ID); message != want {
 		t.Fatalf("message = %q\nwant %q", message, want)
 	}
-	if body, err := e.Runs.Patch(t.Context(), request.RunID); err != nil || string(body) != string(completion.Patch) {
+	if body, err := e.Store.RunPatch(t.Context(), request.RunID); err != nil || string(body) != string(completion.Patch) {
 		t.Fatalf("patch = %q, %v", body, err)
 	}
 }
@@ -585,7 +584,7 @@ func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("state = %s", got)
 	}
-	run, _ := e.Runs.Get(t.Context(), first.RunID)
+	run, _ := e.Store.Run(t.Context(), first.RunID)
 	if run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
 	}

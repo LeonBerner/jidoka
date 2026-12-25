@@ -22,7 +22,6 @@ type jobViews struct {
 	current  *current
 	callers  apicall.Callers
 	store    *jobstore.Store
-	runs     *jobstore.Store
 	insights *insights.Insights
 	identity *identity.Store
 	engine   *engine.Engine
@@ -43,7 +42,7 @@ func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.C
 	}
 	var views []*jidokav1.ChildJob
 	for _, child := range linked {
-		history, err := v.runs.ForJob(ctx, child.ID)
+		history, err := v.store.RunsOf(ctx, child.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +55,7 @@ func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.C
 				summary = strings.TrimSpace(latestRun.Report.Summary)
 			}
 			if len(latestRun.Stages) == 0 && (latestRun.Status == runs.Running || latestRun.Status == runs.Queued) {
-				startedSteps, err = v.runs.StartedSteps(ctx, latestRun.ID)
+				startedSteps, err = v.store.StartedSteps(ctx, latestRun.ID)
 				if err != nil {
 					return nil, err
 				}

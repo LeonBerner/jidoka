@@ -150,7 +150,7 @@ func TestEndToEndMissingRemoteBaseBranchFailsCheckoutClearly(t *testing.T) {
 	})
 
 	failed := s.waitForState(t, started.Id, jobs.Failed)
-	runs, err := s.runs.ForJob(t.Context(), failed.ID)
+	runs, err := s.store.RunsOf(t.Context(), failed.ID)
 	if err != nil || len(runs) == 0 {
 		t.Fatalf("runs = %+v, err = %v", runs, err)
 	}

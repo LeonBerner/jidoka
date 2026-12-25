@@ -28,7 +28,7 @@ type PersonMerge struct {
 		StartedBy(ctx context.Context, jobID string) (jobs.ActsFor, error)
 	}
 	Runs interface {
-		ForJob(ctx context.Context, jobID string) ([]jobstore.Run, error)
+		RunsOf(ctx context.Context, jobID string) ([]jobstore.Run, error)
 	}
 	People interface {
 		Account(ctx context.Context, actsFor jobs.ActsFor, repo string) (forge.Account, error)
@@ -172,7 +172,7 @@ func (m PersonMerge) judgedHead(ctx context.Context, job jobstore.Job) (string, 
 	case job.MergeGateDecision == "":
 		return refuse("the merge gate did not judge pull request #%d, so merge it on the forge", job.PRNumber)
 	}
-	history, err := m.Runs.ForJob(ctx, job.ID)
+	history, err := m.Runs.RunsOf(ctx, job.ID)
 	if err != nil {
 		return "", err
 	}

@@ -89,7 +89,7 @@ func checkPRs(t *testing.T, e *engine.Engine) {
 
 func TestAHandedOverPullRequestMergesOnceItsChecksPass(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
-	runList, err := e.Runs.ForJob(t.Context(), job.ID)
+	runList, err := e.Store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(runList) != 2 || runList[1].Status != runs.Succeeded || runList[1].Head != "sha1" {
 		t.Fatalf("runs = %+v, err = %v, want the run that opened the pull request and its merge gate run of sha1", runList, err)
 	}
@@ -117,7 +117,7 @@ func TestAControlPlaneAutoMergeRecordsHumanReviews(t *testing.T) {
 	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(reviewed)...)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	checkPRs(t, e)
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +520,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	if final.State != jobs.Done || final.PRState != jobs.PRMerged || len(pull.Merged) != 1 || pull.Merged[0] != "sha2" {
 		t.Fatalf("final = %+v, merged = %v", final, pull.Merged)
 	}
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -702,10 +702,9 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 	github := forgetest.New()
 	github.SetPull("owner/repo", pull)
-	makeEngine := func(store *jobstore.Store, runs *jobstore.Store) *engine.Engine {
+	makeEngine := func(store *jobstore.Store) *engine.Engine {
 		e := engine.New(engine.Options{
 			Store: store,
-			Runs:  runs,
 			Live:  livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot", Projects: mergingProjects(), StewardRetries: 2, Forges: github.Forges()}),
 		})
 		return e
@@ -716,7 +715,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	store1 := jobstore.New(store1DB)
-	e1 := makeEngine(store1, store1)
+	e1 := makeEngine(store1)
 	job := newJob(t, e1, jobstore.NewJob{})
 	github.SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	run1 := assignRun(t, e1)
@@ -740,7 +739,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 	store2 := jobstore.New(store2DB)
 	defer store2DB.Close()
-	e2 := makeEngine(store2, store2)
+	e2 := makeEngine(store2)
 
 	checkPRs(t, e2)
 	got := jobOf(t, e2, job.ID)

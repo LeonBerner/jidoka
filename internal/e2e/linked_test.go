@@ -55,7 +55,7 @@ steps:
 			t.Fatalf("child %d = %s %q in %s, want %+v", index, child.Agent, child.Title, child.Repo, want[index])
 		}
 		s.waitForState(t, child.ID, jobs.Done)
-		runs, err := s.runs.ForJob(t.Context(), child.ID)
+		runs, err := s.store.RunsOf(t.Context(), child.ID)
 		if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != "changed "+child.Repo {
 			t.Fatalf("runs of %s = %+v, err = %v", child.Repo, runs, err)
 		}
@@ -122,7 +122,7 @@ steps:
 		if merged.MergedAt == nil {
 			t.Fatalf("%s = %+v, want its pull request merged", child.Repo, merged)
 		}
-		runs, err := s.runs.ForJob(t.Context(), child.ID)
+		runs, err := s.store.RunsOf(t.Context(), child.ID)
 		if err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != "part of acme/home#12, issue ''" {
 			t.Fatalf("runs of %s = %+v, err = %v; want it to know the issue it is part of, and close none", child.Repo, runs, err)
 		}
@@ -219,7 +219,7 @@ steps:
 		return storefront.ID != ""
 	})
 	s.waitForState(t, storefront.ID, jobs.Done)
-	runs, err := s.runs.ForJob(t.Context(), storefront.ID)
+	runs, err := s.store.RunsOf(t.Context(), storefront.ID)
 	tip := git(t, payments, "rev-parse", api.Branch())
 	if want := "checked against " + api.Branch() + " at " + tip; err != nil || len(runs) != 1 || runs[0].Report == nil || runs[0].Report.Summary != want {
 		t.Fatalf("runs of the storefront = %+v, err = %v; want %q", runs, err, want)

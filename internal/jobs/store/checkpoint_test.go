@@ -64,7 +64,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, err := store.ForJob(t.Context(), job.ID)
+	all, err := store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(all) != 1 {
 		t.Fatalf("runs = %+v, err = %v", all, err)
 	}
@@ -287,7 +287,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		job, run1, _ := setupResumedRun(t, store, "api:status:expired")
 
 		now = now.Add(120 * time.Second)
-		expired, err := store.Expired(t.Context())
+		expired, err := store.ExpiredRuns(t.Context())
 		if err != nil || len(expired) != 1 || expired[0].JobID != job.ID {
 			t.Fatalf("Expired = (%v, %v), want the run of %s", expired, err, job.ID)
 		}

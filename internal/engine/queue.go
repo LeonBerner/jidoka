@@ -111,7 +111,7 @@ func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
 		}
 		return Wait{Reasons: []WaitReason{RetryBackoff{At: *job.RetryAt}}}, nil
 	}
-	run, queued, err := e.Runs.QueuedFor(ctx, job.ID)
+	run, queued, err := e.Store.QueuedRunOf(ctx, job.ID)
 	if err != nil || !queued {
 		return Wait{}, err
 	}
@@ -161,7 +161,7 @@ func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run jobstor
 	if lacks := fleet.Lacking(online, needs); lacks.Count() > 0 {
 		return RunnerLacks{lacks}, nil
 	}
-	running, err := e.Runs.Running(ctx)
+	running, err := e.Store.RunningRuns(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +212,7 @@ func (e *Engine) queueTimeout(pipeline factory.Pipeline) time.Duration {
 
 // A runner that claims the run before expireQueue fails the job keeps it.
 func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, error) {
-	run, queued, err := e.Runs.QueuedFor(ctx, jobID)
+	run, queued, err := e.Store.QueuedRunOf(ctx, jobID)
 	if err != nil {
 		return tickInterval, err
 	}

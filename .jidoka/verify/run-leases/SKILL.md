@@ -34,7 +34,7 @@ covers:
   - internal/runs/runs.go#Decide
   - internal/jobs/store/run_queue.go#claimQueuedRun
   - internal/jobs/store/run_queue.go#renewRun
-  - internal/jobs/store/run_queue.go#Expired
+  - internal/jobs/store/run_queue.go#ExpiredRuns
   - internal/jobs/store/run_queue.go#expireRun
   - internal/jobs/store/run_queue.go#stopRuns
   - internal/jobs/store/run_complete.go#lockRunning

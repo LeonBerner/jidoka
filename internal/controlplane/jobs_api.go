@@ -148,7 +148,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	running, err := a.runs.RunningJobIDs(ctx)
+	running, err := a.store.RunningJobIDs(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -195,7 +195,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	history, err := a.runs.ForJob(ctx, id)
+	history, err := a.store.RunsOf(ctx, id)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -394,7 +394,7 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 }
 
 func (v jobViews) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job, error) {
-	history, err := v.runs.ForJob(ctx, record.ID)
+	history, err := v.store.RunsOf(ctx, record.ID)
 	if err != nil {
 		return nil, err
 	}

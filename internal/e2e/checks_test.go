@@ -59,7 +59,7 @@ func TestRepositoryChecksRunBeforeThePush(t *testing.T) {
 				want, steps = jobs.Failed, "checkout=succeeded implement=succeeded check=failed"
 			}
 			s.waitForState(t, created.Id, want)
-			history, err := s.runs.ForJob(t.Context(), created.Id)
+			history, err := s.store.RunsOf(t.Context(), created.Id)
 			if err != nil || len(history) == 0 {
 				t.Fatalf("runs = %+v, err = %v", history, err)
 			}

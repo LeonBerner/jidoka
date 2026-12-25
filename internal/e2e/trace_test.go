@@ -135,7 +135,7 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 		t.Fatalf("the job's trace ID %q: %v", finished.TraceID, err)
 	}
 	eventually(t, "the job's span", func() bool { return len(named(receiver.received(), "job")) > 0 })
-	history, err := s.runs.ForJob(t.Context(), created.Id)
+	history, err := s.store.RunsOf(t.Context(), created.Id)
 	if err != nil || len(history) != 2 {
 		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}

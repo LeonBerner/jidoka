@@ -62,7 +62,7 @@ steps:
 	}) {
 		t.Fatalf("entries = %+v, err = %v; want the wait posted", entries, err)
 	}
-	runs, err := s.runs.ForJob(t.Context(), created.Id)
+	runs, err := s.store.RunsOf(t.Context(), created.Id)
 	if err != nil || len(runs) != 2 || runs[1].ResumeFromStep != "implement" || runs[1].CheckpointRunID != runs[0].ID {
 		t.Fatalf("runs = %+v, err = %v; want the second to resume at implement", runs, err)
 	}

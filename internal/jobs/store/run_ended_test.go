@@ -41,7 +41,7 @@ func TestEndedListsTheRunsThatEndedInTheWindowWithWhatTheyUsed(t *testing.T) {
 	}
 	f.running("job-3", "runner-1")
 
-	ended, err := f.store.Ended(t.Context(), since)
+	ended, err := f.store.EndedRuns(t.Context(), since)
 	if err != nil || len(ended) != 2 || ended[0].ID != atSince || ended[1].ID != unreported {
 		t.Fatalf("ended = %+v, err = %v, want the run at the window's start and the later one, and neither the earlier nor the running", ended, err)
 	}
@@ -59,7 +59,7 @@ func TestEndedListsTheRunsThatEndedInTheWindowWithWhatTheyUsed(t *testing.T) {
 		t.Fatalf("review stage = %+v", stage)
 	}
 
-	if all, err := f.store.Ended(t.Context(), since.Add(time.Nanosecond)); err != nil || len(all) != 1 || all[0].ID != unreported {
+	if all, err := f.store.EndedRuns(t.Context(), since.Add(time.Nanosecond)); err != nil || len(all) != 1 || all[0].ID != unreported {
 		t.Fatalf("ended after the window's start = %+v, err = %v", all, err)
 	}
 }

@@ -243,7 +243,7 @@ func (in *Insights) Stats(ctx context.Context, days int, repo string, readable j
 	if b.moved, err = in.jobs.MovedSince(ctx, since, repos); err != nil {
 		return Stats{}, err
 	}
-	if b.ended, err = in.runs.Ended(ctx, since); err != nil {
+	if b.ended, err = in.jobs.EndedRuns(ctx, since); err != nil {
 		return Stats{}, err
 	}
 	if b.owners, err = in.ownersOf(ctx, b.ended, repos); err != nil {

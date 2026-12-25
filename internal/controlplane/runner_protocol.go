@@ -46,7 +46,6 @@ type runnerProtocol struct {
 	auth     authenticator
 	engine   *engine.Engine
 	store    *jobstore.Store
-	runs     *jobstore.Store
 	fleet    *fleet.Store
 	feed     *feed
 	lookers  lookers
@@ -226,7 +225,7 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 	if _, err := r.protocol.ownedRun(ctx, r.name, events.RunID); err != nil {
 		return refused(ack, err)
 	}
-	cursor, err := r.protocol.runs.IngestEvents(ctx, events.RunID, events.Events)
+	cursor, err := r.protocol.store.IngestEvents(ctx, events.RunID, events.Events)
 	if err != nil {
 		return refused(ack, err)
 	}
@@ -269,7 +268,7 @@ func mayRetry(err error) bool {
 }
 
 func (p *runnerProtocol) ownedRun(ctx context.Context, runner, runID string) (jobstore.Run, error) {
-	run, err := p.runs.Get(ctx, runID)
+	run, err := p.store.Run(ctx, runID)
 	if err != nil {
 		return jobstore.Run{}, err
 	}

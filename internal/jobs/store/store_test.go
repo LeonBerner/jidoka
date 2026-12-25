@@ -249,7 +249,7 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopenedDB.Close()
-	if run, err := New(reopenedDB).Get(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
+	if run, err := New(reopenedDB).Run(t.Context(), claim.Run.ID); err != nil || run.Status != runs.Running {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
 }

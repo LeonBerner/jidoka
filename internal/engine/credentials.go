@@ -66,7 +66,7 @@ var ErrNoGitHubApp = errors.New("the control plane has no GitHub App, so runs us
 // RunToken ends the run when whoever the job acts for may no longer write, or
 // read what the run reads. The runner asks before each step.
 func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
-	run, err := e.Runs.Get(ctx, runID)
+	run, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return runnerv1.RefreshedToken{}, err
 	}

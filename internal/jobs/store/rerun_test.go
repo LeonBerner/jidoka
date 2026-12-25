@@ -63,7 +63,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if got, _ := store.Job(t.Context(), job.ID); got.State != jobs.Working {
 		t.Fatalf("the cancelled run's result landed: state = %s", got.State)
 	}
-	if got, _ := store.Get(t.Context(), old.ID); got.Status != runs.Cancelled {
+	if got, _ := store.Run(t.Context(), old.ID); got.Status != runs.Cancelled {
 		t.Fatalf("old run status = %s", got.Status)
 	}
 }

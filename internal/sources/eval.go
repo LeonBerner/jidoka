@@ -66,7 +66,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 	if len(ids)*trials > maxEvalJobs {
 		return nil, fmt.Errorf("%w: %d jobs of %d trials each make more than %d eval jobs", ErrInvalidEval, len(ids), trials, maxEvalJobs)
 	}
-	changes, err := i.Runs.ChangesByJob(ctx, ids)
+	changes, err := i.Store.ChangesByJob(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func (i *Intake) pickEvalJobs(ctx context.Context, pipelines []string, count int
 		if err != nil {
 			return nil, err
 		}
-		changes, err := i.Runs.ChangesByJob(ctx, page)
+		changes, err := i.Store.ChangesByJob(ctx, page)
 		if err != nil {
 			return nil, err
 		}

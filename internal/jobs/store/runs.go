@@ -28,7 +28,7 @@ var (
 	ErrNotQueued = errors.New("run is not queued past its queue timeout")
 )
 
-// Stages is filled only by ForJob.
+// Stages is filled only by RunsOf.
 type Run struct {
 	ID              string
 	JobID           string
@@ -119,9 +119,9 @@ func getRun(ctx context.Context, q queries, id string) (Run, error) {
 	return toRun(row)
 }
 
-func (s *Store) Get(ctx context.Context, id string) (Run, error) { return getRun(ctx, s.pool, id) }
+func (s *Store) Run(ctx context.Context, id string) (Run, error) { return getRun(ctx, s.pool, id) }
 
-func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
+func (s *Store) RunsOf(ctx context.Context, jobID string) ([]Run, error) {
 	rows, err := s.pool.ListJobRuns(ctx, jobID)
 	if err != nil {
 		return nil, err
@@ -148,7 +148,7 @@ func (s *Store) ForJob(ctx context.Context, jobID string) ([]Run, error) {
 	return found, nil
 }
 
-func (s *Store) Reviews(ctx context.Context, jobID string) ([][]runnerv1.Review, error) {
+func (s *Store) RunReviews(ctx context.Context, jobID string) ([][]runnerv1.Review, error) {
 	rows, err := s.pool.ListJobReviews(ctx, jobID)
 	if err != nil {
 		return nil, err
@@ -163,7 +163,7 @@ func (s *Store) Reviews(ctx context.Context, jobID string) ([][]runnerv1.Review,
 }
 
 // The stage at index i is the pipeline's step i.
-func (s *Store) Stages(ctx context.Context, runID string) ([]runnerv1.StageResult, error) {
+func (s *Store) RunStages(ctx context.Context, runID string) ([]runnerv1.StageResult, error) {
 	rows, err := s.pool.ListRunStages(ctx, runID)
 	if err != nil {
 		return nil, err

@@ -42,7 +42,7 @@ func (in *Insights) figures(ctx context.Context, found []jobstore.Facts) ([]Figu
 	if err != nil {
 		return nil, err
 	}
-	totals, err := in.runs.TotalsByJob(ctx, ids)
+	totals, err := in.jobs.TotalsByJob(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, erro
 	if err != nil {
 		return Figures{}, err
 	}
-	ran, err := in.runs.RanByJob(ctx, []string{jobID}, in.now())
+	ran, err := in.jobs.RanByJob(ctx, []string{jobID}, in.now())
 	if err != nil {
 		return Figures{}, err
 	}

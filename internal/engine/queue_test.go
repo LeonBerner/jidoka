@@ -33,13 +33,12 @@ func clockAt(e *engine.Engine, now *time.Time) {
 	clock := func() time.Time { return *now }
 	e.Clock = clock
 	e.Store.SetClock(clock)
-	e.Runs.SetClock(clock)
 	e.Fleet.SetClock(clock)
 }
 
 func queuedRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
 	t.Helper()
-	run, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
+	run, queued, err := e.Store.QueuedRunOf(t.Context(), jobID)
 	if err != nil || !queued {
 		t.Fatalf("job %s has no queued run: %v", jobID, err)
 	}
@@ -48,7 +47,7 @@ func queuedRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
 
 func onlyRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
 	t.Helper()
-	history, err := e.Runs.ForJob(t.Context(), jobID)
+	history, err := e.Store.RunsOf(t.Context(), jobID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v; want one", history, err)
 	}
