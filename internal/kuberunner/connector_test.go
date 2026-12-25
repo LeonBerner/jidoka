@@ -497,16 +497,20 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 	for _, each := range fake.registrations[0].Credentials {
 		registered[each.Placeholder] = each
 	}
-	want := map[string]struct{ name, value, host string }{
-		prepared.ForgeToken:                                 {"the forge token", "ghs_run_token", "github.com"},
-		prepared.AgentToken:                                 {"the agents' forge token", "ghs_agent_token", "github.com"},
-		prepared.Read[0].Token:                              {"the token to read acme/home", "ghs_read_token", "github.com"},
-		prepared.Read[1].Token:                              {"GH_TOKEN", "", "github.com"},
-		prepared.Environment[0][len("ANTHROPIC_API_KEY="):]: {"ANTHROPIC_API_KEY", "", "gateway.example.com"},
+	github := []string{"github.com", "api.github.com", "codeload.github.com", "uploads.github.com"}
+	want := map[string]struct {
+		name, value string
+		hosts       []string
+	}{
+		prepared.ForgeToken:                                 {"the forge token", "ghs_run_token", github},
+		prepared.AgentToken:                                 {"the agents' forge token", "ghs_agent_token", github},
+		prepared.Read[0].Token:                              {"the token to read acme/home", "ghs_read_token", github},
+		prepared.Read[1].Token:                              {"GH_TOKEN", "", github},
+		prepared.Environment[0][len("ANTHROPIC_API_KEY="):]: {"ANTHROPIC_API_KEY", "", []string{"api.anthropic.com", "gateway.example.com"}},
 	}
 	for placeholder, credential := range want {
 		got, ok := registered[placeholder]
-		if !ok || got.Name != credential.name || got.Value != credential.value || !slices.Contains(got.Hosts, credential.host) {
+		if !ok || got.Name != credential.name || got.Value != credential.value || !slices.Equal(got.Hosts, credential.hosts) {
 			t.Errorf("%s is registered as %+v", credential.name, got)
 		}
 	}
