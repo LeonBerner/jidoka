@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
@@ -21,7 +21,7 @@ type reviewed struct {
 	*testing.T
 	e         *engine.Engine
 	pull      *forgetest.Pull
-	job       jobstore.Job
+	job       record.Job
 	now       time.Time
 	comments  []forge.ReviewComment
 	updated   time.Time
@@ -71,7 +71,7 @@ func (r *reviewed) says(login, body string) {
 
 func (r *reviewed) passes(d time.Duration) { r.now = r.now.Add(d) }
 
-func (r *reviewed) looks(want jobs.State) jobstore.Job {
+func (r *reviewed) looks(want jobs.State) record.Job {
 	r.Helper()
 	checkPRs(r.T, r.e)
 	job := jobOf(r.T, r.e, r.job.ID)

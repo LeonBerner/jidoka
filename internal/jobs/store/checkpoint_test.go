@@ -7,6 +7,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -15,7 +16,7 @@ import (
 func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	store := openStore(t)
 
-	job, _, err := store.CreateJob(t.Context(), NewJob{
+	job, _, err := store.CreateJob(t.Context(), record.NewJob{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Fix bug",
@@ -50,7 +51,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		Worktree:     []byte("worktree-bytes"),
 		ControlFiles: map[string]string{"assumptions.md": "note\n", "review.json": `{"verdict":"revision_needed"}`, "spec.md": "# Spec\n"},
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{
 		RunID:      run1.ID,
 		Status:     runs.Failed,
 		FailedStep: "review",
@@ -80,7 +81,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("gotCP = %+v, want %+v", gotCP, wantCP)
 	}
 
-	if _, err := store.RunAgain(t.Context(), job.ID, "alice", "", Again{FromStep: "review", CheckpointRun: "run_read_before"}); !errors.Is(err, jobs.ErrStale) {
+	if _, err := store.RunAgain(t.Context(), job.ID, "alice", "", record.Again{FromStep: "review", CheckpointRun: "run_read_before"}); !errors.Is(err, jobs.ErrStale) {
 		t.Fatalf("a step judged by another run's checkpoint = %v, want %v", err, jobs.ErrStale)
 	}
 	resumedJob, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review")
@@ -106,7 +107,7 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("claim2 = %+v, err = %v", claim2, err)
 	}
 
-	if _, _, err := store.CompleteRun(t.Context(), Completion{
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "All good"},
@@ -132,9 +133,9 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	}
 }
 
-func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, Run, Run) {
+func setupResumedRun(t *testing.T, store *Store, sourceKey string) (record.Job, record.Run, record.Run) {
 	t.Helper()
-	job, _, err := store.CreateJob(t.Context(), NewJob{
+	job, _, err := store.CreateJob(t.Context(), record.NewJob{
 		Source:    "api",
 		Repo:      "owner/repo",
 		Title:     "Fix bug",
@@ -154,7 +155,7 @@ func setupResumedRun(t *testing.T, store *Store, sourceKey string) (Job, Run, Ru
 	if err != nil || claim1 == nil || claim1.Run.ID != run1.ID {
 		t.Fatalf("claim1 = %+v, err = %v", claim1, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{
 		RunID:      run1.ID,
 		Status:     runs.Failed,
 		FailedStep: "review",
@@ -194,7 +195,7 @@ func TestResumedRunWithAReplyMidRunClearsCheckpointFields(t *testing.T) {
 
 	// The resumed run succeeds with a PRReady transition, which jobs.Decide turns
 	// into jobs.Working because the reply waits for a run to read it.
-	updated, transitioned, err := store.CompleteRun(t.Context(), Completion{
+	updated, transitioned, err := store.CompleteRun(t.Context(), record.Completion{
 		RunID:  run2.ID,
 		Status: runs.Succeeded,
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR"},
@@ -245,7 +246,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 				}
 				ended = jobstest.EndedAs(jobs.PRReady)
 			}
-			updated, transitioned, err := store.CompleteRun(t.Context(), Completion{
+			updated, transitioned, err := store.CompleteRun(t.Context(), record.Completion{
 				RunID:  run2.ID,
 				Status: tc.status,
 			}, ended.Ending, nil, nil)
@@ -273,7 +274,7 @@ func TestResumedRunCheckpointRetentionByCompletionStatus(t *testing.T) {
 		t.Run(string(status)+" fails the job and clears where to resume", func(t *testing.T) {
 			store := openStore(t)
 			job, _, run2 := setupResumedRun(t, store, "api:status:"+string(status))
-			updated, transitioned, err := store.CompleteRun(t.Context(), Completion{RunID: run2.ID, Status: status}, failedWith("Tests fail.").Ending, nil, nil)
+			updated, transitioned, err := store.CompleteRun(t.Context(), record.Completion{RunID: run2.ID, Status: status}, failedWith("Tests fail.").Ending, nil, nil)
 			if err != nil || !transitioned || updated.State != jobs.Failed {
 				t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 			}

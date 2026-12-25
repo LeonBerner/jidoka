@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 // orderSetup is an API job with its pull request open, and a storefront job
@@ -20,8 +20,8 @@ import (
 type orderSetup struct {
 	e        *engine.Engine
 	pull     *forgetest.Pull
-	parent   jobstore.Job
-	child    jobstore.Job
+	parent   record.Job
+	child    record.Job
 	parentPR forge.PR
 	woken    []string
 }
@@ -49,12 +49,12 @@ func newOrderSetup(t *testing.T, startedOn string) *orderSetup {
 	}
 	fake.SetPull("owner/repo", s.pull)
 
-	s.parent = newJob(t, e, jobstore.NewJob{Repo: "owner/api", Title: "Add currency", Agent: "plain"})
+	s.parent = newJob(t, e, record.NewJob{Repo: "owner/api", Title: "Add currency", Agent: "plain"})
 	complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomePRReady, "Opened a pull request."))
 	if got := jobOf(t, e, s.parent.ID); got.State != jobs.PRReady || got.PRNumber != 7 {
 		t.Fatalf("the API job = %+v, want it in review with pull request #7", got)
 	}
-	s.child = newJob(t, e, jobstore.NewJob{
+	s.child = newJob(t, e, record.NewJob{
 		Title: "Show the currency", ParentJobID: s.parent.ID, SourceKey: startedOn + ":" + s.parent.ID + ":later:0",
 	})
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
@@ -64,7 +64,7 @@ func newOrderSetup(t *testing.T, startedOn string) *orderSetup {
 	return s
 }
 
-func (s *orderSetup) look(t *testing.T) jobstore.Job {
+func (s *orderSetup) look(t *testing.T) record.Job {
 	t.Helper()
 	if _, err := s.e.Advance(t.Context(), s.child.ID); err != nil {
 		t.Fatal(err)

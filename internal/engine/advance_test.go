@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestBackoffDoublesEachFailureUpToTheMost(t *testing.T) {
@@ -45,7 +45,7 @@ func TestAJobAwaitsWhatItsStateWaitsFor(t *testing.T) {
 		{jobs.Done, 7, jobs.PRMerged, awaitNothing},
 		{jobs.Done, 0, "", awaitNothing},
 	} {
-		job := jobstore.Job{Job: jobs.Job{State: test.state, PRNumber: test.pr, PRState: test.prState}}
+		job := record.Job{Job: jobs.Job{State: test.state, PRNumber: test.pr, PRState: test.prState}}
 		if got := awaiting(job); got != test.awaiting {
 			t.Errorf("%s with pull request %d %q awaits %d, want %d", test.state, test.pr, test.prState, got, test.awaiting)
 		}

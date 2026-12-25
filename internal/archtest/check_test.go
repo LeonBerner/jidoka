@@ -100,6 +100,21 @@ func TestARuleCanExemptPackagesItsPatternCovers(t *testing.T) {
 	}
 }
 
+func TestTheTypesOfAJobImportNoSQL(t *testing.T) {
+	got := checkLibraries(map[string][]string{
+		"internal/jobs":        {"database/sql/driver", "errors"},
+		"internal/jobs/record": {"database/sql", "time"},
+		"internal/jobs/store":  {"database/sql"},
+	}, sqlLibraries)
+	want := []string{
+		"internal/jobs imports database/sql/driver, which the dependency rule forbids: " + sqlLibraries.why,
+		"internal/jobs/record imports database/sql, which the dependency rule forbids: " + sqlLibraries.why,
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
 func TestOnlyTheMetricsAdaptersImportAMetricsLibrary(t *testing.T) {
 	libraries := map[string][]string{
 		"internal/engine":             {"context", "github.com/prometheus/client_golang/prometheus"},

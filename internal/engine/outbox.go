@@ -10,7 +10,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
@@ -86,22 +86,22 @@ func (e *Engine) runDeliveries(ctx context.Context) {
 
 // A sender's error that permanent reports ends the row. Any other error tries
 // it again later.
-type sender func(ctx context.Context, row jobstore.Delivery) error
+type sender func(ctx context.Context, row record.Delivery) error
 
 func (e *Engine) senders() map[string]sender {
-	senders := map[string]sender{jobstore.DeliverWebhook: e.sendWebhook}
+	senders := map[string]sender{record.DeliverWebhook: e.sendWebhook}
 	if e.Trigger != nil {
-		senders[jobstore.DeliverTrigger] = e.sendTrigger
+		senders[record.DeliverTrigger] = e.sendTrigger
 	}
 	if e.forges() != nil {
-		senders[jobstore.DeliverMessage] = e.sendMessage
-		senders[jobstore.DeliverWork] = e.sendWork
+		senders[record.DeliverMessage] = e.sendMessage
+		senders[record.DeliverWork] = e.sendWork
 	}
 	if len(e.Live.Settings().Trackers) > 0 {
-		senders[jobstore.DeliverTracker] = e.sendTracker
+		senders[record.DeliverTracker] = e.sendTracker
 	}
 	if e.Traces != nil {
-		senders[jobstore.DeliverTrace] = e.sendTrace
+		senders[record.DeliverTrace] = e.sendTrace
 	}
 	return senders
 }
@@ -142,7 +142,7 @@ func (e *Engine) deliverKind(ctx context.Context, kind string, send sender) erro
 	}
 }
 
-func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows []jobstore.Delivery) (bool, error) {
+func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows []record.Delivery) (bool, error) {
 	clean := true
 	for _, row := range rows {
 		if ctx.Err() != nil {
@@ -189,8 +189,8 @@ func permanent(err error) bool {
 
 // Every sendTrigger wakes the job, so a delivery that made it and failed before
 // its workflow started is repaired when the row is sent again.
-func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
-	var trigger jobstore.Trigger
+func (e *Engine) sendTrigger(ctx context.Context, row record.Delivery) error {
+	var trigger record.Trigger
 	if err := row.Decode(&trigger); err != nil {
 		return fmt.Errorf("%w: %w", ErrPermanentTrigger, err)
 	}
@@ -207,8 +207,8 @@ func (e *Engine) sendTrigger(ctx context.Context, row jobstore.Delivery) error {
 
 // GitHub and Forgejo take no idempotency key on a comment. So a crash between
 // sendMessage's post and its record posts it twice.
-func (e *Engine) sendMessage(ctx context.Context, row jobstore.Delivery) error {
-	var message jobstore.IssueMessage
+func (e *Engine) sendMessage(ctx context.Context, row record.Delivery) error {
+	var message record.IssueMessage
 	if err := row.Decode(&message); err != nil {
 		return forge.Classify(forge.Permanent, err)
 	}

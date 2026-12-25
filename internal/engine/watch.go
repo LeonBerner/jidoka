@@ -5,13 +5,13 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 // A JSON-encoded ship.Watch with an empty or absent hold means Jidoka will
 // merge once checks pass, rather than hold the pull request for a person.
-func WaitsForChecks(job jobstore.Job) bool {
+func WaitsForChecks(job record.Job) bool {
 	if job.State != jobs.PRReady {
 		return false
 	}
@@ -27,15 +27,15 @@ func WaitsForChecks(job jobstore.Job) bool {
 }
 
 // HoldOf is why Jidoka left the pull request of a job to a person.
-func HoldOf(job jobstore.Job, entries []jobstore.Entry) string {
+func HoldOf(job record.Job, entries []record.Entry) string {
 	if job.State != jobs.PRReady || WaitsForChecks(job) {
 		return ""
 	}
 	for i := len(entries) - 1; i >= 0; i-- {
 		switch entries[i].Kind {
-		case jobstore.EntryMessage:
+		case record.EntryMessage:
 			return entries[i].Body
-		case jobstore.EntryReport:
+		case record.EntryReport:
 			if _, summary, found := strings.Cut(entries[i].Body, ": "); found {
 				return summary
 			}

@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -206,14 +207,14 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, transitioned, err := store.CompleteRun(ctx, Completion{
+			_, transitioned, err := store.CompleteRun(ctx, record.Completion{
 				RunID:  claim.Run.ID,
 				Status: runs.Succeeded,
 			}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Finished"}}, nil, nil)
 			switch {
 			case err == nil && transitioned:
 				succeeded.Add(1)
-			case errors.Is(err, ErrNotActive):
+			case errors.Is(err, record.ErrNotActive):
 				notActive.Add(1)
 			default:
 				errCh <- fmt.Errorf("unexpected result: transitioned=%v err=%v", transitioned, err)
@@ -234,7 +235,7 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 	}
 	reports := 0
 	for _, e := range entries {
-		if e.Kind == EntryReport {
+		if e.Kind == record.EntryReport {
 			reports++
 		}
 	}
@@ -291,7 +292,7 @@ func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 				if !secondCreated {
 					t.Fatalf("iter %d: Reply got jobs.ErrStillWorking without second job created", i)
 				}
-				if _, err := store.JobBySourceKey(ctx, freshKey); !errors.Is(err, ErrNotFound) {
+				if _, err := store.JobBySourceKey(ctx, freshKey); !errors.Is(err, record.ErrNotFound) {
 					t.Fatalf("iter %d: fresh SourceKey recorded despite jobs.ErrStillWorking: err=%v", i, err)
 				}
 			default:
@@ -331,7 +332,7 @@ func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
-				_, requeued, stewardErr = store.StewardRequeue(ctx, listed, StewardRequeueRequest{
+				_, requeued, stewardErr = store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{
 					Retry:  jobs.RetryPolicy{Retries: 2},
 					Prompt: "fix failing check",
 				})

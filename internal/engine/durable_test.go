@@ -19,6 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -69,9 +70,9 @@ func lead(t *testing.T, d *engine.Durable) (stop func()) {
 	return stop
 }
 
-func startDurableJob(t *testing.T, d *engine.Durable, pipeline string) jobstore.Job {
+func startDurableJob(t *testing.T, d *engine.Durable, pipeline string) record.Job {
 	t.Helper()
-	job, created, err := d.Start(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:" + rand.Text()})
+	job, created, err := d.Start(t.Context(), record.NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:" + rand.Text()})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
@@ -118,9 +119,9 @@ func pauseAtTheGate(t *testing.T, e *engine.Engine, run *runnerv1.RunRequest) {
 	}
 }
 
-func reaches(t *testing.T, e *engine.Engine, jobID string, want jobs.State) jobstore.Job {
+func reaches(t *testing.T, e *engine.Engine, jobID string, want jobs.State) record.Job {
 	t.Helper()
-	var job jobstore.Job
+	var job record.Job
 	within(t, "job "+string(want), func() bool {
 		job = jobOf(t, e, jobID)
 		return job.State == want
@@ -214,7 +215,7 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	d := db.durable(t, e)
 	stop := lead(t, d)
 	job := startDurableJob(t, d, "queued-briefly")
-	var run jobstore.Run
+	var run record.Run
 	within(t, "the job's run to be queued", func() bool {
 		found, queued, err := e.Store.QueuedRunOf(t.Context(), job.ID)
 		if err != nil {
@@ -314,7 +315,7 @@ func TestADurableLeaderAdoptsAJobMadeWhileItWasDown(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
 	d := db.durable(t, e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	lead(t, d)
 	if run := claim(t, e); run.JobID != job.ID {
 		t.Fatalf("run = %+v", run)

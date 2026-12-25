@@ -10,13 +10,14 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 var evalBase = strings.Repeat("c", 40)
 
-func evalRequest(key, replayOf string, snapshot Snapshot) NewJob {
+func evalRequest(key, replayOf string, snapshot record.Snapshot) record.NewJob {
 	job := request(key)
-	job.Source, job.ReplayOf, job.Trial, job.Snapshot, job.BaseSHA = OriginEval, replayOf, 1, snapshot, evalBase
+	job.Source, job.ReplayOf, job.Trial, job.Snapshot, job.BaseSHA = record.OriginEval, replayOf, 1, snapshot, evalBase
 	return job
 }
 
@@ -28,7 +29,7 @@ func TestAnEvalJobKeepsItsSnapshotAndBaseCommit(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	if job.FactorySnapshot != "hash-1" || job.BaseSHA != evalBase || !job.Eval || job.Origin != OriginEval || job.ReplayOf != original.ID || job.Trial != 1 {
+	if job.FactorySnapshot != "hash-1" || job.BaseSHA != evalBase || !job.Eval || job.Origin != record.OriginEval || job.ReplayOf != original.ID || job.Trial != 1 {
 		t.Fatalf("eval job = %+v", job)
 	}
 	if stored, err := saved.Snapshot(t.Context(), "hash-1"); err != nil || !bytes.Equal(stored, body) {
@@ -132,7 +133,7 @@ func TestOnlyAnEvalJobKeepsASnapshot(t *testing.T) {
 	}
 }
 
-func forkRequest(key string) NewJob {
+func forkRequest(key string) record.NewJob {
 	fork := request(key)
 	fork.ForkOf, fork.BaseSHA = "j_first", evalBase
 	return fork
@@ -162,11 +163,11 @@ func TestAForkedJobKeepsTheJobItWasForkedFrom(t *testing.T) {
 
 func TestAForkedJobTakesNothingThatBelongsToTheFirst(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
-	for name, change := range map[string]func(*NewJob){
-		"without a base commit": func(job *NewJob) { job.BaseSHA = "" },
-		"with an issue":         func(job *NewJob) { job.IssueNumber = 7 },
-		"with a parent":         func(job *NewJob) { job.ParentJobID = "j_parent" },
-		"that is also an eval job": func(job *NewJob) {
+	for name, change := range map[string]func(*record.NewJob){
+		"without a base commit": func(job *record.NewJob) { job.BaseSHA = "" },
+		"with an issue":         func(job *record.NewJob) { job.IssueNumber = 7 },
+		"with a parent":         func(job *record.NewJob) { job.ParentJobID = "j_parent" },
+		"that is also an eval job": func(job *record.NewJob) {
 			*job = evalRequest("eval:fork", "j_first", saved.ForRun("hash-8", []byte("x")))
 			job.ForkOf = "j_first"
 		},

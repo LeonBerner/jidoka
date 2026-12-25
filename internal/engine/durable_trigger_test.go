@@ -14,7 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
@@ -41,7 +41,7 @@ func startLinkedJobs(t *testing.T, e *engine.Engine, d *engine.Durable) {
 	}
 	durable, unwoken := intake(d), intake(e)
 	var failed atomic.Bool
-	e.Trigger = func(ctx context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {
+	e.Trigger = func(ctx context.Context, request record.Trigger) (record.Job, bool, error) {
 		first := failed.CompareAndSwap(false, true)
 		start := durable
 		if first {

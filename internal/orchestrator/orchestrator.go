@@ -5,7 +5,7 @@ import (
 	"context"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 // Orchestrator is the only way that modules outside the adapter start, signal
@@ -15,10 +15,10 @@ type Orchestrator interface {
 	// and the existing job when the key already has one.
 	// Like Signal, it refuses with an *access.Refusal when the forge does not let
 	// whoever the job acts for write to its repository.
-	Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error)
-	Signal(ctx context.Context, jobID string, signal Signal) (jobstore.Job, error)
+	Start(ctx context.Context, job record.NewJob) (record.Job, bool, error)
+	Signal(ctx context.Context, jobID string, signal Signal) (record.Job, error)
 	// Cancel refuses nobody, so the caller checks that by may read the repository.
-	Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error)
+	Cancel(ctx context.Context, jobID, by string) (record.Job, error)
 }
 
 type Signal interface{ signal() }

@@ -11,7 +11,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
@@ -30,7 +30,7 @@ type commentRead struct {
 	turn    time.Time
 }
 
-func readOf(job jobstore.Job, pr forge.PR) commentRead {
+func readOf(job record.Job, pr forge.PR) commentRead {
 	read := commentRead{updated: pr.UpdatedAt.UTC(), state: job.State}
 	if job.PRStateAt != nil {
 		read.turn = job.PRStateAt.UTC()
@@ -61,7 +61,7 @@ func (c *commentReads) forget(jobID string) {
 
 // When actOnComments returns true or an error, the pull request must not merge
 // in this look.
-func (e *Engine) actOnComments(ctx context.Context, job jobstore.Job, pr forge.PR) (bool, error) {
+func (e *Engine) actOnComments(ctx context.Context, job record.Job, pr forge.PR) (bool, error) {
 	if e.Writer == nil || job.Eval {
 		return false, nil
 	}
@@ -108,7 +108,7 @@ func (e *Engine) actOnComments(ctx context.Context, job jobstore.Job, pr forge.P
 	return true, nil
 }
 
-func (e *Engine) unread(ctx context.Context, job jobstore.Job, repo forge.RepoRef, written []forge.ReviewComment, bots bool) ([]ship.Comment, error) {
+func (e *Engine) unread(ctx context.Context, job record.Job, repo forge.RepoRef, written []forge.ReviewComment, bots bool) ([]ship.Comment, error) {
 	type asker struct {
 		forge.Account
 		commands bool
@@ -137,7 +137,7 @@ func (e *Engine) unread(ctx context.Context, job jobstore.Job, repo forge.RepoRe
 	return comments, nil
 }
 
-func (e *Engine) commentBatch(job jobstore.Job, host string, batch ship.Batch) jobs.CommentBatch {
+func (e *Engine) commentBatch(job record.Job, host string, batch ship.Batch) jobs.CommentBatch {
 	quoted := batch.Quote()
 	event := jobs.CommentBatch{Through: batch.Through, Act: jobs.PRAct(batch.Act), By: batch.By, Bot: batch.Bot, Findings: quoted.Findings}
 	if batch.User != "" {

@@ -104,7 +104,7 @@ Write each query once, generate it for both engines, and share the generated typ
 - **Each store answers for its own tables.** `internal/insights` owns no table. The jobs store
   and the runs store each answer about their own tables. They use queries that sqlc generates
   from their own `queries/`, and the same time window as the dashboard bounds them. Insights
-  joins the answers in Go by job ID (`jobstore.Facts`, `runstore.EndedRun`). Archtest keeps
+  joins the answers in Go by job ID (`record.Facts`, `record.EndedRun`). Archtest keeps
   insights from importing the database package.
 - **Generated code is committed and checked.** `scripts/generate.sh` deletes the generated
   directories, runs `sqlc generate` pinned to one version, then runs `sqlcshare`. CI runs the
@@ -139,10 +139,11 @@ Write each query once, generate it for both engines, and share the generated typ
 - A dashboard that shows one repository still loads the runs of every repository in its
   window, and drops the others in Go. A run's repository is a fact about its job, and the runs
   store knows no job. The window bounds what the dashboard loads.
-- Every store takes a transaction as a `*sql.Tx`. The `fleet.Runs` and `factory.Runs` ports,
-  which the runs store implements, `identity.Runners` and `jobstore.Snapshot` all do. The
-  jobs store opens its transactions with `InTx`, binds its own generated queries to the
-  `*sql.Tx`, and hands the runs store the same `*sql.Tx`.
+- A transaction that two stores share is a `*sql.Tx`. The ports `fleet.Runs` and
+  `factory.SnapshotUser`, which the jobs store fills, take one, and so does `identity.Runners`.
+  `record.Snapshot` has no SQL. At run time, the jobs store asks a snapshot for `Keep`,
+  which takes the `*sql.Tx`. Inside the jobs store, each function takes the private `transaction`,
+  which has the generated queries bound to the `*sql.Tx`.
 - On SQLite, sqlc leaves a named argument as plain text in two places. One is the `WHERE` of an
   `ON CONFLICT` clause, and the other is a `CASE` on the left of an `IN`. On PostgreSQL, sqlc
   rewrites it, so `sqlcshare` fails on the different parameters of the two engines. Write the statement

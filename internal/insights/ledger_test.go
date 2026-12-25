@@ -9,7 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -22,7 +22,7 @@ func finishRun(t *testing.T, store fixture, jobID string, report *runnerv1.Repor
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	_, _, err = store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: cost}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil)
+	_, _, err = store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: cost}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scheduled, _, err := store.CreateJob(ctx, jobstore.NewJob{Source: "schedule:nightly", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
+	scheduled, _, err := store.CreateJob(ctx, record.NewJob{Source: "schedule:nightly", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestLedgerAveragesMergedHumanJobs(t *testing.T) {
 	if err != nil || figures.FeedbackRounds != 1 || figures.Tokens != 400 || *figures.HumanCommits != 3 || !figures.Merged || *figures.Cost != 4 {
 		t.Fatalf("figures = %+v, err = %v", figures, err)
 	}
-	if _, err := store.insights.JobFigures(ctx, "j_missing"); err != jobstore.ErrNotFound {
+	if _, err := store.insights.JobFigures(ctx, "j_missing"); err != record.ErrNotFound {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -154,7 +154,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
 		at(ended)
-		if _, _, err := store.CompleteRun(ctx, jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -10,7 +10,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -40,7 +40,7 @@ func historyOf(t *testing.T, request *runnerv1.RunRequest) []runnerv1.Review {
 func TestLaterRunsGetTheReviewsOfTheRunsBefore(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	first := assignRun(t, e)
 	if _, ok := first.Files[contract.ReviewHistoryFile]; ok {
 		t.Fatal("a job's first run gets a review history")
@@ -70,7 +70,7 @@ func TestLaterRunsGetTheReviewsOfTheRunsBefore(t *testing.T) {
 		t.Fatalf("the history leaked into the factory's files: %v", factoryOf(e).Files)
 	}
 
-	newJob(t, e, jobstore.NewJob{SourceKey: "api:other"})
+	newJob(t, e, record.NewJob{SourceKey: "api:other"})
 	if got := historyOf(t, assignRun(t, e)); got != nil {
 		t.Fatalf("another job gets %+v", got)
 	}
@@ -89,7 +89,7 @@ func TestAReportedReviewCannotChangeTheVerdictTheMergeReads(t *testing.T) {
 			e := newMergingEngine(t)
 			setAutoMerge(e, "owner/repo", true)
 			pull := judgedPull(e)
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			reports := []runnerv1.Review{reviewAt(firstHead, test.reported, "Told you.")}
 			opening := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
 			opening.Reviews = reports
@@ -111,7 +111,7 @@ func TestAReportedReviewCannotChangeTheVerdictTheMergeReads(t *testing.T) {
 
 func TestACompletionWithReviewsNoRunnerCouldReportIsRefused(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	for _, reviews := range [][]runnerv1.Review{
 		{reviewAt(firstHead, "approve", "x")},

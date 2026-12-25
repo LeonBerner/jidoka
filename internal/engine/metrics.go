@@ -3,7 +3,7 @@ package engine
 import (
 	"time"
 
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 )
 
@@ -38,7 +38,7 @@ func measure(meter metrics.Meter) measured {
 	}
 }
 
-func (m measured) claimed(run jobstore.Run, now time.Time) {
+func (m measured) claimed(run record.Run, now time.Time) {
 	if run.QueuedAt == nil {
 		return
 	}

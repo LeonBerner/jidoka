@@ -10,38 +10,17 @@ import (
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 // A read that takes repos leaves out every job of another repository.
 
-// Facts leaves out the job's text.
-type Facts struct {
-	ID             string
-	Origin         string
-	Repo           string
-	Pipeline       string
-	State          jobs.State
-	Automation     bool
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	PROpenedAt     *time.Time
-	FirstReviewAt  *time.Time
-	MergedAt       *time.Time
-	MergedBy       jobs.MergedBy
-	PRState        jobs.PRState
-	HumanReviews   int
-	HumanCommits   *int
-	StewardRetries int
-	MergeGate      jobs.MergeGate
-	Agreement      jobs.Agreement
-}
-
 // Every statement that reads Facts returns the same columns.
 type factsRow = sqlitedb.ListJobsMovedSinceRow
 
-func newFacts(row factsRow) Facts {
-	facts := Facts{
+func newFacts(row factsRow) record.Facts {
+	facts := record.Facts{
 		ID:             row.ID,
 		Origin:         row.Origin,
 		Repo:           row.Repo,
@@ -75,60 +54,54 @@ func (s *Store) Repos(ctx context.Context) ([]string, error) {
 	return s.pool.ListRepos(ctx)
 }
 
-func (s *Store) MovedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]Facts, error) {
+func (s *Store) MovedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]record.Facts, error) {
 	rows, err := s.pool.ListJobsMovedSince(ctx, sqlitedb.ListJobsMovedSinceParams{Since: database.Stamp(since), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
 		return nil, err
 	}
-	found := make([]Facts, 0, len(rows))
+	found := make([]record.Facts, 0, len(rows))
 	for _, row := range rows {
 		found = append(found, newFacts(row))
 	}
 	return found, nil
 }
 
-func (s *Store) MergedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]Facts, error) {
+func (s *Store) MergedSince(ctx context.Context, since time.Time, repos jobs.Repos) ([]record.Facts, error) {
 	rows, err := s.pool.ListMergedJobs(ctx, sqlitedb.ListMergedJobsParams{Since: database.Stamp(since), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
 		return nil, err
 	}
-	found := make([]Facts, 0, len(rows))
+	found := make([]record.Facts, 0, len(rows))
 	for _, row := range rows {
 		found = append(found, newFacts(factsRow(row)))
 	}
 	return found, nil
 }
 
-func (s *Store) FactsOf(ctx context.Context, ids []string, repos jobs.Repos) ([]Facts, error) {
+func (s *Store) FactsOf(ctx context.Context, ids []string, repos jobs.Repos) ([]record.Facts, error) {
 	rows, err := s.pool.ListJobFactsByID(ctx, sqlitedb.ListJobFactsByIDParams{Ids: names(ids), EveryRepo: flag(repos.Every()), Repos: names(repos.Names())})
 	if err != nil {
 		return nil, err
 	}
-	found := make([]Facts, 0, len(rows))
+	found := make([]record.Facts, 0, len(rows))
 	for _, row := range rows {
 		found = append(found, newFacts(factsRow(row)))
 	}
 	return found, nil
 }
 
-type HumanTouch struct {
-	JobID string
-	Kind  jobs.Touch
-	At    time.Time
-}
-
-func (s *Store) TouchesOf(ctx context.Context, ids []string) ([]HumanTouch, error) {
+func (s *Store) TouchesOf(ctx context.Context, ids []string) ([]record.HumanTouch, error) {
 	rows, err := s.pool.ListTouches(ctx, names(ids))
 	if err != nil {
 		return nil, err
 	}
-	found := make([]HumanTouch, 0, len(rows))
+	found := make([]record.HumanTouch, 0, len(rows))
 	for _, row := range rows {
 		at := database.ParseTime(some(row.At))
 		if at == nil {
 			continue
 		}
-		found = append(found, HumanTouch{JobID: row.JobID, Kind: jobs.Touch(row.Kind), At: *at})
+		found = append(found, record.HumanTouch{JobID: row.JobID, Kind: jobs.Touch(row.Kind), At: *at})
 	}
 	return found, nil
 }
@@ -145,19 +118,12 @@ func (s *Store) FeedbackRounds(ctx context.Context, ids []string) (map[string]in
 	return rounds, nil
 }
 
-// A job's FirstTurn lasts from its creation until it first leaves working and
-// waiting.
-type FirstTurn struct {
-	Runs      []string
-	MergeGate jobs.MergeGate
-}
-
-func (s *Store) FirstTurns(ctx context.Context, ids []string) (map[string]FirstTurn, error) {
+func (s *Store) FirstTurns(ctx context.Context, ids []string) (map[string]record.FirstTurn, error) {
 	rows, err := s.pool.ListJobMoves(ctx, names(ids))
 	if err != nil {
 		return nil, err
 	}
-	turns := map[string]FirstTurn{}
+	turns := map[string]record.FirstTurn{}
 	over := map[string]bool{}
 	for _, row := range rows {
 		if over[row.JobID] {

@@ -13,7 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const (
@@ -113,7 +113,7 @@ func (a jobAPI) mergedPRs(ctx context.Context, repo forge.RepoRef, commits []str
 	return merged, nil
 }
 
-func (v jobViews) foundJob(ctx context.Context, record jobstore.Job) (*jidokav1.FoundJob, error) {
+func (v jobViews) foundJob(ctx context.Context, record record.Job) (*jidokav1.FoundJob, error) {
 	history, err := v.store.RunsOf(ctx, record.ID)
 	if err != nil {
 		return nil, err
@@ -141,7 +141,7 @@ func (v jobViews) foundJob(ctx context.Context, record jobstore.Job) (*jidokav1.
 	return found, nil
 }
 
-func agentsOf(history []jobstore.Run) []runnerv1.Agent {
+func agentsOf(history []record.Run) []runnerv1.Agent {
 	var agents []runnerv1.Agent
 	for _, run := range history {
 		for _, stage := range run.Stages {

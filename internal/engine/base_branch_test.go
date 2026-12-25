@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
@@ -53,7 +53,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 			log := &bytes.Buffer{}
 			e.Log = log
 
-			job := newJob(t, e, jobstore.NewJob{
+			job := newJob(t, e, record.NewJob{
 				Source:     "run",
 				BaseBranch: "release/1.2",
 				Title:      "Ship fix",

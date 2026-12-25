@@ -7,13 +7,13 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{Title: "Fix it", Body: "Do the work", SourceKey: "api:cp-1"})
+	job := newJob(t, e, record.NewJob{Title: "Fix it", Body: "Do the work", SourceKey: "api:cp-1"})
 	req1 := assignRun(t, e)
 	if req1.ResumeFromStep != "" || req1.Checkpoint != nil {
 		t.Fatalf("first run should not resume: %+v", req1)

@@ -10,7 +10,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -32,7 +32,7 @@ type resolved struct {
 // calls give for one run at a time.
 func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runnerv1.Hello, most int, give func(*runnerv1.RunRequest)) (int, error) {
 	memo := map[string]resolved{}
-	resolve := func(run jobstore.Run) resolved {
+	resolve := func(run record.Run) resolved {
 		found, ok := memo[run.FactorySnapshot]
 		if !ok {
 			found.cfg, found.fallback = e.resolveConfig(ctx, run)
@@ -41,7 +41,7 @@ func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runner
 		return found
 	}
 	asking := fleet.Runner{Labels: hello.Labels, Harnesses: hello.Harnesses, Isolation: hello.Isolation, Probed: hello.Probed}
-	accept := func(run jobstore.Run, job jobstore.Job) bool {
+	accept := func(run record.Run, job record.Job) bool {
 		found := resolve(run)
 		// An eval run whose candidate may yet be read waits for it, unclaimed.
 		if candidateUnread(job, found.fallback) {
@@ -86,7 +86,7 @@ func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runner
 	return given, errors.Join(failures...)
 }
 
-func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed resolved, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
+func (e *Engine) runRequest(ctx context.Context, claim record.Claim, claimed resolved, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
 	cfg := claimed.cfg
 	if reason := e.startRefusal(ctx, claim.Job); reason != "" {
 		return nil, e.refuse(ctx, claim.Run.ID, reason)
@@ -219,7 +219,7 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 		StartedBy:      e.startedBy(ctx, claim.Job),
 		Vars:           map[string]string{"repo": claim.Job.Repo, "auto_merge": strconv.FormatBool(autoMerge)},
 		Inputs:         inputs,
-		Prompt:         jobstore.RenderLog(claim.Entries),
+		Prompt:         record.RenderLog(claim.Entries),
 		Files:          files,
 		Steps:          steps,
 		TimeoutMillis:  timeoutMillis,

@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -25,11 +26,11 @@ func openStore(t *testing.T) *Store {
 
 func (s *Store) q() databasetest.Querier { return databasetest.SQL(s.db) }
 
-func request(key string) NewJob {
-	return NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key}
+func request(key string) record.NewJob {
+	return record.NewJob{Source: "api", Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key}
 }
 
-func createJob(t *testing.T, store *Store, key string) Job {
+func createJob(t *testing.T, store *Store, key string) record.Job {
 	t.Helper()
 	job, created, err := store.CreateJob(t.Context(), request(key))
 	if err != nil || !created {
@@ -38,7 +39,7 @@ func createJob(t *testing.T, store *Store, key string) Job {
 	return job
 }
 
-func claimRun(t *testing.T, store *Store, job Job) *Claim {
+func claimRun(t *testing.T, store *Store, job record.Job) *record.Claim {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
@@ -52,7 +53,7 @@ func claimRun(t *testing.T, store *Store, job Job) *Claim {
 
 func dropReports(t *testing.T, store *Store, jobID string) {
 	t.Helper()
-	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM job_entries WHERE job_id=? AND kind=?`, jobID, EntryReport); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `DELETE FROM job_entries WHERE job_id=? AND kind=?`, jobID, record.EntryReport); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -81,12 +82,12 @@ func reported(state jobs.State) runs.State {
 
 func completeRun(t *testing.T, store *Store, runID string, state jobs.State) {
 	t.Helper()
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: runID, Status: reported(state)}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: runID, Status: reported(state)}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func reload(t *testing.T, store *Store, id string) Job {
+func reload(t *testing.T, store *Store, id string) record.Job {
 	t.Helper()
 	job, err := store.Job(t.Context(), id)
 	if err != nil {
@@ -102,7 +103,7 @@ func TestCreateJobHasIDBranchAndFirstEntry(t *testing.T) {
 		t.Fatalf("job = %+v", job)
 	}
 	entries, err := store.Entries(t.Context(), job.ID)
-	if err != nil || len(entries) != 1 || entries[0].Kind != EntryRequest || entries[0].Body != "Do the work" {
+	if err != nil || len(entries) != 1 || entries[0].Kind != record.EntryRequest || entries[0].Body != "Do the work" {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
 }
@@ -125,7 +126,7 @@ func TestOneActiveJobPerIssueAndAcknowledgement(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries, _ := store.Entries(t.Context(), first.ID)
-	if len(entries) != 2 || entries[1].Kind != EntryMessage {
+	if len(entries) != 2 || entries[1].Kind != record.EntryMessage {
 		t.Fatalf("no acknowledgement: %+v", entries)
 	}
 	withIssue.SourceKey = "api:2"
@@ -219,7 +220,7 @@ func TestAJobKeepsItsRetriesUntilAPersonReplies(t *testing.T) {
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
 	lost := jobs.RunEnded{Ending: jobs.Ending{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second}}}}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, lost.Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, lost.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	retrying, err := store.Job(t.Context(), job.ID)
@@ -256,7 +257,7 @@ func TestOpenRestoresDataAfterRestart(t *testing.T) {
 
 func TestAnAutomationJobWithAPullRequestDoesNotHoldItsSchedule(t *testing.T) {
 	store := openStore(t)
-	scheduled := func(key string) NewJob {
+	scheduled := func(key string) record.NewJob {
 		job := request(key)
 		job.Source = "schedule:nightly"
 		return job
@@ -279,9 +280,9 @@ func TestJobOverrideRunsOnAndVarsRoundTrip(t *testing.T) {
 	ctx := t.Context()
 
 	override := contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
-	job, createdJob, err := store.CreateJob(ctx, NewJob{
+	job, createdJob, err := store.CreateJob(ctx, record.NewJob{
 		Source:       "schedule:audit-deps",
-		Origin:       OriginSchedule,
+		Origin:       record.OriginSchedule,
 		Repo:         "owner/api",
 		Title:        "audit-deps",
 		Body:         "Audit dependencies.",

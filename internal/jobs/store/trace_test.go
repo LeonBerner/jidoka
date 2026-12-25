@@ -9,20 +9,21 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 var traceIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-func traceRows(t *testing.T, store *Store, jobID string) ([]Delivery, []TraceMessage) {
+func traceRows(t *testing.T, store *Store, jobID string) ([]record.Delivery, []record.TraceMessage) {
 	t.Helper()
-	var rows []Delivery
-	var messages []TraceMessage
+	var rows []record.Delivery
+	var messages []record.TraceMessage
 	for _, row := range deliveries(t, store, jobID) {
-		if row.Kind != DeliverTrace {
+		if row.Kind != record.DeliverTrace {
 			continue
 		}
-		var message TraceMessage
+		var message record.TraceMessage
 		if err := row.Decode(&message); err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +82,7 @@ func TestATracedJobOwesItsRunsSubtreeAndThenItsOwnSpan(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("trace rows = %+v, want the run and the job", rows)
 	}
-	if got, want := messages[0], (TraceMessage{TraceID: job.TraceID, Run: claim.Run.ID}); got != want {
+	if got, want := messages[0], (record.TraceMessage{TraceID: job.TraceID, Run: claim.Run.ID}); got != want {
 		t.Errorf("run row = %+v, want %+v", got, want)
 	}
 	if got := messages[1]; got.TraceID != job.TraceID || got.Run != "" || got.State != jobs.Failed || !got.At.Equal(at) {
@@ -110,7 +111,7 @@ func TestARunCancelledWhileItRunsOwesItsSubtreeOnce(t *testing.T) {
 	store := openStore(t)
 	store.SetTracing(true)
 	job := createJob(t, store, "trace:stop")
-	cancelled := func() *Claim {
+	cancelled := func() *record.Claim {
 		t.Helper()
 		claim := claimRun(t, store, job)
 		if _, err := store.Cancel(t.Context(), job.ID, "ana"); err != nil {
@@ -129,10 +130,10 @@ func TestARunCancelledWhileItRunsOwesItsSubtreeOnce(t *testing.T) {
 
 	reported := cancelled()
 	before := logged()
-	if _, moved, err := store.CompleteRun(t.Context(), Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil || moved {
+	if _, moved, err := store.CompleteRun(t.Context(), record.Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil || moved {
 		t.Fatalf("CompleteRun: moved = %v, err = %v", moved, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, ErrNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("a second completion: %v", err)
 	}
 	if after := logged(); after != before {
@@ -170,7 +171,7 @@ func TestACancelledRunOfAnUntracedJobOwesNoSpans(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if rows, _ := traceRows(t, store, job.ID); len(rows) != 0 {

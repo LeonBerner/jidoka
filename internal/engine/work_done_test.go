@@ -7,7 +7,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -27,7 +27,7 @@ func (s *linkedSetup) issueComments(t *testing.T) []forgetest.Comment {
 	return found
 }
 
-func (s *linkedSetup) mergeAs(t *testing.T, job jobstore.Job, number int) {
+func (s *linkedSetup) mergeAs(t *testing.T, job record.Job, number int) {
 	t.Helper()
 	s.finish(t, job, runs.Succeeded, &forge.PR{Number: number, OpenedAt: s.clock.UTC()})
 	s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: number, Merged: true, MergeSHA: "merge", ChangedAt: s.clock.UTC()})

@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -44,9 +45,9 @@ func (f *fixture) inTx(work func(transaction) error) error {
 	return f.store.inTx(f.t.Context(), work)
 }
 
-func (f *fixture) enqueue(job, harness string) Run {
+func (f *fixture) enqueue(job, harness string) record.Run {
 	f.t.Helper()
-	var run Run
+	var run record.Run
 	f.tx(func(tx transaction) (err error) {
 		run, err = enqueueRun(f.t.Context(), tx, newRun{JobID: job, Harness: harness}, f.now)
 		return err
@@ -61,7 +62,7 @@ func (f *fixture) claim(runID, runner string) {
 	})
 }
 
-func (f *fixture) finish(c Completion) error {
+func (f *fixture) finish(c record.Completion) error {
 	f.t.Helper()
 	return f.inTx(func(tx transaction) error {
 		if _, err := lockRunning(f.t.Context(), tx, c.RunID); err != nil {
@@ -91,7 +92,7 @@ func output(sequence int, text string) json.RawMessage {
 func TestAClaimTakesAQueuedRunOnce(t *testing.T) {
 	f := open(t)
 	run := f.enqueue("job-1", "claude")
-	if run.Status != runs.Queued || run.JobID != "job-1" || run.Kind != KindAgent || run.Harness != "claude" || run.Runner != "" || run.StartedAt != nil {
+	if run.Status != runs.Queued || run.JobID != "job-1" || run.Kind != record.KindAgent || run.Harness != "claude" || run.Runner != "" || run.StartedAt != nil {
 		t.Fatalf("queued run = %+v", run)
 	}
 
@@ -104,10 +105,10 @@ func TestAClaimTakesAQueuedRunOnce(t *testing.T) {
 	err = f.inTx(func(tx transaction) error {
 		return claimQueuedRun(t.Context(), tx, run.ID, "runner-2", f.now, f.now)
 	})
-	if !errors.Is(err, ErrContended) {
-		t.Fatalf("second claim = %v, want ErrContended", err)
+	if !errors.Is(err, errContended) {
+		t.Fatalf("second claim = %v, want errContended", err)
 	}
-	if _, err := f.store.Run(t.Context(), "run_missing"); !errors.Is(err, ErrNotFound) {
+	if _, err := f.store.Run(t.Context(), "run_missing"); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("missing run = %v, want ErrNotFound", err)
 	}
 }
@@ -133,7 +134,7 @@ func TestFinishRecordsTheResultAndWhatTheRunSaved(t *testing.T) {
 	f := open(t)
 	runID := f.running("job-1", "runner-1")
 	tokens, cost := int64(120), 0.5
-	completion := Completion{
+	completion := record.Completion{
 		RunID:      runID,
 		Status:     runs.Failed,
 		Report:     &runnerv1.Report{Outcome: "failed", Summary: "Broke"},
@@ -177,7 +178,7 @@ func TestFinishRecordsTheResultAndWhatTheRunSaved(t *testing.T) {
 		t.Fatalf("history = %+v, err = %v", history, err)
 	}
 
-	if err := f.finish(completion); !errors.Is(err, ErrNotActive) {
+	if err := f.finish(completion); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("second finish = %v, want ErrNotActive", err)
 	}
 }
@@ -191,7 +192,7 @@ func TestAStepKeepsWhenItStartedAndWhatItsAgentsDid(t *testing.T) {
 		Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}, StartedAt: started, EndedAt: started.Add(time.Minute),
 		InputTokens: &tokens, Tools: []runnerv1.ToolCall{{Name: "Bash", StartedAt: started, Failed: true}}, ToolsDropped: 4,
 	}
-	if err := f.finish(Completion{RunID: runID, Status: runs.Succeeded, Stages: []runnerv1.StageResult{
+	if err := f.finish(record.Completion{RunID: runID, Status: runs.Succeeded, Stages: []runnerv1.StageResult{
 		{Name: "checkout", Kind: "run", State: runnerv1.StageSkipped},
 		{Name: "build", Kind: "agent", State: "succeeded", StartedAt: started, DurationMillis: 60_000, Agents: []runnerv1.Agent{agent}},
 	}}); err != nil {
@@ -223,13 +224,13 @@ func TestAStepKeepsWhenItStartedAndWhatItsAgentsDid(t *testing.T) {
 func TestARunThatSavedNothingHasNoPatchOrCheckpoint(t *testing.T) {
 	f := open(t)
 	runID := f.running("job-1", "runner-1")
-	if err := f.finish(Completion{RunID: runID, Status: runs.Succeeded}); err != nil {
+	if err := f.finish(record.Completion{RunID: runID, Status: runs.Succeeded}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.RunPatch(t.Context(), runID); !errors.Is(err, ErrNotFound) {
+	if _, err := f.store.RunPatch(t.Context(), runID); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("patch = %v, want ErrNotFound", err)
 	}
-	if _, err := f.store.RunCheckpoint(t.Context(), runID); !errors.Is(err, ErrNotFound) {
+	if _, err := f.store.RunCheckpoint(t.Context(), runID); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("checkpoint = %v, want ErrNotFound", err)
 	}
 	if run, err := f.store.Run(t.Context(), runID); err != nil || run.Patch || run.Checkpoint {
@@ -246,10 +247,10 @@ func TestARunThatIsNotRunningCannotBeLocked(t *testing.T) {
 			return err
 		})
 	}
-	if err := lock("run_missing"); !errors.Is(err, ErrNotFound) {
+	if err := lock("run_missing"); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("missing run = %v, want ErrNotFound", err)
 	}
-	if err := lock(queued.ID); !errors.Is(err, ErrNotActive) {
+	if err := lock(queued.ID); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("queued run = %v, want ErrNotActive", err)
 	}
 	f.claim(queued.ID, "runner-1")
@@ -265,7 +266,7 @@ func TestJobOfNamesTheJobOfARun(t *testing.T) {
 		if job, err := jobOfRun(t.Context(), tx, run.ID); err != nil || job != "job-7" {
 			t.Fatalf("job = %q, err = %v", job, err)
 		}
-		if _, err := jobOfRun(t.Context(), tx, "run_missing"); !errors.Is(err, ErrNotFound) {
+		if _, err := jobOfRun(t.Context(), tx, "run_missing"); !errors.Is(err, record.ErrNotFound) {
 			t.Fatalf("missing run = %v, want ErrNotFound", err)
 		}
 		return nil
@@ -302,13 +303,13 @@ func TestIngestEventsIsOrderedAndIdempotent(t *testing.T) {
 		t.Fatalf("page after the last = %+v, err = %v", page, err)
 	}
 
-	if _, err = f.store.IngestEvents(ctx, "run_missing", []json.RawMessage{event(1, "step.started", "name=a")}); !errors.Is(err, ErrNotFound) {
+	if _, err = f.store.IngestEvents(ctx, "run_missing", []json.RawMessage{event(1, "step.started", "name=a")}); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("missing run = %v, want ErrNotFound", err)
 	}
-	if err = f.finish(Completion{RunID: runID, Status: runs.Succeeded}); err != nil {
+	if err = f.finish(record.Completion{RunID: runID, Status: runs.Succeeded}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.store.IngestEvents(ctx, runID, []json.RawMessage{event(4, "step.started", "name=a")}); !errors.Is(err, ErrNotActive) {
+	if _, err = f.store.IngestEvents(ctx, runID, []json.RawMessage{event(4, "step.started", "name=a")}); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("finished run = %v, want ErrNotActive", err)
 	}
 }
@@ -333,7 +334,7 @@ func TestProgressFollowsTheStepAndTheActionItsAgentNamed(t *testing.T) {
 	if progress, err = f.store.RunProgress(ctx, runID); err != nil || progress.Action != "Run go test ./..." {
 		t.Fatalf("progress = %+v, err = %v", progress, err)
 	}
-	if none, err := f.store.RunProgress(ctx, "run_missing"); err != nil || none != (Progress{}) {
+	if none, err := f.store.RunProgress(ctx, "run_missing"); err != nil || none != (record.Progress{}) {
 		t.Fatalf("progress of a run that has none = %+v, err = %v", none, err)
 	}
 }
@@ -420,8 +421,8 @@ func TestLeasesRenewAndExpire(t *testing.T) {
 			return expireRun(t.Context(), tx, runID, runs.Next(runs.Running, runs.LeaseLost{}), f.now)
 		})
 	}
-	if err := expire(); !errors.Is(err, ErrNotActive) {
-		t.Fatalf("expiring a run its runner renewed = %v, want %v", err, ErrNotActive)
+	if err := expire(); !errors.Is(err, record.ErrNotActive) {
+		t.Fatalf("expiring a run its runner renewed = %v, want %v", err, record.ErrNotActive)
 	}
 	f.now = f.now.Add(15 * time.Minute)
 	if expired, err := f.store.ExpiredRuns(t.Context()); err != nil || len(expired) != 1 || expired[0].ID != runID || expired[0].JobID != "job-1" {
@@ -475,7 +476,7 @@ func TestWhichJobsHaveActiveRuns(t *testing.T) {
 	f.running("job-1", "runner-1")
 	f.enqueue("job-2", "claude")
 	ended := f.running("job-3", "runner-2")
-	if err := f.finish(Completion{RunID: ended, Status: runs.Succeeded}); err != nil {
+	if err := f.finish(record.Completion{RunID: ended, Status: runs.Succeeded}); err != nil {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
@@ -520,21 +521,21 @@ func TestLatestCheckpointIsTheLatestRunsAndOnlyAfterAFailure(t *testing.T) {
 		t.Fatal("a job without runs has a checkpoint")
 	}
 	failed := f.running("job-1", "runner-1")
-	if err := f.finish(Completion{RunID: failed, Status: runs.Failed, Checkpoint: &runnerv1.Checkpoint{FailedStep: "test", HeadSHA: "abc"}}); err != nil {
+	if err := f.finish(record.Completion{RunID: failed, Status: runs.Failed, Checkpoint: &runnerv1.Checkpoint{FailedStep: "test", HeadSHA: "abc"}}); err != nil {
 		t.Fatal(err)
 	}
 	if found, ok := look(); !ok || found.RunID != failed || found.Checkpoint.FailedStep != "test" {
 		t.Fatalf("latest = (%+v, %v)", found, ok)
 	}
 	later := f.running("job-1", "runner-1")
-	if err := f.finish(Completion{RunID: later, Status: runs.Failed}); err != nil {
+	if err := f.finish(record.Completion{RunID: later, Status: runs.Failed}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := look(); ok {
 		t.Fatal("a failed run that saved none still reports the earlier checkpoint")
 	}
 	succeeded := f.running("job-1", "runner-1")
-	if err := f.finish(Completion{RunID: succeeded, Status: runs.Succeeded, Checkpoint: &runnerv1.Checkpoint{FailedStep: "x"}}); err != nil {
+	if err := f.finish(record.Completion{RunID: succeeded, Status: runs.Succeeded, Checkpoint: &runnerv1.Checkpoint{FailedStep: "x"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := look(); ok {
@@ -547,13 +548,13 @@ func TestDropCheckpointsKeepsTheOneNamed(t *testing.T) {
 	var ids []string
 	for range 3 {
 		id := f.running("job-1", "runner-1")
-		if err := f.finish(Completion{RunID: id, Status: runs.Failed, Checkpoint: &runnerv1.Checkpoint{FailedStep: "test"}}); err != nil {
+		if err := f.finish(record.Completion{RunID: id, Status: runs.Failed, Checkpoint: &runnerv1.Checkpoint{FailedStep: "test"}}); err != nil {
 			t.Fatal(err)
 		}
 		ids = append(ids, id)
 	}
 	other := f.running("job-2", "runner-1")
-	if err := f.finish(Completion{RunID: other, Status: runs.Failed, Checkpoint: &runnerv1.Checkpoint{FailedStep: "test"}}); err != nil {
+	if err := f.finish(record.Completion{RunID: other, Status: runs.Failed, Checkpoint: &runnerv1.Checkpoint{FailedStep: "test"}}); err != nil {
 		t.Fatal(err)
 	}
 	has := func(id string) bool {
@@ -576,11 +577,11 @@ func TestDeleteForJobRemovesItsRunsAndWhatTheySaved(t *testing.T) {
 	if _, err := f.store.IngestEvents(t.Context(), doomed, []json.RawMessage{event(1, "step.started", "name=a")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.finish(Completion{RunID: doomed, Status: runs.Failed, Patch: []byte("p"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "a"}, Stages: []runnerv1.StageResult{{Name: "a", Kind: "run", State: "failed"}}}); err != nil {
+	if err := f.finish(record.Completion{RunID: doomed, Status: runs.Failed, Patch: []byte("p"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "a"}, Stages: []runnerv1.StageResult{{Name: "a", Kind: "run", State: "failed"}}}); err != nil {
 		t.Fatal(err)
 	}
 	kept := f.running("job-2", "runner-1")
-	if err := f.finish(Completion{RunID: kept, Status: runs.Succeeded, Patch: []byte("p")}); err != nil {
+	if err := f.finish(record.Completion{RunID: kept, Status: runs.Succeeded, Patch: []byte("p")}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -608,7 +609,7 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 		if _, err := f.store.IngestEvents(ctx, id, []json.RawMessage{event(1, "step.started", "name=a")}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.finish(Completion{RunID: id, Status: runs.Failed, Patch: []byte("p"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "a"}}); err != nil {
+		if err := f.finish(record.Completion{RunID: id, Status: runs.Failed, Patch: []byte("p"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "a"}}); err != nil {
 			t.Fatal(err)
 		}
 		return id
@@ -623,7 +624,7 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 	if _, err := f.store.IngestEvents(ctx, recent, []json.RawMessage{event(1, "step.started", "name=a")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.finish(Completion{RunID: recent, Status: runs.Failed, Patch: []byte("p"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "a"}}); err != nil {
+	if err := f.finish(record.Completion{RunID: recent, Status: runs.Failed, Patch: []byte("p"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "a"}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -715,7 +716,7 @@ func TestTheQueueAndTheRunsARunnerHolds(t *testing.T) {
 		t.Fatalf("queue = %+v, err = %v", queue, err)
 	}
 	running, err := f.store.RunningRuns(ctx)
-	if err != nil || len(running) != 1 || running[0].Runner != "runner-1" || running[0].JobID != "job-1" || running[0].Kind != KindAgent || running[0].StartedAt.IsZero() {
+	if err != nil || len(running) != 1 || running[0].Runner != "runner-1" || running[0].JobID != "job-1" || running[0].Kind != record.KindAgent || running[0].StartedAt.IsZero() {
 		t.Fatalf("running = %+v, err = %v", running, err)
 	}
 	f.tx(func(tx transaction) error {
@@ -745,7 +746,7 @@ func TestTheSnapshotsInUseAreThoseOfQueuedAndRunningRuns(t *testing.T) {
 	f.claim(running, "runner-1")
 	finished := queue("job-3", "hash-finished")
 	f.claim(finished, "runner-1")
-	if err := f.finish(Completion{RunID: finished, Status: runs.Succeeded}); err != nil {
+	if err := f.finish(record.Completion{RunID: finished, Status: runs.Succeeded}); err != nil {
 		t.Fatal(err)
 	}
 	queue("job-4", "")
@@ -781,25 +782,25 @@ func TestEventStepNameReadsStepEvents(t *testing.T) {
 
 func TestFirstHomeIsTheOldestRunsThatHadOne(t *testing.T) {
 	f := open(t)
-	if home, err := f.store.FirstHome(t.Context(), "job-1"); err != nil || home != (Home{}) {
+	if home, err := f.store.FirstHome(t.Context(), "job-1"); err != nil || home != (record.Home{}) {
 		t.Fatalf("home = %+v, err = %v; want none", home, err)
 	}
 	for _, commit := range []string{"", "first", "second"} {
 		id := f.running("job-1", "runner-1")
 		if commit != "" {
-			if err := f.store.SetRunHome(t.Context(), id, Home{Repo: "owner/home", SHA: commit}); err != nil {
+			if err := f.store.SetRunHome(t.Context(), id, record.Home{Repo: "owner/home", SHA: commit}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if run, err := f.store.Run(t.Context(), id); err != nil || run.Home.SHA != commit {
 			t.Fatalf("run = %+v, err = %v", run, err)
 		}
-		if err := f.finish(Completion{RunID: id, Status: runs.Failed}); err != nil {
+		if err := f.finish(record.Completion{RunID: id, Status: runs.Failed}); err != nil {
 			t.Fatal(err)
 		}
 		f.now = f.now.Add(time.Minute)
 	}
-	if home, err := f.store.FirstHome(t.Context(), "job-1"); err != nil || home != (Home{Repo: "owner/home", SHA: "first"}) {
+	if home, err := f.store.FirstHome(t.Context(), "job-1"); err != nil || home != (record.Home{Repo: "owner/home", SHA: "first"}) {
 		t.Fatalf("home = %+v, err = %v; want the first", home, err)
 	}
 }

@@ -7,9 +7,10 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
-func claimedJobs(t *testing.T, store *Store, caps ProjectCaps, most int) []string {
+func claimedJobs(t *testing.T, store *Store, caps record.ProjectCaps, most int) []string {
 	t.Helper()
 	claims, err := store.ClaimRuns(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, caps, most)
 	if err != nil {
@@ -48,7 +49,7 @@ func TestClaimingSeveralRunsAtOnceKeepsAProjectsCap(t *testing.T) {
 	queuedJob(t, store, "api:3", "owner/repo")
 	other := queuedJob(t, store, "api:4", "owner/other").ID
 	want := append(append([]string(nil), capped...), other)
-	if got := claimedJobs(t, store, ProjectCaps{"owner/repo": 2}, 5); fmt.Sprint(got) != fmt.Sprint(want) {
+	if got := claimedJobs(t, store, record.ProjectCaps{"owner/repo": 2}, 5); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("claimed %v, want %v: two of the project capped at two, and the other project's", got, want)
 	}
 }
@@ -59,7 +60,7 @@ func TestAClaimTakesThePlacesOfOneProjectAtMost(t *testing.T) {
 	second := queuedJob(t, store, "api:2", "owner/two").ID
 	third := queuedJob(t, store, "api:3", "owner/one").ID
 	free := queuedJob(t, store, "api:4", "owner/free").ID
-	caps := ProjectCaps{"owner/one": 5, "owner/two": 5}
+	caps := record.ProjectCaps{"owner/one": 5, "owner/two": 5}
 	if got, want := claimedJobs(t, store, caps, 4), []string{first, third, free}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("claimed %v, want %v", got, want)
 	}
@@ -78,7 +79,7 @@ func TestBatchClaimsAtOnceTakeEachRunOnceAndKeepTheCap(t *testing.T) {
 		}
 		queuedJob(t, store, fmt.Sprintf("api:%d", i), repo)
 	}
-	caps := ProjectCaps{"owner/repo": limit}
+	caps := record.ProjectCaps{"owner/repo": limit}
 	var mu sync.Mutex
 	seen := map[string]bool{}
 	capped := 0

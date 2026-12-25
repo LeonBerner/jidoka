@@ -5,6 +5,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -127,7 +128,7 @@ func TestChangesByJobKeepTheFirstBaseAndTheLatestChange(t *testing.T) {
 	if err != nil || len(changes) != 1 {
 		t.Fatalf("changes = %+v, err = %v, want job-1 alone", changes, err)
 	}
-	want := JobChange{FirstBaseSHA: firstBase, Latest: runnerv1.Change{BaseSHA: laterBase, Files: 3, Additions: 10, Deletions: 4}}
+	want := record.JobChange{FirstBaseSHA: firstBase, Latest: runnerv1.Change{BaseSHA: laterBase, Files: 3, Additions: 10, Deletions: 4}}
 	if got := changes["job-1"]; got != want {
 		t.Fatalf("job-1 = %+v, want %+v", got, want)
 	}
@@ -169,6 +170,6 @@ func TestRanByJobCountsOnlyTheTimeEachRunSpentRunning(t *testing.T) {
 	}
 }
 
-func completion(runID string, status runs.State, tokens *int64, cost *float64) Completion {
-	return Completion{RunID: runID, Status: status, Tokens: tokens, Cost: cost}
+func completion(runID string, status runs.State, tokens *int64, cost *float64) record.Completion {
+	return record.Completion{RunID: runID, Status: status, Tokens: tokens, Cost: cost}
 }

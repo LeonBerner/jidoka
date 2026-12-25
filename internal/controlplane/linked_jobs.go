@@ -11,12 +11,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const checksReadTimeout = 3 * time.Second
 
-func (v jobViews) pullRequestMessage(record jobstore.Job, members map[string]string) *jidokav1.PullRequest {
+func (v jobViews) pullRequestMessage(record record.Job, members map[string]string) *jidokav1.PullRequest {
 	if record.PRNumber <= 0 {
 		return nil
 	}
@@ -30,7 +30,7 @@ func (v jobViews) pullRequestMessage(record jobstore.Job, members map[string]str
 	}
 }
 
-func (v jobViews) readChecks(ctx context.Context, records []jobstore.Job, set func(index int, checks *jidokav1.ChecksSummary)) {
+func (v jobViews) readChecks(ctx context.Context, records []record.Job, set func(index int, checks *jidokav1.ChecksSummary)) {
 	forges := v.current.Settings().Forges
 	if forges == nil {
 		return

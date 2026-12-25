@@ -9,7 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type Callers struct {
@@ -18,11 +18,11 @@ type Callers struct {
 	}
 	Access *access.Checker
 	Jobs   interface {
-		Job(ctx context.Context, id string) (jobstore.Job, error)
+		Job(ctx context.Context, id string) (record.Job, error)
 		Repos(ctx context.Context) ([]string, error)
 	}
 	Runs interface {
-		Run(ctx context.Context, id string) (jobstore.Run, error)
+		Run(ctx context.Context, id string) (record.Run, error)
 	}
 }
 
@@ -77,17 +77,17 @@ func (c Callers) MayRead(ctx context.Context, repo string) (bool, error) {
 }
 
 // A job the caller may not read is not found, as a job that does not exist.
-func (c Callers) ReadableJob(ctx context.Context, id string) (jobstore.Job, error) {
+func (c Callers) ReadableJob(ctx context.Context, id string) (record.Job, error) {
 	job, err := c.Jobs.Job(ctx, id)
 	if err != nil {
-		return jobstore.Job{}, LookupError("job", id, err)
+		return record.Job{}, LookupError("job", id, err)
 	}
 	may, err := c.MayRead(ctx, job.Repo)
 	if err != nil {
-		return jobstore.Job{}, err
+		return record.Job{}, err
 	}
 	if !may {
-		return jobstore.Job{}, LookupError("job", id, jobstore.ErrNotFound)
+		return record.Job{}, LookupError("job", id, record.ErrNotFound)
 	}
 	return job, nil
 }
@@ -104,15 +104,15 @@ func (c Callers) CheckExisting(ctx context.Context, request access.Request) erro
 	return c.jobAccess().Explain(ctx, reader, request.Repo, refusal)
 }
 
-func (c Callers) ReadableRun(ctx context.Context, id string) (jobstore.Run, error) {
+func (c Callers) ReadableRun(ctx context.Context, id string) (record.Run, error) {
 	run, err := c.Runs.Run(ctx, id)
 	if err != nil {
-		return jobstore.Run{}, LookupError("run", id, err)
+		return record.Run{}, LookupError("run", id, err)
 	}
 	if _, err := c.ReadableJob(ctx, run.JobID); connect.CodeOf(err) == connect.CodeNotFound {
-		return jobstore.Run{}, LookupError("run", id, jobstore.ErrNotFound)
+		return record.Run{}, LookupError("run", id, record.ErrNotFound)
 	} else if err != nil {
-		return jobstore.Run{}, err
+		return record.Run{}, err
 	}
 	return run, nil
 }

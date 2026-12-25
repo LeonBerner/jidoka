@@ -5,7 +5,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -43,7 +43,7 @@ const (
 	gateOther     = "other"
 )
 
-// workMetrics is the store's jobstore.Observer, so it counts what any process
+// workMetrics is the store's record.Observer, so it counts what any process
 // commits.
 type workMetrics struct {
 	runs      metrics.Histogram
@@ -60,7 +60,7 @@ type workMetrics struct {
 	repos     *metrics.Bound
 }
 
-var _ jobstore.Observer = (*workMetrics)(nil)
+var _ record.Observer = (*workMetrics)(nil)
 
 func measureWork(meter metrics.Meter) *workMetrics {
 	return &workMetrics{
@@ -93,7 +93,7 @@ func measureWork(meter metrics.Meter) *workMetrics {
 	}
 }
 
-func (w *workMetrics) RunEnded(job jobstore.Job, run jobstore.Run, stages []runnerv1.StageResult) {
+func (w *workMetrics) RunEnded(job record.Job, run record.Run, stages []runnerv1.StageResult) {
 	pipeline, outcome := w.pipelines.Of(job.Agent), string(run.Status)
 	w.ended.Inc(pipeline, w.repos.Of(job.Repo), outcome)
 	if run.StartedAt != nil && run.EndedAt != nil {
@@ -128,7 +128,7 @@ func stepOutcome(state string) string {
 	return metrics.Other
 }
 
-func (w *workMetrics) Moved(stored jobstore.Job, next jobs.Job, now time.Time) {
+func (w *workMetrics) Moved(stored record.Job, next jobs.Job, now time.Time) {
 	pipeline, job := w.pipelines.Of(stored.Agent), stored.Job
 	for failure, reason := range retryReasons {
 		if next.Retried[failure] > job.Retried[failure] {

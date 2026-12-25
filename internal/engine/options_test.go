@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/traces"
@@ -48,7 +49,7 @@ func TestAnEngineWithoutAFleetOrSnapshotsRunsJobs(t *testing.T) {
 		Store: jobstore.New(databasetest.OpenSQLite(t)),
 		Live:  livetest.New(live.Settings{Factory: loaded, RunTimeout: time.Hour, Handle: "bot"}),
 	})
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	if wait, err := e.Wait(t.Context(), jobOf(t, e, job.ID)); err != nil || wait.String() != "no runner that could take it asked for it" {
 		t.Fatalf("Wait = %q, %v", wait, err)

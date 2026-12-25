@@ -15,6 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -68,7 +69,7 @@ func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[ji
 	return connect.NewResponse(&jidokav1.RemoveRunnerResponse{}), nil
 }
 
-func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *jidokav1.Runner {
+func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []record.RunnerJob, hidden int) *jidokav1.Runner {
 	message := &jidokav1.Runner{
 		Name:        runner.Name,
 		Kind:        runner.Kind,
@@ -106,7 +107,7 @@ func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
 	return refs
 }
 
-func queueMessage(queue jobstore.Queue) *jidokav1.RunQueue {
+func queueMessage(queue record.Queue) *jidokav1.RunQueue {
 	message := &jidokav1.RunQueue{Waiting: int32(queue.Waiting), OldestQueuedAt: timestampPointer(queue.Oldest)}
 	for _, wait := range queue.Blocked {
 		message.Blocked = append(message.Blocked, &jidokav1.BlockedRuns{

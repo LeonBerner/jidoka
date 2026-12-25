@@ -11,6 +11,7 @@ unit internal/forge/labeltracker
 unit internal/harness
 unit internal/jobs
 unit internal/jobs/access
+unit internal/jobs/record
 unit internal/metrics
 unit internal/metrics/prometheus
 unit internal/platform/mask

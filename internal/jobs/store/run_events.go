@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
@@ -17,7 +18,7 @@ import (
 // checks that the run belongs to its runner.
 func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.RawMessage) (int64, error) {
 	if len(events) > runnerv1.MaxRunEventBatch {
-		return 0, fmt.Errorf("%w: the batch has more than %d events", ErrInvalidEvents, runnerv1.MaxRunEventBatch)
+		return 0, fmt.Errorf("%w: the batch has more than %d events", record.ErrInvalidEvents, runnerv1.MaxRunEventBatch)
 	}
 	var cursor int64
 	var jobID string
@@ -40,7 +41,7 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 		for _, raw := range events {
 			var event runnerv1.RunEvent
 			if len(raw) > 128<<10 || json.Unmarshal(raw, &event) != nil || event.Sequence < 1 || event.Type == "" {
-				return fmt.Errorf("%w: an event is malformed", ErrInvalidEvents)
+				return fmt.Errorf("%w: an event is malformed", record.ErrInvalidEvents)
 			}
 			if event.Sequence <= cursor {
 				previous, err := tx.GetEventBody(ctx, sqlitedb.GetEventBodyParams{Run: runID, Sequence: event.Sequence})
@@ -53,12 +54,12 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 				a, _ := json.Marshal(left)
 				b, _ := json.Marshal(right)
 				if string(a) != string(b) {
-					return fmt.Errorf("%w: event %d differs from the one stored", ErrInvalidEvents, event.Sequence)
+					return fmt.Errorf("%w: event %d differs from the one stored", record.ErrInvalidEvents, event.Sequence)
 				}
 				continue
 			}
 			if event.Sequence != cursor+1 {
-				return fmt.Errorf("%w: a gap after event %d", ErrInvalidEvents, cursor)
+				return fmt.Errorf("%w: a gap after event %d", record.ErrInvalidEvents, cursor)
 			}
 			if err = tx.InsertEvent(ctx, sqlitedb.InsertEventParams{Run: runID, Sequence: event.Sequence, Body: string(raw)}); err != nil {
 				return err

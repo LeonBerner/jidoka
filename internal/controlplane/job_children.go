@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -32,7 +33,7 @@ func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.C
 	if err != nil {
 		return nil, err
 	}
-	children := make([]jobstore.Job, len(linked))
+	children := make([]record.Job, len(linked))
 	for index, child := range linked {
 		children[index] = child.Job
 	}
@@ -100,7 +101,7 @@ func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.C
 	return views, nil
 }
 
-func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
+func effectiveRunsOnFrom(loaded *factory.Factory, job record.Job) []string {
 	var pipeline factory.Pipeline
 	if loaded != nil {
 		pipeline, _ = loaded.Pipeline(job.Agent)
@@ -108,7 +109,7 @@ func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
 	return engine.EffectiveRunsOn(pipeline, job.RunsOn)
 }
 
-func (v jobViews) pipelineStepNames(ctx context.Context, job jobstore.Job, history []jobstore.Run) []string {
+func (v jobViews) pipelineStepNames(ctx context.Context, job record.Job, history []record.Run) []string {
 	pipeline, _ := v.engine.FactoryForJob(ctx, job, history).Pipeline(job.Agent)
 	var names []string
 	for _, step := range pipeline.Steps {

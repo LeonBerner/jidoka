@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -42,7 +42,7 @@ func TestAPullRequestIsJudgedByAMergeGateRunAtItsHead(t *testing.T) {
 		Agents:    map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}, "judge": {Name: "judge", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "haiku"}}},
 	})
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{Title: "T", Body: "B", AgentOptions: contract.AgentOptions{Harness: "codex"}, SourceKey: "api:judged"})
+	job := newJob(t, e, record.NewJob{Title: "T", Body: "B", AgentOptions: contract.AgentOptions{Harness: "codex"}, SourceKey: "api:judged"})
 	first := assignRun(t, e)
 	if got := stepList(first); got != "checkout work" || first.HeadSHA != "" || first.Steps[1].Harness != "codex" {
 		t.Fatalf("the first run carries out %s at head %q with %+v", got, first.HeadSHA, first.Steps)
@@ -71,7 +71,7 @@ func stepList(request *runnerv1.RunRequest) string {
 func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	opened(t, e, assignRun(t, e))
 	gate := assignRun(t, e)
 	failed := runnerv1.Completion{State: string(runs.Failed), Error: "step merge: exit 1", FailedStep: "merge", Checkpoint: &runnerv1.Checkpoint{FailedStep: "merge", ControlFiles: map[string]string{"merge-gate.json": "{}"}}}
@@ -87,7 +87,7 @@ func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 func TestAReplyToAJobThatWaitsForItsMergeGateRunIsWorkedOnAfterIt(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	opened(t, e, assignRun(t, e))
 	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
@@ -111,12 +111,12 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 	factoryOf(e).Pipelines["default"] = pipeline
 	factoryOf(e).Pipelines["child"] = factory.Pipeline{Name: "child", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}
 	var started []string
-	e.Trigger = func(_ context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {
+	e.Trigger = func(_ context.Context, request record.Trigger) (record.Job, bool, error) {
 		started = append(started, request.SourceKey)
-		return jobstore.Job{}, true, nil
+		return record.Job{}, true, nil
 	}
 	judgedPull(e)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	both := []runnerv1.TriggerRequest{{Step: "fan-out", Pipeline: "child"}, {Step: "announce", Pipeline: "child"}}
 
 	first := assignRun(t, e)
@@ -144,7 +144,7 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 func TestAMergeGateRunWhosePipelineLostItIsRefused(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	opened(t, e, assignRun(t, e))
 	queueRuns(t, e)
 	setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}})

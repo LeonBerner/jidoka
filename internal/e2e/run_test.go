@@ -30,6 +30,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -351,14 +352,14 @@ func (s *system) call(t *testing.T, method, path string, body any) (int, []byte)
 	return response.StatusCode, reply
 }
 
-func (s *system) createJobRecord(t *testing.T) jobstore.Job {
+func (s *system) createJobRecord(t *testing.T) record.Job {
 	t.Helper()
 	return s.createJobRecordWithPipeline(t, "default")
 }
 
-func (s *system) createJobRecordWithPipeline(t *testing.T, pipeline string) jobstore.Job {
+func (s *system) createJobRecordWithPipeline(t *testing.T, pipeline string) record.Job {
 	t.Helper()
-	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
+	job, created, err := s.store.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: pipeline, CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
@@ -387,7 +388,7 @@ steps:
 `, 0o600)
 }
 
-func (s *system) waitForState(t *testing.T, id string, want jobs.State) jobstore.Job {
+func (s *system) waitForState(t *testing.T, id string, want jobs.State) record.Job {
 	t.Helper()
 	deadline := waitDeadline(t)
 	for {
@@ -532,7 +533,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	}
 }
 
-func stepStates(run jobstore.Run) string {
+func stepStates(run record.Run) string {
 	states := []string{}
 	for _, stage := range run.Stages {
 		states = append(states, stage.Name+"="+stage.State)

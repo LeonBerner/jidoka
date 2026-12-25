@@ -9,7 +9,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -18,14 +18,14 @@ import (
 // it is checkout and the steps of the merge gate run. For any other run, it is
 // the steps before it. It is false for a merge gate run whose pipeline has
 // none.
-func runPart(pipeline factory.Pipeline, run jobstore.Run) (factory.Pipeline, bool) {
+func runPart(pipeline factory.Pipeline, run record.Run) (factory.Pipeline, bool) {
 	if run.Head == "" {
 		return pipeline.BeforeMergeGate(), true
 	}
 	return pipeline.MergeGate()
 }
 
-func (e *Engine) mergeGateHead(ctx context.Context, fac *factory.Factory, job jobstore.Job, number int) (string, error) {
+func (e *Engine) mergeGateHead(ctx context.Context, fac *factory.Factory, job record.Job, number int) (string, error) {
 	if fac == nil {
 		return "", nil
 	}
@@ -95,12 +95,12 @@ func mergeGateOf(request runnerv1.Ship) *jobs.MergeGate {
 
 // replayPR gives 0 to any run but the eval job's merge gate run. So the agent
 // an eval tries never learns where the change it is meant to make is.
-func (e *Engine) replayPR(ctx context.Context, job jobstore.Job, run jobstore.Run) (int, error) {
+func (e *Engine) replayPR(ctx context.Context, job record.Job, run record.Run) (int, error) {
 	if !job.Eval || run.Head == "" {
 		return 0, nil
 	}
 	original, err := e.Store.Job(ctx, job.ReplayOf)
-	if errors.Is(err, jobstore.ErrNotFound) {
+	if errors.Is(err, record.ErrNotFound) {
 		return 0, nil
 	}
 	if err != nil || original.PRState != jobs.PRMerged {

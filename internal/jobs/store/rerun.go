@@ -5,27 +5,19 @@ import (
 	"fmt"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
-type Again struct {
-	FromStep      string
-	AllowHeldPush bool
-	Budget        *runnerv1.Budget
-	// CheckpointRun, when set, is the run whose checkpoint FromStep was judged by.
-	CheckpointRun string
-}
-
 // For RunAgain, a cancelled run that did not stop yet still counts as running.
-func (s *Store) RunAgain(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, again Again) (Job, error) {
+func (s *Store) RunAgain(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, again record.Again) (record.Job, error) {
 	again.FromStep = strings.TrimSpace(again.FromStep)
 	if again.FromStep == "" && again.AllowHeldPush {
-		return Job{}, ErrInvalidResumeStep
+		return record.Job{}, record.ErrInvalidResumeStep
 	}
 	if again.Budget != nil {
 		if err := again.Budget.Validate(); err != nil {
-			return Job{}, fmt.Errorf("%w: %w", ErrInvalidBudget, err)
+			return record.Job{}, fmt.Errorf("%w: %w", record.ErrInvalidBudget, err)
 		}
 	}
 	body := "Run the job again."
@@ -44,24 +36,24 @@ func (s *Store) RunAgain(ctx context.Context, jobID, by string, actsFor jobs.Act
 	})
 }
 
-func (s *Store) Rerun(ctx context.Context, jobID, by string, actsFor jobs.ActsFor) (Job, error) {
-	return s.RunAgain(ctx, jobID, by, actsFor, Again{})
+func (s *Store) Rerun(ctx context.Context, jobID, by string, actsFor jobs.ActsFor) (record.Job, error) {
+	return s.RunAgain(ctx, jobID, by, actsFor, record.Again{})
 }
 
 // RerunFromStep is RunAgain from fromStep, which must not be empty.
-func (s *Store) RerunFromStep(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, fromStep string) (Job, error) {
+func (s *Store) RerunFromStep(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, fromStep string) (record.Job, error) {
 	if strings.TrimSpace(fromStep) == "" {
-		return Job{}, ErrInvalidResumeStep
+		return record.Job{}, record.ErrInvalidResumeStep
 	}
-	return s.RunAgain(ctx, jobID, by, actsFor, Again{FromStep: fromStep})
+	return s.RunAgain(ctx, jobID, by, actsFor, record.Again{FromStep: fromStep})
 }
 
-func (s *Store) AllowHeldPush(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, fromStep string) (Job, error) {
-	return s.RunAgain(ctx, jobID, by, actsFor, Again{FromStep: fromStep, AllowHeldPush: true})
+func (s *Store) AllowHeldPush(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, fromStep string) (record.Job, error) {
+	return s.RunAgain(ctx, jobID, by, actsFor, record.Again{FromStep: fromStep, AllowHeldPush: true})
 }
 
-func (s *Store) Reply(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, comments []jobs.Comment) (Job, error) {
-	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
+func (s *Store) Reply(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, comments []jobs.Comment) (record.Job, error) {
+	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job record.Job) (jobs.Event, error) {
 		if err := checkIssueFree(ctx, tx, job); err != nil {
 			return nil, err
 		}
@@ -69,16 +61,16 @@ func (s *Store) Reply(ctx context.Context, jobID, by string, actsFor jobs.ActsFo
 		return jobs.Reply{By: by, ActsFor: actsFor, Comments: comments, Busy: busy}, err
 	})
 	if err != nil && isScheduleActiveUniqueViolation(err) {
-		return Job{}, jobs.ErrStillWorking
+		return record.Job{}, jobs.ErrStillWorking
 	}
 	if err != nil && isIssueActiveUniqueViolation(err) {
-		return Job{}, s.issueTaken(ctx, jobID)
+		return record.Job{}, s.issueTaken(ctx, jobID)
 	}
 	return job, err
 }
 
-func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain) (Job, error) {
-	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
+func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain) (record.Job, error) {
+	job, err := s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job record.Job) (jobs.Event, error) {
 		if err := checkIssueFree(ctx, tx, job); err != nil {
 			return nil, err
 		}
@@ -93,17 +85,17 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 		return event, err
 	})
 	if err != nil && isScheduleActiveUniqueViolation(err) {
-		return Job{}, jobs.ErrStillWorking
+		return record.Job{}, jobs.ErrStillWorking
 	}
 	if err != nil && isIssueActiveUniqueViolation(err) {
-		return Job{}, s.issueTaken(ctx, jobID)
+		return record.Job{}, s.issueTaken(ctx, jobID)
 	}
 	return job, err
 }
 
 // The caller of judgedRun holds the job's row, which every dropCheckpoints
 // holds too, so the checkpoint still exists when the transaction commits.
-func judgedRun(ctx context.Context, tx transaction, job Job, judged string, inState bool) (string, error) {
+func judgedRun(ctx context.Context, tx transaction, job record.Job, judged string, inState bool) (string, error) {
 	latest, _, err := latestCheckpoint(ctx, tx, job.ID)
 	if err == nil && inState && judged != "" && judged != latest.RunID {
 		err = jobs.ErrStale

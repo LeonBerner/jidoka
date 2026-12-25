@@ -15,6 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -50,9 +51,9 @@ func (c *clockedSchedule) poll(t *testing.T) {
 	}
 }
 
-func (c *clockedSchedule) jobs(t *testing.T) []jobstore.Job {
+func (c *clockedSchedule) jobs(t *testing.T) []record.Job {
 	t.Helper()
-	listed, err := c.store.ListJobs(t.Context(), jobstore.JobFilter{})
+	listed, err := c.store.ListJobs(t.Context(), record.JobFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestFirstSightWaitsForTheNextOccurrence(t *testing.T) {
 	c.now = time.Date(2026, 3, 1, 9, 0, 10, 0, time.UTC)
 	c.poll(t)
 	got := c.jobs(t)
-	if len(got) != 1 || got[0].Source != "schedule:nightly" || got[0].Origin != jobstore.OriginSchedule || got[0].Agent != "maintainer" || got[0].Repo != "owner/repo" || got[0].CreatedBy != "schedule" {
+	if len(got) != 1 || got[0].Source != "schedule:nightly" || got[0].Origin != record.OriginSchedule || got[0].Agent != "maintainer" || got[0].Repo != "owner/repo" || got[0].CreatedBy != "schedule" {
 		t.Fatalf("jobs = %+v", got)
 	}
 	entries, _ := c.store.Entries(t.Context(), got[0].ID)
@@ -130,7 +131,7 @@ func TestRunNowReturnsTheActiveJob(t *testing.T) {
 	if err != nil || created || again.ID != first.ID {
 		t.Fatalf("job = %+v, created = %v, err = %v", again, created, err)
 	}
-	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", jobs.ActsForUser("alice"), RunOverrides{}); !errors.Is(err, jobstore.ErrNotFound) {
+	if _, _, err := c.schedule.RunNow(t.Context(), "missing", "alice", jobs.ActsForUser("alice"), RunOverrides{}); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("error = %v", err)
 	}
 }

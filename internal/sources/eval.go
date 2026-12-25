@@ -10,7 +10,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 var ErrInvalidEval = errors.New("invalid eval")
@@ -25,7 +25,7 @@ const (
 
 type EvalRequest struct {
 	Hash     string
-	Snapshot jobstore.Snapshot
+	Snapshot record.Snapshot
 	Factory  *factory.Factory
 	JobIDs   []string
 	Touched  []string
@@ -70,7 +70,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 	if err != nil {
 		return nil, err
 	}
-	replays := make([]jobstore.NewJob, 0, len(ids))
+	replays := make([]record.NewJob, 0, len(ids))
 	seen := map[string]bool{}
 	for _, id := range ids {
 		if seen[id] {
@@ -78,7 +78,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		}
 		seen[id] = true
 		original, err := i.Store.Job(ctx, id)
-		if errors.Is(err, jobstore.ErrNotFound) {
+		if errors.Is(err, record.ErrNotFound) {
 			return nil, fmt.Errorf("%w: there is no job %s", ErrInvalidEval, id)
 		}
 		if err != nil {
@@ -103,8 +103,8 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		}
 		body := i.Store.Request(ctx, original)
 		for trial := 1; trial <= trials; trial++ {
-			replays = append(replays, jobstore.NewJob{
-				Source:       jobstore.OriginEval,
+			replays = append(replays, record.NewJob{
+				Source:       record.OriginEval,
 				Repo:         original.Repo,
 				BaseBranch:   original.BaseBranch,
 				Title:        original.Title,

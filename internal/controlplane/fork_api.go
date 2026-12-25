@@ -8,7 +8,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/apicall"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -42,18 +42,18 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 
 // A fork is in the repository of the job it was forked from, so whoever may
 // read one may read the other.
-func (v jobViews) comparedJobs(ctx context.Context, record jobstore.Job) ([]*jidokav1.ComparedJob, error) {
-	records := []jobstore.Job{record}
-	if record.ForkOf != "" {
-		original, err := v.store.Job(ctx, record.ForkOf)
-		if err != nil && !errors.Is(err, jobstore.ErrNotFound) {
+func (v jobViews) comparedJobs(ctx context.Context, asked record.Job) ([]*jidokav1.ComparedJob, error) {
+	records := []record.Job{asked}
+	if asked.ForkOf != "" {
+		original, err := v.store.Job(ctx, asked.ForkOf)
+		if err != nil && !errors.Is(err, record.ErrNotFound) {
 			return nil, err
 		}
 		if err == nil {
-			records = []jobstore.Job{original, record}
+			records = []record.Job{original, asked}
 		}
 	}
-	forks, err := v.store.Forks(ctx, record.ID)
+	forks, err := v.store.Forks(ctx, asked.ID)
 	if err != nil {
 		return nil, err
 	}

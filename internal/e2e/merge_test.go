@@ -14,10 +14,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
-func (s *system) holdForAPerson(t *testing.T) jobstore.Job {
+func (s *system) holdForAPerson(t *testing.T) record.Job {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(s.output, "gate"), []byte(`{"decision":"human_review","risk":"high","reason":"Adds a destructive SQL database migration."}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 		return slices.Contains(s.github.Posted(), fakegh.Post{Number: held.PRNumber, Body: forge.Mark("Merged from Jidoka.")})
 	})
 	entries, err := s.store.Entries(t.Context(), held.ID)
-	if err != nil || !slices.ContainsFunc(entries, func(entry jobstore.Entry) bool {
+	if err != nil || !slices.ContainsFunc(entries, func(entry record.Entry) bool {
 		return entry.Author == "runner-1" && entry.Body == "Merged pull request #"+strconv.Itoa(held.PRNumber)+"."
 	}) {
 		t.Fatalf("entries = %+v, err = %v; want who merged it", entries, err)

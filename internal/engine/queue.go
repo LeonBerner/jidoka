@@ -9,12 +9,12 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 // A run whose pipeline, or whose merge gate run, is gone needs nothing, because
 // it is claimed only to fail.
-func runNeeds(cfg *runConfig, job jobstore.Job, run jobstore.Run) fleet.Needs {
+func runNeeds(cfg *runConfig, job record.Job, run record.Run) fleet.Needs {
 	if cfg.factory == nil {
 		return fleet.Needs{Labels: job.RunsOn}
 	}
@@ -33,7 +33,7 @@ func runNeeds(cfg *runConfig, job jobstore.Job, run jobstore.Run) fleet.Needs {
 	}
 }
 
-func candidateUnread(job jobstore.Job, fallback error) bool {
+func candidateUnread(job record.Job, fallback error) bool {
 	return job.Eval && fallback != nil && candidateLost(fallback) == ""
 }
 
@@ -59,7 +59,7 @@ type NoRunnerOnline struct{}
 
 type RunnerLacks struct{ fleet.Needs }
 
-type ProjectCap struct{ jobstore.PlaceWait }
+type ProjectCap struct{ record.PlaceWait }
 
 type RunnersBusy struct{ Runners []string }
 
@@ -103,7 +103,7 @@ func (c ProjectCap) String() string {
 	return fmt.Sprintf("%s was at its cap of %d running jobs", c.Repo, c.Cap)
 }
 
-func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
+func (e *Engine) Wait(ctx context.Context, job record.Job) (Wait, error) {
 	if _, waits := e.waitsToRetry(job); waits {
 		if limit := job.UsageLimit; limit != nil {
 			return Wait{Reasons: []WaitReason{UsageLimit{Harness: limit.Harness, At: *job.RetryAt}}}, nil
@@ -117,7 +117,7 @@ func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
 	return e.waitOf(ctx, job, run)
 }
 
-func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run jobstore.Run) (Wait, error) {
+func (e *Engine) waitOf(ctx context.Context, job record.Job, run record.Run) (Wait, error) {
 	runner, err := e.runnerReason(ctx, job, run)
 	if err != nil {
 		return Wait{}, err
@@ -143,7 +143,7 @@ func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run jobstore.Run)
 	return wait, nil
 }
 
-func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run jobstore.Run) (WaitReason, error) {
+func (e *Engine) runnerReason(ctx context.Context, job record.Job, run record.Run) (WaitReason, error) {
 	if e.Fleet == nil {
 		return nil, nil
 	}
@@ -238,7 +238,7 @@ func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, 
 		waited = run.QueueTimeoutAt.Sub(*run.QueuedAt)
 	}
 	_, err = e.Store.TimeOutQueue(ctx, run.ID, waited, wait.String(), now)
-	if err != nil && !errors.Is(err, jobstore.ErrNotQueued) {
+	if err != nil && !errors.Is(err, record.ErrNotQueued) {
 		return tickInterval, err
 	}
 	return e.Recheck, nil

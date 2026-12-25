@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -25,7 +25,7 @@ type refusedTrigger struct {
 // A step wrote the file that linkedTriggers reads, so nothing in it is trusted.
 // An entry's place in the file is in its source key, so a second delivery of
 // the completion starts each one once.
-func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run jobstore.Run, declared *runnerv1.Trigger, reported runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
+func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, parent record.Job, run record.Run, declared *runnerv1.Trigger, reported runnerv1.TriggerRequest) ([]record.Trigger, *refusedTrigger, error) {
 	if reported.Pipeline != "" || len(reported.Vars) > 0 {
 		return nil, &refusedTrigger{step: reported.Step, reason: fmt.Sprintf("step %s reads its jobs from %s, and reported pipeline %q instead", reported.Step, declared.From, reported.Pipeline)}, nil
 	}
@@ -52,7 +52,7 @@ func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, paren
 		trigger := &pending[index]
 		trigger.SourceKey = fmt.Sprintf("trigger:%s:%s:%d", run.ID, reported.Step, index)
 		trigger.ParentJobID, trigger.SourceURL = parent.ID, parentURL
-		trigger.CreatedBy, trigger.ActsFor = jobstore.OriginTrigger, parent.ActsFor
+		trigger.CreatedBy, trigger.ActsFor = record.OriginTrigger, parent.ActsFor
 		// Only the jobs that start later are checked again against the home.
 		trigger.Home = ""
 	}
@@ -61,14 +61,14 @@ func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, paren
 
 type linkedPlan struct {
 	fac      *factory.Factory
-	parent   jobstore.Job
+	parent   record.Job
 	step     string
 	declared *runnerv1.Trigger
 	projects []string
 }
 
-func (p linkedPlan) check(entries []runnerv1.LinkedJob, place string) ([]jobstore.Trigger, string) {
-	checked := make([]jobstore.Trigger, 0, len(entries))
+func (p linkedPlan) check(entries []runnerv1.LinkedJob, place string) ([]record.Trigger, string) {
+	checked := make([]record.Trigger, 0, len(entries))
 	for index, entry := range entries {
 		here := fmt.Sprintf("%s %d", place, index+1)
 		if err := entry.Validate(); err != nil {
@@ -104,20 +104,20 @@ func (p linkedPlan) check(entries []runnerv1.LinkedJob, place string) ([]jobstor
 		if reason != "" {
 			return nil, reason
 		}
-		checked = append(checked, jobstore.Trigger{
+		checked = append(checked, record.Trigger{
 			Pipeline: name,
 			Repo:     repo,
 			Title:    strings.TrimSpace(entry.Title),
 			Prompt:   entry.Prompt,
 			Vars:     maps.Clone(vars),
 			Home:     p.parent.Repo,
-			Later:    jobstore.Later{OnPR: onPR, OnMerge: onMerge},
+			Later:    record.Later{OnPR: onPR, OnMerge: onMerge},
 		})
 	}
 	return checked, ""
 }
 
-func (e *Engine) hasOnMerge(job jobstore.Job) bool {
+func (e *Engine) hasOnMerge(job record.Job) bool {
 	if len(job.Later.OnMerge) > 0 {
 		return true
 	}
@@ -129,12 +129,12 @@ func (e *Engine) hasOnMerge(job jobstore.Job) bool {
 	return ok && len(pipeline.OnMerge) > 0
 }
 
-func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent jobstore.Job, mergeSHA string) []jobstore.Trigger {
+func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, parent record.Job, mergeSHA string) []record.Trigger {
 	if parent.State == jobs.Cancelled || fac == nil {
 		return nil
 	}
 	sha := strings.TrimSpace(mergeSHA)
-	var pending []jobstore.Trigger
+	var pending []record.Trigger
 	if parentPipeline, ok := fac.Pipeline(parent.Agent); ok && len(parentPipeline.OnMerge) > 0 {
 		prompt := e.Store.Request(ctx, parent)
 		parentURL := e.JobURL(parent.ID)
@@ -148,7 +148,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 				continue
 			}
 			childVars := buildChildVars(parent.Vars, targetPipeline, spec.Vars)
-			pending = append(pending, jobstore.Trigger{
+			pending = append(pending, record.Trigger{
 				SourceKey:   fmt.Sprintf("on_merge:%s:%d:%s", parent.ID, idx, spec.Pipeline),
 				ParentJobID: parent.ID,
 				Pipeline:    spec.Pipeline,
@@ -157,7 +157,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 				Vars:        childVars,
 				MergeSHA:    sha,
 				SourceURL:   parentURL,
-				CreatedBy:   jobstore.OriginTrigger,
+				CreatedBy:   record.OriginTrigger,
 				ActsFor:     parent.ActsFor,
 			})
 		}
@@ -167,7 +167,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 
 // Days may pass between the plan and laterTriggers, so it checks each
 // repository and pipeline again.
-func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job jobstore.Job, merged *string) []jobstore.Trigger {
+func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job record.Job, merged *string) []record.Trigger {
 	if fac == nil {
 		return nil
 	}
@@ -180,7 +180,7 @@ func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job jo
 	}
 	projects := map[string][]string{}
 	jobURL := e.JobURL(job.ID)
-	pending := make([]jobstore.Trigger, 0, len(entries))
+	pending := make([]record.Trigger, 0, len(entries))
 	for index, entry := range entries {
 		home := entry.Home
 		if home == "" {
@@ -206,7 +206,7 @@ func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job jo
 		trigger := entry
 		trigger.SourceKey = fmt.Sprintf("%s:%s:later:%d", event, job.ID, index)
 		trigger.ParentJobID, trigger.SourceURL = job.ID, jobURL
-		trigger.CreatedBy, trigger.ActsFor = jobstore.OriginTrigger, job.ActsFor
+		trigger.CreatedBy, trigger.ActsFor = record.OriginTrigger, job.ActsFor
 		trigger.Vars = maps.Clone(entry.Vars)
 		if merged != nil {
 			trigger.MergeSHA = *merged
@@ -258,7 +258,7 @@ func failAt(step, reason string, completion *runnerv1.Completion) {
 
 // Nobody could approve such a pause, so its job would wait until someone
 // cancels it.
-func unapprovable(run jobstore.Run, step string, gate *runnerv1.Gate, checkpoint *runnerv1.Checkpoint) (reason string) {
+func unapprovable(run record.Run, step string, gate *runnerv1.Gate, checkpoint *runnerv1.Checkpoint) (reason string) {
 	switch {
 	case step == "":
 		return "the runner paused the run and named no gate step"

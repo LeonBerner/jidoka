@@ -17,7 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestAnAgentUsesAModelKeyItNeverHolds(t *testing.T) {
@@ -57,7 +57,7 @@ echo '{"type":"result","subtype":"success","num_turns":1,"duration_ms":1,"total_
 		},
 		runner: fmt.Sprintf("credentials:\n  - name: MODEL_KEY\n    hosts: [%q]\nsandbox:\n  enabled: true\n  write: [%q]\n", strings.TrimPrefix(api.URL, "https://"), shared),
 	})
-	job, _, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Ask", Body: "THE REQUEST", Agent: "ask", CreatedBy: "alice", SourceKey: "api:1"})
+	job, _, err := s.store.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Ask", Body: "THE REQUEST", Agent: "ask", CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

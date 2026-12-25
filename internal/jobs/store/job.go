@@ -7,48 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
-
-type Job struct {
-	ID string `json:"id"`
-	// The API calls Origin the source, and Source the intake.
-	Source      string `json:"intake"`
-	Origin      string `json:"source"`
-	SourceURL   string `json:"source_url,omitempty"`
-	Repo        string `json:"repo"`
-	BaseBranch  string `json:"base_branch,omitempty"`
-	IssueNumber int    `json:"issue_number,omitempty"`
-	Title       string `json:"title"`
-	Agent       string `json:"agent"`
-	contract.AgentOptions
-	RunsOn []string          `json:"runs_on,omitempty"`
-	Vars   map[string]string `json:"vars,omitempty"`
-	// The store never keeps PRURL. The API sets it.
-	PRURL           string    `json:"pr_url,omitempty"`
-	CreatedBy       string    `json:"created_by"`
-	HumanCommits    *int      `json:"human_commits,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
-	ParentJobID     string    `json:"parent_job_id,omitempty"`
-	MergeSHA        string    `json:"merge_sha,omitempty"`
-	FactorySnapshot string    `json:"factory_snapshot,omitempty"`
-	BaseSHA         string    `json:"base_sha,omitempty"`
-	ReplayOf        string    `json:"replay_of,omitempty"`
-	Trial           int       `json:"trial,omitempty"`
-	ForkOf          string    `json:"fork_of,omitempty"`
-	Later           Later     `json:"later,omitzero"`
-	// Only jobs.Decide changes the embedded jobs.Job.
-	jobs.Job
-}
-
-func (t Job) Branch() string { return "jidoka/" + t.ID }
 
 func splitLabels(raw string) []string {
 	if raw == "" {
@@ -82,50 +49,50 @@ func decodeVars(raw string) (map[string]string, error) {
 	return vars, nil
 }
 
-func toJob(row jobRow, err error) (Job, error) {
+func toJob(row jobRow, err error) (record.Job, error) {
 	if errors.Is(err, sql.ErrNoRows) {
-		return Job{}, ErrNotFound
+		return record.Job{}, record.ErrNotFound
 	}
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	options, err := contract.DecodeAgentOptions(row.AgentOptions)
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	vars, err := decodeVars(row.Vars)
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	held, err := decodeOptional[jobs.PushHeld](row.PushHeld, "held push")
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	limit, err := decodeOptional[jobs.Limit](row.UsageLimit, "usage limit")
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	budget, err := decodeOptional[runnerv1.Budget](row.Budget, "budget")
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	over, err := decodeOptional[runnerv1.OverBudget](row.OverBudget, "over budget")
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	later, err := decodeLater(row.LaterJobs)
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	fixing, err := decodeOptional[jobs.FixingCheck](row.FixingCheck, "fixing check")
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	sent, err := decodeOptional[jobs.SentMerge](row.SentMerge, "sent merge")
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
-	job := Job{
+	job := record.Job{
 		ID:              row.ID,
 		Source:          row.Source,
 		Origin:          row.Origin,
@@ -151,7 +118,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		Job: jobs.Job{
 			State:             jobs.State(row.State),
 			Automation:        strings.HasPrefix(row.Source, sourceSchedulePrefix),
-			Eval:              row.Source == OriginEval,
+			Eval:              row.Source == record.OriginEval,
 			TraceID:           row.TraceID,
 			ActsFor:           jobs.ActsFor(row.ActsFor),
 			PRNumber:          int(row.PrNumber.Int64),
@@ -223,11 +190,11 @@ func toJob(row jobRow, err error) (Job, error) {
 	return job, nil
 }
 
-func toJobs(rows []jobRow, err error) ([]Job, error) {
+func toJobs(rows []jobRow, err error) ([]record.Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	found := make([]Job, 0, len(rows))
+	found := make([]record.Job, 0, len(rows))
 	for _, row := range rows {
 		job, err := toJob(row, nil)
 		if err != nil {
@@ -354,26 +321,26 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 	})
 }
 
-func loadJob(ctx context.Context, q queries, id string) (Job, error) {
+func loadJob(ctx context.Context, q queries, id string) (record.Job, error) {
 	return toJob(q.GetJob(ctx, id))
 }
 
 // On PostgreSQL, loadJobForUpdate locks the job until the transaction ends.
-func loadJobForUpdate(ctx context.Context, tx transaction, id string) (Job, error) {
+func loadJobForUpdate(ctx context.Context, tx transaction, id string) (record.Job, error) {
 	return toJob(tx.LockJob(ctx, id))
 }
 
-func (s *Store) Job(ctx context.Context, id string) (Job, error) {
+func (s *Store) Job(ctx context.Context, id string) (record.Job, error) {
 	return loadJob(ctx, s.pool, id)
 }
 
-func (s *Store) ChildJobs(ctx context.Context, parentID string) ([]Job, error) {
+func (s *Store) ChildJobs(ctx context.Context, parentID string) ([]record.Job, error) {
 	if parentID == "" {
-		return []Job{}, nil
+		return []record.Job{}, nil
 	}
 	return toJobs(s.pool.ListChildJobs(ctx, parentID))
 }
 
-func (s *Store) Forks(ctx context.Context, jobID string) ([]Job, error) {
+func (s *Store) Forks(ctx context.Context, jobID string) ([]record.Job, error) {
 	return toJobs(s.pool.ListForks(ctx, jobID))
 }

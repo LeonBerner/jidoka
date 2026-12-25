@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const defaultNotifyTimeout = 10 * time.Second
@@ -31,7 +31,7 @@ type Notification struct {
 }
 
 // Text is Slack markup, so BuildNotification escapes what it quotes there.
-func BuildNotification(notice jobstore.Notice, publicURL string) Notification {
+func BuildNotification(notice record.Notice, publicURL string) Notification {
 	jobURL := ""
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
 		jobURL = base + "/#/jobs/" + url.PathEscape(notice.JobID)
@@ -47,7 +47,7 @@ func BuildNotification(notice jobstore.Notice, publicURL string) Notification {
 	}
 }
 
-func notificationText(notice jobstore.Notice, jobURL string) string {
+func notificationText(notice record.Notice, jobURL string) string {
 	action := string(notice.State)
 	switch notice.State {
 	case jobs.PRReady:
@@ -94,12 +94,12 @@ var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // A Slack hook ignores the Idempotency-Key, so a crash between the post and its
 // record posts the message twice at most.
-func (e *Engine) sendWebhook(ctx context.Context, row jobstore.Delivery) error {
+func (e *Engine) sendWebhook(ctx context.Context, row record.Delivery) error {
 	target := strings.TrimSpace(e.NotifyWebhook)
 	if target == "" {
 		return nil
 	}
-	var notice jobstore.Notice
+	var notice record.Notice
 	if err := row.Decode(&notice); err != nil {
 		return err
 	}

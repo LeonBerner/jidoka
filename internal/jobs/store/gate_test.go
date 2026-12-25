@@ -11,19 +11,20 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 )
 
-func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingMS *int64, withCheckpoint bool) (Job, Run) {
+func pauseAtGate(t *testing.T, store *Store, job record.Job, gate jobs.Gate, remainingMS *int64, withCheckpoint bool) (record.Job, record.Run) {
 	t.Helper()
 	run, err := store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil {
 		t.Fatalf("QueueRun: %v", err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ Run, cand Job) bool {
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ record.Run, cand record.Job) bool {
 		return cand.ID == job.ID
 	}, nil)
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
@@ -44,7 +45,7 @@ func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingM
 	if gate.TimeoutAt != nil {
 		pause.Timeout = gate.TimeoutAt.Sub(store.now())
 	}
-	updated, transitioned, err := store.CompleteRun(t.Context(), Completion{
+	updated, transitioned, err := store.CompleteRun(t.Context(), record.Completion{
 		RunID:      run.ID,
 		Status:     runs.Waiting,
 		Checkpoint: cp,
@@ -131,7 +132,7 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 	}
 
 	claim0 := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,7 +149,7 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatalf("retries before approve = %v, err = %v; want one after a lost runner", waiting.Retried, err)
 	}
 
-	if _, err := store.ApproveGate(ctx, job.ID, jobs.GateApproved{By: "alice", Reason: "ship it", NextStep: "   "}); !errors.Is(err, ErrInvalidResumeStep) {
+	if _, err := store.ApproveGate(ctx, job.ID, jobs.GateApproved{By: "alice", Reason: "ship it", NextStep: "   "}); !errors.Is(err, record.ErrInvalidResumeStep) {
 		t.Fatalf("ApproveGate empty nextStep = %v, want ErrInvalidResumeStep", err)
 	}
 
@@ -181,7 +182,7 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := entries[len(entries)-1]
-	if last.Kind != EntryComment || last.Author != "alice" || last.Body != `Approved gate "approve-spec": ship it` {
+	if last.Kind != record.EntryComment || last.Author != "alice" || last.Body != `Approved gate "approve-spec": ship it` {
 		t.Fatalf("last entry = %+v", last)
 	}
 
@@ -253,7 +254,7 @@ func TestSendBackGateResumesBeforeTheGateFromItsCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := entries[len(entries)-1]
-	if last.Kind != EntryComment || last.Author != "alice" || last.Body != back.Text("approve") {
+	if last.Kind != record.EntryComment || last.Author != "alice" || last.Body != back.Text("approve") {
 		t.Fatalf("last entry = %+v", last)
 	}
 
@@ -526,10 +527,10 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 	}
 }
 
-func finishJob(t *testing.T, store *Store, job Job, status runs.State, state jobs.State) {
+func finishJob(t *testing.T, store *Store, job record.Job, status runs.State, state jobs.State) {
 	t.Helper()
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: status}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: status}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -549,11 +550,11 @@ func TestWaitingJobCountsOnTheBoard(t *testing.T) {
 
 	_ = createJob(t, store, "api:board-active")
 
-	page, err := store.ListBoardJobs(ctx, JobFilter{}, jobs.EveryRepo(), 1)
+	page, err := store.ListBoardJobs(ctx, record.JobFilter{}, jobs.EveryRepo(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCounts := FilterCounts{Queued: 1, Waiting: 1, Done: 1, Failed: 1, NeedsPerson: 1}
+	wantCounts := record.FilterCounts{Queued: 1, Waiting: 1, Done: 1, Failed: 1, NeedsPerson: 1}
 	if page.Counts != wantCounts {
 		t.Fatalf("board counts = %+v, want %+v", page.Counts, wantCounts)
 	}
@@ -595,7 +596,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		if resumedRun.ResumeFromStep != "implement" || resumedRun.CheckpointRunID != gateRun.ID {
 			t.Fatalf("resumedRun = %+v, want resume implement/%s", resumedRun, gateRun.ID)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Job) bool {
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ record.Run, cand record.Job) bool {
 			return cand.ID == job.ID
 		}, nil)
 		if err != nil || claim == nil || claim.Run.ID != resumedRun.ID {
@@ -606,7 +607,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			t.Fatalf("Reply: %v", err)
 		}
 
-		updated, transitioned, err := store.CompleteRun(ctx, Completion{
+		updated, transitioned, err := store.CompleteRun(ctx, record.Completion{
 			RunID:  resumedRun.ID,
 			Status: runs.Succeeded,
 		}, jobstest.EndedAsPR(jobs.PRReady, 42).Ending, nil, nil)
@@ -649,13 +650,13 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			if err != nil {
 				t.Fatalf("QueueRun: %v", err)
 			}
-			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Job) bool {
+			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ record.Run, cand record.Job) bool {
 				return cand.ID == job.ID
 			}, nil); err != nil {
 				t.Fatalf("ClaimRun: %v", err)
 			}
 
-			updated, transitioned, err := store.CompleteRun(ctx, Completion{
+			updated, transitioned, err := store.CompleteRun(ctx, record.Completion{
 				RunID:  run.ID,
 				Status: status,
 			}, failedWith("Tests fail.").Ending, nil, nil)
@@ -694,12 +695,12 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			if run.ResumeFromStep != "implement" || run.CheckpointRunID != gateRun.ID {
 				t.Fatalf("attempt %d run resume = (%q, %q), want (implement, %s)", i, run.ResumeFromStep, run.CheckpointRunID, gateRun.ID)
 			}
-			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ Run, cand Job) bool {
+			if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, now.Add(time.Hour), func(_ record.Run, cand record.Job) bool {
 				return cand.ID == job.ID
 			}, nil); err != nil {
 				t.Fatalf("attempt %d ClaimRun: %v", i, err)
 			}
-			updated, transitioned, err := store.CompleteRun(ctx, Completion{
+			updated, transitioned, err := store.CompleteRun(ctx, record.Completion{
 				RunID:  run.ID,
 				Status: reportStatus,
 			}, jobstest.EndedAs(jobs.Working).Ending, nil, nil)

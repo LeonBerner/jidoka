@@ -9,9 +9,10 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
-func runningJobs(t *testing.T, store *Store) []RunnerJob {
+func runningJobs(t *testing.T, store *Store) []record.RunnerJob {
 	t.Helper()
 	jobs, err := store.RunningJobs(t.Context())
 	if err != nil {
@@ -42,7 +43,7 @@ func TestRunningJobsAndTheQueue(t *testing.T) {
 		t.Fatalf("jobs = %+v", jobs)
 	}
 	job := jobs[0]
-	if job.Runner != "runner-1" || job.RunID != claim.Run.ID || job.JobID != running.ID || job.Title != running.Title || job.Kind != KindAgent || job.StartedAt.IsZero() {
+	if job.Runner != "runner-1" || job.RunID != claim.Run.ID || job.JobID != running.ID || job.Title != running.Title || job.Kind != record.KindAgent || job.StartedAt.IsZero() {
 		t.Fatalf("job = %+v", job)
 	}
 	queue, err := store.QueueStats(t.Context())
@@ -65,7 +66,7 @@ func TestRunningJobsShowWhatAJobIsDoing(t *testing.T) {
 		body, _ := json.Marshal(runnerv1.RunEvent{Sequence: int64(sequence), Type: "step.started", Message: "name=" + name, Time: at})
 		return body
 	}
-	ingest := func(events ...json.RawMessage) RunnerJob {
+	ingest := func(events ...json.RawMessage) record.RunnerJob {
 		t.Helper()
 		if _, err := store.IngestEvents(t.Context(), claim.Run.ID, events); err != nil {
 			t.Fatal(err)

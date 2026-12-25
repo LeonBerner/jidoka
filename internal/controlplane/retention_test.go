@@ -17,7 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -93,7 +93,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 	clock := planetest.NewClock(time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC))
 	p := planetest.Start(t, planetest.Options{Clock: clock, Intervals: controlplane.Intervals{Retention: 10 * time.Millisecond}})
 	for _, hash := range []string{"unused", "queued"} {
-		job, _, err := p.Stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
+		job, _, err := p.Stores.Jobs.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: hash, Body: "Work", Agent: "default", CreatedBy: "alice", SourceKey: "api:snapshot-prune-" + hash})
 		if err != nil {
 			t.Fatal(err)
 		}

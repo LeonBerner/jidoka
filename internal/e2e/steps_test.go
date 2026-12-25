@@ -8,11 +8,11 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func startSteps(t *testing.T, test string) (*system, jobstore.Job) {
+func startSteps(t *testing.T, test string) (*system, record.Job) {
 	t.Helper()
 	s := startWith(t, options{factory: func(t *testing.T, directory string) {
 		pipeline := fmt.Sprintf(`description: Test.
@@ -28,7 +28,7 @@ steps:
 `, test)
 		writeFile(t, filepath.Join(directory, "pipelines/ship.yaml"), pipeline, 0o600)
 	}})
-	job, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
+	job, created, err := s.store.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "owner/repo", Title: "Add a thing", Body: "THE REQUEST", Agent: "ship", CreatedBy: "alice", SourceKey: "api:1"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}

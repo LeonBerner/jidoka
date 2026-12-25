@@ -10,7 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func settingsOf(e *engine.Engine) *livetest.Settings { return e.Live.(*livetest.Settings) }
@@ -75,7 +75,7 @@ func TestAReloadWhileRunsAreClaimedGivesEachRunOneWholeFactory(t *testing.T) {
 		}
 	}()
 	for index := range 20 {
-		claimed := newJob(t, e, jobstore.NewJob{Title: fmt.Sprintf("job %d", index)})
+		claimed := newJob(t, e, record.NewJob{Title: fmt.Sprintf("job %d", index)})
 		run := assignRun(t, e)
 		if run.JobID != claimed.ID || run.Files["prompts/rules.md"] != "rules of "+run.GitName || run.TimeoutMillis != timeouts[run.GitName].Milliseconds() {
 			t.Fatalf("run = %+v, want the rules, the handle and the timeout of one reload", run)

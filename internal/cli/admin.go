@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/spf13/cobra"
 )
@@ -25,10 +26,10 @@ func newAdminCommand(options *commandOptions) *cobra.Command {
 			}
 			defer db.Close()
 			store := jobstore.New(db)
-			var events []jobstore.ExportedEvent
+			var events []record.ExportedEvent
 			for _, id := range ids {
 				log, err := store.ExportEvents(command.Context(), id)
-				if errors.Is(err, jobstore.ErrNotFound) {
+				if errors.Is(err, record.ErrNotFound) {
 					return fmt.Errorf("job %s has no events", id)
 				}
 				if err != nil {

@@ -10,13 +10,14 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 type loggedJob struct {
 	row     sqlitedb.Job
-	touches []HumanTouch
+	touches []record.HumanTouch
 	events  int
 }
 
@@ -45,7 +46,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	store.SetClock(func() time.Time { clock = clock.Add(time.Minute); return clock })
 	seen := map[eventsv1.Type]bool{}
 	tracked := map[string]loggedJob{}
-	track := func(job Job) Job {
+	track := func(job record.Job) record.Job {
 		t.Helper()
 		before, now := tracked[job.ID], readLogged(t, store, job.ID)
 		if now.events == before.events && !reflect.DeepEqual(now, before) {
@@ -61,20 +62,20 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 		}
 		return job
 	}
-	start := func(key string) Job {
+	start := func(key string) record.Job {
 		t.Helper()
 		job := track(createJob(t, store, key))
 		ids = append(ids, job.ID)
 		return job
 	}
-	apply := func(job Job, event jobs.Event) {
+	apply := func(job record.Job, event jobs.Event) {
 		t.Helper()
 		if _, ok, err := store.apply(ctx, job.ID, event); err != nil || !ok {
 			t.Fatalf("Apply(%s) = %v, %v", event, ok, err)
 		}
 		track(job)
 	}
-	listed := func(job Job) Job {
+	listed := func(job record.Job) record.Job {
 		t.Helper()
 		open, err := store.JobsWithOpenPRs(ctx)
 		if err != nil {
@@ -86,7 +87,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 			}
 		}
 		t.Fatalf("job %s has no open pull request", job.ID)
-		return Job{}
+		return record.Job{}
 	}
 
 	gated := start("walk:gates")
@@ -144,18 +145,18 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 		t.Fatalf("Reply: %v", err)
 	}
 	track(replied)
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: running.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: running.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(replied)
 
 	shipped := start("walk:ship")
 	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
-	if _, ok, err := store.SetPRState(ctx, listed(shipped), PRUpdate{Number: 7, State: jobs.PROpen, At: clock, OpenedAt: t0}); err != nil || !ok {
+	if _, ok, err := store.SetPRState(ctx, listed(shipped), record.PRUpdate{Number: 7, State: jobs.PROpen, At: clock, OpenedAt: t0}); err != nil || !ok {
 		t.Fatalf("SetPRState = %v, %v", ok, err)
 	}
 	track(shipped)
-	if _, ok, err := store.SetShipping(ctx, listed(shipped), Shipped{Shipping: `{"updates":1}`}); err != nil || !ok {
+	if _, ok, err := store.SetShipping(ctx, listed(shipped), record.Shipped{Shipping: `{"updates":1}`}); err != nil || !ok {
 		t.Fatalf("SetShipping = %v, %v", ok, err)
 	}
 	track(shipped)
@@ -165,7 +166,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	track(shipped)
 	checkTouches(t, store, shipped.ID, 1)
 	apply(shipped, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 7, Shipping: `{}`}.Ended())
-	if _, ok, err := store.SetShipping(ctx, listed(shipped), Shipped{Merged: true, At: clock, Message: "Merged.", Reviews: &jobs.Reviews{Count: 1, First: &t0}}); err != nil || !ok {
+	if _, ok, err := store.SetShipping(ctx, listed(shipped), record.Shipped{Merged: true, At: clock, Message: "Merged.", Reviews: &jobs.Reviews{Count: 1, First: &t0}}); err != nil || !ok {
 		t.Fatalf("SetShipping merged = %v, %v", ok, err)
 	}
 	track(shipped)
@@ -180,7 +181,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 
 	failing := start("walk:checks-failed")
 	apply(failing, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, Shipping: `{}`}.Ended())
-	if _, ok, err := store.SetShipping(ctx, listed(failing), Shipped{Failed: true, Message: "Check test failed."}); err != nil || !ok {
+	if _, ok, err := store.SetShipping(ctx, listed(failing), record.Shipped{Failed: true, Message: "Check test failed."}); err != nil || !ok {
 		t.Fatalf("SetShipping failed = %v, %v", ok, err)
 	}
 	track(failing)
@@ -190,14 +191,14 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 		t.Fatal(err)
 	}
 	track(merged)
-	if _, ok, err := store.SetPRState(ctx, listed(merged), PRUpdate{Number: 9, State: jobs.PRMerged, At: clock, Reviews: &jobs.Reviews{Count: 2}}); err != nil || !ok {
+	if _, ok, err := store.SetPRState(ctx, listed(merged), record.PRUpdate{Number: 9, State: jobs.PRMerged, At: clock, Reviews: &jobs.Reviews{Count: 2}}); err != nil || !ok {
 		t.Fatalf("SetPRState merged = %v, %v", ok, err)
 	}
 	track(merged)
 
 	steward := start("walk:steward")
 	apply(steward, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`}.Ended())
-	if _, ok, err := store.StewardRequeue(ctx, listed(steward), StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2, Backoff: time.Minute}, Prompt: "Fix the failing check."}); err != nil || !ok {
+	if _, ok, err := store.StewardRequeue(ctx, listed(steward), record.StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2, Backoff: time.Minute}, Prompt: "Fix the failing check."}); err != nil || !ok {
 		t.Fatalf("StewardRequeue = %v, %v", ok, err)
 	}
 	track(steward)
@@ -220,7 +221,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	retried := start("walk:retried")
 	failed := claimRun(t, store, retried).Run
 	retry := jobs.RunEnded{Ending: jobs.Ending{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 1}, jobs.RunFailed: {Retries: 1, Backoff: time.Minute}}}}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: failed.ID, Status: runs.Failed}, retry.Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: failed.ID, Status: runs.Failed}, retry.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(retried)
@@ -243,7 +244,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	stopped := claimRun(t, store, limited).Run
 	limit := &jobs.Limit{Harness: "Claude Code", ResetsAt: clock.Add(3 * time.Hour)}
 	waits := jobs.RunEnded{Ending: jobs.Ending{Retry: jobs.RetryPolicies{jobs.UsageLimit: {Retries: 1, MaxWait: 24 * time.Hour}}, UsageLimit: limit, FailedStep: "review", Checkpoint: true}}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: stopped.ID, Status: runs.Failed, FailedStep: "review", Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "abc123"}}, waits.Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: stopped.ID, Status: runs.Failed, FailedStep: "review", Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "abc123"}}, waits.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := track(reload(t, store, limited.ID)); got.Retried[jobs.UsageLimit] != 1 || !reflect.DeepEqual(got.UsageLimit, limit) || got.ResumeFromStep != "review" || got.ResumeCheckpointRun != stopped.ID {
@@ -253,7 +254,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	held := start("walk:held-push")
 	pushed := claimRun(t, store, held).Run
 	push := &jobs.PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.Ending{PushHeld: push}, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.Ending{PushHeld: push}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(held)
@@ -270,7 +271,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 
 	ended := start("walk:ended")
 	run := claimRun(t, store, ended).Run
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(ended)

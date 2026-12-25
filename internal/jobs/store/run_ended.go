@@ -7,34 +7,12 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-type EndedRun struct {
-	ID                  string
-	JobID               string
-	Status              runs.State
-	EndedAt             time.Time
-	QueuedAt, StartedAt *time.Time
-	Tokens              int64
-	Cost                *float64
-	CostUnknown         bool
-	ContextTokens       int64
-	AgentStages         []AgentStage
-}
-
-type AgentStage struct {
-	Name           string
-	State          runs.State
-	Tokens         *int64
-	Cost           *float64
-	CostUnknown    bool
-	DurationMillis int64
-	Agents         []runnerv1.Agent
-}
-
-func (s *Store) EndedRuns(ctx context.Context, since time.Time) ([]EndedRun, error) {
+func (s *Store) EndedRuns(ctx context.Context, since time.Time) ([]record.EndedRun, error) {
 	rows, err := s.pool.ListEndedRuns(ctx, stamp(since))
 	if err != nil {
 		return nil, err
@@ -43,10 +21,10 @@ func (s *Store) EndedRuns(ctx context.Context, since time.Time) ([]EndedRun, err
 	if err != nil {
 		return nil, err
 	}
-	byRun := map[string][]AgentStage{}
+	byRun := map[string][]record.AgentStage{}
 	contextTokens := map[string]int64{}
 	for _, row := range stages {
-		stage := AgentStage{
+		stage := record.AgentStage{
 			Name:           row.Name,
 			State:          runs.State(row.State),
 			CostUnknown:    row.CostUnknown != 0,
@@ -64,13 +42,13 @@ func (s *Store) EndedRuns(ctx context.Context, since time.Time) ([]EndedRun, err
 		byRun[row.Run] = append(byRun[row.Run], stage)
 		contextTokens[row.Run] += ContextTokens(stage.Agents)
 	}
-	ended := make([]EndedRun, 0, len(rows))
+	ended := make([]record.EndedRun, 0, len(rows))
 	for _, row := range rows {
 		endedAt := database.ParseTime(row.EndedAt)
 		if endedAt == nil {
 			continue
 		}
-		run := EndedRun{
+		run := record.EndedRun{
 			ID:            row.ID,
 			JobID:         row.JobID,
 			Status:        runs.State(row.Status),
@@ -90,20 +68,15 @@ func (s *Store) EndedRuns(ctx context.Context, since time.Time) ([]EndedRun, err
 	return ended, nil
 }
 
-type Totals struct {
-	Tokens int64
-	Cost   *float64
-}
-
-func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]Totals, error) {
+func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]record.Totals, error) {
 	wanted := names(jobIDs)
 	rows, err := s.pool.ListJobTotals(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
-	totals := make(map[string]Totals, len(rows))
+	totals := make(map[string]record.Totals, len(rows))
 	for _, row := range rows {
-		total := Totals{Tokens: row.Tokens}
+		total := record.Totals{Tokens: row.Tokens}
 		if row.Costed > 0 {
 			total.Cost = &row.Cost
 		}
@@ -112,20 +85,13 @@ func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]To
 	return totals, nil
 }
 
-type JobChange struct {
-	// The job's oldest measured run found FirstBaseSHA. It is the merge base of
-	// the job's branch and the base branch, or the job's own base commit.
-	FirstBaseSHA string
-	Latest       runnerv1.Change
-}
-
-func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]JobChange, error) {
+func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]record.JobChange, error) {
 	wanted := names(jobIDs)
 	rows, err := s.pool.ListJobChanges(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
-	changes := make(map[string]JobChange, len(rows))
+	changes := make(map[string]record.JobChange, len(rows))
 	for _, row := range rows {
 		change, seen := changes[row.JobID]
 		if !seen {
@@ -137,22 +103,13 @@ func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]J
 	return changes, nil
 }
 
-type StartedRun struct {
-	ID string
-	// Ran leaves out the time the run spent queued.
-	Ran     time.Duration
-	Tokens  int64
-	Cost    *float64
-	Holdout *runnerv1.Holdout
-}
-
-func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (map[string][]StartedRun, error) {
+func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (map[string][]record.StartedRun, error) {
 	wanted := names(jobIDs)
 	rows, err := s.pool.ListStartedRuns(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
-	ran := map[string][]StartedRun{}
+	ran := map[string][]record.StartedRun{}
 	for _, row := range rows {
 		started := database.ParseTime(row.StartedAt)
 		if started == nil {
@@ -162,7 +119,7 @@ func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (m
 		if ended := database.ParseTime(row.EndedAt); ended != nil {
 			end = *ended
 		}
-		run := StartedRun{ID: row.ID, Ran: max(end.Sub(*started), 0), Tokens: row.Tokens.Int64}
+		run := record.StartedRun{ID: row.ID, Ran: max(end.Sub(*started), 0), Tokens: row.Tokens.Int64}
 		if row.Cost.Valid {
 			run.Cost = &row.Cost.Float64
 		}

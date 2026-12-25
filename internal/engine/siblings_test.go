@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func (s *linkedSetup) assignFor(t *testing.T, job jobstore.Job) *runnerv1.RunRequest {
+func (s *linkedSetup) assignFor(t *testing.T, job record.Job) *runnerv1.RunRequest {
 	t.Helper()
 	advance(t, s.eng, job.ID)
 	request, err := s.eng.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})

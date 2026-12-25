@@ -10,6 +10,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -44,7 +45,7 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	claim := claimRun(t, store, job)
 	tokens, cost := int64(12), 0.5
 	report := &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Stuck"}
-	_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.Ending{Report: report}, nil, nil)
+	_, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.Ending{Report: report}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,10 +57,10 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 		t.Fatalf("run = %+v", run)
 	}
 	entries, _ := store.Entries(t.Context(), job.ID)
-	if entries[1].Kind != EntryReport || entries[2].Kind != EntryMessage || entries[2].Body != "Stuck" {
+	if entries[1].Kind != record.EntryReport || entries[2].Kind != record.EntryMessage || entries[2].Body != "Stuck" {
 		t.Fatalf("entries = %+v", entries)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, ErrNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("second completion: %v", err)
 	}
 }
@@ -68,11 +69,11 @@ func TestCompleteRunKeepsTheSavedPatch(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
-	if _, err := store.RunPatch(t.Context(), claim.Run.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := store.RunPatch(t.Context(), claim.Run.ID); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("patch before completion: %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n\x00binary")
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed, Patch: patch}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Failed, Patch: patch}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if body, err := store.RunPatch(t.Context(), claim.Run.ID); err != nil || string(body) != string(patch) {
@@ -88,13 +89,13 @@ func TestARunWithoutAPatchSaysSo(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Failed}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if run, err := store.Run(t.Context(), claim.Run.ID); err != nil || run.Patch {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
-	if _, err := store.RunPatch(t.Context(), claim.Run.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := store.RunPatch(t.Context(), claim.Run.ID); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("patch: %v", err)
 	}
 }
@@ -109,7 +110,7 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 		{Name: "test", Kind: "script", State: "failed", DurationMillis: 20, Error: "command exited with status 1"},
 		{Name: "review", Kind: "agent", State: runnerv1.StageSkipped, Tokens: &tokens, CostUnknown: true},
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	runs, err := store.RunsOf(t.Context(), job.ID)
@@ -156,7 +157,7 @@ func TestAReplyDuringARunWaitsForTheNextRun(t *testing.T) {
 					reply = entry
 				}
 			}
-			if reply.Kind != EntryComment || reply.Author != "bob" || reply.ConsumedByRun != second.Run.ID {
+			if reply.Kind != record.EntryComment || reply.Author != "bob" || reply.ConsumedByRun != second.Run.ID {
 				t.Fatalf("reply entry = %+v, want a comment by bob read by run %s", reply, second.Run.ID)
 			}
 		})
@@ -173,7 +174,7 @@ func TestEndedJobIgnoresTheCompletionOfItsCancelledRun(t *testing.T) {
 	if _, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "early"}}); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Reply before the run stopped: err = %v, want %v", err, jobs.ErrStillWorking)
 	}
-	_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil)
+	_, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil)
 	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
@@ -212,13 +213,13 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
 		t.Fatalf("status = %s", run.Status)
 	}
-	if _, err := store.RenewLease(t.Context(), claim.Run.ID, now); !errors.Is(err, ErrNotActive) {
+	if _, err := store.RenewLease(t.Context(), claim.Run.ID, now); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("expired run renewed: %v", err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, ErrNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("expired run completed: %v", err)
 	}
-	if _, err := store.RenewLease(t.Context(), "run_unknown", now); !errors.Is(err, ErrNotFound) {
+	if _, err := store.RenewLease(t.Context(), "run_unknown", now); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("unknown run: %v", err)
 	}
 }
@@ -281,13 +282,13 @@ func TestAwaitsRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	if _, _, err := store.apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
 		t.Fatal(err)
 	}
-	for _, job := range []Job{waiting, busy, paused} {
+	for _, job := range []record.Job{waiting, busy, paused} {
 		awaits, err := store.AwaitsRun(t.Context(), job.ID)
 		if err != nil || awaits != (job.ID == waiting.ID) {
 			t.Fatalf("AwaitsRun(%s) = %v, err = %v", job.ID, awaits, err)
 		}
 	}
-	if _, err := store.AwaitsRun(t.Context(), "missing"); !errors.Is(err, ErrNotFound) {
+	if _, err := store.AwaitsRun(t.Context(), "missing"); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("AwaitsRun(missing) err = %v", err)
 	}
 }
@@ -297,7 +298,7 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 	previous := claimPage
 	claimPage = 2
 	t.Cleanup(func() { claimPage = previous })
-	var wanted Job
+	var wanted record.Job
 	for index := range 5 {
 		job := createJob(t, store, fmt.Sprintf("k%d", index))
 		if _, err := store.QueueRun(t.Context(), job.ID, "steps", nil, 0); err != nil {
@@ -305,7 +306,7 @@ func TestAClaimLooksPastRunsTheRunnerCannotTake(t *testing.T) {
 		}
 		wanted = job
 	}
-	accept := func(_ Run, job Job) bool { return job.ID == wanted.ID }
+	accept := func(_ record.Run, job record.Job) bool { return job.ID == wanted.ID }
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"steps"}, time.Now().Add(time.Minute), accept, nil)
 	if err != nil || claim == nil || claim.Job.ID != wanted.ID {
 		t.Fatalf("claim = %+v, err = %v", claim, err)

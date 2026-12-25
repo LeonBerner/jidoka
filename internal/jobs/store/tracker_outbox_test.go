@@ -8,10 +8,11 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func trackerJob(t *testing.T, store *Store, issue string) Job {
+func trackerJob(t *testing.T, store *Store, issue string) record.Job {
 	t.Helper()
 	req := request("linear:" + issue)
 	req.Source, req.Origin = "linear", "linear"
@@ -22,14 +23,14 @@ func trackerJob(t *testing.T, store *Store, issue string) Job {
 	return job
 }
 
-func told(t *testing.T, store *Store, jobID string) []TrackerMessage {
+func told(t *testing.T, store *Store, jobID string) []record.TrackerMessage {
 	t.Helper()
-	var messages []TrackerMessage
+	var messages []record.TrackerMessage
 	for _, row := range deliveries(t, store, jobID) {
-		if row.Kind != DeliverTracker {
+		if row.Kind != record.DeliverTracker {
 			continue
 		}
-		var message TrackerMessage
+		var message record.TrackerMessage
 		if err := row.Decode(&message); err != nil {
 			t.Fatal(err)
 		}
@@ -38,7 +39,7 @@ func told(t *testing.T, store *Store, jobID string) []TrackerMessage {
 	return messages
 }
 
-func milestones(messages []TrackerMessage) []jobs.Milestone {
+func milestones(messages []record.TrackerMessage) []jobs.Milestone {
 	names := make([]jobs.Milestone, len(messages))
 	for i, message := range messages {
 		names[i] = message.Milestone
@@ -46,7 +47,7 @@ func milestones(messages []TrackerMessage) []jobs.Milestone {
 	return names
 }
 
-func wantMilestones(t *testing.T, store *Store, jobID string, want ...jobs.Milestone) []TrackerMessage {
+func wantMilestones(t *testing.T, store *Store, jobID string, want ...jobs.Milestone) []record.TrackerMessage {
 	t.Helper()
 	messages := told(t, store, jobID)
 	if fmt.Sprint(milestones(messages)) != fmt.Sprint(want) {
@@ -59,10 +60,10 @@ func TestATrackerJobOwesItsIssueTheStartWhenItIsCreated(t *testing.T) {
 	store := openStore(t)
 	job := trackerJob(t, store, "issue-1")
 	rows := deliveries(t, store, job.ID)
-	if len(rows) != 1 || rows[0].Kind != DeliverTracker || rows[0].Key != job.ID+":1:tracker:0" {
+	if len(rows) != 1 || rows[0].Kind != record.DeliverTracker || rows[0].Key != job.ID+":1:tracker:0" {
 		t.Fatalf("rows = %+v", rows)
 	}
-	want := TrackerMessage{Source: "linear", Issue: "issue-1", Milestone: jobs.MilestoneStarted, Repo: "owner/repo"}
+	want := record.TrackerMessage{Source: "linear", Issue: "issue-1", Milestone: jobs.MilestoneStarted, Repo: "owner/repo"}
 	if got := told(t, store, job.ID)[0]; got != want {
 		t.Fatalf("message = %+v, want %+v", got, want)
 	}
@@ -83,7 +84,7 @@ func TestAJobThatDidNotComeFromATrackerOwesNoTracker(t *testing.T) {
 
 func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 	store := openStore(t)
-	apply := func(job Job, event jobs.Event) {
+	apply := func(job record.Job, event jobs.Event) {
 		t.Helper()
 		if _, _, err := store.apply(t.Context(), job.ID, event); err != nil {
 			t.Fatalf("%s: %v", event, err)
@@ -181,15 +182,15 @@ func TestTheRowsOfATrackerJobHaveDistinctKeys(t *testing.T) {
 func TestTrackerRowsAreClaimedInOrderPerJob(t *testing.T) {
 	store := openStore(t)
 	first, second := trackerJob(t, store, "first"), trackerJob(t, store, "second")
-	for _, job := range []Job{first, second} {
+	for _, job := range []record.Job{first, second} {
 		if _, _, err := store.apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	now := time.Now().Add(time.Second)
-	claim := func() []Delivery {
+	claim := func() []record.Delivery {
 		t.Helper()
-		rows, err := store.ClaimDeliveries(t.Context(), DeliverTracker, now, time.Minute, 10)
+		rows, err := store.ClaimDeliveries(t.Context(), record.DeliverTracker, now, time.Minute, 10)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,7 +202,7 @@ func TestTrackerRowsAreClaimedInOrderPerJob(t *testing.T) {
 		t.Fatalf("claimed %d rows, want the start of each job", len(rows))
 	}
 	for _, row := range rows {
-		var message TrackerMessage
+		var message record.TrackerMessage
 		if err := row.Decode(&message); err != nil || message.Milestone != jobs.MilestoneStarted {
 			t.Fatalf("claimed %+v, %v", row, err)
 		}
@@ -216,7 +217,7 @@ func TestTrackerRowsAreClaimedInOrderPerJob(t *testing.T) {
 	if len(rows) != 1 || rows[0].JobID == "" {
 		t.Fatalf("claimed %+v, want only the failure of the job whose start was delivered", rows)
 	}
-	var message TrackerMessage
+	var message record.TrackerMessage
 	if err := rows[0].Decode(&message); err != nil || message.Milestone != jobs.MilestoneFailed {
 		t.Fatalf("claimed %+v, %v", message, err)
 	}

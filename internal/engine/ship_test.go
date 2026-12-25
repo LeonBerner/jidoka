@@ -21,13 +21,14 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, jobstore.Job) {
+func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, record.Job) {
 	t.Helper()
 	if request != nil && request.Head == "" {
 		named := *request
@@ -37,7 +38,7 @@ func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*engine.E
 	return handedOverOn(t, newMergingEngine(t), autoMerge, request)
 }
 
-func handedOverOn(t *testing.T, e *engine.Engine, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, jobstore.Job) {
+func handedOverOn(t *testing.T, e *engine.Engine, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, record.Job) {
 	t.Helper()
 	setAutoMerge(e, "owner/repo", autoMerge)
 	withPR(e)
@@ -46,7 +47,7 @@ func handedOverOn(t *testing.T, e *engine.Engine, autoMerge bool, request *runne
 		Checks: []forge.Check{{Name: "test", State: forge.CheckPending}},
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = request
@@ -717,7 +718,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 	store1 := jobstore.New(store1DB)
 	e1 := makeEngine(store1)
-	job := newJob(t, e1, jobstore.NewJob{})
+	job := newJob(t, e1, record.NewJob{})
 	github.SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	run1 := assignRun(t, e1)
 	c1 := succeed(runnerv1.OutcomeNoChange, "Opened PR")
@@ -811,7 +812,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	}
 	fakeForge(e).SetPull("owner/repo", pull)
 
-	first := newJob(t, e, jobstore.NewJob{
+	first := newJob(t, e, record.NewJob{
 		Source:    "schedule:nightly",
 		Title:     "Nightly 1",
 		Body:      "Do nightly work",
@@ -823,7 +824,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 	handOver(t, e, run, completion)
 
-	second := newJob(t, e, jobstore.NewJob{
+	second := newJob(t, e, record.NewJob{
 		Source:    "schedule:nightly",
 		Title:     "Nightly 2",
 		Body:      "Do nightly work again",
@@ -842,7 +843,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 		t.Fatalf("claimed job %s, want the newer schedule job %s", secondRun.JobID, second.ID)
 	}
 	finished := runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do"}
-	if _, _, err := e.Store.CompleteRun(t.Context(), jobstore.Completion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.Ending{Report: &finished}, nil, nil); err != nil {
+	if _, _, err := e.Store.CompleteRun(t.Context(), record.Completion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.Ending{Report: &finished}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	checkPRs(t, e)

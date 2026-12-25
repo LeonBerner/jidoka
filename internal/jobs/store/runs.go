@@ -6,66 +6,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-const KindAgent = "agent"
-
-var (
-	ErrNotActive = errors.New("run is not active")
-	// ErrInvalidEvents means a batch of run events breaks the rules: too many,
-	// malformed, out of sequence, or unlike the events already stored under
-	// their numbers. Sending the batch again cannot help.
-	ErrInvalidEvents = errors.New("invalid run events")
-	ErrContended     = errors.New("claim contended")
-	// ErrNotQueued means the run is no longer queued, because a runner claimed
-	// it or it ended, or its queue timeout did not end yet.
-	ErrNotQueued = errors.New("run is not queued past its queue timeout")
-)
-
-// Stages is filled only by RunsOf.
-type Run struct {
-	ID              string
-	JobID           string
-	Kind            string
-	Reviewer        string
-	Harness         string
-	Runner          string
-	Status          runs.State
-	Tokens          *int64
-	Cost            *float64
-	Report          *runnerv1.Report
-	Route           *runnerv1.Route
-	Stages          []runnerv1.StageResult
-	Patch           bool
-	Checkpoint      bool
-	FailedStep      string
-	ResumeFromStep  string
-	CheckpointRunID string
-	CancelRequested bool
-	FactorySnapshot string
-	Head            string
-	Home            Home
-	QueuedAt        *time.Time
-	QueueTimeoutAt  *time.Time
-	StartedAt       *time.Time
-	EndedAt         *time.Time
-}
-
-type Home struct {
-	Repo string
-	SHA  string
-}
-
 // Every query that lists runs returns the same columns, so each of its row
 // types converts to GetRunRow.
-func toRun(row sqlitedb.GetRunRow) (Run, error) {
-	run := Run{
+func toRun(row sqlitedb.GetRunRow) (record.Run, error) {
+	run := record.Run{
 		ID:              row.ID,
 		JobID:           row.JobID,
 		Kind:            row.Kind,
@@ -81,7 +33,7 @@ func toRun(row sqlitedb.GetRunRow) (Run, error) {
 		CancelRequested: row.CancelRequestedAt.Valid,
 		FactorySnapshot: row.FactorySnapshot,
 		Head:            row.HeadSha,
-		Home:            Home{Repo: row.HomeRepo, SHA: row.HomeSha},
+		Home:            record.Home{Repo: row.HomeRepo, SHA: row.HomeSha},
 		QueuedAt:        database.ParseTime(row.QueuedAt),
 		QueueTimeoutAt:  database.ParseTime(row.QueueTimeoutAt),
 		StartedAt:       database.ParseTime(row.StartedAt),
@@ -96,37 +48,39 @@ func toRun(row sqlitedb.GetRunRow) (Run, error) {
 	if row.Report.Valid {
 		run.Report = &runnerv1.Report{}
 		if err := json.Unmarshal([]byte(row.Report.String), run.Report); err != nil {
-			return Run{}, fmt.Errorf("decode stored report: %w", err)
+			return record.Run{}, fmt.Errorf("decode stored report: %w", err)
 		}
 	}
 	if row.Route.Valid {
 		run.Route = &runnerv1.Route{}
 		if err := json.Unmarshal([]byte(row.Route.String), run.Route); err != nil {
-			return Run{}, fmt.Errorf("decode stored route: %w", err)
+			return record.Run{}, fmt.Errorf("decode stored route: %w", err)
 		}
 	}
 	return run, nil
 }
 
-func getRun(ctx context.Context, q queries, id string) (Run, error) {
+func getRun(ctx context.Context, q queries, id string) (record.Run, error) {
 	row, err := q.GetRun(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Run{}, ErrNotFound
+		return record.Run{}, record.ErrNotFound
 	}
 	if err != nil {
-		return Run{}, err
+		return record.Run{}, err
 	}
 	return toRun(row)
 }
 
-func (s *Store) Run(ctx context.Context, id string) (Run, error) { return getRun(ctx, s.pool, id) }
+func (s *Store) Run(ctx context.Context, id string) (record.Run, error) {
+	return getRun(ctx, s.pool, id)
+}
 
-func (s *Store) RunsOf(ctx context.Context, jobID string) ([]Run, error) {
+func (s *Store) RunsOf(ctx context.Context, jobID string) ([]record.Run, error) {
 	rows, err := s.pool.ListJobRuns(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}
-	found := make([]Run, 0, len(rows))
+	found := make([]record.Run, 0, len(rows))
 	for _, row := range rows {
 		run, err := toRun(sqlitedb.GetRunRow(row))
 		if err != nil {

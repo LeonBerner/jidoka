@@ -7,10 +7,11 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func factIDs(facts []Facts) []string {
+func factIDs(facts []record.Facts) []string {
 	ids := make([]string, 0, len(facts))
 	for _, job := range facts {
 		ids = append(ids, job.ID)
@@ -25,7 +26,7 @@ func TestMovedSinceListsTheJobsThatMovedInTheWindow(t *testing.T) {
 	store.SetClock(func() time.Time { return at })
 
 	old := createJob(t, store, "api:old")
-	scheduled, _, err := store.CreateJob(ctx, NewJob{Source: "schedule:nightly", Repo: "other/repo", Title: "T", Body: "B", Agent: "coding", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
+	scheduled, _, err := store.CreateJob(ctx, record.NewJob{Source: "schedule:nightly", Repo: "other/repo", Title: "T", Body: "B", Agent: "coding", CreatedBy: "schedule", SourceKey: "schedule:nightly:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestMovedSinceListsTheJobsThatMovedInTheWindow(t *testing.T) {
 	if err != nil || !slices.Equal(factIDs(all), []string{old.ID, scheduled.ID, recent.ID}) {
 		t.Fatalf("moved since ever = %v, err = %v, want the jobs in the order they were made", factIDs(all), err)
 	}
-	if all[1].Repo != "other/repo" || all[1].Pipeline != "coding" || all[1].Origin != OriginSchedule || !all[1].Automation || all[1].State != jobs.Working || !all[1].CreatedAt.Equal(time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)) || all[0].Automation {
+	if all[1].Repo != "other/repo" || all[1].Pipeline != "coding" || all[1].Origin != record.OriginSchedule || !all[1].Automation || all[1].State != jobs.Working || !all[1].CreatedAt.Equal(time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)) || all[0].Automation {
 		t.Fatalf("facts = %+v", all[1])
 	}
 	if other, err := store.MovedSince(ctx, time.Time{}, jobs.OnlyRepos("other/repo")); err != nil || !slices.Equal(factIDs(other), []string{scheduled.ID}) {
@@ -152,7 +153,7 @@ func TestTouchesOfAndFeedbackRoundsReadThePeopleAJobNeeded(t *testing.T) {
 	if err != nil || len(touches) != 4 {
 		t.Fatalf("touches = %+v, err = %v", touches, err)
 	}
-	slices.SortStableFunc(touches, func(a, b HumanTouch) int { return a.At.Compare(b.At) })
+	slices.SortStableFunc(touches, func(a, b record.HumanTouch) int { return a.At.Compare(b.At) })
 	want := []struct {
 		kind jobs.Touch
 		at   time.Time

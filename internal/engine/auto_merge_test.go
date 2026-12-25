@@ -10,7 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type savedProjects struct {
@@ -24,7 +24,7 @@ func TestARunIsToldWhetherItsOwnProjectAutoMergesWhenItGoesOut(t *testing.T) {
 	e := newEngine(t)
 	told := map[string]string{}
 	for _, repo := range []string{"owner/repo", "owner/other"} {
-		newJob(t, e, jobstore.NewJob{Repo: repo, Source: "api:" + repo})
+		newJob(t, e, record.NewJob{Repo: repo, Source: "api:" + repo})
 	}
 	queueRuns(t, e)
 	setAutoMerge(e, "owner/other", true)

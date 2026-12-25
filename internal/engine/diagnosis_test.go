@@ -11,13 +11,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var failedTestCheck = forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/1"}
 
-func fixing(t *testing.T) (*engine.Engine, *forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
+func fixing(t *testing.T) (*engine.Engine, *forgetest.Pull, record.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 	setStewardRetries(e, 2)
@@ -128,7 +128,7 @@ func TestACheckThatFailsOnTheBaseBranchIsLeftForAPerson(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.ContainsFunc(entries, func(entry jobstore.Entry) bool {
+			if !slices.ContainsFunc(entries, func(entry record.Entry) bool {
 				return strings.Contains(entry.Body, says) && strings.Contains(entry.Body, "TestDial fails on main since #12.")
 			}) {
 				t.Fatalf("no entry says %q: %+v", says, entries)
@@ -142,7 +142,7 @@ func TestACauseFromARunNotSentToFixACheckCountsForNothing(t *testing.T) {
 	setAutoMerge(e, "owner/repo", true)
 	withPR(e)
 	fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	if run.FailedCheck != "" {
 		t.Fatalf("a first run names check %q", run.FailedCheck)

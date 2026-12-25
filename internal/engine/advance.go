@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type awaited int
@@ -18,7 +18,7 @@ const (
 	awaitPR
 )
 
-func awaiting(job jobstore.Job) awaited {
+func awaiting(job record.Job) awaited {
 	switch {
 	case job.State == jobs.Working:
 		return awaitRun
@@ -30,7 +30,7 @@ func awaiting(job jobstore.Job) awaited {
 	return awaitNothing
 }
 
-var steps = map[awaited]func(*Engine, context.Context, jobstore.Job) (time.Duration, error){
+var steps = map[awaited]func(*Engine, context.Context, record.Job) (time.Duration, error){
 	awaitRun:    (*Engine).queueRun,
 	awaitPerson: (*Engine).expireGate,
 	awaitPR:     (*Engine).checkPullRequest,
@@ -44,7 +44,7 @@ type Next struct {
 
 func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 	job, err := e.Store.Job(ctx, jobID)
-	if errors.Is(err, jobstore.ErrNotFound) {
+	if errors.Is(err, record.ErrNotFound) {
 		return Next{Ended: true}, nil
 	}
 	if err != nil {
@@ -69,7 +69,7 @@ func (e *Engine) Advance(ctx context.Context, jobID string) (Next, error) {
 	return Next{Wait: wait}, nil
 }
 
-func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration, error) {
+func (e *Engine) queueRun(ctx context.Context, job record.Job) (time.Duration, error) {
 	awaits, err := e.Store.AwaitsRun(ctx, job.ID)
 	if err == nil && awaits {
 		err = e.advance(ctx, job)
@@ -83,7 +83,7 @@ func (e *Engine) queueRun(ctx context.Context, job jobstore.Job) (time.Duration,
 	return e.expireQueue(ctx, job.ID)
 }
 
-func (e *Engine) expireGate(ctx context.Context, job jobstore.Job) (time.Duration, error) {
+func (e *Engine) expireGate(ctx context.Context, job record.Job) (time.Duration, error) {
 	if job.Gate == nil || job.Gate.TimeoutAt == nil {
 		return e.Recheck, nil
 	}
@@ -97,7 +97,7 @@ func (e *Engine) expireGate(ctx context.Context, job jobstore.Job) (time.Duratio
 	return e.Recheck, nil
 }
 
-func (e *Engine) checkPullRequest(ctx context.Context, job jobstore.Job) (time.Duration, error) {
+func (e *Engine) checkPullRequest(ctx context.Context, job record.Job) (time.Duration, error) {
 	interval := e.prInterval()
 	if e.forges() == nil {
 		return interval, nil

@@ -18,6 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -220,7 +221,7 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 		size += len(event)
 	}
 	if size > runnerv1.MaxRunEventBatchBytes {
-		return refused(ack, fmt.Errorf("%w: the batch is larger than %d bytes", jobstore.ErrInvalidEvents, runnerv1.MaxRunEventBatchBytes))
+		return refused(ack, fmt.Errorf("%w: the batch is larger than %d bytes", record.ErrInvalidEvents, runnerv1.MaxRunEventBatchBytes))
 	}
 	if _, err := r.protocol.ownedRun(ctx, r.name, events.RunID); err != nil {
 		return refused(ack, err)
@@ -259,7 +260,7 @@ func refused(ack *runnerv1.Ack, err error) *runnerv1.Ack {
 }
 
 func mayRetry(err error) bool {
-	for _, final := range []error{jobstore.ErrNotActive, jobstore.ErrNotFound, jobstore.ErrInvalidEvents, engine.ErrInvalidCompletion, errNotYours} {
+	for _, final := range []error{record.ErrNotActive, record.ErrNotFound, record.ErrInvalidEvents, engine.ErrInvalidCompletion, errNotYours} {
 		if errors.Is(err, final) {
 			return false
 		}
@@ -267,13 +268,13 @@ func mayRetry(err error) bool {
 	return true
 }
 
-func (p *runnerProtocol) ownedRun(ctx context.Context, runner, runID string) (jobstore.Run, error) {
+func (p *runnerProtocol) ownedRun(ctx context.Context, runner, runID string) (record.Run, error) {
 	run, err := p.store.Run(ctx, runID)
 	if err != nil {
-		return jobstore.Run{}, err
+		return record.Run{}, err
 	}
 	if run.Runner != runner {
-		return jobstore.Run{}, fmt.Errorf("run %s %w", run.ID, errNotYours)
+		return record.Run{}, fmt.Errorf("run %s %w", run.ID, errNotYours)
 	}
 	return run, nil
 }

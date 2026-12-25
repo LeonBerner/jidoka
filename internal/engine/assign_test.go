@@ -8,14 +8,14 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestARunnerIsGivenSeveralRunsAtOnceOldestFirst(t *testing.T) {
 	e := newEngine(t)
 	var want []string
 	for i := range 6 {
-		want = append(want, newJob(t, e, jobstore.NewJob{SourceKey: fmt.Sprintf("key:%d", i)}).ID)
+		want = append(want, newJob(t, e, record.NewJob{SourceKey: fmt.Sprintf("key:%d", i)}).ID)
 	}
 	queueRuns(t, e)
 	hello := runnerv1.Hello{Harnesses: []string{"steps"}}
@@ -44,8 +44,8 @@ func TestARunnerIsGivenSeveralRunsAtOnceOldestFirst(t *testing.T) {
 func TestARefusedRunLeavesTheOthersClaimedWithIt(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e)
-	served := newJob(t, e, jobstore.NewJob{SourceKey: "key:served"})
-	unserved := newJob(t, e, jobstore.NewJob{Repo: "codeberg.org/owner/repo", SourceKey: "key:codeberg"})
+	served := newJob(t, e, record.NewJob{SourceKey: "key:served"})
+	unserved := newJob(t, e, record.NewJob{Repo: "codeberg.org/owner/repo", SourceKey: "key:codeberg"})
 	queueRuns(t, e)
 	var assigned []string
 	_, err := e.AssignMany(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}, 5, func(request *runnerv1.RunRequest) {

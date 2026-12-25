@@ -7,6 +7,7 @@ covers:
   - internal/engine/outbox.go
   - internal/engine/tracker_outbox.go#Engine.sendTracker
   - internal/jobs/store/outbox.go
+  - internal/jobs/record/outbox.go
   - internal/jobs/store/transition.go#Store.record
   - internal/jobs/store/intake.go#Store.CreateJob
   - internal/jobs/store/queries/shared.sql

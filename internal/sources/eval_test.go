@@ -16,6 +16,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -38,14 +39,14 @@ func newEvalIntake(t *testing.T) *Intake {
 	return &Intake{Orchestrator: enginetest.New(t, engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{Factory: candidateFactory("default")}, "owner/repo")}
 }
 
-func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
+func finishedJob(t *testing.T, intake *Intake, key, base string) record.Job {
 	t.Helper()
 	return finishedJobOf(t, intake, key, "default", base)
 }
 
-func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) jobstore.Job {
+func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) record.Job {
 	t.Helper()
-	job, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
+	job, _, err := intake.Store.CreateJob(t.Context(), record.NewJob{
 		Source: "api", Repo: "owner/repo", BaseBranch: "develop", Title: "Fix it", Body: "Fix the bug in parse.go", Agent: pipeline,
 		AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5"}, Vars: map[string]string{"area": "parser"}, MergeSHA: mergeSHA, CreatedBy: "alice", SourceKey: key,
 	})
@@ -59,7 +60,7 @@ func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) job
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	completion := jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}
+	completion := record.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}
 	if base != "" {
 		completion.Change = &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 9, Deletions: 1}
 	}
@@ -153,12 +154,12 @@ func TestStartEvalReplaysEachJobOncePerTrial(t *testing.T) {
 func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	intake := newEvalIntake(t)
 	measured := finishedJob(t, intake, "api:measured", evalBase)
-	unmeasured, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: "api:unmeasured"})
+	unmeasured, _, err := intake.Store.CreateJob(t.Context(), record.NewJob{Source: "api", Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "alice", SourceKey: "api:unmeasured"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	evalJob, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: jobstore.OriginEval, Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "alice",
+	evalJob, _, err := intake.Store.CreateJob(t.Context(), record.NewJob{
+		Source: record.OriginEval, Repo: "owner/repo", Title: "T", Body: "B", Agent: "default", CreatedBy: "alice",
 		SourceKey: "eval:hash-1:" + measured.ID + ":1", Snapshot: evalCandidate("hash-1"), BaseSHA: evalBase, ReplayOf: measured.ID, Trial: 1,
 	})
 	if err != nil {

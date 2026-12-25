@@ -18,7 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
@@ -559,12 +559,12 @@ func TestAPersonalAPIKeyIsSentAsItIs(t *testing.T) {
 	}
 }
 
-func (p *polling) started(t *testing.T) jobstore.Job {
+func (p *polling) started(t *testing.T) record.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.assign)
 }
 
-func (p *polling) delegated(t *testing.T) jobstore.Job {
+func (p *polling) delegated(t *testing.T) record.Job {
 	t.Helper()
 	return p.startedBy(t, p.linear.delegate)
 }
@@ -615,7 +615,7 @@ func TestAReplyOnADelegatedIssueRunsTheJobAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if log := jobstore.RenderLog(entries); !strings.Contains(log, "The checkout page.") {
+	if log := record.RenderLog(entries); !strings.Contains(log, "The checkout page.") {
 		t.Fatalf("log:\n%s", log)
 	}
 }
@@ -713,7 +713,7 @@ func (p *polling) setPR(t *testing.T, id string, state jobs.PRState) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = p.store.SetPRState(t.Context(), listed, jobstore.PRUpdate{Number: 7, State: state, At: p.now})
+	_, _, err = p.store.SetPRState(t.Context(), listed, record.PRUpdate{Number: 7, State: state, At: p.now})
 	return err
 }
 

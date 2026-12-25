@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
@@ -16,7 +16,7 @@ type SpanExporter interface {
 
 // withTraceParents names a step's span by its position in the pipeline, where
 // the runner reports the step's result too.
-func withTraceParents(job jobstore.Job, runID string, steps []runnerv1.Step) {
+func withTraceParents(job record.Job, runID string, steps []runnerv1.Step) {
 	trace, err := traces.ParseTraceID(job.TraceID)
 	if err != nil {
 		return
@@ -28,8 +28,8 @@ func withTraceParents(job jobstore.Job, runID string, steps []runnerv1.Step) {
 
 // sendTrace makes the span IDs from the trace and the spans' places in it, so a
 // row that is sent twice sends the same spans.
-func (e *Engine) sendTrace(ctx context.Context, row jobstore.Delivery) error {
-	var message jobstore.TraceMessage
+func (e *Engine) sendTrace(ctx context.Context, row record.Delivery) error {
+	var message record.TraceMessage
 	if err := row.Decode(&message); err != nil {
 		return fmt.Errorf("%w: %w", traces.ErrPermanent, err)
 	}
@@ -49,9 +49,9 @@ func (e *Engine) sendTrace(ctx context.Context, row jobstore.Delivery) error {
 	return e.Traces.Export(ctx, spans)
 }
 
-func (e *Engine) jobSpans(ctx context.Context, trace traces.TraceID, jobID string, message jobstore.TraceMessage) ([]traces.Span, error) {
+func (e *Engine) jobSpans(ctx context.Context, trace traces.TraceID, jobID string, message record.TraceMessage) ([]traces.Span, error) {
 	job, err := e.Store.Job(ctx, jobID)
-	if errors.Is(err, jobstore.ErrNotFound) {
+	if errors.Is(err, record.ErrNotFound) {
 		return nil, fmt.Errorf("%w: %w", traces.ErrPermanent, err)
 	}
 	if err != nil {
@@ -65,7 +65,7 @@ func (e *Engine) jobSpans(ctx context.Context, trace traces.TraceID, jobID strin
 
 func (e *Engine) runSpans(ctx context.Context, trace traces.TraceID, runID string) ([]traces.Span, error) {
 	run, err := e.Store.Run(ctx, runID)
-	if errors.Is(err, jobstore.ErrNotFound) {
+	if errors.Is(err, record.ErrNotFound) {
 		return nil, fmt.Errorf("%w: %w", traces.ErrPermanent, err)
 	}
 	if err != nil {

@@ -5,7 +5,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -42,7 +42,7 @@ func newModelAccum(key modelKey) *modelAccum {
 	return &modelAccum{key: key, runs: map[string]struct{}{}, jobs: map[string]struct{}{}}
 }
 
-func (acc *modelAccum) record(runID, jobID string, stage jobstore.AgentStage, tokenShare int64, costShare float64) {
+func (acc *modelAccum) record(runID, jobID string, stage record.AgentStage, tokenShare int64, costShare float64) {
 	acc.runs[runID] = struct{}{}
 	acc.jobs[jobID] = struct{}{}
 	acc.steps++
@@ -72,7 +72,7 @@ func (acc *modelAccum) record(runID, jobID string, stage jobstore.AgentStage, to
 	}
 }
 
-func (b *builder) outcomeOf(job jobstore.Facts) jobOutcome {
+func (b *builder) outcomeOf(job record.Facts) jobOutcome {
 	replyReruns := 0
 	for _, touch := range b.touches[job.ID] {
 		if (touch.Kind == jobs.TouchReply || touch.Kind == jobs.TouchRerun) && (job.MergedAt == nil || !touch.At.After(*job.MergedAt)) {
@@ -120,7 +120,7 @@ func (b *builder) countModels() {
 		return acc
 	}
 
-	b.eachRun(func(run jobstore.EndedRun, job jobstore.Facts) {
+	b.eachRun(func(run record.EndedRun, job record.Facts) {
 		for _, stage := range run.AgentStages {
 			unique := uniqueModels(stage.Agents)
 			if len(unique) == 0 {

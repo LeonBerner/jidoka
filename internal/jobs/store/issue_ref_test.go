@@ -1,10 +1,14 @@
 package jobstore
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
+)
 
 func TestAJobNamesTheIssueItWorksOn(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
-	tracked := func(source, issue, repo, link string) NewJob {
+	tracked := func(source, issue, repo, link string) record.NewJob {
 		job := request(source + ":" + issue)
 		job.Source, job.Origin, job.Repo, job.SourceURL = source, source, repo, link
 		return job
@@ -15,7 +19,7 @@ func TestAJobNamesTheIssueItWorksOn(t *testing.T) {
 	numbered.IssueNumber = 12
 	original := createJob(t, store, "original")
 	cases := map[string]struct {
-		job  NewJob
+		job  record.NewJob
 		want string
 	}{
 		"github issue":               {tracked("github", "owner/repo#12", "owner/repo", "https://github.com/owner/repo/issues/12"), "#12"},

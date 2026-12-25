@@ -7,21 +7,21 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const maxLinkedJobs = 200
 
 type LinkedJobs struct {
 	Jobs interface {
-		ChildJobs(ctx context.Context, parentID string) ([]jobstore.Job, error)
+		ChildJobs(ctx context.Context, parentID string) ([]record.Job, error)
 		RequestKey(ctx context.Context, jobID string) (string, error)
 		OwesTriggers(ctx context.Context, jobID string) (bool, error)
 	}
 }
 
 type LinkedJob struct {
-	jobstore.Job
+	record.Job
 	// Trigger is the step that started the job, or "on_pr" or "on_merge".
 	Trigger   string
 	LaterJobs []LaterJob
@@ -96,11 +96,11 @@ func (r readableRepos) learn(ctx context.Context, repos []string) error {
 	return nil
 }
 
-func (l LinkedJobs) tree(ctx context.Context, parentID string, may readableRepos) ([]jobstore.Job, error) {
-	var found []jobstore.Job
+func (l LinkedJobs) tree(ctx context.Context, parentID string, may readableRepos) ([]record.Job, error) {
+	var found []record.Job
 	parents := []string{parentID}
 	for len(parents) > 0 && len(found) < maxLinkedJobs {
-		var level []jobstore.Job
+		var level []record.Job
 		for _, parent := range parents {
 			children, err := l.Jobs.ChildJobs(ctx, parent)
 			if err != nil {
@@ -123,7 +123,7 @@ func (l LinkedJobs) tree(ctx context.Context, parentID string, may readableRepos
 			}
 		}
 	}
-	ordered := make([]jobstore.Job, 0, len(found))
+	ordered := make([]record.Job, 0, len(found))
 	var add func(parent string)
 	add = func(parent string) {
 		for _, child := range found {
@@ -137,7 +137,7 @@ func (l LinkedJobs) tree(ctx context.Context, parentID string, may readableRepos
 	return ordered, nil
 }
 
-func triggerOf(child jobstore.Job, requestKey string) string {
+func triggerOf(child record.Job, requestKey string) string {
 	if rest, ok := strings.CutPrefix(requestKey, "trigger:"); ok {
 		if _, step, ok := strings.Cut(rest, ":"); ok && step != "" {
 			return step
@@ -152,7 +152,7 @@ func triggerOf(child jobstore.Job, requestKey string) string {
 	return ""
 }
 
-func (l LinkedJobs) later(ctx context.Context, child jobstore.Job, startedKeys map[string]bool) ([]LaterJob, error) {
+func (l LinkedJobs) later(ctx context.Context, child record.Job, startedKeys map[string]bool) ([]LaterJob, error) {
 	if child.Later.IsZero() {
 		return nil, nil
 	}
@@ -176,7 +176,7 @@ func (l LinkedJobs) later(ctx context.Context, child jobstore.Job, startedKeys m
 	return later, nil
 }
 
-func willNotStart(child jobstore.Job, when string, owes bool) string {
+func willNotStart(child record.Job, when string, owes bool) string {
 	opened := child.PRNumber > 0
 	ended := child.State == jobs.Done || child.State == jobs.Failed || child.State == jobs.Cancelled
 	switch {

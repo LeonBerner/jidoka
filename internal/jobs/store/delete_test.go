@@ -8,13 +8,14 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 	ctx := t.Context()
 
-	populate := func(t *testing.T, store *Store, key string, finalState jobs.State) (Job, string, string) {
+	populate := func(t *testing.T, store *Store, key string, finalState jobs.State) (record.Job, string, string) {
 		t.Helper()
 		job := createJob(t, store, key)
 		claim := claimRun(t, store, job)
@@ -23,7 +24,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("IngestRunEvents: %v", err)
 		}
-		completion := Completion{
+		completion := record.Completion{
 			RunID:      claim.Run.ID,
 			Status:     runs.Failed,
 			FailedStep: "work",
@@ -52,7 +53,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 			claim2 := claimRun(t, store, job)
 			if finalState == jobs.Failed {
 				checkpointRunID = claim2.Run.ID
-				if _, _, err := store.CompleteRun(ctx, Completion{
+				if _, _, err := store.CompleteRun(ctx, record.Completion{
 					RunID:      claim2.Run.ID,
 					Status:     runs.Failed,
 					FailedStep: "work",
@@ -70,7 +71,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 			}
 		}
 		if err := store.inTx(ctx, func(tx transaction) error {
-			return writeOutbox(ctx, tx, job.ID, []outbound{{kind: DeliverTracker, key: "seed:" + job.ID, payload: TrackerMessage{Source: "linear", Issue: "x", Milestone: jobs.MilestoneStarted}}}, store.now())
+			return writeOutbox(ctx, tx, job.ID, []outbound{{kind: record.DeliverTracker, key: "seed:" + job.ID, payload: record.TrackerMessage{Source: "linear", Issue: "x", Milestone: jobs.MilestoneStarted}}}, store.now())
 		}); err != nil {
 			t.Fatalf("write outbox: %v", err)
 		}
@@ -96,7 +97,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				t.Fatalf("DeleteJob(%s): %v", state, err)
 			}
 
-			if _, err := store.Job(ctx, victim.ID); !errors.Is(err, ErrNotFound) {
+			if _, err := store.Job(ctx, victim.ID); !errors.Is(err, record.ErrNotFound) {
 				t.Fatalf("deleted job lookup = %v, want ErrNotFound", err)
 			}
 			for _, check := range []struct {
@@ -149,7 +150,7 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 
 	t.Run("missing", func(t *testing.T) {
 		store := openStore(t)
-		if err := store.DeleteJob(ctx, "j_missing"); !errors.Is(err, ErrNotFound) {
+		if err := store.DeleteJob(ctx, "j_missing"); !errors.Is(err, record.ErrNotFound) {
 			t.Fatalf("missing job = %v, want ErrNotFound", err)
 		}
 	})
@@ -185,13 +186,13 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatalf("refused deletion should leave job intact: %v", err)
 		}
 
-		if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, running.ID); err != nil {
 			t.Fatalf("DeleteJob after run ended = %v", err)
 		}
-		if _, err := store.Job(ctx, running.ID); !errors.Is(err, ErrNotFound) {
+		if _, err := store.Job(ctx, running.ID); !errors.Is(err, record.ErrNotFound) {
 			t.Fatalf("deleted job lookup = %v, want ErrNotFound", err)
 		}
 	})

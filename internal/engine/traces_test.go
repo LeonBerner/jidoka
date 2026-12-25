@@ -17,6 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/traces"
@@ -61,15 +62,15 @@ func tracingEngine(t *testing.T) (*engine.Engine, *recordingExporter) {
 	return e, exporter
 }
 
-func traceRows(t *testing.T, e *engine.Engine, jobID string) []jobstore.Delivery {
+func traceRows(t *testing.T, e *engine.Engine, jobID string) []record.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kept []jobstore.Delivery
+	var kept []record.Delivery
 	for _, row := range rows {
-		if row.Kind == jobstore.DeliverTrace {
+		if row.Kind == record.DeliverTrace {
 			kept = append(kept, row)
 		}
 	}
@@ -78,7 +79,7 @@ func traceRows(t *testing.T, e *engine.Engine, jobID string) []jobstore.Delivery
 
 func TestEachStepOfATracedRunCarriesItsSpansTraceparent(t *testing.T) {
 	e, _ := tracingEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 
 	trace, err := traces.ParseTraceID(job.TraceID)
@@ -98,7 +99,7 @@ func TestEachStepOfATracedRunCarriesItsSpansTraceparent(t *testing.T) {
 
 func TestAnUntracedRunsStepsCarryNoTraceparent(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	for _, step := range assignRun(t, e).Steps {
 		if step.TraceParent != "" {
 			t.Errorf("step %s has traceparent %q", step.Name, step.TraceParent)
@@ -108,7 +109,7 @@ func TestAnUntracedRunsStepsCarryNoTraceparent(t *testing.T) {
 
 func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 	e, exporter := tracingEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
 	clock := started
 	e.Store.SetClock(func() time.Time { return clock })
@@ -173,7 +174,7 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 
 func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 	e, exporter := tracingEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
 	clock := started
 	e.Store.SetClock(func() time.Time { return clock })
@@ -216,7 +217,7 @@ func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 func TestAFailedExportIsRetriedWithTheSameSpans(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	exporter.fail = []error{errors.New("collector is down")}
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +245,7 @@ func TestAFailedExportIsRetriedWithTheSameSpans(t *testing.T) {
 func TestASpanExportThatIsPermanentEndsTheRow(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	exporter.fail = []error{fmt.Errorf("%w: the collector answered 400 Bad Request", traces.ErrPermanent)}
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +266,7 @@ func TestASpanExportThatIsPermanentEndsTheRow(t *testing.T) {
 func TestTraceRowsWaitWhileNoCollectorIsConfigured(t *testing.T) {
 	e, exporter := tracingEngine(t)
 	e.Traces = nil
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func TestAJobMadeWithoutTracingSendsNothing(t *testing.T) {
 	e := newEngine(t)
 	exporter := &recordingExporter{}
 	e.Traces = exporter
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +305,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
 	e.Store.SetTracing(true)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "x"})
 	if _, err := databasetest.SQL(db).ExecContext(t.Context(), `DELETE FROM runs WHERE id=?`, request.RunID); err != nil {

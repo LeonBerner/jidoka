@@ -8,10 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -98,18 +98,12 @@ func saveProgress(ctx context.Context, q queries, runID string, p liveProgress) 
 	})
 }
 
-type Progress struct {
-	Step          string
-	StepStartedAt *time.Time
-	Action        string
-}
-
-func (s *Store) RunProgress(ctx context.Context, runID string) (Progress, error) {
+func (s *Store) RunProgress(ctx context.Context, runID string) (record.Progress, error) {
 	row, err := s.pool.GetProgress(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Progress{}, nil
+		return record.Progress{}, nil
 	}
-	return Progress{Step: row.Step, StepStartedAt: database.ParseTime(row.StepStartedAt), Action: row.Action}, err
+	return record.Progress{Step: row.Step, StepStartedAt: database.ParseTime(row.StepStartedAt), Action: row.Action}, err
 }
 
 func EventStepName(event runnerv1.RunEvent) (string, bool) {

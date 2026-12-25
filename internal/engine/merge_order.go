@@ -7,13 +7,13 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 // mergeOrder is what a linked job that another one started on_pr waits for
 // before it merges. A job that no on_pr entry started waits for nothing.
 type mergeOrder struct {
-	parent jobstore.Job
+	parent record.Job
 	// waits says the parent did not merge yet and still can.
 	waits bool
 	// cannot says why the parent can no longer merge, or is empty.
@@ -22,7 +22,7 @@ type mergeOrder struct {
 
 // The order comes from the tree: the request key that laterTriggers gave the
 // job, and the parent it recorded. No file or agent names the job to wait for.
-func (e *Engine) mergeOrder(ctx context.Context, job jobstore.Job) (mergeOrder, error) {
+func (e *Engine) mergeOrder(ctx context.Context, job record.Job) (mergeOrder, error) {
 	if job.ParentJobID == "" || job.Eval {
 		return mergeOrder{}, nil
 	}
@@ -34,8 +34,8 @@ func (e *Engine) mergeOrder(ctx context.Context, job jobstore.Job) (mergeOrder, 
 		return mergeOrder{}, nil
 	}
 	parent, err := e.Store.Job(ctx, job.ParentJobID)
-	if errors.Is(err, jobstore.ErrNotFound) {
-		return mergeOrder{parent: jobstore.Job{ID: job.ParentJobID}, cannot: "is gone"}, nil
+	if errors.Is(err, record.ErrNotFound) {
+		return mergeOrder{parent: record.Job{ID: job.ParentJobID}, cannot: "is gone"}, nil
 	}
 	if err != nil {
 		return mergeOrder{}, err

@@ -20,6 +20,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -46,7 +47,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	var record jobstore.Job
+	var record record.Job
 	var created bool
 	switch work := msg.Work.(type) {
 	case *jidokav1.CreateJobRequest_IssueNumber:
@@ -101,17 +102,17 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 
 func requestOrigin(ctx context.Context, header http.Header) string {
 	if viaMCP, _ := ctx.Value(mcpCallKey{}).(bool); viaMCP {
-		return jobstore.OriginMCP
+		return record.OriginMCP
 	}
 	if strings.HasPrefix(header.Get("Authorization"), "Bearer ") {
-		return jobstore.OriginAPI
+		return record.OriginAPI
 	}
-	return jobstore.OriginWeb
+	return record.OriginWeb
 }
 
 func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.ListJobsRequest]) (*connect.Response[jidokav1.ListJobsResponse], error) {
 	msg := request.Msg
-	filter := jobstore.JobFilter{Repo: msg.Repository, Source: msg.Source}
+	filter := record.JobFilter{Repo: msg.Repository, Source: msg.Source}
 	for _, state := range msg.States {
 		name, ok := jobStates.name(state)
 		if !ok {
@@ -123,8 +124,8 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		filter.Sort = "updated"
 	}
 	for field, value := range map[string]int32{"limit": msg.Limit, "done_limit": msg.DoneLimit} {
-		if value < 0 || value > jobstore.MaxJobLimit {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s must be from 1 to %d, or 0 for the default", field, jobstore.MaxJobLimit))
+		if value < 0 || value > record.MaxJobLimit {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s must be from 1 to %d, or 0 for the default", field, record.MaxJobLimit))
 		}
 	}
 	if msg.Offset < 0 {
@@ -134,11 +135,11 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	var page jobstore.JobPage
+	var page record.JobPage
 	if msg.View == jidokav1.JobListView_JOB_LIST_VIEW_BOARD {
 		doneLimit := int(msg.DoneLimit)
 		if doneLimit == 0 {
-			doneLimit = jobstore.DefaultBoardDoneLimit
+			doneLimit = record.DefaultBoardDoneLimit
 		}
 		page, err = a.store.ListBoardJobs(ctx, filter, readable, doneLimit)
 	} else {
@@ -297,7 +298,7 @@ func queueWait(wait engine.Wait) *jidokav1.QueueWait {
 	return message
 }
 
-func (a jobAPI) finishJobAction(ctx context.Context, request connect.AnyRequest, action, id string, record jobstore.Job, err error) (*jidokav1.Job, error) {
+func (a jobAPI) finishJobAction(ctx context.Context, request connect.AnyRequest, action, id string, record record.Job, err error) (*jidokav1.Job, error) {
 	if err != nil {
 		return nil, apicall.LookupError("job", id, err)
 	}
@@ -309,7 +310,7 @@ func (a jobAPI) finishJobAction(ctx context.Context, request connect.AnyRequest,
 	return job, nil
 }
 
-func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, action, id string, act func(by string, actsFor jobs.ActsFor) (jobstore.Job, error)) (*jidokav1.Job, error) {
+func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, action, id string, act func(by string, actsFor jobs.ActsFor) (record.Job, error)) (*jidokav1.Job, error) {
 	caller, _ := apicall.CallerFrom(ctx)
 	actsFor, err := a.callers.ActsFor(ctx)
 	if err != nil {
@@ -340,8 +341,8 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 		return nil, err
 	}
 	var rerun string
-	job, err := a.jobAction(ctx, request, "job.rerun", msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-		record, err := a.actions.Rerun(ctx, msg.GetJobId(), by, actsFor, jobstore.Again{FromStep: fromStep, AllowHeldPush: msg.GetAllowHeldPush(), Budget: budget})
+	job, err := a.jobAction(ctx, request, "job.rerun", msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
+		record, err := a.actions.Rerun(ctx, msg.GetJobId(), by, actsFor, record.Again{FromStep: fromStep, AllowHeldPush: msg.GetAllowHeldPush(), Budget: budget})
 		rerun = record.ID
 		return record, err
 	})
@@ -355,7 +356,7 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 }
 
 func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.ReplyJobRequest]) (*connect.Response[jidokav1.ReplyJobResponse], error) {
-	job, err := a.jobAction(ctx, request, "job.replied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+	job, err := a.jobAction(ctx, request, "job.replied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.Reply(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetMessage())
 	})
 	if err != nil {
@@ -365,7 +366,7 @@ func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.
 }
 
 func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidokav1.ApproveGateRequest]) (*connect.Response[jidokav1.ApproveGateResponse], error) {
-	job, err := a.jobAction(ctx, request, "gate.approved", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+	job, err := a.jobAction(ctx, request, "gate.approved", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.Approve(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
 	})
 	if err != nil {
@@ -375,7 +376,7 @@ func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidoka
 }
 
 func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.DenyGateRequest]) (*connect.Response[jidokav1.DenyGateResponse], error) {
-	job, err := a.jobAction(ctx, request, "gate.denied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+	job, err := a.jobAction(ctx, request, "gate.denied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.Deny(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
 	})
 	if err != nil {
@@ -393,7 +394,7 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
 }
 
-func (v jobViews) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job, error) {
+func (v jobViews) jobFor(ctx context.Context, record record.Job) (*jidokav1.Job, error) {
 	history, err := v.store.RunsOf(ctx, record.ID)
 	if err != nil {
 		return nil, err
@@ -405,7 +406,7 @@ func (v jobViews) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Jo
 	return v.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(v.engine.FactoryForJob(ctx, record, history), record), members), nil
 }
 
-func anyRunning(history []jobstore.Run) bool {
+func anyRunning(history []record.Run) bool {
 	for _, run := range history {
 		if run.Status == runs.Running {
 			return true
@@ -414,7 +415,7 @@ func anyRunning(history []jobstore.Run) bool {
 	return false
 }
 
-func (v jobViews) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
+func (v jobViews) jobMessage(record record.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
 	job := &jidokav1.Job{
 		Id:         record.ID,
 		Title:      record.Title,
@@ -474,8 +475,8 @@ func mergedBy(job jobs.Job, members map[string]string) string {
 	return ""
 }
 
-func (v jobViews) mergers(ctx context.Context, records ...jobstore.Job) (map[string]string, error) {
-	if !slices.ContainsFunc(records, func(record jobstore.Job) bool { return record.MergedByUser != "" }) {
+func (v jobViews) mergers(ctx context.Context, records ...record.Job) (map[string]string, error) {
+	if !slices.ContainsFunc(records, func(record record.Job) bool { return record.MergedByUser != "" }) {
 		return nil, nil
 	}
 	users, err := v.identity.ListUsers(ctx)
@@ -497,7 +498,7 @@ func memberNames(users []identity.User) map[string]string {
 	return names
 }
 
-func runMessage(run jobstore.Run) *jidokav1.Run {
+func runMessage(run record.Run) *jidokav1.Run {
 	message := &jidokav1.Run{
 		Id:              run.ID,
 		State:           runStates.value(run.Status, jidokav1.RunState_RUN_STATE_UNSPECIFIED),
@@ -590,7 +591,7 @@ func pipelineSteps(steps []stepView) []*jidokav1.PipelineStep {
 	return message
 }
 
-func deliveryMessage(d jobstore.Delivery) *jidokav1.Delivery {
+func deliveryMessage(d record.Delivery) *jidokav1.Delivery {
 	givenUp := d.DeliveredAt != nil && d.LastError != ""
 	if d.DeliveredAt != nil && !givenUp {
 		return nil

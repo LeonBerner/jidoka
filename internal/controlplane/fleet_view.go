@@ -8,15 +8,15 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type fleetView struct {
 	Runners []fleet.Runner
-	Jobs    map[string][]jobstore.RunnerJob
+	Jobs    map[string][]record.RunnerJob
 	Hidden  map[string]int
-	Queue   jobstore.Queue
+	Queue   record.Queue
 }
 
 func (a runnerAPI) fleetView(ctx context.Context) (fleetView, error) {
@@ -38,7 +38,7 @@ func (a runnerAPI) fleetView(ctx context.Context) (fleetView, error) {
 	if err != nil {
 		return fleetView{}, err
 	}
-	jobs, hidden := map[string][]jobstore.RunnerJob{}, map[string]int{}
+	jobs, hidden := map[string][]record.RunnerJob{}, map[string]int{}
 	for _, job := range running {
 		if !readable.Has(job.Repo) {
 			hidden[job.Runner]++
@@ -61,12 +61,12 @@ func (a runnerAPI) fleetView(ctx context.Context) (fleetView, error) {
 	return fleetView{Runners: runners, Jobs: jobs, Hidden: hidden, Queue: queue}, nil
 }
 
-func blocked(lacking []fleet.Needs) []jobstore.HarnessWait {
-	byMissing := map[string]*jobstore.HarnessWait{}
+func blocked(lacking []fleet.Needs) []record.HarnessWait {
+	byMissing := map[string]*record.HarnessWait{}
 	for _, missing := range lacking {
 		key := strings.Join(missing.Harnesses, ",") + "|" + strings.Join(missing.Labels, ",") + "|" + missing.Isolation.String()
 		if byMissing[key] == nil {
-			byMissing[key] = &jobstore.HarnessWait{Harnesses: missing.Harnesses, Labels: missing.Labels, Isolation: missing.Isolation}
+			byMissing[key] = &record.HarnessWait{Harnesses: missing.Harnesses, Labels: missing.Labels, Isolation: missing.Isolation}
 		}
 		byMissing[key].Waiting++
 	}
@@ -75,7 +75,7 @@ func blocked(lacking []fleet.Needs) []jobstore.HarnessWait {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	waits := make([]jobstore.HarnessWait, 0, len(keys))
+	waits := make([]record.HarnessWait, 0, len(keys))
 	for _, key := range keys {
 		waits = append(waits, *byMissing[key])
 	}

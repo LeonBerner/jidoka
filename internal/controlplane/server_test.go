@@ -18,7 +18,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -218,7 +218,7 @@ func TestServeStopsWithAWebhookInFlightAndKeepsItInTheOutbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(rows, func(row jobstore.Delivery) bool { return row.Kind == jobstore.DeliverWebhook && row.DeliveredAt == nil }) {
+	if !slices.ContainsFunc(rows, func(row record.Delivery) bool { return row.Kind == record.DeliverWebhook && row.DeliveredAt == nil }) {
 		t.Fatalf("rows = %+v, want the webhook still owed", rows)
 	}
 }

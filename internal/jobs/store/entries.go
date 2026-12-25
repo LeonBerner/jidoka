@@ -8,28 +8,18 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-type Entry struct {
-	ID            int64     `json:"id"`
-	JobID         string    `json:"job_id"`
-	Kind          string    `json:"kind"`
-	Author        string    `json:"author"`
-	Body          string    `json:"body"`
-	CreatedAt     time.Time `json:"created_at"`
-	ConsumedByRun string    `json:"consumed_by_run,omitempty"`
-	SourceKey     string    `json:"-"`
-}
-
-func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) {
+func loadEntries(ctx context.Context, q queries, jobID string) ([]record.Entry, error) {
 	rows, err := q.ListJobEntries(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}
-	entries := make([]Entry, 0, len(rows))
+	entries := make([]record.Entry, 0, len(rows))
 	for _, row := range rows {
-		entries = append(entries, Entry{
+		entries = append(entries, record.Entry{
 			ID:            row.ID,
 			JobID:         row.JobID,
 			Kind:          row.Kind,
@@ -43,15 +33,15 @@ func loadEntries(ctx context.Context, q queries, jobID string) ([]Entry, error) 
 	return entries, nil
 }
 
-func (s *Store) Entries(ctx context.Context, jobID string) ([]Entry, error) {
+func (s *Store) Entries(ctx context.Context, jobID string) ([]record.Entry, error) {
 	return loadEntries(ctx, s.pool, jobID)
 }
 
-func (s *Store) Request(ctx context.Context, job Job) string {
+func (s *Store) Request(ctx context.Context, job record.Job) string {
 	entries, err := s.Entries(ctx, job.ID)
 	if err == nil {
 		for _, entry := range entries {
-			if entry.Kind == EntryRequest && strings.TrimSpace(entry.Body) != "" {
+			if entry.Kind == record.EntryRequest && strings.TrimSpace(entry.Body) != "" {
 				return entry.Body
 			}
 		}
@@ -66,7 +56,7 @@ func insertEntry(ctx context.Context, q queries, jobID, kind, author, body, sour
 }
 
 func (s *Store) LatestMessage(ctx context.Context, jobID string) (string, error) {
-	body, err := s.pool.GetLatestEntryBody(ctx, sqlitedb.GetLatestEntryBodyParams{JobID: jobID, Kind: EntryMessage})
+	body, err := s.pool.GetLatestEntryBody(ctx, sqlitedb.GetLatestEntryBodyParams{JobID: jobID, Kind: record.EntryMessage})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}

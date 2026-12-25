@@ -52,6 +52,9 @@ Only the module that owns a table reads or writes it. A job and its runs change 
 `internal/jobs/store`, owns the tables of both and opens each transaction that changes them.
 `internal/insights` joins jobs and runs in Go, by job ID.
 
+`internal/jobs/record` has the types of a job and its runs, and knows no store. The store turns a row
+into one of these types in one place, such as `toJob` for a job.
+
 ## Lock order
 
 Take locks in this order, or two transactions can wait for each other:

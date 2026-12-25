@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type Figures struct {
@@ -33,7 +33,7 @@ type Ledger struct {
 }
 
 // figures leaves Elapsed unset.
-func (in *Insights) figures(ctx context.Context, found []jobstore.Facts) ([]Figures, error) {
+func (in *Insights) figures(ctx context.Context, found []record.Facts) ([]Figures, error) {
 	ids := make([]string, 0, len(found))
 	for _, job := range found {
 		ids = append(ids, job.ID)
@@ -60,14 +60,14 @@ func (in *Insights) figures(ctx context.Context, found []jobstore.Facts) ([]Figu
 	return result, nil
 }
 
-// JobFigures returns jobstore.ErrNotFound when there is no such job.
+// JobFigures returns record.ErrNotFound when there is no such job.
 func (in *Insights) JobFigures(ctx context.Context, jobID string) (Figures, error) {
 	found, err := in.jobs.FactsOf(ctx, []string{jobID}, jobs.EveryRepo())
 	if err != nil {
 		return Figures{}, err
 	}
 	if len(found) == 0 {
-		return Figures{}, jobstore.ErrNotFound
+		return Figures{}, record.ErrNotFound
 	}
 	figures, err := in.figures(ctx, found)
 	if err != nil {
@@ -88,7 +88,7 @@ func (in *Insights) Ledger(ctx context.Context, repos jobs.Repos, since time.Tim
 	if err != nil {
 		return Ledger{}, err
 	}
-	merged = slices.DeleteFunc(merged, func(job jobstore.Facts) bool { return job.Automation })
+	merged = slices.DeleteFunc(merged, func(job record.Facts) bool { return job.Automation })
 	found, err := in.figures(ctx, merged)
 	if err != nil {
 		return Ledger{}, err
