@@ -53,3 +53,19 @@ test("a run overrides the effort and advisor only where they differ", () => {
   expect(isRunEdited(run("low", ""), saved)).toBe(true);
   expect(runAutomationRequest("daily", run("low", ""), saved)).toStrictEqual({ name: "daily", effort: "low", advisor: "" });
 });
+
+test.each([
+  ["another model", { model: "haiku" }, { model: "haiku" }],
+  ["another effort", { effort: "low" }, { effort: "low" }],
+  ["another advisor", { advisor: "fable" }, { advisor: "fable" }],
+  ["no model", { model: "" }, { model: "" }],
+  ["no effort", { effort: "" }, { effort: "" }],
+  ["no advisor", { advisor: "" }, { advisor: "" }],
+  ["another harness and an effort", { harness: "codex", model: "", effort: "ultra", advisor: "" }, { harness: "codex", model: "", effort: "ultra", advisor: "" }],
+])("a run with %s sends only that", (_, changed, sent) => {
+  const options = { harness: "claude", model: "sonnet", effort: "high", advisor: "opus" };
+  const saved = create(AutomationSpecSchema, { repository: "o/r", pipeline: "default", prompt: "Go", ...options });
+  const form = { repository: "o/r", pipeline: "default", prompt: "Go", baseBranch: "", ...options, ...changed };
+  expect(isRunEdited(form, saved)).toBe(true);
+  expect(runAutomationRequest("daily", form, saved)).toStrictEqual({ name: "daily", ...sent });
+});

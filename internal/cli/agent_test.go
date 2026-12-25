@@ -272,7 +272,7 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 
 	t.Setenv("JIDOKA_HARNESS", "bogus")
 	t.Setenv("JIDOKA_MODEL", "")
-	if _, _, _, err := agentTurn(control, "review", io.Discard); err == nil || !strings.Contains(err.Error(), "JIDOKA_HARNESS") {
+	if _, _, _, err := agentTurn(control, "review", io.Discard); err == nil || !strings.HasPrefix(err.Error(), "agents/review.md with JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR applied: harness must be one of ") {
 		t.Fatalf("error = %v", err)
 	}
 }
