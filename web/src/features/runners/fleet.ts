@@ -1,14 +1,12 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { Job } from "@/gen/jidoka/v1/jobs_pb";
 import { Isolation, type RunQueue, type Runner, type RunnerJob } from "@/gen/jidoka/v1/runners_pb";
-import { timestampMillis } from "./timestamp";
-import { isolationName, runnerNeeds } from "./agents";
-import type { Harnesses } from "./harnesses";
-import { formatDuration } from "./jobs";
+import { isolationName, runnerNeeds } from "@/shared/runner-needs";
+import type { Harnesses } from "@/shared/harnesses";
+import { runnerState, heldBy, type RunnerState } from "@/shared/runners";
+import { elapsed } from "@/shared/relative-time";
 
 const slotsShownOneByOne = 4;
-
-export type RunnerState = "busy" | "online" | "offline";
 
 export type Slot = { job: RunnerJob } | { idle: number } | { hidden: number };
 
@@ -40,15 +38,6 @@ export function runnerHarnesses(runner: Runner) {
   return runner.harnesses.filter(name => name !== "steps");
 }
 
-export function runnerState(runner: Runner): RunnerState {
-  if (!runner.online) return "offline";
-  return heldBy(runner) ? "busy" : "online";
-}
-
-function heldBy(runner: Runner) {
-  return runner.jobs.length + runner.hiddenJobs;
-}
-
 function slotsOf(runner: Runner): Slot[] {
   const slots = Math.max(runner.slots || 1, heldBy(runner));
   const idle = slots - heldBy(runner);
@@ -69,10 +58,6 @@ export function runnerCard(runner: Runner): RunnerCard {
     lastContact: runner.lastContact,
     removable: removable(runner),
   };
-}
-
-export function elapsed(since: Timestamp | undefined, now = Date.now()) {
-  return formatDuration(Math.max(0, now - timestampMillis(since)));
 }
 
 export function queueLine(queue: RunQueue | undefined, now = Date.now()) {

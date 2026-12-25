@@ -7,7 +7,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Textarea } from "@/components/ui/input";
 import { DiffSide, FileChangeKind, type DiffHunk, type FileChange, type GetGateChangeResponse, type LineCommentSchema } from "@/gen/jidoka/v1/jobs_pb";
 import { cn, focusRing } from "@/components/class-names";
-import { shortSha } from "@/shared/step-log";
+import { shortSha } from "./run-words";
 
 type Place = { commit: string; path: string; line: number; side: DiffSide };
 export type Draft = Place & { body: string };

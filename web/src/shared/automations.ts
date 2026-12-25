@@ -1,27 +1,9 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { AutomationSpec, AutomationSpecSchema, RunAutomationRequestSchema } from "@/gen/jidoka/v1/automations_pb";
-import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import type { AutomationSpecSchema } from "@/gen/jidoka/v1/automations_pb";
 import { timestampMillis } from "./timestamp";
 import { readOptionalBudget, type BudgetFields } from "./budget";
-import type { Harnesses } from "./harnesses";
 import type { DeclaredInput } from "./new-job";
-
-export function automationExample(harnesses: Harnesses): string {
-  const names = harnesses.map(harness => harness.name);
-  const choices = names.length > 1 ? `; ${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : "";
-  return `---
-schedule: "0 9 * * 1-5"   # optional; omit for manual-only
-timezone: UTC
-repo: owner/name
-pipeline: default
-base_branch: develop      # optional; defaults to repository default branch
-harness: codex            # optional${choices}
-model: gpt-5-codex        # optional
-effort: high              # optional; how hard the model thinks
----
-Review open pull requests and report any that are ready to merge.`;
-}
 
 export type AutomationForm = {
   name: string;
@@ -40,8 +22,6 @@ export type AutomationForm = {
   budget: BudgetFields;
   dailyBudget: BudgetFields;
 };
-
-export type RunForm = Pick<AutomationForm, "prompt" | "repository" | "baseBranch" | "pipeline" | "harness" | "model" | "effort" | "advisor"> & { inputs?: Record<string, string> };
 
 export function formatNextDue(value: Timestamp | undefined, now = Date.now()): string {
   const time = timestampMillis(value);
@@ -72,41 +52,9 @@ export function formatDueAt(value: Timestamp | undefined, timeZone?: string): st
   }
 }
 
-export function isPromptEdited(current: string | undefined, saved: string | undefined): boolean {
-  return (current ?? "").trim() !== (saved ?? "").trim();
-}
-
-function normalizeInputs(inputs: Record<string, string> | undefined, declared?: DeclaredInput[]): Record<string, string> {
+export function normalizeInputs(inputs: Record<string, string> | undefined, declared?: DeclaredInput[]): Record<string, string> {
   if (declared) return Object.fromEntries(declared.map(item => [item.name, inputs && Object.hasOwn(inputs, item.name) ? inputs[item.name] : item.default ?? ""]));
   return { ...inputs };
-}
-
-function inputsEqual(a: Record<string, string>, b: Record<string, string>): boolean {
-  const names = Object.keys(a);
-  return names.length === Object.keys(b).length && names.every(name => Object.hasOwn(b, name) && a[name] === b[name]);
-}
-
-const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim() === (b ?? "").trim();
-
-export function isRunEdited(current: RunForm, saved: AutomationSpec | undefined, declared: DeclaredInput[] = []): boolean {
-  const changed = !same(current.prompt, saved?.prompt) || !same(current.repository, saved?.repository) || !same(current.baseBranch, saved?.baseBranch)
-    || !same(current.pipeline, saved?.pipeline) || !same(current.harness, saved?.harness) || !same(current.model, saved?.model)
-    || !same(current.effort, saved?.effort) || !same(current.advisor, saved?.advisor);
-  if (changed) return true;
-  if (declared.length > 0) return !inputsEqual(normalizeInputs(current.inputs, declared), normalizeInputs(saved?.inputs, declared));
-  return current.inputs !== undefined && !inputsEqual(normalizeInputs(current.inputs), normalizeInputs(saved?.inputs));
-}
-
-export function canRunAutomation(prompt: string, inputs: Record<string, string> = {}, declared: DeclaredInput[] = []): boolean {
-  if (prompt.trim().length === 0) return false;
-  return declared.every(item => !item.required || inputs[item.name]?.trim());
-}
-
-export function canSaveAutomation(form: Pick<AutomationForm, "name" | "repository" | "pipeline" | "prompt" | "inputs" | "budget" | "dailyBudget">, { requireName = true, pipelineInputs: declared = [] }: { requireName?: boolean; pipelineInputs?: DeclaredInput[] } = {}): boolean {
-  if (requireName && !form.name.trim()) return false;
-  if (!form.repository.trim() || !form.pipeline.trim() || !form.prompt.trim()) return false;
-  if (readOptionalBudget(form.budget).problem || readOptionalBudget(form.dailyBudget).problem) return false;
-  return declared.every(item => !item.required || form.inputs[item.name]?.trim());
 }
 
 // runsOn is not edited in the form, but saving must not drop it.
@@ -128,43 +76,4 @@ export function automationSpec(form: AutomationForm, { pipelineInputs: declared,
     budget: readOptionalBudget(form.budget).budget,
     dailyBudget: readOptionalBudget(form.dailyBudget).budget,
   };
-}
-
-export function runAutomationRequest(name: string, current: RunForm, saved: AutomationSpec | undefined, declared: DeclaredInput[] = []): MessageInitShape<typeof RunAutomationRequestSchema> {
-  const request: MessageInitShape<typeof RunAutomationRequestSchema> = { name };
-  const prompt = current.prompt.trim();
-  if (prompt !== (saved?.prompt ?? "").trim()) request.prompt = prompt;
-  const repository = current.repository.trim();
-  if (repository && repository !== (saved?.repository ?? "").trim()) request.repository = repository;
-  const baseBranch = current.baseBranch.trim();
-  if (baseBranch !== (saved?.baseBranch ?? "").trim()) request.baseBranch = baseBranch;
-  const pipeline = current.pipeline.trim();
-  if (pipeline && pipeline !== (saved?.pipeline ?? "").trim()) request.pipeline = pipeline;
-  const harness = current.harness.trim();
-  if (harness !== (saved?.harness ?? "").trim()) request.harness = harness;
-  const model = current.model.trim();
-  if (model !== (saved?.model ?? "").trim()) request.model = model;
-  const effort = current.effort.trim();
-  if (effort !== (saved?.effort ?? "").trim()) request.effort = effort;
-  const advisor = current.advisor.trim();
-  if (advisor !== (saved?.advisor ?? "").trim()) request.advisor = advisor;
-  if (declared.length > 0) {
-    const next = normalizeInputs(current.inputs, declared);
-    if (request.pipeline !== undefined || !inputsEqual(next, normalizeInputs(saved?.inputs, declared))) request.inputs = { values: next };
-  } else if (current.inputs !== undefined) {
-    const next = normalizeInputs(current.inputs);
-    if (!inputsEqual(next, normalizeInputs(saved?.inputs))) request.inputs = { values: next };
-  }
-  return request;
-}
-
-export function onlineHarnessSet(runners: Pick<Runner, "online" | "harnesses">[] = []): Set<string> {
-  const set = new Set<string>();
-  for (const runner of runners) {
-    if (!runner.online) continue;
-    for (const name of runner.harnesses) {
-      if (name !== "steps") set.add(name);
-    }
-  }
-  return set;
 }

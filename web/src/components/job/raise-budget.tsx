@@ -7,7 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { JobService, type Job, type OverBudget } from "@/gen/jidoka/v1/jobs_pb";
 import { errorText, useWrite } from "@/api/query";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { dailyLine, isDaily, overBudgetLine, raisedBudget, toBudget } from "@/shared/budget";
 
 function RaiseBudgetDialog({ job, over, fromStep, onStarted }: { job: Job; over: OverBudget; fromStep: string; onStarted: () => void }) {

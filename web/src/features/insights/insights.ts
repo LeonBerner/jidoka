@@ -1,5 +1,5 @@
 import { harnessLabel, type Harnesses } from "@/shared/harnesses";
-import { agreementOf, formatCount, formatMedianCost, formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, modelLabel, plural, type AgreementFigures, type ModelStats, type StatsView } from "@/shared/stats";
+import { agreementOf, formatCount, formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, plural, type AgreementFigures, type ModelStats, type StatsView } from "@/shared/stats";
 
 // In days.
 export const ranges = [7, 30, 90] as const;
@@ -192,4 +192,16 @@ export function projects(stats: Pick<StatsView, "repositories"> | undefined, cho
   const names = new Set(stats?.repositories ?? []);
   if (chosen) names.add(chosen);
   return [...names].filter(Boolean).sort((a, b) => a.localeCompare(b));
+}
+
+export function formatMedianCost({ medianCostUsd, hasCost = false, costUnknown: unknown = 0 }: { medianCostUsd?: number; hasCost?: boolean; costUnknown?: number } = {}): string {
+  if (typeof medianCostUsd === "number" && Number.isFinite(medianCostUsd) && (hasCost || medianCostUsd > 0)) {
+    return `${formatUSD(medianCostUsd)}${unknown > 0 ? "+" : ""}`;
+  }
+  if (unknown > 0) return "Not reported";
+  return "None yet";
+}
+
+export function modelLabel(harnesses: Harnesses, entry: { model?: string; harness?: string } | undefined): string {
+  return entry?.model || `${harnessLabel(harnesses, entry?.harness)} default`;
 }

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { statsView } from "@/shared/stats";
-import { agentFrontMatter, agentOverridden, agentRows, durationShort, factoryUpdateLine, pipelineRows, sortedEntries, stepKind, stepPreview } from "./factory";
+import { agentFrontMatter, agentOverridden, agentRows, durationShort, factoryUpdateLine, pipelineRows, sortedEntries, stepKind, stepPreview, doneRate } from "./factory";
+import * as c from "@/testing/fixtures";
 import { agent, create, FactoryFileStatus, listPipelines, pipelineSpec, stats, StepDefinitionSchema } from "@/testing/fixtures";
 
 const totals = (done: number, failed: number, active = 0) => ({ total: done + failed + active, done, failed, active });
@@ -92,4 +93,10 @@ test("durations, front matter, and override detection format cleanly", () => {
   expect(agentOverridden({ harness: "claude", model: "", effort: "low" }, { harness: "claude", model: "", effort: "high" })).toBe(true);
   expect(agentOverridden({ harness: "agy", model: "gemini-4-neon-high" }, { harness: "claude", model: "" })).toBe(true);
   expect(agentOverridden({ harness: "claude", model: "opus" }, { harness: "claude", model: "sonnet" })).toBe(true);
+});
+
+test("done rate leaves out jobs still running or waiting at a gate", () => {
+  const group = (jobs: NonNullable<Parameters<typeof c.stats>[0]>["jobs"]) => ({ jobs: statsView(c.stats({ jobs })).jobs });
+  expect(doneRate(group({ total: 6, active: 2, waiting: 1, done: 2, failed: 1 }))).toBe(2 / 3);
+  expect(Number.isNaN(doneRate(group({ total: 2, active: 1, waiting: 1 })))).toBe(true);
 });

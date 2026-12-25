@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { automation, pipelineSpec } from "@/testing/fixtures";
 
-import { changeHarness, changePipeline, declaredInputs, formFromAutomation, resetToSaved, withCurrent, withOptions } from "./automation-form";
+import { canSaveAutomation, changeHarness, changePipeline, declaredInputs, formFromAutomation, resetToSaved, withCurrent, withOptions } from "./automation-form";
 
 const pipelines = [
   pipelineSpec({ name: "default", inputs: [] }),
@@ -55,4 +55,22 @@ test("a run resets to the automation as saved, and knows which inputs its pipeli
   expect(resetToSaved(saved, pipelines).prompt).toBe("Ship it.");
   expect(declaredInputs(formFromAutomation(saved), pipelines).map(item => [item.name, item.required])).toStrictEqual([["environment", true], ["region", false]]);
   expect(declaredInputs(formFromAutomation(saved), [])).toStrictEqual([]);
+});
+
+test("an automation saves with a name, a repository, a pipeline and a prompt, and no budget below zero", () => {
+  const form = (fields = {}) => ({ name: "audit", repository: "o/r", baseBranch: "", pipeline: "default", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
+  expect(canSaveAutomation(form({ name: "" }))).toBe(false);
+  expect(canSaveAutomation(form({ name: "" }), { requireName: false })).toBe(true);
+  expect(canSaveAutomation(form())).toBe(true);
+  expect(canSaveAutomation(form({ dailyBudget: { tokens: "", usd: "-1" } })), "a budget below zero").toBe(false);
+});
+
+test("an automation saves only with each input that its pipeline requires", () => {
+  const declared = [
+    { name: "environment", description: "Env", default: undefined, required: true },
+    { name: "region", description: "Region", default: "us-east-1", required: false },
+  ];
+  const form = (inputs: Record<string, string>, fields = {}) => ({ name: "deploy", repository: "o/r", baseBranch: "", pipeline: "deploy", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
+  expect(canSaveAutomation(form({ environment: "", region: "us-east-1" }), { pipelineInputs: declared })).toBe(false);
+  expect(canSaveAutomation(form({ environment: "staging", region: "us-east-1" }), { pipelineInputs: declared })).toBe(true);
 });

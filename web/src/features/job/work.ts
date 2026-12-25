@@ -1,5 +1,6 @@
 import type { AndonState } from "@/components/ui/status";
 import { PullRequestState, type ChecksSummary, type ChildJob, type LaterJob } from "@/gen/jidoka/v1/jobs_pb";
+import { stateName, type JobStateName, type WithPullRequest } from "@/shared/jobs";
 
 export function workCount(children: ChildJob[]): { merged: number; total: number } | null {
   const waiting = children.flatMap(child => child.later).filter(later => !later.willNotStart).length;
@@ -28,4 +29,13 @@ export function depthOf(child: ChildJob, children: ChildJob[], root: string): nu
   let depth = 0;
   for (let parent = child.parentId; parent && parent !== root && depth < children.length; parent = byId.get(parent)?.parentId ?? "") depth++;
   return depth;
+}
+
+export function childState(child: Pick<ChildJob, "state" | "waitsForChecks">): JobStateName {
+  return stateName(child.state, child.waitsForChecks);
+}
+
+export function mergedBy(job: WithPullRequest | undefined): string {
+  const by = job?.pullRequest?.mergedBy ?? "";
+  return by === "jidoka" ? "Jidoka" : by;
 }

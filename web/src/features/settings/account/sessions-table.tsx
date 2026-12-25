@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { relativeTime } from "@/shared/relative-time";
-import { dayLabel } from "@/shared/settings";
+import { dayLabel } from "../time-labels";
 import type { BrowserSession } from "@/gen/jidoka/v1/identity_pb";
 import { ConfirmRow } from "../confirm-row";
 import { Stamp } from "../stamp";

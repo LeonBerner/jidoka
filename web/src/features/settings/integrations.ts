@@ -1,6 +1,6 @@
 import type { GetGitHubSettingsResponse, GetLinearSettingsResponse, LinearProjectRoute, LinearTeamRoute, RepositoryAccess, SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import { TokenScope, type Token } from "@/gen/jidoka/v1/tokens_pb";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { isForgeCheck, isProblem } from "@/shared/setup";
 
 export const docs = "https://leonberner.github.io/jidoka/docs/";

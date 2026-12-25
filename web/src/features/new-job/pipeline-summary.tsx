@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/components/class-names";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { AgentBadges } from "@/components/agent-badge";
-import { pipelineAgents } from "@/shared/agents";
+import { pipelineAgents } from "./pipeline-agents";
 import { HarnessMark } from "@/components/harness-mark";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 

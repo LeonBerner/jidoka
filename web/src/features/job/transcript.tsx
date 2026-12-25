@@ -1,7 +1,8 @@
 import React, { useMemo } from "react";
 import { Bot, FilePen, FileText, Globe, ListChecks, Repeat2, Search, Terminal, Wrench, type LucideIcon } from "lucide-react";
 import { StatusIcon } from "@/components/ui/status-icon";
-import { outputLimit, repeatWords } from "@/shared/step-log";
+import { outputLimit } from "@/shared/step-log";
+import { repeatWords } from "./run-words";
 import { useHarnesses } from "@/shared/harnesses";
 import { transcript, type TranscriptEntry } from "./transcript-entries";
 

@@ -5,7 +5,7 @@ import { Code, CodeBlock } from "@/components/ui/code";
 import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TextLink } from "@/components/ui/text-link";
-import { runnerConfigSnippet, runnerStartCommand } from "@/shared/fleet";
+import { runnerConfigSnippet, runnerStartCommand } from "./fleet";
 
 function Snippet({ label, code, copyLabel }: { label: ReactNode; code: string; copyLabel: string }) {
   return <div className="flex w-full flex-col gap-2">

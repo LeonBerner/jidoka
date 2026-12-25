@@ -13,8 +13,8 @@ import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { FactoryFileChangeKind, PipelineService, type FactoryFileChange, type GetFactoryChangesResponse, type ReloadResponse } from "@/gen/jidoka/v1/pipelines_pb";
 import { RunEvalDialog } from "./run-eval-dialog";
 import { errorText, useWrite } from "@/api/query";
-import { sentence } from "@/shared/settings";
-import { factoryFilesLine, showsFactoryChanges } from "@/shared/factory-changes";
+import { sentence } from "@/shared/sentence";
+import { factoryFilesLine, showsFactoryChanges } from "./factory-files";
 import { FactoryDiffDialog } from "./factory-diff-dialog";
 
 const shownPaths = 6;

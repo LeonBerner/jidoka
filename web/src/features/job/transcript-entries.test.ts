@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { transcript as read } from "./transcript-entries";
+import { transcript as read, latestAction } from "./transcript-entries";
 import { knownHarnesses } from "@/testing/fixtures";
 
 const transcript = (output: string) => read(output, knownHarnesses);
@@ -123,4 +123,10 @@ test("a repeat stands where it was found, and its count grows in place", () => {
     { kind: "call", verb: "Read", target: "a.go", failure: "" },
     { kind: "repeat", tool: "Read", count: 10, failed: false },
   ]);
+});
+
+test("the latest action is the last line agent-log marked as one", () => {
+  expect(latestAction("Claude Code started\n▸ Read go.mod\nThinking it over\n▸ Run go test ./...\nok\n")).toBe("Run go test ./...");
+  expect(latestAction("plain output\n")).toBe("");
+  expect(latestAction()).toBe("");
 });

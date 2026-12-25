@@ -1,8 +1,8 @@
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AutomationForm } from "@/shared/automations";
-import { budgetFields } from "@/shared/budget";
-import { initialInputValues, pipelineInputs } from "@/shared/new-job";
+import { budgetFields, readOptionalBudget } from "@/shared/budget";
+import { initialInputValues, pipelineInputs, type DeclaredInput } from "@/shared/new-job";
 
 export type EditorOptions = { repositories: string[]; pipelines: Pipeline[]; defaultPipeline: string };
 
@@ -63,4 +63,11 @@ export function resetToSaved(automation: Automation | null | undefined, pipeline
 
 export function declaredInputs(form: AutomationForm, pipelines: Pipeline[]) {
   return pipelineInputs(findPipeline(pipelines, form.pipeline));
+}
+
+export function canSaveAutomation(form: Pick<AutomationForm, "name" | "repository" | "pipeline" | "prompt" | "inputs" | "budget" | "dailyBudget">, { requireName = true, pipelineInputs: declared = [] }: { requireName?: boolean; pipelineInputs?: DeclaredInput[] } = {}): boolean {
+  if (requireName && !form.name.trim()) return false;
+  if (!form.repository.trim() || !form.pipeline.trim() || !form.prompt.trim()) return false;
+  if (readOptionalBudget(form.budget).problem || readOptionalBudget(form.dailyBudget).problem) return false;
+  return declared.every(item => !item.required || form.inputs[item.name]?.trim());
 }

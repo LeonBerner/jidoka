@@ -9,7 +9,7 @@ import { JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { mergeGate } from "@/shared/jobs";
 import { errorText, useWrite } from "@/api/query";
 import { RiskBadge } from "@/components/risk-badge";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { Linked } from "@/components/linked";
 import { useJob } from "@/api/use-job";
 

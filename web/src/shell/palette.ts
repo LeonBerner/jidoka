@@ -1,9 +1,10 @@
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import { JobSort, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import type { InboxItem } from "@/shared/inbox";
 import { jobHref, navHref, navigation, settingsHref } from "@/routes";
-import { openSettingsPages } from "@/shared/settings";
+import { openSettingsPages } from "@/shared/settings-pages";
 import { shortcutKeys } from "@/components/shortcuts";
+import type { MessageInitShape } from "@bufbuild/protobuf";
 
 export type PaletteCommand = {
   id: string;
@@ -58,4 +59,8 @@ export function filterCommands(commands: PaletteCommand[], query = ""): PaletteC
     results.push({ id: `job:${id}`, group: "Jobs", label: `Open job ${id}`, href: jobHref(id), job: true });
   }
   return results;
+}
+
+export function recentJobsRequest(limit: number): MessageInitShape<typeof ListJobsRequestSchema> {
+  return { sort: JobSort.UPDATED, limit };
 }

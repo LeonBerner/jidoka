@@ -1,67 +1,4 @@
-import type { Timestamp, Duration } from "@bufbuild/protobuf/wkt";
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { TokenRole, TokenScope, type Token } from "@/gen/jidoka/v1/tokens_pb";
-import { durationMillis, timestampMillis } from "./timestamp";
-import { isForgeCheck } from "./setup";
-
-export type SettingsPage = { page: string; label: string; admin: boolean };
-
-// In the side nav's order. A role opens Settings on the first page it may see.
-export const settingsPages: SettingsPage[] = [
-  { page: "projects", label: "Projects", admin: true },
-  { page: "integrations", label: "Integrations", admin: true },
-  { page: "team", label: "Team", admin: true },
-  { page: "tokens", label: "Tokens", admin: true },
-  { page: "account", label: "My account", admin: false },
-];
-
-const integrationPages: SettingsPage[] = [
-  { page: "integrations/github", label: "GitHub", admin: true },
-  { page: "integrations/linear", label: "Linear", admin: true },
-];
-
-const mayOpen = (role: UserRole) => (entry: SettingsPage) => role === UserRole.ADMIN || !entry.admin;
-
-export function visibleSettingsPages(role: UserRole = UserRole.ADMIN): SettingsPage[] {
-  return settingsPages.filter(mayOpen(role));
-}
-
-export function openSettingsPages(role: UserRole = UserRole.ADMIN): SettingsPage[] {
-  return [...settingsPages, ...integrationPages].filter(mayOpen(role));
-}
-
-export function defaultSettingsPage(role: UserRole = UserRole.ADMIN): string {
-  return visibleSettingsPages(role)[0].page;
-}
-
-export function settingsTopic(page: string): string {
-  return page.split("/")[0];
-}
-
-const checkLinks: Record<string, [string, string]> = {
-  GitHub: ["#/settings/integrations/github", "Open GitHub settings"],
-  "GitHub Issues": ["#/settings/integrations/github", "Open GitHub settings"],
-  Linear: ["#/settings/integrations/linear", "Open Linear settings"],
-  OpenTelemetry: ["#/settings/integrations", "Open Integrations"],
-  Projects: ["#/settings/projects", "Open Projects settings"],
-  Agents: ["#/agents", "Open Agents"],
-  Factory: ["#/pipelines", "Open Pipelines"],
-  Runner: ["#/runners", "Open Runners"],
-};
-
-export function checkLink(name: string): [string, string] {
-  if (isForgeCheck({ name })) return ["#/settings/integrations", "Open Integrations"];
-  return checkLinks[name] ?? ["", ""];
-}
-
-export function pollLabel(interval: Duration | undefined): string {
-  const seconds = Math.round((durationMillis(interval) ?? 0) / 1000);
-  if (!seconds) return "";
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  if (!minutes) return `Every ${rest}s`;
-  return rest ? `Every ${minutes}m ${rest}s` : `Every ${minutes}m`;
-}
 
 export type TokenKind = { value: string; label: string; role: TokenRole; scope: TokenScope; hint: string };
 
@@ -153,17 +90,4 @@ export function validateTokenName(value = ""): { name: string; error: string } {
   if (!name) return { name: "", error: "" };
   if (name.includes("/")) return { name, error: "Token names cannot contain /." };
   return { name, error: "" };
-}
-
-const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-export function dayLabel(value: Timestamp | undefined): string {
-  const time = timestampMillis(value);
-  return Number.isFinite(time) ? dateFormat.format(time) : "";
-}
-
-export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1).replace(/([^.])$/, "$1.");
-
-export function resolveSettingsPage(page: string, role: UserRole = UserRole.ADMIN): string {
-  return openSettingsPages(role).some(entry => entry.page === page) ? page : defaultSettingsPage(role);
 }

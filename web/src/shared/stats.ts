@@ -2,7 +2,6 @@ import { isMessage } from "@bufbuild/protobuf";
 import { DurationSchema, type Duration } from "@bufbuild/protobuf/wkt";
 import type { GetStatsResponse } from "@/gen/jidoka/v1/insights_pb";
 import { durationMillis } from "./timestamp";
-import { harnessLabel, type Harnesses } from "./harnesses";
 import { formatDuration } from "./jobs";
 
 type Plain<T> = T extends bigint ? number
@@ -60,8 +59,6 @@ export function formatTokens(value: number | undefined): string {
   return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
-export const contextTitle = "What Jidoka gives each agent before its task: its instructions with the factory’s rules and skills index, the router skill, and the repository’s CLAUDE.md and AGENTS.md. Estimated at 4 bytes a token.";
-
 export function formatUSD(value: Figure): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "None yet";
   if (value >= 1000) {
@@ -81,32 +78,6 @@ export function formatSpend({ costUsd = 0, hasCost = false, costUnknown: unknown
   return "None yet";
 }
 
-export function formatMedianCost({ medianCostUsd, hasCost = false, costUnknown: unknown = 0 }: { medianCostUsd?: number; hasCost?: boolean; costUnknown?: number } = {}): string {
-  if (typeof medianCostUsd === "number" && Number.isFinite(medianCostUsd) && (hasCost || medianCostUsd > 0)) {
-    return `${formatUSD(medianCostUsd)}${unknown > 0 ? "+" : ""}`;
-  }
-  if (unknown > 0) return "Not reported";
-  return "None yet";
-}
-
-export function handsFreeMerges(cycle: { merged?: number; reviewed?: number } | undefined = {}): { merged: number; auto: number; rate: number } {
-  const merged = cycle?.merged || 0;
-  const reviewed = Math.min(Math.max(cycle?.reviewed || 0, 0), merged);
-  const auto = merged - reviewed;
-  return { merged, auto, rate: merged > 0 ? auto / merged : NaN };
-}
-
-export function doneRate(group: { jobs?: { done?: number; failed?: number } } | undefined): number {
-  const jobs = group?.jobs || {};
-  const done = jobs.done || 0;
-  const finished = done + (jobs.failed || 0);
-  return finished ? done / finished : NaN;
-}
-
-export function modelLabel(harnesses: Harnesses, entry: { model?: string; harness?: string } | undefined): string {
-  return entry?.model || `${harnessLabel(harnesses, entry?.harness)} default`;
-}
-
 // rate is NaN until a person answered a verdict.
 export type AgreementFigures = { agreed: number; tooLoose: number; tooStrict: number; verdicts: number; rate: number };
 
@@ -118,9 +89,4 @@ export function agreementOf(counted: { agreed?: number; tooLoose?: number; tooSt
 
 export function verdictsLine({ agreed, verdicts }: AgreementFigures): string {
   return `${formatCount(agreed)} of ${plural(verdicts, "verdict")}`;
-}
-
-// A forge takes its name in any case.
-export function agreementFor(groups: StatsGroup[], repository: string): AgreementFigures {
-  return agreementOf(groups.find(group => group.name.toLowerCase() === repository.toLowerCase())?.agreement);
 }

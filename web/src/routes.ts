@@ -1,5 +1,5 @@
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { defaultSettingsPage, openSettingsPages, resolveSettingsPage, settingsTopic } from "@/shared/settings";
+import { defaultSettingsPage, openSettingsPages, resolveSettingsPage, settingsTopic } from "@/shared/settings-pages";
 
 // docs/design-system.md (Information architecture) says why the nav has this order.
 export const navigation = [

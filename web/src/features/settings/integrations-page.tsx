@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cardGrid, cn } from "@/components/class-names";
 import { TokenService } from "@/gen/jidoka/v1/tokens_pb";
 import { errorText, useRetry, useRevalidating } from "@/api/query";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { SettingsHead } from "./head";
 import { integrations, integrationsLine, type Integration, type IntegrationState } from "./integrations";
 import { useSetup } from "./use-setup";

@@ -12,7 +12,7 @@ import { harnessLabel, harnessOptions, useHarnesses, type Harnesses } from "@/sh
 import { keyFor } from "@/shared/new-job";
 import { errorText, useWrite } from "@/api/query";
 import { jobHref } from "@/routes";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 
 const formId = "fork-form";
 

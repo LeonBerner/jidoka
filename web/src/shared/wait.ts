@@ -1,7 +1,7 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { QueueWait, WaitReason } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "./timestamp";
-import { isolationNeed, labelList, runnerNeeds } from "./agents";
+import { isolationNeed, labelList, runnerNeeds } from "./runner-needs";
 import { harnessList, type Harnesses } from "./harnesses";
 import { jobsAtOnce } from "./jobs";
 

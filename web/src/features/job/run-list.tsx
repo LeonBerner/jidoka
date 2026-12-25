@@ -6,8 +6,9 @@ import type { HistoryEntry } from "@/gen/jidoka/v1/jobs_pb";
 import { cn, focusRing } from "@/components/class-names";
 import { agentSummary } from "@/shared/agents";
 import { useHarnesses } from "@/shared/harnesses";
-import { contextTitle } from "@/shared/stats";
-import { latestAction, noStepsNote, runContext, runDuration, runSpend, shortSha, spendTitle, type RunOutcome, type RunView, type StepView } from "@/shared/step-log";
+import { contextTitle, noStepsNote, runContext, runDuration, runSpend, shortSha, spendTitle } from "./run-words";
+import { type RunOutcome, type RunView, type StepView } from "@/shared/step-log";
+import { latestAction } from "./transcript-entries";
 import { runEnding, runLabel, type Ending, type RunEntry, type Selection } from "./runs";
 import { runAndon, stepAndon, stepStatusText, stepTone } from "@/components/job-states";
 

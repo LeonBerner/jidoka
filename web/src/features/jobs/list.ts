@@ -1,6 +1,6 @@
 import { JobState, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampMillis } from "@/shared/timestamp";
-import { jobState, orderSources, sourceLabel, stateLabels, type JobStateName } from "@/shared/jobs";
+import { jobState, sourceLabel, stateLabels, sourceLabels, type JobStateName } from "@/shared/jobs";
 
 export type GroupId = "needs_person" | "failed" | "on_the_line" | "finished";
 
@@ -206,4 +206,12 @@ export function parseSavedViews(text: string | null): SavedView[] {
     if (!hasFilters(filters)) return [];
     return [{ id: item.id, label: item.label.trim(), view: viewIdOf(item.view), filters }];
   });
+}
+
+const sourceOrder = Object.keys(sourceLabels);
+
+export function orderSources(sources: string[] = []): string[] {
+  const found = new Set(sources.filter(Boolean));
+  const rank = (source: string) => sourceOrder.includes(source) ? sourceOrder.indexOf(source) : sourceOrder.length;
+  return [...found].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }

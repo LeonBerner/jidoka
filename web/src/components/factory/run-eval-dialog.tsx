@@ -10,7 +10,7 @@ import { Notice } from "@/components/ui/notice";
 import { EvalService } from "@/gen/jidoka/v1/evals_pb";
 import { errorText, useWrite } from "@/api/query";
 import { evalHref } from "@/routes";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 
 const formId = "run-eval-form";
 

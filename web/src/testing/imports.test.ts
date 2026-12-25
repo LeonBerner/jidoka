@@ -38,6 +38,19 @@ function wrongImports(file: string, code: string): string[] {
   }).map(target => `${file} must not import ${target}`);
 }
 
+function usersOf(module: string, files: [path: string, code: string][], seen: string[] = []): string[] {
+  const importers = files.filter(([path, code]) => !isTest(path) && targets(path, code).includes(module)).map(([path]) => path.replace(/\.tsx?$/, ""));
+  return [...new Set(importers.flatMap(importer => {
+    if (layerOf(importer) !== "shared") return featureOf(importer) ? `features/${featureOf(importer)}` : layerOf(importer);
+    return seen.includes(importer) ? [] : usersOf(importer, files, [...seen, importer]);
+  }))];
+}
+
+function isShared(module: string, files: [path: string, code: string][]): boolean {
+  const users = usersOf(module, files);
+  return users.filter(user => user.startsWith("features/")).length > 1 || users.includes("components") || users.includes("shell");
+}
+
 test("a feature never imports another feature, and no layer imports one above it", () => {
   const files = scanned(sources, "../main.tsx", "../api/", "../components/", "../shared/", "../features/", "../shell/");
   expect(files.flatMap(([path, code]) => wrongImports(join("testing", path), code))).toStrictEqual([]);
@@ -63,4 +76,21 @@ test("the rule finds a wrong import in each form it can take", () => {
   expect(wrongImports("shell/app-shell.tsx", 'import { JobPage } from "@/features/job/page";')).toHaveLength(1);
   expect(wrongImports("api/live.ts", 'import { job } from "@/testing/fixtures";')).toHaveLength(1);
   expect(wrongImports("api/live.test.ts", 'import { JobPage } from "@/features/job/page";'), "a test outside the features can draw a screen").toStrictEqual([]);
+});
+
+test("each file of shared/ has at least two features, components/ or shell/ that use it", () => {
+  const files = scanned(sources, "../shared/", "../features/", "../components/", "../shell/").map(([path, code]): [string, string] => [join("testing", path), code]);
+  const modules = files.map(([path]) => path).filter(path => layerOf(path) === "shared" && !isTest(path)).map(path => path.replace(/\.tsx?$/, ""));
+  expect(modules.filter(module => !isShared(module, files))).toStrictEqual([]);
+});
+
+test("a file of shared/ that one feature uses is found, also through another file of shared/", () => {
+  const words: [string, string] = ["shared/words.ts", 'import { day } from "./day";'];
+  const home: [string, string] = ["features/home/home.ts", 'import { words } from "@/shared/words";'];
+  expect(isShared("shared/words", [words, home])).toBe(false);
+  expect(isShared("shared/day", [words, home])).toBe(false);
+  expect(isShared("shared/day", [words, home, ["features/job/page.test.ts", 'import { day } from "@/shared/day";']]), "a test is no user").toBe(false);
+  expect(isShared("shared/day", [words, home, ["features/job/page.tsx", 'import { day } from "@/shared/day";']])).toBe(true);
+  expect(isShared("shared/day", [words, home, ["main.tsx", 'import { day } from "@/shared/day";'], ["routes.ts", 'import { day } from "./shared/day";']]), "main and the routes are no feature").toBe(false);
+  expect(isShared("shared/day", [words, ["components/kbd.tsx", 'import { words } from "@/shared/words";']])).toBe(true);
 });

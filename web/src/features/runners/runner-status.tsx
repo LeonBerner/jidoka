@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/badge";
 import type { AndonState } from "@/components/ui/status";
-import type { RunnerState } from "@/shared/fleet";
+import type { RunnerState } from "@/shared/runners";
 
 const badges: Record<RunnerState, { state: AndonState; label: string }> = {
   busy: { state: "running", label: "Busy" },

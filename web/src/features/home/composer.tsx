@@ -13,10 +13,9 @@ import { EffortSelect } from "@/components/agent-option-fields";
 import { PipelineInputs } from "@/components/new-job/pipeline-inputs";
 import { useJobDraft } from "@/components/new-job/use-job-draft";
 import { useRunOptions, type RunOptions } from "@/components/new-job/use-run-options";
-import { noBudget } from "@/shared/budget";
+import { noBudget, automationName } from "./home";
 import { useWrite } from "@/api/query";
 import { isApplePlatform } from "@/components/shortcuts";
-import { automationName } from "./home";
 
 const promptId = "home-prompt";
 

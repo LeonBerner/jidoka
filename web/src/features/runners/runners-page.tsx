@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { cardGrid } from "@/components/class-names";
 import { useRetry } from "@/api/query";
-import { fleetSummary, missingLabels, queueLine, stalled } from "@/shared/fleet";
+import { fleetSummary, missingLabels, queueLine, stalled } from "./fleet";
 import { QueueWarnings } from "./queue-warnings";
 import { RunnerCard } from "./runner-card";
 import { ConnectRunner, RunnersEmpty } from "./runners-empty";

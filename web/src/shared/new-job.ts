@@ -1,5 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { HistoryKind, type CreateJobRequestSchema, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
+import type { CreateJobRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { Harnesses } from "./harnesses";
 
@@ -109,24 +109,6 @@ export function initialPipeline(pipelines: Pick<Pipeline, "name">[], preferred: 
 }
 
 export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; harness: string; model: string; effort: string; advisor: string; prompt: string };
-
-export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "history">): DraftFields {
-  return {
-    repo: job?.repository ?? "",
-    baseBranch: job?.baseBranch ?? "",
-    pipeline: job?.pipeline ?? "",
-    inputs: { ...job?.inputs },
-    harness: job?.harness ?? "",
-    model: job?.model ?? "",
-    effort: job?.effort ?? "",
-    advisor: job?.advisor ?? "",
-    prompt: history.find(entry => entry.kind === HistoryKind.REQUEST)?.body ?? "",
-  };
-}
-
-export function draftOn(pipeline: string): DraftFields {
-  return { repo: "", baseBranch: "", pipeline, inputs: {}, harness: "", model: "", effort: "", advisor: "", prompt: "" };
-}
 
 export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, harnesses: Harnesses, draft?: DraftFields): DraftFields {
   const offered = (name: string) => harnesses.length === 0 || harnesses.some(harness => harness.name === name);

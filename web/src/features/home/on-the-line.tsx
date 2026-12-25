@@ -8,7 +8,7 @@ import { PullRequestState, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { AgentBadges } from "@/components/agent-badge";
 import { jobAndon } from "@/components/job-states";
 import { PRChip } from "@/components/pr-chip";
-import { elapsed } from "@/shared/fleet";
+import { elapsed } from "@/shared/relative-time";
 import type { Doing, LineRow, Section, ShippedRow } from "./home";
 import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./section";
 

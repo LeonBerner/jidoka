@@ -3,7 +3,7 @@ import { createConnectQueryKey, TransportProvider, useMutation, useTransport, ty
 import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 import { describeError, SignedOutError, transport } from "./client";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 
 // The control plane changes under us, so nothing is fresh (staleTime 0). A
 // failed read is not retried: the screen shows a Retry button.

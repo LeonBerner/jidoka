@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { facetOptions, freshList, groupJobs, joinJobs, matchesFilters, parseKept, parseSavedViews, stateOfTab, suggestedLabel, tabsOf, currentTab, views, type SavedView } from "./list";
+import { facetOptions, freshList, groupJobs, joinJobs, matchesFilters, orderSources, parseKept, parseSavedViews, stateOfTab, suggestedLabel, tabsOf, currentTab, views, type SavedView } from "./list";
 import { job, JobState } from "@/testing/fixtures";
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 10, 24, 12, 0) - minutesAgo * 60_000).toISOString();
@@ -114,4 +114,8 @@ test("saved views are read back from storage, and one without a name or a filter
   ];
   expect(parseSavedViews(JSON.stringify(stored))).toStrictEqual([{ id: "v1", label: "Web failures", view: "failed", filters: { project: "acme/web" } }]);
   expect(parseSavedViews("not json")).toStrictEqual([]);
+});
+
+test("known sources come first, in a fixed order", () => {
+  expect(orderSources(["forgejo", "api", "github"])).toStrictEqual(["api", "github", "forgejo"]);
 });

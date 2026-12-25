@@ -2,7 +2,7 @@ import { Link2, LoaderCircle, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
-import { dayLabel } from "@/shared/settings";
+import { dayLabel } from "../time-labels";
 import { ConfirmRow } from "../confirm-row";
 import type { Invite } from "@/gen/jidoka/v1/team_pb";
 import { displayRole, inviteTarget } from "../people";
