@@ -62,6 +62,7 @@ test.each([
   ["no effort", { effort: "" }, { effort: "" }],
   ["no advisor", { advisor: "" }, { advisor: "" }],
   ["another harness and an effort", { harness: "codex", model: "", effort: "ultra", advisor: "" }, { harness: "codex", model: "", effort: "ultra", advisor: "" }],
+  ["another harness and the saved effort", { harness: "codex", model: "", advisor: "" }, { harness: "codex", model: "", effort: "high", advisor: "" }],
 ])("a run with %s sends only that", (_, changed, sent) => {
   const options = { harness: "claude", model: "sonnet", effort: "high", advisor: "opus" };
   const saved = create(AutomationSpecSchema, { repository: "o/r", pipeline: "default", prompt: "Go", ...options });
