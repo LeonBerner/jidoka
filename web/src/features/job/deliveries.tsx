@@ -1,0 +1,58 @@
+import React from "react";
+import { Section } from "@/components/section";
+import { StatusIcon } from "@/components/ui/status-icon";
+import type { Delivery } from "@/gen/jidoka/v1/jobs_pb";
+import { timestampISO, timestampMillis } from "@/shared/timestamp";
+import { cn } from "@/components/class-names";
+import { useNow } from "@/shared/relative-time";
+import { formatCountdown } from "./gate-panel";
+
+const kindWords: Record<string, string> = {
+  trigger: "Start the child job",
+  message: "Comment on the issue",
+  webhook: "Webhook",
+  work: "See whether the work is done",
+  tracker: "Update the tracker",
+  trace: "Send the trace",
+};
+
+const deliveryWhat = (kind: string) => kindWords[kind] ?? kind;
+
+const isTrouble = (delivery: Delivery) => delivery.givenUp || delivery.attempts > 0;
+
+const attemptsWords = (attempts: number) => attempts === 1 ? "1 attempt" : `${attempts} attempts`;
+
+function retryWords(delivery: Delivery, now: number): string {
+  if (delivery.givenUp) return "Gave up";
+  if (!Number.isFinite(timestampMillis(delivery.nextAttemptAt))) return "Retrying";
+  const left = formatCountdown(delivery.nextAttemptAt, now);
+  return left === "Timed out" ? "Retrying now" : `Retrying in ${left}`;
+}
+
+function Row({ delivery, now }: { delivery: Delivery; now: number }) {
+  const state = delivery.givenUp ? "stopped" : "queued";
+  return <li data-delivery={delivery.kind} data-given-up={delivery.givenUp || undefined} className="flex flex-col gap-1 py-3 first:pt-0">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <p className="flex min-w-0 items-center gap-2 text-base font-medium text-text-primary">
+        <StatusIcon state={state} />
+        <span className="min-w-0 break-words">{deliveryWhat(delivery.kind)}</span>
+      </p>
+      <p className={cn("text-sm font-medium tabular-nums", delivery.givenUp ? "text-(--status-stopped-fg)" : "text-(--status-queued-fg)")}>
+        <time data-delivery-retry dateTime={delivery.givenUp ? undefined : timestampISO(delivery.nextAttemptAt)}>{retryWords(delivery, now)}</time>
+      </p>
+    </div>
+    {delivery.lastError && <p data-delivery-error className="max-w-(--size-prose) text-sm text-pretty break-words whitespace-pre-wrap text-text-secondary">{delivery.lastError}</p>}
+    <p className="text-xs text-text-tertiary">{attemptsWords(delivery.attempts)}</p>
+  </li>;
+}
+
+export function Deliveries({ deliveries }: { deliveries: Delivery[] }) {
+  const trouble = deliveries.filter(isTrouble);
+  const now = useNow(trouble.length > 0);
+  if (!trouble.length) return null;
+  return <Section data-deliveries title="Not delivered">
+    <ol className="m-0 list-none p-0 [&>li+li]:border-t [&>li+li]:border-border-subtle">
+      {trouble.map((delivery, index) => <Row key={`${delivery.kind}:${timestampISO(delivery.createdAt)}:${index}`} delivery={delivery} now={now} />)}
+    </ol>
+  </Section>;
+}

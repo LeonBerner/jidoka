@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn, focusRing } from "@/lib/utils";
+import { cn, focusRing } from "@/components/class-names";
 
 export function Switch({ className, ...props }: Omit<ComponentProps<"input">, "type" | "role">) {
   return <input

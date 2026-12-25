@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { ExternalLink } from "lucide-react";
-import { cn, focusRing } from "@/lib/utils";
+import { cn, focusRing } from "@/components/class-names";
 
 export function TextLink({ href, external = false, className, children, ...props }: ComponentProps<"a"> & { href: string; external?: boolean }) {
   return <a

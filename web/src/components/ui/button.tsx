@@ -1,7 +1,7 @@
 import { Slot } from "@radix-ui/react-slot";
 import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn, focusRing, pressable } from "@/lib/utils";
+import { cn, focusRing, pressable } from "@/components/class-names";
 
 export const buttonVariants = cva(
   cn(

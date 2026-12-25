@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 const sizes: Record<"sm" | "md", string> = {
   sm: "size-6 text-xs",

@@ -1,7 +1,7 @@
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { cn, focusRing } from "@/lib/utils";
+import { cn, focusRing } from "@/components/class-names";
 
 // Focus goes back to whatever had it when the dialog opened. Radix itself only
 // knows a trigger.

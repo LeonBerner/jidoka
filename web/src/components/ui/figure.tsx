@@ -1,5 +1,5 @@
 import { Component, Suspense, use, useCallback, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 type Draw = (el: HTMLElement, options: { label: string; intensity: number; onRead: (text: string) => void }) => { destroy(): void };
 

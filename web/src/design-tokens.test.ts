@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { appStyles, scanned } from "./test-files";
+import { appStyles, scanned } from "@/testing/files";
 
 const docs = readFileSync(join(import.meta.dirname, "../../docs/design-system/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const states = ["stopped", "attention", "running", "queued", "done", "cancelled"];
@@ -134,17 +134,17 @@ test("the app's tokens are the design system's, in both themes", () => {
 
 test("every screen and primitive draws from the tokens: no class of its own, colour literal, length or inline style", () => {
   expect(appStyles.replace(/\/\*[\s\S]*?\*\//g, ""), "styles.css styles no class: the old screens' blocks are gone").not.toMatch(/(?:^|[\s,{}])\.[a-z]/);
-  const sources = scanned(import.meta.glob<string>(["./**/*.{ts,tsx}", "!./gen/**", "!./**/*.test.ts", "!./test-*.ts"], { query: "?raw", import: "default", eager: true }),
-    "./components/ui/", "./job/", "./jobs/", "./runners/", "./factory/", "./settings/", "./sign-in.tsx", "./gallery.tsx");
+  const sources = scanned(import.meta.glob<string>(["./**/*.{ts,tsx}", "!./gen/**", "!./**/*.test.ts", "!./testing/**"], { query: "?raw", import: "default", eager: true }),
+    "./components/ui/", "./features/", "./shell/");
   const banned: [RegExp, string, allowed: string[]][] = [
     [/#[0-9a-f]{3,8}\b/i, "a hex colour", []],
     [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a colour function", []],
     // A hairline in a calc, the Home side column and code a size under its text have no token.
-    [/\d(?:px|rem|em)\b/, "a px, rem or em length", ["./app-shell.tsx", "./new-job/new-job-form.tsx", "./home/home-page.tsx", "./components/ui/code.tsx"]],
+    [/\d(?:px|rem|em)\b/, "a px, rem or em length", ["./shell/app-shell.tsx", "./features/new-job/new-job-form.tsx", "./features/home/home-page.tsx", "./components/ui/code.tsx"]],
     // The current page's 2px bar, and status icons set down to the first line of text beside them.
-    [/[\w:]-\d+\.5\b/, "a half step off the 4px grid", ["./app-shell.tsx", "./home/needs-you.tsx", "./home/on-the-line.tsx"]],
+    [/[\w:]-\d+\.5\b/, "a half step off the 4px grid", ["./shell/app-shell.tsx", "./features/home/needs-you.tsx", "./features/home/on-the-line.tsx"]],
     // A meter's and a chart's bars are as long as the numbers they show.
-    [/\bstyle=\{/, "an inline style", ["./components/ui/meter.tsx", "./insights/runs-chart.tsx"]],
+    [/\bstyle=\{/, "an inline style", ["./components/ui/meter.tsx", "./features/insights/runs-chart.tsx"]],
   ];
   for (const [path, source] of sources) {
     const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");

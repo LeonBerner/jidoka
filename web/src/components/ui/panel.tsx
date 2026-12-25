@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 export function Panel({ title, titleId, actions, className, children, ...props }: Omit<ComponentProps<"section">, "title"> & { title?: ReactNode; titleId?: string; actions?: ReactNode }) {
   const generated = useId();

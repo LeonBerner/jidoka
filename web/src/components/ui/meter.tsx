@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 // value is a share, 0 to 1.
 export function Meter({ value, label, title, className }: { value: number; label: string; title?: string; className?: string }) {

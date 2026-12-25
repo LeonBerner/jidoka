@@ -263,7 +263,7 @@ and lockup in both themes.
 - **Colour.** It is ink, never a hue, never on a tile and never outlined.
 - **Source.** `BrandMark` in `components/ui/brand.tsx` is the source. The favicons of the app and the
   site, and the two marks in `.github/assets/`, are copies, because each follows a theme in another
-  way. `src/brand-mark.test.ts` fails when a copy differs.
+  way. `src/components/ui/brand.test.ts` fails when a copy differs.
 - **Lockup.** The mark is 20px beside "Jidoka" in Geist semibold, with a gap of 8px. The smallest size
   is 16px.
 - **State.** Only the favicon of the app and the landing page of the
@@ -348,7 +348,7 @@ These rules apply to the text of the web app. Text in the web app can use contra
 
 Jidoka promises two things: you can see what runs, and you can see what waits on a person. Both are
 one click or one keystroke from any page. For each screen, one module works out every row, such as
-`src/home/home.ts` for Home. The components only render them.
+`src/features/home/home.ts` for Home. The components only render them.
 
 ### Navigation
 
@@ -443,7 +443,7 @@ A job reads as runs, then steps, then what the picked step did.
 
 ### Settings
 
-`settingsPages` in `src/settings.ts` lists the pages, and says which ones only an admin sees.
+`settingsPages` in `src/shared/settings.ts` lists the pages, and says which ones only an admin sees.
 
 - An admin opens Settings on Projects. That is the one page whose settings change in the app and not
   in `config.yaml`. Anyone else opens Settings on My account.

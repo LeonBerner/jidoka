@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 // An andon cord hanging from its rail, drawn as a J.
 export function BrandMark({ className }: { className?: string }) {

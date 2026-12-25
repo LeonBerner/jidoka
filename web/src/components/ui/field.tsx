@@ -1,5 +1,5 @@
 import { Children, cloneElement, useId, type ReactElement, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 // An action given as null still holds the line's height, so showing it moves nothing.
 export function Field({ label, hint, error, optional = false, action, className, children }: {

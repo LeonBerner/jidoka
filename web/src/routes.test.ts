@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { UserRole } from "./test-fixtures";
+import { UserRole } from "@/testing/fixtures";
 import { breadcrumbs, evalHref, groupHeadings, jobHref, navHref, navigation, navPage, newJobHref, phoneBarPages, pipelineHref, redirectFor, routeFromHash, settingsHref, startOnPipelineHref, type Route } from "@/routes";
 
 test("the nav is Home and Jobs, then the factory, then how it runs, with Settings apart", () => {

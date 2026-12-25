@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LoaderCircle, OctagonX, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 export function ErrorBanner({ message, onRetry, retrying = false, className, children }: {
   message?: string;

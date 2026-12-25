@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cva } from "class-variance-authority";
-import { cn, focusRing } from "@/lib/utils";
+import { cn, focusRing } from "@/components/class-names";
 import { andon, type AndonState } from "@/components/ui/status";
 
 const badgeVariants = cva(

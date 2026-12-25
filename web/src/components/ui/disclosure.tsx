@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { cn, focusRing } from "@/lib/utils";
+import { cn, focusRing } from "@/components/class-names";
 
 // A section's children stay in the page while closed, so find-in-page reaches
 // them. A line's render only while it is open, since it can hold a long log.

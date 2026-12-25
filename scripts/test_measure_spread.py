@@ -31,6 +31,7 @@ class ProductionTest(unittest.TestCase):
             "internal/engine/engine_test.go",
             "internal/controlplane/web/src/app.test.tsx",
             "internal/controlplane/web/src/gen/jobs_pb.ts",
+            "web/src/testing/dom.ts",
             "internal/jobs/store/internal/sqlitedb/shared.sql.go",
             "api/jidoka/v1/jobs.pb.go",
             "internal/fakegh/fakegh.go",

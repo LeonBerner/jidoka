@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { andon, type AndonState } from "@/components/ui/status";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 const tones: Record<AndonState, string> = {
   stopped: "text-(--status-stopped)",
