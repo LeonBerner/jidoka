@@ -1,4 +1,4 @@
-/* Jidoka design tokens. The source of truth is docs/design-system.md; this file is its values.
+/* Jidoka design tokens. docs/design-system.md says when to use each one.
  * Light is the reference theme. Dark applies under [data-theme="dark"]; the app follows
  * prefers-color-scheme. Colour is reserved for the andon: only state is coloured. Everything
  * else is ink on a light ground, or light ink on a dark one. */

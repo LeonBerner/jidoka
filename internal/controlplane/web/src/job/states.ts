@@ -19,8 +19,8 @@ export function jobAndon(state: JobStateName, job?: Pick<Job, "pullRequest">): {
   }
 }
 
-// The mapping is in docs/design-system.md. A skipped, pending or sent back step
-// gets its own icon, so it does not read as cancelled or queued work.
+// A skipped, pending or sent back step gets its own icon, so it does not read as
+// cancelled or queued work.
 const steps: Partial<Record<StepStateName, { state: AndonState; icon?: LucideIcon }>> = {
   failed: { state: "stopped" },
   timed_out: { state: "stopped" },
