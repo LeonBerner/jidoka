@@ -19,7 +19,7 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	original, err := s.callers.WritableJob(ctx, msg.GetJobId(), actsFor, "fork a job")
+	original, err := s.jobAccess.Writable(ctx, msg.GetJobId(), actsFor, "fork a job")
 	if err != nil {
 		return nil, apicall.LookupError("job", msg.GetJobId(), err)
 	}

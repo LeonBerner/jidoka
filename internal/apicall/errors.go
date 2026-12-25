@@ -24,7 +24,7 @@ func Error(err error) error {
 		return err
 	case access.Permanent(err):
 		return connect.NewError(connect.CodePermissionDenied, err)
-	case access.Refused(err) != nil, errors.As(err, new(*engine.BranchUnreadError)):
+	case access.Refused(err) != nil, errors.As(err, new(*engine.BranchUnreadError)), errors.Is(err, engine.ErrReadUnanswered):
 		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, jobstore.ErrNotFound), errors.Is(err, runstore.ErrNotFound), errors.Is(err, identity.ErrNotFound), errors.Is(err, fleet.ErrNotFound), errors.Is(err, factory.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)

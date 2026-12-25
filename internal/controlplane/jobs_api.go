@@ -390,7 +390,7 @@ func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 	if fromStep == "" && allowHeldPush {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
 	}
-	existing, err := s.callers.WritableJob(ctx, id, actsFor, "run a job again")
+	existing, err := s.jobAccess.Writable(ctx, id, actsFor, "run a job again")
 	if err != nil {
 		return jobstore.Job{}, err
 	}
@@ -434,7 +434,7 @@ func (s *Server) replyJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 	case len(message) > maxReplyBytes:
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a reply is at most %d bytes, and this one is %d", maxReplyBytes, len(message)))
 	}
-	existing, err := s.callers.WritableJob(ctx, id, actsFor, "take a reply to a job")
+	existing, err := s.jobAccess.Writable(ctx, id, actsFor, "take a reply to a job")
 	if err != nil {
 		return jobstore.Job{}, err
 	}

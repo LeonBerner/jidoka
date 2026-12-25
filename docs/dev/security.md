@@ -12,8 +12,8 @@ The forge decides. Jidoka never lets a person do more to a repository than the f
 - **Declare it.** Each method of the API sets `(jidoka.v1.access)` and
   `(jidoka.v1.forge_permission)`. Add a call to `writeCalls` or `readCalls` in the access tests of
   `internal/controlplane`.
-- **Check before you look.** Go through `WritableJob` or `ReadableJob` before you read any state. A
-  caller who cannot read a job gets `NOT_FOUND`, so that they do not learn that it exists.
+- **Check before you look.** Go through `JobAccess.Writable` or `Callers.ReadableJob` before you read
+  any state. A caller who cannot read a job gets `NOT_FOUND`, so that they do not learn that it exists.
 - **Filter in SQL.** Pass a `jobs.Repos` to each query that lists or counts jobs. Its zero value is no
   repository. A filter after the query shows wrong pages and totals.
 - **Ask again.** Access can change while a job runs. The engine asks again before it starts a run,

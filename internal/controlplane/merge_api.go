@@ -44,7 +44,7 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 // The job's workflow sees the merge and ends the job. It keeps nothing between
 // calls, so any api replica answers it (ADR 0018).
 func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-	job, err := s.callers.WritableJob(ctx, id, actsFor, "merge a pull request")
+	job, err := s.jobAccess.Writable(ctx, id, actsFor, "merge a pull request")
 	if err != nil {
 		return jobstore.Job{}, err
 	}

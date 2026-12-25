@@ -2,10 +2,10 @@ package apicall
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
@@ -61,14 +61,18 @@ func (c Callers) ReadableJobRepos(ctx context.Context, repo string) (jobs.Repos,
 	return c.Readable(ctx, repos)
 }
 
+func (c Callers) jobAccess() engine.JobAccess {
+	return engine.JobAccess{Jobs: c.Jobs, Access: c.Access}
+}
+
 func (c Callers) MayRead(ctx context.Context, repo string) (bool, error) {
 	reader, err := c.ActsFor(ctx)
 	if err != nil {
 		return false, Error(err)
 	}
-	may, err := c.Access.MayRead(ctx, reader, repo)
+	may, err := c.jobAccess().MayRead(ctx, reader, repo)
 	if err != nil {
-		return false, connect.NewError(connect.CodeUnavailable, errors.New("the forge did not say whether you may read this; try again in a minute"))
+		return false, Error(err)
 	}
 	return may, nil
 }
@@ -89,34 +93,16 @@ func (c Callers) ReadableJob(ctx context.Context, id string) (jobstore.Job, erro
 	return job, nil
 }
 
-// A caller who may not read the repository gets ErrNotFound, as for a thing that
-// does not exist. Only a caller who may read it is told why.
 func (c Callers) CheckExisting(ctx context.Context, request access.Request) error {
 	refusal := c.Access.Check(ctx, request)
 	if refusal == nil {
 		return nil
 	}
-	may, err := c.MayRead(ctx, request.Repo)
+	reader, err := c.ActsFor(ctx)
 	if err != nil {
-		return err
+		return Error(err)
 	}
-	if !may {
-		return jobstore.ErrNotFound
-	}
-	return refusal
-}
-
-// Call it before anything that depends on the job's state, which would tell that
-// the job exists.
-func (c Callers) WritableJob(ctx context.Context, id string, actsFor jobs.ActsFor, action string) (jobstore.Job, error) {
-	job, err := c.Jobs.Job(ctx, id)
-	if err != nil {
-		return jobstore.Job{}, err
-	}
-	if err := c.CheckExisting(ctx, access.Request{ActsFor: actsFor, Repo: job.Repo, Action: action, Target: job.ID}); err != nil {
-		return jobstore.Job{}, err
-	}
-	return job, nil
+	return c.jobAccess().Explain(ctx, reader, request.Repo, refusal)
 }
 
 func (c Callers) ReadableRun(ctx context.Context, id string) (runstore.Run, error) {

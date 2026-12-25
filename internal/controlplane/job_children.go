@@ -359,7 +359,7 @@ func normalizeGateReason(reason string) string {
 }
 
 func (s *Server) approveGate(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
-	existing, err := s.callers.WritableJob(ctx, id, actsFor, "approve a gate")
+	existing, err := s.jobAccess.Writable(ctx, id, actsFor, "approve a gate")
 	if err != nil {
 		return jobstore.Job{}, err
 	}
@@ -400,7 +400,7 @@ func (s *Server) approveGate(ctx context.Context, id, by string, actsFor jobs.Ac
 }
 
 func (s *Server) denyGate(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
-	if _, err := s.callers.WritableJob(ctx, id, actsFor, "deny a gate"); err != nil {
+	if _, err := s.jobAccess.Writable(ctx, id, actsFor, "deny a gate"); err != nil {
 		return jobstore.Job{}, err
 	}
 	job, err := s.orchestrator.Signal(ctx, id, orchestrator.DenyGate{By: by, ActsFor: actsFor, Reason: reason})
