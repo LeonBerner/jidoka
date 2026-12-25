@@ -668,6 +668,7 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
     });
   await openApp("#/settings/projects");
   await eventually(() => expect(queryAll("[data-project]").length).toBe(3));
+  const readsToOpen = api.calls(SetupService.method.getSetup).length;
 
   const capAndActions = (repository: string) => queryAll(`[data-project="${repository}"] td`).slice(2).map(cell => cell.textContent);
   const field = () => query<HTMLInputElement>('input[aria-label="Cap for owner/web"]');
@@ -708,7 +709,7 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
     { project: { repository: "owner/web", maxRunningJobs: 2 }, updateMask: "maxRunningJobs" },
     { project: { repository: "owner/web" }, updateMask: "maxRunningJobs" },
   ]);
-  expect(api.calls(SetupService.method.getSetup).length, "each answer is the new setup, so the page does not ask again").toBe(1);
+  expect(api.calls(SetupService.method.getSetup).length, "each answer is the new setup, so the page does not ask again").toBe(readsToOpen);
 });
 
 test("Settings: Projects shows each project's daily budget, and an admin sets and clears the one of a project added in the web app", async () => {

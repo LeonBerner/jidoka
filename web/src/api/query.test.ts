@@ -82,7 +82,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "j_gate" }]]);
 
   await navigate("#/home");
-  expect(document.body.textContent).toMatch(/Nothing waits on you/);
+  await eventually(() => expect(document.body.textContent).toMatch(/Nothing waits on you/));
   await eventually(() => expect(query("h1").textContent).toBe("1 job on the line, none need you"));
   expect(document.querySelector("[data-inbox-gate]")).toBe(null);
   await navigate("#/jobs");

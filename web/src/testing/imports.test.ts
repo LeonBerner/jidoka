@@ -78,6 +78,15 @@ test("the rule finds a wrong import in each form it can take", () => {
   expect(wrongImports("api/live.test.ts", 'import { JobPage } from "@/features/job/page";'), "a test outside the features can draw a screen").toStrictEqual([]);
 });
 
+const loadedAtOnce = (code: string) => targets("main.tsx", code.replace(/\bimport\s*\(/g, "load(")).filter(target => featureOf(target));
+
+test("main.tsx loads at once no page but sign-in, so each other page has a file of its own", () => {
+  const [, main] = scanned(sources, "../main.tsx").find(([path]) => path === "../main.tsx")!;
+  expect(loadedAtOnce(main)).toStrictEqual(["features/sign-in/sign-in"]);
+  expect(loadedAtOnce('import { SettingsPage } from "@/features/settings/shell";\nimport "./features/job/page";')).toStrictEqual(["features/settings/shell", "features/job/page"]);
+  expect(loadedAtOnce('const JobPage = lazyPage(() => import("@/features/job/page").then(module => module.JobPage));')).toStrictEqual([]);
+});
+
 test("each file of shared/ has at least two features, components/ or shell/ that use it", () => {
   const files = scanned(sources, "../shared/", "../features/", "../components/", "../shell/").map(([path, code]): [string, string] => [join("testing", path), code]);
   const modules = files.map(([path]) => path).filter(path => layerOf(path) === "shared" && !isTest(path)).map(path => path.replace(/\.tsx?$/, ""));

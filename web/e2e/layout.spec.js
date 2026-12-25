@@ -380,12 +380,13 @@ test.describe("figures", () => {
     expect(await drawing(page, figure), "full motion: the figure answers the pointer").not.toBe(still);
   });
 
-  for (const [name, scenario, chunks] of [["a screen with data", "factory", 1], ["an empty state", "empty", 2]]) {
-    test(`${name} loads ${chunks === 1 ? "the main chunk alone" : "the figure's chunk too"}`, async ({ page }) => {
+  const figureFile = /\/assets\/(hairline|figure-library)-[^/]+\.js$/;
+  for (const [name, scenario, files] of [["a screen with data loads no figure", "factory", 0], ["an empty state loads the file of its figure alone", "empty", 1]]) {
+    test(name, async ({ page }) => {
       const loaded = [];
-      page.on("request", request => { if (/\/assets\/[^/]+\.js$/.test(request.url())) loaded.push(request.url()); });
+      page.on("request", request => { if (figureFile.test(request.url())) loaded.push(request.url()); });
       await open(page, "#/jobs", { scenario });
-      expect(loaded).toHaveLength(chunks);
+      expect(loaded).toHaveLength(files);
     });
   }
 });
