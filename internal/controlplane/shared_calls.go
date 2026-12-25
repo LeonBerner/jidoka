@@ -40,3 +40,5 @@ func (s *Server) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job
 func (s *Server) jobMessage(record jobstore.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
 	return s.jobViews().jobMessage(record, state, runsOn, members)
 }
+
+func (s *Server) homeWarnings(ctx context.Context) []string { return s.projects.homeWarnings(ctx) }

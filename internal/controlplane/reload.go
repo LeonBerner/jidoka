@@ -64,7 +64,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		next.forgejoIssues = prev.forgejoIssues
 	}
 	s.current.set(next)
-	s.githubCache.clear()
+	s.projects.lookups.cache.clear()
 	for restarted, changed := range map[pollers]chan struct{}{
 		restartLinear:        s.linearChanged,
 		restartGitHubIssues:  s.githubIssuesChanged,

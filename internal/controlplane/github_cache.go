@@ -98,51 +98,62 @@ func (c *githubLookupCache) clear() {
 	clear(c.answers)
 }
 
-func (s *Server) acquireGitHubSlot(ctx context.Context) (func(), error) {
+type forgeLookups struct {
+	current *current
+	now     func() time.Time
+	cache   githubLookupCache
+	slots   chan struct{}
+}
+
+func newForgeLookups(current *current, now func() time.Time) *forgeLookups {
+	return &forgeLookups{current: current, now: now, slots: make(chan struct{}, maxConcurrentGitHubLookups)}
+}
+
+func (l *forgeLookups) acquireGitHubSlot(ctx context.Context) (func(), error) {
 	select {
-	case s.githubSem <- struct{}{}:
-		return func() { <-s.githubSem }, nil
+	case l.slots <- struct{}{}:
+		return func() { <-l.slots }, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 }
 
-func cachedLookup[T any](ctx context.Context, s *Server, key githubLookup, refresh bool, look func() (T, error)) (T, error) {
+func cachedLookup[T any](ctx context.Context, l *forgeLookups, key githubLookup, refresh bool, look func() (T, error)) (T, error) {
 	var none T
-	cached, ok, gen := s.githubCache.get(key, s.now())
+	cached, ok, gen := l.cache.get(key, l.now())
 	if ok && !refresh {
 		return cached.(T), nil
 	}
-	release, err := s.acquireGitHubSlot(ctx)
+	release, err := l.acquireGitHubSlot(ctx)
 	if err != nil {
 		return none, err
 	}
 	defer release()
 	value, err := look()
 	if err != nil {
-		s.githubCache.delete(key)
+		l.cache.delete(key)
 		return none, err
 	}
-	s.githubCache.set(key, value, s.now().Add(githubCacheTTL), gen)
+	l.cache.set(key, value, l.now().Add(githubCacheTTL), gen)
 	return value, nil
 }
 
-func (s *Server) appIdentity(ctx context.Context, app githubApp, refresh bool) (githubapp.Identity, error) {
-	return cachedLookup(ctx, s, githubLookup{kind: identityLookup}, refresh, func() (githubapp.Identity, error) {
+func (l *forgeLookups) appIdentity(ctx context.Context, app githubApp, refresh bool) (githubapp.Identity, error) {
+	return cachedLookup(ctx, l, githubLookup{kind: identityLookup}, refresh, func() (githubapp.Identity, error) {
 		return app.Identity(ctx)
 	})
 }
 
-func (s *Server) appInstalled(ctx context.Context, app githubApp, repository string, refresh bool) error {
-	_, err := cachedLookup(ctx, s, repoLookup(installedLookup, repository), refresh, func() (bool, error) {
+func (l *forgeLookups) appInstalled(ctx context.Context, app githubApp, repository string, refresh bool) error {
+	_, err := cachedLookup(ctx, l, repoLookup(installedLookup, repository), refresh, func() (bool, error) {
 		return true, app.Installed(ctx, repository)
 	})
 	return err
 }
 
-func (s *Server) repoAccess(ctx context.Context, repository string, refresh bool) (forge.Access, error) {
-	return cachedLookup(ctx, s, repoLookup(accessLookup, repository), refresh, func() (forge.Access, error) {
-		host, repo, err := s.state().live.Forges.Resolve(repository)
+func (l *forgeLookups) repoAccess(ctx context.Context, repository string, refresh bool) (forge.Access, error) {
+	return cachedLookup(ctx, l, repoLookup(accessLookup, repository), refresh, func() (forge.Access, error) {
+		host, repo, err := l.current.Settings().Forges.Resolve(repository)
 		if err != nil {
 			return forge.Access{}, err
 		}

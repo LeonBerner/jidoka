@@ -89,8 +89,6 @@ type Server struct {
 	githubOAuthBase      string
 	githubAPIBase        string
 	oauthHTTPClient      *http.Client
-	githubCache          githubLookupCache
-	githubSem            chan struct{}
 	runnerBackstop       time.Duration
 	sendTimeout          time.Duration
 	metrics              *prometheus.Registry
@@ -98,6 +96,7 @@ type Server struct {
 	served               *served
 	calls                calls
 	auth                 authenticator
+	projects             connectedProjects
 }
 
 func (s *Server) state() *serverState { return s.current.state.Load() }
@@ -276,6 +275,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		identity:             stores.Identity,
 		fleet:                stores.Fleet,
 		factoryStore:         stores.Factory,
+		projects:             connectedProjects{current: now, factoryStore: stores.Factory, lookups: newForgeLookups(now, outside.now)},
 		engine:               jobEngine,
 		orchestrator:         durable,
 		durable:              durable,
@@ -292,7 +292,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		githubOAuthBase:      outside.githubWeb,
 		githubAPIBase:        outside.githubAPI,
 		oauthHTTPClient:      newGitHubClient(),
-		githubSem:            make(chan struct{}, maxConcurrentGitHubLookups),
 		metrics:              registry,
 		gauges:               newQueueGauges(meter),
 		served:               newServed(meter),
@@ -668,7 +667,7 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 			checked := make(chan struct{})
 			go func() {
 				defer close(checked)
-				for _, warning := range s.homeWarnings(bgCtx) {
+				for _, warning := range s.projects.homeWarnings(bgCtx) {
 					fmt.Fprintf(s.log, "jidoka: warning: %s\n", warning)
 				}
 			}()

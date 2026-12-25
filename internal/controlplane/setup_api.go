@@ -17,13 +17,22 @@ import (
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
-type setupAPI struct{ server *Server }
+type setupAPI struct {
+	connectedProjects
+	reloadMu *sync.Mutex
+	callers  apicall.Callers
+	fleet    *fleet.Store
+	intake   *sources.Intake
+	now      func() time.Time
+}
 
 func (a setupAPI) GetSetup(ctx context.Context, request *connect.Request[jidokav1.GetSetupRequest]) (*connect.Response[jidokav1.GetSetupResponse], error) {
-	setup, err := a.server.setup(ctx, request.Msg.Refresh)
+	setup, err := a.setup(ctx, request.Msg.Refresh)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -31,32 +40,31 @@ func (a setupAPI) GetSetup(ctx context.Context, request *connect.Request[jidokav
 }
 
 func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidokav1.AddProjectRequest]) (*connect.Response[jidokav1.AddProjectResponse], error) {
-	s := a.server
 	ref, err := forge.ParseRepo(request.Msg.Repository)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%q is not a repository name like owner/name", request.Msg.Repository))
 	}
-	if _, err := s.state().live.Forges.For(ref); err != nil {
+	if _, err := a.current.Settings().Forges.For(ref); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	repository := ref.String()
-	app := s.state().app
-	if err := s.projectReachable(ctx, app, repository, true); err != nil {
+	app := a.current.state.Load().app
+	if err := a.projectReachable(ctx, app, repository, true); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if err := s.permissionsReadable(ctx, ref); err != nil {
+	if err := a.permissionsReadable(ctx, ref); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	caller, _ := apicall.CallerFrom(ctx)
-	if err := s.factoryStore.AddProject(ctx, repository, caller.Name); err != nil {
+	if err := a.factoryStore.AddProject(ctx, repository, caller.Name); err != nil {
 		return nil, apicall.Error(err)
 	}
 	if app != nil {
-		s.githubCache.invalidateAccess(repository)
+		a.lookups.cache.invalidateAccess(repository)
 	} else {
-		s.githubCache.invalidateRepo(repository)
+		a.lookups.cache.invalidateRepo(repository)
 	}
-	setup, err := s.setup(ctx, false)
+	setup, err := a.setup(ctx, false)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -66,17 +74,16 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 var errConfigProject = errors.New("this repository is listed in config.yaml; remove it there")
 
 func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[jidokav1.RemoveProjectRequest]) (*connect.Response[jidokav1.RemoveProjectResponse], error) {
-	s := a.server
 	repository := request.Msg.Repository
-	projects, err := s.projects(ctx)
+	projects, err := a.projects(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
 	if project, _ := projects.Of(repository); project.Listed {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProject)
 	}
-	removed, err := s.factoryStore.RemoveProject(ctx, repository, func(left []factory.Project) error {
-		if users := s.state().live.Projects.With(left).UsersOf(repository); len(users) > 0 {
+	removed, err := a.factoryStore.RemoveProject(ctx, repository, func(left []factory.Project) error {
+		if users := a.current.Settings().Projects.With(left).UsersOf(repository); len(users) > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is the home repository of %s; change that first", repository, strings.Join(users, ", ")))
 		}
 		return nil
@@ -87,8 +94,8 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 	if !removed {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
 	}
-	s.githubCache.invalidateRepo(repository)
-	setup, err := s.setup(ctx, false)
+	a.lookups.cache.invalidateRepo(repository)
+	setup, err := a.setup(ctx, false)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -96,11 +103,11 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 }
 
 func (a setupAPI) ListRepositories(ctx context.Context, _ *connect.Request[jidokav1.ListRepositoriesRequest]) (*connect.Response[jidokav1.ListRepositoriesResponse], error) {
-	repositories, err := a.server.intake.Connected(ctx)
+	repositories, err := a.intake.Connected(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	readable, err := a.server.callers.Readable(ctx, repositories)
+	readable, err := a.callers.Readable(ctx, repositories)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -116,8 +123,8 @@ func watchedGitHubIssueRepos(cfg config.Config) []string {
 }
 
 func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Request[jidokav1.GetGitHubSettingsRequest]) (*connect.Response[jidokav1.GetGitHubSettingsResponse], error) {
-	s, refresh := a.server, request.Msg.Refresh
-	st := s.state()
+	refresh := request.Msg.Refresh
+	st := a.current.state.Load()
 	ghIssues := st.config.GitHubIssues
 	issues := &jidokav1.GitHubIssuesSettings{
 		Enabled: st.githubIssues != nil,
@@ -145,14 +152,14 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 			response.App.Id = st.config.GitHub.App.ID
 		}
 		if st.app != nil {
-			if identity, err := s.appIdentity(ctx, st.app, refresh); err != nil {
+			if identity, err := a.lookups.appIdentity(ctx, st.app, refresh); err != nil {
 				response.App.Error = err.Error()
 			} else {
 				response.App.Name, response.App.InstallUrl = identity.Name, identity.InstallURL()
 			}
 		}
 	}
-	projects, err := s.projectViews(ctx, refresh)
+	projects, err := a.projectViews(ctx, refresh)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -164,18 +171,18 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 			continue
 		}
 		wait.Go(func() {
-			response.Repositories[index] = s.repositoryAccess(ctx, project.Repository, project.AutoMerge, refresh)
+			response.Repositories[index] = a.repositoryAccess(ctx, project.Repository, project.AutoMerge, refresh)
 		})
 	}
 	wait.Wait()
 	return connect.NewResponse(response), nil
 }
 
-func (s *Server) permissionsReadable(ctx context.Context, ref forge.RepoRef) error {
+func (a setupAPI) permissionsReadable(ctx context.Context, ref forge.RepoRef) error {
 	if ref.Host == forge.GitHubHost {
 		return nil
 	}
-	st := s.state()
+	st := a.current.state.Load()
 	host, err := st.live.Forges.For(ref)
 	if err != nil {
 		return err
@@ -194,9 +201,9 @@ func (s *Server) permissionsReadable(ctx context.Context, ref forge.RepoRef) err
 	return nil
 }
 
-func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *jidokav1.RepositoryAccess {
+func (a setupAPI) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *jidokav1.RepositoryAccess {
 	view := &jidokav1.RepositoryAccess{Repository: repository}
-	access, err := s.repoAccess(ctx, repository, refresh)
+	access, err := a.lookups.repoAccess(ctx, repository, refresh)
 	if err != nil {
 		name := "its forge"
 		if ref, parseErr := forge.ParseRepo(repository); parseErr == nil {
@@ -214,7 +221,7 @@ func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMe
 		view.Warnings = append(view.Warnings, warning)
 	}
 	if ref, err := forge.ParseRepo(repository); err == nil {
-		if err := s.permissionsReadable(ctx, ref); err != nil {
+		if err := a.permissionsReadable(ctx, ref); err != nil {
 			view.Warnings = append(view.Warnings, "Jidoka "+err.Error()+".")
 		}
 	}
@@ -225,7 +232,7 @@ func (s *Server) repositoryAccess(ctx context.Context, repository string, autoMe
 }
 
 func (a setupAPI) GetLinearSettings(context.Context, *connect.Request[jidokav1.GetLinearSettingsRequest]) (*connect.Response[jidokav1.GetLinearSettingsResponse], error) {
-	st := a.server.state()
+	st := a.current.state.Load()
 	linear := st.config.Linear
 	response := &jidokav1.GetLinearSettingsResponse{
 		Enabled:       st.linear != nil,

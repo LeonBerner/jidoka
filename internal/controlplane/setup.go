@@ -29,8 +29,8 @@ func hasGitHubToken() bool {
 	return strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
 }
 
-func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, error) {
-	st := s.state()
+func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, error) {
+	st := a.current.state.Load()
 	setup := &jidokav1.Setup{}
 	github := &jidokav1.SetupCheck{Name: "GitHub", Required: true}
 	switch {
@@ -45,7 +45,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		github.Fix = "Set up a GitHub App so each run gets a short-lived token and commits as the app."
 		github.Link = docs + "github-app/"
 	default:
-		if identity, err := s.appIdentity(ctx, st.app, refresh); err != nil {
+		if identity, err := a.lookups.appIdentity(ctx, st.app, refresh); err != nil {
 			github.Detail = "Jidoka cannot reach the GitHub App: " + err.Error()
 			github.Fix = "Check github.app.id and the private key file in config.yaml."
 		} else {
@@ -55,14 +55,14 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		}
 	}
 	setup.Checks = append(setup.Checks, github)
-	setup.Checks = append(setup.Checks, s.forgeChecks(ctx)...)
+	setup.Checks = append(setup.Checks, a.forgeChecks(ctx)...)
 
-	runners, err := s.fleet.Runners(ctx)
+	runners, err := a.fleet.Runners(ctx)
 	if err != nil {
 		return setup, err
 	}
 	online := []string{}
-	for _, runner := range fleet.Online(runners, s.now()) {
+	for _, runner := range fleet.Online(runners, a.now()) {
 		online = append(online, runner.Name)
 	}
 	runnerCheck := &jidokav1.SetupCheck{Name: "Runner", Required: true, Ok: len(online) > 0}
@@ -77,11 +77,11 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		runnerCheck.Fix = "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
 	}
 	setup.Checks = append(setup.Checks, runnerCheck)
-	if check, ok := s.harnessCheck(st.live.Factory, runners); ok {
+	if check, ok := a.harnessCheck(st.live.Factory, runners); ok {
 		setup.Checks = append(setup.Checks, check)
 	}
 
-	setup.Projects, err = s.projectViews(ctx, refresh)
+	setup.Projects, err = a.projectViews(ctx, refresh)
 	if err != nil {
 		return setup, err
 	}
@@ -131,7 +131,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		ghIssues.Link = docs + "github-issues/#set-it-up"
 	}
 	setup.Checks = append(setup.Checks, ghIssues)
-	setup.Checks = append(setup.Checks, s.tracesCheck())
+	setup.Checks = append(setup.Checks, a.tracesCheck())
 
 	if check, ok := factoryCheck(st.live.Factory); ok {
 		setup.Checks = append(setup.Checks, check)
@@ -142,8 +142,8 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 	return setup, nil
 }
 
-func (s *Server) tracesCheck() *jidokav1.SetupCheck {
-	on := s.state().config.Telemetry.OTLPEndpoint != ""
+func (a setupAPI) tracesCheck() *jidokav1.SetupCheck {
+	on := a.current.state.Load().config.Telemetry.OTLPEndpoint != ""
 	check := &jidokav1.SetupCheck{Name: "OpenTelemetry", Ok: on}
 	if on {
 		check.Detail = "On. Each job is sent to the collector as one trace."
@@ -155,8 +155,8 @@ func (s *Server) tracesCheck() *jidokav1.SetupCheck {
 	return check
 }
 
-func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
-	st := s.state()
+func (a setupAPI) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
+	st := a.current.state.Load()
 	checks := make([]*jidokav1.SetupCheck, len(st.config.Forges))
 	var wait sync.WaitGroup
 	for index, entry := range st.config.Forges {
@@ -182,9 +182,9 @@ func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	return checks
 }
 
-func (s *Server) projectViews(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
-	app := s.state().app
-	projects, err := s.projects(ctx)
+func (a setupAPI) projectViews(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
+	app := a.current.state.Load().app
+	projects, err := a.projects(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +199,7 @@ func (s *Server) projectViews(ctx context.Context, refresh bool) ([]*jidokav1.Pr
 	var wait sync.WaitGroup
 	for index := range views {
 		wait.Go(func() {
-			if err := s.projectReachable(ctx, app, views[index].Repository, refresh); err != nil {
+			if err := a.projectReachable(ctx, app, views[index].Repository, refresh); err != nil {
 				views[index].Problem = err.Error()
 			}
 		})
@@ -208,7 +208,7 @@ func (s *Server) projectViews(ctx context.Context, refresh bool) ([]*jidokav1.Pr
 	return views, nil
 }
 
-func (s *Server) projectReachable(ctx context.Context, app githubApp, repository string, refresh bool) error {
+func (a setupAPI) projectReachable(ctx context.Context, app githubApp, repository string, refresh bool) error {
 	ref, err := forge.ParseRepo(repository)
 	if err != nil {
 		return err
@@ -217,16 +217,16 @@ func (s *Server) projectReachable(ctx context.Context, app githubApp, repository
 		if app == nil {
 			return nil
 		}
-		return s.appInstalled(ctx, app, repository, refresh)
+		return a.lookups.appInstalled(ctx, app, repository, refresh)
 	}
-	if _, err := s.repoAccess(ctx, repository, refresh); err != nil {
+	if _, err := a.lookups.repoAccess(ctx, repository, refresh); err != nil {
 		return fmt.Errorf("cannot read this repository on %s: %w", ref.Host, err)
 	}
 	return nil
 }
 
-func (s *Server) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
-	online := fleet.Online(runners, s.now())
+func (a setupAPI) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
+	online := fleet.Online(runners, a.now())
 	if len(online) == 0 || loaded == nil {
 		return nil, false
 	}

@@ -12,13 +12,13 @@ const homeWarningTimeout = 20 * time.Second
 // An agent that reads a private repository can quote it in a public pull
 // request. A forge that gives no answer also gives a warning, so no warning means
 // that the pairs are safe.
-func (s *Server) homeWarnings(ctx context.Context) []string {
-	if s.factoryStore == nil {
+func (p connectedProjects) homeWarnings(ctx context.Context) []string {
+	if p.factoryStore == nil {
 		return nil
 	}
 	ctx, done := context.WithTimeout(ctx, homeWarningTimeout)
 	defer done()
-	projects, err := s.projects(ctx)
+	projects, err := p.projects(ctx)
 	if err != nil {
 		return []string{"Jidoka could not look up the projects' home repositories: " + err.Error()}
 	}
@@ -30,7 +30,7 @@ func (s *Server) homeWarnings(ctx context.Context) []string {
 	private := func(repository string) (bool, error) {
 		found, ok := asked[repository]
 		if !ok {
-			access, err := s.repoAccess(ctx, repository, false)
+			access, err := p.lookups.repoAccess(ctx, repository, false)
 			found = answer{access.Private, err}
 			asked[repository] = found
 		}

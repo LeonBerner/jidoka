@@ -14,23 +14,28 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
-func (s *Server) projects(ctx context.Context) (factory.Projects, error) {
-	return s.state().live.AllProjects(ctx, s.factoryStore)
+type connectedProjects struct {
+	current      *current
+	factoryStore *factory.Store
+	lookups      *forgeLookups
+}
+
+func (p connectedProjects) projects(ctx context.Context) (factory.Projects, error) {
+	return p.current.Settings().AllProjects(ctx, p.factoryStore)
 }
 
 func (a setupAPI) UpdateProject(ctx context.Context, request *connect.Request[jidokav1.UpdateProjectRequest]) (*connect.Response[jidokav1.UpdateProjectResponse], error) {
-	s := a.server
-	if err := s.updateProject(ctx, request.Msg.Project, request.Msg.UpdateMask.GetPaths()); err != nil {
+	if err := a.updateProject(ctx, request.Msg.Project, request.Msg.UpdateMask.GetPaths()); err != nil {
 		return nil, apicall.Error(err)
 	}
-	setup, err := s.setup(ctx, false)
+	setup, err := a.setup(ctx, false)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.UpdateProjectResponse{Setup: setup}), nil
 }
 
-func (s *Server) updateProject(ctx context.Context, given *jidokav1.Project, settings []string) error {
+func (a setupAPI) updateProject(ctx context.Context, given *jidokav1.Project, settings []string) error {
 	repository := given.GetRepository()
 	var next config.Project
 	if err := changeSettings(&next, given, settings); err != nil {
@@ -38,9 +43,9 @@ func (s *Server) updateProject(ctx context.Context, given *jidokav1.Project, set
 	}
 	// A reload checks config.yaml against what is set here, so neither runs
 	// during the other.
-	s.reloadMu.Lock()
-	defer s.reloadMu.Unlock()
-	projects, err := s.projects(ctx)
+	a.reloadMu.Lock()
+	defer a.reloadMu.Unlock()
+	projects, err := a.projects(ctx)
 	if err != nil {
 		return err
 	}
@@ -55,12 +60,12 @@ func (s *Server) updateProject(ctx context.Context, given *jidokav1.Project, set
 		if next.Home == "" {
 			return nil
 		}
-		if err := s.state().live.Projects.With(changed).CheckHomes(); err != nil {
+		if err := a.current.Settings().Projects.With(changed).CheckHomes(); err != nil {
 			return connect.NewError(connect.CodeInvalidArgument, err)
 		}
 		return nil
 	}
-	found, err := s.factoryStore.UpdateProject(ctx, repository, change, check)
+	found, err := a.factoryStore.UpdateProject(ctx, repository, change, check)
 	if err == nil && !found {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
 	}
