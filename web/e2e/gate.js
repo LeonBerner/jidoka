@@ -7,7 +7,7 @@ import { folder } from "./baselines.js";
 import { lint } from "./sloplint.js";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
-const repo = fileURLToPath(new URL("../../../..", import.meta.url));
+const repo = fileURLToPath(new URL("../..", import.meta.url));
 const update = process.argv.includes("--update");
 // CI takes the baselines on main with --take, and warns about a changed screen with --warn.
 const take = update || process.argv.includes("--take");
@@ -24,7 +24,7 @@ function run(command, args, options = {}) {
 
 if (process.platform !== "linux" && !process.env.E2E_NATIVE) {
   console.log(`Running the gate in ${image}, so screenshots match the Linux baselines.`);
-  process.exit(run("docker", ["run", "--rm", "--ipc=host", "-e", "CI", "-v", `${repo}:/repo`, "-w", "/repo/internal/controlplane/web", image, "node", "e2e/gate.js", ...process.argv.slice(2)]));
+  process.exit(run("docker", ["run", "--rm", "--ipc=host", "-e", "CI", "-v", `${repo}:/repo`, "-w", "/repo/web", image, "node", "e2e/gate.js", ...process.argv.slice(2)]));
 }
 
 if (!screenshots) {

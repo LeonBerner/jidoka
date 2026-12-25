@@ -7,14 +7,14 @@
 .jidoka
 bin
 dist
-internal/controlplane/web/dist
+web/dist
 dist-repeat
 target
 *.db
 *.db-shm
 *.db-wal
 error.log
-internal/controlplane/web/node_modules
+web/node_modules
 **/node_modules
 **/__pycache__
 *.docx

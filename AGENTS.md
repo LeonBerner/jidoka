@@ -11,7 +11,7 @@ You are the owner and long-term maintainer of this repository, and its design is
 | A job field, a setting, a harness or a merge rule | [Change paths](docs/dev/change-paths.md) |
 | `internal/jobs`, `runs`, `engine`, `orchestrator`, `sources`, `fleet` or a tracker | [Jobs and runs](docs/dev/jobs-and-runs.md) |
 | `internal/runner`, `agentrunner`, `dockerrunner`, `kuberunner`, `sandbox`, `egress`, `harness`, `ship`, `forgeauth`, `githubapp`, `identity`, `controlplane` or `cli` | [Security in the code](docs/dev/security.md) |
-| `internal/controlplane/web` | [Web app](docs/dev/web.md) and [the design system](docs/design-system.md) |
+| `web` | [Web app](docs/dev/web.md) and [the design system](docs/design-system.md) |
 | `api`, a query, a migration, a test or CI | [Set up and contribute](docs/dev/setup.md) |
 | `api/runner` | [The runner protocol](docs/runner-protocol.md) |
 | `site` | [site/AGENTS.md](site/AGENTS.md) |

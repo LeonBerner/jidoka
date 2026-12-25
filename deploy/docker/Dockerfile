@@ -1,8 +1,8 @@
 FROM --platform=$BUILDPLATFORM node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d AS web
 WORKDIR /web
-COPY internal/controlplane/web/package.json internal/controlplane/web/package-lock.json ./
+COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY internal/controlplane/web ./
+COPY web ./
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS build
@@ -12,7 +12,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-COPY --from=web /web/dist internal/controlplane/web/dist
+COPY --from=web /web/dist web/dist
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags webapp -trimpath -ldflags="-X main.version=${VERSION}" -o /jidoka ./cmd/jidoka
 
 FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS target-toolchain
@@ -48,7 +48,7 @@ ENTRYPOINT ["jidoka"]
 CMD ["inside", "run"]
 
 # PLAYWRIGHT_VERSION is the @playwright/test version in
-# internal/controlplane/web/package.json.
+# web/package.json.
 FROM runner AS runner-browser
 ARG PLAYWRIGHT_VERSION=1.65.2
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright

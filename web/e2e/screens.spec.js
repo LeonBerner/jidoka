@@ -116,7 +116,7 @@ const sitePictures = [
   { name: "insights", hash: "#/insights", width: 1100, crop: ["[data-page=insights] > header", "[data-chart=runs]"] },
   { name: "pipelines-detail", hash: "#/pipelines/default", scenario: "pipelines-detail", width: 1180, crop: ["[data-page=pipeline] > header", 'ol[aria-label="Steps of default"]'] },
 ];
-const siteFolder = new URL("../../../../site/src/assets/screenshots/", import.meta.url);
+const siteFolder = new URL("../../site/src/assets/screenshots/", import.meta.url);
 
 for (const theme of themes) {
   for (const [viewport, size] of Object.entries(viewports)) {

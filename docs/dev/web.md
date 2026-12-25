@@ -1,6 +1,6 @@
 # Web app
 
-Read this page before you change `internal/controlplane/web`. The web app is React and TypeScript, and
+Read this page before you change `web`. The web app is React and TypeScript, and
 Jidoka's binary serves it. [The design system](../design-system.md) has the rules for how a screen
 looks and what it says. This page has the rules for its code and its checks.
 
@@ -71,7 +71,7 @@ the `@/` alias with the app.
 3. Run the gate:
 
    ```sh
-   cd internal/controlplane/web && npm run e2e
+   cd web && npm run e2e
    ```
 
 4. If a screenshot fails, open the report:

@@ -105,20 +105,21 @@ def postgres_packages():
 
 POSTGRES = postgres_packages()
 
-WEB = ("docs/design-system/", "internal/controlplane/web/")
+WEB = ("docs/design-system/", "web/")
 
 # What decides whether the binary in an image has the web app. The Linux checks build the same code
 # outside an image.
 IMAGES = (
     "deploy/docker/",
     "deploy/kubernetes/control-plane.Dockerfile",
-    "internal/controlplane/web/index.html",
-    "internal/controlplane/web/package-lock.json",
-    "internal/controlplane/web/package.json",
-    "internal/controlplane/web/tsconfig.app.json",
-    "internal/controlplane/web/tsconfig.test.json",
-    "internal/controlplane/web/vite.config.ts",
-    "internal/controlplane/webapp.go",
+    "web/files.go",
+    "web/index.html",
+    "web/package-lock.json",
+    "web/package.json",
+    "web/tsconfig.app.json",
+    "web/tsconfig.test.json",
+    "web/vite.config.ts",
+    "web/webapp.go",
     "scripts/check_web_app.py",
 )
 
@@ -135,7 +136,7 @@ def macos_packages(paths):
 
 def changes_postgres(paths):
     return any(
-        path.startswith(POSTGRES) and not path.startswith(WEB) or "/store/" in path or path.endswith(".sql")
+        path.startswith(POSTGRES) or "/store/" in path or path.endswith(".sql")
         for path in paths
     )
 

@@ -137,7 +137,7 @@ jobs:
         with:
           node-version-file: .tool-versions
           cache: npm
-          cache-dependency-path: internal/controlplane/web/package-lock.json
+          cache-dependency-path: web/package-lock.json
       - name: Test Kubernetes deployment safety
         run: python3 -m unittest discover -s deploy/kubernetes -p 'test_*.py'
       - name: Test systemd unit safety
@@ -149,21 +149,21 @@ jobs:
       - name: Confirm toolchain
         run: test "$(go env GOVERSION)" = "$(awk '$1 == "go" { print "go" $2 }' go.mod)"
       - name: Install frontend dependencies
-        working-directory: internal/controlplane/web
+        working-directory: web
         run: npm ci
       - name: Generate code from the API contract and the SQL queries
         run: scripts/generate.sh
       - name: Check generated code is current
         run: |
           # The last two paths are the generated queries of every module.
-          generated=(api internal/controlplane/web/src/gen 'internal/*/internal/sqlitedb/*' 'internal/*/internal/postgresdb/*')
+          generated=(api web/src/gen 'internal/*/internal/sqlitedb/*' 'internal/*/internal/postgresdb/*')
           git diff --exit-code -- "${generated[@]}"
           test -z "$(git status --porcelain --untracked-files=all -- "${generated[@]}")"
       - name: Test frontend
-        working-directory: internal/controlplane/web
+        working-directory: web
         run: npm test
       - name: Build frontend
-        working-directory: internal/controlplane/web
+        working-directory: web
         run: npm run build
       - name: Check Go formatting
         shell: bash
@@ -189,7 +189,7 @@ jobs:
           sudo apt-get install -y -qq just
       - name: Check that just build makes a binary with the web app
         run: |
-          rm -rf bin internal/controlplane/web/dist
+          rm -rf bin web/dist
           just build
           python3 scripts/check_web_app.py bin/jidoka
       - name: Keep the compiled code for later pull requests
@@ -351,14 +351,14 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Install frontend dependencies
-        working-directory: internal/controlplane/web
+        working-directory: web
         run: npm ci
       # Advisory: without baselines, the gate compares no screenshots.
       - name: Find the baselines of main
         id: baselines
         if: github.event_name == 'pull_request'
         continue-on-error: true
-        working-directory: internal/controlplane/web
+        working-directory: web
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -369,14 +369,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web-screenshots
-          path: internal/controlplane/web/e2e/screenshots
+          path: web/e2e/screenshots
           run-id: ${{ steps.baselines.outputs.run-id }}
           github-token: ${{ github.token }}
       # A changed screenshot warns, and does not fail the job. Pixel comparison is too brittle to
       # block a merge on.
       - name: Check page layout, screenshots and sloplint
         id: gate
-        working-directory: internal/controlplane/web
+        working-directory: web
         env:
           MODE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && '--take' || '--warn' }}
         run: npm run e2e -- "$MODE"
@@ -385,7 +385,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-screenshots
-          path: internal/controlplane/web/e2e/screenshots
+          path: web/e2e/screenshots
           if-no-files-found: error
           retention-days: 30
       - name: Report changed screenshots
@@ -399,8 +399,8 @@ jobs:
         with:
           name: web-e2e-results
           path: |
-            internal/controlplane/web/e2e/results
-            internal/controlplane/web/e2e/report
+            web/e2e/results
+            web/e2e/report
           if-no-files-found: ignore
 
   # Only a release builds whole images. This job builds the stage that makes their binary.

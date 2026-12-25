@@ -58,13 +58,13 @@ Do this only if a caller must see the field:
 1. Add it to `api/jidoka/v1/jobs.proto`, and run `just generate`.
 2. Fill it in `jobMessage` in `internal/controlplane/jobs_api.go`. If a caller can set it, also read it
    from the request there.
-3. Show it in `internal/controlplane/web/src/job/`, such as in `facts.tsx`. Add it to a fixture in
-   `internal/controlplane/web/e2e/fixtures/`.
-4. If a person can set it, add it to the New job form in `internal/controlplane/web/src`: `new-job.ts`
+3. Show it in `web/src/job/`, such as in `facts.tsx`. Add it to a fixture in
+   `web/e2e/fixtures/`.
+4. If a person can set it, add it to the New job form in `web/src`: `new-job.ts`
    and `new-job/`. `draftFrom` in `new-job.ts` copies the fields for **Start one like this**, and drops a
    field that it does not name.
 5. If a change of the field makes another read stale, add that read to `live.ts` in
-   `internal/controlplane/web/src`.
+   `web/src`.
 6. If `jidoka blame` shows it, change `internal/cli/blame.go`.
 7. Document it in `docs/run-api.md`, and in `docs/mcp.md` if an agent uses it.
 
@@ -96,7 +96,7 @@ A setting of a project also needs these files, because an admin can change it in
 
 - `internal/config/projects.go`, and `internal/factory/projects.go` with its queries and a migration
 - `api/jidoka/v1/setup.proto`, and `setup_api.go` and `project_*.go` in `internal/controlplane`
-- `internal/controlplane/web/src/settings/projects.tsx`
+- `web/src/settings/projects.tsx`
 
 ## Add a harness
 
@@ -113,7 +113,7 @@ An agent that speaks the Agent Client Protocol needs no code. A factory names it
 4. If its login is a plain file, add the file to `loginFiles` in `internal/runner/seed.go`. If it reads
    no key from the environment, see how `codexlogin.go` writes a login.
 5. Add its provider to `providers` in `internal/traces/build.go`.
-6. In `internal/controlplane/web/src`, add its logo to `harness-mark.tsx` and show it in `gallery.tsx`.
+6. In `web/src`, add its logo to `harness-mark.tsx` and show it in `gallery.tsx`.
    Without a logo, the web app shows a generic icon.
 7. Install it in `deploy/docker/Dockerfile`, `deploy/kubernetes/agent-clis/package.json` with its lock,
    and `scripts/setup-vm.sh`.

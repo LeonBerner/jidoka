@@ -25,7 +25,7 @@ Define the API in protobuf and serve it with Connect.
   plain Go until the runner protocol moves to the same contract.
 - **What is generated.** `buf generate` writes the Go messages next to the protos, the
   Connect handler interfaces in `api/jidoka/v1/jidokav1connect`, and the TypeScript
-  messages and service descriptors in `internal/controlplane/web/src/gen`. The repository
+  messages and service descriptors in `web/src/gen`. The repository
   holds the generated files, and CI fails when `scripts/generate.sh` (`just generate`)
   changes them. The Go plugins are `tool` directives in `go.mod`. Buf and the TypeScript
   plugin are devDependencies of the web package, so `npm ci` is the only install step.

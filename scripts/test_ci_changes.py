@@ -91,7 +91,7 @@ class ChangesSiteTest(unittest.TestCase):
             ["AGENTS.md"],
             ["docs/design-system/mock.css"],
             ["examples/factory/pipelines/formal-verify.yaml"],
-            ["internal/controlplane/web/README.md"],
+            ["web/README.md"],
         ):
             with self.subTest(paths=paths):
                 self.assertFalse(changes_site(paths))
@@ -107,8 +107,10 @@ class PullRequestTest(unittest.TestCase):
         for paths, started, formal in (
             (["internal/config/config.go"], code, []),
             (["internal/controlplane/api.go"], code | {"postgres"}, []),
-            (["internal/controlplane/web/src/app.tsx"], code | {"web"}, []),
-            (["internal/controlplane/web/package-lock.json"], code | {"web", "images"}, []),
+            (["web/src/app.tsx"], code | {"web"}, []),
+            (["web/package-lock.json"], code | {"web", "images"}, []),
+            (["web/files.go"], code | {"web", "images"}, []),
+            (["web/webapp.go"], code | {"web", "images"}, []),
             (["deploy/docker/Dockerfile"], code | {"images"}, []),
             (["internal/runner/warm.go"], code | {"macos"}, []),
             (["cmd/jidoka/main.go"], code | {"macos"}, []),

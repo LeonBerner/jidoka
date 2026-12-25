@@ -12,5 +12,5 @@ plugins:
   - local: [go, run, ./internal/tools/protoc-gen-jidoka-mcp]
     out: api
   - local: protoc-gen-es
-    out: internal/controlplane/web/src/gen
+    out: web/src/gen
     opt: target=ts

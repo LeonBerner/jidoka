@@ -9,11 +9,11 @@ race_flags := "'-gcflags=modernc.org/...=-d=checkptr=0' '-gcflags=modernc.org/sq
 
 # Regenerate the typed queries from internal/*/queries and the Go and TypeScript code from the protobuf contract in api/.
 generate:
-    cd internal/controlplane/web && npm ci
+    cd web && npm ci
     scripts/generate.sh
 
 frontend:
-    cd internal/controlplane/web && npm ci && npm run build
+    cd web && npm ci && npm run build
 
 build: frontend
     mkdir -p bin
@@ -102,15 +102,15 @@ verify-mutants *checks:
 
 # Screenshot every web screen against fixtures and run Hallmark's sloplint.
 e2e:
-    cd internal/controlplane/web && npm ci && npm run e2e
+    cd web && npm ci && npm run e2e
 
 # Take local web screenshot baselines, and rewrite the site's pictures.
 e2e-update:
-    cd internal/controlplane/web && npm ci && npm run e2e:update
+    cd web && npm ci && npm run e2e:update
 
 # Download the web screenshot baselines of main.
 e2e-baselines:
-    cd internal/controlplane/web && npm run e2e:baselines
+    cd web && npm run e2e:baselines
 
 # Serve the public site, and reload it on each change.
 site:
@@ -139,7 +139,7 @@ format-check:
 check:
     python3 -m unittest discover -s scripts -p 'test_*.py'
     just generate
-    cd internal/controlplane/web && npm ci && npm test && npm run build
+    cd web && npm ci && npm test && npm run build
     cd site && npm ci --ignore-scripts && npm test && npm run build
     just format-check
     just prose
