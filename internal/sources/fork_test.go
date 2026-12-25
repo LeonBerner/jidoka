@@ -33,7 +33,7 @@ func TestAForkTriesTheWorkOfTheFirstJobFromTheSameCommit(t *testing.T) {
 		t.Fatalf("created = %t, err = %v", created, err)
 	}
 	if fork.ForkOf != first.ID || fork.BaseSHA != evalBase || fork.ParentJobID != "" || fork.Eval || fork.Repo != first.Repo || fork.BaseBranch != "develop" ||
-		fork.Agent != first.Agent || fork.Title != first.Title || fork.Override != first.Override || fork.Vars["area"] != "parser" || fork.MergeSHA != mergeSHA || fork.CreatedBy != "bob" {
+		fork.Agent != first.Agent || fork.Title != first.Title || fork.AgentOptions != first.AgentOptions || fork.Vars["area"] != "parser" || fork.MergeSHA != mergeSHA || fork.CreatedBy != "bob" {
 		t.Fatalf("fork = %+v", fork)
 	}
 	if fork.Branch() == first.Branch() {
@@ -52,20 +52,20 @@ func TestAForkChangesWhatItNames(t *testing.T) {
 	first := finishedJob(t, intake, "api:first", evalBase)
 	for name, test := range map[string]struct {
 		request     ForkRequest
-		want        contract.Override
+		want        contract.AgentOptions
 		wantRequest string
 	}{
-		"the prompt":  {ForkRequest{Prompt: "  Rewrite parse.go\n"}, first.Override, "Rewrite parse.go"},
-		"the model":   {ForkRequest{Override: contract.Override{Model: "gpt-5-mini"}}, contract.Override{Harness: "codex", Model: "gpt-5-mini"}, "Fix the bug in parse.go"},
-		"the harness": {ForkRequest{Override: contract.Override{Harness: "claude"}}, contract.Override{Harness: "claude"}, "Fix the bug in parse.go"},
+		"the prompt":  {ForkRequest{Prompt: "  Rewrite parse.go\n"}, first.AgentOptions, "Rewrite parse.go"},
+		"the model":   {ForkRequest{AgentOptions: contract.AgentOptions{Model: "gpt-5-mini"}}, contract.AgentOptions{Harness: "codex", Model: "gpt-5-mini"}, "Fix the bug in parse.go"},
+		"the harness": {ForkRequest{AgentOptions: contract.AgentOptions{Harness: "claude"}}, contract.AgentOptions{Harness: "claude"}, "Fix the bug in parse.go"},
 	} {
 		test.request.Key, test.request.JobID, test.request.ActsFor = name, first.ID, jobs.ActsForOperator
 		fork, _, err := intake.Fork(t.Context(), test.request, "bob")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got := intake.Store.Request(t.Context(), fork); fork.Override != test.want || got != test.wantRequest {
-			t.Errorf("%s: override = %+v, request = %q; want %+v and %q", name, fork.Override, got, test.want, test.wantRequest)
+		if got := intake.Store.Request(t.Context(), fork); fork.AgentOptions != test.want || got != test.wantRequest {
+			t.Errorf("%s: override = %+v, request = %q; want %+v and %q", name, fork.AgentOptions, got, test.want, test.wantRequest)
 		}
 	}
 }
@@ -102,7 +102,7 @@ func TestAForkNeedsAKeyAStartCommitAndAJobThatIsNoEval(t *testing.T) {
 		"no key":             {ForkRequest{JobID: first.ID}, ErrInvalidRequest},
 		"no start commit":    {ForkRequest{Key: "one", JobID: noCheckout.ID}, ErrCannotFork},
 		"an eval job":        {ForkRequest{Key: "one", JobID: evalJob.ID}, ErrCannotFork},
-		"an unknown harness": {ForkRequest{Key: "one", JobID: first.ID, Override: contract.Override{Harness: "abacus"}}, ErrInvalidRequest},
+		"an unknown harness": {ForkRequest{Key: "one", JobID: first.ID, AgentOptions: contract.AgentOptions{Harness: "abacus"}}, ErrInvalidRequest},
 	} {
 		if _, _, err := intake.Fork(t.Context(), test.request, "bob"); !errors.Is(err, test.want) {
 			t.Errorf("%s: err = %v, want %v", name, err, test.want)

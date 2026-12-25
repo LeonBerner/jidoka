@@ -49,7 +49,7 @@ type Pipeline struct {
 	Timeout time.Duration
 	// Zero means the server's queue_timeout.
 	QueueTimeout time.Duration
-	contract.Override
+	contract.AgentOptions
 	// Empty matches any runner.
 	RunsOn    []string
 	Isolation runnerv1.Isolation
@@ -210,35 +210,27 @@ func (p Pipeline) EffectiveStep(step runnerv1.Step) runnerv1.Step {
 	if step.Gate != nil || step.Trigger != nil {
 		return step
 	}
-	return withStepOverride(step, contract.MergeOverride(p.Override, stepOverride(step)))
-}
-
-func stepOverride(step runnerv1.Step) contract.Override {
-	return contract.Override{Harness: step.Harness, Model: step.Model, Effort: step.Effort, Advisor: step.Advisor}
-}
-
-func withStepOverride(step runnerv1.Step, override contract.Override) runnerv1.Step {
-	step.Harness, step.Model, step.Effort, step.Advisor = override.Harness, override.Model, override.Effort, override.Advisor
+	step.AgentOptions = contract.MergeAgentOptions(p.AgentOptions, step.AgentOptions)
 	return step
 }
 
-// CheckOverride sees agents only in a pipeline that Factory.Pipeline returned.
-func (p Pipeline) CheckOverride(override contract.Override) error {
+// CheckAgentOptions sees agents only in a pipeline that Factory.Pipeline returned.
+func (p Pipeline) CheckAgentOptions(options contract.AgentOptions) error {
 	if p.factory == nil {
 		return nil
 	}
-	return p.factory.checkAgents(p.WithOverride(override))
+	return p.factory.checkAgents(p.WithAgentOptions(options))
 }
 
 // The merge gate run's steps keep what the factory says.
-func (p Pipeline) WithOverride(override contract.Override) Pipeline {
-	if override == (contract.Override{}) {
+func (p Pipeline) WithAgentOptions(options contract.AgentOptions) Pipeline {
+	if options == (contract.AgentOptions{}) {
 		return p
 	}
 	overridden := p
-	// Each step gets its effective override below, so the pipeline's own must
+	// Each step gets its effective options below, so the pipeline's own must
 	// not apply again.
-	overridden.Override = contract.Override{}
+	overridden.AgentOptions = contract.AgentOptions{}
 	overridden.OnMerge = cloneTriggerSpecs(p.OnMerge)
 	if len(p.inheritedNonEmpty) > 0 {
 		overridden.inheritedNonEmpty = maps.Clone(p.inheritedNonEmpty)
@@ -248,7 +240,7 @@ func (p Pipeline) WithOverride(override contract.Override) Pipeline {
 	for index, step := range p.Steps {
 		effective := p.EffectiveStep(step)
 		if effective.Gate == nil && effective.Trigger == nil && (judged < 0 || index < judged) {
-			effective = withStepOverride(effective, contract.MergeOverride(stepOverride(effective), override))
+			effective.AgentOptions = contract.MergeAgentOptions(effective.AgentOptions, options)
 		}
 		overridden.Steps[index] = effective
 	}

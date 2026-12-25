@@ -31,14 +31,14 @@ func TestFindJobsByCommitNamesTheJobAndWhyItRan(t *testing.T) {
 	id, cost := p.StartJob(t, request).Id, 1.25
 	p.GitHub.SetBranchPR("jidoka/"+id, 7, "MERGED", false)
 	runner := p.NewRunner(t, "runner-1")
-	builder := runnerv1.Agent{Name: "builder", Harness: "claude", Model: "opus"}
+	builder := runnerv1.Agent{Name: "builder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}}
 	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #7."},
 		Cost:   &cost,
 		Route:  &runnerv1.Route{Playbook: "bugfix", PlaybookTitle: "Fix a bug", Reason: "The upload fails."},
 		Stages: []runnerv1.StageResult{
-			{Name: "build", State: string(runs.Succeeded), Agents: []runnerv1.Agent{builder, {Name: "reviewer", Harness: "codex"}}},
+			{Name: "build", State: string(runs.Succeeded), Agents: []runnerv1.Agent{builder, {Name: "reviewer", ReportedOptions: runnerv1.ReportedOptions{Harness: "codex"}}}},
 			{Name: "fix", State: string(runs.Succeeded), Agents: []runnerv1.Agent{builder}},
 		},
 	})

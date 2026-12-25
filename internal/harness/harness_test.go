@@ -22,15 +22,15 @@ func TestEachNamedHarnessHasASpec(t *testing.T) {
 }
 
 func TestAnAgentFilesProgramReplacesTheHarnesss(t *testing.T) {
-	agent := Agent{Agent: contract.Agent{Harness: "codex", Program: "/opt/bin/codex"}}
-	args, stdin, _ := agent.command(Request{System: "Rules.", Prompt: "Fix it.", Model: "gpt-5"})
+	agent := Agent{Agent: contract.Agent{AgentOptions: contract.AgentOptions{Harness: "codex"}, Program: "/opt/bin/codex"}}
+	args, stdin, _ := agent.command(Request{System: "Rules.", Prompt: "Fix it.", AgentOptions: contract.AgentOptions{Model: "gpt-5"}})
 	if args[0] != "/opt/bin/codex" || !slices.Contains(args, "gpt-5") || stdin != "Rules.\n\n# The task\n\nFix it." {
 		t.Fatalf("args = %q, stdin = %q", args, stdin)
 	}
 }
 
 func TestEachHarnessBuildsItsCommand(t *testing.T) {
-	request := Request{System: "Rules.", Prompt: "Fix it.", Model: "m"}
+	request := Request{System: "Rules.", Prompt: "Fix it.", AgentOptions: contract.AgentOptions{Model: "m"}}
 	for _, test := range []struct {
 		harness string
 		args    []string
@@ -42,7 +42,7 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 		{"pi", []string{"pi", "--print", "--mode", "json", "--no-session", "--append-system-prompt", "Rules.", "--model", "m", "--", "Fix it."}, "", nil},
 		{"agy", []string{"agy", "--print", "Rules.\n\n# The task\n\nFix it.", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m"}, "", nil},
 	} {
-		args, stdin, env := Agent{Agent: contract.Agent{Harness: test.harness}}.command(request)
+		args, stdin, env := Agent{Agent: contract.Agent{AgentOptions: contract.AgentOptions{Harness: test.harness}}}.command(request)
 		if !slices.Equal(args, test.args) || stdin != test.stdin || !slices.Equal(env, test.env) {
 			t.Errorf("%s: args = %q, stdin = %q, env = %q", test.harness, args, stdin, env)
 		}
@@ -60,7 +60,7 @@ func TestEachHarnessBuildsItsCommand(t *testing.T) {
 		if name == "claude" {
 			with.Advisor = "opus"
 		}
-		if args, _, _ := (Agent{Agent: contract.Agent{Harness: name}}).command(with); !strings.HasSuffix(strings.Join(args, " "), want) {
+		if args, _, _ := (Agent{Agent: contract.Agent{AgentOptions: contract.AgentOptions{Harness: name}}}).command(with); !strings.HasSuffix(strings.Join(args, " "), want) {
 			t.Errorf("%s with an effort: args = %q, want them to end %q", name, args, want)
 		}
 	}
@@ -205,12 +205,12 @@ a warning line
 func TestRecordAgentListsEveryAgentInAStep(t *testing.T) {
 	path := filepath.Join(t.TempDir(), contract.UsageFile)
 	clock := steppingClock()
-	recordAgent(path, runnerv1.Agent{Name: "revise", Harness: "claude"}, clock)
+	recordAgent(path, runnerv1.Agent{Name: "revise", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}}, clock)
 	addUsage(path, Usage{Tokens: 10, Cost: 0.5})
-	recordAgent(path, runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, clock)
+	recordAgent(path, runnerv1.Agent{Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}}, clock)
 	addUsage(path, Usage{Tokens: 5})
 	usage := readUsage(path)
-	want := []runnerv1.Agent{{Name: "revise", Harness: "claude", StartedAt: clockStart}, {Name: "review", Harness: "agy", Model: "gemini-4-neon-high", StartedAt: clockStart.Add(time.Second)}}
+	want := []runnerv1.Agent{{Name: "revise", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}, StartedAt: clockStart}, {Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}, StartedAt: clockStart.Add(time.Second)}}
 	if !reflect.DeepEqual(usage.Agents, want) || usage.Tokens != 15 || usage.Cost != 0.5 {
 		t.Fatalf("usage = %+v", usage)
 	}
@@ -231,12 +231,12 @@ func TestInstalledListsTheHarnessesOnPath(t *testing.T) {
 func TestAStepShowsTheModelItsHarnessChoseAndAnUnknownCost(t *testing.T) {
 	path := filepath.Join(t.TempDir(), contract.UsageFile)
 	clock := steppingClock()
-	recordAgent(path, runnerv1.Agent{Name: "implement", Harness: "claude"}, clock)
+	recordAgent(path, runnerv1.Agent{Name: "implement", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}}, clock)
 	addUsage(path, Usage{Tokens: 10, Cost: 0.5, Model: "claude-opus-5-5"})
-	recordAgent(path, runnerv1.Agent{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, clock)
+	recordAgent(path, runnerv1.Agent{Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}}, clock)
 	addUsage(path, Usage{Tokens: 5, CostUnknown: true, Model: "gemini-4-neon"})
 	usage := readUsage(path)
-	want := []runnerv1.Agent{{Name: "implement", Harness: "claude", Model: "claude-opus-5-5", StartedAt: clockStart}, {Name: "review", Harness: "agy", Model: "gemini-4-neon-high", StartedAt: clockStart.Add(time.Second)}}
+	want := []runnerv1.Agent{{Name: "implement", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "claude-opus-5-5"}, StartedAt: clockStart}, {Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}, StartedAt: clockStart.Add(time.Second)}}
 	if !reflect.DeepEqual(usage.Agents, want) || usage.Tokens != 15 || usage.Cost != 0.5 || !usage.CostUnknown {
 		t.Fatalf("usage = %+v", usage)
 	}
@@ -249,7 +249,7 @@ func TestAgentSaysWhenTheRunnersEnvironmentWinsOverItsEffort(t *testing.T) {
 		want        bool
 	}{{"high", "low", true}, {"high", "high", false}, {"high", "", false}, {"", "low", false}} {
 		t.Setenv("CLAUDE_CODE_EFFORT_LEVEL", test.env)
-		result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "a", Harness: "claude", Effort: test.effort}}, "end_turn")
+		result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "a", AgentOptions: contract.AgentOptions{Harness: "claude", Effort: test.effort}}}, "end_turn")
 		if err != nil || strings.HasPrefix(result.stdout, line) != test.want {
 			t.Errorf("effort %q, variable %q: err = %v, stdout = %q", test.effort, test.env, err, result.stdout)
 		}

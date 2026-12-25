@@ -14,16 +14,16 @@ import (
 )
 
 type Automation struct {
-	Name              string `yaml:"-"`
-	Repo              string `yaml:"repo"`
-	BaseBranch        string `yaml:"base_branch"`
-	Pipeline          string `yaml:"pipeline"`
-	contract.Override `yaml:",inline"`
-	RunsOn            []string          `yaml:"runs_on"`
-	Vars              map[string]string `yaml:"vars"`
-	Prompt            string            `yaml:"-"`
-	Schedule          string            `yaml:"schedule"`
-	Timezone          string            `yaml:"timezone"`
+	Name                  string `yaml:"-"`
+	Repo                  string `yaml:"repo"`
+	BaseBranch            string `yaml:"base_branch"`
+	Pipeline              string `yaml:"pipeline"`
+	contract.AgentOptions `yaml:",inline"`
+	RunsOn                []string          `yaml:"runs_on"`
+	Vars                  map[string]string `yaml:"vars"`
+	Prompt                string            `yaml:"-"`
+	Schedule              string            `yaml:"schedule"`
+	Timezone              string            `yaml:"timezone"`
 	// Budget replaces the pipeline's budget unit by unit. DailyBudget caps all
 	// the automation's runs in a UTC day.
 	Budget      *runnerv1.Budget `yaml:"budget"`
@@ -47,8 +47,8 @@ func (a Automation) Check() (Automation, error) {
 	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
 		return Automation{}, err
 	}
-	a.Override = contract.TrimOverride(a.Override)
-	if err := contract.ValidateOverride(a.Override); err != nil {
+	a.AgentOptions = contract.TrimAgentOptions(a.AgentOptions)
+	if err := contract.ValidateAgentOptions(a.AgentOptions); err != nil {
 		return Automation{}, err
 	}
 	var err error
@@ -100,7 +100,7 @@ func (f *Factory) automationProblems(a Automation, repositories []string) []erro
 	if _, err := pipeline.ResolveVars(a.Vars); err != nil {
 		problems = append(problems, err)
 	}
-	if err := pipeline.CheckOverride(a.Override); err != nil {
+	if err := pipeline.CheckAgentOptions(a.AgentOptions); err != nil {
 		problems = append(problems, err)
 	}
 	return problems

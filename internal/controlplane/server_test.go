@@ -116,7 +116,7 @@ func TestServeStopsOnCancellation(t *testing.T) {
 
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "jidoka agent review"})
-	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
+	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	p.StartJob(t, planetest.NewJob("k"))
 	runner := p.NewRunner(t, "runner-1")

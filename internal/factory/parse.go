@@ -40,7 +40,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 		MergeGateRun string           `yaml:"merge_gate_run"`
 		Budget       *runnerv1.Budget `yaml:"budget"`
 
-		overrideYAML `yaml:",inline"`
+		contract.AgentOptions `yaml:",inline"`
 
 		Steps []struct {
 			Name        string           `yaml:"name"`
@@ -54,7 +54,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 			IdleTimeout string           `yaml:"idle_timeout"`
 			Budget      *runnerv1.Budget `yaml:"budget"`
 
-			overrideYAML `yaml:",inline"`
+			contract.AgentOptions `yaml:",inline"`
 		} `yaml:"steps"`
 	}
 	if err := strictyaml.Decode(name, []byte(body), &settings); err != nil {
@@ -68,7 +68,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 	if err != nil {
 		return rawPipeline{}, err
 	}
-	override, err := parseOverride(settings.overrideYAML)
+	options, err := checkedOptions(settings.AgentOptions)
 	if err != nil {
 		return rawPipeline{}, err
 	}
@@ -131,7 +131,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 		description:  strings.Join(strings.Fields(settings.Description), " "),
 		timeout:      timeout,
 		queueTimeout: queueTimeout,
-		override:     override,
+		options:      options,
 		runsOn:       runsOn,
 		hasRunsOn:    hasRunsOn,
 		isolation:    isolation,
@@ -156,7 +156,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 			return rawPipeline{}, fmt.Errorf("step %s is listed twice", step.Name)
 		}
 		names[step.Name] = true
-		override, err := parseOverride(step.overrideYAML)
+		options, err := checkedOptions(step.AgentOptions)
 		if err != nil {
 			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
 		}
@@ -189,8 +189,8 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 			if step.IdleTimeout != "" {
 				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set idle_timeout", step.Name)
 			}
-			if override != (contract.Override{}) {
-				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set harness, model, effort or advisor", step.Name)
+			if options != (contract.AgentOptions{}) {
+				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set %s", step.Name, contract.AgentOptionNames("or"))
 			}
 			gateTimeout, err := parseTimeout("step "+step.Name+": gate.timeout", step.Gate.timeout)
 			if err != nil {
@@ -213,8 +213,8 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 			if step.Timeout != "" || step.IdleTimeout != "" {
 				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set timeout or idle_timeout", step.Name)
 			}
-			if override != (contract.Override{}) {
-				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set harness, model, effort or advisor", step.Name)
+			if options != (contract.AgentOptions{}) {
+				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set %s", step.Name, contract.AgentOptionNames("or"))
 			}
 			if err := checkLinked(step.Trigger); err != nil {
 				return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
@@ -261,7 +261,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 			trigger:           trigger,
 			timeoutMillis:     stepTimeout.Milliseconds(),
 			idleTimeoutMillis: idleTimeout.Milliseconds(),
-			override:          override,
+			options:           options,
 			budget:            step.Budget,
 		})
 	}

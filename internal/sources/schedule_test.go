@@ -208,12 +208,12 @@ func TestStatusShowsNextDueAndLastJob(t *testing.T) {
 func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{
-		Name:     "adhoc-audit",
-		Repo:     "owner/app",
-		Pipeline: "default",
-		Override: contract.Override{Harness: "claude", Model: "opus"},
-		RunsOn:   []string{"gpu", "vpc"},
-		Prompt:   "Audit security.",
+		Name:         "adhoc-audit",
+		Repo:         "owner/app",
+		Pipeline:     "default",
+		AgentOptions: contract.AgentOptions{Harness: "claude", Model: "opus"},
+		RunsOn:       []string{"gpu", "vpc"},
+		Prompt:       "Audit security.",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 	job, created, err := c.schedule.RunNow(t.Context(), "adhoc-audit", "alice", jobs.ActsForUser("alice"), RunOverrides{
 		Repo:     new("owner/other"),
 		Pipeline: new("neon"),
-		Harness:  new("codex"),
+		Options:  contract.AgentOptionChanges{Harness: new("codex")},
 		Prompt:   new("Audit auth only."),
 	})
 	if err != nil || !created {
@@ -251,31 +251,31 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 
 func TestARunOverridesItsAutomationsEffortAndAdvisor(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	saved := contract.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
-	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{Name: "audit", Repo: "owner/other", Pipeline: "default", Override: saved, Prompt: "Audit."}); err != nil {
+	saved := contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{Name: "audit", Repo: "owner/other", Pipeline: "default", AgentOptions: saved, Prompt: "Audit."}); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
 		name      string
 		overrides RunOverrides
-		want      contract.Override
+		want      contract.AgentOptions
 	}{
 		{"nothing", RunOverrides{}, saved},
-		{"another effort", RunOverrides{Effort: new("low")}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
-		{"neither", RunOverrides{Effort: new(""), Advisor: new("")}, contract.Override{Harness: "claude", Model: "sonnet"}},
-		{"another harness", RunOverrides{Harness: new("codex")}, contract.Override{Harness: "codex"}},
-		{"the pipeline's harness", RunOverrides{Harness: new("")}, contract.Override{}},
+		{"another effort", RunOverrides{Options: contract.AgentOptionChanges{Effort: new("low")}}, contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
+		{"neither", RunOverrides{Options: contract.AgentOptionChanges{Effort: new(""), Advisor: new("")}}, contract.AgentOptions{Harness: "claude", Model: "sonnet"}},
+		{"another harness", RunOverrides{Options: contract.AgentOptionChanges{Harness: new("codex")}}, contract.AgentOptions{Harness: "codex"}},
+		{"the pipeline's harness", RunOverrides{Options: contract.AgentOptionChanges{Harness: new("")}}, contract.AgentOptions{}},
 	} {
 		job, created, err := c.schedule.RunNow(t.Context(), "audit", "alice", jobs.ActsForUser("alice"), test.overrides)
-		if err != nil || !created || job.Override != test.want {
-			t.Errorf("%s: override = %+v, created = %v, err = %v, want %+v", test.name, job.Override, created, err, test.want)
+		if err != nil || !created || job.AgentOptions != test.want {
+			t.Errorf("%s: override = %+v, created = %v, err = %v, want %+v", test.name, job.AgentOptions, created, err, test.want)
 		}
 		if _, err := c.store.Cancel(t.Context(), job.ID, "test"); err != nil {
 			t.Fatal(err)
 		}
 		c.now = c.now.Add(time.Second)
 	}
-	if _, _, err := c.schedule.RunNow(t.Context(), "audit", "alice", jobs.ActsForUser("alice"), RunOverrides{Effort: new("ultra")}); !errors.Is(err, ErrInvalidRequest) {
+	if _, _, err := c.schedule.RunNow(t.Context(), "audit", "alice", jobs.ActsForUser("alice"), RunOverrides{Options: contract.AgentOptionChanges{Effort: new("ultra")}}); !errors.Is(err, ErrInvalidRequest) {
 		t.Errorf("a level claude does not take: err = %v", err)
 	}
 }

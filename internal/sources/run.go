@@ -25,7 +25,7 @@ type RunRequest struct {
 	Vars       map[string]string `json:"vars"`
 	Prompt     string            `json:"prompt"`
 	Title      string            `json:"title,omitempty"`
-	contract.Override
+	contract.AgentOptions
 	RunsOn []string `json:"runs_on,omitempty"`
 	// The caller sets Origin, not the body.
 	Origin string `json:"-"`
@@ -43,8 +43,8 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	pipeline := strings.TrimSpace(request.Pipeline)
-	override := contract.TrimOverride(request.Override)
-	if err := contract.ValidateOverride(override); err != nil {
+	options := contract.TrimAgentOptions(request.AgentOptions)
+	if err := contract.ValidateAgentOptions(options); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
@@ -65,7 +65,7 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 		vars:       request.Vars,
 		prompt:     request.Prompt,
 		title:      strings.TrimSpace(request.Title),
-		override:   override,
+		options:    options,
 		runsOn:     runsOn,
 		by:         by,
 		actsFor:    request.ActsFor,
@@ -105,7 +105,7 @@ func (i *Intake) Trigger(ctx context.Context, trigger jobstore.Trigger) (jobstor
 type start struct {
 	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, by string
 	parentJobID, mergeSHA                                                    string
-	override                                                                 contract.Override
+	options                                                                  contract.AgentOptions
 	vars                                                                     map[string]string
 	runsOn                                                                   []string
 	actsFor                                                                  jobs.ActsFor
@@ -135,7 +135,7 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		if !ok {
 			return jobstore.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
 		}
-		if err := pipeline.CheckOverride(job.override); err != nil {
+		if err := pipeline.CheckAgentOptions(job.options); err != nil {
 			return jobstore.Job{}, false, invalid("%v", err)
 		}
 	}
@@ -172,26 +172,26 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		jobTitle = title(prompt)
 	}
 	return i.Orchestrator.Start(ctx, jobstore.NewJob{
-		Source:      job.source,
-		Origin:      job.origin,
-		SourceURL:   job.link,
-		Repo:        repository,
-		BaseBranch:  job.baseBranch,
-		Title:       jobTitle,
-		Body:        prompt,
-		Agent:       job.pipeline,
-		Override:    job.override,
-		RunsOn:      job.runsOn,
-		Vars:        resolvedVars,
-		ParentJobID: job.parentJobID,
-		MergeSHA:    job.mergeSHA,
-		CreatedBy:   job.by,
-		ActsFor:     job.actsFor,
-		SourceKey:   job.key,
-		Later:       job.later,
-		ForkOf:      job.forkOf,
-		BaseSHA:     job.baseSHA,
-		Budget:      job.budget,
+		Source:       job.source,
+		Origin:       job.origin,
+		SourceURL:    job.link,
+		Repo:         repository,
+		BaseBranch:   job.baseBranch,
+		Title:        jobTitle,
+		Body:         prompt,
+		Agent:        job.pipeline,
+		AgentOptions: job.options,
+		RunsOn:       job.runsOn,
+		Vars:         resolvedVars,
+		ParentJobID:  job.parentJobID,
+		MergeSHA:     job.mergeSHA,
+		CreatedBy:    job.by,
+		ActsFor:      job.actsFor,
+		SourceKey:    job.key,
+		Later:        job.later,
+		ForkOf:       job.forkOf,
+		BaseSHA:      job.baseSHA,
+		Budget:       job.budget,
 	})
 }
 

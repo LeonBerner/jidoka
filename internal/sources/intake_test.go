@@ -218,7 +218,7 @@ func TestAssignAppliesPipelineTitleInputsHarnessModelAndRunsOn(t *testing.T) {
 	request := AssignRequest{
 		Key: "r1", Repo: "owner/repo", IssueNumber: 5, BaseBranch: "release/1", Pipeline: "deploy",
 		Title: "  Fix login  ", Inputs: map[string]string{"environment": "staging"},
-		Override: contract.Override{Harness: " codex ", Model: " gpt-5-codex "}, RunsOn: []string{" GPU ", "linux", "gpu"},
+		AgentOptions: contract.AgentOptions{Harness: " codex ", Model: " gpt-5-codex "}, RunsOn: []string{" GPU ", "linux", "gpu"},
 	}
 	job, created, err := intake.Assign(t.Context(), request, "alice")
 	if err != nil || !created {

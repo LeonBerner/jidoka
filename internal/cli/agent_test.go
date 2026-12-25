@@ -362,9 +362,9 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 			"scripts/publish.sh": "#!/bin/sh\nset -e\njidoka push\njidoka agent publish\n",
 		},
 		Steps: []runnerv1.Step{
-			{Name: "review", Run: "review.sh", Harness: "agy", Model: "gemini-4-neon-high"},
-			{Name: "revise", Run: "revise.sh", Harness: "agy", Model: "gemini-4-neon-high"},
-			{Name: "publish", Run: "publish.sh", Harness: "claude", Model: "opus"},
+			{Name: "review", Run: "review.sh", AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
+			{Name: "revise", Run: "revise.sh", AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
+			{Name: "publish", Run: "publish.sh", AgentOptions: runnerv1.AgentOptions{Harness: "claude", Model: "opus"}},
 		},
 		TimeoutMillis: time.Minute.Milliseconds(),
 		GitName:       "jidoka-bot",
@@ -388,12 +388,12 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		t.Fatalf("result = %+v", result)
 	}
 
-	wantReview := []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
+	wantReview := []runnerv1.Agent{{Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}
 	wantRevise := []runnerv1.Agent{
-		{Name: "revise", Harness: "agy", Model: "gemini-4-neon-high"},
-		{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"},
+		{Name: "revise", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
+		{Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
 	}
-	wantPublish := []runnerv1.Agent{{Name: "publish", Harness: "claude", Model: "opus"}}
+	wantPublish := []runnerv1.Agent{{Name: "publish", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}}}
 	if !reflect.DeepEqual(named(t, result.Stages[0].Agents), wantReview) {
 		t.Fatalf("review stage agents = %+v, want %+v", result.Stages[0].Agents, wantReview)
 	}
@@ -466,7 +466,7 @@ func named(t *testing.T, agents []runnerv1.Agent) []runnerv1.Agent {
 		if agent.StartedAt.IsZero() || agent.EndedAt.Before(agent.StartedAt) {
 			t.Errorf("agent %s ran from %v to %v", agent.Name, agent.StartedAt, agent.EndedAt)
 		}
-		names[i] = runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model}
+		names[i] = runnerv1.Agent{Name: agent.Name, ReportedOptions: runnerv1.ReportedOptions{Harness: agent.Harness, Model: agent.Model}}
 	}
 	return names
 }

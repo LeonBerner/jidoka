@@ -183,7 +183,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
 			setQueueTimeout(e, 30*time.Minute)
-			factoryOf(e).Agents = map[string]contract.Agent{"implement": {Name: "implement", Harness: "codex"}}
+			factoryOf(e).Agents = map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex"}}}
 			now := start
 			clockAt(e, &now)
 			jobID := test.queue(t, e)

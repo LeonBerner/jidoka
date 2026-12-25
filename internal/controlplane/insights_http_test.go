@@ -123,7 +123,7 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 		return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY).Job.Id
 	}
 	ran := func(name, agent, harness, model string, seconds, tokens int64) runnerv1.StageResult {
-		return runnerv1.StageResult{Name: name, State: string(runs.Succeeded), DurationMillis: seconds * 1000, Tokens: &tokens, Agents: []runnerv1.Agent{{Name: agent, Harness: harness, Model: model}}}
+		return runnerv1.StageResult{Name: name, State: string(runs.Succeeded), DurationMillis: seconds * 1000, Tokens: &tokens, Agents: []runnerv1.Agent{{Name: agent, ReportedOptions: runnerv1.ReportedOptions{Harness: harness, Model: model}}}}
 	}
 	costs := func(stage runnerv1.StageResult, cost float64) runnerv1.StageResult {
 		stage.Cost = &cost

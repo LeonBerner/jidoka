@@ -110,6 +110,10 @@ _Avoid_: preset, workflow, playbook
 A file that picks a harness, a model and a prompt for the steps that name it.
 _Avoid_: bot, assistant
 
+**Agent options**:
+What a person can choose about how an agent runs: its harness, model, effort and advisor.
+_Avoid_: agent settings
+
 **Effort**:
 How hard an agent's model thinks, as one of the levels that its harness takes.
 _Avoid_: reasoning effort, thinking level

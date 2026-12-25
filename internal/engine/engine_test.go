@@ -679,8 +679,8 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
 		Agents: map[string]contract.Agent{
-			"implement": {Name: "implement", Harness: "claude"},
-			"review":    {Name: "review", Harness: "agy"},
+			"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}},
+			"review":    {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy"}},
 		},
 	})
 	newJob(t, e, jobstore.NewJob{Source: "web"})
@@ -703,15 +703,15 @@ func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 	e := newEngine(t)
 	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
-		Agents:    map[string]contract.Agent{"implement": {Name: "implement", Harness: "claude", Model: "sonnet"}},
+		Agents:    map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "sonnet"}}},
 	})
 	newJob(t, e, jobstore.NewJob{
-		Source:    "schedule:audit",
-		Origin:    jobstore.OriginSchedule,
-		Title:     "audit",
-		Body:      "Audit the repo.",
-		Override:  contract.Override{Harness: "codex", Model: "gpt-5-codex"},
-		SourceKey: "schedule:audit:manual:1",
+		Source:       "schedule:audit",
+		Origin:       jobstore.OriginSchedule,
+		Title:        "audit",
+		Body:         "Audit the repo.",
+		AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5-codex"},
+		SourceKey:    "schedule:audit:manual:1",
 	})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "claude-only", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true}); err != nil || request != nil {

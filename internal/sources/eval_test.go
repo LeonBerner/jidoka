@@ -46,7 +46,7 @@ func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) job
 	t.Helper()
 	job, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "api", Repo: "owner/repo", BaseBranch: "develop", Title: "Fix it", Body: "Fix the bug in parse.go", Agent: pipeline,
-		Override: contract.Override{Harness: "codex", Model: "gpt-5"}, Vars: map[string]string{"area": "parser"}, MergeSHA: mergeSHA, CreatedBy: "alice", SourceKey: key,
+		AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5"}, Vars: map[string]string{"area": "parser"}, MergeSHA: mergeSHA, CreatedBy: "alice", SourceKey: key,
 	})
 	if err != nil {
 		t.Fatal(err)

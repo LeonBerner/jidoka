@@ -32,7 +32,7 @@ func runFacts() RunFacts {
 			{Name: "checkout", Kind: "shell", State: "skipped"},
 			{Name: "implement", Kind: "agent", State: "failed", Outcome: secretOutput, Error: secretError,
 				StartedAt: t0.Add(time.Minute), DurationMillis: 5 * 60_000, Agents: []runnerv1.Agent{{
-					Name: "coder", Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus",
+					Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"},
 					StartedAt: t0.Add(2 * time.Minute), EndedAt: t0.Add(5 * time.Minute),
 					InputTokens: ptr(int64(1200)), OutputTokens: ptr(int64(300)),
 					Tools: []runnerv1.ToolCall{
@@ -188,7 +188,7 @@ func TestAgentAttributesFollowTheGenAIConventions(t *testing.T) {
 func TestProvidersFollowTheHarness(t *testing.T) {
 	for harness, want := range map[string]string{"claude": "anthropic", "codex": "openai", "agy": "gcp.gemini", "pi": "", "other": ""} {
 		facts := RunFacts{ID: "r", Stages: []runnerv1.StageResult{{
-			Name: "s", State: "succeeded", StartedAt: t0, Agents: []runnerv1.Agent{{Name: "a", Harness: harness}},
+			Name: "s", State: "succeeded", StartedAt: t0, Agents: []runnerv1.Agent{{Name: "a", ReportedOptions: runnerv1.ReportedOptions{Harness: harness}}},
 		}}}
 		got, has := attrs(byName(t, RunSpans(trace, facts))["invoke_agent a"])["gen_ai.provider.name"]
 		if has != (want != "") || want != "" && got != want {
@@ -199,7 +199,7 @@ func TestProvidersFollowTheHarness(t *testing.T) {
 
 func TestAnAgentWithNoModelOrTokensSetsNone(t *testing.T) {
 	facts := RunFacts{ID: "r", Stages: []runnerv1.StageResult{{
-		Name: "s", State: "succeeded", StartedAt: t0, Agents: []runnerv1.Agent{{Name: "a", Harness: "pi"}},
+		Name: "s", State: "succeeded", StartedAt: t0, Agents: []runnerv1.Agent{{Name: "a", ReportedOptions: runnerv1.ReportedOptions{Harness: "pi"}}},
 	}}}
 	got := attrs(byName(t, RunSpans(trace, facts))["invoke_agent a"])
 	for _, key := range []string{"gen_ai.request.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens"} {
@@ -275,7 +275,7 @@ func TestAtMostMaxToolCallsGetASpan(t *testing.T) {
 		tools[i] = runnerv1.ToolCall{Name: "Read", StartedAt: t0}
 	}
 	facts := RunFacts{ID: "r", Stages: []runnerv1.StageResult{{
-		Name: "s", State: "succeeded", StartedAt: t0, Agents: []runnerv1.Agent{{Name: "a", Harness: "claude", Tools: tools}},
+		Name: "s", State: "succeeded", StartedAt: t0, Agents: []runnerv1.Agent{{Name: "a", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}, Tools: tools}},
 	}}}
 	spans := RunSpans(trace, facts)
 	ids := map[SpanID]bool{}
@@ -309,7 +309,7 @@ func TestNamesTheRunnerReportsAreClipped(t *testing.T) {
 	long := strings.Repeat("é", 200) + "ghp_secret"
 	facts := RunFacts{ID: "r", Stages: []runnerv1.StageResult{{
 		Name: long, Kind: long, State: "succeeded", StartedAt: t0,
-		Agents: []runnerv1.Agent{{Name: long, Harness: long, Model: long, Tools: []runnerv1.ToolCall{{Name: long, StartedAt: t0}}}},
+		Agents: []runnerv1.Agent{{Name: long, ReportedOptions: runnerv1.ReportedOptions{Harness: long, Model: long}, Tools: []runnerv1.ToolCall{{Name: long, StartedAt: t0}}}},
 	}}}
 	for _, span := range RunSpans(trace, facts) {
 		fields := []string{span.Name}
@@ -333,7 +333,7 @@ func TestNamesTheRunnerReportsAreClipped(t *testing.T) {
 func TestTwoAgentsOfOneStepHaveTheirOwnSpans(t *testing.T) {
 	facts := RunFacts{ID: "r", Stages: []runnerv1.StageResult{{
 		Name: "s", State: "succeeded", StartedAt: t0,
-		Agents: []runnerv1.Agent{{Name: "plan", Harness: "claude"}, {Name: "build", Harness: "codex"}},
+		Agents: []runnerv1.Agent{{Name: "plan", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}}, {Name: "build", ReportedOptions: runnerv1.ReportedOptions{Harness: "codex"}}},
 	}}}
 	spans := byName(t, RunSpans(trace, facts))
 	if spans["invoke_agent plan"].ID == spans["invoke_agent build"].ID {
@@ -351,7 +351,7 @@ func TestTheSameFactsGiveTheSameSpans(t *testing.T) {
 func TestAtMostMaxStagesAndMaxAgentsGetSpans(t *testing.T) {
 	agents := make([]runnerv1.Agent, maxAgentsPerStage+5)
 	for i := range agents {
-		agents[i] = runnerv1.Agent{Name: "a", Harness: "claude"}
+		agents[i] = runnerv1.Agent{Name: "a", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}}
 	}
 	stages := make([]runnerv1.StageResult, maxStages+5)
 	for i := range stages {
@@ -373,7 +373,7 @@ func TestAToolNameThatIsNotANameIsReportedAsOther(t *testing.T) {
 	for name, want := range names {
 		facts := RunFacts{ID: "r", Stages: []runnerv1.StageResult{{
 			Name: "s", State: "succeeded", StartedAt: t0,
-			Agents: []runnerv1.Agent{{Name: "a", Harness: "claude", Tools: []runnerv1.ToolCall{{Name: name, StartedAt: t0}}}},
+			Agents: []runnerv1.Agent{{Name: "a", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}, Tools: []runnerv1.ToolCall{{Name: name, StartedAt: t0}}}},
 		}}}
 		spans := RunSpans(trace, facts)
 		tool := spans[len(spans)-1]
@@ -388,7 +388,7 @@ func TestSpansStayInsideTheRun(t *testing.T) {
 	facts := RunFacts{ID: "r", Started: start, Ended: end, Stages: []runnerv1.StageResult{{
 		Name: "s", State: "succeeded", StartedAt: start.Add(-48 * time.Hour), DurationMillis: 1 << 50,
 		Agents: []runnerv1.Agent{{
-			Name: "a", Harness: "claude", StartedAt: time.Date(1, 1, 1, 0, 0, 1, 0, time.UTC), EndedAt: time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC),
+			Name: "a", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}, StartedAt: time.Date(1, 1, 1, 0, 0, 1, 0, time.UTC), EndedAt: time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC),
 			Tools: []runnerv1.ToolCall{{Name: "Bash", StartedAt: start.Add(-time.Hour), EndedAt: end.Add(time.Hour)}, {Name: "Edit"}},
 		}},
 	}}}

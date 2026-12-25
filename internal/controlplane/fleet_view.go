@@ -44,7 +44,7 @@ func (a runnerAPI) fleetView(ctx context.Context) (fleetView, error) {
 			hidden[job.Runner]++
 			continue
 		}
-		job.Agents = a.currentAgents(job.Pipeline, job.Step, job.Override)
+		job.Agents = a.currentAgents(job.Pipeline, job.Step, job.AgentOptions)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
 	}
 	queue, err := a.store.QueueStats(ctx)
@@ -82,7 +82,7 @@ func blocked(lacking []fleet.Needs) []jobstore.HarnessWait {
 	return waits
 }
 
-func (a runnerAPI) currentAgents(pipelineName, step string, override contract.Override) []runnerv1.Agent {
+func (a runnerAPI) currentAgents(pipelineName, step string, options contract.AgentOptions) []runnerv1.Agent {
 	loaded := a.current.Settings().Factory
 	if loaded == nil {
 		return nil
@@ -91,7 +91,7 @@ func (a runnerAPI) currentAgents(pipelineName, step string, override contract.Ov
 	if !ok {
 		return nil
 	}
-	pipeline = pipeline.WithOverride(override)
+	pipeline = pipeline.WithAgentOptions(options)
 	for _, candidate := range pipeline.Steps {
 		if candidate.Name == step {
 			return loaded.StepAgents(pipeline.EffectiveStep(candidate))

@@ -31,7 +31,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			"  - each skill in skills/ and in the home repository, with its description and the path of its SKILL.md\n" +
 			"  - the agent file's prompt\n" +
 			"The factory's skill wins over the home's skill of the same name. The command leaves out a broken skill in the home, with a warning.\n\n" +
-			"JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR, when set, override the harness, model, effort and advisor from the agent file. " +
+			contract.AgentOptionVariables("and") + ", when set, override the " + contract.AgentOptionNames("and") + " from the agent file. " +
 			"A Claude Code agent runs through claude-agent-acp, its Agent Client Protocol adapter, when that is on PATH and the agent file sets no command.\n\n" +
 			"Progress prints as readable lines. The command records the tokens and cost that the agent reports. " +
 			"When the harness reports no cost, JIDOKA_PRICES prices the tokens. " +
@@ -98,12 +98,9 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md: %w", name, err)
 	}
-	settings, err = settings.Override(contract.TrimOverride(contract.Override{
-		Harness: os.Getenv(contract.HarnessEnv), Model: os.Getenv(contract.ModelEnv),
-		Effort: os.Getenv(contract.EffortEnv), Advisor: os.Getenv(contract.AdvisorEnv),
-	}))
+	settings, err = settings.WithOptions(contract.AgentOptionsFrom(os.Getenv))
 	if err != nil {
-		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md with JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR applied: %w", name, err)
+		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md with %s applied: %w", name, contract.AgentOptionVariables("and"), err)
 	}
 	agent.Agent = settings
 	if agent.Prices, err = contract.ParsePrices(os.Getenv(contract.PricesEnv)); err != nil {

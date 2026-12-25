@@ -29,11 +29,11 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 	intake.load(map[string]factory.Pipeline{"default": {Name: "default"}})
 
 	job, created, err := intake.Run(t.Context(), RunRequest{
-		Key:      "k-override",
-		Pipeline: "default",
-		Vars:     map[string]string{"repo": "owner/repo"},
-		Prompt:   "Use codex for this task",
-		Override: contract.Override{Harness: "  codex ", Model: "  gpt-5-codex  "},
+		Key:          "k-override",
+		Pipeline:     "default",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Use codex for this task",
+		AgentOptions: contract.AgentOptions{Harness: "  codex ", Model: "  gpt-5-codex  "},
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
@@ -56,11 +56,11 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 	}
 
 	modelOnly, created, err := intake.Run(t.Context(), RunRequest{
-		Key:      "k-model-only",
-		Pipeline: "default",
-		Vars:     map[string]string{"repo": "owner/repo"},
-		Prompt:   "Override model only",
-		Override: contract.Override{Model: " opus "},
+		Key:          "k-model-only",
+		Pipeline:     "default",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Override model only",
+		AgentOptions: contract.AgentOptions{Model: " opus "},
 	}, "alice")
 	if err != nil || !created || modelOnly.Harness != "" || modelOnly.Model != "opus" {
 		t.Fatalf("modelOnly = %+v, created = %v, err = %v", modelOnly, created, err)
@@ -68,11 +68,11 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 
 	for _, model := range []string{"--config=/tmp/x", "-p", "opus extra", "a;b"} {
 		_, _, err = intake.Run(t.Context(), RunRequest{
-			Key:      "k-bad-model",
-			Pipeline: "default",
-			Vars:     map[string]string{"repo": "owner/repo"},
-			Prompt:   "Try a bad model",
-			Override: contract.Override{Model: model},
+			Key:          "k-bad-model",
+			Pipeline:     "default",
+			Vars:         map[string]string{"repo": "owner/repo"},
+			Prompt:       "Try a bad model",
+			AgentOptions: contract.AgentOptions{Model: model},
 		}, "alice")
 		if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "model") {
 			t.Fatalf("model %q: err = %v, want ErrInvalidRequest", model, err)
@@ -80,22 +80,22 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 	}
 	for index, model := range []string{"claude-opus-4.5", "openai/gpt-5:latest", "gemini_4_neon"} {
 		if _, _, err = intake.Run(t.Context(), RunRequest{
-			Key:      "k-good-model-" + model,
-			Pipeline: "default",
-			Vars:     map[string]string{"repo": "owner/repo"},
-			Prompt:   "Try a good model " + string(rune('a'+index)),
-			Override: contract.Override{Model: model},
+			Key:          "k-good-model-" + model,
+			Pipeline:     "default",
+			Vars:         map[string]string{"repo": "owner/repo"},
+			Prompt:       "Try a good model " + string(rune('a'+index)),
+			AgentOptions: contract.AgentOptions{Model: model},
 		}, "alice"); err != nil {
 			t.Fatalf("model %q: err = %v", model, err)
 		}
 	}
 
 	_, _, err = intake.Run(t.Context(), RunRequest{
-		Key:      "k-bad-harness",
-		Pipeline: "default",
-		Vars:     map[string]string{"repo": "owner/repo"},
-		Prompt:   "Try unknown harness",
-		Override: contract.Override{Harness: "cursor"},
+		Key:          "k-bad-harness",
+		Pipeline:     "default",
+		Vars:         map[string]string{"repo": "owner/repo"},
+		Prompt:       "Try unknown harness",
+		AgentOptions: contract.AgentOptions{Harness: "cursor"},
 	}, "alice")
 	if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "harness must be one of") {
 		t.Fatalf("invalid harness err = %v, want ErrInvalidRequest", err)

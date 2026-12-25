@@ -109,7 +109,7 @@ func TestARunThatFailsAStepAndIsRetriedIsCountedOnceForEachReport(t *testing.T) 
 	failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1", Stages: []runnerv1.StageResult{
 		{Name: "checkout", State: string(runs.Succeeded), StartedAt: started, DurationMillis: 2000},
 		{Name: "work", State: string(runs.Failed), StartedAt: started.Add(2 * time.Second), DurationMillis: 5000, Agents: []runnerv1.Agent{
-			{Name: "coder", Harness: "claude", Model: "opus", InputTokens: &input, OutputTokens: &output},
+			{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}, InputTokens: &input, OutputTokens: &output},
 		}},
 	}}
 	first := assignRun(t, e)

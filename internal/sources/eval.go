@@ -94,7 +94,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		if err := i.runsWhereItMay(original.Agent, tried); err != nil {
 			return nil, fmt.Errorf("%w: job %s: %w", ErrInvalidEval, id, err)
 		}
-		if err := tried.CheckOverride(original.Override); err != nil {
+		if err := tried.CheckAgentOptions(original.AgentOptions); err != nil {
 			return nil, fmt.Errorf("%w: job %s: %w", ErrInvalidEval, id, err)
 		}
 		base := changes[id].FirstBaseSHA
@@ -104,23 +104,23 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		body := i.Store.Request(ctx, original)
 		for trial := 1; trial <= trials; trial++ {
 			replays = append(replays, jobstore.NewJob{
-				Source:     jobstore.OriginEval,
-				Repo:       original.Repo,
-				BaseBranch: original.BaseBranch,
-				Title:      original.Title,
-				Body:       body,
-				Agent:      original.Agent,
-				Override:   original.Override,
-				RunsOn:     original.RunsOn,
-				Vars:       original.Vars,
-				MergeSHA:   original.MergeSHA,
-				CreatedBy:  request.By,
-				ActsFor:    request.ActsFor,
-				SourceKey:  fmt.Sprintf("eval:%s:%s:%d", request.Hash, original.ID, trial),
-				Snapshot:   request.Snapshot,
-				BaseSHA:    base,
-				ReplayOf:   original.ID,
-				Trial:      trial,
+				Source:       jobstore.OriginEval,
+				Repo:         original.Repo,
+				BaseBranch:   original.BaseBranch,
+				Title:        original.Title,
+				Body:         body,
+				Agent:        original.Agent,
+				AgentOptions: original.AgentOptions,
+				RunsOn:       original.RunsOn,
+				Vars:         original.Vars,
+				MergeSHA:     original.MergeSHA,
+				CreatedBy:    request.By,
+				ActsFor:      request.ActsFor,
+				SourceKey:    fmt.Sprintf("eval:%s:%s:%d", request.Hash, original.ID, trial),
+				Snapshot:     request.Snapshot,
+				BaseSHA:      base,
+				ReplayOf:     original.ID,
+				Trial:        trial,
 			})
 		}
 	}

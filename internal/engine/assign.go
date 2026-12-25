@@ -103,7 +103,7 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 		message := missingPipelineMessage(claim.Job.Agent)
 		return nil, e.refuse(ctx, claim.Run.ID, message)
 	}
-	part, ok := runPart(pipeline.WithOverride(claim.Job.Override), claim.Run)
+	part, ok := runPart(pipeline.WithAgentOptions(claim.Job.AgentOptions), claim.Run)
 	if !ok {
 		message := fmt.Sprintf("Pipeline %q no longer has a merge gate run, so nothing judges the pull request.", claim.Job.Agent)
 		return nil, e.refuse(ctx, claim.Run.ID, message)

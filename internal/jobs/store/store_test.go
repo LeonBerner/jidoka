@@ -278,28 +278,28 @@ func TestJobOverrideRunsOnAndVarsRoundTrip(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	override := contract.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
+	override := contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
 	job, createdJob, err := store.CreateJob(ctx, NewJob{
-		Source:    "schedule:audit-deps",
-		Origin:    OriginSchedule,
-		Repo:      "owner/api",
-		Title:     "audit-deps",
-		Body:      "Audit dependencies.",
-		Agent:     "neon",
-		Override:  override,
-		RunsOn:    []string{"GPU", "linux", "gpu"},
-		Vars:      map[string]string{"environment": "staging", "notes": ""},
-		CreatedBy: "alice",
-		SourceKey: "schedule:audit-deps:manual:1",
+		Source:       "schedule:audit-deps",
+		Origin:       OriginSchedule,
+		Repo:         "owner/api",
+		Title:        "audit-deps",
+		Body:         "Audit dependencies.",
+		Agent:        "neon",
+		AgentOptions: override,
+		RunsOn:       []string{"GPU", "linux", "gpu"},
+		Vars:         map[string]string{"environment": "staging", "notes": ""},
+		CreatedBy:    "alice",
+		SourceKey:    "schedule:audit-deps:manual:1",
 	})
 	if err != nil || !createdJob {
 		t.Fatalf("create job = %+v, %v, %v", job, createdJob, err)
 	}
-	if job.Override != override || len(job.RunsOn) != 2 || job.RunsOn[0] != "gpu" || job.RunsOn[1] != "linux" || !maps.Equal(job.Vars, map[string]string{"environment": "staging", "notes": ""}) {
-		t.Fatalf("job overrides = %+v runs_on:%v vars:%v", job.Override, job.RunsOn, job.Vars)
+	if job.AgentOptions != override || len(job.RunsOn) != 2 || job.RunsOn[0] != "gpu" || job.RunsOn[1] != "linux" || !maps.Equal(job.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+		t.Fatalf("job overrides = %+v runs_on:%v vars:%v", job.AgentOptions, job.RunsOn, job.Vars)
 	}
 	reloaded, err := store.Job(ctx, job.ID)
-	if err != nil || reloaded.Override != override || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
+	if err != nil || reloaded.AgentOptions != override || len(reloaded.RunsOn) != 2 || reloaded.RunsOn[0] != "gpu" || reloaded.RunsOn[1] != "linux" || !maps.Equal(reloaded.Vars, map[string]string{"environment": "staging", "notes": ""}) {
 		t.Fatalf("reloaded job = %+v, %v", reloaded, err)
 	}
 }

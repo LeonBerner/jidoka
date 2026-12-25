@@ -147,7 +147,7 @@ func agentsOf(history []jobstore.Run) []runnerv1.Agent {
 		for _, stage := range run.Stages {
 			for _, agent := range stage.Agents {
 				same := func(other runnerv1.Agent) bool {
-					return other.Name == agent.Name && other.Harness == agent.Harness && other.Model == agent.Model && other.Effort == agent.Effort && other.Advisor == agent.Advisor
+					return other.Name == agent.Name && other.ReportedOptions == agent.ReportedOptions
 				}
 				if !slices.ContainsFunc(agents, same) {
 					agents = append(agents, agent)

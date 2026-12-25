@@ -43,12 +43,8 @@ type Step struct {
 	Trigger           *Trigger `json:"trigger,omitempty"`
 	TimeoutMillis     int64    `json:"timeout_millis,omitempty"`
 	IdleTimeoutMillis int64    `json:"idle_timeout_millis,omitempty"`
-	Harness           string   `json:"harness,omitempty"`
-	Model             string   `json:"model,omitempty"`
-	// Effort is how hard the step's agents think, and Advisor the model they
-	// may consult.
-	Effort  string `json:"effort,omitempty"`
-	Advisor string `json:"advisor,omitempty"`
+	// The options replace those of the agents that the step runs.
+	AgentOptions
 	// Budget caps what the step may spend in one run. Nil sets no cap of its
 	// own, and the run's budget still holds.
 	Budget *Budget `json:"budget,omitempty"`

@@ -10,7 +10,7 @@ import (
 
 func TestEndedListsTheRunsThatEndedInTheWindowWithWhatTheyUsed(t *testing.T) {
 	f := open(t)
-	coder := []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "opus"}}
+	coder := []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}}}
 	tokens, cost, stageTokens, stageCost := int64(100), 1.5, int64(40), 0.25
 
 	earlier := f.running("job-1", "runner-1")

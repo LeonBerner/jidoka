@@ -142,7 +142,7 @@ func TestUsageFileHoldsEachAgentOfAStep(t *testing.T) {
 		return []string{"sh", "-c", "printf '%s\\n' '" + strings.Join(lines, "' '") + "'"}
 	}
 	agent := func(name string, command []string) {
-		recordAgent(path, runnerv1.Agent{Name: name, Harness: "claude"}, clock)
+		recordAgent(path, runnerv1.Agent{Name: name, ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}}, clock)
 		if code, err := run(t.Context(), format, command, nil, strings.NewReader(""), io.Discard, io.Discard, path, nil, nil, clock); err != nil || code != 0 {
 			t.Fatalf("code = %d, err = %v", code, err)
 		}
@@ -164,12 +164,12 @@ func TestUsageFileHoldsEachAgentOfAStep(t *testing.T) {
 	}
 	want := []runnerv1.Agent{
 		{
-			Name: "implement", Harness: "claude",
+			Name: "implement", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"},
 			StartedAt: at(0), EndedAt: at(3),
 			InputTokens: tokens(100), OutputTokens: tokens(4), CachedInputTokens: tokens(90),
 			Tools: []runnerv1.ToolCall{{Name: "Bash", StartedAt: at(1), EndedAt: at(2)}},
 		},
-		{Name: "review", Harness: "claude", StartedAt: at(4), EndedAt: at(5)},
+		{Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}, StartedAt: at(4), EndedAt: at(5)},
 	}
 	if !reflect.DeepEqual(usage.Agents, want) || usage.Tokens != 104 {
 		t.Fatalf("agents = %+v\nwant     %+v\ntokens = %d", usage.Agents, want, usage.Tokens)

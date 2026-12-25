@@ -28,10 +28,7 @@ type RunOverrides struct {
 	Repo       *string
 	BaseBranch *string
 	Pipeline   *string
-	Harness    *string
-	Model      *string
-	Effort     *string
-	Advisor    *string
+	Options    contract.AgentOptionChanges
 	RunsOn     *[]string
 	Vars       *map[string]string
 }
@@ -43,13 +40,7 @@ func (o RunOverrides) of(a factory.Automation) factory.Automation {
 	if pipeline := trimmed(o.Pipeline); pipeline != nil && *pipeline != a.Pipeline {
 		a.Pipeline, a.Vars = *pipeline, nil
 	}
-	if name := trimmed(o.Harness); name != nil && *name != a.Harness {
-		// The rest named the last harness's model, effort and advisor.
-		a.Override = contract.Override{Harness: *name}
-	}
-	replace(&a.Model, o.Model)
-	replace(&a.Effort, o.Effort)
-	replace(&a.Advisor, o.Advisor)
+	a.AgentOptions = o.Options.Apply(a.AgentOptions)
 	replace(&a.RunsOn, o.RunsOn)
 	replace(&a.Vars, o.Vars)
 	return a
@@ -230,20 +221,20 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	return s.Intake.Orchestrator.Start(ctx, jobstore.NewJob{
-		Source:     source(automation),
-		Origin:     jobstore.OriginSchedule,
-		Repo:       automation.Repo,
-		BaseBranch: automation.BaseBranch,
-		Title:      automation.Name,
-		Body:       automation.Prompt,
-		Agent:      automation.Pipeline,
-		Override:   automation.Override,
-		RunsOn:     automation.RunsOn,
-		Vars:       vars,
-		CreatedBy:  by,
-		ActsFor:    actsFor,
-		SourceKey:  "schedule:" + automation.Name + ":" + occurrence,
-		Budget:     automation.Budget,
+		Source:       source(automation),
+		Origin:       jobstore.OriginSchedule,
+		Repo:         automation.Repo,
+		BaseBranch:   automation.BaseBranch,
+		Title:        automation.Name,
+		Body:         automation.Prompt,
+		Agent:        automation.Pipeline,
+		AgentOptions: automation.AgentOptions,
+		RunsOn:       automation.RunsOn,
+		Vars:         vars,
+		CreatedBy:    by,
+		ActsFor:      actsFor,
+		SourceKey:    "schedule:" + automation.Name + ":" + occurrence,
+		Budget:       automation.Budget,
 	})
 }
 

@@ -787,25 +787,20 @@ func maskResult(result *RunResult, secrets []string) {
 }
 
 func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
-	own := []struct{ name, value string }{
-		{contract.HarnessEnv, step.Harness},
-		{contract.ModelEnv, step.Model},
-		{contract.EffortEnv, step.Effort},
-		{contract.AdvisorEnv, step.Advisor},
-		{"TRACEPARENT", step.TraceParent},
+	own := append(contract.AgentOptionEnvironment(step.AgentOptions),
+		contract.Variable{Name: "TRACEPARENT", Value: step.TraceParent},
 		// Set by runStep, never inherited.
-		{contract.BudgetEnv, ""},
-	}
+		contract.Variable{Name: contract.BudgetEnv})
 	env := make([]string, 0, len(base)+len(own))
 	for _, entry := range base {
 		name, _, _ := strings.Cut(entry, "=")
-		if !slices.ContainsFunc(own, func(variable struct{ name, value string }) bool { return variable.name == name }) {
+		if !slices.ContainsFunc(own, func(variable contract.Variable) bool { return variable.Name == name }) {
 			env = append(env, entry)
 		}
 	}
 	for _, variable := range own {
-		if variable.value != "" {
-			env = append(env, variable.name+"="+variable.value)
+		if variable.Value != "" {
+			env = append(env, variable.Name+"="+variable.Value)
 		}
 	}
 	return env

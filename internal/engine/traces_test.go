@@ -117,7 +117,7 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 	completion := runnerv1.Completion{State: string(runs.Failed), Error: "SECRET boom", Stages: []runnerv1.StageResult{
 		{Name: "checkout", Kind: "run", State: "succeeded", StartedAt: started, DurationMillis: 1000},
 		{Name: "work", Kind: "agent", State: "failed", StartedAt: started.Add(time.Second), DurationMillis: 5000, Error: "SECRET boom",
-			Agents: []runnerv1.Agent{{Name: "default", Harness: "claude", Model: "sonnet", StartedAt: started.Add(time.Second), EndedAt: started.Add(6 * time.Second), InputTokens: &tokens}}},
+			Agents: []runnerv1.Agent{{Name: "default", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "sonnet"}, StartedAt: started.Add(time.Second), EndedAt: started.Add(6 * time.Second), InputTokens: &tokens}}},
 		{Name: "merge", Kind: "run", State: runnerv1.StageSkipped},
 	}}
 	complete(t, e, request.RunID, completion)

@@ -50,11 +50,9 @@ type Usage struct {
 }
 
 type Request struct {
-	System  string
-	Prompt  string
-	Model   string
-	Effort  string
-	Advisor string
+	System string
+	Prompt string
+	contract.AgentOptions
 }
 
 type Harness interface {

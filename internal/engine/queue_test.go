@@ -81,7 +81,7 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
 			factoryOf(e).Pipelines["default"] = test.pipeline
-			factoryOf(e).Agents = map[string]contract.Agent{"implement": {Name: "implement", Harness: "codex"}}
+			factoryOf(e).Agents = map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex"}}}
 			now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 			clockAt(e, &now)
 			if test.busy {
