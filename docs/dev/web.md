@@ -43,6 +43,10 @@ of this.
   ([Set up and contribute](setup.md#change-the-api)).
 - **Never decide access in the browser only.** The app hides what a person cannot do, and the control
   plane refuses it. [Security in the code](security.md#who-can-read-and-write) has the rules.
+- **Load each page from a file of its own.** Name a new page with `lazyPage` in `src/main.tsx`. A deploy
+  removes the files of the version before it. So the app also loads the other pages, one after the
+  other, when the first page has its data and the browser is idle. A tab from before the deploy then
+  still works. If a page did not load, `PageBoundary` says so and offers a reload.
 - **Take each value from a token.** `src/design-tokens.test.ts` fails on a colour literal, a raw length
   or an inline style. It also measures the contrast of each colour pair.
 - **Commit sources only.** Git ignores `web/dist`.

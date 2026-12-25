@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Bot, CalendarClock, ChartColumn, ChevronRight, FlaskConical, House, LoaderCircle, LogOut, PanelLeft, Plus, Rows3, Search, Server, Settings2, Workflow, type LucideIcon } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Brand } from "@/components/ui/brand";
@@ -241,7 +241,23 @@ const frame = "flex min-h-dvh flex-col bg-background-sunken md:h-dvh md:flex-row
 
 const panel = "min-w-0 flex-1 bg-background-surface md:min-h-0 md:overflow-y-auto md:rounded-container md:border md:border-border-subtle md:shadow-(--shadow-low)";
 
-export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount"> & Partial<Pick<ShellProps, "inboxCount">> & { crumbs: Crumb[]; children?: ReactNode }) {
+// A page that the app has already loaded opens too fast to announce.
+function PageStatus({ loading }: { loading: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return undefined;
+    const timer = window.setTimeout(() => setSlow(true), 300);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [loading]);
+  return <span role="status" className="sr-only">{slow && loading}</span>;
+}
+
+const heldPage = "data-refreshing:*:opacity-70 data-refreshing:*:transition-opacity data-refreshing:*:duration-(--duration-medium) data-refreshing:*:ease-standard";
+
+export function AppShell({ active, role, crumbs, loading = false, inboxCount = 0, handle, avatar, onOpenPalette, signOut, children }: Omit<ShellProps, "inboxCount"> & Partial<Pick<ShellProps, "inboxCount">> & { crumbs: Crumb[]; loading?: boolean; children?: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   useKeydown(event => {
     if (!isSidebarShortcut(event, document)) return;
@@ -254,9 +270,20 @@ export function AppShell({ active, role, crumbs, inboxCount = 0, handle, avatar,
     <PhoneTopBar active={active} role={role} onOpenPalette={onOpenPalette} signOut={signOut} />
     <div className={cn("flex min-w-0 flex-1 flex-col md:min-h-0 md:pr-2 md:pb-2", !sidebarOpen && "md:pl-2")}>
       <TopStrip crumbs={crumbs} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen(open => !open)} />
-      <main id={pageId} className={cn("app-main", panel, phoneBarSpace)}>{children}</main>
+      <PageStatus loading={loading ? `Loading ${crumbs.at(-1)?.label}` : ""} />
+      <main id={pageId} aria-busy={loading || undefined} data-refreshing={loading || undefined} className={cn("app-main", panel, phoneBarSpace, heldPage)}>{children}</main>
     </div>
     <PhoneBar active={active} role={role} inboxCount={inboxCount} />
+  </div>;
+}
+
+export function PageSkeleton() {
+  return <div role="status" aria-busy="true" className="flex flex-col gap-6 px-4 pt-6 md:px-8">
+    <span className="sr-only">Loading Jidoka</span>
+    <Skeleton shape="title" />
+    <div className="flex flex-col gap-2">
+      {[0, 1, 2, 3, 4].map(row => <Skeleton key={row} shape="row" />)}
+    </div>
   </div>;
 }
 
@@ -289,13 +316,7 @@ export function BootSkeleton() {
         <Skeleton className="w-24" />
       </div>
       <main className={cn("app-main", panel, phoneBarSpace)}>
-        <div role="status" aria-busy="true" className="flex flex-col gap-6 px-4 pt-6 md:px-8">
-          <span className="sr-only">Loading Jidoka</span>
-          <Skeleton shape="title" />
-          <div className="flex flex-col gap-2">
-            {[0, 1, 2, 3, 4].map(row => <Skeleton key={row} shape="row" />)}
-          </div>
-        </div>
+        <PageSkeleton />
       </main>
     </div>
     <div aria-hidden="true" className="fixed inset-x-0 bottom-0 grid h-(--size-row-touch) grid-cols-5 items-center justify-items-center border-t border-border-subtle bg-background-sunken md:hidden">

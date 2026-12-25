@@ -5,7 +5,21 @@ import { fileURLToPath, URL } from "node:url";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  build: { assetsInlineLimit: 0 },
+  build: {
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: {
+        // Without the groups, the pages share about 50 files of 1 kB.
+        codeSplitting: {
+          groups: [
+            { name: "app", tags: ["$initial"] },
+            { name: "figure-library", test: /[\\/]@lucasmarkes[\\/]hairline[\\/]/ },
+            { name: "shared", test: /[\\/]src[\\/]|lucide-react/, minShareCount: 2 },
+          ],
+        },
+      },
+    },
+  },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "jsdom",
