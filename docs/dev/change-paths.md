@@ -110,8 +110,9 @@ Three places show only some of the options. Decide if the new one belongs there:
 
 ## Add a setting
 
-1. Add it to `internal/config/config.go`, or to `runner.go` for a runner: the type, the default and the
-   check. A secret comes from the environment or a file, so its field is `yaml:"-"`.
+1. Add the type, the default and the check to `internal/config/config.go`. For a runner, add them to the
+   `settings.go` of `internal/agentrunner`, `dockerrunner` or `kuberunner`. A secret comes from the
+   environment or a file, so its field is `yaml:"-"`.
 2. Add it to `examples/config.yaml` or `examples/runner.yaml`, and to `docs/configuration.md`.
 3. Decide if `jidoka reload` can apply it. `internal/controlplane/reload.go` lists each live setting in
    `diffReload` and each other one in `restartSettingsDiff`. If it needs a restart, add it to

@@ -7,12 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
-	s := newSandboxedLoginRunner(t, config.Sandbox{}, config.Login{Enabled: true, Copy: []string{".claude/skills"}}, "")
+	s := newSandboxedLoginRunner(t, Sandbox{}, Login{Enabled: true, Copy: []string{".claude/skills"}}, "")
 	real := map[string]string{
 		".codex/auth.json":                    `{"tokens":"codex"}`,
 		".claude/skills/one/SKILL.md":         "a skill",
@@ -69,7 +67,7 @@ func TestSandboxedLoginRunSeesOnlyItsSeededHome(t *testing.T) {
 }
 
 func TestSandboxedLoginRunGivesALaterRunNothingAStepPlanted(t *testing.T) {
-	s := newSandboxedLoginRunner(t, config.Sandbox{}, config.Login{Enabled: true}, "")
+	s := newSandboxedLoginRunner(t, Sandbox{}, Login{Enabled: true}, "")
 	secret := filepath.Join(s.home, ".ssh", "id_ed25519")
 	s.mustSucceed(t, `ln -s `+quote(secret)+` "$HOME/link" && ln -s `+quote(s.home)+` "$HOME/home-link"`)
 	s.mustFail(t, "cat "+quote(secret))

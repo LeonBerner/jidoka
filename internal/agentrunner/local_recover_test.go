@@ -17,7 +17,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -118,7 +117,7 @@ func (r *reports) report(_ context.Context, completion runnerv1.Completion) erro
 }
 
 func TestARestartedRunnerStopsReportsAndRemovesALostRun(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
+	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n"+marker(2)+"\n")
 	exited := linger(t, lingerCommand(), "JIDOKA_PROCESS_OWNER="+marker(2))
 	reported, log := &reports{}, &strings.Builder{}
@@ -139,7 +138,7 @@ func TestARestartedRunnerStopsReportsAndRemovesALostRun(t *testing.T) {
 }
 
 func TestRecoveryStopsTheShellAroundALostHarness(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
+	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n")
 	next := filepath.Join(t.TempDir(), "next")
 	exited := linger(t, exec.Command("/bin/sh", "-c", `JIDOKA_TEST_ROLE=linger "$0" || : > "$1"`, os.Args[0], next), "JIDOKA_PROCESS_OWNER="+marker(1))
@@ -151,7 +150,7 @@ func TestRecoveryStopsTheShellAroundALostHarness(t *testing.T) {
 }
 
 func TestRecoveryLeavesProcessesTheRunDoesNotOwn(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
+	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n")
 	other := linger(t, lingerCommand(), "JIDOKA_PROCESS_OWNER="+marker(3), "JIDOKA_RUN_ID="+localRun)
 	unmarked := linger(t, lingerCommand(), "JIDOKA_RUN_ID="+localRun)
@@ -171,7 +170,7 @@ func TestRecoveryKeepsARunWithAMalformedOwnerRecord(t *testing.T) {
 		"empty line":   "\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			local, data := newLocal(t, config.Runner{})
+			local, data := newLocal(t, Settings{})
 			loseRun(t, data, localRun, owners)
 			loseRun(t, data, otherRun, "")
 			reported, log := &reports{}, &strings.Builder{}
@@ -190,7 +189,7 @@ func TestRecoveryKeepsARunWithAMalformedOwnerRecord(t *testing.T) {
 }
 
 func TestARunThatCouldNotBeReportedIsReportedOnTheNextStart(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
+	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n")
 	reported, log := &reports{answer: errors.New("the control plane is down")}, &strings.Builder{}
 	local.RecoverLost(t.Context(), reported.report, log)
@@ -211,7 +210,7 @@ func TestARunThatCouldNotBeReportedIsReportedOnTheNextStart(t *testing.T) {
 }
 
 func TestRecoveryRemovesAWorkspaceWithoutARun(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
+	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, "")
 	if err := os.RemoveAll(filepath.Join(data, "runs", localRun)); err != nil {
 		t.Fatal(err)
@@ -231,12 +230,12 @@ func TestRecoveryRemovesAWorkspaceWithoutARun(t *testing.T) {
 }
 
 func TestASecondRunnerOnADataDirectoryRefusesToStart(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
+	local, data := newLocal(t, Settings{})
 	lock, err := local.Lock()
 	if err != nil {
 		t.Fatal(err)
 	}
-	runnerConfig := config.Runner{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), DataDirectory: data, Slots: 1}
+	runnerConfig := Settings{ControlPlane: "http://127.0.0.1:1", TokenFile: tokenFile(t), DataDirectory: data, Slots: 1}
 	second, err := NewLocal(runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +274,7 @@ func TestAStepsOwnerIsOnDiskBeforeTheStepStarts(t *testing.T) {
 }
 
 func TestAStepWhoseOwnerCannotBeRecordedNeverStarts(t *testing.T) {
-	local, data := newLocal(t, config.Runner{})
+	local, data := newLocal(t, Settings{})
 	if err := os.MkdirAll(filepath.Join(data, "runs", localRun, "process-owners"), 0o700); err != nil {
 		t.Fatal(err)
 	}

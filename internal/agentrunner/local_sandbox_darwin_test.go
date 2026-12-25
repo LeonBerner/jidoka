@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sandbox"
 )
@@ -68,7 +67,7 @@ func requireLogStream(t *testing.T) {
 
 func TestSandboxedStepThatFailsRecordsWhatTheSandboxDenied(t *testing.T) {
 	requireLogStream(t)
-	s := newSandboxedRunner(t, config.Sandbox{}, "")
+	s := newSandboxedRunner(t, Sandbox{}, "")
 	secret := filepath.Join(s.home, ".ssh", "id_ed25519")
 	request := sandboxedRequest("cat " + quote(secret) + " || exit 1")
 	result := s.local.Execute(t.Context(), request)
@@ -91,7 +90,7 @@ func TestSandboxCheckHelper(t *testing.T) {
 	if os.Getenv("JIDOKA_SANDBOX_CHECK_HELPER") == "" {
 		t.Skip("helper process")
 	}
-	_, err := NewLocal(config.Runner{DataDirectory: t.TempDir(), Sandbox: config.Sandbox{Enabled: true}}, io.Discard)
+	_, err := NewLocal(Settings{DataDirectory: t.TempDir(), Sandbox: Sandbox{Enabled: true}}, io.Discard)
 	if err == nil {
 		os.Stdout.WriteString("started")
 		os.Exit(0)

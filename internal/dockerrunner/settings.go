@@ -1,4 +1,4 @@
-package config
+package dockerrunner
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -24,7 +25,7 @@ var (
 	allowedHostPattern  = regexp.MustCompile(`^(\*\.)?[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`)
 )
 
-type Docker struct {
+type Settings struct {
 	Image   string `yaml:"image"`
 	Runtime string `yaml:"runtime"`
 	Network string `yaml:"network"`
@@ -38,29 +39,29 @@ type Docker struct {
 	Harnesses    []string `yaml:"harnesses"`
 }
 
-func (d Docker) WithDefaults() Docker {
-	d.applyDefaults()
-	return d
+func (s Settings) WithDefaults() Settings {
+	s.applyDefaults()
+	return s
 }
 
-func (d *Docker) applyDefaults() {
-	d.Image = strings.TrimSpace(d.Image)
-	d.Runtime = strings.TrimSpace(d.Runtime)
-	d.Network = strings.TrimSpace(d.Network)
-	d.Memory = strings.TrimSpace(d.Memory)
-	if d.Memory == "" {
-		d.Memory = defaultDockerMemory
+func (s *Settings) applyDefaults() {
+	s.Image = strings.TrimSpace(s.Image)
+	s.Runtime = strings.TrimSpace(s.Runtime)
+	s.Network = strings.TrimSpace(s.Network)
+	s.Memory = strings.TrimSpace(s.Memory)
+	if s.Memory == "" {
+		s.Memory = defaultDockerMemory
 	}
-	if d.CPUs == 0 {
-		d.CPUs = defaultDockerCPUs
+	if s.CPUs == 0 {
+		s.CPUs = defaultDockerCPUs
 	}
-	if d.PIDsLimit == 0 {
-		d.PIDsLimit = defaultDockerPIDsLimit
+	if s.PIDsLimit == 0 {
+		s.PIDsLimit = defaultDockerPIDsLimit
 	}
-	if len(d.Harnesses) > 0 {
-		seen := make(map[string]struct{}, len(d.Harnesses))
-		unique := make([]string, 0, len(d.Harnesses))
-		for _, name := range d.Harnesses {
+	if len(s.Harnesses) > 0 {
+		seen := make(map[string]struct{}, len(s.Harnesses))
+		unique := make([]string, 0, len(s.Harnesses))
+		for _, name := range s.Harnesses {
 			name = strings.TrimSpace(name)
 			if _, ok := seen[name]; ok {
 				continue
@@ -69,43 +70,43 @@ func (d *Docker) applyDefaults() {
 			unique = append(unique, name)
 		}
 		slices.Sort(unique)
-		d.Harnesses = unique
+		s.Harnesses = unique
 	}
 }
 
-func (d Docker) Validate() error {
-	if d.Image == "" {
+func (s Settings) Validate() error {
+	if s.Image == "" {
 		return errors.New("docker: image is required")
 	}
-	if !dockerImagePattern.MatchString(d.Image) {
-		return fmt.Errorf("docker: invalid image %q", d.Image)
+	if !dockerImagePattern.MatchString(s.Image) {
+		return fmt.Errorf("docker: invalid image %q", s.Image)
 	}
-	if d.Runtime != "" && !dockerNamePattern.MatchString(d.Runtime) {
-		return fmt.Errorf("docker: invalid runtime %q", d.Runtime)
+	if s.Runtime != "" && !dockerNamePattern.MatchString(s.Runtime) {
+		return fmt.Errorf("docker: invalid runtime %q", s.Runtime)
 	}
-	if d.Network != "" && !dockerNamePattern.MatchString(d.Network) {
-		return fmt.Errorf("docker: invalid network %q", d.Network)
+	if s.Network != "" && !dockerNamePattern.MatchString(s.Network) {
+		return fmt.Errorf("docker: invalid network %q", s.Network)
 	}
-	for _, host := range d.AllowedHosts {
+	for _, host := range s.AllowedHosts {
 		if !allowedHostPattern.MatchString(host) {
 			return fmt.Errorf("docker: allowed_hosts entry %q is not a host name", host)
 		}
 	}
-	if d.Memory == "" || !dockerMemoryPattern.MatchString(d.Memory) {
-		return fmt.Errorf("docker: invalid memory limit %q (expected e.g. 4g or 512m)", d.Memory)
+	if s.Memory == "" || !dockerMemoryPattern.MatchString(s.Memory) {
+		return fmt.Errorf("docker: invalid memory limit %q (expected e.g. 4g or 512m)", s.Memory)
 	}
-	if math.IsNaN(d.CPUs) || math.IsInf(d.CPUs, 0) || d.CPUs <= 0 {
+	if math.IsNaN(s.CPUs) || math.IsInf(s.CPUs, 0) || s.CPUs <= 0 {
 		return errors.New("docker: cpus must be positive")
 	}
-	if d.PIDsLimit <= 0 {
+	if s.PIDsLimit <= 0 {
 		return errors.New("docker: pids_limit must be positive")
 	}
-	for _, name := range d.Env {
-		if !environmentName.MatchString(name) {
+	for _, name := range s.Env {
+		if !runner.ValidEnvironmentName(name) {
 			return fmt.Errorf("docker.env: invalid environment variable name %q", name)
 		}
 	}
-	for _, name := range d.Harnesses {
+	for _, name := range s.Harnesses {
 		if err := contract.ValidateRunnerHarness(name); err != nil {
 			return fmt.Errorf("docker.harnesses: %w", err)
 		}

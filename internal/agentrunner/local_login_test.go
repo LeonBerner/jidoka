@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -51,7 +50,7 @@ func loginRunner(t *testing.T, home string, copy ...string) *Local {
 	t.Setenv("USER", "someone")
 	t.Setenv("LOGNAME", "someone")
 	t.Setenv("ANTHROPIC_API_KEY", "must-not-pass")
-	local, _ := newLocal(t, config.Runner{Login: config.Login{Enabled: true, Copy: copy}})
+	local, _ := newLocal(t, Settings{Login: Login{Enabled: true, Copy: copy}})
 	return local
 }
 

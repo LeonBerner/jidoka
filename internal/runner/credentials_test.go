@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
 )
 
@@ -58,7 +57,7 @@ func TestTheCredentialsOfARunNameTheirHostsAndNoOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("MODEL_KEY", "model-key")
-	credentials, err := ServeCredentials([]config.Credential{{Name: "MODEL_KEY", Hosts: []string{"api.example.test"}}}, egress.Options{}, listener, listener.Addr().String(), "")
+	credentials, err := ServeCredentials([]Credential{{Name: "MODEL_KEY", Hosts: []string{"api.example.test"}}}, egress.Options{}, listener, listener.Addr().String(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

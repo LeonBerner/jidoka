@@ -114,7 +114,7 @@ class PullRequestTest(unittest.TestCase):
             (["deploy/docker/Dockerfile"], code | {"images"}, []),
             (["internal/runner/warm.go"], code | {"macos"}, []),
             (["cmd/jidoka/main.go"], code | {"macos"}, []),
-            (["internal/config/paths_darwin.go"], code | {"macos"}, []),
+            (["internal/runnerconfig/paths_darwin.go"], code | {"macos"}, []),
             (["internal/fleet/store/fleet.go"], code | {"postgres"}, []),
             (["internal/fleet/lease.go"], code | {"postgres"}, []),
             (["internal/identity/migrations/00001_people.sql"], code | {"postgres"}, []),
@@ -131,7 +131,7 @@ class PullRequestTest(unittest.TestCase):
         runner_side = [f"./{folder}..." for folder in sorted(MACOS + MACOS_ALSO_TESTED)]
         for paths, packages in (
             (["internal/runner/warm.go"], runner_side),
-            (["internal/config/paths_darwin.go"], runner_side),
+            (["internal/runnerconfig/paths_darwin.go"], runner_side),
             (["internal/ship/open_darwin.go"], ["./..."]),
             (["go.mod"], ["./..."]),
             (["internal/config/config.go"], []),
@@ -142,7 +142,7 @@ class PullRequestTest(unittest.TestCase):
     def test_a_draft_skips_only_the_macos_checks(self):
         for paths, deleted in (
             (["internal/runner/warm.go"], []),
-            (["internal/config/paths_darwin.go", "internal/engine/outbox.go"], []),
+            (["internal/runnerconfig/paths_darwin.go", "internal/engine/outbox.go"], []),
             (["go.mod"], []),
             (["internal/engine/old.go"], ["internal/engine/old.go"]),
             ([], []),

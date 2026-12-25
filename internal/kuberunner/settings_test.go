@@ -1,4 +1,4 @@
-package config
+package kuberunner
 
 import (
 	"strings"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestKubernetesChecksTheVolumeSize(t *testing.T) {
-	valid := Kubernetes{Context: "c", Namespace: "n", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "s", ProxyURL: "http://egress:3128"}
+	valid := Settings{Context: "c", Namespace: "n", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "s", ProxyURL: "http://egress:3128"}
 	for _, test := range []struct {
 		size      string
 		mebibytes int

@@ -31,6 +31,7 @@ var runnerSide = []string{
 	"internal/agentrunner/...",
 	"internal/dockerrunner/...",
 	"internal/kuberunner/...",
+	"internal/runnerconfig",
 	"internal/sandbox/...",
 	"internal/forgeauth/...",
 	"internal/egress/...",
@@ -121,9 +122,15 @@ var rules = []rule{
 		why:     "a module records through the metrics port, and only the control plane, which serves the metrics listener, picks the adapter",
 	},
 	{
-		from:    []string{"internal/database/...", "internal/engine/...", "internal/fleet/...", "internal/identity/...", "internal/jobs/store/...", "internal/sources/..."},
+		from:    append([]string{"internal/database/...", "internal/engine/...", "internal/fleet/...", "internal/identity/...", "internal/jobs/store/...", "internal/sources/..."}, runnerSide...),
 		mustNot: []string{"internal/config"},
 		why:     "settings come in as values, so only the code that reads or connects them knows config.yaml (docs/adr/0035)",
+	},
+	{
+		from:    []string{"internal/...", "cmd/..."},
+		except:  []string{"internal/cli/..."},
+		mustNot: []string{"internal/runnerconfig"},
+		why:     "settings come in as values, so only the commands read runner.yaml (docs/adr/0035)",
 	},
 	{
 		from:    []string{"internal/step/contract"},

@@ -17,7 +17,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
@@ -53,7 +52,7 @@ func newEchoHosts(t *testing.T, names ...string) *echoHosts {
 	return hosts
 }
 
-func kubernetesKeeping(t *testing.T, credentials []config.Credential) sdk.Executor {
+func kubernetesKeeping(t *testing.T, credentials []runner.Credential) sdk.Executor {
 	t.Helper()
 	_, runnerConfig := buildKubernetes(t, t.TempDir())
 	runnerConfig.Env, runnerConfig.Credentials = nil, credentials
@@ -112,12 +111,12 @@ func TestEveryRunnerBindsTheSamePlaceholdersToTheSameHosts(t *testing.T) {
 		for _, kind := range []string{"local", "docker", "kubernetes"} {
 			t.Run(name+"/"+kind, func(t *testing.T) {
 				hosts := newEchoHosts(t, "model", "forge", "other")
-				credentials := []config.Credential{{Name: "ANTHROPIC_API_KEY", Hosts: []string{hosts.addresses["model"]}}}
+				credentials := []runner.Credential{{Name: "ANTHROPIC_API_KEY", Hosts: []string{hosts.addresses["model"]}}}
 				var executor sdk.Executor
 				if kind == "kubernetes" {
 					executor = kubernetesKeeping(t, credentials)
 				} else {
-					executor = keepers[kind](t, config.Runner{DataDirectory: t.TempDir(), Slots: 1, Credentials: credentials})
+					executor = keepers[kind](t, Settings{DataDirectory: t.TempDir(), Slots: 1, Credentials: credentials})
 				}
 
 				held := filepath.Join(t.TempDir(), "held")

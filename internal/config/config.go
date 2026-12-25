@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -19,7 +18,6 @@ const (
 	defaultListen     = "127.0.0.1:7331"
 	defaultPipeline   = "default"
 	defaultRunTimeout = 60 * time.Minute
-	maxTokenBytes     = 8 << 10
 	StateDir          = ".jidoka"
 	defaultDatabase   = StateDir + "/jobs.db"
 	defaultFactoryDir = "factory"
@@ -640,32 +638,4 @@ func applyAppDefaults(app *GitHubApp, base string) error {
 	}
 	app.PrivateKeyFile = path
 	return nil
-}
-
-func readToken(path string) (string, error) {
-	body, err := readBoundedFile(path, maxTokenBytes)
-	if err != nil {
-		return "", fmt.Errorf("read token file %q: %w", path, err)
-	}
-	token := strings.TrimSpace(string(body))
-	if token == "" {
-		return "", fmt.Errorf("token file %q is empty", path)
-	}
-	return token, nil
-}
-
-func readBoundedFile(path string, limit int64) ([]byte, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	body, err := io.ReadAll(io.LimitReader(file, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(body)) > limit {
-		return nil, fmt.Errorf("file exceeds %d bytes", limit)
-	}
-	return body, nil
 }

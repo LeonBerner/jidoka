@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/LeonBerner/jidoka/internal/runnerconfig"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -251,7 +252,7 @@ func (o outside) writeRunnerConfig(t *testing.T, address, token string) string {
 
 func (o outside) runRunner(t *testing.T, ctx context.Context, address, token string) (string, *lockedBuffer, <-chan error) {
 	t.Helper()
-	runnerConfig, err := config.LoadRunner(o.writeRunnerConfig(t, address, token))
+	runnerConfig, err := runnerconfig.Load(o.writeRunnerConfig(t, address, token))
 	if err != nil {
 		t.Fatal(err)
 	}

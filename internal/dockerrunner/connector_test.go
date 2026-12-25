@@ -20,15 +20,14 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
-func fixtureConfig() config.Docker {
-	return config.Docker{
+func fixtureConfig() Settings {
+	return Settings{
 		Image: "ghcr.io/leonberner/jidoka-runner:latest",
 	}.WithDefaults()
 }
@@ -140,7 +139,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 }
 
 func TestBuildRunArgsWithGVisorLimitsAndNetwork(t *testing.T) {
-	cfg := config.Docker{
+	cfg := Settings{
 		Image:     "ghcr.io/leonberner/jidoka-runner:v1",
 		Runtime:   "runsc",
 		Network:   "jidoka-internal",

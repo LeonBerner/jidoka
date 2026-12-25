@@ -19,7 +19,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/sandbox"
@@ -33,7 +32,7 @@ type Local struct {
 	// Jidoka is the program steps run as jidoka. Empty is this process's
 	// own executable.
 	Jidoka      string
-	config      config.Runner
+	config      Settings
 	getenv      func(string) string
 	shared      seat
 	seats       chan seat
@@ -57,7 +56,7 @@ func (s seat) clear() error {
 
 // With the sandbox enabled, NewLocal refuses to start a runner that cannot
 // sandbox its steps. It never runs them unsandboxed instead.
-func NewLocal(runnerConfig config.Runner, log io.Writer) (*Local, error) {
+func NewLocal(runnerConfig Settings, log io.Writer) (*Local, error) {
 	local := &Local{config: runnerConfig, getenv: os.Getenv}
 	for _, name := range runnerConfig.Env {
 		if local.getenv(name) == "" {
@@ -442,7 +441,7 @@ func mayStartStep(ctx context.Context, waits []time.Duration, ask func(context.C
 	}
 }
 
-func refreshToken(runnerConfig config.Runner) func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
+func refreshToken(runnerConfig Settings) func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
 	return func(ctx context.Context, runID string) (runnerv1.RefreshedToken, error) {
 		token, err := runnerConfig.Token()
 		if err != nil {

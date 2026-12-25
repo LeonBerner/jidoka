@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 )
 
@@ -16,7 +15,7 @@ type Kubernetes struct {
 	dataDirectory string
 }
 
-func NewKubernetes(runnerConfig config.Runner) (*Kubernetes, error) {
+func NewKubernetes(runnerConfig Settings) (*Kubernetes, error) {
 	if runnerConfig.Kubernetes == nil {
 		return nil, errors.New("this runner has no [kubernetes] configuration")
 	}

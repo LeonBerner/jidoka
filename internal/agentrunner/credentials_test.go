@@ -21,7 +21,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -136,8 +136,8 @@ const (
 	agentToken    = "agent-token-6e91"
 )
 
-var keepers = map[string]func(t *testing.T, runnerConfig config.Runner) sdk.Executor{
-	"local": func(t *testing.T, runnerConfig config.Runner) sdk.Executor {
+var keepers = map[string]func(t *testing.T, runnerConfig Settings) sdk.Executor{
+	"local": func(t *testing.T, runnerConfig Settings) sdk.Executor {
 		local, err := NewLocal(runnerConfig, io.Discard)
 		if err != nil {
 			t.Fatal(err)
@@ -145,16 +145,16 @@ var keepers = map[string]func(t *testing.T, runnerConfig config.Runner) sdk.Exec
 		t.Cleanup(local.Close)
 		return local
 	},
-	"docker": func(t *testing.T, runnerConfig config.Runner) sdk.Executor {
+	"docker": func(t *testing.T, runnerConfig Settings) sdk.Executor {
 		return keepingDocker(t, runnerConfig, "ghcr.io/leonberner/jidoka-runner:latest")
 	},
-	"real docker": func(t *testing.T, runnerConfig config.Runner) sdk.Executor {
+	"real docker": func(t *testing.T, runnerConfig Settings) sdk.Executor {
 		return keepingDocker(t, runnerConfig, useRealDocker(t))
 	},
 }
 
-func keepingDocker(t *testing.T, runnerConfig config.Runner, image string) sdk.Executor {
-	runnerConfig.Docker = &config.Docker{Image: image}
+func keepingDocker(t *testing.T, runnerConfig Settings, image string) sdk.Executor {
+	runnerConfig.Docker = &dockerrunner.Settings{Image: image}
 	docker, err := NewDocker(t.Context(), runnerConfig, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestStepsUseCredentialsTheyCannotRead(t *testing.T) {
 			}
 			save(firstKey)
 			hosts.answered = func() { save(secondKey) }
-			executor := build(t, config.Runner{DataDirectory: data, Slots: 1, Credentials: []config.Credential{{Name: "MODEL_KEY", Hosts: []string{hosts.address}, File: keyFile}}})
+			executor := build(t, Settings{DataDirectory: data, Slots: 1, Credentials: []runner.Credential{{Name: "MODEL_KEY", Hosts: []string{hosts.address}, File: keyFile}}})
 			// The fake hosts are on a loopback address, which a container
 			// reaches without the proxy.
 			const proxied = "export NO_PROXY= no_proxy=\n"
@@ -275,7 +275,7 @@ func TestTheProxySendsTheFreshForgeToken(t *testing.T) {
 	}, connect.WithCodec(runnerv1.Codec{}))
 	server := httptest.NewServer(http.StripPrefix("/api", refresh))
 	t.Cleanup(server.Close)
-	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)})
+	local, _ := newLocal(t, Settings{ControlPlane: server.URL, TokenFile: tokenFile(t)})
 	list := "git ls-remote https://" + hosts.address + "/owner/repo.git"
 	request := localRequest(runnerv1.Step{Name: "one", Run: list}, runnerv1.Step{Name: "two", Run: list})
 	request.Repository = hosts.address + "/owner/repo"
@@ -304,7 +304,7 @@ func TestAStepTheControlPlaneRefusesDoesNotRun(t *testing.T) {
 	}, connect.WithCodec(runnerv1.Codec{}))
 	server := httptest.NewServer(http.StripPrefix("/api", refresh))
 	t.Cleanup(server.Close)
-	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)})
+	local, _ := newLocal(t, Settings{ControlPlane: server.URL, TokenFile: tokenFile(t)})
 	ran := filepath.Join(t.TempDir(), "pushed")
 	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "build", Run: "true"}, runnerv1.Step{Name: "push", Run: "touch " + ran}))
 	if result.State != runner.StateFailed || result.FailedStep != "push" || !strings.Contains(result.Error, "alice may only read it") {
@@ -320,7 +320,7 @@ func TestTheCheckAsksTheControlPlaneNothing(t *testing.T) {
 		t.Errorf("the check called %s", request.URL.Path)
 	}))
 	t.Cleanup(server.Close)
-	runnerConfig := config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)}
+	runnerConfig := Settings{ControlPlane: server.URL, TokenFile: tokenFile(t)}
 	local, _ := newLocal(t, runnerConfig)
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
@@ -363,11 +363,11 @@ func TestAStepWaitsForAnAnswerAndThenDoesNotStart(t *testing.T) {
 }
 
 func TestARunnerThatCannotReadACredentialDoesNotStart(t *testing.T) {
-	runnerConfig := config.Runner{DataDirectory: t.TempDir(), Slots: 1, Credentials: []config.Credential{{Name: "MISSING_KEY", Hosts: []string{"api.example.com"}}}}
+	runnerConfig := Settings{DataDirectory: t.TempDir(), Slots: 1, Credentials: []runner.Credential{{Name: "MISSING_KEY", Hosts: []string{"api.example.com"}}}}
 	if _, err := NewLocal(runnerConfig, io.Discard); err == nil || !strings.Contains(err.Error(), "MISSING_KEY is not set") {
 		t.Fatalf("local: %v", err)
 	}
-	runnerConfig.Docker = &config.Docker{Image: "img:latest"}
+	runnerConfig.Docker = &dockerrunner.Settings{Image: "img:latest"}
 	if _, err := NewDocker(t.Context(), runnerConfig, io.Discard); err == nil || !strings.Contains(err.Error(), "MISSING_KEY is not set") {
 		t.Fatalf("docker: %v", err)
 	}
@@ -375,7 +375,7 @@ func TestARunnerThatCannotReadACredentialDoesNotStart(t *testing.T) {
 
 func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 	const token = "forge-token-5d20"
-	for name, build := range map[string]func(*testing.T, string) (sdk.Executor, config.Runner){
+	for name, build := range map[string]func(*testing.T, string) (sdk.Executor, Settings){
 		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -425,7 +425,7 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 
 func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
 	const token = "forge-token-5d20"
-	for name, build := range map[string]func(*testing.T, string) (sdk.Executor, config.Runner){
+	for name, build := range map[string]func(*testing.T, string) (sdk.Executor, Settings){
 		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -532,7 +532,7 @@ func TestTheProxySendsTheFreshTokenForTheHome(t *testing.T) {
 	}, connect.WithCodec(runnerv1.Codec{}))
 	server := httptest.NewServer(http.StripPrefix("/api", refresh))
 	t.Cleanup(server.Close)
-	local, _ := newLocal(t, config.Runner{ControlPlane: server.URL, TokenFile: tokenFile(t)})
+	local, _ := newLocal(t, Settings{ControlPlane: server.URL, TokenFile: tokenFile(t)})
 	list := "git ls-remote https://" + hosts.address + "/acme/home.git"
 	request := localRequest(runnerv1.Step{Name: "one", Run: list}, runnerv1.Step{Name: "two", Run: list})
 	request.Repository, request.ForgeKind, request.ForgeToken = hosts.address+"/owner/repo", "forgejo", "first"
@@ -550,7 +550,7 @@ func TestAnAgentReadsTheRepositoryAndCannotPushToIt(t *testing.T) {
 	if err := os.WriteFile(agent, []byte("#!/bin/sh\nexport NO_PROXY= no_proxy=\ngit fetch --quiet origin main && echo fetched\nif git push origin HEAD:refs/heads/by-agent 2>&1; then echo \"the agent pushed\"; exit 1; fi\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	local, err := NewLocal(config.Runner{DataDirectory: data, Slots: 1}, io.Discard)
+	local, err := NewLocal(Settings{DataDirectory: data, Slots: 1}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
