@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database/dsn"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/strictyaml"
 )
@@ -23,7 +24,6 @@ const (
 	defaultFactoryDir = "factory"
 
 	DefaultStewardRetries          = 2
-	MaxStewardRetries              = 5
 	DefaultRetentionDays           = 30
 	DefaultOutputRetentionDays     = 7
 	DefaultCheckpointRetentionDays = 7
@@ -270,15 +270,15 @@ type Notify struct {
 }
 
 type Config struct {
-	Server       Server             `yaml:"server"`
-	Auth         Auth               `yaml:"auth"`
-	GitHub       GitHub             `yaml:"github"`
-	GitHubIssues *GitHubIssues      `yaml:"github_issues"`
-	Linear       Linear             `yaml:"linear"`
-	Notify       Notify             `yaml:"notify"`
-	Telemetry    Telemetry          `yaml:"telemetry"`
-	Forges       []Forge            `yaml:"forges"`
-	Projects     map[string]Project `yaml:"projects"`
+	Server       Server                             `yaml:"server"`
+	Auth         Auth                               `yaml:"auth"`
+	GitHub       GitHub                             `yaml:"github"`
+	GitHubIssues *GitHubIssues                      `yaml:"github_issues"`
+	Linear       Linear                             `yaml:"linear"`
+	Notify       Notify                             `yaml:"notify"`
+	Telemetry    Telemetry                          `yaml:"telemetry"`
+	Forges       []Forge                            `yaml:"forges"`
+	Projects     map[string]factory.ProjectSettings `yaml:"projects"`
 	path         string
 }
 
@@ -332,16 +332,6 @@ func LoadConfig(path string) (Config, error) {
 	return jidokaConfig, nil
 }
 
-// ParseTimeout refuses less than a second, because a run request carries whole
-// milliseconds, where 0 means no timeout or no time left.
-func ParseTimeout(field, value string) (time.Duration, error) {
-	timeout, err := time.ParseDuration(value)
-	if err != nil || timeout < time.Second {
-		return 0, fmt.Errorf("%s must be a duration of 1s or more, such as 30m, not %q", field, value)
-	}
-	return timeout, nil
-}
-
 func applyServerDefaults(server Server, getenv func(string) string) (Server, error) {
 	server, err := applyReach(server, getenv)
 	if err != nil {
@@ -357,14 +347,14 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	}
 	server.runTimeout = defaultRunTimeout
 	if server.RunTimeout != "" {
-		timeout, err := ParseTimeout("server.run_timeout", server.RunTimeout)
+		timeout, err := factory.ParseTimeout("server.run_timeout", server.RunTimeout)
 		if err != nil {
 			return Server{}, err
 		}
 		server.runTimeout = timeout
 	}
 	if server.QueueTimeout != "" {
-		timeout, err := ParseTimeout("server.queue_timeout", server.QueueTimeout)
+		timeout, err := factory.ParseTimeout("server.queue_timeout", server.QueueTimeout)
 		if err != nil {
 			return Server{}, err
 		}
@@ -603,8 +593,8 @@ func applyNotifyDefaults(notify Notify, getenv func(string) string) (Notify, err
 
 func applyGitHubDefaults(github GitHub, base string) error {
 	if github.StewardRetries != nil {
-		if *github.StewardRetries < 0 || *github.StewardRetries > MaxStewardRetries {
-			return fmt.Errorf("github.steward_retries must be between 0 and %d", MaxStewardRetries)
+		if *github.StewardRetries < 0 || *github.StewardRetries > factory.MaxRetries {
+			return fmt.Errorf("github.steward_retries must be between 0 and %d", factory.MaxRetries)
 		}
 	}
 	if err := checkReviewBots(github.ReviewBots, github.Handle); err != nil {

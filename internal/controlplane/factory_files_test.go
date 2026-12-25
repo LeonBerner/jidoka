@@ -48,7 +48,7 @@ func (f factoryFiles) start(t *testing.T, options planetest.Options) *planetest.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.Factory, err = factory.LoadFor(settings.Server.Factory, settings); err != nil {
+	if options.Factory, err = factory.LoadFor(settings.Server.Factory, settings.Server.EffectiveDefaultPipeline(), settings.Repositories()); err != nil {
 		t.Fatal(err)
 	}
 	options.Config = func(c *config.Config) { *c = settings }

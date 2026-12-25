@@ -7,19 +7,20 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 )
 
-func capOf(limit int) config.Project { return config.Project{MaxRunningJobs: &limit} }
+func capOf(limit int) factory.ProjectSettings { return factory.ProjectSettings{MaxRunningJobs: &limit} }
 
-func projectChanges(before, after map[string]config.Project) []string {
+func projectChanges(before, after map[string]factory.ProjectSettings) []string {
 	changed, _ := compare(&serverState{live: &live.Settings{}, config: config.Config{Projects: before}}, &serverState{live: &live.Settings{}, config: config.Config{Projects: after}})
 	return changed
 }
 
 func TestAReloadNamesEachProjectCapItChanges(t *testing.T) {
-	before := map[string]config.Project{"owner/a": capOf(1), "owner/b": capOf(2), "owner/c": {}}
-	after := map[string]config.Project{"owner/a": capOf(1), "owner/b": capOf(3), "owner/d": capOf(1)}
+	before := map[string]factory.ProjectSettings{"owner/a": capOf(1), "owner/b": capOf(2), "owner/c": {}}
+	after := map[string]factory.ProjectSettings{"owner/a": capOf(1), "owner/b": capOf(3), "owner/d": capOf(1)}
 	want := []string{
 		"projects.owner/b.max_running_jobs: 2 -> 3",
 		"projects.owner/d.max_running_jobs: none -> 1",
@@ -30,8 +31,8 @@ func TestAReloadNamesEachProjectCapItChanges(t *testing.T) {
 }
 
 func TestAReloadNamesEachHomeRepositoryItChanges(t *testing.T) {
-	before := map[string]config.Project{"owner/a": {Home: "owner/home"}, "owner/b": {Home: "owner/home"}}
-	after := map[string]config.Project{"owner/a": {Home: "owner/home"}, "owner/c": {Home: "owner/home"}}
+	before := map[string]factory.ProjectSettings{"owner/a": {Home: "owner/home"}, "owner/b": {Home: "owner/home"}}
+	after := map[string]factory.ProjectSettings{"owner/a": {Home: "owner/home"}, "owner/c": {Home: "owner/home"}}
 	want := []string{"projects.owner/b.home: owner/home -> none", "projects.owner/c.home: none -> owner/home"}
 	if got := projectChanges(before, after); !slices.Equal(got, want) {
 		t.Fatalf("changes = %q, want %q", got, want)
@@ -44,7 +45,7 @@ func TestAReloadReportsEachSettingThatIsSet(t *testing.T) {
 		skip string
 	}
 	for name, start := range map[string]func() settings{
-		"projects": func() settings { return settings{part: &config.Project{}} },
+		"projects": func() settings { return settings{part: &factory.ProjectSettings{}} },
 		"linear": func() settings {
 			return settings{part: &config.Linear{Teams: map[string]string{"ENG": "owner/a"}}, skip: "PollInterval"}
 		},
@@ -54,8 +55,8 @@ func TestAReloadReportsEachSettingThatIsSet(t *testing.T) {
 		stateOf := func(part any) *serverState {
 			state := &serverState{live: &live.Settings{}}
 			switch part := part.(type) {
-			case *config.Project:
-				state.config.Projects = map[string]config.Project{"owner/a": *part}
+			case *factory.ProjectSettings:
+				state.config.Projects = map[string]factory.ProjectSettings{"owner/a": *part}
 			case *config.Linear:
 				state.config.Linear = *part
 			case *config.GitHubIssues:

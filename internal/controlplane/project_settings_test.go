@@ -14,6 +14,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
@@ -23,7 +24,7 @@ func setupOf[A setupAnswer](answer A, err error) (*jidokav1.Setup, error) {
 	return answer.GetSetup(), err
 }
 
-func lists(repositories []string, projects map[string]config.Project) func(*config.Config) {
+func lists(repositories []string, projects map[string]factory.ProjectSettings) func(*config.Config) {
 	return func(settings *config.Config) {
 		settings.GitHub.Repositories, settings.Projects = repositories, projects
 	}
@@ -115,7 +116,7 @@ func onDisk(repositories []string, more string) string {
 }
 
 func TestSettingsSetsTheCapOfAProjectAddedInTheApp(t *testing.T) {
-	p := planetest.Start(t, planetest.Options{Config: lists([]string{"owner/repo"}, map[string]config.Project{"owner/repo": {MaxRunningJobs: new(3)}})})
+	p := planetest.Start(t, planetest.Options{Config: lists([]string{"owner/repo"}, map[string]factory.ProjectSettings{"owner/repo": {MaxRunningJobs: new(3)}})})
 	addProject(t, p, "owner/app")
 	setup, err := setCap(t, p, "Owner/App", new(int32(2)))
 	if err != nil {
@@ -143,7 +144,7 @@ func TestSettingsSetsTheCapOfAProjectAddedInTheApp(t *testing.T) {
 }
 
 func TestAJobSaysItWaitsForItsProjectsCap(t *testing.T) {
-	p := planetest.Start(t, planetest.Options{Config: lists([]string{"owner/repo"}, map[string]config.Project{"owner/repo": {MaxRunningJobs: new(1)}})})
+	p := planetest.Start(t, planetest.Options{Config: lists([]string{"owner/repo"}, map[string]factory.ProjectSettings{"owner/repo": {MaxRunningJobs: new(1)}})})
 	runner := p.NewRunner(t, "runner-1")
 	first := p.StartJob(t, planetest.NewJob("first"))
 	runner.Next(t)
@@ -272,7 +273,7 @@ func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 	clock := planetest.NewClock(time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC))
 	p := planetest.Start(t, planetest.Options{
 		Clock:  clock,
-		Config: lists([]string{"owner/repo"}, map[string]config.Project{"owner/repo": {DailyBudget: &runnerv1.Budget{USD: new(50.0)}}}),
+		Config: lists([]string{"owner/repo"}, map[string]factory.ProjectSettings{"owner/repo": {DailyBudget: &runnerv1.Budget{USD: new(50.0)}}}),
 	})
 	if got := projectIn(addProject(t, p, "owner/app"), "owner/repo").DailyBudget; got.GetUsd() != 50 {
 		t.Fatalf("owner/repo's daily budget = %v, want $50", got)

@@ -192,7 +192,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if err := validateAuthStartup(jidokaConfig); err != nil {
 		return nil, err
 	}
-	if err := loaded.ValidateFor(jidokaConfig); err != nil {
+	if err := loaded.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories()); err != nil {
 		return nil, err
 	}
 	registry, meter := newMeter(jidokaConfig.Telemetry)

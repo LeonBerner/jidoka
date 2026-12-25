@@ -36,7 +36,7 @@ func withHome(home string, projects ...string) func(*config.Config) {
 	return func(c *config.Config) {
 		for _, project := range projects {
 			c.GitHub.Repositories = append(c.GitHub.Repositories, project)
-			c.Projects[project] = config.Project{Home: home}
+			c.Projects[project] = factory.ProjectSettings{Home: home}
 		}
 	}
 }

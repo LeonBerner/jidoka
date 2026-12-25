@@ -36,7 +36,7 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	}
 	candidate, err := a.engine.Candidate(sources)
 	if err == nil {
-		err = candidate.Factory.ValidateFor(st.config)
+		err = candidate.Factory.Validate(st.config.Server.EffectiveDefaultPipeline(), st.config.Repositories())
 	}
 	if err != nil {
 		response.Problem = factory.WithoutDirectory(err, directory)

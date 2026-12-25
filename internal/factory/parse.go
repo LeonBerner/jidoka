@@ -9,7 +9,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"go.yaml.in/yaml/v3"
@@ -19,7 +18,17 @@ func parseTimeout(field, value string) (time.Duration, error) {
 	if value == "" {
 		return 0, nil
 	}
-	return config.ParseTimeout(field, value)
+	return ParseTimeout(field, value)
+}
+
+// ParseTimeout refuses less than a second, because a run request carries whole
+// milliseconds, where 0 means no timeout or no time left.
+func ParseTimeout(field, value string) (time.Duration, error) {
+	timeout, err := time.ParseDuration(value)
+	if err != nil || timeout < time.Second {
+		return 0, fmt.Errorf("%s must be a duration of 1s or more, such as 30m, not %q", field, value)
+	}
+	return timeout, nil
 }
 
 func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipeline, error) {
@@ -122,7 +131,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 	if err != nil {
 		return rawPipeline{}, err
 	}
-	if err := config.CheckBudget("budget", settings.Budget); err != nil {
+	if err := CheckBudget("budget", settings.Budget); err != nil {
 		return rawPipeline{}, err
 	}
 	pipeline := rawPipeline{
@@ -160,7 +169,7 @@ func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipe
 		if err != nil {
 			return rawPipeline{}, fmt.Errorf("step %s: %w", step.Name, err)
 		}
-		if err := config.CheckBudget("step "+step.Name+": budget", step.Budget); err != nil {
+		if err := CheckBudget("step "+step.Name+": budget", step.Budget); err != nil {
 			return rawPipeline{}, err
 		}
 		if step.Budget != nil && (step.Gate.set || step.Trigger.set) {

@@ -15,7 +15,6 @@ const module = "github.com/LeonBerner/jidoka/"
 var shared = []string{
 	"api/runner/v1",
 	"internal/forge",
-	"internal/config",
 	"internal/githubapp",
 	"internal/ship",
 	"internal/database/dsn",
@@ -122,7 +121,8 @@ var rules = []rule{
 		why:     "a module records through the metrics port, and only the control plane, which serves the metrics listener, picks the adapter",
 	},
 	{
-		from:    append([]string{"internal/database/...", "internal/engine/...", "internal/fleet/...", "internal/identity/...", "internal/jobs/store/...", "internal/sources/..."}, runnerSide...),
+		from:    []string{"internal/...", "cmd/..."},
+		except:  []string{"internal/cli/...", "internal/controlplane/..."},
 		mustNot: []string{"internal/config"},
 		why:     "settings come in as values, so only the code that reads or connects them knows config.yaml (docs/adr/0035)",
 	},
@@ -131,6 +131,11 @@ var rules = []rule{
 		except:  []string{"internal/cli/..."},
 		mustNot: []string{"internal/runnerconfig"},
 		why:     "settings come in as values, so only the commands read runner.yaml (docs/adr/0035)",
+	},
+	{
+		from:    []string{"internal/config"},
+		mayOnly: []string{"internal/database/dsn", "internal/factory", "internal/forge", "internal/step/contract", "internal/strictyaml"},
+		why:     "config.yaml has the settings of the modules, so its reader knows their types and no module knows it",
 	},
 	{
 		from:    []string{"internal/step/contract"},
@@ -273,7 +278,7 @@ func TestTheCoreReachesNothingOutsideIt(t *testing.T) {
 		{
 			list:    []string{"-test", "internal/engine/example"},
 			reaches: "internal/jobs/store",
-			mustNot: []string{"internal/apicall", "internal/cli/...", "internal/controlplane/...", "internal/identity/...", "internal/insights/...", "internal/sources/..."},
+			mustNot: []string{"internal/apicall", "internal/cli/...", "internal/config", "internal/controlplane/...", "internal/identity/...", "internal/insights/...", "internal/sources/..."},
 			why:     "another program can use the core without the control plane",
 		},
 	} {

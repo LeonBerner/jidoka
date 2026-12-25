@@ -7,25 +7,24 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 )
 
 func anyProjects([]Project) error { return nil }
 
-func setHome(home string) func(*config.Project) error {
-	return func(project *config.Project) error { project.Home = home; return nil }
+func setHome(home string) func(*ProjectSettings) error {
+	return func(project *ProjectSettings) error { project.Home = home; return nil }
 }
 
-func setCap(limit *int) func(*config.Project) error {
-	return func(project *config.Project) error { project.MaxRunningJobs = limit; return nil }
+func setCap(limit *int) func(*ProjectSettings) error {
+	return func(project *ProjectSettings) error { project.MaxRunningJobs = limit; return nil }
 }
 
-func setAutoMerge(on bool) func(*config.Project) error {
-	return func(project *config.Project) error { project.AutoMerge = on; return nil }
+func setAutoMerge(on bool) func(*ProjectSettings) error {
+	return func(project *ProjectSettings) error { project.AutoMerge = on; return nil }
 }
 
-func setDailyBudget(budget *runnerv1.Budget) func(*config.Project) error {
-	return func(project *config.Project) error { project.DailyBudget = budget; return nil }
+func setDailyBudget(budget *runnerv1.Budget) func(*ProjectSettings) error {
+	return func(project *ProjectSettings) error { project.DailyBudget = budget; return nil }
 }
 
 func TestProjectsAddedInTheAppAreKeptOnceAndCanBeRemoved(t *testing.T) {
@@ -74,6 +73,12 @@ func TestAProjectAddedInTheAppKeepsItsCap(t *testing.T) {
 	}
 	if limit := capOf(); limit == nil || *limit != 2 {
 		t.Fatalf("cap = %v, want 2", limit)
+	}
+	if found, err := store.UpdateProject(ctx, "owner/web", setCap(new(0)), anyProjects); err == nil || err.Error() != "owner/web.max_running_jobs must be at least 1. Leave it out for no cap" || found {
+		t.Fatalf("a cap of 0: found = %v, err = %v", found, err)
+	}
+	if limit := capOf(); limit == nil || *limit != 2 {
+		t.Fatalf("cap after a refused change = %v, want 2", limit)
 	}
 	if found, err := store.UpdateProject(ctx, "owner/web", setCap(nil), anyProjects); err != nil || !found {
 		t.Fatalf("found = %v, err = %v", found, err)
@@ -220,10 +225,10 @@ func TestAHomeRepositoryIsNeverRemovedWhileAProjectTakesIt(t *testing.T) {
 
 func TestAProjectThatTheFileListsWinsOverTheOneTheAppAdded(t *testing.T) {
 	added := []Project{
-		{Repo: "Owner/Api", AddedBy: "octo", Project: config.Project{AutoMerge: true, Home: "owner/home"}},
-		{Repo: "owner/web", AddedBy: "octo", Project: config.Project{Home: "Owner/Home"}},
+		{Repo: "Owner/Api", AddedBy: "octo", ProjectSettings: ProjectSettings{AutoMerge: true, Home: "owner/home"}},
+		{Repo: "owner/web", AddedBy: "octo", ProjectSettings: ProjectSettings{Home: "Owner/Home"}},
 	}
-	projects := ListedProjects([]string{"owner/home", "owner/api"}, map[string]config.Project{"owner/api": {MaxRunningJobs: new(3)}}).With(added)
+	projects := ListedProjects([]string{"owner/home", "owner/api"}, map[string]ProjectSettings{"owner/api": {MaxRunningJobs: new(3)}}).With(added)
 
 	if want := []string{"owner/home", "owner/api", "owner/web"}; !slices.Equal(projects.Names(), want) {
 		t.Fatalf("projects = %v, want %v", projects.Names(), want)

@@ -191,5 +191,7 @@ uses them.
   engine also splits the port. `sources`, `insights` and the control plane still use the store itself,
   and the engine still uses the stores of `factory` and `fleet`.
 - `source_cursors` and `tracker_label_names` leave the job store when `sources` becomes `intake`.
-- Until then, the code of today breaks rules 2, 5, 7, 8, 9 and 10. `internal/archtest` checks a rule
+- `internal/archtest` holds rule 10 now. Only `cli` and the control plane import `internal/config`, and
+  only `cli` imports `internal/runnerconfig`. Each other part has the type and the rules of its settings.
+- Until then, the code of today breaks rules 2, 5, 7, 8 and 9. `internal/archtest` checks a rule
   from the pull request that makes it true.

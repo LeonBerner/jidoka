@@ -43,7 +43,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	}
 
 	restartNeeded := keepUntilRestart(prev.config, &nextConfig)
-	nextFactory, err := factory.LoadFor(nextConfig.Server.Factory, nextConfig)
+	nextFactory, err := factory.LoadFor(nextConfig.Server.Factory, nextConfig.Server.EffectiveDefaultPipeline(), nextConfig.Repositories())
 	if err != nil {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
 	}

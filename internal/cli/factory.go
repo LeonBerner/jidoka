@@ -54,7 +54,7 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 }
 
 func checkFactory(directory string, jidokaConfig config.Config, output io.Writer) error {
-	loaded, err := factory.LoadFor(directory, jidokaConfig)
+	loaded, err := factory.LoadFor(directory, jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories())
 	if err != nil {
 		return &runner.RuntimeError{Cause: fmt.Errorf("the factory does not load:\n%s", factory.WithoutDirectory(err, directory))}
 	}
