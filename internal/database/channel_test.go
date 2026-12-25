@@ -25,8 +25,8 @@ func TestAChannelCarriesMessagesBetweenConnectionsOfOneSchemaOnly(t *testing.T) 
 		t.Cleanup(func() { db.Close() })
 		return db
 	}
-	dsn := databasetest.PostgresDSN(t, pgURL)
-	sender, listener, stranger := open(dsn), open(dsn), open(databasetest.PostgresDSN(t, pgURL))
+	dsn := databasetest.PostgresSchema(t, pgURL)
+	sender, listener, stranger := open(dsn), open(dsn), open(databasetest.PostgresSchema(t, pgURL))
 	channel := func(db *database.DB) *database.Channel {
 		c, err := db.Channel(t.Context(), "changes")
 		if err != nil {

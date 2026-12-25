@@ -48,14 +48,14 @@ func OpenStores(t testing.TB) controlplane.Stores {
 }
 
 // openStores keeps the workflows of a test on PostgreSQL in a SQLite file,
-// because DBOS has one schema for a whole PostgreSQL database.
+// because the copy of that file has the tables of DBOS already.
 func openStores(t testing.TB, sqlite bool) controlplane.Stores {
 	t.Helper()
 	path := databasetest.SQLitePath(t)
 	InstallSQLite(t, path)
 	address := path
 	if postgres := strings.TrimSpace(os.Getenv(databasetest.Env)); postgres != "" && !sqlite {
-		address = databasetest.PostgresDSN(t, postgres)
+		address = databasetest.PostgresDatabase(t, postgres)
 	}
 	db, err := database.Open(address)
 	if err != nil {

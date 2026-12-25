@@ -114,7 +114,7 @@ a package that needs a database, `git` or a server.
 | `GORACE=atexit_sleep_ms=0` | Set it when you run `go test -race` yourself. Without it, each process sleeps a second before it exits. |
 | `JIDOKA_TEST_PROCESSES` | Limits the test processes that run at once on the machine. `1` runs each package in one process. |
 | `GIT_CONFIG_GLOBAL=/dev/null` | Set it on a machine that signs commits. |
-| `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL as well as SQLite |
+| `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL instead of SQLite. Its user must be able to create databases. |
 | `JIDOKA_TEST_ONLY_POSTGRES=1` | Skips the tests that open only SQLite |
 
 ### Tests that you run by hand

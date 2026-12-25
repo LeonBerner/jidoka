@@ -3,7 +3,7 @@ package databasetest
 import (
 	"context"
 	"crypto/rand"
-	"encoding/hex"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -24,7 +24,7 @@ const onlyPostgresEnv = "JIDOKA_TEST_ONLY_POSTGRES"
 func Open(t testing.TB) *database.DB {
 	t.Helper()
 	if pgURL := strings.TrimSpace(os.Getenv(Env)); pgURL != "" {
-		return open(t, PostgresDSN(t, pgURL))
+		return open(t, PostgresDatabase(t, pgURL))
 	}
 	return OpenSQLite(t)
 }
@@ -43,18 +43,37 @@ func RequirePostgres(t testing.TB) string {
 	return pgURL
 }
 
-func PostgresDSN(t testing.TB, pgURL string) string {
+func PostgresSchema(t testing.TB, pgURL string) string {
 	t.Helper()
-	suffix := make([]byte, 8)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	schema := "test_" + hex.EncodeToString(suffix)
+	schema := create(t, pgURL, "CREATE SCHEMA %s", "DROP SCHEMA IF EXISTS %s CASCADE")
+	parsed := parse(t, pgURL)
+	query := parsed.Query()
+	query.Set("search_path", schema)
+	parsed.RawQuery = query.Encode()
+	return parsed.String()
+}
 
+// PostgresDatabase keeps the migrations of two tests apart: in one database, a migration that waits for
+// another one sleeps for a second at a time.
+func PostgresDatabase(t testing.TB, pgURL string) string {
+	t.Helper()
+	parsed := parse(t, pgURL)
+	parsed.Path = "/" + create(t, pgURL, "CREATE DATABASE %s", "DROP DATABASE IF EXISTS %s WITH (FORCE)")
+	return parsed.String()
+}
+
+func parse(t testing.TB, pgURL string) *url.URL {
+	t.Helper()
 	parsed, err := url.Parse(pgURL)
 	if err != nil {
 		t.Fatalf("parse %s: %v", Env, err)
 	}
+	return parsed
+}
+
+func create(t testing.TB, pgURL, up, down string) string {
+	t.Helper()
+	name := "test_" + strings.ToLower(rand.Text())
 	config, err := pgx.ParseConfig(pgURL)
 	if err != nil {
 		t.Fatalf("parse %s: %v", Env, err)
@@ -63,21 +82,21 @@ func PostgresDSN(t testing.TB, pgURL string) string {
 	admin := stdlib.OpenDB(*config)
 	t.Cleanup(func() { _ = admin.Close() })
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatalf("CREATE SCHEMA %s: %v", schema, err)
-	}
-	t.Cleanup(func() {
+	run := func(statement string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, _ = admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+		_, err := admin.ExecContext(ctx, fmt.Sprintf(statement, name))
+		return err
+	}
+	if err := run(up); err != nil {
+		t.Fatalf(up+": %v", name, err)
+	}
+	t.Cleanup(func() {
+		if err := run(down); err != nil {
+			t.Logf(down+": %v", name, err)
+		}
 	})
-
-	query := parsed.Query()
-	query.Set("search_path", schema)
-	parsed.RawQuery = query.Encode()
-	return parsed.String()
+	return name
 }
 
 func OpenSQLite(t testing.TB) *database.DB {

@@ -163,7 +163,7 @@ func skipped(file string) bool {
 	return false
 }
 
-var opensPostgres = regexp.MustCompile(`\bdatabasetest\.(Open|RequirePostgres|PostgresDSN)\(`)
+var opensPostgres = regexp.MustCompile(`\bdatabasetest\.(Open|RequirePostgres|PostgresDatabase|PostgresSchema)\(`)
 
 // checkPostgresTests reports each package whose tests can run on PostgreSQL, but which no
 // step of the workflow with TEST_POSTGRES_URL runs. skip gives the reason for a package that

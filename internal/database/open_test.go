@@ -12,7 +12,7 @@ import (
 )
 
 func TestPostgresMigrationsIdempotent(t *testing.T) {
-	dsn := databasetest.PostgresDSN(t, databasetest.RequirePostgres(t))
+	dsn := databasetest.PostgresSchema(t, databasetest.RequirePostgres(t))
 	first, err := database.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestSQLiteFilesAreReadableOnlyByTheirOwner(t *testing.T) {
 }
 
 func TestPostgresKeepsItsConnectionsBetweenBursts(t *testing.T) {
-	dsn := databasetest.PostgresDSN(t, databasetest.RequirePostgres(t))
+	dsn := databasetest.PostgresSchema(t, databasetest.RequirePostgres(t))
 	t.Setenv(database.DatabaseMaxOpenConnsEnv, "4")
 	db, err := database.Open(dsn)
 	if err != nil {

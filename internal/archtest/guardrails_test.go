@@ -96,7 +96,7 @@ func TestCheckPostgresTests(t *testing.T) {
 		"internal/a/a_test.go":       opens,
 		"internal/a/store/s_test.go": opens,
 		"internal/b/b_test.go":       opens,
-		"internal/b/store/s_test.go": []byte("databasetest.PostgresDSN(t, url)"),
+		"internal/b/store/s_test.go": []byte("databasetest.PostgresSchema(t, url)"),
 		"internal/c/c_test.go":       []byte("databasetest.OpenSQLite(t)"),
 		"internal/d/d_test.go":       []byte("databasetest.RequirePostgres(t)"),
 		"internal/e/e_test.go":       opens,
