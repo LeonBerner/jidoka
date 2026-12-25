@@ -51,6 +51,7 @@ export async function checkLive(address, install) {
 
   const landing = await request("", 200);
   if (landing !== undefined) {
+    if (!/<h1[^>]*>\s*Tsune\s*<\/h1>/.test(landing)) problems.push(`${home.href} does not have the heading Tsune`);
     problems.push(...checkInstallCommand(landing, install).map((problem) => `${home.href} ${problem}`));
     const stylesheet = landing.match(/[^"'\s]*\/_astro\/[^"'\s]+\.css/)?.[0];
     if (stylesheet) await request(stylesheet, 200);

@@ -28,8 +28,8 @@ place of the new landing page ([ADR 0036](../docs/adr/0036-the-public-site-is-a-
   for the old one. A page takes the base path from `import.meta.env.BASE_URL`, which is `/`. An internal
   link ends with `/` too.
 - A page of `Layout.astro` gives it a `title` and a `description`.
-- Do not redraw Kit. `src/brand/kit.svg` and `public/favicon.svg` have the same shape
-  ([look](../docs/public-site.md#look-of-the-site)).
+- Do not redraw Kit. `src/brand/kit.svg` and `public/favicon.svg` have the same shape, and
+  `kit.test.js` compares them ([look](../docs/public-site.md#look-of-the-site)).
 - Do not edit the PNG files in `src/brand/` by hand. Change the HTML file or `page.css`, then run
   `npm run draw`. It needs Chrome.
 - GitHub Pages serves `404.html` for any address under the base path. Each address on that page

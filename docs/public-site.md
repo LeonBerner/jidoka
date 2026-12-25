@@ -90,11 +90,13 @@ change back.
 ### Check the live site
 
 After each deploy, the workflow requests the landing page, its stylesheet and a page that does not exist.
-It fails when a status is wrong. It also fails when the live page shows an install command that is not the
+It fails when a status is wrong, or when the page does not have the name Tsune as its heading. It also
+fails when the live page shows an install command that is not the
 one in `README.md`. GitHub Pages can serve the old site for some minutes, so the check tries for 10
 minutes.
 
-If the check fails, open the site first. If it shows a wrong install command, undo the deploy. To run the check yourself, run this command in `site/` after `npm ci --ignore-scripts`:
+If the check fails, open the site first. If it shows a wrong install command, undo the deploy. To run the
+check yourself, run this command in `site/` after `npm ci --ignore-scripts`:
 
 ```sh
 npm run live -- https://tsune.dev/
@@ -105,11 +107,11 @@ npm run live -- https://tsune.dev/
 The site has the mark, the name Tsune and one sentence, in the middle of one raspberry field. The 404 page
 has the same look. The site follows no theme, so it looks the same in light and in dark.
 
-- **Mark.** Kit is a white fox, tilted 15 degrees to the left. Do not redraw or mirror Kit, and do not add
-  an outline or a shadow.
+- **Mark.** Kit is a white fox. The pages and the share card tilt Kit 15 degrees to the left. Do not redraw
+  or mirror Kit, and do not add an outline or a shadow.
 - **Colour.** The values are at the top of [`page.css`](../site/src/styles/page.css). The pale parts of the
   field stay at the bottom corners, because white text on them is hard to read. The text needs a contrast
-  of 4.5 to 1 at each width of the window.
+  of 4.5 to 1 at each size of the window.
 - **Font.** Figtree, from its Fontsource package.
 - **Words.** The site shows no feature and no screen of the app yet.
 

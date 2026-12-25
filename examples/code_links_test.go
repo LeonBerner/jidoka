@@ -15,6 +15,8 @@ var (
 	// The server and the web app join a guide to a constant with the name docs.
 	joinedLink = regexp.MustCompile(`(?:\$\{docs\}|docs \+ ")([\w./-]+)(#[\w-]+)?`)
 	gitHubLink = regexp.MustCompile(`github\.com/LeonBerner/tsune/blob/main/([\w./-]*\w)(#[\w-]+)?`)
+	// The site has no guides (ADR 0036), and a link to the old name or to another branch is not checked.
+	wrongLink = regexp.MustCompile(`tsune\.dev/docs|github\.com/LeonBerner/(?:jidoka/(?:blob|tree)|tsune/tree)/[\w./-]*`)
 )
 
 func TestDocLinksFromCodeResolve(t *testing.T) {
@@ -42,6 +44,9 @@ func TestDocLinksFromCodeResolve(t *testing.T) {
 		}
 		if bytes.IndexByte(content, 0) >= 0 {
 			continue // a picture or a video
+		}
+		for _, link := range wrongLink.FindAllString(string(content), -1) {
+			t.Errorf("%s links to %s: link to the guide at github.com/LeonBerner/tsune/blob/main", name, link)
 		}
 		for _, m := range joinedLink.FindAllStringSubmatch(string(content), -1) {
 			links++

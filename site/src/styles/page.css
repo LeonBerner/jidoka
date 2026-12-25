@@ -16,6 +16,15 @@
   --font: "Figtree Variable", system-ui, sans-serif;
 }
 
+@media (max-height: 480px) {
+  :root {
+    --field:
+      radial-gradient(22% 60% at 102% 102%, #ffd0bc 0%, #ff8a7ca6 48%, #ff8a7c00 100%),
+      radial-gradient(20% 50% at 0% 102%, #ffb3b0 0%, #ff7f95a6 42%, #ff7f9500 100%),
+      linear-gradient(180deg, #bd143f 0%, #bd143f00 70%);
+  }
+}
+
 *,
 *::before,
 *::after {
