@@ -13,10 +13,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func everyoneMayStart(context.Context, string) (bool, error) { return true, nil }
@@ -213,7 +213,7 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 		Name:     "adhoc-audit",
 		Repo:     "owner/app",
 		Pipeline: "default",
-		Override: harness.Override{Harness: "claude", Model: "opus"},
+		Override: contract.Override{Harness: "claude", Model: "opus"},
 		RunsOn:   []string{"gpu", "vpc"},
 		Prompt:   "Audit security.",
 	}); err != nil {
@@ -253,20 +253,20 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 
 func TestARunOverridesItsAutomationsEffortAndAdvisor(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	saved := harness.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
+	saved := contract.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
 	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{Name: "audit", Repo: "owner/other", Pipeline: "default", Override: saved, Prompt: "Audit."}); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
 		name      string
 		overrides RunOverrides
-		want      harness.Override
+		want      contract.Override
 	}{
 		{"nothing", RunOverrides{}, saved},
-		{"another effort", RunOverrides{Effort: new("low")}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
-		{"neither", RunOverrides{Effort: new(""), Advisor: new("")}, harness.Override{Harness: "claude", Model: "sonnet"}},
-		{"another harness", RunOverrides{Harness: new("codex")}, harness.Override{Harness: "codex"}},
-		{"the pipeline's harness", RunOverrides{Harness: new("")}, harness.Override{}},
+		{"another effort", RunOverrides{Effort: new("low")}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
+		{"neither", RunOverrides{Effort: new(""), Advisor: new("")}, contract.Override{Harness: "claude", Model: "sonnet"}},
+		{"another harness", RunOverrides{Harness: new("codex")}, contract.Override{Harness: "codex"}},
+		{"the pipeline's harness", RunOverrides{Harness: new("")}, contract.Override{}},
 	} {
 		job, created, err := c.schedule.RunNow(t.Context(), "audit", "alice", jobs.ActsForUser("alice"), test.overrides)
 		if err != nil || !created || job.Override != test.want {

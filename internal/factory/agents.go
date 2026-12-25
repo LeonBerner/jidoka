@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // Needs leaves out an agent of a native harness that names its own program,
@@ -17,7 +17,7 @@ func (f *Factory) Needs(pipeline Pipeline) []string {
 	seen := map[string]bool{}
 	for _, step := range pipeline.Steps {
 		for _, agent := range f.stepResolvedAgents(pipeline.EffectiveStep(step)) {
-			if _, acp := harness.ACPProgram(agent.Harness); acp || agent.Program == "" {
+			if _, acp := contract.ACPProgram(agent.Harness); acp || agent.Program == "" {
 				seen[agent.Harness] = true
 			}
 		}
@@ -76,7 +76,7 @@ func (f *Factory) checkAgents(pipeline Pipeline) error {
 	return errors.Join(problems...)
 }
 
-func (f *Factory) stepResolvedAgents(step runnerv1.Step) []harness.Agent {
+func (f *Factory) stepResolvedAgents(step runnerv1.Step) []contract.Agent {
 	agents := f.stepFileAgents(step)
 	for i, agent := range agents {
 		if overridden, err := agent.Override(stepOverride(step)); err == nil {
@@ -86,14 +86,14 @@ func (f *Factory) stepResolvedAgents(step runnerv1.Step) []harness.Agent {
 	return agents
 }
 
-func (f *Factory) stepFileAgents(step runnerv1.Step) []harness.Agent {
+func (f *Factory) stepFileAgents(step runnerv1.Step) []contract.Agent {
 	text := withoutComments(step.Run)
 	for _, word := range strings.Fields(text) {
 		if script, ok := f.Files["scripts/"+strings.TrimPrefix(word, "./")]; ok {
 			text += "\n" + withoutComments(script)
 		}
 	}
-	agents := []harness.Agent{}
+	agents := []contract.Agent{}
 	for _, match := range agentCall.FindAllStringSubmatch(text, -1) {
 		if agent, ok := f.Agents[match[1]]; ok {
 			agents = append(agents, agent)

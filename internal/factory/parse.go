@@ -10,7 +10,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"go.yaml.in/yaml/v3"
 )
@@ -22,7 +22,7 @@ func parseTimeout(field, value string) (time.Duration, error) {
 	return config.ParseTimeout(field, value)
 }
 
-func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipeline, error) {
+func parsePipeline(name, body string, agents map[string]contract.Agent) (rawPipeline, error) {
 	var settings struct {
 		Description  string    `yaml:"description"`
 		Extends      string    `yaml:"extends"`
@@ -189,7 +189,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			if step.IdleTimeout != "" {
 				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set idle_timeout", step.Name)
 			}
-			if override != (harness.Override{}) {
+			if override != (contract.Override{}) {
 				return rawPipeline{}, fmt.Errorf("step %s: gate steps cannot set harness, model, effort or advisor", step.Name)
 			}
 			gateTimeout, err := parseTimeout("step "+step.Name+": gate.timeout", step.Gate.timeout)
@@ -213,7 +213,7 @@ func parsePipeline(name, body string, agents map[string]harness.Agent) (rawPipel
 			if step.Timeout != "" || step.IdleTimeout != "" {
 				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set timeout or idle_timeout", step.Name)
 			}
-			if override != (harness.Override{}) {
+			if override != (contract.Override{}) {
 				return rawPipeline{}, fmt.Errorf("step %s: trigger steps cannot set harness, model, effort or advisor", step.Name)
 			}
 			if err := checkLinked(step.Trigger); err != nil {

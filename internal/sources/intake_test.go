@@ -14,10 +14,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func connected(settings live.Settings, repos ...string) *livetest.Settings {
@@ -220,7 +220,7 @@ func TestAssignAppliesPipelineTitleInputsHarnessModelAndRunsOn(t *testing.T) {
 	request := AssignRequest{
 		Key: "r1", Repo: "owner/repo", IssueNumber: 5, BaseBranch: "release/1", Pipeline: "deploy",
 		Title: "  Fix login  ", Inputs: map[string]string{"environment": "staging"},
-		Override: harness.Override{Harness: " codex ", Model: " gpt-5-codex "}, RunsOn: []string{" GPU ", "linux", "gpu"},
+		Override: contract.Override{Harness: " codex ", Model: " gpt-5-codex "}, RunsOn: []string{" GPU ", "linux", "gpu"},
 	}
 	job, created, err := intake.Assign(t.Context(), request, "alice")
 	if err != nil || !created {

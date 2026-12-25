@@ -15,9 +15,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type runnerAPI struct {
@@ -40,7 +40,7 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 	for _, runner := range view.Runners {
 		response.Runners = append(response.Runners, a.runnerMessage(runner, view.Jobs[runner.Name], view.Hidden[runner.Name]))
 	}
-	for _, known := range harness.Known() {
+	for _, known := range contract.KnownHarnesses() {
 		response.Harnesses = append(response.Harnesses, &jidokav1.Harness{
 			Name:          known.Name,
 			Title:         known.Title,

@@ -6,9 +6,10 @@ import (
 	"sync"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-func (a Agent) unpriced(spec Spec) string {
+func (a Agent) unpriced(spec spec) string {
 	if a.Budget == nil || a.Budget.USD == nil || a.Budget.Tokens != nil || !spec.noCost {
 		return ""
 	}
@@ -17,9 +18,9 @@ func (a Agent) unpriced(spec Spec) string {
 	}
 	model := a.Model
 	if model == "" {
-		model = "the model it leaves to " + spec.Title
+		model = "the model it leaves to " + contract.HarnessTitle(a.Harness)
 	}
-	return fmt.Sprintf("%s reports no cost and prices.yaml has no price for %s, so a budget in dollars cannot hold this agent. Add one, or set budget.tokens.", spec.Title, model)
+	return fmt.Sprintf("%s reports no cost and prices.yaml has no price for %s, so a budget in dollars cannot hold this agent. Add one, or set budget.tokens.", contract.HarnessTitle(a.Harness), model)
 }
 
 type budgetWatch struct {

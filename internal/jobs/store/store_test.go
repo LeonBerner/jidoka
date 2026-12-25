@@ -11,11 +11,11 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func openStore(t *testing.T) *Store {
@@ -279,7 +279,7 @@ func TestJobOverrideRunsOnAndVarsRoundTrip(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	override := harness.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
+	override := contract.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
 	job, createdJob, err := store.CreateJob(ctx, NewJob{
 		Source:    "schedule:audit-deps",
 		Origin:    OriginSchedule,

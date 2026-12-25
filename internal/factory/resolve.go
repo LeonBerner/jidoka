@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
@@ -95,13 +95,13 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				merged.inputs[inputName] = cloneInput(override)
 			}
 		}
-		merged.override = harness.MergeOverride(base.override, current.override)
+		merged.override = contract.MergeOverride(base.override, current.override)
 		// A new harness gets no model, effort or advisor of the previous one.
 		harnessChanged := current.override.Harness != "" && current.override.Harness != base.override.Harness
 		baseStepNames := make(map[string]bool, len(merged.steps))
 		for i, step := range merged.steps {
 			if harnessChanged && step.override.Harness == "" && step.gate == nil && step.trigger == nil {
-				merged.steps[i].override = harness.Override{}
+				merged.steps[i].override = contract.Override{}
 			}
 			baseStepNames[step.name] = true
 		}
@@ -149,7 +149,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.hasCommand = false
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
-						existing.override = harness.Override{}
+						existing.override = contract.Override{}
 						existing.budget = nil
 					}
 				case override.trigger != nil:
@@ -184,7 +184,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.hasCommand = false
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
-						existing.override = harness.Override{}
+						existing.override = contract.Override{}
 						existing.budget = nil
 					}
 				case override.hasCommand:
@@ -198,7 +198,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 					if override.idleTimeoutMillis > 0 {
 						existing.idleTimeoutMillis = override.idleTimeoutMillis
 					}
-					existing.override = harness.MergeOverride(existing.override, override.override)
+					existing.override = contract.MergeOverride(existing.override, override.override)
 					existing.budget = override.budget.Over(existing.budget)
 				default:
 					if existing.gate != nil {
@@ -208,7 +208,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.idleTimeoutMillis > 0 {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set idle_timeout", name, override.name)
 						}
-						if override.override != (harness.Override{}) {
+						if override.override != (contract.Override{}) {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set harness, model, effort or advisor", name, override.name)
 						}
 						if override.budget != nil {
@@ -218,7 +218,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.timeoutMillis > 0 || override.idleTimeoutMillis > 0 {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set timeout or idle_timeout", name, override.name)
 						}
-						if override.override != (harness.Override{}) {
+						if override.override != (contract.Override{}) {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set harness, model, effort or advisor", name, override.name)
 						}
 						if override.budget != nil {
@@ -231,7 +231,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.idleTimeoutMillis > 0 {
 							existing.idleTimeoutMillis = override.idleTimeoutMillis
 						}
-						existing.override = harness.MergeOverride(existing.override, override.override)
+						existing.override = contract.MergeOverride(existing.override, override.override)
 						existing.budget = override.budget.Over(existing.budget)
 					}
 				}
@@ -363,7 +363,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				TimeoutMillis:     step.timeoutMillis,
 				IdleTimeoutMillis: step.idleTimeoutMillis,
 				Budget:            step.budget,
-			}, harness.MergeOverride(done.override, step.override))
+			}, contract.MergeOverride(done.override, step.override))
 		}
 		sendBackTo, err := resolveSendBack(done.steps, steps)
 		if err != nil {

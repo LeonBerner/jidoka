@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type writable func(ctx context.Context, id string) (jobstore.Job, error)
@@ -52,12 +52,12 @@ func TestAForkChangesWhatItNames(t *testing.T) {
 	first := finishedJob(t, intake, "api:first", evalBase)
 	for name, test := range map[string]struct {
 		request     ForkRequest
-		want        harness.Override
+		want        contract.Override
 		wantRequest string
 	}{
 		"the prompt":  {ForkRequest{Prompt: "  Rewrite parse.go\n"}, first.Override, "Rewrite parse.go"},
-		"the model":   {ForkRequest{Override: harness.Override{Model: "gpt-5-mini"}}, harness.Override{Harness: "codex", Model: "gpt-5-mini"}, "Fix the bug in parse.go"},
-		"the harness": {ForkRequest{Override: harness.Override{Harness: "claude"}}, harness.Override{Harness: "claude"}, "Fix the bug in parse.go"},
+		"the model":   {ForkRequest{Override: contract.Override{Model: "gpt-5-mini"}}, contract.Override{Harness: "codex", Model: "gpt-5-mini"}, "Fix the bug in parse.go"},
+		"the harness": {ForkRequest{Override: contract.Override{Harness: "claude"}}, contract.Override{Harness: "claude"}, "Fix the bug in parse.go"},
 	} {
 		test.request.Key, test.request.JobID, test.request.ActsFor = name, first.ID, jobs.ActsForOperator
 		fork, _, err := intake.Fork(t.Context(), test.request, "bob")
@@ -102,7 +102,7 @@ func TestAForkNeedsAKeyAStartCommitAndAJobThatIsNoEval(t *testing.T) {
 		"no key":             {ForkRequest{JobID: first.ID}, ErrInvalidRequest},
 		"no start commit":    {ForkRequest{Key: "one", JobID: noCheckout.ID}, ErrCannotFork},
 		"an eval job":        {ForkRequest{Key: "one", JobID: evalJob.ID}, ErrCannotFork},
-		"an unknown harness": {ForkRequest{Key: "one", JobID: first.ID, Override: harness.Override{Harness: "abacus"}}, ErrInvalidRequest},
+		"an unknown harness": {ForkRequest{Key: "one", JobID: first.ID, Override: contract.Override{Harness: "abacus"}}, ErrInvalidRequest},
 	} {
 		if _, _, err := intake.Fork(t.Context(), test.request, "bob"); !errors.Is(err, test.want) {
 			t.Errorf("%s: err = %v, want %v", name, err, test.want)

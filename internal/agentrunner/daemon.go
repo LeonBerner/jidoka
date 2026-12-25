@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type Daemon struct {
@@ -66,7 +67,7 @@ func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*D
 				fmt.Fprintf(log, "jidoka: warning: acp: %s is not on PATH, so this runner takes no agent that runs it\n", program)
 				continue
 			}
-			daemon.installed = append(daemon.installed, harness.ACPHarness(program))
+			daemon.installed = append(daemon.installed, contract.ACPHarness(program))
 		}
 	case runnerConfig.Docker != nil && len(runnerConfig.Docker.Harnesses) > 0:
 		daemon.installed = append([]string(nil), runnerConfig.Docker.Harnesses...)

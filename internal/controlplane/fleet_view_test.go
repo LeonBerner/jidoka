@@ -15,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func theFleet(t *testing.T, p *planetest.Plane) *jidokav1.ListRunnersResponse {
@@ -63,7 +63,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}},
 		factory.Pipeline{Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review"}}},
 	)
-	loaded.Agents = map[string]harness.Agent{"review": {Name: "review", Harness: "codex"}}
+	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", Harness: "codex"}}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	runner := p.NewRunner(t, "runner-1")
 	p.StartJob(t, planetest.NewJob("taken"))
@@ -95,8 +95,8 @@ func TestTheFleetComesWithTheHarnessesThatJidokaKnows(t *testing.T) {
 	for _, known := range theFleet(t, p).Harnesses {
 		served[known.Name] = known
 	}
-	if names := slices.Sorted(maps.Keys(served)); !slices.Equal(names, harness.Names()) {
-		t.Fatalf("harnesses = %v, want %v", names, harness.Names())
+	if names := slices.Sorted(maps.Keys(served)); !slices.Equal(names, contract.HarnessNames()) {
+		t.Fatalf("harnesses = %v, want %v", names, contract.HarnessNames())
 	}
 	claude := served["claude"]
 	if claude.Title != "Claude Code" || !claude.Advisor || len(claude.ModelExamples) == 0 {
@@ -104,7 +104,7 @@ func TestTheFleetComesWithTheHarnessesThatJidokaKnows(t *testing.T) {
 	}
 	for name, served := range served {
 		for _, effort := range served.Efforts {
-			if err := harness.ValidateOverride(harness.Override{Harness: name, Effort: effort}); err != nil {
+			if err := contract.ValidateOverride(contract.Override{Harness: name, Effort: effort}); err != nil {
 				t.Errorf("the API offers an effort that a job cannot ask for: %v", err)
 			}
 		}
@@ -159,7 +159,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent implement"}}},
 			"review":  {Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
 		},
-		Agents: map[string]harness.Agent{
+		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "codex"},
 			"agy":       {Name: "agy", Harness: "agy"},
@@ -199,7 +199,7 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 			"claude-pipeline": {Name: "claude-pipeline", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent coder"}}},
 			"codex-pipeline":  {Name: "codex-pipeline", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
 		},
-		Agents: map[string]harness.Agent{
+		Agents: map[string]contract.Agent{
 			"coder":    {Name: "coder", Harness: "claude"},
 			"reviewer": {Name: "reviewer", Harness: "codex"},
 		},

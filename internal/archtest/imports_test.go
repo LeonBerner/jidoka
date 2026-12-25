@@ -14,7 +14,6 @@ const module = "github.com/LeonBerner/jidoka/"
 var shared = []string{
 	"api/runner/v1",
 	"internal/forge",
-	"internal/harness",
 	"internal/config",
 	"internal/githubapp",
 	"internal/ship",
@@ -33,6 +32,7 @@ var runnerSide = []string{
 	"internal/sandbox/...",
 	"internal/forgeauth/...",
 	"internal/egress/...",
+	"internal/harness",
 }
 
 var cores = []string{

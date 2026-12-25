@@ -8,6 +8,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // Claude Code loads only the runner's own settings, since a workspace's .claude/
@@ -230,7 +231,7 @@ func describe(e event, cwd string) []string {
 	switch e.Type {
 	case "system":
 		if e.Subtype == "init" && e.Model != "" {
-			return []string{startLine(title("claude"), e.Model)}
+			return []string{startLine(contract.HarnessTitle("claude"), e.Model)}
 		}
 	case "assistant":
 		var lines []string
@@ -241,7 +242,7 @@ func describe(e event, cwd string) []string {
 					lines = append(lines, text)
 				}
 			case "tool_use":
-				lines = append(lines, ActionPrefix+action(b, cwd))
+				lines = append(lines, contract.ActionPrefix+action(b, cwd))
 			}
 		}
 		return lines

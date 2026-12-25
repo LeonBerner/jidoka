@@ -10,9 +10,9 @@ import (
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // SourceKey makes a NewJob idempotent.
@@ -28,7 +28,7 @@ type NewJob struct {
 	Title       string
 	Body        string
 	Agent       string
-	harness.Override
+	contract.Override
 	RunsOn      []string
 	Vars        map[string]string
 	ParentJobID string

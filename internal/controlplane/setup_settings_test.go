@@ -15,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func sameMessages[M proto.Message](t *testing.T, want, got []M) {
@@ -257,9 +257,9 @@ func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 func TestListAgentsReturnsFrontMatterPromptAndUses(t *testing.T) {
 	loaded := planetest.Pipelines(
 		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}},
-		factory.Pipeline{Name: "quick", Override: harness.Override{Harness: "agy", Model: "gemini-4-neon-high"}, Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
+		factory.Pipeline{Name: "quick", Override: contract.Override{Harness: "agy", Model: "gemini-4-neon-high"}, Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
 	)
-	loaded.Agents = map[string]harness.Agent{
+	loaded.Agents = map[string]contract.Agent{
 		"implement": {Name: "implement", Harness: "claude", Model: "opus", Prompt: "Implement the request."},
 		"review":    {Name: "review", Harness: "codex", Program: "/opt/codex", Prompt: "Review the diff."},
 		"unused":    {Name: "unused", Harness: "pi", Prompt: "Unused instructions."},

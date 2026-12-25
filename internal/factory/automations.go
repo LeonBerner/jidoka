@@ -11,7 +11,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func automationOf(row sqlitedb.Automation) (Automation, error) {
@@ -23,7 +23,7 @@ func automationOf(row sqlitedb.Automation) (Automation, error) {
 		Prompt:     row.Prompt,
 		Schedule:   row.Schedule,
 		Timezone:   row.Timezone,
-		Override:   harness.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
+		Override:   contract.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
 		RunsOn:     splitLabels(row.RunsOn),
 		Saved:      true,
 		CreatedBy:  row.CreatedBy,

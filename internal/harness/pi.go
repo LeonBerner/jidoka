@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type Pi struct{}
@@ -65,14 +67,14 @@ func formatPi(r io.Reader, w io.Writer, cwd string, meter Meter, now func() time
 		}
 		switch e.Type {
 		case "agent_start":
-			return []string{startLine(title("pi"), "")}, true
+			return []string{startLine(contract.HarnessTitle("pi"), "")}, true
 		case "agent_end":
 			return []string{fmt.Sprintf("Finished after %d turns", turns)}, true
 		case "turn_end":
 			turns++
 		case "tool_execution_start":
 			calls.begin(e.callID(), e.ToolName, e.Args)
-			return []string{ActionPrefix + piAction(e, cwd)}, true
+			return []string{contract.ActionPrefix + piAction(e, cwd)}, true
 		case "tool_execution_end":
 			if !calls.end(e.callID(), e.IsError, e.result()) {
 				calls.instant(e.ToolName, e.IsError, e.Args, e.result())

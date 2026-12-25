@@ -86,7 +86,7 @@ func TestAgentListsTheSkillsAfterTheRulesInEveryHarness(t *testing.T) {
 		"- core: Read first, then the rest. (" + filepath.Join(control, "skills", "core", "SKILL.md") + ")\n" +
 		"- review: Review a change. (" + filepath.Join(control, "skills", "review", "SKILL.md") + ")\n\n" +
 		"Review the branch."
-	for _, name := range harness.Names() {
+	for _, name := range contract.HarnessNames() {
 		t.Setenv("JIDOKA_HARNESS", name)
 		system, _, agent, err := agentTurn(control, "review", io.Discard)
 		if err != nil || agent.Harness != name {

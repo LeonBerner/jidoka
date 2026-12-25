@@ -8,9 +8,9 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type fleetView struct {
@@ -83,7 +83,7 @@ func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 	return waits
 }
 
-func (a runnerAPI) currentAgents(pipelineName, step string, override harness.Override) []runnerv1.Agent {
+func (a runnerAPI) currentAgents(pipelineName, step string, override contract.Override) []runnerv1.Agent {
 	loaded := a.current.Settings().Factory
 	if loaded == nil {
 		return nil

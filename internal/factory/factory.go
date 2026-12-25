@@ -13,7 +13,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -46,7 +46,7 @@ func ValidateInputValue(name, value string) error {
 type Factory struct {
 	Pipelines   map[string]Pipeline
 	Automations []Automation
-	Agents      map[string]harness.Agent
+	Agents      map[string]contract.Agent
 	// Files leave out the project overlays. A run carries FilesFor.
 	Files    map[string]string
 	Overlays map[string]map[string]string

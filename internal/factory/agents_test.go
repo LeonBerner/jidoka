@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	factory := &Factory{
 		Files: map[string]string{"scripts/review.sh": "rm -f review.json\njidoka agent review\njidoka verdict\n"},
-		Agents: map[string]harness.Agent{
+		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "agy"},
 			"custom":    {Name: "custom", Harness: "codex", Program: "/opt/codex"},
@@ -33,7 +33,7 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	if got := factory.Needs(open); !slices.Equal(got, []string{"acp:opencode"}) {
 		t.Fatalf("needs = %v", got)
 	}
-	if got := factory.Needs(open.WithOverride(harness.Override{Harness: "codex"})); !slices.Equal(got, []string{"codex"}) {
+	if got := factory.Needs(open.WithOverride(contract.Override{Harness: "codex"})); !slices.Equal(got, []string{"codex"}) {
 		t.Fatalf("needs with an override = %v", got)
 	}
 	if got := factory.Needs(Pipeline{Steps: []runnerv1.Step{{Name: "test", Run: "go test ./..."}}}); len(got) != 0 {
@@ -44,7 +44,7 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 func TestStepAgentsIgnoresShellComments(t *testing.T) {
 	factory := &Factory{
 		Files: map[string]string{"scripts/review.sh": "#!/bin/sh\n# jidoka agent codex, once it can review\n  # jidoka agent codex\njidoka agent review # not jidoka agent codex\necho 'jidoka agent implement # quoted'\n"},
-		Agents: map[string]harness.Agent{
+		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "agy"},
 			"codex":     {Name: "codex", Harness: "codex"},
@@ -81,7 +81,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
 			"scripts/revise.sh": "#!/bin/sh\njidoka agent revise\njidoka agent review\n",
 		},
-		Agents: map[string]harness.Agent{
+		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", Harness: "claude", Model: "sonnet"},
 			"review":    {Name: "review", Harness: "claude", Model: "sonnet"},
 			"revise":    {Name: "revise", Harness: "claude"},
@@ -90,7 +90,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	}
 
 	neon := Pipeline{
-		Override: harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
+		Override: contract.Override{Harness: "agy", Model: "gemini-4-neon-high"},
 		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "review.sh"},
@@ -111,7 +111,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	}
 
 	cross := Pipeline{
-		Override: harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
+		Override: contract.Override{Harness: "agy", Model: "gemini-4-neon-high"},
 		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
 			{Name: "review", Run: "review.sh", Harness: "claude", Model: "opus"},
@@ -188,7 +188,7 @@ func TestAnOptionItsAgentsHarnessDoesNotTakeIsRefused(t *testing.T) {
 		t.Errorf("automation: err = %v", err)
 	}
 	pipeline, _ := loaded.Pipeline("default")
-	for override, want := range map[harness.Override]string{
+	for override, want := range map[contract.Override]string{
 		{}:                                   "",
 		{Effort: "low"}:                      "agent review: harness agy has no effort setting",
 		{Harness: "claude", Effort: "low"}:   "",

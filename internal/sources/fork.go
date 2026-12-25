@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var ErrCannotFork = errors.New("the job cannot be forked")
@@ -19,7 +19,7 @@ type ForkRequest struct {
 	Key    string
 	JobID  string
 	Prompt string
-	harness.Override
+	contract.Override
 	Origin  string
 	ActsFor jobs.ActsFor
 }
@@ -58,8 +58,8 @@ func (i *Intake) Fork(ctx context.Context, request ForkRequest, by string) (jobs
 	if base == "" {
 		return jobstore.Job{}, false, fmt.Errorf("%w: no run of it ended with a checkout yet, so Jidoka does not know the commit that it started from", ErrCannotFork)
 	}
-	override := harness.MergeOverride(original.Override, harness.TrimOverride(request.Override))
-	if err := harness.ValidateOverride(override); err != nil {
+	override := contract.MergeOverride(original.Override, contract.TrimOverride(request.Override))
+	if err := contract.ValidateOverride(override); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	return i.start(ctx, start{

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // A nil Default makes the input required. Any other Default, "" too, makes it
@@ -49,7 +49,7 @@ type Pipeline struct {
 	Timeout time.Duration
 	// Zero means the server's queue_timeout.
 	QueueTimeout time.Duration
-	harness.Override
+	contract.Override
 	// Empty matches any runner.
 	RunsOn    []string
 	Isolation runnerv1.Isolation
@@ -210,20 +210,20 @@ func (p Pipeline) EffectiveStep(step runnerv1.Step) runnerv1.Step {
 	if step.Gate != nil || step.Trigger != nil {
 		return step
 	}
-	return withStepOverride(step, harness.MergeOverride(p.Override, stepOverride(step)))
+	return withStepOverride(step, contract.MergeOverride(p.Override, stepOverride(step)))
 }
 
-func stepOverride(step runnerv1.Step) harness.Override {
-	return harness.Override{Harness: step.Harness, Model: step.Model, Effort: step.Effort, Advisor: step.Advisor}
+func stepOverride(step runnerv1.Step) contract.Override {
+	return contract.Override{Harness: step.Harness, Model: step.Model, Effort: step.Effort, Advisor: step.Advisor}
 }
 
-func withStepOverride(step runnerv1.Step, override harness.Override) runnerv1.Step {
+func withStepOverride(step runnerv1.Step, override contract.Override) runnerv1.Step {
 	step.Harness, step.Model, step.Effort, step.Advisor = override.Harness, override.Model, override.Effort, override.Advisor
 	return step
 }
 
 // CheckOverride sees agents only in a pipeline that Factory.Pipeline returned.
-func (p Pipeline) CheckOverride(override harness.Override) error {
+func (p Pipeline) CheckOverride(override contract.Override) error {
 	if p.factory == nil {
 		return nil
 	}
@@ -231,14 +231,14 @@ func (p Pipeline) CheckOverride(override harness.Override) error {
 }
 
 // The merge gate run's steps keep what the factory says.
-func (p Pipeline) WithOverride(override harness.Override) Pipeline {
-	if override == (harness.Override{}) {
+func (p Pipeline) WithOverride(override contract.Override) Pipeline {
+	if override == (contract.Override{}) {
 		return p
 	}
 	overridden := p
 	// Each step gets its effective override below, so the pipeline's own must
 	// not apply again.
-	overridden.Override = harness.Override{}
+	overridden.Override = contract.Override{}
 	overridden.OnMerge = cloneTriggerSpecs(p.OnMerge)
 	if len(p.inheritedNonEmpty) > 0 {
 		overridden.inheritedNonEmpty = maps.Clone(p.inheritedNonEmpty)
@@ -248,7 +248,7 @@ func (p Pipeline) WithOverride(override harness.Override) Pipeline {
 	for index, step := range p.Steps {
 		effective := p.EffectiveStep(step)
 		if effective.Gate == nil && effective.Trigger == nil && (judged < 0 || index < judged) {
-			effective = withStepOverride(effective, harness.MergeOverride(stepOverride(effective), override))
+			effective = withStepOverride(effective, contract.MergeOverride(stepOverride(effective), override))
 		}
 		overridden.Steps[index] = effective
 	}

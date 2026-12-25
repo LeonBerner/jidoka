@@ -10,8 +10,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func stepsRunner(labels ...string) runnerv1.Hello {
@@ -183,7 +183,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
 			setQueueTimeout(e, 30*time.Minute)
-			factoryOf(e).Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "codex"}}
+			factoryOf(e).Agents = map[string]contract.Agent{"implement": {Name: "implement", Harness: "codex"}}
 			now := start
 			clockAt(e, &now)
 			jobID := test.queue(t, e)

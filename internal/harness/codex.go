@@ -8,6 +8,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // Codex has no separate system prompt, so the instructions come first in the
@@ -115,7 +116,7 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, meter Meter, now func() t
 		}
 		switch e.Type {
 		case "thread.started":
-			return []string{startLine(title("codex"), "")}, true
+			return []string{startLine(contract.HarnessTitle("codex"), "")}, true
 		case "turn.completed":
 			turns++
 			limit = nil
@@ -141,7 +142,7 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, meter Meter, now func() t
 			return []string{"Error: " + firstLine(e.Message, 200)}, true
 		case "item.started":
 			if e.Item.Type == "command_execution" {
-				return []string{ActionPrefix + "Run " + firstLine(e.Item.Command, 160)}, true
+				return []string{contract.ActionPrefix + "Run " + firstLine(e.Item.Command, 160)}, true
 			}
 		case "item.completed":
 			switch e.Item.Type {
@@ -156,13 +157,13 @@ func formatCodex(r io.Reader, w io.Writer, cwd string, meter Meter, now func() t
 			case "file_change":
 				lines := make([]string, 0, len(e.Item.Changes))
 				for _, change := range e.Item.Changes {
-					lines = append(lines, ActionPrefix+"Edit "+relative(cwd, change.Path))
+					lines = append(lines, contract.ActionPrefix+"Edit "+relative(cwd, change.Path))
 				}
 				return lines, true
 			case "web_search":
-				return []string{ActionPrefix + "Search the web for " + firstLine(e.Item.Query, 120)}, true
+				return []string{contract.ActionPrefix + "Search the web for " + firstLine(e.Item.Query, 120)}, true
 			case "mcp_tool_call":
-				return []string{ActionPrefix + "Use " + e.Item.Server + " " + e.Item.Tool}, true
+				return []string{contract.ActionPrefix + "Use " + e.Item.Server + " " + e.Item.Tool}, true
 			case "error":
 				return []string{"Error: " + firstLine(e.Item.Text, 200)}, true
 			}

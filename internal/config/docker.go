@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -106,7 +106,7 @@ func (d Docker) Validate() error {
 		}
 	}
 	for _, name := range d.Harnesses {
-		if err := harness.ValidateRunnerHarness(name); err != nil {
+		if err := contract.ValidateRunnerHarness(name); err != nil {
 			return fmt.Errorf("docker.harnesses: %w", err)
 		}
 	}

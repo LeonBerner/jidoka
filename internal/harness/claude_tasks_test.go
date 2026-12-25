@@ -161,7 +161,7 @@ func runFake(t *testing.T, stream string) (int, string) {
 		t.Fatal(err)
 	}
 	defer log.Close()
-	agent := Agent{Name: "implement", Harness: "claude", Program: fake, Prompt: "Implement."}
+	agent := Agent{Agent: contract.Agent{Name: "implement", Harness: "claude", Program: fake, Prompt: "Implement."}}
 	noACP := func(name string) (string, error) { return "", os.ErrNotExist }
 	code, err := agent.Run(t.Context(), "Rules.", "Fix it.", 0, log, log, usagePath, noACP)
 	if err != nil {

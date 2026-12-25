@@ -9,7 +9,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
@@ -20,7 +19,7 @@ type rawPipeline struct {
 	description  string
 	timeout      time.Duration
 	queueTimeout time.Duration
-	override     harness.Override
+	override     contract.Override
 	runsOn       []string
 	hasRunsOn    bool
 	isolation    runnerv1.Isolation
@@ -396,7 +395,7 @@ type rawStep struct {
 	trigger           *rawTrigger
 	timeoutMillis     int64
 	idleTimeoutMillis int64
-	override          harness.Override
+	override          contract.Override
 	budget            *runnerv1.Budget
 }
 
@@ -407,7 +406,7 @@ type overrideYAML struct {
 	Advisor string `yaml:"advisor"`
 }
 
-func parseOverride(raw overrideYAML) (harness.Override, error) {
-	override := harness.TrimOverride(harness.Override(raw))
-	return override, harness.ValidateOverride(override)
+func parseOverride(raw overrideYAML) (contract.Override, error) {
+	override := contract.TrimOverride(contract.Override(raw))
+	return override, contract.ValidateOverride(override)
 }

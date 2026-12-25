@@ -1,91 +1,23 @@
 package harness
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"go.yaml.in/yaml/v3"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type Agent struct {
-	Name    string
-	Harness string
-	Model   string
-	Effort  string
-	Advisor string
-	// Program's key in the agent file is command.
-	Program string
-	Args    []string
-	Prompt  string
+	contract.Agent
 	// No agent file sets Prices or Budget: jidoka agent takes them from the run.
 	Prices []runnerv1.Price
 	Budget *runnerv1.Budget
-}
-
-const fence = "---\n"
-
-func ParseAgent(name, body string) (Agent, error) {
-	body = strings.ReplaceAll(body, "\r\n", "\n")
-	if !strings.HasPrefix(body, fence) {
-		return Agent{}, errors.New("must start with --- YAML front matter that names its harness")
-	}
-	front, prompt, found := strings.Cut(strings.TrimPrefix(body, fence), "\n"+fence)
-	if !found {
-		front, found = strings.CutSuffix(strings.TrimPrefix(body, fence), "\n---")
-		if !found {
-			return Agent{}, errors.New("front matter is not closed with ---")
-		}
-		prompt = ""
-	}
-	var settings struct {
-		Harness string `yaml:"harness"`
-		Model   string `yaml:"model"`
-		Effort  string `yaml:"effort"`
-		Advisor string `yaml:"advisor"`
-		Command string `yaml:"command"`
-	}
-	decoder := yaml.NewDecoder(bytes.NewReader([]byte(front)))
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&settings); err != nil && !errors.Is(err, io.EOF) {
-		return Agent{}, fmt.Errorf("front matter: %w", err)
-	}
-	spec, ok := lookup(settings.Harness)
-	if !ok {
-		names := make([]string, 0, len(specs))
-		for _, spec := range specs {
-			names = append(names, spec.Name)
-		}
-		return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(names, ", "), settings.Harness)
-	}
-	if err := validateOptions(Override{Harness: settings.Harness, Model: settings.Model, Effort: settings.Effort, Advisor: settings.Advisor}); err != nil {
-		return Agent{}, err
-	}
-	if strings.TrimSpace(prompt) == "" {
-		return Agent{}, errors.New("the prompt after the front matter is empty")
-	}
-	agent := Agent{Name: name, Harness: settings.Harness, Model: settings.Model, Effort: settings.Effort, Advisor: settings.Advisor, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}
-	if spec.CommandRequired {
-		command := strings.Fields(settings.Command)
-		if len(command) == 0 {
-			return Agent{}, fmt.Errorf("harness %s needs command:, the program that runs the agent and the arguments that make it speak ACP", spec.Name)
-		}
-		agent.Harness, agent.Program = ACPHarness(filepath.Base(command[0])), command[0]
-		if len(command) > 1 {
-			agent.Args = command[1:]
-		}
-		if err := ValidateRunnerHarness(agent.Harness); err != nil {
-			return Agent{}, fmt.Errorf("command: %w", err)
-		}
-	}
-	return agent, nil
 }
 
 func (a Agent) Run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error)) (int, error) {
@@ -96,7 +28,7 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 	if usagePath != "" {
 		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor, ContextTokens: contextTokens}, now)
 	}
-	spec, _ := specOf(a.Harness)
+	spec := specs[a.Harness]
 	if refusal := a.unpriced(spec); refusal != "" {
 		return 1, errors.New(refusal)
 	}
@@ -117,14 +49,14 @@ func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int
 	return code, err
 }
 
-func (a Agent) runTurn(ctx context.Context, spec Spec, system, prompt string, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), meter Meter, now func() time.Time) (int, error) {
+func (a Agent) runTurn(ctx context.Context, spec spec, system, prompt string, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), meter Meter, now func() time.Time) (int, error) {
 	if line := spec.effortOverridden(a.Effort, os.Getenv); line != "" {
 		if _, err := fmt.Fprintln(stdout, line); err != nil {
 			return 1, err
 		}
 	}
 	turn := Request{System: system, Prompt: prompt, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor}
-	if program, ok := ACPProgram(a.Harness); ok {
+	if program, ok := contract.ACPProgram(a.Harness); ok {
 		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", harness: a.Harness, signIn: program}
 		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, a.Prices, meter, now)
 	}
@@ -140,7 +72,7 @@ func (a Agent) runTurn(ctx context.Context, spec Spec, system, prompt string, st
 }
 
 func (a Agent) command(turn Request) ([]string, string, []string) {
-	spec, _ := lookup(a.Harness)
+	spec := specs[a.Harness]
 	args, stdin := spec.line.Command(turn)
 	if a.Program != "" {
 		args[0] = a.Program

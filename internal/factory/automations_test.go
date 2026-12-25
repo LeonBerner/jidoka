@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
@@ -25,7 +25,7 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		Prompt:    "Review open pull requests.",
 		Schedule:  "0 9 * * 1-5",
 		Timezone:  "UTC",
-		Override:  harness.Override{Harness: "codex", Model: "gpt-5-codex", Effort: "ultra"},
+		Override:  contract.Override{Harness: "codex", Model: "gpt-5-codex", Effort: "ultra"},
 		RunsOn:    []string{" GPU ", "linux", "gpu"},
 		Vars:      map[string]string{"environment": "staging", "notes": ""},
 		CreatedBy: "alice",
@@ -66,7 +66,7 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		Repo:     "owner/api",
 		Pipeline: "opus",
 		Prompt:   "Updated prompt.",
-		Override: harness.Override{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"},
+		Override: contract.Override{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"},
 		RunsOn:   []string{"MacOS", "arm64"},
 		Vars:     map[string]string{"environment": "prod"},
 	})

@@ -17,17 +17,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
-
-// ActionPrefix starts every line that names an action the agent took. The web
-// app shows the latest one as what a running job does now.
-const ActionPrefix = "▸ "
 
 // maxLine bounds a line of agent output. A tool result can hold a whole file.
 const maxLine = 16 << 20
@@ -67,23 +62,23 @@ type Harness interface {
 	Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error)
 }
 
-type Spec struct {
-	// Name is also the name of the harness's program, because runners find and probe a harness by it.
-	Name            string
-	Title           string
-	CommandRequired bool
-	// Efforts are weakest first.
-	Efforts         []string
-	Advisor         bool
-	ModelExamples   []string
-	line            Harness
-	env             []string
-	effortFromAgent bool
-	effortEnv       string
-	noCost          bool
+type spec struct {
+	line Harness
+	env  []string
+	// effortEnv is the variable that wins over the effort of the agent file.
+	effortEnv string
+	noCost    bool
 }
 
-func (s Spec) effortOverridden(effort string, getenv func(string) string) string {
+// specs has one entry for each name of contract.HarnessNames.
+var specs = map[string]spec{
+	"agy":    {line: Agy{}, noCost: true},
+	"claude": {line: Claude{}, env: claudeEnv, effortEnv: "CLAUDE_CODE_EFFORT_LEVEL"},
+	"codex":  {line: Codex{}, noCost: true},
+	"pi":     {line: Pi{}},
+}
+
+func (s spec) effortOverridden(effort string, getenv func(string) string) string {
 	if effort == "" || s.effortEnv == "" {
 		return ""
 	}
@@ -92,65 +87,6 @@ func (s Spec) effortOverridden(effort string, getenv func(string) string) string
 		return ""
 	}
 	return fmt.Sprintf("effort %s is overridden by %s=%s in the runner's environment", effort, s.effortEnv, set)
-}
-
-// specs are the harnesses Jidoka runs, sorted by name.
-var specs = []Spec{
-	{Name: "acp", CommandRequired: true, effortFromAgent: true},
-	{Name: "agy", Title: "Antigravity", line: Agy{}, ModelExamples: []string{"gemini-4-neon-high"}, noCost: true},
-	{Name: "claude", Title: "Claude Code", line: Claude{}, ModelExamples: []string{"sonnet", "opus", "haiku"}, env: claudeEnv, Efforts: []string{"low", "medium", "high", "xhigh", "max"}, effortEnv: "CLAUDE_CODE_EFFORT_LEVEL", Advisor: true},
-	{Name: "codex", Title: "Codex", line: Codex{}, ModelExamples: []string{"gpt-5-codex", "gpt-5"}, noCost: true, Efforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
-	{Name: "pi", Title: "Pi", line: Pi{}, ModelExamples: []string{"claude-sonnet-4-5"}, Efforts: []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}},
-}
-
-func lookup(name string) (Spec, bool) {
-	at := slices.IndexFunc(specs, func(spec Spec) bool { return spec.Name == name })
-	if at < 0 {
-		return Spec{}, false
-	}
-	return specs[at], true
-}
-
-func specOf(name string) (Spec, bool) {
-	if _, acp := ACPProgram(name); acp {
-		name = "acp"
-	}
-	return lookup(name)
-}
-
-const acpPrefix = "acp:"
-
-func ACPHarness(program string) string { return acpPrefix + program }
-
-func ACPProgram(name string) (string, bool) { return strings.CutPrefix(name, acpPrefix) }
-
-var programName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-
-func ValidateRunnerHarness(name string) error {
-	program, acp := ACPProgram(name)
-	switch {
-	case slices.Contains(Names(), name):
-	case !acp:
-		return fmt.Errorf("harness must be one of %s or acp:<program>, not %q", strings.Join(Names(), ", "), name)
-	case !programName.MatchString(program):
-		return fmt.Errorf("the program in %q must be a plain name: letters, digits and . _ -, starting with a letter or digit", name)
-	}
-	return nil
-}
-
-func title(name string) string {
-	spec, _ := lookup(name)
-	return spec.Title
-}
-
-func Title(name string) string {
-	if program, acp := ACPProgram(name); acp {
-		return program
-	}
-	if spec, ok := lookup(name); ok && spec.Title != "" {
-		return spec.Title
-	}
-	return name
 }
 
 // The web app's transcript reads this line.
@@ -163,25 +99,12 @@ func startLine(title, model string) string {
 
 func Installed(lookPath func(string) (string, error)) []string {
 	installed := []string{}
-	for _, name := range Names() {
+	for _, name := range contract.HarnessNames() {
 		if _, err := lookPath(name); err == nil {
 			installed = append(installed, name)
 		}
 	}
 	return installed
-}
-
-// Known leaves out acp, which only a factory names.
-func Known() []Spec {
-	return slices.DeleteFunc(slices.Clone(specs), func(spec Spec) bool { return spec.line == nil })
-}
-
-func Names() []string {
-	names := make([]string, 0, len(specs))
-	for _, spec := range Known() {
-		names = append(names, spec.Name)
-	}
-	return names
 }
 
 func eachLine(r io.Reader, w io.Writer, cwd string, handle func(line string) ([]string, bool)) error {

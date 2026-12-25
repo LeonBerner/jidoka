@@ -18,9 +18,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
@@ -116,7 +116,7 @@ func TestServeStopsOnCancellation(t *testing.T) {
 
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "jidoka agent review"})
-	loaded.Agents = map[string]harness.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
+	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	p.StartJob(t, planetest.NewJob("k"))
 	runner := p.NewRunner(t, "runner-1")

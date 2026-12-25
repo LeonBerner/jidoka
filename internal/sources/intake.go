@@ -10,11 +10,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const maxRequestIDBytes = 200
@@ -29,7 +29,7 @@ type AssignRequest struct {
 	IssueNumber int
 	Title       string
 	Inputs      map[string]string
-	harness.Override
+	contract.Override
 	RunsOn  []string
 	ActsFor jobs.ActsFor
 }
@@ -91,8 +91,8 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if request.IssueNumber <= 0 {
 		return jobstore.Job{}, false, invalid("issue_number must be positive")
 	}
-	override := harness.TrimOverride(request.Override)
-	if err := harness.ValidateOverride(override); err != nil {
+	override := contract.TrimOverride(request.Override)
+	if err := contract.ValidateOverride(override); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
