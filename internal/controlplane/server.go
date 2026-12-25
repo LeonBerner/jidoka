@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"net"
 	"net/http"
@@ -38,6 +37,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/jidoka/web"
 )
 
 const (
@@ -563,7 +563,7 @@ func (s *Server) Handler(role Role) http.Handler {
 		s.mountRunnerProtocol(mux)
 		mux.Handle("/mcp", s.mcpHandler(mux))
 		mux.HandleFunc(forgeReadRoute, s.readForge)
-		mux.Handle("/", http.FileServer(http.FS(mustSub(webAssets, webRoot))))
+		mux.Handle("/", http.FileServerFS(web.Files()))
 	}
 	var handler http.Handler = s.proxyHeaders(s.csrfMiddleware(mux))
 	cfg := s.state().config
@@ -575,14 +575,6 @@ func (s *Server) Handler(role Role) http.Handler {
 		handler = loopbackHostOnly(publicURLHost(cfg.Server.PublicURL), handler)
 	}
 	return s.securityHeaders(handler)
-}
-
-func mustSub(files fs.FS, directory string) fs.FS {
-	sub, err := fs.Sub(files, directory)
-	if err != nil {
-		panic(err)
-	}
-	return sub
 }
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {

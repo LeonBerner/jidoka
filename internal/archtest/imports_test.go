@@ -86,6 +86,16 @@ var rules = []rule{
 		why:     "the example runner shows what a runner outside Jidoka needs: the protocol and the SDK",
 	},
 	{
+		from: []string{"web"},
+		why:  "it holds the files of the web app and nothing else",
+	},
+	{
+		from:    []string{"cmd/...", "internal/..."},
+		except:  []string{"internal/controlplane"},
+		mustNot: []string{"web"},
+		why:     "only the control plane serves the web app",
+	},
+	{
 		from: []string{"internal/forge", "internal/tracker", "internal/metrics"},
 		why:  "a port depends on nothing else in Jidoka",
 	},

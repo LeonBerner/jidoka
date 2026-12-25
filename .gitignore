@@ -6,19 +6,19 @@
 *.tmp
 __pycache__/
 *.py[cod]
-internal/controlplane/web/node_modules/
+web/node_modules/
 *.tsbuildinfo
-internal/controlplane/web/dist/
+web/dist/
 
 # Hallmark sloplint screenshots and records
 .hallmark/
 
 # Playwright output from the web app's browser gate
-internal/controlplane/web/e2e/results/
-internal/controlplane/web/e2e/report/
+web/e2e/results/
+web/e2e/report/
 
 # The screenshot baselines, an artifact of the CI runs on main
-internal/controlplane/web/e2e/screenshots/
+web/e2e/screenshots/
 
 # The public site
 site/node_modules/

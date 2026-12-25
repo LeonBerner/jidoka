@@ -99,7 +99,7 @@ The public site shows parts of the web app at a device scale of 2, in light and 
 are in `site/src/assets/screenshots/`.
 
 1. To add a picture or change a crop, edit `sitePictures` in
-   `internal/controlplane/web/e2e/screens.spec.js`.
+   `web/e2e/screens.spec.js`.
 2. Run `just e2e-update`. It writes the pictures.
 3. Look at each picture at 640 pixels wide. If you cannot read its text, crop it to a smaller part.
 
@@ -114,7 +114,7 @@ The landing page has a video of one job, in light and dark. It shows the real we
 data, and its clock runs fast so that the waits are short. The files are in `site/src/assets/video/`.
 
 1. Install `ffmpeg` with `libx264`. If it is not on your `PATH`, set `FFMPEG` to its path.
-2. In `internal/controlplane/web`, run `npm ci`, then `npx playwright install chromium`.
+2. In `web`, run `npm ci`, then `npx playwright install chromium`.
 3. To change what happens to the job, edit `e2e/video/story.js` in that folder. To change the order
    or the length of the scenes, edit `play` in `e2e/video/record.js`.
 4. To change a caption, edit `site/src/assets/video/captions.json`. The page shows the same text.

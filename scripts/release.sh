@@ -17,7 +17,7 @@ if find "$output_dir" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
 fi
 
 # The webapp tag embeds the web app, and the build fails without it.
-(cd internal/controlplane/web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+(cd web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
 
 build_dir=$(mktemp -d)
 trap 'rm -rf "$build_dir"' EXIT

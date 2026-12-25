@@ -2,6 +2,11 @@ module github.com/LeonBerner/jidoka
 
 go 1.26.12
 
+ignore (
+	./site/node_modules
+	./web/node_modules
+)
+
 require (
 	connectrpc.com/connect v1.21.1
 	github.com/dbos-inc/dbos-transact-golang v1.11.0

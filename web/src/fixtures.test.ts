@@ -40,7 +40,7 @@ for (const file of scenarios) {
 }
 
 test("the default pipeline in every scenario has the steps of the one that Jidoka ships", () => {
-  const file = readFileSync(join(import.meta.dirname, "../../../../examples/factory/pipelines/default.yaml"), "utf8");
+  const file = readFileSync(join(import.meta.dirname, "../../examples/factory/pipelines/default.yaml"), "utf8");
   const shipped = [...file.matchAll(/^ {2}- name: (\S+)$/gm)].map(([, name]) => name);
   expect(shipped).toContain("implement");
   for (const name of ["empty", "factory", "factory-outdated", "pipelines-detail"]) {

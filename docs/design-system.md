@@ -1,7 +1,7 @@
 # Jidoka design system
 
 The design system is the look of Jidoka's web app, which we call Ledger, and the rules that keep it.
-Every frontend change in `internal/controlplane/web` builds against it. In Ledger only state has
+Every frontend change in `web` builds against it. In Ledger only state has
 colour, so a failed job is the first thing that an operator sees.
 
 [`design-system/tokens.css`](design-system/tokens.css) has every value, and this page says when to use
@@ -12,7 +12,7 @@ dark. The public site has the same look at a larger scale, and
 ## Build a screen
 
 1. Build the screen from the [primitives](#primitives) in
-   `internal/controlplane/web/src/components/ui/`.
+   `web/src/components/ui/`.
 2. Take every colour, size, radius, duration and font from a token in `tokens.css`.
 3. Give colour only to a state, as the [three rules](#the-three-rules) say.
 4. Write the copy by the [voice](#voice) rules.
@@ -25,7 +25,7 @@ dark. The public site has the same look at a larger scale, and
 ## Change a token
 
 1. Change the value in [`design-system/tokens.css`](design-system/tokens.css) and in
-   `internal/controlplane/web/src/styles.css`.
+   `web/src/styles.css`.
 2. Run the web app's unit tests. `design-tokens.test.ts` fails when the two files differ, or when a
    colour pair does not pass WCAG AA.
 3. Open [`design-system/index.html`](design-system/index.html) in a browser, and look at the value
@@ -308,7 +308,7 @@ on you is the news that Home exists to give.
 
 ## Primitives
 
-The shared components are in `internal/controlplane/web/src/components/ui/`. Open `#/gallery` in the
+The shared components are in `web/src/components/ui/`. Open `#/gallery` in the
 running app to see every component in every variant. Nothing links there. Use this table where two
 components look alike:
 

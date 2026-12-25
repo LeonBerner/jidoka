@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { appStyles, scanned } from "./test-files";
 
-const docs = readFileSync(join(import.meta.dirname, "../../../../docs/design-system/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const docs = readFileSync(join(import.meta.dirname, "../../docs/design-system/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const states = ["stopped", "attention", "running", "queued", "done", "cancelled"];
 const surfaces = ["sunken", "body", "surface", "overlay"];
 

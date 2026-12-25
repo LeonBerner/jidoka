@@ -2,7 +2,7 @@
 .jidoka
 bin
 **/node_modules
-internal/controlplane/web/dist
+web/dist
 **/auth.json
 **/*.key
 

@@ -13,11 +13,11 @@ const deviceScaleFactor = 1.875;
 const framesPerSecond = 25;
 const origin = "http://localhost";
 
-const folder = new URL("../../../../../site/src/assets/video/", import.meta.url);
+const folder = new URL("../../../site/src/assets/video/", import.meta.url);
 const captions = JSON.parse(readFileSync(new URL("captions.json", folder), "utf8"));
 const stage = {
   "/stage/": ["text/html", new URL("./stage.html", import.meta.url)],
-  "/stage/tokens.css": ["text/css", new URL("../../../../../docs/design-system/tokens.css", import.meta.url)],
+  "/stage/tokens.css": ["text/css", new URL("../../../docs/design-system/tokens.css", import.meta.url)],
   "/stage/geist.woff2": ["font/woff2", new URL("../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2", import.meta.url)],
 };
 

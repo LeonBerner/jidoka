@@ -187,7 +187,7 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(stages[-1], "FROM runner")
 
     def test_the_browser_runner_has_the_browsers_of_the_web_apps_playwright(self):
-        package = json.loads((ROOT / "internal" / "controlplane" / "web" / "package.json").read_text(encoding="utf-8"))
+        package = json.loads((ROOT / "web" / "package.json").read_text(encoding="utf-8"))
         version = package["devDependencies"]["@playwright/test"]
         pinned = re.search(r"(?m)^ARG PLAYWRIGHT_VERSION=(\S+)$", (HERE / "Dockerfile").read_text(encoding="utf-8")).group(1)
         self.assertEqual(pinned, version, "bump PLAYWRIGHT_VERSION in deploy/docker/Dockerfile with @playwright/test")

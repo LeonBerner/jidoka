@@ -34,7 +34,7 @@ not turn on the [sandbox](#the-sandbox-on-a-vm), which the script turns on.
    apt-get install -y ca-certificates curl git gh
    git clone https://github.com/LeonBerner/jidoka.git /usr/local/src/jidoka
    cd /usr/local/src/jidoka
-   (cd internal/controlplane/web && npm ci && npm run build)
+   (cd web && npm ci && npm run build)
    go build -tags webapp -o /usr/local/bin/jidoka ./cmd/jidoka
    useradd --create-home --shell /bin/bash jidoka
    useradd --create-home --shell /bin/bash jidoka-runner
@@ -229,7 +229,7 @@ sign in to the web app and use the API.
 
    ```sh
    cd /usr/local/src/jidoka && git pull --ff-only
-   (cd internal/controlplane/web && npm ci && npm run build)
+   (cd web && npm ci && npm run build)
    go build -tags webapp -o /usr/local/bin/jidoka ./cmd/jidoka
    systemctl restart jidoka-control-plane jidoka-runner
    ```
