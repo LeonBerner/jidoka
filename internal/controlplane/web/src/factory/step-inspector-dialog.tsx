@@ -7,7 +7,8 @@ import type { Pipeline, PipelineTrigger, StepDefinition, StepGate } from "@/gen/
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import { durationMillis } from "@/lib/timestamp";
 import { AgentBadge } from "../agent-badge";
-import { agentKey, agentOptions, harnessLabel } from "../agents";
+import { agentKey, agentOptions } from "../agents";
+import { harnessLabel, useHarnesses } from "../harnesses";
 import { agentFrontMatter, agentOverridden, durationShort, sortedEntries } from "./factory";
 import { Block, FrontMatter, Lines } from "./block";
 import { kindOf, stepKinds } from "./step-kinds";
@@ -19,13 +20,14 @@ function distinctAgentRuns(step: StepDefinition): AgentRef[] {
 }
 
 function StepAgent({ stepAgent, fileAgent }: { stepAgent: AgentRef; fileAgent: Agent | undefined }) {
+  const harnesses = useHarnesses();
   const overridden = agentOverridden(stepAgent, fileAgent);
   return <section data-step-agent={stepAgent.name} className="flex min-w-0 flex-col gap-4 border-t border-border-subtle pt-4">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Code>factory/agents/{stepAgent.name}.md</Code>
       <AgentBadge agent={stepAgent} />
       {overridden && <Badge>Overridden</Badge>}
-      {overridden && fileAgent && <span className="text-sm text-text-secondary">File default: {harnessLabel(fileAgent.harness)} {fileAgent.model ? <Code>{fileAgent.model}</Code> : "default model"}{agentOptions(fileAgent).map(option => `, ${option}`)}</span>}
+      {overridden && fileAgent && <span className="text-sm text-text-secondary">File default: {harnessLabel(harnesses, fileAgent.harness)} {fileAgent.model ? <Code>{fileAgent.model}</Code> : "default model"}{agentOptions(fileAgent).map(option => `, ${option}`)}</span>}
     </div>
     <FrontMatter text={agentFrontMatter(fileAgent)} />
     <Block title="Prompt">

@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { timestampISO } from "@/lib/timestamp";
 import { cn, focusRing } from "@/lib/utils";
-import { harnessLabel } from "../agents";
 import { relativeTime } from "../display";
+import { harnessLabel, useHarnesses } from "../harnesses";
 import { jobHref } from "../routes";
 import { elapsed, runnerCard, type Fact, type Slot } from "./fleet";
 import { useRemoval } from "./remove-runner";
@@ -41,6 +41,7 @@ function Facts({ facts }: { facts: Fact[] }) {
 }
 
 export function RunnerCard({ runner, canRemove, now }: { runner: Runner; canRemove: boolean; now?: number }) {
+  const harnesses = useHarnesses();
   const card = runnerCard(runner);
   const removal = useRemoval(runner);
   const offerRemove = canRemove && card.removable;
@@ -57,7 +58,7 @@ export function RunnerCard({ runner, canRemove, now }: { runner: Runner; canRemo
     <div className="flex min-h-(--size-element-sm) min-w-0 items-center gap-3 text-xs text-text-tertiary">
       {card.state === "offline"
         ? <time dateTime={contact} title={contact} className="tabular-nums">Last contact {relativeTime(card.lastContact, now)}</time>
-        : card.harnesses.length > 0 && <span data-runner-harnesses>{card.harnesses.map(harnessLabel).join(", ")}</span>}
+        : card.harnesses.length > 0 && <span data-runner-harnesses>{card.harnesses.map(name => harnessLabel(harnesses, name)).join(", ")}</span>}
       {offerRemove && !removal.confirming && <Button {...removal.button} variant="ghost" size="sm" aria-label={`Remove ${card.name}`} className="ml-auto">
         <Trash2 aria-hidden="true" />Remove
       </Button>}

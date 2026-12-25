@@ -8,18 +8,12 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdvisorInput, EffortSelect } from "../agent-option-fields";
-import { harnessLabel } from "../agents";
 import { readOptionalBudget, type BudgetFields } from "../budget";
-import { automationHarnesses } from "../automations";
+import { harnessOptions, useHarnesses } from "../harnesses";
 import type { DeclaredInput } from "../new-job";
 import { withCurrent } from "./automation-form";
 import { describeCron } from "./schedule";
 import type { AutomationFlow } from "./use-automation-form";
-
-function harnessOptionLabel(name: string, onlineHarnesses: Set<string>) {
-  const label = harnessLabel(name);
-  return onlineHarnesses.size > 0 && !onlineHarnesses.has(name) ? `${label} (no online runner)` : label;
-}
 
 function Choice({ values, loading, disabled, ...props }: { values: string[]; loading: boolean; disabled: boolean; id: string; value: string; onChange: (event: ChangeEvent<HTMLSelectElement>) => void }) {
   if (loading && !values.length) return <Skeleton shape="control" />;
@@ -102,6 +96,7 @@ export function AutomationFields({ mode, creating = false, flow, onlineHarnesses
   const prefix = `automation-${mode}`;
   const editor = mode === "edit";
   const repositories = withCurrent(options?.repositories ?? [], form.repository);
+  const harnesses = useHarnesses();
   const pipelines = withCurrent((options?.pipelines ?? []).map(item => item.name), form.pipeline);
 
   return <>
@@ -125,7 +120,7 @@ export function AutomationFields({ mode, creating = false, flow, onlineHarnesses
       <Field label="Harness" optional>
         <Select id={`${prefix}-harness`} value={form.harness} onChange={(event: ChangeEvent<HTMLSelectElement>) => chooseHarness(event.target.value)} disabled={pending}>
           <option value="">Pipeline default</option>
-          {automationHarnesses.map(item => <option key={item} value={item}>{harnessOptionLabel(item, onlineHarnesses)}</option>)}
+          {harnessOptions(harnesses, form.harness, onlineHarnesses).map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
         </Select>
       </Field>
       <Field label="Model" optional>

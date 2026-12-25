@@ -11,7 +11,8 @@ option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 // work from the control plane.
 service RunnerService {
   // ListRunners returns every runner the control plane has heard from with the
-  // runs it holds, and the runs still waiting for a runner.
+  // runs it holds, and the runs still waiting for a runner. It also returns the
+  // harnesses that Jidoka knows.
   rpc ListRunners(ListRunnersRequest) returns (ListRunnersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
@@ -37,6 +38,24 @@ message ListRunnersResponse {
   repeated Runner runners = 1;
   // queue is the runs that no runner took yet.
   RunQueue queue = 2;
+  // harnesses lists every agent harness that Jidoka knows by name, sorted by
+  // name, also when no runner has it.
+  repeated Harness harnesses = 3;
+}
+
+// Harness is an agent harness, with what a job can choose for it.
+message Harness {
+  // name is how a factory and a job name it, such as "claude".
+  string name = 1;
+  // title is its name for a person, such as "Claude Code".
+  string title = 2;
+  // efforts are the levels of effort it takes, weakest first. It is empty when
+  // it has no effort setting.
+  repeated string efforts = 3;
+  // advisor is true when it can consult a second model.
+  bool advisor = 4;
+  // model_examples are some models it takes, to help a person fill in a form.
+  repeated string model_examples = 5;
 }
 
 // Runner is one machine or cluster that asks for work, as it last described

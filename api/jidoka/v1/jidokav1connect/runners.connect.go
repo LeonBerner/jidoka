@@ -44,7 +44,8 @@ const (
 // RunnerServiceClient is a client for the jidoka.v1.RunnerService service.
 type RunnerServiceClient interface {
 	// ListRunners returns every runner the control plane has heard from with the
-	// runs it holds, and the runs still waiting for a runner.
+	// runs it holds, and the runs still waiting for a runner. It also returns the
+	// harnesses that Jidoka knows.
 	ListRunners(context.Context, *connect.Request[v1.ListRunnersRequest]) (*connect.Response[v1.ListRunnersResponse], error)
 	// RemoveRunner forgets a runner that is offline and holds no running job, so a
 	// machine taken out of service stops counting in the fleet. A runner that
@@ -100,7 +101,8 @@ func (c *runnerServiceClient) RemoveRunner(ctx context.Context, req *connect.Req
 // RunnerServiceHandler is an implementation of the jidoka.v1.RunnerService service.
 type RunnerServiceHandler interface {
 	// ListRunners returns every runner the control plane has heard from with the
-	// runs it holds, and the runs still waiting for a runner.
+	// runs it holds, and the runs still waiting for a runner. It also returns the
+	// harnesses that Jidoka knows.
 	ListRunners(context.Context, *connect.Request[v1.ListRunnersRequest]) (*connect.Response[v1.ListRunnersResponse], error)
 	// RemoveRunner forgets a runner that is offline and holds no running job, so a
 	// machine taken out of service stops counting in the fleet. A runner that

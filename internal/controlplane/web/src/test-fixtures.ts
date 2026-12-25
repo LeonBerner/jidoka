@@ -87,6 +87,13 @@ export const delivery = (init: Friendly<typeof m.DeliverySchema> = {}) => build(
 
 export const figures = (init: Friendly<typeof m.JobFiguresSchema> = {}) => build(m.JobFiguresSchema, init);
 
+export const knownHarnesses = [
+  { name: "agy", title: "Antigravity", modelExamples: ["gemini-4-neon-high"] },
+  { name: "claude", title: "Claude Code", efforts: ["low", "medium", "high", "xhigh", "max"], advisor: true, modelExamples: ["sonnet", "opus", "haiku"] },
+  { name: "codex", title: "Codex", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], modelExamples: ["gpt-5-codex", "gpt-5"] },
+  { name: "pi", title: "Pi", efforts: ["off", "minimal", "low", "medium", "high", "xhigh", "max"], modelExamples: ["claude-sonnet-4-5"] },
+].map(harness => build(m.HarnessSchema, harness));
+
 type RunnerInit = Omit<Friendly<typeof m.RunnerSchema>, "jobs"> & { jobs?: Part<typeof m.RunnerJobSchema>[] };
 
 export const runner = ({ jobs = [], ...init }: RunnerInit = {}) => build(m.RunnerSchema, { ...init, jobs: jobs.map(job => build(m.RunnerJobSchema, job)) });

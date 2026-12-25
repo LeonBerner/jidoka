@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { at, AutomationSpecSchema, create, runner } from "./test-fixtures";
+import { at, AutomationSpecSchema, create, knownHarnesses, runner } from "./test-fixtures";
 
 import {
   automationExample, automationSpec, canRunAutomation, canSaveAutomation, formatDueAt, formatNextDue,
@@ -41,7 +41,9 @@ test("runAutomationRequest overrides only the fields the run changed", () => {
   expect(runAutomationRequest("daily", form({ prompt: "  Custom prompt  " }), saved)).toStrictEqual({ name: "daily", prompt: "Custom prompt" });
   expect(runAutomationRequest("daily", form({ repository: "owner/api", pipeline: "neon", harness: "codex", model: "gpt-5-codex" }), saved)).toStrictEqual({ name: "daily", repository: "owner/api", pipeline: "neon", harness: "codex", model: "gpt-5-codex" });
   expect(runAutomationRequest("daily", form({ harness: "", model: "" }), saved)).toStrictEqual({ name: "daily", harness: "", model: "" });
-  expect(automationExample).toMatch(/schedule:.*\ntimezone:.*\nrepo:.*\npipeline:/);
+  expect(automationExample(knownHarnesses)).toMatch(/schedule:.*\ntimezone:.*\nrepo:.*\npipeline:/);
+  expect(automationExample(knownHarnesses)).toMatch(/^harness: .*# optional; agy, claude, codex or pi$/m);
+  expect(automationExample([]), "before the harnesses load").toMatch(/^harness: .*# optional$/m);
 });
 
 test("automationSpec and canSaveAutomation handle manual and scheduled forms", () => {

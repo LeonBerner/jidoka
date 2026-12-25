@@ -1,14 +1,14 @@
 import { expect, test } from "vitest";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { clockTime, waitLine, waitRows } from "./job/wait";
-import { Isolation, queueWait } from "./test-fixtures";
+import { Isolation, knownHarnesses, queueWait } from "./test-fixtures";
 
 // Local times, so the clock reads the same in any timezone.
 const now = new Date(2026, 11, 12, 13, 40).getTime();
 const at = (hour: number, minute: number, day = 12) => timestampFromDate(new Date(2026, 11, day, hour, minute));
 
 test("each reason a job waits says what holds it back, what fixes it, and whether a person has to", () => {
-  const rows = (...reasons: Parameters<typeof queueWait>) => waitRows(queueWait(...reasons), now).map(({ kind, says, fix, act }) => [kind, says, fix, act]);
+  const rows = (...reasons: Parameters<typeof queueWait>) => waitRows(queueWait(...reasons), knownHarnesses, now).map(({ kind, says, fix, act }) => [kind, says, fix, act]);
   expect(rows({ case: "noRunnerOnline", value: {} })).toStrictEqual([["noRunnerOnline", "No runner is online", "Start a runner, or check that yours can reach the control plane", true]]);
   expect(rows({ case: "runnerLacks", value: { labels: ["gpu"] } })).toStrictEqual([["runnerLacks", "No online runner has label gpu", "Add it to a runner in runner.yaml and restart the runner", true]]);
   expect(rows({ case: "runnerLacks", value: { harnesses: ["codex", "agy"] } })).toStrictEqual([["runnerLacks", "No online runner has Codex and Antigravity", "Install them on a runner and restart the runner", true]]);
@@ -25,13 +25,13 @@ test("each reason a job waits says what holds it back, what fixes it, and whethe
   expect(rows({ case: "candidateUnread", value: {} })).toStrictEqual([["candidateUnread", "Jidoka could not read this eval’s candidate factory yet", "It reads it again when a runner asks for work", false]]);
   expect(rows({ case: "usageLimit", value: { harness: "Claude Code", retryAt: at(15, 46) } })).toStrictEqual([["usageLimit", "Waits for Claude Code’s usage limit to reset at 15:46", "It resumes at the step that hit it, holding no runner meanwhile", false]]);
   expect(rows(), "nothing holds the job back").toStrictEqual([]);
-  expect(waitRows(undefined)).toStrictEqual([]);
+  expect(waitRows(undefined, knownHarnesses)).toStrictEqual([]);
 });
 
 test("one line sums up why a job waits, from its first reason", () => {
-  const line = (...reasons: Parameters<typeof queueWait>) => waitLine(queueWait(...reasons), now);
+  const line = (...reasons: Parameters<typeof queueWait>) => waitLine(queueWait(...reasons), knownHarnesses, now);
   expect(line()).toBe("Waiting for a runner");
-  expect(waitLine(undefined), "before the job is read").toBe("Waiting for a runner");
+  expect(waitLine(undefined, knownHarnesses), "before the job is read").toBe("Waiting for a runner");
   expect(line({ case: "noRunnerOnline", value: {} })).toBe("Waiting for a runner to come online");
   expect(line({ case: "runnerLacks", value: { harnesses: ["codex"], isolation: Isolation.MICROVM } })).toBe("Waiting for a runner with Codex and at least microVM isolation");
   expect(line({ case: "runnerLacks", value: { labels: ["gpu"] } }, { case: "projectCap", value: { repository: "acme/web", cap: 1, held: 1 } })).toBe("Waiting for a runner with label gpu");

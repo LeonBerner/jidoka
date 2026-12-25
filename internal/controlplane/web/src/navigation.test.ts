@@ -58,7 +58,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
     await heldRun?.promise;
     return { job: { id: "j_new", state: JobState.QUEUED }, created: true };
   });
-  whenSignedIn(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }));
+  whenSignedIn(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 }, harnesses: c.knownHarnesses }));
   whenSignedIn(JobService.method.getJob, async ({ jobId }) => {
     if (jobId === "j_old") {
       await oldJob.promise;

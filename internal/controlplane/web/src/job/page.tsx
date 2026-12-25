@@ -5,6 +5,7 @@ import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { timestampISO } from "@/lib/timestamp";
 import { useNow } from "../display";
 import { useLiveJob } from "../live";
+import { useHarnesses } from "../harnesses";
 import { errorText, useRetry } from "../query";
 import { failureReason, isFinished, jobState } from "../jobs";
 import { blankStep, runViews } from "../step-log";
@@ -72,7 +73,8 @@ export function JobView({ detail, role = UserRole.ADMIN, error = "", onRetry, re
   const heldPush = state === "failed" ? job.heldPush : undefined;
   const overBudget = state === "failed" ? job.overBudget : undefined;
   const others = leftOpen(compared);
-  const queued = waitLine(wait);
+  const harnesses = useHarnesses();
+  const queued = waitLine(wait, harnesses);
   const replies = repliesByRun(history);
   const latestView = views.at(-1);
   const unread = latestView && (state === "running" || state === "waiting") ? replies.get("") ?? [] : [];

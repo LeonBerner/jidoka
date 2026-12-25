@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "./test-fixtures";
+import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, knownHarnesses, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "./test-fixtures";
 import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures } from "@/home/home";
 import { inboxItems } from "@/inbox";
 import { setupProblems } from "@/setup";
@@ -107,7 +107,7 @@ test("each row says what its job is doing, where it failed and what it cost", ()
     ["j_done_today", getJob({ job: line[7], figures: figures({ tokens: 232_400n }) })],
   ]);
   const running = new Map([["j_running_old", runnerJob({ jobId: "j_running_old", step: "implement", stepStartedAt: "2026-06-01T11:47:00Z", agents: [{ name: "implement", harness: "claude", model: "opus" }] })]]);
-  const { needsYou, onTheLine, shippedToday } = homeSections(jobs, { details, loading: new Set(["j_running_new"]), running });
+  const { needsYou, onTheLine, shippedToday } = homeSections(jobs, { details, loading: new Set(["j_running_new"]), running, harnesses: knownHarnesses });
 
   expect(needsYou[0]).toMatchObject({ kind: "failed", failure: { step: "test", reason: "2 of 214 tests failed" }, loading: false });
   const doing = Object.fromEntries(onTheLine.rows.map(row => [row.job.id, row.doing]));

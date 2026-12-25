@@ -1,6 +1,7 @@
 package controlplane_test
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -85,6 +86,28 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	}
 	if fleet.Queue.Waiting != 1 || fleet.Queue.OldestQueuedAt == nil {
 		t.Fatalf("queue = %v", fleet.Queue)
+	}
+}
+
+func TestTheFleetComesWithTheHarnessesThatJidokaKnows(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	served := map[string]*jidokav1.Harness{}
+	for _, known := range theFleet(t, p).Harnesses {
+		served[known.Name] = known
+	}
+	if names := slices.Sorted(maps.Keys(served)); !slices.Equal(names, harness.Names()) {
+		t.Fatalf("harnesses = %v, want %v", names, harness.Names())
+	}
+	claude := served["claude"]
+	if claude.Title != "Claude Code" || !claude.Advisor || len(claude.ModelExamples) == 0 {
+		t.Errorf("claude = %v", claude)
+	}
+	for name, served := range served {
+		for _, effort := range served.Efforts {
+			if err := harness.ValidateOverride(harness.Override{Harness: name, Effort: effort}); err != nil {
+				t.Errorf("the API offers an effort that a job cannot ask for: %v", err)
+			}
+		}
 	}
 }
 

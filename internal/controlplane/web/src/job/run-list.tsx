@@ -5,6 +5,7 @@ import { StatusIcon } from "@/components/ui/status-icon";
 import type { HistoryEntry } from "@/gen/jidoka/v1/jobs_pb";
 import { cn, focusRing } from "@/lib/utils";
 import { agentSummary } from "../agents";
+import { useHarnesses } from "../harnesses";
 import { contextTitle } from "../stats";
 import { latestAction, noStepsNote, runContext, runDuration, runSpend, shortSha, spendTitle, type RunOutcome, type RunView, type StepView } from "../step-log";
 import { runEnding, runLabel, type Ending, type RunEntry, type Selection } from "./runs";
@@ -23,6 +24,7 @@ function EndingWords({ ending }: { ending: Ending }) {
 }
 
 function StepRow({ step, now, selected = false, onPick }: { step: StepView; now: number; selected?: boolean; onPick?: () => void }) {
+  const harnesses = useHarnesses();
   const { state, icon } = stepAndon(step.state);
   const agent = step.agents?.[0];
   const quiet = step.state === "pending" || step.state === "skipped";
@@ -30,7 +32,7 @@ function StepRow({ step, now, selected = false, onPick }: { step: StepView; now:
     <StatusIcon state={state} icon={icon} className="size-(--size-icon-sm)" />
     <span className="flex min-w-0 items-baseline gap-2">
       <span data-step-name className={cn("truncate font-mono", quiet ? "text-text-secondary" : "font-medium text-text-primary")}>{step.name}</span>
-      {agent && <span data-step-agent title={agent.name} className="min-w-0 truncate text-xs text-text-tertiary">{agentSummary(agent)}</span>}
+      {agent && <span data-step-agent title={agent.name} className="min-w-0 truncate text-xs text-text-tertiary">{agentSummary(harnesses, agent)}</span>}
     </span>
     <span data-step-time className={cn("text-xs whitespace-nowrap tabular-nums", stepTone(step.state))}>{stepStatusText(step, now, true)}</span>
   </>;

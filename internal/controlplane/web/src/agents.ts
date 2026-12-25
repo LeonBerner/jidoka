@@ -1,19 +1,6 @@
 import { Isolation, type AgentRef } from "@/gen/jidoka/v1/runners_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
-
-const harnesses: Record<string, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", pi: "Pi" };
-
-export function harnessLabel(harness = ""): string {
-  const program = /^acp:(.+)$/.exec(harness)?.[1];
-  if (program) return `${program} (ACP)`;
-  return harnesses[harness] || harness;
-}
-
-export function harnessList(names: readonly string[] = []): string {
-  const labels = names.map(harnessLabel);
-  if (labels.length < 2) return labels.join("");
-  return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
-}
+import { harnessLabel, harnessList, type Harnesses } from "./harnesses";
 
 export function labelList(labels: readonly string[] = []): string {
   if (!labels.length) return "";
@@ -39,8 +26,8 @@ export function isolationNeed(isolation = Isolation.UNSPECIFIED): string {
   return name ? `at least ${name}` : "";
 }
 
-export function runnerNeeds(harnesses: readonly string[] = [], labels: readonly string[] = [], isolation = Isolation.UNSPECIFIED): string {
-  return [harnessList(harnesses), labelList(labels), isolationNeed(isolation)].filter(Boolean).join(" and ");
+export function runnerNeeds(harnesses: Harnesses, names: readonly string[] = [], labels: readonly string[] = [], isolation = Isolation.UNSPECIFIED): string {
+  return [harnessList(harnesses, names), labelList(labels), isolationNeed(isolation)].filter(Boolean).join(" and ");
 }
 
 export type AgentChoice = Pick<AgentRef, "harness" | "model"> & Partial<Pick<AgentRef, "effort" | "advisor">>;
@@ -49,12 +36,12 @@ export function agentOptions({ effort, advisor }: Partial<Pick<AgentRef, "effort
   return [effort, advisor && `advisor ${advisor}`].filter(option => !!option) as string[];
 }
 
-export function agentSummary(agent: AgentChoice, unnamed = `${harnessLabel(agent.harness)} default`): string {
+export function agentSummary(harnesses: Harnesses, agent: AgentChoice, unnamed = `${harnessLabel(harnesses, agent.harness)} default`): string {
   return [agent.model || unnamed, ...agentOptions(agent)].join(" · ");
 }
 
-export function agentTitle(agent: AgentChoice & Pick<AgentRef, "name">): string {
-  return [`Agent ${agent.name}`, `on ${harnessLabel(agent.harness)}`, `model ${agent.model || "the harness default"}`, agent.effort && `effort ${agent.effort}`, agent.advisor && `advisor ${agent.advisor}`].filter(Boolean).join(", ");
+export function agentTitle(harnesses: Harnesses, agent: AgentChoice & Pick<AgentRef, "name">): string {
+  return [`Agent ${agent.name}`, `on ${harnessLabel(harnesses, agent.harness)}`, `model ${agent.model || "the harness default"}`, agent.effort && `effort ${agent.effort}`, agent.advisor && `advisor ${agent.advisor}`].filter(Boolean).join(", ");
 }
 
 export function agentKey(agent: AgentChoice & Pick<AgentRef, "name">): string {

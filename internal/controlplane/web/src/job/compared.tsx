@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRow
 import { TextLink } from "@/components/ui/text-link";
 import { PullRequestState, type ComparedJob, type Job, type PullRequest } from "@/gen/jidoka/v1/jobs_pb";
 import { durationMillis } from "@/lib/timestamp";
-import { harnessLabel } from "../agents";
+import { harnessLabel, useHarnesses, type Harnesses } from "../harnesses";
 import { formatDuration, jobState, mergeGateRisk } from "../jobs";
 import { PRChip } from "../pr-chip";
 import { RiskBadge } from "../risk-badge";
@@ -18,12 +18,12 @@ import { checksLine } from "./work";
 
 const none = "None";
 
-export function runsWith(job: Pick<Job, "harness" | "model" | "effort">): string {
-  return [job.harness && harnessLabel(job.harness), job.model, job.effort].filter(Boolean).join(", ") || "Pipeline default";
+export function runsWith(harnesses: Harnesses, job: Pick<Job, "harness" | "model" | "effort">): string {
+  return [job.harness && harnessLabel(harnesses, job.harness), job.model, job.effort].filter(Boolean).join(", ") || "Pipeline default";
 }
 
-const measures: { label: string; of: (row: ComparedJob, job: Job) => ReactNode }[] = [
-  { label: "Runs with", of: (_, job) => runsWith(job) },
+const measures: { label: string; of: (row: ComparedJob, job: Job, harnesses: Harnesses) => ReactNode }[] = [
+  { label: "Runs with", of: (_, job, harnesses) => runsWith(harnesses, job) },
   {
     label: "State",
     of: (_, job) => {
@@ -48,6 +48,7 @@ const measures: { label: string; of: (row: ComparedJob, job: Job) => ReactNode }
 ];
 
 export function Compared({ compared, jobId }: { compared: ComparedJob[]; jobId: string }) {
+  const harnesses = useHarnesses();
   const rows = compared.flatMap(row => row.job ? [{ row, job: row.job }] : []);
   return <Section title="Jobs for the same work" data-compared>
     <Table label="Jobs for the same work">
@@ -61,7 +62,7 @@ export function Compared({ compared, jobId }: { compared: ComparedJob[]; jobId: 
       </TableHeader>
       <TableBody>{measures.map(({ label, of }) => <TableRow key={label}>
         <TableRowHead className="font-normal whitespace-nowrap text-text-secondary">{label}</TableRowHead>
-        {rows.map(({ row, job }) => <TableCell key={job.id} className="whitespace-nowrap">{of(row, job)}</TableCell>)}
+        {rows.map(({ row, job }) => <TableCell key={job.id} className="whitespace-nowrap">{of(row, job, harnesses)}</TableCell>)}
       </TableRow>)}</TableBody>
     </Table>
   </Section>;

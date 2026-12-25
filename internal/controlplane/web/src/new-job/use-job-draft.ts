@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { onlineHarnessSet } from "../automations";
 import { canStart, createJobRequest, fieldErrors, formStart, initialInputValues, keyFor, pipelineInputs, type DraftFields } from "../new-job";
+import { harnessOptions, modelPlaceholder, useHarnesses } from "../harnesses";
 import { errorText, useWrite } from "../query";
 import { jobHref } from "../routes";
 import type { RunOptions } from "./use-run-options";
 
 export function useJobDraft(options: RunOptions, fields?: DraftFields) {
-  const [opened] = useState(() => formStart(options, fields));
+  const harnesses = useHarnesses();
+  const [opened] = useState(() => formStart(options, harnesses, fields));
   const [pipeline, setPipeline] = useState(opened.pipeline);
   const [repo, setRepo] = useState(opened.repo);
   const [baseBranch, setBaseBranch] = useState(opened.baseBranch);
@@ -71,7 +73,8 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
     pipeline, repo, baseBranch, inputs, harness, model, effort, advisor, prompt,
     chosen,
     declaredInputs,
-    onlineHarnesses: onlineHarnessSet(options.runners),
+    harnessOptions: harnessOptions(harnesses, harness, onlineHarnessSet(options.runners)),
+    modelPlaceholder: modelPlaceholder(harnesses, harness),
     errors: checked ? errors : {},
     pending,
     error,

@@ -10,6 +10,7 @@ import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
 import { AppShell, BootSkeleton, scrollPageToTop } from "./app-shell";
 import { CommandPalette } from "./command-palette";
+import { HarnessesProvider, useLoadedHarnesses } from "./harnesses";
 import { HomePage } from "./home/home-page";
 import { inboxItems, inboxRequest } from "./inbox";
 import { AutomationsPage } from "./automations/automations-page";
@@ -85,11 +86,12 @@ function Workspace({ me }: { me: GetMeResponse }) {
 
   const items = useMemo(() => inboxItems(inbox.data?.jobs, { me, role }), [inbox.data, me, role]);
   const runners = fleet.data?.runners ?? [];
+  const harnesses = useLoadedHarnesses(fleet.data?.harnesses);
   const who = me.identity;
   const user = who.case === "user" ? who.value : undefined;
   const handle = user ? `@${user.githubLogin}` : who.case === "tokenName" ? who.value : undefined;
 
-  return <AppShell
+  return <HarnessesProvider value={harnesses}><AppShell
     active={navPage(route)}
     crumbs={breadcrumbs(route, role)}
     role={role}
@@ -118,7 +120,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     {route.view === "settings" && <SettingsPage page={route.page ?? ""} me={me} role={role} />}
     {route.view === "runners" && <RunnersPage runners={runners} queue={fleet.data?.queue} loaded={fleet.data !== undefined} error={errorText(fleet.error)} role={role} onRetry={() => fleet.refetch()} />}
     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} inbox={items} />
-  </AppShell>;
+  </AppShell></HarnessesProvider>;
 }
 
 function App() {

@@ -5,7 +5,7 @@ import { emptyMeans } from "@/job/fork";
 import { JobPage, JobView } from "@/job/page";
 import { connectFailure, mockApi } from "./test-api";
 import { buttonNamed, click, eventually, query, render, setValue, staticHtml } from "./test-dom";
-import { HistoryKind, JobService, JobState, MergeDecision, MergeRisk, PullRequestState, RunService, UserRole, getJob, job, runEvents } from "./test-fixtures";
+import { HistoryKind, JobService, JobState, MergeDecision, MergeRisk, PullRequestState, RunService, UserRole, getJob, job, knownHarnesses, runEvents } from "./test-fixtures";
 
 const startCommit = "f".repeat(40);
 const first = (init: Parameters<typeof job>[0] = {}) => job({ id: "j_1", title: "Retry the upload", repository: "owner/repo", pipeline: "default", state: JobState.PR_READY, harness: "codex", model: "gpt-5", ...init });
@@ -26,9 +26,9 @@ test("Fork is on a job whose start commit Jidoka knows, for whoever may run jobs
 
 test("an empty field says what the fork keeps", () => {
   const job = first({ effort: "high" });
-  expect(emptyMeans(job, "")).toStrictEqual({ harness: "Same (Codex)", model: "Same (gpt-5)", effort: "Same (high)", advisor: undefined });
-  expect(emptyMeans(job, "claude"), "another harness keeps no model or effort").toStrictEqual({ harness: "Same (Codex)", model: "Harness default", effort: "Harness default", advisor: undefined });
-  expect(emptyMeans(first({ harness: "", model: "" }), "").model).toBe("Pipeline default");
+  expect(emptyMeans(knownHarnesses, job, "")).toStrictEqual({ harness: "Same (Codex)", model: "Same (gpt-5)", effort: "Same (high)", advisor: undefined });
+  expect(emptyMeans(knownHarnesses, job, "claude"), "another harness keeps no model or effort").toStrictEqual({ harness: "Same (Codex)", model: "Harness default", effort: "Harness default", advisor: undefined });
+  expect(emptyMeans(knownHarnesses, first({ harness: "", model: "" }), "").model).toBe("Pipeline default");
 });
 
 test("a fork sends only what differs, retries with the same key and opens the new job", async () => {
@@ -98,6 +98,6 @@ test("a fork names the job it was forked from, and a job with no fork shows no c
 });
 
 test("runsWith names what a job chose, or its pipeline's default", () => {
-  expect(runsWith({ harness: "claude", model: "opus", effort: "high" })).toBe("Claude Code, opus, high");
-  expect(runsWith({ harness: "", model: "", effort: "" })).toBe("Pipeline default");
+  expect(runsWith(knownHarnesses, { harness: "claude", model: "opus", effort: "high" })).toBe("Claude Code, opus, high");
+  expect(runsWith(knownHarnesses, { harness: "", model: "", effort: "" })).toBe("Pipeline default");
 });

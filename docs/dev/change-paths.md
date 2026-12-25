@@ -105,14 +105,14 @@ An agent that speaks the Agent Client Protocol needs no code. A factory names it
 1. Add `internal/harness/<name>.go`. `Command` makes the arguments, and `Format` reads the output and
    reports the use of tokens.
 2. Add it to `specs` in `internal/harness/harness.go`, in the order of the names. Its name is also the
-   name of its program.
+   name of its program. The forms of the web app read this list from `ListRunners`.
 3. Load only the runner's own settings of the harness
    ([What the runner does not trust](security.md#what-the-runner-does-not-trust)).
 4. If its login is a plain file, add the file to `loginFiles` in `internal/runner/seed.go`. If it reads
    no key from the environment, see how `codexlogin.go` writes a login.
 5. Add its provider to `providers` in `internal/traces/build.go`.
-6. In `internal/controlplane/web/src`, add it to `harnesses` in `agents.ts`, to `automationHarnesses` in
-   `automations.ts`, and to `harness-mark.tsx` and `gallery.tsx`.
+6. In `internal/controlplane/web/src`, add its logo to `harness-mark.tsx` and show it in `gallery.tsx`.
+   Without a logo, the web app shows a generic icon.
 7. Install it in `deploy/docker/Dockerfile`, `deploy/kubernetes/agent-clis/package.json` with its lock,
    and `scripts/setup-vm.sh`.
 8. Add it to `site/src/components/WorksWith.astro`.
