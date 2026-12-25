@@ -70,6 +70,14 @@ func TestParseAgentRejectsBadFiles(t *testing.T) {
 	}
 }
 
+func TestTheErrorForAnUnknownKeyListsTheKeysOfAnAgentFile(t *testing.T) {
+	const want = "front matter: yaml: unmarshal errors:\n  line 2: field steps not found in type struct { " +
+		`Harness string "yaml:\"harness\""; Model string "yaml:\"model\""; Effort string "yaml:\"effort\""; Advisor string "yaml:\"advisor\""; Command string "yaml:\"command\"" }`
+	if _, err := ParseAgent("a", "---\nharness: claude\nsteps: 3\n---\nReview.\n"); err == nil || err.Error() != want {
+		t.Fatalf("error = %v\nwant    %s", err, want)
+	}
+}
+
 func TestAgentOverrideAndMergeOverride(t *testing.T) {
 	base := Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/codex", Prompt: "Review."}
 

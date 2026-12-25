@@ -180,6 +180,24 @@ func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 			want:  []string{"trigger steps cannot set harness, model, effort or advisor"},
 		},
 		{
+			name: "gate: with an effort in a pipeline that extends it",
+			files: map[string]string{
+				"pipelines/target.yaml": "description: Target.\nsteps:\n  - name: work\n    run: true\n",
+				"pipelines/base.yaml":   "description: Base.\nsteps:\n  - name: work\n    run: true\n  - name: a\n    gate: Continue?\n  - name: end\n    run: true\n",
+				"pipelines/child.yaml":  "description: Child.\nextends: base\nsteps:\n  - name: a\n    effort: low\n",
+			},
+			want: []string{"child: step a: gate steps cannot set harness, model, effort or advisor"},
+		},
+		{
+			name: "trigger: with an effort in a pipeline that extends it",
+			files: map[string]string{
+				"pipelines/target.yaml": "description: Target.\nsteps:\n  - name: work\n    run: true\n",
+				"pipelines/base.yaml":   "description: Base.\nsteps:\n  - name: work\n    run: true\n  - name: a\n    trigger: target\n  - name: end\n    run: true\n",
+				"pipelines/child.yaml":  "description: Child.\nextends: base\nsteps:\n  - name: a\n    effort: low\n",
+			},
+			want: []string{"child: step a: trigger steps cannot set harness, model, effort or advisor"},
+		},
+		{
 			name:  "trigger: unknown key inside the mapping",
 			files: withTarget("description: Bad.\nsteps:\n  - name: a\n    trigger:\n      pipeline: target\n      unknown: yes\n"),
 			want:  []string{"unknown key trigger.unknown"},
