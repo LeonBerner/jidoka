@@ -132,7 +132,7 @@ rule that you add to one caller only leaves a way around it.
    `api/runner/v1/merge.go`. The step, the control plane and Insights share it.
 3. Look at each caller in `internal/engine`: `pulls.go`, `merge_gate.go`, `merge_order.go`, and
    `Complete` in `engine.go`.
-4. Look at a person's merge in `internal/controlplane/merge_api.go`. A person can overrule Jidoka's
+4. Look at a person's merge in `internal/engine/person_merge.go`. A person can overrule Jidoka's
    judgment, but never the rules of the forge.
 5. If a factory can set the rule, change `MergePolicy` in `internal/factory/merge.go`.
 6. Add the case to `merge_rule_test.go` in `internal/ship` and in `internal/engine`. These tests search

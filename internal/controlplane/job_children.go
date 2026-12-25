@@ -268,7 +268,7 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 			gateStep = child.Gate.Step
 			gateMessage = strings.TrimSpace(child.Gate.Message)
 		}
-		waitsForChecks := isWaitingForCI(child)
+		waitsForChecks := engine.WaitsForChecks(child)
 		view := &jidokav1.ChildJob{
 			Id:             child.ID,
 			Pipeline:       child.Agent,

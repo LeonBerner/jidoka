@@ -21,9 +21,12 @@ job internal/engine/approved.go
 job internal/engine/merge_order.go
 job internal/engine/access.go
 job internal/engine/job_access.go
+job internal/engine/refused.go
 job internal/engine/work.go
 
 shipping internal/engine/pulls.go
+shipping internal/engine/person_merge.go
+shipping internal/engine/watch.go
 shipping internal/engine/comments.go
 shipping internal/engine/merge_gate.go
 shipping internal/engine/diagnosis.go

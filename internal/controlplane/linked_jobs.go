@@ -73,7 +73,7 @@ func (s *Server) pullRequestMessage(record jobstore.Job, members map[string]stri
 		State:          pullRequestStates.value(record.PRState, jidokav1.PullRequestState_PULL_REQUEST_STATE_UNSPECIFIED),
 		StateChangedAt: timestampPointer(record.PRStateAt),
 		Url:            s.state().live.Forges.PRURL(record.Repo, record.PRNumber),
-		WaitsForChecks: isWaitingForCI(record),
+		WaitsForChecks: engine.WaitsForChecks(record),
 		MergedBy:       mergedBy(record.Job, members),
 	}
 }

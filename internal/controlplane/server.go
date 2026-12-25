@@ -74,6 +74,7 @@ type Server struct {
 	access               *access.Checker
 	callers              apicall.Callers
 	jobAccess            engine.JobAccess
+	merge                engine.PersonMerge
 	feed                 *feed
 	lookers              lookers
 	changes              *database.Channel
@@ -257,11 +258,13 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if interval := outside.intervals.Sources; interval > 0 {
 		schedule.Interval = interval
 	}
+	jobAccess := engine.JobAccess{Jobs: store, Access: checker}
 	server := &Server{
 		outside:              outside,
 		access:               checker,
 		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: stores.Runs},
-		jobAccess:            engine.JobAccess{Jobs: store, Access: checker},
+		jobAccess:            jobAccess,
+		merge:                engine.PersonMerge{Access: jobAccess, Jobs: store, Runs: stores.Runs, People: checker, Forges: checker.Forges, Signals: durable, Log: log},
 		linearChanged:        make(chan struct{}, 1),
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssuesChanged: make(chan struct{}, 1),

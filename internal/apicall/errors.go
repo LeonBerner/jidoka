@@ -17,11 +17,20 @@ import (
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
+var refusedCodes = map[engine.Because]connect.Code{
+	engine.StateForbids: connect.CodeFailedPrecondition,
+	engine.AskInvalid:   connect.CodeInvalidArgument,
+	engine.ForgeSilent:  connect.CodeUnavailable,
+}
+
 func Error(err error) error {
 	var coded *connect.Error
+	var refused *engine.RefusedError
 	switch {
 	case errors.As(err, &coded):
 		return err
+	case errors.As(err, &refused):
+		return connect.NewError(refusedCodes[refused.Because], err)
 	case access.Permanent(err):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case access.Refused(err) != nil, errors.As(err, new(*engine.BranchUnreadError)), errors.Is(err, engine.ErrReadUnanswered):
