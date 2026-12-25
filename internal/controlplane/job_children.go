@@ -16,41 +16,21 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
-func childTriggerOrigin(child jobstore.Job, requestKey string) string {
-	if rest, ok := strings.CutPrefix(requestKey, "trigger:"); ok {
-		if _, step, ok := strings.Cut(rest, ":"); ok && step != "" {
-			return step
-		}
-	}
-	if strings.HasPrefix(requestKey, "on_pr:") {
-		return "on_pr"
-	}
-	if strings.HasPrefix(requestKey, "on_merge:") || child.MergeSHA != "" {
-		return "on_merge"
-	}
-	return ""
-}
-
 func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.ChildJob, error) {
-	children, err := s.linkedJobs(ctx, parentID)
+	linked, err := s.linked.Below(ctx, parentID, s.callers.Readable)
 	if err != nil {
 		return nil, err
 	}
-	startedKeys := map[string]bool{}
-	requestKeys := make(map[string]string, len(children))
-	for _, child := range children {
-		key, err := s.store.RequestKey(ctx, child.ID)
-		if err != nil {
-			return nil, err
-		}
-		startedKeys[key], requestKeys[child.ID] = true, key
+	children := make([]jobstore.Job, len(linked))
+	for index, child := range linked {
+		children[index] = child.Job
 	}
 	members, err := s.mergers(ctx, children...)
 	if err != nil {
 		return nil, err
 	}
 	var views []*jidokav1.ChildJob
-	for _, child := range children {
+	for _, child := range linked {
 		history, err := s.runs.ForJob(ctx, child.ID)
 		if err != nil {
 			return nil, err
@@ -81,7 +61,7 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 			gateStep = child.Gate.Step
 			gateMessage = strings.TrimSpace(child.Gate.Message)
 		}
-		waitsForChecks := engine.WaitsForChecks(child)
+		waitsForChecks := engine.WaitsForChecks(child.Job)
 		view := &jidokav1.ChildJob{
 			Id:             child.ID,
 			Pipeline:       child.Agent,
@@ -89,18 +69,18 @@ func (s *Server) childJobs(ctx context.Context, parentID string) ([]*jidokav1.Ch
 			WaitsForChecks: waitsForChecks,
 			Title:          child.Title,
 			Runner:         runnerName,
-			TriggerOrigin:  childTriggerOrigin(child, requestKeys[child.ID]),
+			TriggerOrigin:  child.Trigger,
 			Summary:        summary,
 			GateStep:       gateStep,
 			GateMessage:    gateMessage,
 			Repo:           child.Repo,
 			ParentId:       child.ParentJobID,
-			PullRequest:    s.pullRequestMessage(child, members),
+			PullRequest:    s.pullRequestMessage(child.Job, members),
 		}
-		if view.Later, err = s.laterJobs(ctx, child, startedKeys); err != nil {
-			return nil, err
+		for _, later := range child.LaterJobs {
+			view.Later = append(view.Later, &jidokav1.LaterJob{Repo: later.Repo, Title: later.Title, When: later.When, WillNotStart: later.WillNotStart})
 		}
-		for _, step := range engine.StepStates(s.pipelineStepNames(ctx, child, history), child, history, startedSteps) {
+		for _, step := range engine.StepStates(s.pipelineStepNames(ctx, child.Job, history), child.Job, history, startedSteps) {
 			view.Steps = append(view.Steps, &jidokav1.ChildStep{Name: step.Name, State: stepState(step.State), Duration: millis(step.DurationMillis), Error: step.Error})
 		}
 		views = append(views, view)
