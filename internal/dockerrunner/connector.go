@@ -323,23 +323,14 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 		"-v", dirs.Tmp+":/tmp:rw",
 		"-v", dirs.Exchange+":"+ExchangeDirectory+":rw",
 		"-w", WorkDirectory+"/workspace",
-		"-e", "HOME="+HomeDirectory,
-		"-e", "CODEX_HOME="+HomeDirectory+"/.codex",
-		"-e", "TMPDIR=/tmp",
-		"-e", "GIT_CONFIG_GLOBAL=/dev/null",
-		"-e", "GIT_CONFIG_NOSYSTEM=1",
-		"-e", "GIT_TERMINAL_PROMPT=0",
 	)
+	for _, entry := range runner.ContainerEnvironment(HomeDirectory) {
+		args = append(args, "-e", entry)
+	}
 
 	if c.osName() == "darwin" {
 		args = append(args, "--add-host="+hostName+":host-gateway")
 	}
-	// A container lives for one run, so nothing in it needs to update itself
-	// or report in.
-	args = append(args,
-		"-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-		"-e", "DISABLE_AUTOUPDATER=1",
-	)
 
 	overrides := map[string]string{}
 	pass := func(name, value string) {

@@ -387,7 +387,7 @@ func (c Connector) podStopped(ctx context.Context, pod string) error {
 func (c Connector) manifest(name string, deadline int64) map[string]any {
 	agent := c.container("agent", "run")
 	agent["workingDir"] = filepath.Dir(SourceDirectory)
-	environment := c.environment()
+	environment := containerEnvironment()
 	for _, name := range c.Env {
 		if name != config.GitHubTokenEnv {
 			environment = append(environment, c.fromSecret(name))
@@ -401,11 +401,13 @@ func (c Connector) fromSecret(name string) map[string]any {
 	return map[string]any{"name": name, "valueFrom": map[string]any{"secretKeyRef": map[string]any{"name": c.Config.Secret, "key": name, "optional": false}}}
 }
 
-func (c Connector) environment() []any {
-	return []any{map[string]string{"name": "HOME", "value": HomeDirectory}, map[string]string{"name": "CODEX_HOME", "value": HomeDirectory + "/.codex"}, map[string]string{"name": "GIT_CONFIG_GLOBAL", "value": "/dev/null"}, map[string]string{"name": "GIT_CONFIG_NOSYSTEM", "value": "1"},
-		// Only allowed hosts are reachable. Keep Claude Code from trying telemetry
-		// and auto-update hosts.
-		map[string]string{"name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "value": "1"}, map[string]string{"name": "DISABLE_AUTOUPDATER", "value": "1"}}
+func containerEnvironment() []any {
+	var variables []any
+	for _, entry := range runner.ContainerEnvironment(HomeDirectory) {
+		name, value, _ := strings.Cut(entry, "=")
+		variables = append(variables, map[string]string{"name": name, "value": value})
+	}
+	return variables
 }
 
 func (c Connector) container(name, subcommand string) map[string]any {
@@ -413,7 +415,7 @@ func (c Connector) container(name, subcommand string) map[string]any {
 	// Room for a full workspace and a full home, and for the rest.
 	storage := fmt.Sprintf("%dMi", 2*c.Config.VolumeMebibytes()+4096)
 	resources := map[string]any{"requests": map[string]string{"cpu": "1", "memory": "4Gi", "ephemeral-storage": storage}, "limits": map[string]string{"cpu": "2", "memory": "4Gi", "ephemeral-storage": storage}}
-	return map[string]any{"name": name, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": c.environment(), "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": filepath.Dir(SourceDirectory)}, map[string]any{"name": "home", "mountPath": HomeDirectory}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
+	return map[string]any{"name": name, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": containerEnvironment(), "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": filepath.Dir(SourceDirectory)}, map[string]any{"name": "home", "mountPath": HomeDirectory}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
 }
 
 func (c Connector) job(name string, deadline int64, init, container map[string]any) map[string]any {
