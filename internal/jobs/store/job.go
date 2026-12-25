@@ -28,7 +28,7 @@ type Job struct {
 	IssueNumber int    `json:"issue_number,omitempty"`
 	Title       string `json:"title"`
 	Agent       string `json:"agent"`
-	contract.Override
+	contract.AgentOptions
 	RunsOn []string          `json:"runs_on,omitempty"`
 	Vars   map[string]string `json:"vars,omitempty"`
 	// The store never keeps PRURL. The API sets it.
@@ -131,7 +131,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		IssueNumber:     int(row.IssueNumber.Int64),
 		Title:           row.Title,
 		Agent:           row.Agent,
-		Override:        contract.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
+		AgentOptions:    contract.AgentOptions{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
 		RunsOn:          splitLabels(row.RunsOn),
 		Vars:            vars,
 		CreatedBy:       row.CreatedBy,

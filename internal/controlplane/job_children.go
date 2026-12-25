@@ -117,7 +117,7 @@ func (v jobViews) pipelineStepNames(ctx context.Context, job jobstore.Job, histo
 	return names
 }
 
-func pipelineStepsFrom(loaded *factory.Factory, name string, override contract.Override) []stepView {
+func pipelineStepsFrom(loaded *factory.Factory, name string, options contract.AgentOptions) []stepView {
 	if loaded == nil {
 		return []stepView{}
 	}
@@ -125,7 +125,7 @@ func pipelineStepsFrom(loaded *factory.Factory, name string, override contract.O
 	if !ok {
 		return []stepView{}
 	}
-	return stepViews(loaded, pipeline.WithOverride(override))
+	return stepViews(loaded, pipeline.WithAgentOptions(options))
 }
 
 func truncateUTF8(value string, limit int) string {

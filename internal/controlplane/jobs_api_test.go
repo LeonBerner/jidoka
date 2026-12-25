@@ -286,7 +286,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 		},
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "step", State: "succeeded", DurationMillis: 1000},
-			{Name: "work", Kind: "step", State: "succeeded", DurationMillis: 4000, Tokens: &tokens, Cost: &cost, Agents: []runnerv1.Agent{{Name: "coder", Harness: "codex", Model: "gpt-5-codex", Repeats: []runnerv1.ToolRepeat{{Name: "command_execution", Count: 4, Failed: true}}}}},
+			{Name: "work", Kind: "step", State: "succeeded", DurationMillis: 4000, Tokens: &tokens, Cost: &cost, Agents: []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "codex", Model: "gpt-5-codex"}, Repeats: []runnerv1.ToolRepeat{{Name: "command_execution", Count: 4, Failed: true}}}}},
 			{Name: "publish", Kind: "step", State: "failed", DurationMillis: 500, Error: "rejected"},
 		},
 	}

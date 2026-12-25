@@ -84,13 +84,13 @@ steps:
 		t.Fatalf("explicit-vars trigger = %+v", got)
 	}
 
-	overridden := def.WithOverride(contract.Override{Harness: "codex", Model: "gpt-5"})
+	overridden := def.WithAgentOptions(contract.AgentOptions{Harness: "codex", Model: "gpt-5"})
 	if overridden.Steps[1].Harness != "" || overridden.Steps[1].Model != "" || overridden.Steps[1].Trigger == nil {
-		t.Fatalf("WithOverride mutated trigger step: %+v", overridden.Steps[1])
+		t.Fatalf("WithAgentOptions mutated trigger step: %+v", overridden.Steps[1])
 	}
 	overridden.Steps[3].Trigger.Vars["environment"] = "mutated"
 	if def.Steps[3].Trigger.Vars["environment"] != "production" {
-		t.Fatalf("WithOverride aliased trigger vars map")
+		t.Fatalf("WithAgentOptions aliased trigger vars map")
 	}
 
 	child := loaded.Pipelines["staging-only"]
@@ -191,10 +191,10 @@ on_merge: null
 		t.Fatalf("multi.OnMerge[2] = %+v", multi.OnMerge[2])
 	}
 
-	overridden := multi.WithOverride(contract.Override{Harness: "claude", Model: "sonnet"})
+	overridden := multi.WithAgentOptions(contract.AgentOptions{Harness: "claude", Model: "sonnet"})
 	overridden.OnMerge[0].Vars["environment"] = "mutated"
 	if multi.OnMerge[0].Vars["environment"] != "staging" {
-		t.Fatalf("WithOverride aliased OnMerge vars map")
+		t.Fatalf("WithAgentOptions aliased OnMerge vars map")
 	}
 
 	inherited := loaded.Pipelines["child-inherit"]

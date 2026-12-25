@@ -20,12 +20,12 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 		return nil, apicall.Error(err)
 	}
 	record, created, err := a.intake.Fork(ctx, sources.ForkRequest{
-		Key:      msg.GetKey(),
-		JobID:    msg.GetJobId(),
-		Prompt:   msg.GetPrompt(),
-		Override: overrideOf(msg),
-		Origin:   requestOrigin(ctx, request.Header()),
-		ActsFor:  actsFor,
+		Key:          msg.GetKey(),
+		JobID:        msg.GetJobId(),
+		Prompt:       msg.GetPrompt(),
+		AgentOptions: overrideOf(msg),
+		Origin:       requestOrigin(ctx, request.Header()),
+		ActsFor:      actsFor,
 	}, caller.Name)
 	if err != nil {
 		return nil, apicall.LookupError("job", msg.GetJobId(), err)

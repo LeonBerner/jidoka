@@ -21,7 +21,7 @@ func TestAPricedCodexAgentGetsACost(t *testing.T) {
 		t.Fatal(err)
 	}
 	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
-	agent := Agent{Agent: contract.Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: program}, Prices: []runnerv1.Price{codexPrice}}
+	agent := Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5.2-codex"}, Program: program}, Prices: []runnerv1.Price{codexPrice}}
 	noACP := func(string) (string, error) { return "", errors.New("not found") }
 	if code, err := agent.Run(t.Context(), "system", "task", 0, io.Discard, io.Discard, usagePath, noACP); err != nil || code != 0 {
 		t.Fatalf("code = %d, err = %v", code, err)

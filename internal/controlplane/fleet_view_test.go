@@ -63,7 +63,7 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}},
 		factory.Pipeline{Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review"}}},
 	)
-	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", Harness: "codex"}}
+	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", AgentOptions: contract.AgentOptions{Harness: "codex"}}}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	runner := p.NewRunner(t, "runner-1")
 	p.StartJob(t, planetest.NewJob("taken"))
@@ -104,7 +104,7 @@ func TestTheFleetComesWithTheHarnessesThatJidokaKnows(t *testing.T) {
 	}
 	for name, served := range served {
 		for _, effort := range served.Efforts {
-			if err := contract.ValidateOverride(contract.Override{Harness: name, Effort: effort}); err != nil {
+			if err := contract.ValidateAgentOptions(contract.AgentOptions{Harness: name, Effort: effort}); err != nil {
 				t.Errorf("the API offers an effort that a job cannot ask for: %v", err)
 			}
 		}
@@ -160,9 +160,9 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 			"review":  {Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
 		},
 		Agents: map[string]contract.Agent{
-			"implement": {Name: "implement", Harness: "claude"},
-			"review":    {Name: "review", Harness: "codex"},
-			"agy":       {Name: "agy", Harness: "agy"},
+			"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}},
+			"review":    {Name: "review", AgentOptions: contract.AgentOptions{Harness: "codex"}},
+			"agy":       {Name: "agy", AgentOptions: contract.AgentOptions{Harness: "agy"}},
 		},
 	}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
@@ -200,8 +200,8 @@ func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 			"codex-pipeline":  {Name: "codex-pipeline", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
 		},
 		Agents: map[string]contract.Agent{
-			"coder":    {Name: "coder", Harness: "claude"},
-			"reviewer": {Name: "reviewer", Harness: "codex"},
+			"coder":    {Name: "coder", AgentOptions: contract.AgentOptions{Harness: "claude"}},
+			"reviewer": {Name: "reviewer", AgentOptions: contract.AgentOptions{Harness: "codex"}},
 		},
 	}
 	p := planetest.Start(t, planetest.Options{Factory: loaded, Config: startsWith("claude-pipeline")})

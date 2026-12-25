@@ -177,14 +177,15 @@ func agentSpans(trace TraceID, step SpanID, stepPath []string, n int, agent runn
 	if provider, ok := providers[agent.Harness]; ok {
 		attrs = append(attrs, String(attrProvider, provider))
 	}
-	if agent.Model != "" {
-		attrs = append(attrs, String(attrModel, clip(agent.Model)))
-	}
-	if agent.Effort != "" {
-		attrs = append(attrs, String("jidoka.agent.effort", clip(agent.Effort)))
-	}
-	if agent.Advisor != "" {
-		attrs = append(attrs, String("jidoka.agent.advisor", clip(agent.Advisor)))
+	options := runnerv1.AgentOptions(agent.ReportedOptions)
+	for _, option := range options.EachOption() {
+		switch value := *option.Value; {
+		case value == "" || option.Name == "harness":
+		case option.Name == "model":
+			attrs = append(attrs, String(attrModel, clip(value)))
+		default:
+			attrs = append(attrs, String("jidoka.agent."+option.Name, clip(value)))
+		}
 	}
 	// A runner's evidence is untrusted: a step can report more tools than the protocol allows.
 	tools := agent.Tools[:min(len(agent.Tools), runnerv1.MaxToolCalls)]

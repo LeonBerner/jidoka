@@ -107,7 +107,7 @@ func (p PersonActions) GateTriggers(ctx context.Context, job jobstore.Job) ([]Ga
 	if err != nil {
 		return nil, err
 	}
-	return GateTriggers(pipeline.WithOverride(job.Override), checkpoint), nil
+	return GateTriggers(pipeline.WithAgentOptions(job.AgentOptions), checkpoint), nil
 }
 
 // SendBackStep is empty when the gate cannot send the job back.

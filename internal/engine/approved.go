@@ -69,7 +69,7 @@ func (e *Engine) changedSinceGate(ctx context.Context, fac *factory.Factory, par
 	if err != nil {
 		return nil, fmt.Errorf("read the checkpoint of run %s: %w", run.CheckpointRunID, err)
 	}
-	for _, shown := range GateTriggers(pipeline.WithOverride(parent.Override), checkpoint) {
+	for _, shown := range GateTriggers(pipeline.WithAgentOptions(parent.AgentOptions), checkpoint) {
 		if shown.Step != reported.Step || shown.Missing || shown.Invalid != "" {
 			continue
 		}

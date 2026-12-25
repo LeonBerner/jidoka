@@ -12,11 +12,8 @@ import (
 )
 
 type Agent struct {
-	Name    string
-	Harness string
-	Model   string
-	Effort  string
-	Advisor string
+	Name string
+	AgentOptions
 	// Program's key in the agent file is command.
 	Program string
 	Args    []string
@@ -38,13 +35,7 @@ func ParseAgent(name, body string) (Agent, error) {
 		}
 		prompt = ""
 	}
-	var settings struct {
-		Harness string `yaml:"harness"`
-		Model   string `yaml:"model"`
-		Effort  string `yaml:"effort"`
-		Advisor string `yaml:"advisor"`
-		Command string `yaml:"command"`
-	}
+	var settings agentFile
 	decoder := yaml.NewDecoder(bytes.NewReader([]byte(front)))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&settings); err != nil && !errors.Is(err, io.EOF) {
@@ -58,13 +49,14 @@ func ParseAgent(name, body string) (Agent, error) {
 		}
 		return Agent{}, fmt.Errorf("harness must be one of %s, not %q", strings.Join(names, ", "), settings.Harness)
 	}
-	if err := validateOptions(Override{Harness: settings.Harness, Model: settings.Model, Effort: settings.Effort, Advisor: settings.Advisor}); err != nil {
+	options := agentFileOptions(settings)
+	if err := validateForHarness(options); err != nil {
 		return Agent{}, err
 	}
 	if strings.TrimSpace(prompt) == "" {
 		return Agent{}, errors.New("the prompt after the front matter is empty")
 	}
-	agent := Agent{Name: name, Harness: settings.Harness, Model: settings.Model, Effort: settings.Effort, Advisor: settings.Advisor, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}
+	agent := Agent{Name: name, AgentOptions: options, Program: settings.Command, Prompt: strings.TrimSpace(prompt)}
 	if known.CommandRequired {
 		command := strings.Fields(settings.Command)
 		if len(command) == 0 {

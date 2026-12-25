@@ -16,17 +16,17 @@ import (
 
 func automationOf(row sqlitedb.Automation) (Automation, error) {
 	a := Automation{
-		Name:       row.Name,
-		Repo:       row.Repo,
-		BaseBranch: row.BaseBranch,
-		Pipeline:   row.Pipeline,
-		Prompt:     row.Prompt,
-		Schedule:   row.Schedule,
-		Timezone:   row.Timezone,
-		Override:   contract.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
-		RunsOn:     splitLabels(row.RunsOn),
-		Saved:      true,
-		CreatedBy:  row.CreatedBy,
+		Name:         row.Name,
+		Repo:         row.Repo,
+		BaseBranch:   row.BaseBranch,
+		Pipeline:     row.Pipeline,
+		Prompt:       row.Prompt,
+		Schedule:     row.Schedule,
+		Timezone:     row.Timezone,
+		AgentOptions: contract.AgentOptions{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
+		RunsOn:       splitLabels(row.RunsOn),
+		Saved:        true,
+		CreatedBy:    row.CreatedBy,
 	}
 	var err error
 	if a.Vars, err = decodeVars(row.Vars); err != nil {

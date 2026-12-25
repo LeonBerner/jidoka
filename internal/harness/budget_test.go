@@ -128,7 +128,7 @@ var noACP = func(string) (string, error) { return "", errors.New("not found") }
 func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	limit := int64(2000000)
-	agent := Agent{Agent: contract.Agent{Name: "implement", Harness: "codex", Program: fakeCodex(t, 2100000, 0)}, Budget: &runnerv1.Budget{Tokens: &limit}}
+	agent := Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex"}, Program: fakeCodex(t, 2100000, 0)}, Budget: &runnerv1.Budget{Tokens: &limit}}
 	var out bytes.Buffer
 	started := time.Now()
 	code, err := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP)
@@ -149,7 +149,7 @@ func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 func TestACodexAgentPastItsDollarBudgetOnOutputAloneIsStopped(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	usd := 1.0
-	agent := Agent{Agent: contract.Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: fakeCodex(t, 0, 200000)}, Budget: &runnerv1.Budget{USD: &usd}, Prices: []runnerv1.Price{codexPrice}}
+	agent := Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5.2-codex"}, Program: fakeCodex(t, 0, 200000)}, Budget: &runnerv1.Budget{USD: &usd}, Prices: []runnerv1.Price{codexPrice}}
 	var out bytes.Buffer
 	code, err := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP)
 	if err != nil || code == 0 {
@@ -167,7 +167,7 @@ func TestAnEarlierAgentInTheStepCountsAgainstTheBudget(t *testing.T) {
 	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	writeUsage(usagePath, Usage{Tokens: 900})
 	limit := int64(1000)
-	agent := Agent{Agent: contract.Agent{Name: "review", Harness: "codex", Program: fakeCodex(t, 200, 0)}, Budget: &runnerv1.Budget{Tokens: &limit}}
+	agent := Agent{Agent: contract.Agent{Name: "review", AgentOptions: contract.AgentOptions{Harness: "codex"}, Program: fakeCodex(t, 200, 0)}, Budget: &runnerv1.Budget{Tokens: &limit}}
 	var out bytes.Buffer
 	if code, _ := agent.Run(t.Context(), "system", "task", 0, &out, io.Discard, usagePath, noACP); code == 0 || !strings.Contains(out.String(), "1.1k tokens of 1k tokens") {
 		t.Fatalf("code = %d, output = %q", code, out.String())
@@ -177,15 +177,15 @@ func TestAnEarlierAgentInTheStepCountsAgainstTheBudget(t *testing.T) {
 func TestADollarBudgetAHarnessCannotBeHeldToRefusesTheAgent(t *testing.T) {
 	usd := 5.0
 	dollars := &runnerv1.Budget{USD: &usd}
-	agent := Agent{Agent: contract.Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: fakeCodex(t, 1, 0)}, Budget: dollars}
+	agent := Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5.2-codex"}, Program: fakeCodex(t, 1, 0)}, Budget: dollars}
 	code, err := agent.Run(t.Context(), "system", "task", 0, io.Discard, io.Discard, "", noACP)
 	if code == 0 || err == nil || !strings.Contains(err.Error(), "Codex reports no cost and prices.yaml has no price for gpt-5.2-codex") {
 		t.Fatalf("code = %d, err = %v", code, err)
 	}
 	for _, allowed := range []Agent{
-		{Agent: contract.Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex"}, Budget: dollars, Prices: []runnerv1.Price{codexPrice}},
-		{Agent: contract.Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex"}, Budget: &runnerv1.Budget{USD: &usd, Tokens: new(int64(10))}},
-		{Agent: contract.Agent{Name: "implement", Harness: "claude"}, Budget: dollars},
+		{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5.2-codex"}}, Budget: dollars, Prices: []runnerv1.Price{codexPrice}},
+		{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5.2-codex"}}, Budget: &runnerv1.Budget{USD: &usd, Tokens: new(int64(10))}},
+		{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}, Budget: dollars},
 	} {
 		if refusal := allowed.unpriced(specs[allowed.Harness]); refusal != "" {
 			t.Errorf("%+v: %s", allowed, refusal)

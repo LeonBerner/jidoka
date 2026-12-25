@@ -23,7 +23,7 @@ type RunnerJob struct {
 	Action        string     `json:"action,omitempty"`
 	// The control plane fills in Agents from the factory.
 	Pipeline string `json:"pipeline"`
-	contract.Override
+	contract.AgentOptions
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
 }
 
@@ -54,7 +54,7 @@ func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 			StepStartedAt: run.StepStartedAt,
 			Action:        run.Action,
 			Pipeline:      job.Agent,
-			Override:      job.Override,
+			AgentOptions:  job.AgentOptions,
 		})
 	}
 	return jobs, nil

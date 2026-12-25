@@ -183,7 +183,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 	agents := func(pipelines ...factory.Pipeline) *factory.Factory {
 		loaded := planetest.Pipelines(append(pipelines, factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}})...)
-		loaded.Agents = map[string]contract.Agent{"implement": {Name: "implement", Harness: "claude"}, "review": {Name: "review", Harness: "agy"}}
+		loaded.Agents = map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}, "review": {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy"}}}
 		return loaded
 	}
 	p := planetest.Start(t, planetest.Options{Factory: agents()})

@@ -284,7 +284,7 @@ func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
 }
 
 func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
-	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", Harness: "claude"}}, "end_turn")
+	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}}, "end_turn")
 	if err != nil || result.code != 0 {
 		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
 	}
@@ -311,7 +311,7 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 	// Input counts the cache tokens, and CachedInput the ones read. The model is the one Claude Code says it
 	// used, since the agent file left it to the harness.
 	wantAgents := []runnerv1.Agent{{
-		Name: "implement", Harness: "claude", Model: "claude-haiku-5-5",
+		Name: "implement", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "claude-haiku-5-5"},
 		StartedAt: clockStart, EndedAt: clockStart,
 		InputTokens: tokens(504), OutputTokens: tokens(270), CachedInputTokens: tokens(300), ContextTokens: 1500,
 		Tools: []runnerv1.ToolCall{
@@ -326,14 +326,14 @@ func TestAgentRunsAClaudeTurnThroughACP(t *testing.T) {
 }
 
 func TestAgentSetsTheModelItsFileNames(t *testing.T) {
-	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "review", Harness: "claude", Model: "claude-opus-5-5"}}, "end_turn")
+	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "review", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "claude-opus-5-5"}}}, "end_turn")
 	if err != nil || result.code != 0 || result.got.Model != "model=claude-opus-5-5" || !strings.HasPrefix(result.stdout, "Claude Code started with claude-opus-5-5\n") {
 		t.Fatalf("code = %d, err = %v, model set = %q, stdout = %q", result.code, err, result.got.Model, result.stdout)
 	}
 }
 
 func TestAgentSetsItsEffortAndAdvisorThroughACP(t *testing.T) {
-	agent := Agent{Agent: contract.Agent{Name: "review", Harness: "claude", Model: "claude-opus-5-5", Effort: "high", Advisor: "opus"}}
+	agent := Agent{Agent: contract.Agent{Name: "review", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "claude-opus-5-5", Effort: "high", Advisor: "opus"}}}
 	for _, turn := range []string{"end_turn", "late_effort"} {
 		result, err := acpRun(t, agent, turn)
 		if got := result.got; err != nil || result.code != 0 || got.Effort != "effort=high" || got.Advisor != "opus" || got.SettingSources != "user" {
@@ -350,31 +350,31 @@ func TestAgentSetsItsEffortAndAdvisorThroughACP(t *testing.T) {
 	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `version "0.96.0" cannot finish a turn that consults an advisor; update it to 0.97.0 or later`) || result.got.Prompt != "" {
 		t.Errorf("an old adapter: code = %d, err = %v, prompt = %q", result.code, err, result.got.Prompt)
 	}
-	if result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "review", Harness: "claude", Effort: "high"}}, "old"); err != nil || result.code != 0 {
+	if result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "review", AgentOptions: contract.AgentOptions{Harness: "claude", Effort: "high"}}}, "old"); err != nil || result.code != 0 {
 		t.Errorf("an old adapter without an advisor: code = %d, err = %v", result.code, err)
 	}
-	result, err = acpRun(t, Agent{Agent: contract.Agent{Name: "review", Harness: "claude", Effort: "high"}}, "no_model")
+	result, err = acpRun(t, Agent{Agent: contract.Agent{Name: "review", AgentOptions: contract.AgentOptions{Harness: "claude", Effort: "high"}}}, "no_model")
 	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it offers no choice of effort for this model, so it cannot run at "high"`) {
 		t.Errorf("no effort option: code = %d, err = %v", result.code, err)
 	}
 }
 
 func TestAgentFailsOnAModelItCannotSet(t *testing.T) {
-	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "review", Harness: "claude", Model: "nonsense"}}, "end_turn")
+	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "review", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "nonsense"}}}, "end_turn")
 	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `set the model to "nonsense": Invalid value for config option model: nonsense`) {
 		t.Fatalf("code = %d, err = %v", result.code, err)
 	}
 	if agents := result.usage.Agents; len(agents) != 1 || agents[0].EndedAt.IsZero() {
 		t.Errorf("a failed agent did not end in the usage file: %+v", result.usage)
 	}
-	result, err = acpRun(t, Agent{Agent: contract.Agent{Name: "review", Harness: "claude", Model: "opus"}}, "no_model")
+	result, err = acpRun(t, Agent{Agent: contract.Agent{Name: "review", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "opus"}}}, "no_model")
 	if result.code != 1 || err == nil || !strings.Contains(err.Error(), "offers no choice of model") {
 		t.Fatalf("no model option: code = %d, err = %v", result.code, err)
 	}
 }
 
 func TestAgentFailsATurnThatStopsShort(t *testing.T) {
-	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", Harness: "claude"}}, "max_tokens")
+	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}}, "max_tokens")
 	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it asked for "fs/read_text_file", which Jidoka does not offer`) {
 		t.Fatalf("code = %d, err = %v", result.code, err)
 	}
@@ -391,7 +391,7 @@ func TestAgentFailsATurnThatStopsShort(t *testing.T) {
 
 func TestAStoppedStepCancelsTheAgentsTurn(t *testing.T) {
 	started := time.Now()
-	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", Harness: "claude"}}, "hang")
+	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}}, "hang")
 	if result.code != 1 || !errors.Is(err, context.DeadlineExceeded) || result.got.Prompt != "Fix it." || !result.got.Cancelled {
 		t.Fatalf("code = %d, err = %v, received = %+v", result.code, err, result.got)
 	}
@@ -433,7 +433,7 @@ func TestAgentRunsAnACPAgentItsFileNames(t *testing.T) {
 		t.Errorf("the agent received %+v", got)
 	}
 	wantAgents := []runnerv1.Agent{{
-		Name: "review", Harness: "acp:" + program, Model: "opus", StartedAt: clockStart, EndedAt: clockStart, ContextTokens: 1500,
+		Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "acp:" + program, Model: "opus"}, StartedAt: clockStart, EndedAt: clockStart, ContextTokens: 1500,
 		Tools: []runnerv1.ToolCall{{Name: "execute", StartedAt: clockStart, EndedAt: clockStart}},
 	}}
 	if usage := result.usage; !reflect.DeepEqual(usage.Agents, wantAgents) || usage.Tokens != 0 || usage.Cost != 0 || !usage.CostUnknown {
@@ -508,8 +508,8 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 		agent    Agent
 		lookPath func(string) (string, error)
 	}{
-		{"no adapter", Agent{Agent: contract.Agent{Name: "implement", Harness: "claude"}}, exec.LookPath},
-		{"a command", Agent{Agent: contract.Agent{Name: "implement", Harness: "claude", Program: filepath.Join(bin, "claude")}}, adapterFound},
+		{"no adapter", Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}}, exec.LookPath},
+		{"a command", Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}, Program: filepath.Join(bin, "claude")}}, adapterFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
@@ -529,7 +529,7 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 }
 
 func TestACPNamesBackgroundCommandsCutOffAtTheEndOfTheTurn(t *testing.T) {
-	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", Harness: "claude"}}, "background")
+	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}}, "background")
 	if err != nil || result.code != 0 {
 		t.Fatalf("code = %d, err = %v, stderr = %s", result.code, err, result.stderr)
 	}

@@ -144,7 +144,7 @@ func TestFinishRecordsTheResultAndWhatTheRunSaved(t *testing.T) {
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "test", HeadSHA: "abc", BaseRef: "main", Patch: []byte("cp"), ControlFiles: map[string]string{"a": "b"}},
 		Stages: []runnerv1.StageResult{
 			{Name: "checkout", Kind: "run", State: "done", Outcome: "ok"},
-			{Name: "test", Kind: "agent", State: "failed", Error: "boom", CostUnknown: true, DurationMillis: 40, Agents: []runnerv1.Agent{{Harness: "claude", Model: "opus"}}},
+			{Name: "test", Kind: "agent", State: "failed", Error: "boom", CostUnknown: true, DurationMillis: 40, Agents: []runnerv1.Agent{{ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}}}},
 		},
 	}
 	if err := f.finish(completion); err != nil {
@@ -187,7 +187,7 @@ func TestAStepKeepsWhenItStartedAndWhatItsAgentsDid(t *testing.T) {
 	started := time.Date(2026, 11, 10, 9, 1, 2, 123456789, time.UTC)
 	tokens := int64(900)
 	agent := runnerv1.Agent{
-		Name: "coder", Harness: "claude", Model: "opus", StartedAt: started, EndedAt: started.Add(time.Minute),
+		Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}, StartedAt: started, EndedAt: started.Add(time.Minute),
 		InputTokens: &tokens, Tools: []runnerv1.ToolCall{{Name: "Bash", StartedAt: started, Failed: true}}, ToolsDropped: 4,
 	}
 	if err := f.finish(Completion{RunID: runID, Status: runs.Succeeded, Stages: []runnerv1.StageResult{

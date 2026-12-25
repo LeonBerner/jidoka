@@ -58,7 +58,7 @@ func (f *Factory) StepAgents(step runnerv1.Step) []runnerv1.Agent {
 	resolved := f.stepResolvedAgents(step)
 	agents := make([]runnerv1.Agent, 0, len(resolved))
 	for _, agent := range resolved {
-		agents = append(agents, runnerv1.Agent{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Effort: agent.Effort, Advisor: agent.Advisor})
+		agents = append(agents, runnerv1.Agent{Name: agent.Name, ReportedOptions: runnerv1.ReportedOptions(agent.AgentOptions)})
 	}
 	return agents
 }
@@ -68,7 +68,7 @@ func (f *Factory) checkAgents(pipeline Pipeline) error {
 	for _, step := range pipeline.Steps {
 		step = pipeline.EffectiveStep(step)
 		for _, agent := range f.stepFileAgents(step) {
-			if _, err := agent.Override(stepOverride(step)); err != nil {
+			if _, err := agent.WithOptions(step.AgentOptions); err != nil {
 				problems = append(problems, fmt.Errorf("step %s: agent %s: %w", step.Name, agent.Name, err))
 			}
 		}
@@ -79,7 +79,7 @@ func (f *Factory) checkAgents(pipeline Pipeline) error {
 func (f *Factory) stepResolvedAgents(step runnerv1.Step) []contract.Agent {
 	agents := f.stepFileAgents(step)
 	for i, agent := range agents {
-		if overridden, err := agent.Override(stepOverride(step)); err == nil {
+		if overridden, err := agent.WithOptions(step.AgentOptions); err == nil {
 			agents[i] = overridden
 		}
 	}

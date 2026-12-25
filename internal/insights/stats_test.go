@@ -164,7 +164,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	store.SetClock(func() time.Time { return at })
 	clock := func(hour, minute int) time.Time { return time.Date(2026, 5, 9, hour, minute, 0, 0, time.UTC) }
 
-	agent := []runnerv1.Agent{{Name: "coder", Harness: "claude"}}
+	agent := []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}}}
 	merged := createJob(t, store, "api:merged")
 	opened := clock(9, 30)
 	at = clock(9, 40)
@@ -260,7 +260,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 func TestStatsAddUpTheContextEachRunStartsWith(t *testing.T) {
 	store := openStore(t)
 	agents := func(context int64) []runnerv1.Agent {
-		return []runnerv1.Agent{{Name: "coder", Harness: "claude", ContextTokens: context}}
+		return []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}, ContextTokens: context}}
 	}
 	at := time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
@@ -302,20 +302,20 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	store.SetClock(func() time.Time { return at })
 	april := createJob(t, store, "api:april")
 	runTo(t, store, april, jobstest.RunEnd{State: jobs.Done},
-		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(5000), Cost: float64Ptr(1.00), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(5000), Cost: float64Ptr(1.00), Agents: []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "claude-opus-5-5"}}}})
 
 	at = time.Date(2026, 5, 2, 10, 0, 0, 0, time.UTC)
 	earlyMay := createJob(t, store, "api:early-may")
 	earlyMerged := at.Add(30 * time.Minute)
 	runTo(t, store, earlyMay, jobstest.RunEnd{State: jobs.Done, PRNumber: 1, PROpenedAt: &at, MergedAt: &earlyMerged},
-		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(10_000), Cost: float64Ptr(2.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}})
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(10_000), Cost: float64Ptr(2.50), Agents: []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "claude-opus-5-5"}}}})
 
 	at = time.Date(2026, 5, 19, 10, 0, 0, 0, time.UTC)
 	recent := createJob(t, store, "api:recent")
 	recentMerged := at.Add(time.Hour)
 	runTo(t, store, recent, jobstest.RunEnd{State: jobs.Done, PRNumber: 2, PROpenedAt: &at, MergedAt: &recentMerged},
-		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(20_000), Cost: float64Ptr(1.50), Agents: []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}},
-		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), Tokens: int64Ptr(30_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}}})
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(20_000), Cost: float64Ptr(1.50), Agents: []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "claude-opus-5-5"}}}},
+		runnerv1.StageResult{Name: "review", State: string(runs.Succeeded), Tokens: int64Ptr(30_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}})
 
 	at = time.Date(2026, 5, 20, 10, 0, 0, 0, time.UTC)
 	agyOnly := request("api:agy-only")
@@ -326,7 +326,7 @@ func TestStatsMonthToDateSpendCostPerMergedPRAndCostUnknown(t *testing.T) {
 	}
 	unmeteredMerged := at.Add(20 * time.Minute)
 	runTo(t, store, unmeteredJob, jobstest.RunEnd{State: jobs.Done, PRNumber: 3, PROpenedAt: &at, MergedAt: &unmeteredMerged},
-		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(40_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}})
+		runnerv1.StageResult{Name: "implement", State: string(runs.Succeeded), Tokens: int64Ptr(40_000), CostUnknown: true, Agents: []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}})
 
 	stats, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
@@ -370,8 +370,8 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	at := time.Date(2026, 6, 10, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
 
-	claude := []runnerv1.Agent{{Name: "coder", Harness: "claude", Model: "claude-opus-5-5"}}
-	gemini := []runnerv1.Agent{{Name: "coder", Harness: "agy", Model: "gemini-4-neon-high"}}
+	claude := []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "claude-opus-5-5"}}}
+	gemini := []runnerv1.Agent{{Name: "coder", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}
 
 	reqA1 := request("api:a1")
 	reqA1.Repo, reqA1.Agent = "owner/app", "coding"

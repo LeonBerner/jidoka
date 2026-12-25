@@ -28,7 +28,7 @@ type NewJob struct {
 	Title       string
 	Body        string
 	Agent       string
-	contract.Override
+	contract.AgentOptions
 	RunsOn      []string
 	Vars        map[string]string
 	ParentJobID string

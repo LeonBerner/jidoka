@@ -19,16 +19,16 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 	}
 
 	created, err := store.CreateAutomation(ctx, Automation{
-		Name:      "triage-prs",
-		Repo:      "owner/app",
-		Pipeline:  "default",
-		Prompt:    "Review open pull requests.",
-		Schedule:  "0 9 * * 1-5",
-		Timezone:  "UTC",
-		Override:  contract.Override{Harness: "codex", Model: "gpt-5-codex", Effort: "ultra"},
-		RunsOn:    []string{" GPU ", "linux", "gpu"},
-		Vars:      map[string]string{"environment": "staging", "notes": ""},
-		CreatedBy: "alice",
+		Name:         "triage-prs",
+		Repo:         "owner/app",
+		Pipeline:     "default",
+		Prompt:       "Review open pull requests.",
+		Schedule:     "0 9 * * 1-5",
+		Timezone:     "UTC",
+		AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5-codex", Effort: "ultra"},
+		RunsOn:       []string{" GPU ", "linux", "gpu"},
+		Vars:         map[string]string{"environment": "staging", "notes": ""},
+		CreatedBy:    "alice",
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -62,13 +62,13 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 	}
 
 	updated, err := store.UpdateAutomation(ctx, Automation{
-		Name:     "triage-prs",
-		Repo:     "owner/api",
-		Pipeline: "opus",
-		Prompt:   "Updated prompt.",
-		Override: contract.Override{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"},
-		RunsOn:   []string{"MacOS", "arm64"},
-		Vars:     map[string]string{"environment": "prod"},
+		Name:         "triage-prs",
+		Repo:         "owner/api",
+		Pipeline:     "opus",
+		Prompt:       "Updated prompt.",
+		AgentOptions: contract.AgentOptions{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"},
+		RunsOn:       []string{"MacOS", "arm64"},
+		Vars:         map[string]string{"environment": "prod"},
 	})
 	if err != nil {
 		t.Fatalf("update: %v", err)

@@ -14,12 +14,12 @@ import (
 
 var ErrCannotFork = errors.New("the job cannot be forked")
 
-// An empty Prompt, and each empty field of Override, keeps what the job has.
+// An empty Prompt, and each empty option, keeps what the job has.
 type ForkRequest struct {
 	Key    string
 	JobID  string
 	Prompt string
-	contract.Override
+	contract.AgentOptions
 	Origin  string
 	ActsFor jobs.ActsFor
 }
@@ -58,8 +58,8 @@ func (i *Intake) Fork(ctx context.Context, request ForkRequest, by string) (jobs
 	if base == "" {
 		return jobstore.Job{}, false, fmt.Errorf("%w: no run of it ended with a checkout yet, so Jidoka does not know the commit that it started from", ErrCannotFork)
 	}
-	override := contract.MergeOverride(original.Override, contract.TrimOverride(request.Override))
-	if err := contract.ValidateOverride(override); err != nil {
+	options := contract.MergeAgentOptions(original.AgentOptions, contract.TrimAgentOptions(request.AgentOptions))
+	if err := contract.ValidateAgentOptions(options); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	return i.start(ctx, start{
@@ -72,7 +72,7 @@ func (i *Intake) Fork(ctx context.Context, request ForkRequest, by string) (jobs
 		vars:       original.Vars,
 		prompt:     cmp.Or(strings.TrimSpace(request.Prompt), i.Store.Request(ctx, original)),
 		title:      original.Title,
-		override:   override,
+		options:    options,
 		runsOn:     original.RunsOn,
 		mergeSHA:   original.MergeSHA,
 		by:         by,

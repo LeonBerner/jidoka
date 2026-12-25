@@ -26,7 +26,7 @@ func (a Agent) Run(ctx context.Context, system, prompt string, contextTokens int
 
 func (a Agent) run(ctx context.Context, system, prompt string, contextTokens int64, stdout, stderr io.Writer, usagePath string, lookPath func(string) (string, error), now func() time.Time) (int, error) {
 	if usagePath != "" {
-		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, Harness: a.Harness, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor, ContextTokens: contextTokens}, now)
+		recordAgent(usagePath, runnerv1.Agent{Name: a.Name, ReportedOptions: runnerv1.ReportedOptions(a.AgentOptions), ContextTokens: contextTokens}, now)
 	}
 	spec := specs[a.Harness]
 	if refusal := a.unpriced(spec); refusal != "" {
@@ -55,7 +55,7 @@ func (a Agent) runTurn(ctx context.Context, spec spec, system, prompt string, st
 			return 1, err
 		}
 	}
-	turn := Request{System: system, Prompt: prompt, Model: a.Model, Effort: a.Effort, Advisor: a.Advisor}
+	turn := Request{System: system, Prompt: prompt, AgentOptions: a.AgentOptions}
 	if program, ok := contract.ACPProgram(a.Harness); ok {
 		adapter := acpAdapter{program: a.Program, args: a.Args, title: program + " (ACP)", harness: a.Harness, signIn: program}
 		return runACP(ctx, adapter, a.Program, "", turn, stdout, stderr, usagePath, a.Prices, meter, now)

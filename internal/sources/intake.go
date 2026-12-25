@@ -28,7 +28,7 @@ type AssignRequest struct {
 	IssueNumber int
 	Title       string
 	Inputs      map[string]string
-	contract.Override
+	contract.AgentOptions
 	RunsOn  []string
 	ActsFor jobs.ActsFor
 }
@@ -89,8 +89,8 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	if request.IssueNumber <= 0 {
 		return jobstore.Job{}, false, invalid("issue_number must be positive")
 	}
-	override := contract.TrimOverride(request.Override)
-	if err := contract.ValidateOverride(override); err != nil {
+	options := contract.TrimAgentOptions(request.AgentOptions)
+	if err := contract.ValidateAgentOptions(options); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
@@ -108,7 +108,7 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 		if resolvedVars, err = pipeline.ResolveVars(request.Inputs); err != nil {
 			return jobstore.Job{}, false, invalid("%v", err)
 		}
-		if err := pipeline.CheckOverride(override); err != nil {
+		if err := pipeline.CheckAgentOptions(options); err != nil {
 			return jobstore.Job{}, false, invalid("%v", err)
 		}
 	} else if request.Pipeline != "" {
@@ -137,21 +137,21 @@ func (i *Intake) Assign(ctx context.Context, request AssignRequest, by string) (
 	}
 	link := host.IssueURL(repo, request.IssueNumber)
 	return i.Orchestrator.Start(ctx, jobstore.NewJob{
-		Source:      "api",
-		Origin:      jobstore.OriginAPI,
-		SourceURL:   link,
-		Repo:        repository,
-		BaseBranch:  request.BaseBranch,
-		IssueNumber: request.IssueNumber,
-		Title:       jobTitle,
-		Body:        issueText(issue, request.IssueNumber, link, by, "Work on this issue."),
-		Agent:       selected,
-		Override:    override,
-		RunsOn:      runsOn,
-		Vars:        resolvedVars,
-		CreatedBy:   by,
-		ActsFor:     request.ActsFor,
-		SourceKey:   key,
+		Source:       "api",
+		Origin:       jobstore.OriginAPI,
+		SourceURL:    link,
+		Repo:         repository,
+		BaseBranch:   request.BaseBranch,
+		IssueNumber:  request.IssueNumber,
+		Title:        jobTitle,
+		Body:         issueText(issue, request.IssueNumber, link, by, "Work on this issue."),
+		Agent:        selected,
+		AgentOptions: options,
+		RunsOn:       runsOn,
+		Vars:         resolvedVars,
+		CreatedBy:    by,
+		ActsFor:      request.ActsFor,
+		SourceKey:    key,
 	})
 }
 

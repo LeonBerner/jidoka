@@ -22,7 +22,7 @@ func TestAStepReportsWhatItsAgentsDid(t *testing.T) {
 	start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	input, output := int64(120), int64(30)
 	want := runnerv1.Agent{
-		Name: "implement", Harness: "claude",
+		Name: "implement", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"},
 		StartedAt: start, EndedAt: start.Add(5 * time.Minute),
 		InputTokens: &input, OutputTokens: &output,
 		Tools:        []runnerv1.ToolCall{{Name: "Bash", StartedAt: start.Add(time.Minute), EndedAt: start.Add(2 * time.Minute), Failed: true}},
@@ -36,7 +36,7 @@ func TestAStepReportsWhatItsAgentsDid(t *testing.T) {
 func TestAStepWithManyToolCallsKeepsItsUsage(t *testing.T) {
 	start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	agent := func(name string) runnerv1.Agent {
-		agent := runnerv1.Agent{Name: name, Harness: "claude", StartedAt: start}
+		agent := runnerv1.Agent{Name: name, ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}, StartedAt: start}
 		for range 400 {
 			agent.Tools = append(agent.Tools, runnerv1.ToolCall{Name: "mcp__plugin_name__a_tool_with_a_long_name", StartedAt: start, EndedAt: start.Add(time.Second)})
 		}

@@ -11,15 +11,15 @@ func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (Agent{Name: "review", Harness: "codex", Model: "gpt-5", Effort: "ultra", Program: "/opt/bin/codex", Prompt: "Review the branch."}); !reflect.DeepEqual(agent, want) {
+	if want := (Agent{Name: "review", AgentOptions: AgentOptions{Harness: "codex", Model: "gpt-5", Effort: "ultra"}, Program: "/opt/bin/codex", Prompt: "Review the branch."}); !reflect.DeepEqual(agent, want) {
 		t.Fatalf("agent = %+v", agent)
 	}
 	for front, want := range map[string]Agent{
-		"harness: claude\neffort: xhigh\nadvisor: claude-opus-5-5": {Name: "a", Harness: "claude", Effort: "xhigh", Advisor: "claude-opus-5-5", Prompt: "Do it."},
+		"harness: claude\neffort: xhigh\nadvisor: claude-opus-5-5": {Name: "a", AgentOptions: AgentOptions{Harness: "claude", Effort: "xhigh", Advisor: "claude-opus-5-5"}, Prompt: "Do it."},
 		// YAML reads off as a boolean where one is wanted.
-		"harness: pi\neffort: off": {Name: "a", Harness: "pi", Effort: "off", Prompt: "Do it."},
+		"harness: pi\neffort: off": {Name: "a", AgentOptions: AgentOptions{Harness: "pi", Effort: "off"}, Prompt: "Do it."},
 		// An acp agent names its levels only once it runs.
-		"harness: acp\ncommand: opencode\neffort: turbo": {Name: "a", Harness: "acp:opencode", Effort: "turbo", Program: "opencode", Prompt: "Do it."},
+		"harness: acp\ncommand: opencode\neffort: turbo": {Name: "a", AgentOptions: AgentOptions{Harness: "acp:opencode", Effort: "turbo"}, Program: "opencode", Prompt: "Do it."},
 	} {
 		if agent, err := ParseAgent("a", "---\n"+front+"\n---\nDo it.\n"); err != nil || !reflect.DeepEqual(agent, want) {
 			t.Errorf("%q: agent = %+v, err = %v", front, agent, err)
@@ -32,9 +32,9 @@ func TestParseAgentReadsAnACPAgentsCommand(t *testing.T) {
 		command string
 		want    Agent
 	}{
-		{"opencode acp", Agent{Name: "review", Harness: "acp:opencode", Model: "anthropic/claude-sonnet-4-5", Program: "opencode", Args: []string{"acp"}, Prompt: "Review."}},
-		{" /opt/bin/gemini   --experimental-acp ", Agent{Name: "review", Harness: "acp:gemini", Model: "anthropic/claude-sonnet-4-5", Program: "/opt/bin/gemini", Args: []string{"--experimental-acp"}, Prompt: "Review."}},
-		{"my-agent", Agent{Name: "review", Harness: "acp:my-agent", Model: "anthropic/claude-sonnet-4-5", Program: "my-agent", Prompt: "Review."}},
+		{"opencode acp", Agent{Name: "review", AgentOptions: AgentOptions{Harness: "acp:opencode", Model: "anthropic/claude-sonnet-4-5"}, Program: "opencode", Args: []string{"acp"}, Prompt: "Review."}},
+		{" /opt/bin/gemini   --experimental-acp ", Agent{Name: "review", AgentOptions: AgentOptions{Harness: "acp:gemini", Model: "anthropic/claude-sonnet-4-5"}, Program: "/opt/bin/gemini", Args: []string{"--experimental-acp"}, Prompt: "Review."}},
+		{"my-agent", Agent{Name: "review", AgentOptions: AgentOptions{Harness: "acp:my-agent", Model: "anthropic/claude-sonnet-4-5"}, Program: "my-agent", Prompt: "Review."}},
 	} {
 		agent, err := ParseAgent("review", "---\nharness: acp\ncommand: "+test.command+"\nmodel: anthropic/claude-sonnet-4-5\n---\nReview.\n")
 		if err != nil || !reflect.DeepEqual(agent, test.want) {
@@ -78,84 +78,84 @@ func TestTheErrorForAnUnknownKeyListsTheKeysOfAnAgentFile(t *testing.T) {
 	}
 }
 
-func TestAgentOverrideAndMergeOverride(t *testing.T) {
-	base := Agent{Name: "review", Harness: "codex", Model: "gpt-5", Program: "/opt/codex", Prompt: "Review."}
+func TestAnAgentTakesOtherOptions(t *testing.T) {
+	base := Agent{Name: "review", AgentOptions: AgentOptions{Harness: "codex", Model: "gpt-5"}, Program: "/opt/codex", Prompt: "Review."}
 
-	same, err := base.Override(Override{})
+	same, err := base.WithOptions(AgentOptions{})
 	if err != nil || !reflect.DeepEqual(same, base) {
 		t.Fatalf("no override: %+v, err = %v", same, err)
 	}
 
-	modelOnly, err := base.Override(Override{Model: "gpt-5-mini"})
+	modelOnly, err := base.WithOptions(AgentOptions{Model: "gpt-5-mini"})
 	if err != nil || modelOnly.Harness != "codex" || modelOnly.Model != "gpt-5-mini" || modelOnly.Program != "/opt/codex" {
 		t.Fatalf("model only: %+v, err = %v", modelOnly, err)
 	}
 
-	sameHarness, err := base.Override(Override{Harness: "codex"})
+	sameHarness, err := base.WithOptions(AgentOptions{Harness: "codex"})
 	if err != nil || !reflect.DeepEqual(sameHarness, base) {
 		t.Fatalf("same harness: %+v, err = %v", sameHarness, err)
 	}
 
-	effort, err := base.Override(Override{Effort: "high"})
+	effort, err := base.WithOptions(AgentOptions{Effort: "high"})
 	if err != nil || effort.Effort != "high" || effort.Model != "gpt-5" || effort.Program != "/opt/codex" {
 		t.Fatalf("effort only: %+v, err = %v", effort, err)
 	}
 
-	if _, err := base.Override(Override{Advisor: "opus"}); err == nil || !strings.Contains(err.Error(), "harness codex has no advisor setting") {
+	if _, err := base.WithOptions(AgentOptions{Advisor: "opus"}); err == nil || !strings.Contains(err.Error(), "harness codex has no advisor setting") {
 		t.Fatalf("advisor on codex: err = %v", err)
 	}
-	advised := Agent{Name: "a", Harness: "claude", Model: "sonnet", Effort: "max", Advisor: "opus", Prompt: "P"}
-	if _, err := advised.Override(Override{Effort: "ultra"}); err == nil || !strings.Contains(err.Error(), "effort on harness claude must be one of") {
+	advised := Agent{Name: "a", AgentOptions: AgentOptions{Harness: "claude", Model: "sonnet", Effort: "max", Advisor: "opus"}, Prompt: "P"}
+	if _, err := advised.WithOptions(AgentOptions{Effort: "ultra"}); err == nil || !strings.Contains(err.Error(), "effort on harness claude must be one of") {
 		t.Fatalf("ultra on claude: err = %v", err)
 	}
-	if got, err := advised.Override(Override{Harness: "agy"}); err != nil || !reflect.DeepEqual(got, Agent{Name: "a", Harness: "agy", Prompt: "P"}) {
+	if got, err := advised.WithOptions(AgentOptions{Harness: "agy"}); err != nil || !reflect.DeepEqual(got, Agent{Name: "a", AgentOptions: AgentOptions{Harness: "agy"}, Prompt: "P"}) {
 		t.Fatalf("switched harness should clear effort and advisor: %+v, err = %v", got, err)
 	}
 
-	switchedNoModel, err := base.Override(Override{Harness: "agy"})
+	switchedNoModel, err := base.WithOptions(AgentOptions{Harness: "agy"})
 	if err != nil || switchedNoModel.Harness != "agy" || switchedNoModel.Model != "" || switchedNoModel.Program != "" {
 		t.Fatalf("switched harness without model should clear model and program: %+v, err = %v", switchedNoModel, err)
 	}
 
-	switchedWithModel, err := base.Override(Override{Harness: "agy", Model: "gemini-4-neon-high"})
+	switchedWithModel, err := base.WithOptions(AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"})
 	if err != nil || switchedWithModel.Harness != "agy" || switchedWithModel.Model != "gemini-4-neon-high" || switchedWithModel.Program != "" {
 		t.Fatalf("switched harness with model: %+v, err = %v", switchedWithModel, err)
 	}
 
-	if _, err := base.Override(Override{Harness: "bogus"}); err == nil || !strings.Contains(err.Error(), `not "bogus"`) {
+	if _, err := base.WithOptions(AgentOptions{Harness: "bogus"}); err == nil || !strings.Contains(err.Error(), `not "bogus"`) {
 		t.Fatalf("invalid harness error = %v", err)
 	}
 
 	for _, name := range []string{"acp", "acp:opencode"} {
-		if _, err := base.Override(Override{Harness: name}); err == nil || !strings.Contains(err.Error(), "an override cannot switch to "+name) {
+		if _, err := base.WithOptions(AgentOptions{Harness: name}); err == nil || !strings.Contains(err.Error(), "an override cannot switch to "+name) {
 			t.Errorf("override to %s: err = %v", name, err)
 		}
-		if err := ValidateOverride(Override{Harness: name}); err == nil {
-			t.Errorf("ValidateOverride(%q) passed", name)
+		if err := ValidateAgentOptions(AgentOptions{Harness: name}); err == nil {
+			t.Errorf("ValidateAgentOptions(%q) passed", name)
 		}
 	}
-	acp := Agent{Name: "review", Harness: "acp:opencode", Model: "anthropic/claude-sonnet-4-5", Program: "opencode", Args: []string{"acp"}, Prompt: "Review."}
-	switched, err := acp.Override(Override{Harness: "codex"})
-	if want := (Agent{Name: "review", Harness: "codex", Prompt: "Review."}); err != nil || !reflect.DeepEqual(switched, want) {
+	acp := Agent{Name: "review", AgentOptions: AgentOptions{Harness: "acp:opencode", Model: "anthropic/claude-sonnet-4-5"}, Program: "opencode", Args: []string{"acp"}, Prompt: "Review."}
+	switched, err := acp.WithOptions(AgentOptions{Harness: "codex"})
+	if want := (Agent{Name: "review", AgentOptions: AgentOptions{Harness: "codex"}, Prompt: "Review."}); err != nil || !reflect.DeepEqual(switched, want) {
 		t.Fatalf("acp agent switched to codex: %+v, err = %v", switched, err)
 	}
 
-	neon := Override{Harness: "agy", Model: "gemini-4-neon-high"}
-	opus := Override{Harness: "claude", Model: "opus", Effort: "high", Advisor: "fable"}
-	for _, test := range []struct{ base, over, want Override }{
-		{Override{}, neon, neon},
-		{neon, Override{}, neon},
-		{neon, Override{Model: "gemini-4-flash"}, Override{Harness: "agy", Model: "gemini-4-flash"}},
-		{neon, Override{Harness: "agy"}, neon},
-		{neon, Override{Harness: "claude"}, Override{Harness: "claude"}},
+	neon := AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}
+	opus := AgentOptions{Harness: "claude", Model: "opus", Effort: "high", Advisor: "fable"}
+	for _, test := range []struct{ base, over, want AgentOptions }{
+		{AgentOptions{}, neon, neon},
+		{neon, AgentOptions{}, neon},
+		{neon, AgentOptions{Model: "gemini-4-flash"}, AgentOptions{Harness: "agy", Model: "gemini-4-flash"}},
+		{neon, AgentOptions{Harness: "agy"}, neon},
+		{neon, AgentOptions{Harness: "claude"}, AgentOptions{Harness: "claude"}},
 		{neon, opus, opus},
-		{Override{Model: "opus"}, Override{Harness: "agy"}, Override{Harness: "agy"}},
-		{opus, Override{Effort: "low"}, Override{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"}},
-		{opus, Override{Harness: "claude", Advisor: "opus"}, Override{Harness: "claude", Model: "opus", Effort: "high", Advisor: "opus"}},
-		{opus, Override{Harness: "codex", Effort: "ultra"}, Override{Harness: "codex", Effort: "ultra"}},
+		{AgentOptions{Model: "opus"}, AgentOptions{Harness: "agy"}, AgentOptions{Harness: "agy"}},
+		{opus, AgentOptions{Effort: "low"}, AgentOptions{Harness: "claude", Model: "opus", Effort: "low", Advisor: "fable"}},
+		{opus, AgentOptions{Harness: "claude", Advisor: "opus"}, AgentOptions{Harness: "claude", Model: "opus", Effort: "high", Advisor: "opus"}},
+		{opus, AgentOptions{Harness: "codex", Effort: "ultra"}, AgentOptions{Harness: "codex", Effort: "ultra"}},
 	} {
-		if got := MergeOverride(test.base, test.over); got != test.want {
-			t.Errorf("MergeOverride(%+v, %+v) = %+v, want %+v", test.base, test.over, got, test.want)
+		if got := MergeAgentOptions(test.base, test.over); got != test.want {
+			t.Errorf("MergeAgentOptions(%+v, %+v) = %+v, want %+v", test.base, test.over, got, test.want)
 		}
 	}
 }

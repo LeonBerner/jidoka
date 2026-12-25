@@ -51,16 +51,16 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	switch work := msg.Work.(type) {
 	case *jidokav1.CreateJobRequest_IssueNumber:
 		record, created, err = a.intake.Assign(ctx, sources.AssignRequest{
-			Key:         msg.Key,
-			Repo:        msg.Repository,
-			BaseBranch:  msg.BaseBranch,
-			Pipeline:    msg.Pipeline,
-			IssueNumber: int(work.IssueNumber),
-			Title:       msg.Title,
-			Inputs:      msg.Inputs,
-			Override:    overrideOf(msg),
-			RunsOn:      msg.RunsOn,
-			ActsFor:     actsFor,
+			Key:          msg.Key,
+			Repo:         msg.Repository,
+			BaseBranch:   msg.BaseBranch,
+			Pipeline:     msg.Pipeline,
+			IssueNumber:  int(work.IssueNumber),
+			Title:        msg.Title,
+			Inputs:       msg.Inputs,
+			AgentOptions: overrideOf(msg),
+			RunsOn:       msg.RunsOn,
+			ActsFor:      actsFor,
 		}, caller.Name)
 	case *jidokav1.CreateJobRequest_Prompt:
 		vars := make(map[string]string, len(msg.Inputs)+1)
@@ -69,16 +69,16 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 		}
 		vars["repo"] = msg.Repository
 		record, created, err = a.intake.Run(ctx, sources.RunRequest{
-			Key:        msg.Key,
-			Pipeline:   msg.Pipeline,
-			BaseBranch: msg.BaseBranch,
-			Vars:       vars,
-			Prompt:     work.Prompt,
-			Title:      msg.Title,
-			Override:   overrideOf(msg),
-			RunsOn:     msg.RunsOn,
-			Origin:     requestOrigin(ctx, request.Header()),
-			ActsFor:    actsFor,
+			Key:          msg.Key,
+			Pipeline:     msg.Pipeline,
+			BaseBranch:   msg.BaseBranch,
+			Vars:         vars,
+			Prompt:       work.Prompt,
+			Title:        msg.Title,
+			AgentOptions: overrideOf(msg),
+			RunsOn:       msg.RunsOn,
+			Origin:       requestOrigin(ctx, request.Header()),
+			ActsFor:      actsFor,
 		}, caller.Name)
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%w: send either prompt or issue_number", sources.ErrInvalidRequest))
@@ -230,7 +230,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	response := &jidokav1.GetJobResponse{
 		Job:         a.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), members),
 		Figures:     figuresMessage(figures),
-		Steps:       pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Override)),
+		Steps:       pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.AgentOptions)),
 		Children:    children,
 		Hold:        engine.HoldOf(record, entries),
 		Compared:    compared,

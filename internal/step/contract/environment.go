@@ -52,14 +52,6 @@ const (
 	AutoMergeEnv   = "JIDOKA_AUTO_MERGE"
 )
 
-// The settings of the step that replace those in an agent's file.
-const (
-	HarnessEnv = "JIDOKA_HARNESS"
-	ModelEnv   = "JIDOKA_MODEL"
-	EffortEnv  = "JIDOKA_EFFORT"
-	AdvisorEnv = "JIDOKA_ADVISOR"
-)
-
 const (
 	// BudgetEnv tells a step what it may still spend, as a runnerv1.Budget in
 	// JSON. jidoka agent stops an agent that passes it. It is unset when nothing

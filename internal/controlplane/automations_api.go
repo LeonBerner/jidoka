@@ -192,18 +192,18 @@ func (a automationAPI) checkedAutomation(ctx context.Context, name string, spec 
 
 func automationFromAPI(name string, spec *jidokav1.AutomationSpec) factory.Automation {
 	return factory.Automation{
-		Name:        name,
-		Repo:        spec.GetRepository(),
-		BaseBranch:  spec.GetBaseBranch(),
-		Pipeline:    spec.GetPipeline(),
-		Prompt:      spec.GetPrompt(),
-		Schedule:    spec.GetSchedule(),
-		Timezone:    spec.GetTimezone(),
-		Override:    overrideOf(spec),
-		RunsOn:      spec.GetRunsOn(),
-		Vars:        spec.GetInputs(),
-		Budget:      budgetOf(spec.GetBudget()),
-		DailyBudget: budgetOf(spec.GetDailyBudget()),
+		Name:         name,
+		Repo:         spec.GetRepository(),
+		BaseBranch:   spec.GetBaseBranch(),
+		Pipeline:     spec.GetPipeline(),
+		Prompt:       spec.GetPrompt(),
+		Schedule:     spec.GetSchedule(),
+		Timezone:     spec.GetTimezone(),
+		AgentOptions: overrideOf(spec),
+		RunsOn:       spec.GetRunsOn(),
+		Vars:         spec.GetInputs(),
+		Budget:       budgetOf(spec.GetBudget()),
+		DailyBudget:  budgetOf(spec.GetDailyBudget()),
 	}
 }
 
@@ -231,8 +231,15 @@ func overrideOf(message interface {
 	GetModel() string
 	GetEffort() string
 	GetAdvisor() string
-}) contract.Override {
-	return contract.TrimOverride(contract.Override{Harness: message.GetHarness(), Model: message.GetModel(), Effort: message.GetEffort(), Advisor: message.GetAdvisor()})
+}) contract.AgentOptions {
+	return contract.TrimAgentOptions(contract.AgentOptions{Harness: message.GetHarness(), Model: message.GetModel(), Effort: message.GetEffort(), Advisor: message.GetAdvisor()})
+}
+
+func trimmed(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	return new(strings.TrimSpace(*value))
 }
 
 func runOverrides(msg *jidokav1.RunAutomationRequest) sources.RunOverrides {
@@ -241,10 +248,9 @@ func runOverrides(msg *jidokav1.RunAutomationRequest) sources.RunOverrides {
 		Repo:       msg.Repository,
 		BaseBranch: msg.BaseBranch,
 		Pipeline:   msg.Pipeline,
-		Harness:    msg.Harness,
-		Model:      msg.Model,
-		Effort:     msg.Effort,
-		Advisor:    msg.Advisor,
+		Options: contract.AgentOptionChanges{
+			Harness: trimmed(msg.Harness), Model: trimmed(msg.Model), Effort: trimmed(msg.Effort), Advisor: trimmed(msg.Advisor),
+		},
 	}
 	if msg.RunsOn != nil {
 		overrides.RunsOn = &msg.RunsOn.Labels

@@ -19,7 +19,7 @@ type rawPipeline struct {
 	description  string
 	timeout      time.Duration
 	queueTimeout time.Duration
-	override     contract.Override
+	options      contract.AgentOptions
 	runsOn       []string
 	hasRunsOn    bool
 	isolation    runnerv1.Isolation
@@ -395,18 +395,11 @@ type rawStep struct {
 	trigger           *rawTrigger
 	timeoutMillis     int64
 	idleTimeoutMillis int64
-	override          contract.Override
+	options           contract.AgentOptions
 	budget            *runnerv1.Budget
 }
 
-type overrideYAML struct {
-	Harness string `yaml:"harness"`
-	Model   string `yaml:"model"`
-	Effort  string `yaml:"effort"`
-	Advisor string `yaml:"advisor"`
-}
-
-func parseOverride(raw overrideYAML) (contract.Override, error) {
-	override := contract.TrimOverride(contract.Override(raw))
-	return override, contract.ValidateOverride(override)
+func checkedOptions(raw contract.AgentOptions) (contract.AgentOptions, error) {
+	options := contract.TrimAgentOptions(raw)
+	return options, contract.ValidateAgentOptions(options)
 }

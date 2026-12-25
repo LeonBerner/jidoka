@@ -39,10 +39,10 @@ func TestAPullRequestIsJudgedByAMergeGateRunAtItsHead(t *testing.T) {
 	pipeline.Steps[1].Run, pipeline.Steps[2] = "jidoka agent implement", runnerv1.Step{Name: "merge", Run: "jidoka agent judge"}
 	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": pipeline},
-		Agents:    map[string]contract.Agent{"implement": {Name: "implement", Harness: "claude"}, "judge": {Name: "judge", Harness: "claude", Model: "haiku"}},
+		Agents:    map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}, "judge": {Name: "judge", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "haiku"}}},
 	})
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{Title: "T", Body: "B", Override: contract.Override{Harness: "codex"}, SourceKey: "api:judged"})
+	job := newJob(t, e, jobstore.NewJob{Title: "T", Body: "B", AgentOptions: contract.AgentOptions{Harness: "codex"}, SourceKey: "api:judged"})
 	first := assignRun(t, e)
 	if got := stepList(first); got != "checkout work" || first.HeadSHA != "" || first.Steps[1].Harness != "codex" {
 		t.Fatalf("the first run carries out %s at head %q with %+v", got, first.HeadSHA, first.Steps)

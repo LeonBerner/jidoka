@@ -95,13 +95,13 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				merged.inputs[inputName] = cloneInput(override)
 			}
 		}
-		merged.override = contract.MergeOverride(base.override, current.override)
+		merged.options = contract.MergeAgentOptions(base.options, current.options)
 		// A new harness gets no model, effort or advisor of the previous one.
-		harnessChanged := current.override.Harness != "" && current.override.Harness != base.override.Harness
+		harnessChanged := current.options.Harness != "" && current.options.Harness != base.options.Harness
 		baseStepNames := make(map[string]bool, len(merged.steps))
 		for i, step := range merged.steps {
-			if harnessChanged && step.override.Harness == "" && step.gate == nil && step.trigger == nil {
-				merged.steps[i].override = contract.Override{}
+			if harnessChanged && step.options.Harness == "" && step.gate == nil && step.trigger == nil {
+				merged.steps[i].options = contract.AgentOptions{}
 			}
 			baseStepNames[step.name] = true
 		}
@@ -149,7 +149,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.hasCommand = false
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
-						existing.override = contract.Override{}
+						existing.options = contract.AgentOptions{}
 						existing.budget = nil
 					}
 				case override.trigger != nil:
@@ -184,7 +184,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						existing.hasCommand = false
 						existing.timeoutMillis = 0
 						existing.idleTimeoutMillis = 0
-						existing.override = contract.Override{}
+						existing.options = contract.AgentOptions{}
 						existing.budget = nil
 					}
 				case override.hasCommand:
@@ -198,7 +198,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 					if override.idleTimeoutMillis > 0 {
 						existing.idleTimeoutMillis = override.idleTimeoutMillis
 					}
-					existing.override = contract.MergeOverride(existing.override, override.override)
+					existing.options = contract.MergeAgentOptions(existing.options, override.options)
 					existing.budget = OverrideBudget(existing.budget, override.budget)
 				default:
 					if existing.gate != nil {
@@ -208,8 +208,8 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.idleTimeoutMillis > 0 {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set idle_timeout", name, override.name)
 						}
-						if override.override != (contract.Override{}) {
-							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set harness, model, effort or advisor", name, override.name)
+						if override.options != (contract.AgentOptions{}) {
+							return rawPipeline{}, fmt.Errorf("%s: step %s: gate steps cannot set %s", name, override.name, contract.AgentOptionNames("or"))
 						}
 						if override.budget != nil {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: only a step that runs a command takes a budget", name, override.name)
@@ -218,8 +218,8 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.timeoutMillis > 0 || override.idleTimeoutMillis > 0 {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set timeout or idle_timeout", name, override.name)
 						}
-						if override.override != (contract.Override{}) {
-							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set harness, model, effort or advisor", name, override.name)
+						if override.options != (contract.AgentOptions{}) {
+							return rawPipeline{}, fmt.Errorf("%s: step %s: trigger steps cannot set %s", name, override.name, contract.AgentOptionNames("or"))
 						}
 						if override.budget != nil {
 							return rawPipeline{}, fmt.Errorf("%s: step %s: only a step that runs a command takes a budget", name, override.name)
@@ -231,7 +231,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 						if override.idleTimeoutMillis > 0 {
 							existing.idleTimeoutMillis = override.idleTimeoutMillis
 						}
-						existing.override = contract.MergeOverride(existing.override, override.override)
+						existing.options = contract.MergeAgentOptions(existing.options, override.options)
 						existing.budget = OverrideBudget(existing.budget, override.budget)
 					}
 				}
@@ -357,13 +357,14 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 				}
 				continue
 			}
-			steps[i] = withStepOverride(runnerv1.Step{
+			steps[i] = runnerv1.Step{
 				Name:              step.name,
 				Run:               step.run,
 				TimeoutMillis:     step.timeoutMillis,
 				IdleTimeoutMillis: step.idleTimeoutMillis,
+				AgentOptions:      contract.MergeAgentOptions(done.options, step.options),
 				Budget:            step.budget,
-			}, contract.MergeOverride(done.override, step.override))
+			}
 		}
 		sendBackTo, err := resolveSendBack(done.steps, steps)
 		if err != nil {
@@ -378,7 +379,7 @@ func resolvePipelines(raw map[string]rawPipeline) (map[string]Pipeline, error) {
 			Extends:      done.extends,
 			Timeout:      done.timeout,
 			QueueTimeout: done.queueTimeout,
-			Override:     done.override,
+			AgentOptions: done.options,
 			RunsOn:       slices.Clone(done.runsOn),
 			Isolation:    done.isolation,
 			Inputs:       cloneInputs(done.inputs),

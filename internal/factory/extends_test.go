@@ -218,14 +218,14 @@ model: gemini-4-neon-high
 
 func TestPipelineWithOverridePreservesClearedStepModel(t *testing.T) {
 	pipeline := Pipeline{
-		Name:     "mixed",
-		Override: contract.Override{Harness: "codex", Model: "gpt-5-codex"},
+		Name:         "mixed",
+		AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5-codex"},
 		Steps: []runnerv1.Step{
 			{Name: "implement", Run: "jidoka agent implement"},
-			{Name: "review", Run: "jidoka agent review", Harness: "claude", Model: "opus"},
+			{Name: "review", Run: "jidoka agent review", AgentOptions: runnerv1.AgentOptions{Harness: "claude", Model: "opus"}},
 		},
 	}
-	overridden := pipeline.WithOverride(contract.Override{Harness: "codex"})
+	overridden := pipeline.WithAgentOptions(contract.AgentOptions{Harness: "codex"})
 	if got := overridden.EffectiveStep(overridden.Steps[0]); got.Harness != "codex" || got.Model != "gpt-5-codex" {
 		t.Fatalf("implement step = %+v, want codex/gpt-5-codex", got)
 	}
@@ -246,23 +246,23 @@ func TestEffortAndAdvisorFollowTheOverrideLayers(t *testing.T) {
 	}
 	for _, test := range []struct {
 		pipeline    string
-		job         contract.Override
-		plan, build contract.Override
+		job         contract.AgentOptions
+		plan, build contract.AgentOptions
 	}{
-		{"base", contract.Override{}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
-		{"child", contract.Override{}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "max", Advisor: "opus"}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "fable"}},
-		{"codex", contract.Override{}, contract.Override{Harness: "codex"}, contract.Override{Harness: "codex"}},
-		{"base", contract.Override{Effort: "xhigh"}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "xhigh", Advisor: "opus"}, contract.Override{Harness: "claude", Model: "sonnet", Effort: "xhigh", Advisor: "opus"}},
-		{"base", contract.Override{Harness: "codex"}, contract.Override{Harness: "codex"}, contract.Override{Harness: "codex"}},
+		{"base", contract.AgentOptions{}, contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}, contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
+		{"child", contract.AgentOptions{}, contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "max", Advisor: "opus"}, contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "fable"}},
+		{"codex", contract.AgentOptions{}, contract.AgentOptions{Harness: "codex"}, contract.AgentOptions{Harness: "codex"}},
+		{"base", contract.AgentOptions{Effort: "xhigh"}, contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "xhigh", Advisor: "opus"}, contract.AgentOptions{Harness: "claude", Model: "sonnet", Effort: "xhigh", Advisor: "opus"}},
+		{"base", contract.AgentOptions{Harness: "codex"}, contract.AgentOptions{Harness: "codex"}, contract.AgentOptions{Harness: "codex"}},
 	} {
 		pipeline, _ := loaded.Pipeline(test.pipeline)
-		pipeline = pipeline.WithOverride(test.job)
-		for i, want := range []contract.Override{test.plan, test.build} {
+		pipeline = pipeline.WithAgentOptions(test.job)
+		for i, want := range []contract.AgentOptions{test.plan, test.build} {
 			agents := loaded.StepAgents(pipeline.EffectiveStep(pipeline.Steps[i]))
 			if len(agents) != 1 {
 				t.Fatalf("%s step %d runs %+v", test.pipeline, i, agents)
 			}
-			if got := (contract.Override{Harness: agents[0].Harness, Model: agents[0].Model, Effort: agents[0].Effort, Advisor: agents[0].Advisor}); got != want {
+			if got := (contract.AgentOptions{Harness: agents[0].Harness, Model: agents[0].Model, Effort: agents[0].Effort, Advisor: agents[0].Advisor}); got != want {
 				t.Errorf("%s with %+v, step %d = %+v, want %+v", test.pipeline, test.job, i, got, want)
 			}
 		}

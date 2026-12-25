@@ -323,7 +323,7 @@ func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
 		runnerv1.Step{Name: "build", Run: `true`},
 	))
 	review, build := result.Stages[0], result.Stages[1]
-	want := []runnerv1.Agent{{Name: "review", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "claude"}}
+	want := []runnerv1.Agent{{Name: "review", ReportedOptions: runnerv1.ReportedOptions{Harness: "agy", Model: "gemini-4-neon-high"}}, {Name: "revise", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude"}}}
 	if !reflect.DeepEqual(review.Agents, want) || review.Tokens != nil || review.Cost != nil || build.Agents != nil {
 		t.Fatalf("stages = %+v", result.Stages)
 	}
@@ -496,8 +496,8 @@ func TestAStepCannotReplaceJidoka(t *testing.T) {
 func TestStepsPassOverridesWithoutLeaking(t *testing.T) {
 	const printOverride = `printf '%s|%s|%s|%s\n' "$JIDOKA_HARNESS" "$JIDOKA_MODEL" "$JIDOKA_EFFORT" "$JIDOKA_ADVISOR" >> env.log`
 	request := stepsRequest(
-		runnerv1.Step{Name: "one", Run: printOverride, Harness: "agy", Model: "gemini-4-neon-high"},
-		runnerv1.Step{Name: "two", Run: printOverride, Harness: "claude", Effort: "high", Advisor: "opus"},
+		runnerv1.Step{Name: "one", Run: printOverride, AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
+		runnerv1.Step{Name: "two", Run: printOverride, AgentOptions: runnerv1.AgentOptions{Harness: "claude", Effort: "high", Advisor: "opus"}},
 		runnerv1.Step{Name: "three", Run: printOverride},
 	)
 	root := t.TempDir()
