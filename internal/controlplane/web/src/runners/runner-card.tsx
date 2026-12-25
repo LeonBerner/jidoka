@@ -41,7 +41,7 @@ function Facts({ facts }: { facts: Fact[] }) {
 }
 
 export function RunnerCard({ runner, canRemove, now }: { runner: Runner; canRemove: boolean; now?: number }) {
-  const card = runnerCard(runner, now);
+  const card = runnerCard(runner);
   const removal = useRemoval(runner);
   const offerRemove = canRemove && card.removable;
   const contact = timestampISO(card.lastContact);

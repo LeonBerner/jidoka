@@ -155,17 +155,10 @@ export function runAutomationRequest(name: string, current: RunForm, saved: Auto
   return request;
 }
 
-const runnerOnlineWindowMillis = 90_000;
-
-export function runnerOnline(runner: Pick<Runner, "lastContact"> | undefined, now = Date.now()): boolean {
-  const seen = timestampMillis(runner?.lastContact);
-  return Number.isFinite(seen) && now - seen < runnerOnlineWindowMillis;
-}
-
-export function onlineHarnessSet(runners: Pick<Runner, "lastContact" | "harnesses">[] = [], now = Date.now()): Set<string> {
+export function onlineHarnessSet(runners: Pick<Runner, "online" | "harnesses">[] = []): Set<string> {
   const set = new Set<string>();
   for (const runner of runners) {
-    if (!runnerOnline(runner, now)) continue;
+    if (!runner.online) continue;
     for (const name of runner.harnesses) {
       if (name !== "steps") set.add(name);
     }

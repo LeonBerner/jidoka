@@ -88,6 +88,20 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	}
 }
 
+func TestARunnerIsOnlineUntilItMakesNoContactForTheWindow(t *testing.T) {
+	clock := planetest.NewClock(time.Now())
+	p := planetest.Start(t, planetest.Options{Clock: clock})
+	isOnline(t, p.NewRunner(t, "old-laptop"), laptop())
+	clock.Advance(fleet.OnlineWindow - time.Second)
+	if runner := theFleet(t, p).Runners[0]; !runner.Online {
+		t.Errorf("a second before the window ends, the runner is offline: %v", runner)
+	}
+	clock.Advance(time.Second)
+	if runner := theFleet(t, p).Runners[0]; runner.Online {
+		t.Errorf("when the window ends, the runner is online: %v", runner)
+	}
+}
+
 func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	clock := planetest.NewClock(time.Now())
 	p := planetest.Start(t, planetest.Options{Clock: clock})

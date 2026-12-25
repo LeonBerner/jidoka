@@ -203,8 +203,7 @@ type Runner struct {
 	Probed bool `protobuf:"varint,5,opt,name=probed,proto3" json:"probed,omitempty"`
 	// slots is how many runs the runner takes at once.
 	Slots int32 `protobuf:"varint,6,opt,name=slots,proto3" json:"slots,omitempty"`
-	// last_contact is when the runner last asked for work or sent a heartbeat. A
-	// runner that made no contact for 90 seconds is offline.
+	// last_contact is when the runner last asked for work or sent a heartbeat.
 	LastContact *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_contact,json=lastContact,proto3" json:"last_contact,omitempty"`
 	// jobs are the runs the runner holds now, but for those in hidden_jobs.
 	Jobs []*RunnerJob `protobuf:"bytes,8,rep,name=jobs,proto3" json:"jobs,omitempty"`
@@ -213,7 +212,9 @@ type Runner struct {
 	Isolation Isolation `protobuf:"varint,9,opt,name=isolation,proto3,enum=jidoka.v1.Isolation" json:"isolation,omitempty"`
 	// hidden_jobs is how many more runs the runner holds, of jobs in repositories
 	// the caller may not read.
-	HiddenJobs    int32 `protobuf:"varint,10,opt,name=hidden_jobs,json=hiddenJobs,proto3" json:"hidden_jobs,omitempty"`
+	HiddenJobs int32 `protobuf:"varint,10,opt,name=hidden_jobs,json=hiddenJobs,proto3" json:"hidden_jobs,omitempty"`
+	// online is true when the runner made contact in the last 90 seconds.
+	Online        bool `protobuf:"varint,11,opt,name=online,proto3" json:"online,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -316,6 +317,13 @@ func (x *Runner) GetHiddenJobs() int32 {
 		return x.HiddenJobs
 	}
 	return 0
+}
+
+func (x *Runner) GetOnline() bool {
+	if x != nil {
+		return x.Online
+	}
+	return false
 }
 
 // RunnerJob is one run that a runner holds, with the step it is on and the last
@@ -795,7 +803,7 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\x12ListRunnersRequest\"m\n" +
 	"\x13ListRunnersResponse\x12+\n" +
 	"\arunners\x18\x01 \x03(\v2\x11.jidoka.v1.RunnerR\arunners\x12)\n" +
-	"\x05queue\x18\x02 \x01(\v2\x13.jidoka.v1.RunQueueR\x05queue\"\xd2\x02\n" +
+	"\x05queue\x18\x02 \x01(\v2\x13.jidoka.v1.RunQueueR\x05queue\"\xea\x02\n" +
 	"\x06Runner\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1c\n" +
@@ -808,7 +816,8 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\tisolation\x18\t \x01(\x0e2\x14.jidoka.v1.IsolationR\tisolation\x12\x1f\n" +
 	"\vhidden_jobs\x18\n" +
 	" \x01(\x05R\n" +
-	"hiddenJobs\"\xa5\x03\n" +
+	"hiddenJobs\x12\x16\n" +
+	"\x06online\x18\v \x01(\bR\x06online\"\xa5\x03\n" +
 	"\tRunnerJob\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x14\n" +

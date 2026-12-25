@@ -10,10 +10,12 @@ import (
 
 const OnlineWindow = 90 * time.Second
 
+func (r Runner) Online(now time.Time) bool { return now.Sub(r.LastContact) < OnlineWindow }
+
 func Online(runners []Runner, now time.Time) []Runner {
 	var online []Runner
 	for _, runner := range runners {
-		if now.Sub(runner.LastContact) < OnlineWindow {
+		if runner.Online(now) {
 			online = append(online, runner)
 		}
 	}

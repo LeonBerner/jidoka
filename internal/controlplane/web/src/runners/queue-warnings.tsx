@@ -23,7 +23,7 @@ function Waiting({ wait }: { wait: LabelWait }) {
 }
 
 export function QueueWarnings({ runners, queue, queued, now }: { runners: Runner[]; queue?: RunQueue; queued?: Job[]; now?: number }) {
-  const stopped = stalled(runners, queue, now);
+  const stopped = stalled(runners, queue);
   const blocked = blockedLine(queue);
   return <>
     {stopped && <Banner data-runners-stalled title="No runner is online, so waiting runs cannot start">

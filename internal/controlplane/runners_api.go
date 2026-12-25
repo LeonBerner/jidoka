@@ -25,7 +25,7 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 	}
 	response := &jidokav1.ListRunnersResponse{Queue: queueMessage(view.Queue)}
 	for _, runner := range view.Runners {
-		response.Runners = append(response.Runners, runnerMessage(runner, view.Jobs[runner.Name], view.Hidden[runner.Name]))
+		response.Runners = append(response.Runners, a.server.runnerMessage(runner, view.Jobs[runner.Name], view.Hidden[runner.Name]))
 	}
 	return connect.NewResponse(response), nil
 }
@@ -49,7 +49,7 @@ func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[ji
 	return connect.NewResponse(&jidokav1.RemoveRunnerResponse{}), nil
 }
 
-func runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *jidokav1.Runner {
+func (s *Server) runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *jidokav1.Runner {
 	message := &jidokav1.Runner{
 		Name:        runner.Name,
 		Kind:        runner.Kind,
@@ -60,6 +60,7 @@ func runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob, hidden int) *
 		Slots:       int32(runner.Slots),
 		LastContact: timestamp(runner.LastContact),
 		HiddenJobs:  int32(hidden),
+		Online:      runner.Online(s.now()),
 	}
 	for _, job := range jobs {
 		message.Jobs = append(message.Jobs, &jidokav1.RunnerJob{

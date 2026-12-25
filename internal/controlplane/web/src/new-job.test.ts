@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { canStart, createJobRequest, effortLevels, fieldErrors, formStart, harnessOptionLabel, hasOnlineRunner, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, takesAdvisor, titleOf } from "@/new-job";
+import { canStart, createJobRequest, effortLevels, fieldErrors, formStart, harnessOptionLabel, initialInputValues, initialPipeline, keyFor, modelPlaceholder, newJobKey, pipelineInputs, supportedHarnesses, takesAdvisor, titleOf } from "@/new-job";
 import { NewJobPage } from "@/new-job/new-job-page";
 import { getJob, historyEntry, HistoryKind, job, JobService, JobState, PipelineService, pipelineSpec, runner, RunnerService, SetupService, UserRole, type Runner } from "./test-fixtures";
 import { connectFailure, mockApi } from "./test-api";
@@ -106,11 +106,6 @@ test("harness labels show online status and model placeholders match the selecte
   expect(modelPlaceholder("codex")).toMatch(/gpt-5-codex/);
   expect(modelPlaceholder("agy")).toMatch(/gemini/);
   expect(modelPlaceholder("pi")).toMatch(/Harness default/);
-
-  const now = Date.parse("2026-11-29T12:00:00Z");
-  expect(hasOnlineRunner([], now)).toBe(false);
-  expect(hasOnlineRunner([runner({ name: "stale", lastContact: "2026-11-29T11:58:00Z" })], now)).toBe(false);
-  expect(hasOnlineRunner([runner({ name: "fresh", lastContact: "2026-11-29T11:59:30Z" })], now)).toBe(true);
 });
 
 test("Start one like this opens the form filled from the job, and starts a job of its own", async () => {
@@ -230,7 +225,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
     .on(SetupService.method.listRepositories, () => ({ repositories: ["owner/repo"] }))
     .on(RunnerService.method.listRunners, () => ({
       runners: [
-        runner({ name: "r1", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] }),
+        runner({ name: "r1", lastContact: new Date().toISOString(), online: true, harnesses: ["steps", "claude"] }),
         runner({ name: "stale-codex", lastContact: "2026-01-01T00:00:00Z", harnesses: ["steps", "codex"] }),
       ],
       queue: { waiting: 0 },
@@ -316,7 +311,7 @@ test("NewJobPage replaces form with role-aware empty state when 0 repos exist, a
   await setValue(query("#new-job-prompt"), "Queue even while offline");
   expect(query<HTMLButtonElement>('form[data-new-job] button[type="submit"]').disabled, "0-runner warning is non-blocking").toBe(false);
 
-  runners = [runner({ name: "live-box", lastContact: new Date().toISOString(), harnesses: ["steps", "claude"] })];
+  runners = [runner({ name: "live-box", lastContact: new Date().toISOString(), online: true, harnesses: ["steps", "claude"] })];
   await render(React.createElement(NewJobPage, { key: "online-runner", role: UserRole.MEMBER }));
   await eventually(() => expect(document.querySelector("form[data-new-job]")).toBeTruthy());
   expect(document.querySelector('[data-slot="notice"]'), "online runner hides 0-runner warning").toBe(null);

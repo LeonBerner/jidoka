@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { harnessWaits, queueLine, removable, runnerConfigSnippet, runnerHarnesses, runnerOnline, runnerStartCommand, stalled } from "@/runners/fleet";
+import { harnessWaits, queueLine, removable, runnerConfigSnippet, runnerHarnesses, runnerStartCommand, stalled } from "@/runners/fleet";
 import { RunnersPage } from "@/runners/runners-page";
 import { mockApi } from "./test-api";
 import { buttonNamed, click, eventually, markup, query, queryAll, render, staticHtml } from "./test-dom";
@@ -29,12 +29,10 @@ const slots = (screen: ParentNode, name: string) => queryAll(`[aria-label="Slots
 
 test("Runners shows each runner and when it last made contact", () => {
   const now = Date.parse("2026-10-15T20:00:00Z");
-  expect(runnerOnline(runner({ lastContact: "2026-10-15T19:59:00Z" }), now)).toBe(true);
-  expect(runnerOnline(runner({ lastContact: "2026-10-15T19:58:00Z" }), now)).toBe(false);
   expect(runnerConfigSnippet("https://jidoka.example")).toMatch(/^control_plane: https:\/\/jidoka\.example\ntoken_file: \.jidoka\/runner\.token/);
   expect(runnerConfigSnippet("")).toMatch(/^control_plane: http:\/\/localhost:7331\n/);
   expect(runnerStartCommand).toBe("jidoka runner start");
-  const screen = markup(React.createElement(RunnersPage, { loaded: true, now, runners: [runner({ name: "mac-mini", lastContact: "2026-10-15T19:59:50Z" }), runner({ name: "lost", lastContact: "2026-10-15T19:46:00Z" })] }));
+  const screen = markup(React.createElement(RunnersPage, { loaded: true, now, runners: [runner({ name: "mac-mini", lastContact: "2026-10-15T19:59:50Z", online: true }), runner({ name: "lost", lastContact: "2026-10-15T19:46:00Z" })] }));
   expect(query("[data-runners-sub]", screen).textContent).toBe("1 of 2 online, 0 of 1 slot busy");
   expect(card(screen, "lost").textContent, "a runner that stopped answering says when it last did").toMatch(/Last contact 14m ago/);
   expect(card(screen, "mac-mini").textContent, "a runner that answers does not").not.toMatch(/Last contact/);
@@ -49,14 +47,14 @@ test("Runners shows each runner and when it last made contact", () => {
 
 test("each slot is a box with the job it holds, linked, or idle; a large runner's idle slots share one box", () => {
   const runners = [
-    runner({ name: "cluster", kind: "kubernetes", slots: 4, lastContact: ago(5), jobs: [
+    runner({ name: "cluster", kind: "kubernetes", slots: 4, lastContact: ago(5), online: true, jobs: [
       { runId: "r1", jobId: "j_1", title: "Add dark mode", startedAt: ago(120) },
       { runId: "r2", jobId: "j_2", title: "Fix login", startedAt: ago(30) },
     ] }),
-    runner({ name: "mac-mini", kind: "local", slots: 1, lastContact: ago(5), jobs: [] }),
-    runner({ name: "big", kind: "kubernetes", slots: 32, lastContact: ago(5), jobs: [{ runId: "r3", jobId: "j_3", title: "Bump deps", startedAt: ago(5) }] }),
-    runner({ name: "full", kind: "docker", slots: 1, lastContact: ago(5), jobs: [{ runId: "r4", jobId: "j_4" }] }),
-    runner({ name: "shared", kind: "docker", slots: 3, lastContact: ago(5), jobs: [], hiddenJobs: 2 }),
+    runner({ name: "mac-mini", kind: "local", slots: 1, lastContact: ago(5), online: true, jobs: [] }),
+    runner({ name: "big", kind: "kubernetes", slots: 32, lastContact: ago(5), online: true, jobs: [{ runId: "r3", jobId: "j_3", title: "Bump deps", startedAt: ago(5) }] }),
+    runner({ name: "full", kind: "docker", slots: 1, lastContact: ago(5), online: true, jobs: [{ runId: "r4", jobId: "j_4" }] }),
+    runner({ name: "shared", kind: "docker", slots: 3, lastContact: ago(5), online: true, jobs: [], hiddenJobs: 2 }),
   ];
   const screen = markup(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 3, oldestQueuedAt: ago(250) }) }));
   expect(slots(screen, "cluster")).toStrictEqual([{ job: "Add dark mode", href: "#/jobs/j_1" }, { job: "Fix login", href: "#/jobs/j_2" }, "idle", "idle"]);
@@ -71,10 +69,10 @@ test("each slot is a box with the job it holds, linked, or idle; a large runner'
 
 test("kind, isolation and labels sit on one quiet mono line, as runner.yaml spells them, with no badges", () => {
   const runners = [
-    runner({ name: "docker-box", kind: "docker", isolation: Isolation.CONTAINER, labels: ["linux", "amd64"], lastContact: ago(5) }),
-    runner({ name: "gvisor-box", kind: "docker (runsc)", isolation: Isolation.GVISOR, lastContact: ago(5) }),
-    runner({ name: "mac-mini", kind: "local", isolation: Isolation.NONE, labels: ["arm64", "macos"], lastContact: ago(5) }),
-    runner({ name: "unsaid", lastContact: ago(5) }),
+    runner({ name: "docker-box", kind: "docker", isolation: Isolation.CONTAINER, labels: ["linux", "amd64"], lastContact: ago(5), online: true }),
+    runner({ name: "gvisor-box", kind: "docker (runsc)", isolation: Isolation.GVISOR, lastContact: ago(5), online: true }),
+    runner({ name: "mac-mini", kind: "local", isolation: Isolation.NONE, labels: ["arm64", "macos"], lastContact: ago(5), online: true }),
+    runner({ name: "unsaid", lastContact: ago(5), online: true }),
   ];
   const screen = markup(React.createElement(RunnersPage, { loaded: true, runners }));
   const facts = (name: string) => query("[data-runner-facts]", card(screen, name));
@@ -90,7 +88,7 @@ test("kind, isolation and labels sit on one quiet mono line, as runner.yaml spel
 test("Runners shows the agent harnesses each runner has", () => {
   expect(runnerHarnesses(runner({ harnesses: ["steps", "agy", "claude"] }))).toStrictEqual(["agy", "claude"]);
   expect(runnerHarnesses(runner({ harnesses: ["steps"] }))).toStrictEqual([]);
-  const screen = markup(React.createElement(RunnersPage, { loaded: true, runners: [runner({ name: "vm", harnesses: ["steps", "agy", "claude"], lastContact: ago(5) }), runner({ name: "old", harnesses: ["steps"], lastContact: ago(5) })] }));
+  const screen = markup(React.createElement(RunnersPage, { loaded: true, runners: [runner({ name: "vm", harnesses: ["steps", "agy", "claude"], lastContact: ago(5), online: true }), runner({ name: "old", harnesses: ["steps"], lastContact: ago(5), online: true })] }));
   expect(query("[data-runner-harnesses]", card(screen, "vm")).textContent).toBe("Antigravity, Claude Code");
   expect(card(screen, "old").querySelector("[data-runner-harnesses]"), "steps alone is no agent harness").toBe(null);
 });
@@ -101,13 +99,12 @@ test("Runners says which harness queued runs wait for, and offers to remove idle
     "2 runs are waiting for a runner with Codex",
     "1 run is waiting for a runner with Antigravity and Claude Code",
   ]);
-  const now = Date.parse("2026-11-10T09:01:00Z");
-  expect(removable(runner({ lastContact: "2026-11-01T09:00:00Z", jobs: [] }), now)).toBe(true);
-  expect(removable(runner({ lastContact: "2026-11-01T09:00:00Z", jobs: [{ runId: "r1" }] }), now), "a runner holding a job stays").toBe(false);
-  expect(removable(runner({ lastContact: "2026-11-10T09:00:30Z", jobs: [] }), now), "an online runner stays").toBe(false);
+  expect(removable(runner({ jobs: [] }))).toBe(true);
+  expect(removable(runner({ jobs: [{ runId: "r1" }] })), "a runner holding a job stays").toBe(false);
+  expect(removable(runner({ online: true, jobs: [] })), "an online runner stays").toBe(false);
 
   const runners = [
-    runner({ name: "laptop", harnesses: ["steps", "claude"], probed: true, lastContact: ago(5), jobs: [] }),
+    runner({ name: "laptop", harnesses: ["steps", "claude"], probed: true, lastContact: ago(5), online: true, jobs: [] }),
     runner({ name: "old-laptop", lastContact: "2026-01-01T00:00:00Z", jobs: [] }),
   ];
   const html = staticHtml(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], waiting: 1 }] }) }));
@@ -127,7 +124,7 @@ test("Runners says which isolation queued runs wait for", () => {
   expect(harnessWaits(runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], isolation: Isolation.MICROVM, waiting: 1 }] }))).toStrictEqual([
     "1 run is waiting for a runner with Codex and at least microVM isolation",
   ]);
-  const runners = [runner({ name: "docker-box", kind: "docker", isolation: Isolation.CONTAINER, lastContact: ago(5) })];
+  const runners = [runner({ name: "docker-box", kind: "docker", isolation: Isolation.CONTAINER, lastContact: ago(5), online: true })];
   const html = staticHtml(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 2, blocked: [{ isolation: Isolation.GVISOR, waiting: 2 }] }) }));
   expect(html).toMatch(/2 runs are waiting for a runner with at least gVisor isolation\. No online runner has it\./);
   expect(html).toMatch(/Connect a runner that gives at least that isolation, or lower the pipeline’s isolation\./);
@@ -149,7 +146,7 @@ test("a label no online runner has names the label and links the queued jobs tha
     job({ id: "j_old", title: "Train the model", runsOn: ["gpu"] }),
     job({ id: "j_any", title: "Fix a typo" }),
   ] }));
-  const runners = [runner({ name: "plain-vm", kind: "local", labels: ["linux"], lastContact: new Date().toISOString() })];
+  const runners = [runner({ name: "plain-vm", kind: "local", labels: ["linux"], lastContact: new Date().toISOString(), online: true })];
 
   await render(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 4, blocked: [{ labels: ["gpu"], waiting: 3 }, { labels: ["macos"], waiting: 1 }] }) }));
 
@@ -164,14 +161,14 @@ test("a label no online runner has names the label and links the queued jobs tha
 
 test("the queued jobs are only asked for while a label holds runs back", async () => {
   const api = mockApi().on(JobService.method.listJobs, () => ({ jobs: [] }));
-  const runners = [runner({ name: "laptop", lastContact: new Date().toISOString() })];
+  const runners = [runner({ name: "laptop", lastContact: new Date().toISOString(), online: true })];
   await render(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 1, blocked: [{ harnesses: ["codex"], waiting: 1 }] }) }));
   await render(React.createElement(RunnersPage, { loaded: true, runners, queue: runQueue({ waiting: 0 }) }));
   expect(api.calls(JobService.method.listJobs)).toStrictEqual([]);
 });
 
 test("Add a runner shows how to connect one and the command that starts it", async () => {
-  await render(React.createElement(RunnersPage, { loaded: true, runners: [runner({ name: "laptop", lastContact: new Date().toISOString() })], role: UserRole.MEMBER }));
+  await render(React.createElement(RunnersPage, { loaded: true, runners: [runner({ name: "laptop", lastContact: new Date().toISOString(), online: true })], role: UserRole.MEMBER }));
   const add = buttonNamed("Add a runner");
   expect(add.getAttribute("aria-expanded")).toBe("false");
   expect(document.querySelector('[aria-label="Add a runner"]')).toBe(null);
