@@ -11,10 +11,10 @@ import { AgentService } from "@/gen/jidoka/v1/agents_pb";
 import { AutomationService } from "@/gen/jidoka/v1/automations_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { FactoryFileChangeKind, PipelineService, type FactoryFileChange, type GetFactoryChangesResponse, type ReloadResponse } from "@/gen/jidoka/v1/pipelines_pb";
-import { RunEvalDialog } from "@/features/evals/run-eval-dialog";
+import { RunEvalDialog } from "./run-eval-dialog";
 import { errorText, useWrite } from "@/api/query";
 import { sentence } from "@/shared/settings";
-import { factoryFilesLine, showsFactoryChanges } from "./factory";
+import { factoryFilesLine, showsFactoryChanges } from "@/shared/factory-changes";
 import { FactoryDiffDialog } from "./factory-diff-dialog";
 
 const shownPaths = 6;

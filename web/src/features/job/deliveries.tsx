@@ -4,8 +4,7 @@ import { StatusIcon } from "@/components/ui/status-icon";
 import type { Delivery } from "@/gen/jidoka/v1/jobs_pb";
 import { timestampISO, timestampMillis } from "@/shared/timestamp";
 import { cn } from "@/components/class-names";
-import { useNow } from "@/shared/relative-time";
-import { formatCountdown } from "./gate-panel";
+import { formatCountdown, useNow } from "@/shared/relative-time";
 
 const kindWords: Record<string, string> = {
   trigger: "Start the child job",

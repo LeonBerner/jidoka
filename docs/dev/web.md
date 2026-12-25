@@ -19,6 +19,12 @@ tests.
 | `testing/` | What the tests share |
 | `gen/` | The generated client |
 
+A feature never imports another feature. Code that two features need moves to `components/`, `shared/` or
+`api/`. `shared/` imports only `shared/` and `gen/`, `api/` can also import `shared/`, and
+`components/` can import both. A primitive in `components/ui/` imports only other primitives and the
+helpers that know nothing of Jidoka. Only `main.tsx` puts the features together. `imports.test.ts` in
+`testing/` checks all of this.
+
 ## Rules
 
 - **Read and write through the query cache.** Read with `useQuery`, and write with `useWrite` from

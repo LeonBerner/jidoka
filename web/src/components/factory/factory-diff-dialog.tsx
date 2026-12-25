@@ -3,7 +3,7 @@ import { Code, CodeBlock } from "@/components/ui/code";
 import { DialogContent } from "@/components/ui/dialog";
 import { FactoryFileChangeKind, type FactoryFileChange } from "@/gen/jidoka/v1/pipelines_pb";
 import { cn, focusRing } from "@/components/class-names";
-import { factoryFilesLine } from "./factory";
+import { factoryFilesLine } from "@/shared/factory-changes";
 
 const kindWords: Record<FactoryFileChangeKind, string> = {
   [FactoryFileChangeKind.UNSPECIFIED]: "Changed",

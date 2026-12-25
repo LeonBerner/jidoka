@@ -13,9 +13,10 @@ import { errorText, useRetry } from "@/api/query";
 import { pipelineHref } from "@/routes";
 import { sentence } from "@/shared/settings";
 import { factoryDays, pipelineRows, type PipelineRow } from "./factory";
-import { FactoryChanges } from "./factory-changes";
+import { FactoryChanges } from "@/components/factory/factory-changes";
 import { FactoryNotice } from "./factory-notice";
-import { FactoryPage, FigureCell, useFigures } from "./page";
+import { FactoryPage } from "@/components/factory/factory-page";
+import { FigureCell, useFigures } from "./figures";
 
 const num = "text-right";
 

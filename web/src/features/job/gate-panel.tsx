@@ -1,4 +1,4 @@
-import React, { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import { useQuery } from "@connectrpc/connect-query";
 import { Check, LoaderCircle, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,31 +9,14 @@ import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { cn, focusRing } from "@/components/class-names";
 import { create } from "@bufbuild/protobuf";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { GateSchema, JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
-import { timestampISO, timestampMillis } from "@/shared/timestamp";
-import { relativeTime, useNow } from "@/shared/relative-time";
+import { timestampISO } from "@/shared/timestamp";
+import { formatCountdown, relativeTime, useNow } from "@/shared/relative-time";
 import { errorText, useRetry } from "@/api/query";
 import { GateChange, withDraft, written, type Drafts } from "./gate-change";
 import { GateJobs } from "./gate-jobs";
 import { LogSkeleton } from "./step";
 import { useGateDecision } from "@/api/use-gate-decision";
-
-export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now()): string {
-  const time = timestampMillis(timeoutAt);
-  if (!Number.isFinite(time)) return "";
-  const remaining = time - now;
-  if (remaining <= 0) return "Timed out";
-  const seconds = Math.ceil(remaining / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ${minutes % 60}m`;
-  const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
-  return remHours ? `${days}d ${remHours}h` : `${days}d`;
-}
 
 const spinner = <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" />;
 
