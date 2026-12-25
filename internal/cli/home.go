@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -24,7 +24,7 @@ var (
 )
 
 func homeClone() (name, directory string, cloned bool) {
-	name, directory = os.Getenv(runnerv1.HomeRepoEnv), os.Getenv(runnerv1.HomeRepoDirEnv)
+	name, directory = os.Getenv(contract.HomeRepoEnv), os.Getenv(contract.HomeRepoDirEnv)
 	if name == "" || directory == "" {
 		return name, directory, false
 	}
@@ -61,7 +61,7 @@ func homePrompt() string {
 			"but no step cloned it to %s, so you cannot read it. Where your work depends on the team's shared rules, say so in assumptions.md.", name, directory)
 	}
 	at := ""
-	if commit := os.Getenv(runnerv1.HomeRepoCommitEnv); commit != "" {
+	if commit := os.Getenv(contract.HomeRepoCommitEnv); commit != "" {
 		at = ", at commit " + commit + " of its default branch"
 	}
 	lines := []string{fmt.Sprintf("This project's home repository is %s: it holds what the team's projects share. "+

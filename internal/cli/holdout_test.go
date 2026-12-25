@@ -13,6 +13,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func holdoutWorkspace(t *testing.T) (string, string) {
@@ -45,7 +46,7 @@ func holdoutWorkspace(t *testing.T) (string, string) {
 }
 
 func readHoldout(control string) (runnerv1.Holdout, error) {
-	body, err := os.ReadFile(filepath.Join(control, ship.HoldoutFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.HoldoutFile))
 	if err != nil {
 		return runnerv1.Holdout{}, err
 	}

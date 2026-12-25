@@ -15,6 +15,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const checkpointCommandTimeout = 30 * time.Second
@@ -128,7 +129,7 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 	}
 	restoredFiles := 0
 	for _, name := range slices.Sorted(maps.Keys(checkpoint.ControlFiles)) {
-		if !slices.Contains(runnerv1.CheckpointControlFiles, name) && !runnerv1.ValidControlFileName(name) {
+		if !slices.Contains(checkpointControlFiles, name) && !runnerv1.ValidControlFileName(name) {
 			continue
 		}
 		if err := writeControlFile(workspace.Control, name, []byte(checkpoint.ControlFiles[name]), workspace.User); err != nil {
@@ -211,9 +212,18 @@ func restoreCheckpoint(ctx context.Context, workspace Workspace, checkpoint *run
 	return nil
 }
 
+var checkpointControlFiles = []string{
+	contract.ReviewFile,
+	contract.FirstReviewFile,
+	contract.AssumptionsFile,
+	contract.GateFile,
+	contract.RouteFile,
+	contract.LinkedJobsFile,
+}
+
 func readCheckpointControlFiles(control string, extraFiles ...string) (map[string]string, error) {
 	files := map[string]string{}
-	for _, name := range runnerv1.CheckpointControlFiles {
+	for _, name := range checkpointControlFiles {
 		body, err := readControlBytes(control, name, maxControlFile)
 		if err != nil || len(body) == 0 {
 			continue

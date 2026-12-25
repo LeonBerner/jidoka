@@ -1,18 +1,12 @@
 package runnerv1
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
 )
-
-// BudgetEnv names the variable that tells a step what it may still spend, as
-// a Budget in JSON. jidoka agent stops an agent that passes it. It is unset
-// when nothing caps the step.
-const BudgetEnv = "JIDOKA_BUDGET"
 
 // Budget caps what a job, a run or a step may spend, in tokens, in US
 // dollars or both. A nil unit sets no cap in that unit.
@@ -137,24 +131,6 @@ func (b *Budget) String() string {
 		parts = append(parts, FormatAmount(UnitUSD, *b.USD))
 	}
 	return strings.Join(parts, " and ")
-}
-
-// ParseBudget reads the budget BudgetEnv carries. Empty is no budget.
-func ParseBudget(value string) (*Budget, error) {
-	if value == "" {
-		return nil, nil
-	}
-	var budget Budget
-	if err := json.Unmarshal([]byte(value), &budget); err != nil {
-		return nil, fmt.Errorf("%s: %w", BudgetEnv, err)
-	}
-	if err := budget.Validate(); err != nil {
-		return nil, fmt.Errorf("%s: %w", BudgetEnv, err)
-	}
-	if budget.IsZero() {
-		return nil, nil
-	}
-	return &budget, nil
 }
 
 const (

@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // The runner works in the control directory outside any sandbox, and as root
@@ -152,7 +153,7 @@ func removeControlFile(directory, name string) {
 }
 
 func runRoute(control string) *runnerv1.Route {
-	body, err := readControlBytes(control, ship.RouteFile, runnerv1.MaxControlFileBytes)
+	body, err := readControlBytes(control, contract.RouteFile, runnerv1.MaxControlFileBytes)
 	if err != nil {
 		return &runnerv1.Route{Invalid: err.Error()}
 	}
@@ -164,7 +165,7 @@ func runRoute(control string) *runnerv1.Route {
 }
 
 func runHoldout(control string) *runnerv1.Holdout {
-	body, err := readControlBytes(control, ship.HoldoutFile, runnerv1.MaxControlFileBytes)
+	body, err := readControlBytes(control, contract.HoldoutFile, runnerv1.MaxControlFileBytes)
 	if err != nil || body == nil {
 		return nil
 	}
@@ -176,7 +177,7 @@ func runHoldout(control string) *runnerv1.Holdout {
 }
 
 func heldPush(control string) *runnerv1.PushHeld {
-	body, err := readControlBytes(control, runnerv1.PushHeldFile, runnerv1.MaxControlFileBytes)
+	body, err := readControlBytes(control, contract.PushHeldFile, runnerv1.MaxControlFileBytes)
 	if err != nil || body == nil {
 		return nil
 	}
@@ -188,7 +189,7 @@ func heldPush(control string) *runnerv1.PushHeld {
 }
 
 func savedPatch(control string) []byte {
-	body, err := readControlBytes(control, runnerv1.PatchFile, runnerv1.MaxPatchBytes)
+	body, err := readControlBytes(control, contract.PatchFile, runnerv1.MaxPatchBytes)
 	if err != nil || len(body) == 0 {
 		return nil
 	}
@@ -196,8 +197,8 @@ func savedPatch(control string) []byte {
 }
 
 func stepUsage(control string, entry *runnerv1.StageResult) *runnerv1.UsageLimit {
-	body, err := readControlBytes(control, harness.UsageFile, maxUsageFile)
-	removeControlFile(control, harness.UsageFile)
+	body, err := readControlBytes(control, contract.UsageFile, maxUsageFile)
+	removeControlFile(control, contract.UsageFile)
 	if err != nil || len(body) == 0 {
 		return nil
 	}
@@ -229,7 +230,7 @@ func stepUsage(control string, entry *runnerv1.StageResult) *runnerv1.UsageLimit
 }
 
 func finalReport(directory string) (*runnerv1.Report, error) {
-	summary, err := readControlFile(directory, "result.md")
+	summary, err := readControlFile(directory, contract.ResultFile)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +251,7 @@ func readControlFile(directory, name string) (string, error) {
 type causeReader struct{ noted bool }
 
 func (r *causeReader) after(control string, log *eventLog) *runnerv1.CheckCause {
-	body, err := readControlBytes(control, runnerv1.CheckCauseFile, runnerv1.MaxControlFileBytes)
+	body, err := readControlBytes(control, contract.CheckCauseFile, runnerv1.MaxControlFileBytes)
 	if err == nil && body == nil {
 		return nil
 	}

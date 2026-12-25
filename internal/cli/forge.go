@@ -17,11 +17,12 @@ import (
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
 func stepForge(command string) (forge.Step, forge.RepoRef, error) {
-	text := os.Getenv("JIDOKA_REPO")
+	text := os.Getenv(contract.RepoEnv)
 	if text == "" {
 		return nil, forge.RepoRef{}, errors.New("jidoka " + command + " runs inside a step, where JIDOKA_REPO is set")
 	}
@@ -107,7 +108,7 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			base := os.Getenv("JIDOKA_BASE_SHA")
+			base := os.Getenv(contract.BaseSHAEnv)
 			if err := runnerv1.ValidateBaseSHA(base); err != nil {
 				return err
 			}
@@ -123,7 +124,7 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 				return fmt.Errorf("clone %s: %w", repo, err)
 			}
 			if base != "" {
-				if err := endAt(command.Context(), base, os.Getenv("JIDOKA_BASE_BRANCH"), os.Getenv("JIDOKA_BRANCH")); err != nil {
+				if err := endAt(command.Context(), base, os.Getenv(contract.BaseBranchEnv), os.Getenv(contract.BranchEnv)); err != nil {
 					return fmt.Errorf("end the clone of %s at %s: %w", repo, base, err)
 				}
 			}
@@ -140,7 +141,7 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 // A run never goes on without the home: an agent that misses the shared rules looks like one that
 // ignored them.
 func checkoutHome(ctx context.Context) error {
-	name := os.Getenv(runnerv1.HomeRepoEnv)
+	name := os.Getenv(contract.HomeRepoEnv)
 	if name == "" {
 		return nil
 	}
@@ -148,11 +149,11 @@ func checkoutHome(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	commit := os.Getenv(runnerv1.HomeRepoCommitEnv)
+	commit := os.Getenv(contract.HomeRepoCommitEnv)
 	if err := runnerv1.ValidateReadCommit(runnerv1.ReadRepository{Commit: commit, Home: true}); err != nil {
 		return fmt.Errorf("%s, the project's home repository: %w", repo, err)
 	}
-	if err := cloneAt(ctx, repo, commit, os.Getenv(runnerv1.HomeRepoDirEnv)); err != nil {
+	if err := cloneAt(ctx, repo, commit, os.Getenv(contract.HomeRepoDirEnv)); err != nil {
 		return fmt.Errorf("clone %s, the project's home repository: %w", repo, err)
 	}
 	return nil
@@ -331,7 +332,7 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			"$JIDOKA_PR, which the job recorded, is the job's whatever its base is now, and the command sets its base again.\n\n" +
 			"When the agent wrote $JIDOKA_DIR/route.json, the body ends with that route: the playbook that the agent followed, " +
 			"why, the principles that changed a decision and the checks it ran. When the route lists screens, the command first " +
-			"force-pushes their screenshots in $JIDOKA_DIR/" + ship.ScreenshotsDir + "/ to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
+			"force-pushes their screenshots in $JIDOKA_DIR/" + contract.ScreenshotsDir + "/ to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
 			". A Screenshots section before the route then shows each screen in light and dark, before and after.\n\n" +
 			"When $JIDOKA_ISSUE names the job's issue and the body does not close it yet, a line before them links it. The " +
 			"line is Closes #12, or Fixes ENG-123 for a tracker's issue, so the issue closes when the pull request merges. " +
@@ -354,25 +355,25 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			base := os.Getenv("JIDOKA_BASE_BRANCH")
-			body = ship.AddIssue(body, os.Getenv("JIDOKA_ISSUE"), base == "" || base == originDefaultBranch(command))
-			body = ship.AddPartOf(body, os.Getenv("JIDOKA_PART_OF"))
+			base := os.Getenv(contract.BaseBranchEnv)
+			body = ship.AddIssue(body, os.Getenv(contract.IssueEnv), base == "" || base == originDefaultBranch(command))
+			body = ship.AddPartOf(body, os.Getenv(contract.PartOfEnv))
 			starter := jobStarter()
 			// Only an eval job starts from a fixed commit. Its pull request keeps the
 			// eval blind: nothing in it says how the agent worked, or which job it is.
-			if os.Getenv("JIDOKA_BASE_SHA") == "" {
-				control := os.Getenv("JIDOKA_DIR")
+			if os.Getenv(contract.BaseSHAEnv) == "" {
+				control := os.Getenv(contract.DirectoryEnv)
 				body = ship.AddScreenshots(command.Context(), body, ship.ScreenshotOptions{
 					Git:     runGit,
 					Log:     options.stderr,
 					Control: control,
-					JobID:   os.Getenv("JIDOKA_JOB_ID"),
+					JobID:   os.Getenv(contract.JobIDEnv),
 					URL:     func(commit, file string) string { return host.RawURL(repo, commit, file) },
 				})
 				body = ship.AddRoute(body, control)
-				body = ship.AddJob(body, starter, os.Getenv("JIDOKA_JOB_ID"), os.Getenv("JIDOKA_JOB_URL"))
+				body = ship.AddJob(body, starter, os.Getenv(contract.JobIDEnv), os.Getenv(contract.JobURLEnv))
 			}
-			body = ship.AddParentJob(body, os.Getenv("JIDOKA_PARENT_JOB_ID"), os.Getenv("JIDOKA_PARENT_JOB_URL"))
+			body = ship.AddParentJob(body, os.Getenv(contract.ParentJobIDEnv), os.Getenv(contract.ParentJobURLEnv))
 			branch, err := currentBranch(command)
 			if err != nil {
 				return err
@@ -400,12 +401,12 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 
 // recordedPR is the number of the pull request that the job recorded, or 0.
 func recordedPR() int {
-	number, _ := strconv.Atoi(os.Getenv(runnerv1.PullRequestEnv))
+	number, _ := strconv.Atoi(os.Getenv(contract.PullRequestEnv))
 	return max(number, 0)
 }
 
 func jobStarter() ship.Starter {
-	return ship.Starter{Login: os.Getenv(runnerv1.StartedByEnv), Email: os.Getenv(runnerv1.StartedByEmailEnv), From: os.Getenv(runnerv1.StartedFromEnv)}
+	return ship.Starter{Login: os.Getenv(contract.StartedByEnv), Email: os.Getenv(contract.StartedByEmailEnv), From: os.Getenv(contract.StartedFromEnv)}
 }
 
 func readBody(path string, options *commandOptions) (string, error) {

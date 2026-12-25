@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const acpAgentsEnv = "JIDOKA_ACP_AGENTS"
@@ -63,7 +64,7 @@ func checkACPAgent(t *testing.T, command string) {
 	runErr := run.Run()
 	log := strings.Split(strings.TrimRight(stdout.String(), "\n"), "\n")
 	var usage harness.Usage
-	if data, err := os.ReadFile(filepath.Join(control, harness.UsageFile)); err == nil {
+	if data, err := os.ReadFile(filepath.Join(control, contract.UsageFile)); err == nil {
 		_ = json.Unmarshal(data, &usage)
 	}
 

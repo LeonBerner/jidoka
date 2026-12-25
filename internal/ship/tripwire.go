@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type skippedTestMarker struct {
@@ -140,7 +142,7 @@ func ApplyTripwire(control string, gate Gate, findings []string) (Gate, error) {
 		return gate, err
 	}
 	body = append(body, '\n')
-	if err := os.WriteFile(filepath.Join(control, GateFile), body, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(control, contract.GateFile), body, 0o600); err != nil {
 		return gate, err
 	}
 	return overridden, nil

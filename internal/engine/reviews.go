@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // A merge gate run gets the review history too: its own review still gives the
@@ -27,7 +28,7 @@ func (e *Engine) withReviewHistory(ctx context.Context, files map[string]string,
 	if files == nil {
 		files = map[string]string{}
 	}
-	files[runnerv1.ReviewHistoryFile] = string(body)
+	files[contract.ReviewHistoryFile] = string(body)
 	return files, nil
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -45,7 +46,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 			"So the forge refuses a push or a comment, no matter how the agent makes one.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
-			control := os.Getenv("JIDOKA_DIR")
+			control := os.Getenv(contract.DirectoryEnv)
 			if control == "" {
 				return errors.New("jidoka agent runs inside a step, where JIDOKA_DIR is set")
 			}
@@ -57,7 +58,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			context := append([]string{filepath.Join(control, "skills", "core", "SKILL.md"), "CLAUDE.md", "AGENTS.md"}, homeInstructions()...)
-			code, err := agent.Run(command.Context(), system, task, contextTokens(system, context), options.stdout, options.stderr, filepath.Join(control, harness.UsageFile), exec.LookPath)
+			code, err := agent.Run(command.Context(), system, task, contextTokens(system, context), options.stdout, options.stderr, filepath.Join(control, contract.UsageFile), exec.LookPath)
 			if err != nil {
 				return fmt.Errorf("agent %s: %w", agent.Name, err)
 			}
@@ -99,22 +100,22 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md: %w", name, err)
 	}
 	agent, err = agent.Override(harness.TrimOverride(harness.Override{
-		Harness: os.Getenv("JIDOKA_HARNESS"), Model: os.Getenv("JIDOKA_MODEL"),
-		Effort: os.Getenv("JIDOKA_EFFORT"), Advisor: os.Getenv("JIDOKA_ADVISOR"),
+		Harness: os.Getenv(contract.HarnessEnv), Model: os.Getenv(contract.ModelEnv),
+		Effort: os.Getenv(contract.EffortEnv), Advisor: os.Getenv(contract.AdvisorEnv),
 	}))
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md with JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR applied: %w", name, err)
 	}
-	if agent.Prices, err = runnerv1.ParsePrices(os.Getenv(runnerv1.PricesEnv)); err != nil {
+	if agent.Prices, err = contract.ParsePrices(os.Getenv(contract.PricesEnv)); err != nil {
 		return "", "", harness.Agent{}, err
 	}
-	if agent.Budget, err = runnerv1.ParseBudget(os.Getenv(runnerv1.BudgetEnv)); err != nil {
+	if agent.Budget, err = contract.ParseBudget(os.Getenv(contract.BudgetEnv)); err != nil {
 		return "", "", harness.Agent{}, err
 	}
 	header := fmt.Sprintf("You are working in a clone of %s on branch %s.",
-		os.Getenv("JIDOKA_REPO"), os.Getenv("JIDOKA_BRANCH"))
-	if baseBranch := os.Getenv("JIDOKA_BASE_BRANCH"); baseBranch != "" {
-		baseRef := os.Getenv("JIDOKA_BASE_REF")
+		os.Getenv(contract.RepoEnv), os.Getenv(contract.BranchEnv))
+	if baseBranch := os.Getenv(contract.BaseBranchEnv); baseBranch != "" {
+		baseRef := os.Getenv(contract.BaseRefEnv)
 		if baseRef == "" {
 			baseRef = runnerv1.BaseRef(baseBranch)
 		}
@@ -142,7 +143,7 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 		parts = append(parts, index)
 	}
 	parts = append(parts, agent.Prompt)
-	prompt, err := os.ReadFile(filepath.Join(control, "prompt.md"))
+	prompt, err := os.ReadFile(filepath.Join(control, contract.PromptFile))
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("read the job's prompt: %w", err)
 	}

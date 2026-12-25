@@ -15,6 +15,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func repoRoot(t *testing.T) string {
@@ -118,7 +119,7 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 				t.Fatalf("agent %q missing from examples/factory/agents", agent)
 			}
 		}
-		for _, file := range []string{"first-review.json", runnerv1.ReviewHistoryFile} {
+		for _, file := range []string{"first-review.json", contract.ReviewHistoryFile} {
 			if !strings.Contains(loaded.Agents["review"].Prompt, file) {
 				t.Fatalf("agents/review.md never tells the reviewer about %s", file)
 			}

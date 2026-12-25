@@ -19,6 +19,7 @@ var shared = []string{
 	"internal/githubapp",
 	"internal/ship",
 	"internal/database/dsn",
+	"internal/step/contract",
 	"internal/strictyaml",
 }
 
@@ -110,6 +111,11 @@ var rules = []rule{
 		from:    []string{"internal/database/...", "internal/engine/...", "internal/fleet/...", "internal/identity/...", "internal/jobs/store/...", "internal/runs/store/...", "internal/sources/..."},
 		mustNot: []string{"internal/config"},
 		why:     "settings come in as values, so only the code that reads or connects them knows config.yaml (docs/adr/0035)",
+	},
+	{
+		from:    []string{"internal/step/contract"},
+		mayOnly: []string{"api/runner/v1"},
+		why:     "a step and the control plane share this kernel, so it knows only the words that cross the wire",
 	},
 	{
 		from:    shared,

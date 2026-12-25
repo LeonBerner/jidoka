@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -25,7 +26,7 @@ func reviewAt(head, verdict, text string) runnerv1.Review {
 
 func historyOf(t *testing.T, request *runnerv1.RunRequest) []runnerv1.Review {
 	t.Helper()
-	body, ok := request.Files[runnerv1.ReviewHistoryFile]
+	body, ok := request.Files[contract.ReviewHistoryFile]
 	if !ok {
 		return nil
 	}
@@ -41,7 +42,7 @@ func TestLaterRunsGetTheReviewsOfTheRunsBefore(t *testing.T) {
 	judgedPull(e)
 	job := newJob(t, e, jobstore.NewJob{})
 	first := assignRun(t, e)
-	if _, ok := first.Files[runnerv1.ReviewHistoryFile]; ok {
+	if _, ok := first.Files[contract.ReviewHistoryFile]; ok {
 		t.Fatal("a job's first run gets a review history")
 	}
 	found, again := reviewAt(firstHead, ship.RevisionNeeded, "Broken."), reviewAt(secondHead, ship.Accepted, "Fine.")

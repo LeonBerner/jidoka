@@ -6,20 +6,6 @@ import (
 	"strings"
 )
 
-// The variables jidoka push reads besides the job's own.
-const (
-	// PushGuardEnv holds the run's PushGuard as JSON. It is in the environment,
-	// not in the control directory, which a step can rewrite for the steps after
-	// it.
-	PushGuardEnv = "JIDOKA_PUSH_GUARD"
-	// PushAllowedByEnv names who let a held push through. Only the step that
-	// held gets it, in the run that carries on from that step.
-	PushAllowedByEnv = "JIDOKA_PUSH_ALLOWED_BY"
-	// SecretNamesEnv names, separated by commas, the variables of the step that
-	// hold the runner's secrets, besides the forge token. It never holds a value.
-	SecretNamesEnv = "JIDOKA_SECRET_NAMES"
-)
-
 // PushGuard is what jidoka push checks a change against before it pushes it.
 // Protect and Allow are git pathspecs read from the repository's root as if
 // each began with :(glob,icase). Secrets of a known shape always hold a push,
@@ -38,9 +24,6 @@ type PushGuard struct {
 }
 
 const (
-	// PushHeldFile is where jidoka push leaves a PushHeld, in the control
-	// directory, when it holds a push.
-	PushHeldFile = "push-held.json"
 	// MaxPushFindings and MaxPushFindingBytes bound a PushHeld, which the
 	// control plane keeps with the job.
 	MaxPushFindings     = 20

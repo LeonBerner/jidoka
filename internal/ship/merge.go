@@ -13,6 +13,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var ErrHeadMoved = errors.New("the pull request's head is not the commit the merge gate judged")
@@ -22,7 +23,7 @@ var ErrNoHandoff = errors.New("jidoka merge can hand a pull request over only as
 type MergeOptions struct {
 	Control string
 	// Handoff is where the step hands the pull request to the runner, which
-	// passes it to the control plane: the descriptor runnerv1.HandoffFDEnv
+	// passes it to the control plane: the descriptor contract.HandoffFDEnv
 	// names.
 	Handoff io.Writer
 	Branch  string
@@ -194,7 +195,7 @@ func Blocker(autoMerge bool, request runnerv1.Ship) string {
 }
 
 func writeResult(control, text string) error {
-	return os.WriteFile(filepath.Join(control, "result.md"), []byte(text+"\n"), 0o600)
+	return os.WriteFile(filepath.Join(control, contract.ResultFile), []byte(text+"\n"), 0o600)
 }
 
 // applyGateLabel is best effort. It removes stale merge-gate labels from

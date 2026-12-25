@@ -18,10 +18,6 @@ const (
 	// MaxReviews caps the reviews one run reports, and the ones a later run of
 	// its job gets.
 	MaxReviews = 16
-	// ReviewHistoryFile is where a run finds the reviews that the runs of its
-	// job before it reported, among its Files. It is prompts/, which no step of
-	// a sandboxed run can change. Nothing that decides a merge reads it.
-	ReviewHistoryFile = "prompts/review-history.json"
 )
 
 // Review is one review a run's agents wrote, and what was done about it. It is

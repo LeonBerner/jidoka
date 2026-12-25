@@ -12,6 +12,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var clockStart = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
@@ -132,7 +133,7 @@ func TestToolCallsSurviveARunThatReportsNoUsage(t *testing.T) {
 }
 
 func TestUsageFileHoldsEachAgentOfAStep(t *testing.T) {
-	path := filepath.Join(t.TempDir(), UsageFile)
+	path := filepath.Join(t.TempDir(), contract.UsageFile)
 	clock := steppingClock()
 	format := func(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
 		return formatClaude(r, w, cwd, meter, clock)

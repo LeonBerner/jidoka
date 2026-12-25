@@ -16,6 +16,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -251,7 +252,7 @@ type acpResult struct {
 func acpRun(t *testing.T, agent Agent, turn string) (acpResult, error) {
 	t.Helper()
 	dir := t.TempDir()
-	logPath, usagePath := filepath.Join(dir, "received.json"), filepath.Join(dir, UsageFile)
+	logPath, usagePath := filepath.Join(dir, "received.json"), filepath.Join(dir, contract.UsageFile)
 	t.Setenv(fakeACP, turn)
 	t.Setenv(fakeACPLog, logPath)
 	self, err := os.Executable()
@@ -511,7 +512,7 @@ func TestAgentRunsTheHarnessCommandLineWithoutAnAdapter(t *testing.T) {
 		{"a command", Agent{Name: "implement", Harness: "claude", Program: filepath.Join(bin, "claude")}, adapterFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			usagePath := filepath.Join(t.TempDir(), UsageFile)
+			usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 			var stdout bytes.Buffer
 			code, err := test.agent.Run(t.Context(), "Rules.", "Fix it.", 0, &stdout, &bytes.Buffer{}, usagePath, test.lookPath)
 			if err != nil || code != 0 {

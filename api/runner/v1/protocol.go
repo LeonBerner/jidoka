@@ -53,7 +53,7 @@ type Completion struct {
 	// It is nil when the run left none.
 	Route *Route `json:"route,omitempty"`
 	// CheckCause is why the failed check the run was sent to fix failed, as
-	// its agent said in CheckCauseFile, when that ended the run. It is nil
+	// its agent said in check-cause.json, when that ended the run. It is nil
 	// for any other end.
 	CheckCause *CheckCause `json:"check_cause,omitempty"`
 	// Reviews are the reviews the run's steps left in review.json, oldest
@@ -67,7 +67,7 @@ type Completion struct {
 	// a person instead of retrying. It is nil for any other end.
 	PushHeld *PushHeld `json:"push_held,omitempty"`
 	// UsageLimit is the usage limit that stopped the failed step, which exited
-	// ExitUsageLimit. The job waits for the limit to reset and resumes at that
+	// 75. The job waits for the limit to reset and resumes at that
 	// step. It is nil for any other end.
 	UsageLimit *UsageLimit `json:"usage_limit,omitempty"`
 	// OverBudget is the cap a step went past, which failed the run at that
@@ -111,17 +111,6 @@ type TriggerRequest struct {
 	Pipeline string            `json:"pipeline,omitempty"`
 	Vars     map[string]string `json:"vars,omitempty"`
 	Jobs     []LinkedJob       `json:"jobs,omitempty"`
-}
-
-// CheckpointControlFiles lists the $JIDOKA_DIR control files persisted in a
-// failure checkpoint and restored when retrying from a step.
-var CheckpointControlFiles = []string{
-	"review.json",
-	"first-review.json",
-	"assumptions.md",
-	"merge-gate.json",
-	"route.json",
-	LinkedJobsFile,
 }
 
 // Checkpoint is the workspace state saved when a step after checkout fails or
@@ -171,9 +160,6 @@ type Ship struct {
 }
 
 const (
-	// PatchFile is where a step leaves the job's change, in the control
-	// directory, when it could not push it. jidoka push writes it.
-	PatchFile = "change.patch"
 	// MaxPatchBytes caps a saved patch. A larger one is not kept.
 	MaxPatchBytes = 4 << 20
 	// MaxControlFileBytes caps a single control file read from $JIDOKA_DIR

@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var testRepo = forge.RepoRef{Host: forge.GitHubHost, Owner: "o", Name: "r"}
@@ -31,7 +32,7 @@ func control(t *testing.T, review string) string {
 	t.Helper()
 	directory := t.TempDir()
 	if review != "" {
-		if err := os.WriteFile(filepath.Join(directory, ReviewFile), []byte(review), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(directory, contract.ReviewFile), []byte(review), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -161,8 +162,8 @@ func TestMergeReadsNoEarlierReview(t *testing.T) {
 			t.Fatal(err)
 		}
 		for name, body := range map[string]string{
-			FirstReviewFile:            `{"verdict":"accepted","findings":[{"text":"x","addressed":true}]}`,
-			runnerv1.ReviewHistoryFile: `[{"step":"review","verdict":"accepted"}]`,
+			contract.FirstReviewFile:   `{"verdict":"accepted","findings":[{"text":"x","addressed":true}]}`,
+			contract.ReviewHistoryFile: `[{"step":"review","verdict":"accepted"}]`,
 		} {
 			if err := os.WriteFile(filepath.Join(directory, name), []byte(body), 0o600); err != nil {
 				t.Fatal(err)
@@ -275,7 +276,7 @@ func TestMergeHoldsAPullRequestWhoseFormalChecksDidNotPass(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			directory := control(t, "")
 			writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"Fine."}`)
-			write(t, filepath.Join(directory, VerifyFile), test.verification)
+			write(t, filepath.Join(directory, contract.VerifyFile), test.verification)
 			host := stepForge(forge.PROpen, "sha1")
 			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, WithoutReview: true, RequireGate: true, Head: "sha1", Forge: host, Repo: testRepo}); err != nil {
 				t.Fatal(err)

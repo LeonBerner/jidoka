@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestTheProcessTableMatchesPs(t *testing.T) {
@@ -97,7 +99,7 @@ func TestTheOwnerScanRunsAgainWhenSignalsStopIt(t *testing.T) {
 	bin := t.TempDir()
 	tries := filepath.Join(bin, "tries")
 	script := "#!/bin/sh\necho try >> '" + tries + "'\nn=0\nwhile read -r _; do n=$((n+1)); done < '" + tries + "'\n" +
-		"[ $n -gt 7 ] || kill -TERM $$\necho '4242 tool " + ownerVariable + "=marker'\n"
+		"[ $n -gt 7 ] || kill -TERM $$\necho '4242 tool " + contract.ProcessOwnerEnv + "=marker'\n"
 	if err := os.WriteFile(filepath.Join(bin, "ps"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +138,7 @@ func runTerminatedGroup() int {
 	signal.Notify(terminated, syscall.SIGTERM)
 	marker := "owner-sigterm-test"
 	step := exec.Command(os.Args[0], "-test.run=^TestTerminatedGroupHelper$")
-	step.Env = append(os.Environ(), "JIDOKA_GROUP_HELPER=step", ownerVariable+"="+marker)
+	step.Env = append(os.Environ(), "JIDOKA_GROUP_HELPER=step", contract.ProcessOwnerEnv+"="+marker)
 	configureProcess(step, nil)
 	stdout, err := step.StdoutPipe()
 	if err != nil {

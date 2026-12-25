@@ -82,6 +82,7 @@ runner internal/config/kubernetes.go
 factory internal/factory/*
 factory internal/config/*
 
+step internal/step/*
 step internal/ship/*
 step internal/cli/agent.go
 step internal/cli/agentlog.go

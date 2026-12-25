@@ -9,11 +9,12 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func writeGate(t *testing.T, directory, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(directory, GateFile), []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, contract.GateFile), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

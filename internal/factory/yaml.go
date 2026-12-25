@@ -10,6 +10,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -189,7 +190,7 @@ func unmarshalLinked(value *yaml.Node) (linkedTrigger, *yaml.Node, error) {
 				}
 				linked.from = strings.TrimSpace(valNode.Value)
 				if !runnerv1.ValidControlFileName(linked.from) {
-					return linked, nil, fmt.Errorf("line %d: trigger from %q must be a file name in $JIDOKA_DIR, such as %s", valNode.Line, valNode.Value, runnerv1.LinkedJobsFile)
+					return linked, nil, fmt.Errorf("line %d: trigger from %q must be a file name in $JIDOKA_DIR, such as %s", valNode.Line, valNode.Value, contract.LinkedJobsFile)
 				}
 			case "pipelines":
 				if valNode.Kind != yaml.SequenceNode {

@@ -5,15 +5,16 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func usageLimit(control string, code int, reported *runnerv1.UsageLimit, now time.Time) *runnerv1.UsageLimit {
-	if code != runnerv1.ExitUsageLimit {
+	if code != contract.ExitUsageLimit {
 		return nil
 	}
 	limit := reported
 	if limit == nil {
-		body, err := readControlBytes(control, runnerv1.RetryAtFile, runnerv1.MaxControlFileBytes)
+		body, err := readControlBytes(control, contract.RetryAtFile, runnerv1.MaxControlFileBytes)
 		if err != nil || body == nil {
 			return nil
 		}

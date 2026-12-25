@@ -6,6 +6,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const maxReviewText = 2 << 10
@@ -30,7 +31,7 @@ func (l *reviewLog) restored() { l.look("", false) }
 
 func (l *reviewLog) look(step string, stepEnded bool) {
 	var seen []int
-	for _, name := range []string{ship.FirstReviewFile, ship.ReviewFile} {
+	for _, name := range []string{contract.FirstReviewFile, contract.ReviewFile} {
 		body, err := readControlBytes(l.workspace.Control, name, maxControlFile)
 		if err != nil || body == nil {
 			continue
@@ -59,7 +60,7 @@ func (l *reviewLog) look(step string, stepEnded bool) {
 			continue
 		}
 		// A first review the log never saw judged a head that may be gone.
-		if stepEnded && name == ship.ReviewFile {
+		if stepEnded && name == contract.ReviewFile {
 			found.Head = workspaceHead(l.workspace)
 		}
 		seen = append(seen, len(l.reviews))

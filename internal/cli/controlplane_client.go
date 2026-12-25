@@ -19,6 +19,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
+// The variables of an operator's command that name a control plane and hold its
+// token.
+const (
+	urlEnv   = "JIDOKA_URL"
+	tokenEnv = "JIDOKA_TOKEN"
+)
+
 var operatorCallTimeout = 30 * time.Second
 
 // ownTokenLifetime is how long a token an operator command makes for itself
@@ -51,11 +58,11 @@ func (p controlPlane) failed(err error) error {
 func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, flagToken, purpose string) (controlPlane, error) {
 	targetURL := strings.TrimSpace(flagURL)
 	if targetURL == "" {
-		targetURL = strings.TrimSpace(os.Getenv("JIDOKA_URL"))
+		targetURL = strings.TrimSpace(os.Getenv(urlEnv))
 	}
 	authToken := strings.TrimSpace(flagToken)
 	if authToken == "" {
-		authToken = strings.TrimSpace(os.Getenv("JIDOKA_TOKEN"))
+		authToken = strings.TrimSpace(os.Getenv(tokenEnv))
 	}
 
 	var dbPath string

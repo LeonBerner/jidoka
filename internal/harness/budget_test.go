@@ -13,6 +13,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func meterTokens(totals *[]int64) Meter {
@@ -125,7 +126,7 @@ func fakeCodex(t *testing.T, input, output int64) string {
 var noACP = func(string) (string, error) { return "", errors.New("not found") }
 
 func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
-	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	limit := int64(2000000)
 	agent := Agent{Name: "implement", Harness: "codex", Program: fakeCodex(t, 2100000, 0), Budget: &runnerv1.Budget{Tokens: &limit}}
 	var out bytes.Buffer
@@ -146,7 +147,7 @@ func TestAnAgentPastItsBudgetIsStopped(t *testing.T) {
 }
 
 func TestACodexAgentPastItsDollarBudgetOnOutputAloneIsStopped(t *testing.T) {
-	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	usd := 1.0
 	agent := Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: fakeCodex(t, 0, 200000), Budget: &runnerv1.Budget{USD: &usd}, Prices: []runnerv1.Price{codexPrice}}
 	var out bytes.Buffer
@@ -163,7 +164,7 @@ func TestACodexAgentPastItsDollarBudgetOnOutputAloneIsStopped(t *testing.T) {
 }
 
 func TestAnEarlierAgentInTheStepCountsAgainstTheBudget(t *testing.T) {
-	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	writeUsage(usagePath, Usage{Tokens: 900})
 	limit := int64(1000)
 	agent := Agent{Name: "review", Harness: "codex", Program: fakeCodex(t, 200, 0), Budget: &runnerv1.Budget{Tokens: &limit}}

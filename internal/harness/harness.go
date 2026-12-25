@@ -22,6 +22,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // ActionPrefix starts every line that names an action the agent took. The web
@@ -257,9 +258,6 @@ func isLinkBoundary(b byte) bool {
 	return strings.IndexByte(" \t\n([<\"'`*_", b) >= 0
 }
 
-// The runner reads UsageFile after the step and adds it to the step's result.
-const UsageFile = "usage.json"
-
 func (u Usage) plus(more Usage) *Usage {
 	sum := u
 	sum.Tokens += more.Tokens
@@ -344,7 +342,7 @@ func metered(meter Meter, usage *Usage) {
 	}
 }
 
-// Run returns runnerv1.ExitUsageLimit when a usage limit stopped the agent,
+// Run returns contract.ExitUsageLimit when a usage limit stopped the agent,
 // whatever it exited with, and 1 when it exited 0 with background work
 // unfinished.
 func Run(ctx context.Context, format Formatter, command []string, stdin io.Reader, stdout, stderr io.Writer, usagePath string) (int, error) {
@@ -376,7 +374,7 @@ func run(ctx context.Context, format Formatter, command, env []string, stdin io.
 	waitErr := process.Wait()
 	recordEnd(usagePath, usage, prices, now)
 	if usage != nil && usage.UsageLimit != nil && ctx.Err() == nil {
-		return runnerv1.ExitUsageLimit, nil
+		return contract.ExitUsageLimit, nil
 	}
 	var exit *exec.ExitError
 	if errors.As(waitErr, &exit) {

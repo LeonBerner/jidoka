@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func spend(tokens int, usd string) string {
@@ -83,7 +84,7 @@ func TestJidokaBudgetIsTheSmallerOfTheTwoCaps(t *testing.T) {
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
 		Request: request, Root: root, GitHubToken: "token", Home: filepath.Join(root, "home"),
-		Environment: []string{"PATH=" + os.Getenv("PATH"), runnerv1.BudgetEnv + `={"tokens":1}`},
+		Environment: []string{"PATH=" + os.Getenv("PATH"), contract.BudgetEnv + `={"tokens":1}`},
 	})
 	if err != nil {
 		t.Fatal(err)

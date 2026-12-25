@@ -13,9 +13,8 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
-
-const GateFile = "merge-gate.json"
 
 const (
 	maxGateFileBytes   = 64 << 10
@@ -44,7 +43,7 @@ var ErrNoGate = errors.New("the merge-gate step wrote no merge-gate.json")
 
 func ReadGate(control string) (Gate, error) {
 	var gate Gate
-	body, err := os.ReadFile(filepath.Join(control, GateFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.GateFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return gate, ErrNoGate
 	}

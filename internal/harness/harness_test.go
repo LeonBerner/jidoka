@@ -11,6 +11,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestParseAgentReadsFrontMatterAndPrompt(t *testing.T) {
@@ -255,7 +256,7 @@ a warning line
 }
 
 func TestRecordAgentListsEveryAgentInAStep(t *testing.T) {
-	path := filepath.Join(t.TempDir(), UsageFile)
+	path := filepath.Join(t.TempDir(), contract.UsageFile)
 	clock := steppingClock()
 	recordAgent(path, runnerv1.Agent{Name: "revise", Harness: "claude"}, clock)
 	addUsage(path, Usage{Tokens: 10, Cost: 0.5})
@@ -281,7 +282,7 @@ func TestInstalledListsTheHarnessesOnPath(t *testing.T) {
 }
 
 func TestAStepShowsTheModelItsHarnessChoseAndAnUnknownCost(t *testing.T) {
-	path := filepath.Join(t.TempDir(), UsageFile)
+	path := filepath.Join(t.TempDir(), contract.UsageFile)
 	clock := steppingClock()
 	recordAgent(path, runnerv1.Agent{Name: "implement", Harness: "claude"}, clock)
 	addUsage(path, Usage{Tokens: 10, Cost: 0.5, Model: "claude-opus-5-5"})

@@ -20,6 +20,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -55,11 +56,11 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 			}
 			return ship.Merge(command.Context(), ship.MergeOptions{
 				Control:       control,
-				Branch:        os.Getenv("JIDOKA_BRANCH"),
-				Base:          os.Getenv("JIDOKA_BASE_BRANCH"),
+				Branch:        os.Getenv(contract.BranchEnv),
+				Base:          os.Getenv(contract.BaseBranchEnv),
 				PR:            recordedPR(),
-				AutoMerge:     os.Getenv("JIDOKA_AUTO_MERGE") == "true",
-				Fork:          os.Getenv("JIDOKA_START_SHA") != "",
+				AutoMerge:     os.Getenv(contract.AutoMergeEnv) == "true",
+				Fork:          os.Getenv(contract.StartSHAEnv) != "",
 				WithoutReview: withoutReview,
 				RequireGate:   requireGate,
 				Head:          workspaceHead(command.Context()),
@@ -79,7 +80,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 // the pull request over on, or nil when it opened none. It is closed on exec,
 // so git and anything else the step starts in the workspace never get it.
 func handoff() io.Writer {
-	fd, err := strconv.Atoi(os.Getenv(runnerv1.HandoffFDEnv))
+	fd, err := strconv.Atoi(os.Getenv(contract.HandoffFDEnv))
 	if err != nil || fd < 3 {
 		return nil
 	}
@@ -103,7 +104,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			"does not pass the pipeline's scanner. Then the command pushes nothing, and the step fails with the findings. A " +
 			"person can run the job again from the step and allow the push. When the push fails, the step fails and says what " +
 			"GitHub answered.\n\n" +
-			"Either way the command saves the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) as " + runnerv1.PatchFile +
+			"Either way the command saves the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) as " + contract.PatchFile +
 			" in the control directory, for git am. The job page links to this file. The command saves a branch with merge " +
 			"commits as one commit of everything it changed, so it keeps a merge's conflict resolution.",
 		Args: cobra.NoArgs,
@@ -112,7 +113,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			base := os.Getenv("JIDOKA_BASE_REF")
+			base := os.Getenv(contract.BaseRefEnv)
 			if base == "" {
 				base = runnerv1.DefaultBaseRef
 			}
@@ -125,11 +126,11 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			return ship.Push(command.Context(), ship.PushOptions{
 				Git:       git,
 				Log:       options.stdout,
-				Patch:     filepath.Join(control, runnerv1.PatchFile),
+				Patch:     filepath.Join(control, contract.PatchFile),
 				Base:      base,
 				Guard:     guard,
-				Held:      filepath.Join(control, runnerv1.PushHeldFile),
-				AllowedBy: os.Getenv(runnerv1.PushAllowedByEnv),
+				Held:      filepath.Join(control, contract.PushHeldFile),
+				AllowedBy: os.Getenv(contract.PushAllowedByEnv),
 				Starter:   jobStarter(),
 				Committer: os.Getenv("GIT_COMMITTER_EMAIL"),
 			})
@@ -139,10 +140,10 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 
 func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 	guard := &ship.Guard{Git: runGit, Base: base, Policy: ship.DefaultPushGuard()}
-	if written := os.Getenv(runnerv1.PushGuardEnv); written != "" {
+	if written := os.Getenv(contract.PushGuardEnv); written != "" {
 		guard.Policy = runnerv1.PushGuard{}
 		if err := json.Unmarshal([]byte(written), &guard.Policy); err != nil {
-			return nil, fmt.Errorf("read $%s: %w", runnerv1.PushGuardEnv, err)
+			return nil, fmt.Errorf("read $%s: %w", contract.PushGuardEnv, err)
 		}
 	}
 	guard.Secrets = stepSecrets()
@@ -151,7 +152,7 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 		fmt.Fprintln(options.stdout, "▸ Run the scanner")
 		var output bytes.Buffer
 		shell := tokenlessShell(ctx, command)
-		shell.Env = append(shell.Env, "JIDOKA_BASE_REF="+base)
+		shell.Env = append(shell.Env, contract.BaseRefEnv+"="+base)
 		shell.Stdin, shell.Stdout, shell.Stderr = patch, &output, &output
 		err := shell.Run()
 		// Masked whole before it is cut, so no secret is cut into an unknown one.
@@ -169,7 +170,7 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 
 func stepSecrets() []ship.Secret {
 	var secrets []ship.Secret
-	for _, name := range slices.Concat(tokenVariables(), strings.Split(os.Getenv(runnerv1.SecretNamesEnv), ",")) {
+	for _, name := range slices.Concat(tokenVariables(), strings.Split(os.Getenv(contract.SecretNamesEnv), ",")) {
 		if value := os.Getenv(name); value != "" {
 			secrets = append(secrets, ship.Secret{Name: name, Value: value})
 		}
@@ -225,7 +226,7 @@ func newGateCommand(options *commandOptions) *cobra.Command {
 			}
 			if tripwire {
 				if !command.Flags().Changed("base") {
-					if envBase := os.Getenv("JIDOKA_BASE_REF"); envBase != "" {
+					if envBase := os.Getenv(contract.BaseRefEnv); envBase != "" {
 						base = envBase
 					}
 				}
@@ -253,9 +254,9 @@ func newCheckCommand(options *commandOptions) *cobra.Command {
 		Use:   "check",
 		Short: "Run the checks that the repository declares and write checks.json, inside a step",
 		Long: "Read " + ship.RepositoryChecksPath + " from the base branch, never from the change. Run every check that it " +
-			"lists from the repository's root without the step's forge token, even after one fails. Then write " + ship.ChecksFile +
+			"lists from the repository's root without the step's forge token, even after one fails. Then write " + contract.ChecksFile +
 			" with each check's result, exit code and the end of its output. The step fails when a check failed, and its last " +
-			"line names the ones that did. It also fails, and writes no " + ship.ChecksFile + ", when it cannot read the checks. " +
+			"line names the ones that did. It also fails, and writes no " + contract.ChecksFile + ", when it cannot read the checks. " +
 			"Without the file on the base branch there is nothing to run, and the step passes.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -264,7 +265,7 @@ func newCheckCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			if !command.Flags().Changed("base") {
-				if envBase := os.Getenv("JIDOKA_BASE_REF"); envBase != "" {
+				if envBase := os.Getenv(contract.BaseRefEnv); envBase != "" {
 					base = envBase
 				}
 			}
@@ -326,7 +327,7 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 		Use:   "verify",
 		Short: "Run the formal checks that the change touches and write verify.json, inside a step",
 		Long: "Read the formal checks in " + ship.VerifyDir + "/ from the base branch, never from the change. Run each one " +
-			"whose covers the change touches. Then write " + ship.VerifyFile + " with a pass, fail or drift result for each. " +
+			"whose covers the change touches. Then write " + contract.VerifyFile + " with a pass, fail or drift result for each. " +
 			"A check drifts when code that it covers changed after its sync_commit and the change does not update the check. " +
 			"jidoka merge holds the pull request unless every check passed. Each command runs from the repository's root " +
 			"without the step's forge token. The step fails only when it cannot look at the repository.",
@@ -337,7 +338,7 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			if !command.Flags().Changed("base") {
-				if envBase := os.Getenv("JIDOKA_BASE_REF"); envBase != "" {
+				if envBase := os.Getenv(contract.BaseRefEnv); envBase != "" {
 					base = envBase
 				}
 			}
@@ -359,7 +360,7 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 			for _, check := range verification.Checks {
 				counts[check.Result]++
 			}
-			fmt.Fprintf(options.stdout, "Wrote %s: %d passed, %d failed, %d drifted\n", ship.VerifyFile, counts[ship.CheckPass], counts[ship.CheckFail], counts[ship.CheckDrift])
+			fmt.Fprintf(options.stdout, "Wrote %s: %d passed, %d failed, %d drifted\n", contract.VerifyFile, counts[ship.CheckPass], counts[ship.CheckFail], counts[ship.CheckDrift])
 			return nil
 		},
 	}
@@ -406,7 +407,7 @@ func withoutForgeToken(environment []string) []string {
 }
 
 func controlDirectory(command string) (string, error) {
-	control := os.Getenv("JIDOKA_DIR")
+	control := os.Getenv(contract.DirectoryEnv)
 	if control == "" {
 		return "", errors.New("jidoka " + command + " runs inside a step, where JIDOKA_DIR is set")
 	}

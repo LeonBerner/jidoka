@@ -8,6 +8,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // The Claude streams hold resetsAt as Unix seconds: 1796648400 is
@@ -120,8 +121,8 @@ func TestCodexReportsTheUsageLimitThatFailedItsTurn(t *testing.T) {
 func TestRunExitsWithTempfailWhenALimitStoppedTheAgent(t *testing.T) {
 	code, usagePath := runFake(t, fmt.Sprintf(`{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":%d,"rateLimitType":"seven_day"}}`, time.Now().Add(time.Hour).Unix())+"\n"+
 		`{"type":"result","subtype":"success","is_error":false,"result":"","num_turns":1}`+"\n")
-	if code != runnerv1.ExitUsageLimit {
-		t.Fatalf("code = %d, want %d", code, runnerv1.ExitUsageLimit)
+	if code != contract.ExitUsageLimit {
+		t.Fatalf("code = %d, want %d", code, contract.ExitUsageLimit)
 	}
 	usage := readUsage(usagePath)
 	if usage.UsageLimit == nil || usage.UsageLimit.Kind != "seven_day" || len(usage.Agents) != 1 {
@@ -131,7 +132,7 @@ func TestRunExitsWithTempfailWhenALimitStoppedTheAgent(t *testing.T) {
 
 func TestAgentReportsAUsageLimitThroughACP(t *testing.T) {
 	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "usage_limit")
-	if err != nil || result.code != runnerv1.ExitUsageLimit {
+	if err != nil || result.code != contract.ExitUsageLimit {
 		t.Fatalf("code = %d, err = %v", result.code, err)
 	}
 	want := &runnerv1.UsageLimit{Harness: "claude", ResetsAt: nextClock(clockStart.In(time.Local), -1, 15, 45).UTC(), Source: runnerv1.LimitFromMessage}

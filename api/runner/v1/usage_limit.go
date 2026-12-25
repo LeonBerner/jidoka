@@ -7,31 +7,21 @@ import (
 	"time"
 )
 
-const (
-	// ExitUsageLimit is the exit status, EX_TEMPFAIL from sysexits.h, of a step
-	// that stopped because a harness hit its usage limit. jidoka agent exits
-	// with it when its agent reported one. Any other step exits with it and
-	// leaves RetryAtFile to ask for the same retry.
-	ExitUsageLimit = 75
-	// RetryAtFile is where a step that exits ExitUsageLimit leaves when to try
-	// again, an RFC 3339 time, in the control directory.
-	RetryAtFile = "retry-at"
-	// MaxUsageLimitBytes bounds each text of a UsageLimit.
-	MaxUsageLimitBytes = 64
-)
+// MaxUsageLimitBytes bounds each text of a UsageLimit.
+const MaxUsageLimitBytes = 64
 
 // UsageLimit is a harness's usage limit that stopped a step: the subscription's
 // session or weekly allowance ran out, and comes back at ResetsAt.
 type UsageLimit struct {
 	// Harness is the harness that hit it, such as claude or codex. It is empty
-	// for a step that asked through RetryAtFile.
+	// for a step that asked through retry-at.
 	Harness string `json:"harness,omitempty"`
 	// Kind is which limit, as the harness names it, such as five_hour or
 	// seven_day. Empty when the harness does not say.
 	Kind     string    `json:"kind,omitempty"`
 	ResetsAt time.Time `json:"resets_at"`
 	// Source says where ResetsAt came from: the harness's event, its message,
-	// a probe delay when it said no time, or the step's RetryAtFile.
+	// a probe delay when it said no time, or the step's retry-at.
 	Source string `json:"source,omitempty"`
 }
 

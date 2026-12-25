@@ -14,6 +14,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -22,11 +23,11 @@ const (
 )
 
 func readRepos() (may, unreadable []string) {
-	return strings.Fields(os.Getenv(runnerv1.ReadReposEnv)), strings.Fields(os.Getenv(runnerv1.UnreadableReposEnv))
+	return strings.Fields(os.Getenv(contract.ReadReposEnv)), strings.Fields(os.Getenv(contract.UnreadableReposEnv))
 }
 
 func checkoutRead(ctx context.Context, stdout, stderr io.Writer, names []string, all bool, limit int) error {
-	control := os.Getenv("JIDOKA_DIR")
+	control := os.Getenv(contract.DirectoryEnv)
 	if control == "" {
 		return errors.New("jidoka checkout --read runs inside a step, where JIDOKA_DIR is set")
 	}
@@ -61,7 +62,7 @@ func checkoutRead(ctx context.Context, stdout, stderr io.Writer, names []string,
 			defer func() { <-places }()
 			repo, err := forge.ParseRepo(name)
 			if err == nil {
-				err = cloneAt(ctx, repo, "", runnerv1.ReadDirectory(control, name))
+				err = cloneAt(ctx, repo, "", contract.ReadDirectory(control, name))
 			}
 			failed[index] = err
 		})
@@ -80,7 +81,7 @@ func checkoutRead(ctx context.Context, stdout, stderr io.Writer, names []string,
 			continue
 		}
 		delete(reasons, name)
-		fmt.Fprintln(stdout, runnerv1.ReadDirectory(control, name))
+		fmt.Fprintln(stdout, contract.ReadDirectory(control, name))
 	}
 	if err := writeReadFailures(control, reasons); err != nil {
 		return err
@@ -115,7 +116,7 @@ func readableNamed(name string, may, unreadable []string) (string, error) {
 
 func readFailures(control string) (map[string]string, error) {
 	reasons := map[string]string{}
-	body, err := os.ReadFile(filepath.Join(control, runnerv1.ReadFailuresFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.ReadFailuresFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return reasons, nil
 	}
@@ -129,7 +130,7 @@ func readFailures(control string) (map[string]string, error) {
 }
 
 func writeReadFailures(control string, reasons map[string]string) error {
-	path := filepath.Join(control, runnerv1.ReadFailuresFile)
+	path := filepath.Join(control, contract.ReadFailuresFile)
 	if len(reasons) == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
@@ -154,7 +155,7 @@ func readReposPrompt(control string) string {
 	}
 	var cloned, failed, rest []string
 	for _, name := range may {
-		directory := runnerv1.ReadDirectory(control, name)
+		directory := contract.ReadDirectory(control, name)
 		if _, err := os.Stat(filepath.Join(directory, ".git")); err == nil {
 			cloned = append(cloned, fmt.Sprintf("- %s: %s", name, directory))
 		} else if reason, ok := reasons[name]; ok {
@@ -164,7 +165,7 @@ func readReposPrompt(control string) string {
 		}
 	}
 	lines := []string{"This repository is the home repository of other projects. You can read them and cannot change them."}
-	if home := os.Getenv(runnerv1.HomeRepoEnv); home != "" {
+	if home := os.Getenv(contract.HomeRepoEnv); home != "" {
 		lines[0] = fmt.Sprintf("This job is part of work planned in the home repository %s. You can read its other projects and cannot change them.", home)
 	}
 	if len(cloned) > 0 {
@@ -220,14 +221,14 @@ func firstLine(text string) string {
 
 func siblings() []runnerv1.Sibling {
 	var found []runnerv1.Sibling
-	if json.Unmarshal([]byte(os.Getenv(runnerv1.SiblingsEnv)), &found) != nil {
+	if json.Unmarshal([]byte(os.Getenv(contract.SiblingsEnv)), &found) != nil {
 		return nil
 	}
 	return found
 }
 
 func checkoutBranch(ctx context.Context, stdout io.Writer, name, branch string) error {
-	control := os.Getenv("JIDOKA_DIR")
+	control := os.Getenv(contract.DirectoryEnv)
 	if control == "" {
 		return errors.New("jidoka checkout --read runs inside a step, where JIDOKA_DIR is set")
 	}
@@ -239,7 +240,7 @@ func checkoutBranch(ctx context.Context, stdout io.Writer, name, branch string) 
 	if err != nil {
 		return err
 	}
-	directory := runnerv1.BranchDirectory(control, sibling.Repository, sibling.Branch)
+	directory := contract.BranchDirectory(control, sibling.Repository, sibling.Branch)
 	if err := cloneRef(ctx, repo, sibling.Branch, directory); err != nil {
 		return fmt.Errorf("clone %s of %s: %w", sibling.Branch, repo, err)
 	}

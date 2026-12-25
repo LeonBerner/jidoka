@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var codexPrice = runnerv1.Price{Model: "gpt-5.2-codex", Input: 2, CachedInput: new(0.5), Output: 10}
@@ -19,7 +20,7 @@ func TestAPricedCodexAgentGetsACost(t *testing.T) {
 	if err := os.WriteFile(program, []byte("#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '"+stream+"'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	agent := Agent{Name: "implement", Harness: "codex", Model: "gpt-5.2-codex", Program: program, Prices: []runnerv1.Price{codexPrice}}
 	noACP := func(string) (string, error) { return "", errors.New("not found") }
 	if code, err := agent.Run(t.Context(), "system", "task", 0, io.Discard, io.Discard, usagePath, noACP); err != nil || code != 0 {

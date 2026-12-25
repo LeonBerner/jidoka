@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func backgroundStopped(t *testing.T) string {
@@ -146,7 +148,7 @@ func TestFormatLetsTheAgentStopItsOwnBackgroundWork(t *testing.T) {
 func runFake(t *testing.T, stream string) (int, string) {
 	t.Helper()
 	dir := t.TempDir()
-	streamPath, usagePath := filepath.Join(dir, "stream.jsonl"), filepath.Join(dir, UsageFile)
+	streamPath, usagePath := filepath.Join(dir, "stream.jsonl"), filepath.Join(dir, contract.UsageFile)
 	if err := os.WriteFile(streamPath, []byte(stream), 0o600); err != nil {
 		t.Fatal(err)
 	}

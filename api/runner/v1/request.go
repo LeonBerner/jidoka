@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -63,10 +62,6 @@ type Step struct {
 // agent prints a line for every message and action. So only a hung agent, or
 // a single tool call this long, stays quiet for this long.
 const DefaultIdleTimeout = 15 * time.Minute
-
-// PullRequestEnv names, to a run's steps, the number of the pull request that
-// the job recorded. A run of a job with none does not have it.
-const PullRequestEnv = "JIDOKA_PR"
 
 // RunRequest is everything a runner needs to start one run. It carries no
 // secrets beyond ForgeToken and the tokens in Read. The steps run in order in
@@ -161,18 +156,18 @@ type RunRequest struct {
 	Read []ReadRepository `json:"read,omitempty"`
 	// Unreadable are the projects that a run in their home repository would
 	// read, and does not. Either whoever the job acts for may not read them on
-	// the forge, or the control plane got no token for them. Steps get them as UnreadableReposEnv,
+	// the forge, or the control plane got no token for them. Steps get them as JIDOKA_UNREADABLE_REPOS,
 	// so an agent can say what it could not see.
 	Unreadable []string `json:"unreadable,omitempty"`
 	// Siblings are the other linked jobs of the work a job in a home repository
 	// planned, in the repositories the run may read. Only a linked job of that
-	// work gets them. Steps get them as SiblingsEnv, and jidoka checkout --read
+	// work gets them. Steps get them as JIDOKA_SIBLINGS, and jidoka checkout --read
 	// --branch clones the Branch of one.
 	Siblings []Sibling `json:"siblings,omitempty"`
 	// FailedCheck names the failed check that PR Steward sent this run to fix,
-	// or is empty. The run's agent may say in CheckCauseFile why the check
+	// or is empty. The run's agent may say in check-cause.json why the check
 	// failed. A cause other than CauseRegression ends the run after that step,
-	// with nothing pushed. Steps get it as FailedCheckEnv.
+	// with nothing pushed. Steps get it as JIDOKA_FAILED_CHECK.
 	FailedCheck string `json:"failed_check,omitempty"`
 	// ResumeFromStep, when set, runs checkout (if present), restores
 	// Checkpoint, skips earlier steps, and executes from this step onward.
@@ -188,7 +183,7 @@ type RunRequest struct {
 	// Warm, when set, starts the run from a copy of its project's warm
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`
-	// Prices are the factory's prices.yaml. Steps get them as PricesEnv, so
+	// Prices are the factory's prices.yaml. Steps get them as JIDOKA_PRICES, so
 	// an agent whose harness reports no cost is priced by its tokens.
 	Prices []Price `json:"prices,omitempty"`
 	// Budget is what the run may spend: what is left of its job's budget. Nil
@@ -198,7 +193,7 @@ type RunRequest struct {
 }
 
 // ReadRepository is a repository other than the job's own that a run may read.
-// jidoka checkout clones the home repository to ReadDirectory, and
+// jidoka checkout clones the home repository into the control directory, and
 // jidoka checkout --read each of the others a step asks for.
 type ReadRepository struct {
 	Repository string `json:"repository"`
@@ -219,13 +214,6 @@ type ReadRepository struct {
 	Token string `json:"token,omitempty"`
 }
 
-// ReadDirectory is where a run keeps its clone of a repository it may only
-// read. The clone is in its control directory, outside the workspace, so no
-// commit and no checkpoint picks it up.
-func ReadDirectory(control, repository string) string {
-	return filepath.Join(control, "repositories", filepath.FromSlash(repository))
-}
-
 // Sibling is another linked job of the same work as the run's job. Either the
 // job in the home repository started it, or such a job started it in turn.
 type Sibling struct {
@@ -242,10 +230,6 @@ type Sibling struct {
 	// is not merged yet. Empty before then, and after it merged or closed.
 	Branch string `json:"branch,omitempty"`
 }
-
-// SiblingsEnv tells a step of the run's siblings, as a JSON list of Sibling. A
-// run with none gets an empty value.
-const SiblingsEnv = "JIDOKA_SIBLINGS"
 
 var jobID = regexp.MustCompile(`^j_[0-9a-f]{16}$`)
 
@@ -264,12 +248,6 @@ func ValidateSibling(sibling Sibling) error {
 	return ValidateBaseBranch(sibling.Branch)
 }
 
-// BranchDirectory is where a run keeps its clone of a sibling's branch, beside
-// the clones of ReadDirectory.
-func BranchDirectory(control, repository, branch string) string {
-	return filepath.Join(control, "branches", filepath.FromSlash(repository), filepath.FromSlash(branch))
-}
-
 // ValidateReadCommit checks the commit of a ReadRepository, which git gets as an
 // argument: a full commit SHA, which only the home repository must have.
 func ValidateReadCommit(read ReadRepository) error {
@@ -278,31 +256,6 @@ func ValidateReadCommit(read ReadRepository) error {
 	}
 	return ValidateBaseSHA(read.Commit)
 }
-
-// The variables that tell a step of the project's home repository: its name,
-// where its clone is and the commit the clone is at. A run without one has none
-// of them.
-const (
-	HomeRepoEnv       = "JIDOKA_HOME_REPO"
-	HomeRepoDirEnv    = "JIDOKA_HOME_REPO_DIR"
-	HomeRepoCommitEnv = "JIDOKA_HOME_REPO_SHA"
-)
-
-// The variables that tell a step in a home repository of its projects. Each is
-// a list of repository names with a space between them. ReadReposEnv lists
-// those the run may read, which jidoka checkout --read clones.
-// UnreadableReposEnv lists those left out of them. A run with none has
-// neither.
-const (
-	ReadReposEnv       = "JIDOKA_READ_REPOS"
-	UnreadableReposEnv = "JIDOKA_UNREADABLE_REPOS"
-)
-
-// ReadFailuresFile is where jidoka checkout --read --all leaves, in the control
-// directory, why it could not clone a repository. It is a JSON object of
-// reasons by repository name, with one for each repository it could not clone.
-// jidoka agent tells its agent of them.
-const ReadFailuresFile = "read-failures.json"
 
 // WithoutTokens is the request with no token in it, for a runner to write to a
 // file.
@@ -317,21 +270,15 @@ func (r RunRequest) WithoutTokens() RunRequest {
 
 // StartedBy is a person's account on the forge of a job they started.
 type StartedBy struct {
-	// Login is the account's login now. Steps get it as StartedByEnv.
+	// Login is the account's login now. Steps get it as JIDOKA_STARTED_BY.
 	Login string `json:"login"`
 	// Email is the forge's no-reply address for the account, never the person's
-	// own. Steps get it as StartedByEmailEnv.
+	// own. Steps get it as JIDOKA_STARTED_BY_EMAIL.
 	Email string `json:"email"`
 	// From is how they started the job, such as "from the web app". Steps get it
-	// as StartedFromEnv.
+	// as JIDOKA_STARTED_FROM.
 	From string `json:"from,omitempty"`
 }
-
-const (
-	StartedByEnv      = "JIDOKA_STARTED_BY"
-	StartedByEmailEnv = "JIDOKA_STARTED_BY_EMAIL"
-	StartedFromEnv    = "JIDOKA_STARTED_FROM"
-)
 
 const fileName = `[A-Za-z0-9][A-Za-z0-9_.-]*`
 

@@ -8,11 +8,6 @@ import (
 	"strings"
 )
 
-// LinkedJobsFile is the control file a planning step usually writes for a
-// trigger step with from: the linked jobs to start. A checkpoint keeps it,
-// because a gate usually comes between the step that writes it and the trigger.
-const LinkedJobsFile = "jobs.json"
-
 // MaxLinkedJobTitleBytes bounds an entry's title. Its prompt is bounded only by
 // the file, MaxControlFileBytes.
 const MaxLinkedJobTitleBytes = 200

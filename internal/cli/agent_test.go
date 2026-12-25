@@ -17,6 +17,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
@@ -139,7 +140,7 @@ func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
 		"- core: Read first. (" + filepath.Join(control, "skills", "core", "SKILL.md") + ")\n\n" +
 		"Change the code."
 	want := int64(len(system)+len(router)+1600) / 4
-	data, err := os.ReadFile(filepath.Join(control, harness.UsageFile))
+	data, err := os.ReadFile(filepath.Join(control, contract.UsageFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,7 +446,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 	if code := Execute(t.Context(), []string{"agent", "review"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("code = %d, stderr = %s", code, stderr.String())
 	}
-	rawUsage, err := os.ReadFile(filepath.Join(control, harness.UsageFile))
+	rawUsage, err := os.ReadFile(filepath.Join(control, contract.UsageFile))
 	if err != nil {
 		t.Fatal(err)
 	}

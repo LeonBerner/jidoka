@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestStepsGetTheRequestsPrices(t *testing.T) {
@@ -23,7 +24,7 @@ func TestStepsGetTheRequestsPrices(t *testing.T) {
 			root := t.TempDir()
 			workspace, err := PrepareWorkspace(WorkspaceOptions{
 				Request: request, Root: root, GitHubToken: "token", Home: filepath.Join(root, "home"),
-				Environment: []string{"PATH=" + os.Getenv("PATH"), runnerv1.PricesEnv + `=[{"model":"runner","input":1,"output":1}]`},
+				Environment: []string{"PATH=" + os.Getenv("PATH"), contract.PricesEnv + `=[{"model":"runner","input":1,"output":1}]`},
 			})
 			if err != nil {
 				t.Fatal(err)

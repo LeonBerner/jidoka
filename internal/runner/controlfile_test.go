@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestControlFilesNeverFollowALinkOutOfTheControlDirectory(t *testing.T) {
@@ -14,7 +14,7 @@ func TestControlFilesNeverFollowALinkOutOfTheControlDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	control := t.TempDir()
-	for _, name := range []string{"result.md", runnerv1.PatchFile, "assumptions.md"} {
+	for _, name := range []string{"result.md", contract.PatchFile, "assumptions.md"} {
 		if err := os.Symlink(secret, filepath.Join(control, name)); err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +63,7 @@ func TestControlFilesReadRegularFilesUpToTheirLimit(t *testing.T) {
 	if _, err := readControlFile(control, "big.md"); err == nil {
 		t.Fatal("readControlFile read a file over its limit")
 	}
-	if err := os.WriteFile(filepath.Join(control, runnerv1.PatchFile), []byte("patch"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(control, contract.PatchFile), []byte("patch"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if patch := savedPatch(control); string(patch) != "patch" {
