@@ -6,7 +6,7 @@ index 08b2257..b47a45b 100644
 --- a/.jidoka/verify/run-leases/RunLeases.tla
 +++ b/.jidoka/verify/run-leases/RunLeases.tla
 @@ -136,7 +136,6 @@ Heartbeat(w, r) ==
- (* waited) or the turn settles.                                            *)
+ (* a usage limit) or the turn settles.                                     *)
  RunSettles(w, r) ==
      /\ runner[r] = w
 -    /\ status[r] = "running"

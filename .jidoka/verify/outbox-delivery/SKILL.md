@@ -10,8 +10,9 @@ covers:
   - internal/jobs/record/outbox.go
   - internal/jobs/store/transition.go#Store.record
   - internal/jobs/store/intake.go#Store.CreateJob
+  - internal/jobs/store/work.go#Store.OweComment
   - internal/jobs/store/queries/shared.sql
-sync_commit: 157cfaba26930c237d54b9b7ac3924229c4aff55
+sync_commit: 5d26a7e56b0aa18aea7efd63af350034371af1ae
 ---
 
 # Outbox delivery
@@ -55,7 +56,8 @@ the next claim sends the row again.
 
 `record` and `CreateJob` write a row in the transaction of the event that owes it. A row exists
 exactly when that event committed, and a transaction that rolled back leaves no row
-(`RowIffCommitted`).
+(`RowIffCommitted`). `OweComment` owes a comment that no event of the job owes, and writes its row
+in a transaction of its own. The same rule holds for that transaction.
 
 Harm if broken: Jidoka loses a trigger, a webhook or a tracker update without a trace.
 
@@ -165,8 +167,8 @@ the table on the real store. It checks that row 2 waits for the next claim.
   job B give a page of two rows. They also give a job with an earlier and a later row. A page never
   reaches `deliveryPage` (50).
 - **One row per transaction.** A transaction that writes several rows commits all of them or none,
-  and the database guarantees that. The rows of one job commit in id order, because every write of
-  a job holds the job's row.
+  and the database guarantees that. The tracker rows of one job commit in id order, because
+  every write of a tracker row holds the job's row.
 - **The claim is one atomic step.** On PostgreSQL, the update in `ClaimOutbox` checks
   `next_attempt_at` again after it gets a row's lock. The order condition only ever turns true. An
   atomic claim therefore matches both databases.

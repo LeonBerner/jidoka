@@ -105,10 +105,10 @@ QueueRun ==
 (* and one that names another runner's run.                                *)
 (***************************************************************************)
 
-(* A runner's ready takes a queued run (Engine.Assign, jobstore.ClaimRun,  *)
-(* claimQueuedRun). The page of queued runs is read outside the            *)
-(* transaction, so any run may be on it, and the claim takes it only while *)
-(* it is still queued.                                                     *)
+(* A runner's ready takes a queued run (Engine.AssignMany,                 *)
+(* jobstore.ClaimRuns, claimQueuedRun). The page of queued runs is read    *)
+(* outside the transaction, so any run may be on it, and the claim takes   *)
+(* it only while it is still queued.                                       *)
 Claim(w, r) ==
     /\ status[r] = "queued"
     /\ status' = [status EXCEPT ![r] = "running"]
@@ -132,8 +132,8 @@ Heartbeat(w, r) ==
 (* A runner reports that its run succeeded, failed, timed out or waits at  *)
 (* a gate (runnerSession.complete, Engine.Complete, jobstore.CompleteRun), *)
 (* past the same checks as a heartbeat. The job takes the run as its turn: *)
-(* it works on (the merge gate run, a failed run's retry, or input that    *)
-(* waited) or the turn settles.                                            *)
+(* it works on (the merge gate run, a failed run's retry, or the run after *)
+(* a usage limit) or the turn settles.                                     *)
 RunSettles(w, r) ==
     /\ runner[r] = w
     /\ status[r] = "running"
@@ -254,11 +254,11 @@ Cancel ==
     /\ cancelAsked' = [r \in Runs |-> cancelAsked[r] \/ status[r] = "running"]
     /\ UNCHANGED <<runner, leaseOut, listed, handedTo, turnStart, swept, strayHeard>>
 
-(* A person's turn: a rerun, a reply to a job in review or a gate approval *)
-(* (RunAgain, InputAdded, GateApproved), or a PR Steward requeue. A rerun  *)
-(* and a requeue wait until no run of the job is queued or running (busy), *)
-(* and the others come when none is. Lost runners count from zero again    *)
-(* (Job.newTurn).                                                          *)
+(* A new turn: an event that calls Job.newTurn. A person sends most of     *)
+(* them (RunAgain, Reply, PRComments, GateApproved, GateSentBack), and PR  *)
+(* Steward or a review bot the others. An answer to a gate comes when no   *)
+(* run is queued or running, and the others wait until none is (busy).     *)
+(* Lost runners count from zero again.                                     *)
 NewTurn ==
     /\ job.state \in {"settled", "failed", "cancelled"}
     /\ \A r \in Runs : ~Active(r)

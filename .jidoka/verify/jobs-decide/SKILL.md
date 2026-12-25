@@ -12,7 +12,7 @@ covers:
   - internal/jobs/effects.go
   - internal/jobs/retry.go
   - internal/jobs/usage_limit.go
-sync_commit: 2f2020406a6dc4ef4b33c8d30a4f3dec4a8cdf06
+sync_commit: 5d26a7e56b0aa18aea7efd63af350034371af1ae
 ---
 
 # jobs.Decide
@@ -222,5 +222,7 @@ another.
 The search does not cover these things:
 
 - the store, as it applies the effects
+- how the engine finds the step after a gate (`judgedJob.stepAfterGate`), which each approval gives to
+  `Decide`
 - events that arrive at once (the store takes the job's row for each, so they never do)
 - inputs outside the 64 events, such as other gate timeouts or retry policies

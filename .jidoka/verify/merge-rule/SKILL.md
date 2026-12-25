@@ -8,18 +8,24 @@ covers:
   - internal/ship/watch.go
   - internal/ship/merge.go#Blocker
   - internal/step/contract/gate.go#Gate.Allows
+  - internal/step/contract/merge_step.go#ParseMergeStep
   - internal/ship/gate.go#gateBlocker
   - internal/ship/review.go#mergeBlocker
   - internal/ship/tripwire.go#TripwireFindings
   - internal/step/contract/diff.go#DiffLines
   - internal/ship/push.go#Push
+  - internal/ship/rebase.go#rebaseOntoMoved
+  - internal/ship/starter.go#creditStarter
+  - internal/ship/rerun.go
   - internal/engine/merge_gate.go
   - internal/engine/engine.go#Engine.Complete
   - internal/engine/engine.go#Engine.autoMerges
   - internal/engine/pulls.go
+  - internal/engine/merge_order.go#Engine.mergeOrder
+  - internal/engine/diagnosis.go#diagnose
   - internal/factory/merge.go
   - internal/jobs/decide.go#outcome
-sync_commit: 2f2020406a6dc4ef4b33c8d30a4f3dec4a8cdf06
+sync_commit: 5d26a7e56b0aa18aea7efd63af350034371af1ae
 ---
 
 # Merge rule
@@ -49,6 +55,7 @@ Each property names the harm that a change does if it breaks the property.
 - The project's auto-merge is on.
 - The job is not a forked job. Its pull request does the same work as another one, so only a person
   merges it.
+- The job is not an eval job. Jidoka closes its pull request.
 - There is no hold.
 - The engine has a `Writer`. Without one it reads no comments, so it would merge past one that says
   stop.
@@ -104,10 +111,26 @@ that person, with no fix run, whether its checks failed or it conflicts. The wat
 starts names the merge gate run's head, whatever head the run reported.
 
 The fix run pushes with `jidoka push`, which never forces. To name who started the job, it rewrites
-only commits that are on no branch of `origin`. A commit pushed after the fix run's checkout makes
-its push fail.
+only commits that are on no branch of `origin`.
 
-Harm if broken: an agent rewrites or builds on a person's work, and the result merges as Jidoka's.
+The property holds at the look. The fix run checks out the tip of the job's branch, not the head
+that the look saw. So a commit that a person pushed between the two is under the fix run's work from
+the start. That is safe, because the next merge gate run judges the new head.
+
+A person can also push a commit after the fix run's checkout. Then the forge refuses the push of the
+fix run, and the person's commit stays as it is. What `jidoka push` does next depends on the job's
+new commits (`rebaseOntoMoved`):
+
+- They can be plain commits of the job's own, on top of the branch that the run fetched last. Then
+  `jidoka push` rebases them onto the person's commit and pushes once more. The next merge gate run
+  judges that head too.
+- Otherwise, or on a conflict, the push fails and the run with it. A fix run that made a merge
+  commit of the base branch is such a case.
+
+`rebase_test.go` checks the rebase. The search does not. It checks only that the push never forces.
+
+Harm if broken: an agent rewrites a person's work. Or a look sends an agent to a commit that a
+person pushed and may still work on.
 
 ## Bounds
 
@@ -170,12 +193,18 @@ head. `rerun_test.go` checks this, and `diagnosis_test.go` checks it through `Co
 The search leaves out these cases:
 
 - transient forge errors, which return the watch for the next look
+- a merge queue, which takes the merge and answers later (`merge_queue_test.go` checks this)
+- the checks that the base branch requires, which must run before a merge (`watch_test.go` checks
+  this)
+- whether the person that the job acts for can still write. `guardedPull` asks this before a merge, a
+  branch update and a rerun of a check (`access_test.go` checks the merge). It never asks who pushed
+  a commit.
 - a pull request that a person merges or closes, which ends the watch
 - a custom base branch, which changes only messages
 
-The search also leaves out what a failed check printed (`CheckOutput`). The engine reads it only
-for the run's prompt, after the look offered the fix run. A failure to read it changes nothing
-else.
+The search also leaves out what a failed check printed (`CheckOutput`). The engine reads it for the
+run's prompt, after the look offered the fix run. A failure to read it there changes nothing else.
+A look also reads it before it runs a flaky check again, and the search has no such look.
 
 The search checks the third property only on watches that name a head. The control plane names
 the merge gate run's head in every watch that it starts, and the engine test checks that.
