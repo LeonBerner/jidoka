@@ -37,7 +37,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewIdentityServiceHandler(identityAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, auth: s.auth, version: s.version}, limit))
 	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, github: s.oauthHTTPClient, githubAPI: s.githubAPIBase}, limit))
 	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{identity: s.identity, auditLog: s.auditLog, auth: s.auth}, limit))
-	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{s}, limit))
+	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{connectedProjects: s.projects, reloadMu: &s.reloadMu, callers: s.callers, fleet: s.fleet, intake: s.intake, now: s.now}, limit))
 	mount(jidokav1connect.NewForgeServiceHandler(forgeAPI{reads: s.forgeReads(), auditLog: s.auditLog}, limit))
 	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{callers: s.callers, insights: s.insights}, limit))
 	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{role: role, current: s.current, callers: s.callers, runs: s.runs, insights: s.insights, engine: s.engine, intake: s.intake, auditLog: s.auditLog}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
