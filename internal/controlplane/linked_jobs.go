@@ -164,27 +164,12 @@ func checksSummary(checks []forge.Check) *jidokav1.ChecksSummary {
 	return summary
 }
 
-func (s *Server) gateTriggers(ctx context.Context, record jobstore.Job) ([]*jidokav1.GateTrigger, error) {
-	if record.State != jobs.Waiting {
-		return nil, nil
-	}
-	loaded := s.state().live.Factory
-	if loaded == nil {
-		return nil, nil
-	}
-	pipeline, ok := loaded.Pipeline(record.Agent)
-	if !ok {
-		return nil, nil
-	}
-	paused, found, err := s.runs.LatestCheckpoint(ctx, record.ID)
-	if err != nil || !found {
-		return nil, err
-	}
+func gateTriggers(shown []engine.GateTrigger) []*jidokav1.GateTrigger {
 	var triggers []*jidokav1.GateTrigger
-	for _, shown := range engine.GateTriggers(pipeline.WithOverride(record.Override), paused.Checkpoint) {
-		triggers = append(triggers, &jidokav1.GateTrigger{Step: shown.Step, From: shown.From, Jobs: plannedJobs(shown.Jobs), Missing: shown.Missing, Invalid: shown.Invalid})
+	for _, trigger := range shown {
+		triggers = append(triggers, &jidokav1.GateTrigger{Step: trigger.Step, From: trigger.From, Jobs: plannedJobs(trigger.Jobs), Missing: trigger.Missing, Invalid: trigger.Invalid})
 	}
-	return triggers, nil
+	return triggers
 }
 
 func plannedJobs(entries []runnerv1.LinkedJob) []*jidokav1.PlannedJob {

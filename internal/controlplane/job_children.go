@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -14,12 +13,9 @@ import (
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
-
-const maxGateReasonBytes = 1024
 
 type childStepView struct {
 	Name           string
@@ -347,67 +343,6 @@ func truncateUTF8(value string, limit int) string {
 		cut--
 	}
 	return value[:cut]
-}
-
-func normalizeGateReason(reason string) string {
-	reason = strings.TrimSpace(reason)
-	if !utf8.ValidString(reason) {
-		reason = strings.TrimSpace(strings.ToValidUTF8(reason, ""))
-	}
-	reason = strings.ReplaceAll(reason, "\x00", "")
-	return strings.TrimSpace(truncateUTF8(reason, maxGateReasonBytes))
-}
-
-func (s *Server) approveGate(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
-	existing, err := s.jobAccess.Writable(ctx, id, actsFor, "approve a gate")
-	if err != nil {
-		return jobstore.Job{}, err
-	}
-	if existing.State != jobs.Waiting {
-		return jobstore.Job{}, jobs.ErrNotWaiting
-	}
-	gateStep := ""
-	if existing.Gate != nil {
-		gateStep = existing.Gate.Step
-	}
-	if gateStep == "" {
-		return jobstore.Job{}, fmt.Errorf("%w: job %q has no active gate step", engine.ErrGateUnresumable, existing.ID)
-	}
-	loaded := s.state().live.Factory
-	if loaded == nil {
-		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", engine.ErrGateUnresumable, existing.Agent)
-	}
-	pipeline, ok := loaded.Pipeline(existing.Agent)
-	if !ok {
-		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", engine.ErrGateUnresumable, existing.Agent)
-	}
-	gateIdx := pipelineStepIndex(pipeline, gateStep)
-	if gateIdx < 0 {
-		return jobstore.Job{}, fmt.Errorf("%w: gate step %q is no longer in pipeline %q; cancel this job instead", engine.ErrGateUnresumable, gateStep, existing.Agent)
-	}
-	if pipeline.Steps[gateIdx].Gate == nil {
-		return jobstore.Job{}, fmt.Errorf("%w: step %q in pipeline %q is no longer a gate; cancel this job instead", engine.ErrGateUnresumable, gateStep, existing.Agent)
-	}
-	if gateIdx+1 >= len(pipeline.Steps) {
-		return jobstore.Job{}, fmt.Errorf("%w: gate step %q has no following step in pipeline %q; cancel this job instead", engine.ErrGateUnresumable, gateStep, existing.Agent)
-	}
-	nextStep := pipeline.Steps[gateIdx+1].Name
-	job, err := s.orchestrator.Signal(ctx, id, orchestrator.ApproveGate{By: by, ActsFor: actsFor, Reason: reason, NextStep: nextStep})
-	if err != nil {
-		return jobstore.Job{}, err
-	}
-	return job, nil
-}
-
-func (s *Server) denyGate(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
-	if _, err := s.jobAccess.Writable(ctx, id, actsFor, "deny a gate"); err != nil {
-		return jobstore.Job{}, err
-	}
-	job, err := s.orchestrator.Signal(ctx, id, orchestrator.DenyGate{By: by, ActsFor: actsFor, Reason: reason})
-	if err != nil {
-		return jobstore.Job{}, err
-	}
-	return job, nil
 }
 
 type stepView struct {

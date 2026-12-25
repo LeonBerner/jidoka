@@ -229,10 +229,12 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		StartCommit: startCommit,
 	}
 	if gate := response.Job.Gate; gate != nil {
-		gate.SendBackTo = s.sendBackStep(record)
-		if gate.Triggers, err = s.gateTriggers(ctx, record); err != nil {
+		gate.SendBackTo = s.actions.SendBackStep(record)
+		shown, err := s.actions.GateTriggers(ctx, record)
+		if err != nil {
 			return nil, apicall.Error(err)
 		}
+		gate.Triggers = gateTriggers(shown)
 	}
 	for _, entry := range entries {
 		response.History = append(response.History, &jidokav1.HistoryEntry{
@@ -357,7 +359,7 @@ func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.
 
 func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidokav1.ApproveGateRequest]) (*connect.Response[jidokav1.ApproveGateResponse], error) {
 	job, err := a.jobAction(ctx, request, "gate.approved", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-		return a.server.approveGate(ctx, request.Msg.GetJobId(), by, actsFor, normalizeGateReason(request.Msg.GetReason()))
+		return a.server.actions.Approve(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
 	})
 	if err != nil {
 		return nil, err
@@ -367,7 +369,7 @@ func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidoka
 
 func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.DenyGateRequest]) (*connect.Response[jidokav1.DenyGateResponse], error) {
 	job, err := a.jobAction(ctx, request, "gate.denied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-		return a.server.denyGate(ctx, request.Msg.GetJobId(), by, actsFor, normalizeGateReason(request.Msg.GetReason()))
+		return a.server.actions.Deny(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
 	})
 	if err != nil {
 		return nil, err
