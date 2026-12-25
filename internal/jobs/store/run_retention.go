@@ -216,7 +216,7 @@ func expiredCheckpoints(ctx context.Context, tx transaction, before time.Time, p
 }
 
 // The caller of deleteCheckpoints holds the row of the job of every run it
-// names, as resumableRun requires. It also saw that no job will resume
+// names, as judgedRun requires. It also saw that no job will resume
 // from them.
 func deleteCheckpoints(ctx context.Context, tx transaction, runIDs []string) (int64, error) {
 	list := names(runIDs)

@@ -261,22 +261,34 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	cfg := e.configForRun(ctx, loadedRun)
 	runFac := cfg.factory
+	protocolBroken := false
 	loadedJob, err := e.Store.Job(ctx, loadedRun.JobID)
 	if err != nil {
 		return err
+	}
+	var gateStepName string
+	var gate *runnerv1.Gate
+	if runStatus == runs.Waiting {
+		gateStepName = waitingGateStep(completion)
+		gate = lookupGateIn(runFac, loadedJob.Agent, gateStepName)
+		if reason := unapprovable(loadedRun, gateStepName, gate, completion.Checkpoint); reason != "" {
+			fmt.Fprintf(e.Log, "jidoka: job %s run %s does not wait at a gate: %s\n", loadedJob.ID, runID, reason)
+			failAt(gateStepName, reason, &completion)
+			runStatus, protocolBroken = runs.Failed, true
+		}
 	}
 	// Linked jobs start only from a run that went on past its trigger steps,
 	// and only while the job still waits for it.
 	var stepTriggers []jobstore.Trigger
 	var refused *refusedTrigger
 	if len(completion.Triggers) > 0 && (runStatus == runs.Succeeded || runStatus == runs.Waiting) && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
-		stepTriggers, refused, err = e.resolveTriggers(ctx, runFac, loadedJob, loadedRun, runStatus, waitingGateStep(completion), completion.Triggers)
+		stepTriggers, refused, err = e.resolveTriggers(ctx, runFac, loadedJob, loadedRun, runStatus, gateStepName, completion.Triggers)
 		if err != nil {
 			return err
 		}
 		if refused != nil {
 			fmt.Fprintf(e.Log, "jidoka: job %s run %s starts no linked jobs: step %s: %s\n", loadedJob.ID, runID, refused.step, refused.reason)
-			refuseTriggers(*refused, &completion)
+			failAt(refused.step, refused.reason, &completion)
 			runStatus = runs.Failed
 		}
 	}
@@ -295,8 +307,6 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	var remainingTimeoutMillis *int64
-	var gateStepName string
-	var gate *runnerv1.Gate
 	if loadedRun.Head != "" {
 		// A merge gate run starts over at its head, so nothing resumes from it.
 		completion.Checkpoint = nil
@@ -307,8 +317,6 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		completion.Holdout = nil
 	}
 	if runStatus == runs.Waiting {
-		gateStepName = waitingGateStep(completion)
-		gate = lookupGateIn(runFac, loadedJob.Agent, gateStepName)
 		remainingTimeoutMillis = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
 	}
 	var reviews *jobs.Reviews
@@ -349,8 +357,8 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		stepTriggers = append(stepTriggers, e.laterTriggers(ctx, runFac, loadedJob, nil)...)
 	}
 	ending := jobs.Ending{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
-	if refused != nil {
-		// The same file would be refused again.
+	if refused != nil || protocolBroken {
+		// The next run would be refused for the same reason.
 		ending.Retry[jobs.RunFailed] = jobs.RetryPolicy{}
 	}
 	if runStatus == runs.Failed && completion.PushHeld != nil {
@@ -367,11 +375,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 	}
 	if runStatus == runs.Waiting {
-		ending.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}
-		if gate != nil {
-			ending.Gate.Message = gate.Message
-			ending.Gate.Timeout = time.Duration(gate.TimeoutMillis) * time.Millisecond
-		}
+		ending.Gate = &jobs.Pause{Step: gateStepName, Message: gate.Message, Details: completion.GateDetails, Timeout: time.Duration(gate.TimeoutMillis) * time.Millisecond}
 		ending.TimeoutLeft = remainingTimeoutMillis
 	}
 	if pr != nil {

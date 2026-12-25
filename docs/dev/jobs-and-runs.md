@@ -115,6 +115,10 @@ only the runs that Jidoka queues after it. These stay live, because an old value
 - the project's auto-merge, its cap and its daily budget
 - PR Steward's retries.
 
+The engine finds the step that a gate goes on to, or back to, and checks the step of a rerun. A caller
+of `Signal` names no step for a gate, so it cannot jump over one. The store refuses when the job moved
+on to another run meanwhile.
+
 A gate's approval covers the head that the person saw. `Assign` refuses the next run when the branch
 moved after it.
 

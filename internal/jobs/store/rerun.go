@@ -13,6 +13,8 @@ type Again struct {
 	FromStep      string
 	AllowHeldPush bool
 	Budget        *runnerv1.Budget
+	// CheckpointRun, when set, is the run whose checkpoint FromStep was judged by.
+	CheckpointRun string
 }
 
 // For RunAgain, a cancelled run that did not stop yet still counts as running.
@@ -38,7 +40,7 @@ func (s *Store) RunAgain(ctx context.Context, jobID, by string, actsFor jobs.Act
 	}
 	return s.runAgain(ctx, jobID, jobs.RunAgain{
 		By: by, ActsFor: actsFor, Touch: jobs.TouchRerun, Comments: []jobs.Comment{{Body: body}},
-		FromStep: again.FromStep, AllowHeldPush: again.AllowHeldPush, Budget: again.Budget,
+		FromStep: again.FromStep, AllowHeldPush: again.AllowHeldPush, Budget: again.Budget, CheckpointRun: again.CheckpointRun,
 	})
 }
 
@@ -85,7 +87,8 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 			return nil, err
 		}
 		if event.FromStep != "" {
-			event.CheckpointRun, err = resumableRun(ctx, tx, jobID)
+			ended := job.State != jobs.Working && job.State != jobs.Waiting
+			event.CheckpointRun, err = judgedRun(ctx, tx, job, event.CheckpointRun, ended)
 		}
 		return event, err
 	})
@@ -98,9 +101,12 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 	return job, err
 }
 
-// The caller of resumableRun holds the job's row, which every dropCheckpoints
+// The caller of judgedRun holds the job's row, which every dropCheckpoints
 // holds too, so the checkpoint still exists when the transaction commits.
-func resumableRun(ctx context.Context, tx transaction, jobID string) (string, error) {
-	latest, _, err := latestCheckpoint(ctx, tx, jobID)
+func judgedRun(ctx context.Context, tx transaction, job Job, judged string, inState bool) (string, error) {
+	latest, _, err := latestCheckpoint(ctx, tx, job.ID)
+	if err == nil && inState && judged != "" && judged != latest.RunID {
+		err = jobs.ErrStale
+	}
 	return latest.RunID, err
 }

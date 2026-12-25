@@ -27,7 +27,7 @@ func TestAJobsEventsRecordItsLifeInOrderAndKeepEveryGate(t *testing.T) {
 
 	job := createJob(t, store, "api:life")
 	pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Build this spec?"}, nil, true)
-	if _, err := store.ApproveGate(ctx, job.ID, "alice", "looks right", "implement", ""); err != nil {
+	if _, err := store.ApproveGate(ctx, job.ID, jobs.GateApproved{By: "alice", Reason: "looks right", NextStep: "implement"}); err != nil {
 		t.Fatal(err)
 	}
 	pauseAtGate(t, store, job, jobs.Gate{Step: "review", Message: "Ship it?"}, nil, true)

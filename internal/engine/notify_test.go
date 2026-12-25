@@ -671,7 +671,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 			}
 		}
 
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "deploy", ""); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", Reason: "ship it", NextStep: "deploy"}); err != nil {
 			t.Fatal(err)
 		}
 		run2 := assignRun(t, e)

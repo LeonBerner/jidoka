@@ -80,6 +80,9 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		t.Fatalf("gotCP = %+v, want %+v", gotCP, wantCP)
 	}
 
+	if _, err := store.RunAgain(t.Context(), job.ID, "alice", "", Again{FromStep: "review", CheckpointRun: "run_read_before"}); !errors.Is(err, jobs.ErrStale) {
+		t.Fatalf("a step judged by another run's checkpoint = %v, want %v", err, jobs.ErrStale)
+	}
 	resumedJob, err := store.RerunFromStep(t.Context(), job.ID, "alice", "", "review")
 	if err != nil {
 		t.Fatal(err)

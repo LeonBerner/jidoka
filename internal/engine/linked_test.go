@@ -149,7 +149,7 @@ func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.L
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.store.ApproveGate(ctx, parent.ID, "alice", "go", "start-work", ""); err != nil {
+		if _, err := s.store.ApproveGate(ctx, parent.ID, jobs.GateApproved{By: "alice", Reason: "go", NextStep: "start-work"}); err != nil {
 			t.Fatal(err)
 		}
 		advance(t, s.eng, parent.ID)

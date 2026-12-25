@@ -97,7 +97,10 @@ any number of times. Each time starts its [budget](budgets.md) from zero, as a r
 ## Limits
 
 - If the checkpoint is over `4 MiB`, or its git snapshot fails, the run fails at once. Jidoka does
-  not pause a job that it cannot resume.
+  not pause a job that it cannot resume. A run also fails when its runner reports a pause with
+  no checkpoint, or at a step that is not a gate. Jidoka does not retry such a run.
+- Jidoka uses the pipeline as it is when you answer. If the gate is no longer in it, you can only
+  deny the gate or cancel the job.
 - If a commit or a change not committed adds what looks like a secret, the run fails at the gate.
   Its error says where the secret is. Jidoka does not look inside binary files. In the control
   files, it replaces each secret with `***`.

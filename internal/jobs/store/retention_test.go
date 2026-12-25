@@ -89,7 +89,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		_, gateRun := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Ship?"}, nil, true)
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
-		if _, err := store.ApproveGate(ctx, job.ID, "alice", "go", "implement", ""); err != nil {
+		if _, err := store.ApproveGate(ctx, job.ID, jobs.GateApproved{By: "alice", Reason: "go", NextStep: "implement"}); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
@@ -138,14 +138,14 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		_, gate1Run := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
 		assertCheckpointExists(t, store, gate1Run.ID, true)
 
-		if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "implement", ""); err != nil {
+		if _, err := store.ApproveGate(ctx, job.ID, jobs.GateApproved{By: "alice", Reason: "ok", NextStep: "implement"}); err != nil {
 			t.Fatal(err)
 		}
 		_, gate2Run := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-prod", Message: "Prod?"}, nil, true)
 		assertCheckpointExists(t, store, gate1Run.ID, false)
 		assertCheckpointExists(t, store, gate2Run.ID, true)
 
-		if _, err := store.ApproveGate(ctx, job.ID, "alice", "ok", "deploy", ""); err != nil {
+		if _, err := store.ApproveGate(ctx, job.ID, jobs.GateApproved{By: "alice", Reason: "ok", NextStep: "deploy"}); err != nil {
 			t.Fatal(err)
 		}
 		run3, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0)

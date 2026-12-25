@@ -165,7 +165,7 @@ func TestANewLeaderRecoversTheWorkflowsOfTheLast(t *testing.T) {
 	second := db.engine(t)
 	secondLeader := db.durable(t, second)
 	lead(t, secondLeader)
-	if _, err := secondLeader.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "alice", NextStep: "work"}); err != nil {
+	if _, err := secondLeader.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if resumed := claim(t, second); resumed.JobID != job.ID || resumed.ResumeFromStep != "work" {

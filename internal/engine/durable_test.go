@@ -148,7 +148,7 @@ func TestADurableJobWaitsAtAGateUntilAPersonApproves(t *testing.T) {
 	job := startDurableJob(t, d, "gated")
 	pauseAtTheGate(t, e, claim(t, e))
 
-	if _, err := d.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "alice", NextStep: "work"}); err != nil {
+	if _, err := d.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	resumed := claim(t, e)
@@ -301,7 +301,7 @@ func TestADurableJobMovesWhenItsWakeIsLost(t *testing.T) {
 	job := startDurableJob(t, d, "gated")
 	pauseAtTheGate(t, e, claim(t, e))
 
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work", ""); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", NextStep: "work"}); err != nil {
 		t.Fatal(err)
 	}
 	if resumed := claim(t, e); resumed.JobID != job.ID || resumed.ResumeFromStep != "work" {
@@ -334,7 +334,7 @@ func TestANewLeaderGoesOnWithTheJobsOfTheLast(t *testing.T) {
 	second := db.engine(t)
 	secondLeader := db.durable(t, second)
 	lead(t, secondLeader)
-	if _, err := secondLeader.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "alice", NextStep: "work"}); err != nil {
+	if _, err := secondLeader.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if resumed := claim(t, second); resumed.JobID != job.ID || resumed.ResumeFromStep != "work" {

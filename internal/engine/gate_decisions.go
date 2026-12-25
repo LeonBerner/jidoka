@@ -23,8 +23,6 @@ const (
 	maxQuotedLine    = 400
 )
 
-var ErrGateUnresumable = errors.New("gate cannot be resumed")
-
 func gateReason(reason string) string {
 	reason = strings.TrimSpace(strings.ToValidUTF8(strings.TrimSpace(reason), ""))
 	reason = strings.ReplaceAll(reason, "\x00", "")
@@ -32,42 +30,14 @@ func gateReason(reason string) string {
 }
 
 func (p PersonActions) Approve(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
-	job, err := p.Access.Writable(ctx, id, actsFor, "approve a gate")
-	if err != nil {
+	if _, err := p.Access.Writable(ctx, id, actsFor, "approve a gate"); err != nil {
 		return jobstore.Job{}, err
 	}
-	next, err := p.stepAfterGate(job)
-	if err != nil {
-		return jobstore.Job{}, err
+	approved, err := p.Signals.Signal(ctx, id, orchestrator.ApproveGate{By: by, ActsFor: actsFor, Reason: gateReason(reason)})
+	if errors.Is(err, jobs.ErrStale) {
+		return jobstore.Job{}, errMovedOn
 	}
-	return p.Signals.Signal(ctx, id, orchestrator.ApproveGate{By: by, ActsFor: actsFor, Reason: gateReason(reason), NextStep: next})
-}
-
-func (p PersonActions) stepAfterGate(job jobstore.Job) (string, error) {
-	if job.State != jobs.Waiting {
-		return "", jobs.ErrNotWaiting
-	}
-	unresumable := func(format string, args ...any) (string, error) {
-		return "", fmt.Errorf("%w: %s", ErrGateUnresumable, fmt.Sprintf(format, args...))
-	}
-	if job.Gate == nil || job.Gate.Step == "" {
-		return unresumable("job %q has no active gate step", job.ID)
-	}
-	step := job.Gate.Step
-	pipeline, ok := p.Factory().Pipeline(job.Agent)
-	if !ok {
-		return unresumable("pipeline %q is no longer in the factory; cancel this job instead", job.Agent)
-	}
-	gate := pipelineStepIndex(pipeline.Steps, step)
-	switch {
-	case gate < 0:
-		return unresumable("gate step %q is no longer in pipeline %q; cancel this job instead", step, job.Agent)
-	case pipeline.Steps[gate].Gate == nil:
-		return unresumable("step %q in pipeline %q is no longer a gate; cancel this job instead", step, job.Agent)
-	case gate+1 >= len(pipeline.Steps):
-		return unresumable("gate step %q has no following step in pipeline %q; cancel this job instead", step, job.Agent)
-	}
-	return pipeline.Steps[gate+1].Name, nil
+	return approved, err
 }
 
 func (p PersonActions) Deny(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
@@ -112,11 +82,7 @@ func (p PersonActions) GateTriggers(ctx context.Context, job jobstore.Job) ([]Ga
 
 // SendBackStep is empty when the gate cannot send the job back.
 func (p PersonActions) SendBackStep(job jobstore.Job) string {
-	if job.State != jobs.Waiting || job.Gate == nil {
-		return ""
-	}
-	pipeline, _ := p.Factory().Pipeline(job.Agent)
-	return pipeline.SendBackTo[job.Gate.Step]
+	return sendBackStep(p.Factory(), job)
 }
 
 type SendBack struct {
@@ -151,12 +117,12 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 	}
 	toStep := p.SendBackStep(job)
 	if toStep == "" {
-		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q has no step to send the job back to; set send_back_to on its gate, or deny the gate", ErrGateUnresumable, job.Agent)
+		return jobstore.Job{}, errNoSendBack(job)
 	}
 	if back.Run != "" && back.Run != run {
 		return jobstore.Job{}, errChangeRead
 	}
-	signal := orchestrator.SendBackGate{By: by, ActsFor: actsFor, Message: message, ToStep: toStep, CheckpointRun: run}
+	signal := orchestrator.SendBackGate{By: by, ActsFor: actsFor, Message: message, CheckpointRun: run}
 	for _, comment := range back.Comments {
 		quoted, err := quoteLine(change, comment)
 		if err != nil {
@@ -174,7 +140,10 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 	return sent, err
 }
 
-var errChangeRead = refused(StateForbids, "the job ran again since you read its change; read the change again")
+var (
+	errChangeRead = refused(StateForbids, "the job ran again since you read its change; read the change again")
+	errMovedOn    = refused(StateForbids, "the job moved on while Jidoka handled your request; read the job again")
+)
 
 func quoteLine(change contract.Change, about jobs.LineComment) (jobs.LineComment, error) {
 	about.Body = strings.TrimSpace(about.Body)
