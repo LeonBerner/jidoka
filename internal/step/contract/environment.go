@@ -114,6 +114,10 @@ const (
 	ProcessOwnerEnv = "JIDOKA_PROCESS_OWNER"
 )
 
+// ProxySecretEnv belongs to the control plane, and no step may hold it: whoever sends its value can
+// sign in as any member.
+const ProxySecretEnv = "JIDOKA_PROXY_SECRET"
+
 // ParseBudget reads the budget BudgetEnv carries. Empty is no budget.
 func ParseBudget(value string) (*runnerv1.Budget, error) {
 	if value == "" {

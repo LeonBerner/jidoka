@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -185,7 +186,6 @@ func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
 const (
 	ProxyHeaderEnv = "JIDOKA_PROXY_HEADER"
 	ProxyMatchEnv  = "JIDOKA_PROXY_MATCH"
-	ProxySecretEnv = "JIDOKA_PROXY_SECRET"
 )
 
 const ProxySecretHeader = "Jidoka-Proxy-Secret"
@@ -241,7 +241,7 @@ func (p ProxySignIn) Check() error {
 		return nil
 	}
 	if len(p.Secret) < MinProxySecretLength {
-		return fmt.Errorf("auth.proxy.header needs %s, at least %d characters that the proxy sends in the %s header; make one with openssl rand -hex 32", ProxySecretEnv, MinProxySecretLength, ProxySecretHeader)
+		return fmt.Errorf("auth.proxy.header needs %s, at least %d characters that the proxy sends in the %s header; make one with openssl rand -hex 32", contract.ProxySecretEnv, MinProxySecretLength, ProxySecretHeader)
 	}
 	return nil
 }
@@ -264,7 +264,7 @@ func proxySignInFromEnv(proxy ProxySignIn, getenv func(string) string) (ProxySig
 	if match := strings.TrimSpace(getenv(ProxyMatchEnv)); match != "" {
 		proxy.Match, matchFrom = ProxyMatch(match), ProxyMatchEnv
 	}
-	proxy.Secret = strings.TrimSpace(getenv(ProxySecretEnv))
+	proxy.Secret = strings.TrimSpace(getenv(contract.ProxySecretEnv))
 	proxy.Header = strings.TrimSpace(proxy.Header)
 	if proxy.Header == "" {
 		if proxy.Match != "" {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"google.golang.org/protobuf/proto"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
@@ -47,7 +48,7 @@ func (r *reloadable) keepsItsPoller(t *testing.T, reload func()) {
 }
 
 func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
-	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
+	t.Setenv(forge.GitHubTokenEnv, "ghp_reload_token")
 	r := startReloadable(t, planetest.Options{})
 	const both = "github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n    - owner/beta\n"
 	r.configure(t, both, "github_issues:\n  poll_seconds: 30\n  max_jobs_per_hour: 8\n")
@@ -135,7 +136,7 @@ func TestGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
 }
 
 func TestReloadGitHubIssuesRejectsPipelineWithRequiredInputs(t *testing.T) {
-	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
+	t.Setenv(forge.GitHubTokenEnv, "ghp_reload_token")
 	r := startReloadable(t, planetest.Options{})
 	writePipeline := func(name string, inputs map[string]*string) {
 		t.Helper()
@@ -200,7 +201,7 @@ func labelFor(github *fakegh.GitHub, number int, labels ...string) {
 }
 
 func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
-	t.Setenv(config.GitHubTokenEnv, "ghp_reload_token")
+	t.Setenv(forge.GitHubTokenEnv, "ghp_reload_token")
 	r := startReloadable(t, planetest.Options{Intervals: controlplane.Intervals{Sources: 20 * time.Millisecond}}, "github_issues: {}\n")
 	r.NewTeam(t)
 	refused := func(number int, why string) {

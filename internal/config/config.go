@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,7 +19,6 @@ const (
 	defaultListen     = "127.0.0.1:7331"
 	defaultPipeline   = "default"
 	defaultRunTimeout = 60 * time.Minute
-	maxConfigBytes    = 1 << 20
 	maxTokenBytes     = 8 << 10
 	StateDir          = ".jidoka"
 	defaultDatabase   = StateDir + "/jobs.db"
@@ -168,8 +166,6 @@ const (
 	LinearClientIDEnv     = "LINEAR_CLIENT_ID"
 	LinearClientSecretEnv = "LINEAR_CLIENT_SECRET"
 	LinearTokenEnv        = "LINEAR_API_TOKEN"
-	GitHubTokenEnv        = "GH_TOKEN"
-	ReadTokenEnv          = "JIDOKA_READ_TOKEN"
 )
 
 const (
@@ -226,7 +222,7 @@ func (g *GitHubIssues) CheckCredentials(hasApp bool) error {
 	if g.Token != "" {
 		return nil
 	}
-	return fmt.Errorf("github_issues: configure github.app or set %s in the environment", GitHubTokenEnv)
+	return fmt.Errorf("github_issues: configure github.app or set %s in the environment", forge.GitHubTokenEnv)
 }
 
 const (
@@ -291,19 +287,12 @@ type Config struct {
 func (c Config) Path() string { return c.path }
 
 func LoadConfig(path string) (Config, error) {
-	if path == "" {
-		defaultPath, err := defaultConfigPath("config.yaml")
-		if err != nil {
-			return Config{}, err
-		}
-		path = defaultPath
-	}
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return Config{}, fmt.Errorf("resolve Jidoka config: %w", err)
 	}
 	jidokaConfig := Config{path: absPath}
-	if err := decodeFile(absPath, &jidokaConfig); err != nil {
+	if err := strictyaml.DecodeFile(absPath, &jidokaConfig); err != nil {
 		return Config{}, err
 	}
 	jidokaConfig.Server.configDir = filepath.Dir(absPath)
@@ -343,14 +332,6 @@ func LoadConfig(path string) (Config, error) {
 		return Config{}, err
 	}
 	return jidokaConfig, nil
-}
-
-func decodeFile(path string, target any) error {
-	body, err := readBoundedFile(path, maxConfigBytes)
-	if err != nil {
-		return fmt.Errorf("read config %q: %w", path, err)
-	}
-	return strictyaml.Decode(path, body, target)
 }
 
 // ParseTimeout refuses less than a second, because a run request carries whole
@@ -427,7 +408,7 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 		if path == &server.Database && dsn.IsPostgres(*path) {
 			continue
 		}
-		*path, err = resolveConfigPath(*path, server.configDir)
+		*path, err = strictyaml.Path(*path, server.configDir)
 		if err != nil {
 			return Server{}, err
 		}
@@ -541,7 +522,7 @@ func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func
 	}
 
 	if getenv != nil {
-		ghIssues.Token = strings.TrimSpace(getenv(GitHubTokenEnv))
+		ghIssues.Token = strings.TrimSpace(getenv(forge.GitHubTokenEnv))
 		if ghIssues.Token == "" {
 			ghIssues.Token = strings.TrimSpace(getenv("GITHUB_TOKEN"))
 		}
@@ -653,27 +634,12 @@ func applyAppDefaults(app *GitHubApp, base string) error {
 	if app.PrivateKeyFile == "" {
 		return errors.New("github.app.private_key_file or github.app.private_key_command is required: the path to the app's private key, or a command that prints it")
 	}
-	path, err := resolveConfigPath(app.PrivateKeyFile, base)
+	path, err := strictyaml.Path(app.PrivateKeyFile, base)
 	if err != nil {
 		return err
 	}
 	app.PrivateKeyFile = path
 	return nil
-}
-
-func resolveConfigPath(path, base string) (string, error) {
-	path, err := expandHome(path)
-	if err != nil {
-		return "", err
-	}
-	if !filepath.IsAbs(path) && base != "" {
-		path = filepath.Join(base, path)
-	}
-	absPath, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Clean(absPath), nil
 }
 
 func readToken(path string) (string, error) {
@@ -686,31 +652,6 @@ func readToken(path string) (string, error) {
 		return "", fmt.Errorf("token file %q is empty", path)
 	}
 	return token, nil
-}
-
-func defaultConfigPath(name string) (string, error) {
-	path, err := filepath.Abs(name)
-	if err != nil {
-		return "", fmt.Errorf("resolve %s: %w", name, err)
-	}
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("no %s in %s. Run Jidoka from the directory that holds its configuration, create one there with jidoka init, or pass --config", name, filepath.Dir(path))
-	}
-	return path, nil
-}
-
-func expandHome(path string) (string, error) {
-	if path == "~" || strings.HasPrefix(path, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("find user home directory: %w", err)
-		}
-		if path == "~" {
-			return home, nil
-		}
-		return filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(path, "~/"))), nil
-	}
-	return path, nil
 }
 
 func readBoundedFile(path string, limit int64) ([]byte, error) {

@@ -16,9 +16,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
 )
@@ -34,7 +36,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			jidokaConfig, err := config.LoadConfig(options.configPath)
+			jidokaConfig, err := loadConfig(options)
 			if err != nil {
 				return err
 			}
@@ -70,7 +72,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			}
 			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)
 			warnNoGitHubAuth := jidokaConfig.GitHub.App == nil &&
-				strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) == "" &&
+				strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) == "" &&
 				strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) == ""
 			var cleanupState func()
 			defer func() {
@@ -151,7 +153,7 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 }
 
 func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, sdk.Executor, error) {
-	runnerConfig, err := config.LoadRunner(options.configPath)
+	runnerConfig, err := loadRunnerConfig(options)
 	if err != nil {
 		return config.Runner{}, nil, err
 	}
@@ -176,11 +178,11 @@ func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, sd
 }
 
 func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {
-	if strings.TrimSpace(getenv(config.GitHubTokenEnv)) == "" || strings.TrimSpace(getenv(config.ReadTokenEnv)) != "" {
+	if strings.TrimSpace(getenv(forge.GitHubTokenEnv)) == "" || strings.TrimSpace(getenv(runner.ReadTokenEnv)) != "" {
 		return
 	}
 	fmt.Fprintf(stderr, "jidoka: warning: %s is set and %s is not, so the agents of a run on %s can push with it; set %s to a token that only reads, or give the control plane a GitHub App\n",
-		config.GitHubTokenEnv, config.ReadTokenEnv, config.GitHubTokenEnv, config.ReadTokenEnv)
+		forge.GitHubTokenEnv, runner.ReadTokenEnv, forge.GitHubTokenEnv, runner.ReadTokenEnv)
 }
 
 func warnAboutTokenScopes(stderr io.Writer, scopes []string) {

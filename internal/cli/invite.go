@@ -8,7 +8,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/spf13/cobra"
@@ -29,7 +28,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 		Short: "Create a targeted invite and print its one-time URL",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			cfg, err := config.LoadConfig(options.configPath)
+			cfg, err := loadConfig(options)
 			if err != nil {
 				return err
 			}

@@ -8,7 +8,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -20,7 +19,7 @@ import (
 // The first token is made by opening the database directly, because every API
 // route needs one.
 func openDatabase(options *commandOptions) (*database.DB, error) {
-	jidokaConfig, err := config.LoadConfig(options.configPath)
+	jidokaConfig, err := loadConfig(options)
 	if err != nil {
 		return nil, err
 	}

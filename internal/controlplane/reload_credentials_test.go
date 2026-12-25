@@ -7,13 +7,14 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 func TestReloadNamesChangedTrackerCredentialsAndNeverPrintsThem(t *testing.T) {
 	t.Setenv(config.LinearClientIDEnv, "")
 	t.Setenv(config.LinearClientSecretEnv, "")
 	t.Setenv(config.LinearTokenEnv, "first-linear-token")
-	t.Setenv(config.GitHubTokenEnv, "first-github-token")
+	t.Setenv(forge.GitHubTokenEnv, "first-github-token")
 	linear := newLinear(t)
 	r := startReloadable(t, planetest.Options{LinearURL: linear.URL}, "linear:\n  app_user_id: app-1\n  allowed_users: [user-1]\n  teams:\n    ENG: owner/alpha\n", "github_issues:\n  label: bot-work\n")
 	linear.asked(t, "Bearer first-linear-token")
@@ -57,7 +58,7 @@ func TestReloadNamesChangedTrackerCredentialsAndNeverPrintsThem(t *testing.T) {
 	})
 	polled := pollsOf(r.Plane, "owner/alpha")
 	keepsLinear(func() {
-		t.Setenv(config.GitHubTokenEnv, "second-github-token")
+		t.Setenv(forge.GitHubTokenEnv, "second-github-token")
 		reloads("github_issues: updated (token)")
 		pollsAgain(t, r.Plane, "owner/alpha", polled)
 	})

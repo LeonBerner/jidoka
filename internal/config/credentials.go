@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/strictyaml"
 )
 
 type Credential struct {
@@ -54,7 +55,7 @@ func (r *Runner) checkCredentials() error {
 			return fmt.Errorf("credentials: %s is listed twice", name)
 		case slices.Contains(r.EffectiveEnv(), name):
 			return fmt.Errorf("credentials: %s is in env too, which gives every step its value; remove it from env", name)
-		case name == GitHubTokenEnv || name == "GITHUB_TOKEN" || strings.HasPrefix(name, "JIDOKA_"):
+		case name == forge.GitHubTokenEnv || name == "GITHUB_TOKEN" || strings.HasPrefix(name, "JIDOKA_"):
 			return fmt.Errorf("credentials: Jidoka sets %s itself; the forge token already stays with the runner, so remove it", name)
 		case r.Kubernetes != nil && credential.File != "":
 			return fmt.Errorf("credentials: %s: a Kubernetes runner reads it from the key %s of the Secret %s; remove file", name, name, r.Kubernetes.Secret)
@@ -73,7 +74,7 @@ func (r *Runner) checkCredentials() error {
 			credential.Hosts[position] = host
 		}
 		if credential.File != "" {
-			path, err := resolveConfigPath(credential.File, r.configDir)
+			path, err := strictyaml.Path(credential.File, r.configDir)
 			if err != nil {
 				return fmt.Errorf("credentials: %s: %w", name, err)
 			}

@@ -16,6 +16,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
@@ -389,7 +390,7 @@ func (c Connector) manifest(name string, deadline int64) map[string]any {
 	agent["workingDir"] = filepath.Dir(SourceDirectory)
 	environment := containerEnvironment()
 	for _, name := range c.Env {
-		if name != config.GitHubTokenEnv {
+		if name != forge.GitHubTokenEnv {
 			environment = append(environment, c.fromSecret(name))
 		}
 	}

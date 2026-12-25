@@ -7,7 +7,10 @@ import (
 	"strings"
 )
 
-const GitHubHost = "github.com"
+const (
+	GitHubHost     = "github.com"
+	GitHubTokenEnv = "GH_TOKEN"
+)
 
 var (
 	segmentPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)

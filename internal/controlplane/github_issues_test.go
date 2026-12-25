@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 func watching(issues config.GitHubIssues) func(*config.Config) {
@@ -43,9 +44,9 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	stores, loaded := planetest.OpenStores(t), planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
 	refusesToStart(t, stores, loaded, "must also be listed in github.repositories", watching(config.GitHubIssues{Token: "ghp_test", Repositories: []string{"owner/unknown"}}))
 	refusesToStart(t, stores, loaded, "not in the factory", watching(config.GitHubIssues{Token: "ghp_test", Pipeline: "nonexistent"}))
-	t.Setenv(config.GitHubTokenEnv, "")
+	t.Setenv(forge.GitHubTokenEnv, "")
 	t.Setenv("GITHUB_TOKEN", "")
-	refusesToStart(t, stores, loaded, config.GitHubTokenEnv, watching(config.GitHubIssues{}))
+	refusesToStart(t, stores, loaded, forge.GitHubTokenEnv, watching(config.GitHubIssues{}))
 
 	github := planetest.NewGitHubAPI(t)
 	app := github.App(t)

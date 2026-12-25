@@ -14,6 +14,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/egress"
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 const (
@@ -42,7 +43,7 @@ func (c Connector) credentialFlags() []string {
 
 func ServeProxy(ctx context.Context, allowed, credentials []string, log io.Writer) error {
 	held := map[string]func() (string, error){
-		config.GitHubTokenEnv: config.Credential{Name: config.GitHubTokenEnv, File: path.Join(forgeTokenDirectory, config.GitHubTokenEnv)}.Value,
+		forge.GitHubTokenEnv: config.Credential{Name: forge.GitHubTokenEnv, File: path.Join(forgeTokenDirectory, forge.GitHubTokenEnv)}.Value,
 	}
 	for _, name := range credentials {
 		if name == "" || name != path.Base(name) || strings.Contains(name, "=") {

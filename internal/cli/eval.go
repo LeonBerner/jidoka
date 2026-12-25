@@ -17,7 +17,6 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
 
@@ -193,7 +192,7 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 
 func loadCandidate(options *commandOptions, directory string) (string, *factory.Factory, error) {
 	if directory == "" {
-		cfg, err := config.LoadConfig(options.configPath)
+		cfg, err := loadConfig(options)
 		if err != nil {
 			return "", nil, err
 		}

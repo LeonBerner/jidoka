@@ -11,7 +11,6 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -26,7 +25,7 @@ type githubApp interface {
 const docs = "https://tsune.dev/docs/"
 
 func hasGitHubToken() bool {
-	return strings.TrimSpace(os.Getenv(config.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
+	return strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
 }
 
 func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, error) {

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/forge"
 )
 
 func writeTestFile(t *testing.T, path, body string) {
@@ -47,19 +49,6 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	}
 	if server.EffectiveCheckpointRetentionDays() != DefaultCheckpointRetentionDays || server.CheckpointRetention() != 7*24*time.Hour {
 		t.Fatalf("checkpoint retention defaults = (%d, %s)", server.EffectiveCheckpointRetentionDays(), server.CheckpointRetention())
-	}
-}
-
-func TestLoadConfigReadsTheCurrentDirectoryByDefault(t *testing.T) {
-	directory := t.TempDir()
-	t.Chdir(directory)
-	writeTestFile(t, filepath.Join(directory, "config.yaml"), "github:\n  handle: bot\n")
-	loaded, err := LoadConfig("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if loaded.Path() != filepath.Join(directory, "config.yaml") || loaded.GitHub.Handle != "bot" {
-		t.Fatalf("loaded %q with handle %q", loaded.Path(), loaded.GitHub.Handle)
 	}
 }
 
@@ -518,7 +507,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("disabled github_issues = %+v, err = %v", loaded.GitHubIssues, err)
 	}
 
-	t.Setenv(GitHubTokenEnv, " ghp_test_token ")
+	t.Setenv(forge.GitHubTokenEnv, " ghp_test_token ")
 	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues: {}\n")
 	loaded, err = LoadConfig(path)
 	if err != nil {
@@ -562,13 +551,13 @@ github_issues:
 		t.Fatalf("repositories = %v, want [owner/two]", gi.Repositories)
 	}
 
-	t.Setenv(GitHubTokenEnv, "")
+	t.Setenv(forge.GitHubTokenEnv, "")
 	t.Setenv("GITHUB_TOKEN", "")
 	loaded, err = LoadConfig(path)
 	if err != nil {
 		t.Fatalf("LoadConfig without GH_TOKEN: %v", err)
 	}
-	if err := loaded.GitHubIssues.CheckCredentials(false); err == nil || !strings.Contains(err.Error(), GitHubTokenEnv) {
+	if err := loaded.GitHubIssues.CheckCredentials(false); err == nil || !strings.Contains(err.Error(), forge.GitHubTokenEnv) {
 		t.Fatalf("CheckCredentials(false) = %v", err)
 	}
 	if err := loaded.GitHubIssues.CheckCredentials(true); err != nil {

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -11,7 +10,7 @@ import (
 func newKubernetesCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{Use: "kubernetes", Short: "Manage the operator's Kubernetes runner"}
 	root.AddCommand(&cobra.Command{Use: "install", Short: "Install the private gVisor runner namespace and restricted egress proxy", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		cfg, err := config.LoadRunner(options.configPath)
+		cfg, err := loadRunnerConfig(options)
 		if err != nil {
 			return err
 		}

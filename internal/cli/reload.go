@@ -117,7 +117,7 @@ func findControlPlaneState(configPath string) (controlPlaneState, bool) {
 			return state, true
 		}
 	}
-	if cfg, err := config.LoadConfig(configPath); err == nil && cfg.Server.Database != "" && !dsn.IsPostgres(cfg.Server.Database) {
+	if cfg, err := config.LoadConfig(path); err == nil && cfg.Server.Database != "" && !dsn.IsPostgres(cfg.Server.Database) {
 		if state, ok := readControlPlaneStateFile(filepath.Join(filepath.Dir(cfg.Server.Database), controlPlaneStateFile)); ok {
 			return state, true
 		}
