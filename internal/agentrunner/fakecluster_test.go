@@ -110,6 +110,10 @@ func fakeKubectl(args []string) int {
 	case strings.HasPrefix(line, "get secret"):
 		fmt.Print("secret/agent")
 	case strings.HasPrefix(line, "get deployment"):
+		if body, err := os.ReadFile(filepath.Join(state, "deployment")); err == nil {
+			_, _ = os.Stdout.Write(body)
+			return 0
+		}
 		fmt.Print(`{"status":{"availableReplicas":1}}`)
 	case args[0] == "create":
 		if err := startFakeJob(state); err != nil {
